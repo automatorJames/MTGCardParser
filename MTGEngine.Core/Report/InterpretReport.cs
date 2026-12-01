@@ -512,6 +512,7 @@ public static class InterpreterSupport
             SetStats => true,
             CantPlay => true,
             CastAsThoughFlash { Extra: null } => true,
+            Optional { Effect: CastAsThoughFlash { Extra: null }, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } => true,
             MayNotUntap => true,
             CanBlock { Only: not null, Count: null } => true,
             CantBeActivated => true,

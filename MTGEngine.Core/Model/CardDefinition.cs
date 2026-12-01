@@ -38,6 +38,9 @@ public sealed record CardDefinition(
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
         var keywords = abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet();
+        // "You may cast this spell as though it had flash" on a permanent card: it has flash for casting purposes.
+        if (abilities.Any(a => a is StaticAbility { Effect: CastAsThoughFlash { Spells: Self, Extra: null }, While: null }))
+            keywords = keywords.Add("Flash");
         var colors = keywords.Contains("Devoid") ? ImmutableHashSet<Color>.Empty
             : info.Colors is { } named ? named.Split(',').Select(MTGEngine.Core.Colors.OfSymbol).Where(x => x is not null).Select(x => x.Value).ToImmutableHashSet()
             : cost.Colored.Keys.Concat(cost.Hybrid.SelectMany(x => x)).ToImmutableHashSet();
@@ -364,6 +367,9 @@ public sealed record CardDefinition(
             EffectLine { Effect: var effect } when Characteristics.IsContinuous(effect) => new StaticAbility(effect),
             // "You may play an additional land on each of your turns": the "may" is the permission itself.
             EffectLine { Effect: Optional { Effect: ExtraLandPlays extra } } when Characteristics.IsContinuous(extra) => new StaticAbility(extra),
+            // "You may cast creature spells as though they had flash": likewise; "any player may …" keeps its chooser (Game.RestrictionsOn).
+            EffectLine { Effect: Optional { Effect: CastAsThoughFlash, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } anyone } => new StaticAbility(anyone),
+            EffectLine { Effect: Optional { Effect: CastAsThoughFlash flash } } => new StaticAbility(flash),
             EffectLine { Effect: Conditional { If: var holds, Then: var then, Else: null } } when then is not null && Characteristics.IsContinuous(then) => new StaticAbility(then, holds),
             // "Enchanted creature gets -x/-x, where x is …": a pump of -1/-1 for each of what x counts.
             EffectLine { Effect: LetVariable { Effect: Pump { Duration: null, PerEach: null } pump, Definition: var x } } when PerX(pump.Power) is { } power && PerX(pump.Toughness) is { } toughness

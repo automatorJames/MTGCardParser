@@ -470,6 +470,12 @@ public sealed partial class Game
                     yield return new PlayRestriction(player, "Flash", asFlash.Spells, source.Id, source.Controller, null);
                     continue;
                 }
+                // "Any player may cast sliver spells as though they had flash."
+                if (ability.Effect is Optional { Effect: CastAsThoughFlash { Extra: null } anyFlash, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } })
+                {
+                    yield return new PlayRestriction(player, "Flash", anyFlash.Spells, source.Id, source.Controller, null);
+                    continue;
+                }
                 if (ability.Effect is CantPlay cantPlay)
                 {
                     var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
