@@ -100,6 +100,17 @@ public static class KeywordAbilities
         var amount = keyword.Amount is Fixed { Value: var n } ? n : 1;
         switch (name)
         {
+            // Job select: when this equipment enters, create a 1/1 colorless Hero token and attach this to it. Living weapon: a 0/0 black Phyrexian Germ.
+            case "JobSelect":
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]), new Sequence([
+                    new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Hero"], Power: new Fixed(1), Toughness: new Fixed(1)), new Fixed(1)),
+                    new Attach(new Self(), new ObjectSelector(Quantifier.Those, new ObjectFilter()))]));
+                break;
+            case "LivingWeapon":
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]), new Sequence([
+                    new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Phyrexian", "Germ"], Colors: ["Black"], Power: new Fixed(0), Toughness: new Fixed(0)), new Fixed(1)),
+                    new Attach(new Self(), new ObjectSelector(Quantifier.Those, new ObjectFilter()))]));
+                break;
             case "Equip" when keyword.Cost is { } cost:
                 yield return new ActivatedAbility([cost], new Attach(new Self(), new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You)))));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);

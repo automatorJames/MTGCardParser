@@ -27,6 +27,8 @@ public static class Keywords
         "Fuse", "Aftermath",
         // Expanded into an attack trigger (KeywordAbilities).
         "Firebending",
+        // Expanded into an enters trigger that makes a token and attaches (KeywordAbilities).
+        "JobSelect", "LivingWeapon",
     ];
 
     /// <summary>
