@@ -1,0 +1,137 @@
+namespace MTGEngine.Core;
+
+/// <summary>
+/// Attack and block taxes: "creatures can't attack you unless their controller pays {2} for each creature they control
+/// that's attacking you", "this creature can't attack unless you sacrifice a land", "can't block creatures with power 3
+/// or greater unless you pay {1}", "can't be blocked unless defending player pays {3} for each creature blocking it". A
+/// tax is a static (an <see cref="UnlessPaid"/> around a <see cref="CombatRestriction"/>) read as attackers or blockers
+/// are declared: the payer pays for the creatures it covers (as many as they can afford of a per-creature mana tax), and
+/// the rest don't attack or block.
+/// </summary>
+public sealed partial class Game
+{
+    /// <summary>The taxes on the battlefield whose restriction names <paramref name="action"/> ("Attack", "Block", "BeBlocked") and whose condition holds.</summary>
+    IEnumerable<(UnlessPaid Tax, CombatRestriction Restriction, GameObject Source)> CombatTaxes(string action)
+    {
+        foreach (var source in State.Battlefield.ToList())
+        {
+            if (source.FaceDown)
+                continue;
+            foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
+            {
+                if (ability.Effect is not UnlessPaid { Effect: CombatRestriction restriction } tax || !restriction.Cant.Contains(action))
+                    continue;
+                if (ability.While is { } condition && Conditions.Evaluate(condition, Context(source.Controller, source.Id)) != true)
+                    continue;
+                yield return (tax, restriction, source);
+            }
+        }
+    }
+
+    EffectContext Context(PlayerId controller, ObjectId? source) =>
+        new(this, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+
+    /// <summary>Whether a tax's restriction covers <paramref name="creature"/>: the source itself, what it enchants, or every creature its filter matches; "can't attack you" only when the source's controller is being attacked.</summary>
+    bool Taxed(CombatRestriction restriction, GameObject source, GameObject creature, bool attacking)
+    {
+        if (attacking && restriction.Recipient is "You" or "YouOrYourPlaneswalkers" && source.Controller != _defender)
+            return false;
+        return restriction.Objects switch
+        {
+            null or Self => creature.Id == source.Id,
+            ObjectSelector { Quantifier: Quantifier.Attached } => source.AttachedTo == creature.Id,
+            ObjectSelector selector => Filters.Matches(State, selector.Filter, creature, source.Controller, source.Id, selector.Other ? source.Id : null, ctx: Context(source.Controller, source.Id)),
+            _ => false,
+        };
+    }
+
+    /// <summary>The attackers that stay declared once the active player has paid, or not, each attack tax on them.</summary>
+    ImmutableList<ObjectId> AfterAttackTaxes(ImmutableList<ObjectId> attackers, PlayerId active)
+    {
+        foreach (var (tax, restriction, source) in CombatTaxes("Attack").ToList())
+        {
+            var covered = attackers.Select(State.Object).Where(x => x is not null && Taxed(restriction, source, x, attacking: true)).Select(x => x.Id).ToList();
+            if (covered.Count == 0)
+                continue;
+            var paidFor = PayCombatTax(tax, source, active, covered, "attack");
+            attackers = attackers.RemoveAll(id => covered.Contains(id) && !paidFor.Contains(id));
+        }
+        return attackers;
+    }
+
+    /// <summary>The blocks that stay declared once the defender has paid, or not, each block tax on them: on the blocker ("can't block unless"), or on the attacker ("can't be blocked unless").</summary>
+    List<(ObjectId Blocker, ObjectId Attacker)> AfterBlockTaxes(List<(ObjectId Blocker, ObjectId Attacker)> blocks, PlayerId defender)
+    {
+        foreach (var (tax, restriction, source) in CombatTaxes("Block").ToList())
+        {
+            var covered = blocks.Where(block => State.Object(block.Blocker) is { } blocker && Taxed(restriction, source, blocker, attacking: false)
+                && (restriction.By is not ObjectSelector by || State.Object(block.Attacker) is { } attacker && Filters.Matches(State, by.Filter, attacker, source.Controller, source.Id, ctx: Context(source.Controller, source.Id)))).ToList();
+            if (covered.Count == 0)
+                continue;
+            var paidFor = PayCombatTax(tax, source, defender, covered.Select(x => x.Blocker).ToList(), "block");
+            blocks = blocks.Where(block => !covered.Contains(block) || paidFor.Contains(block.Blocker)).ToList();
+        }
+        foreach (var (tax, restriction, source) in CombatTaxes("BeBlocked").ToList())
+        {
+            var covered = blocks.Where(block => State.Object(block.Attacker) is { } attacker && Taxed(restriction, source, attacker, attacking: false)).ToList();
+            if (covered.Count == 0)
+                continue;
+            var paidFor = PayCombatTax(tax, source, defender, covered.Select(x => x.Blocker).ToList(), "block");
+            blocks = blocks.Where(block => !covered.Contains(block) || paidFor.Contains(block.Blocker)).ToList();
+        }
+        return blocks;
+    }
+
+    /// <summary>
+    /// Has <paramref name="payer"/> pay a tax for the creatures it covers: a mana cost, as many times as it says (per
+    /// creature when it counts them, else as its quantity evaluates), or an action such as sacrificing a land. Returns
+    /// the creatures paid for: all of them, as many as the player could and would pay for, or none.
+    /// </summary>
+    ImmutableList<ObjectId> PayCombatTax(UnlessPaid tax, GameObject source, PlayerId payer, List<ObjectId> covered, string verb)
+    {
+        var payment = tax.Payment;
+        var perCreature = payment.PerEach is { } each && (MTGRulesIR.Lowering.NodeWalker.Nodes(each).Any(x => x is InCombatWith) || each is CountOf { Of: Reference });
+        var times = payment.PerEach is null ? 1 : perCreature ? covered.Count : Math.Max(0, Quantities.Evaluate(payment.PerEach, Context(payer, source.Id)) ?? 1);
+        switch (KeywordAbilities.CostOf(payment.Cost))
+        {
+            case PayMana mana:
+            {
+                var unit = ManaCost.Parse(string.Concat(mana.Symbols));
+                var count = perCreature ? covered.Count : 1;
+                // As many of the creatures as can be paid for, the first chosen first.
+                while (count > 0 && !ManaPayment.CanPay(State, payer, Total(unit, perCreature ? count : times)))
+                    count--;
+                if (count == 0)
+                    return [];
+                var total = Total(unit, perCreature ? count : times);
+                var paying = perCreature ? covered.Take(count).ToImmutableList() : covered.ToImmutableList();
+                if (total.ManaValue > 0 && !Decide(new YesNo(payer, $"Pay {total} so {paying.Count} creature(s) may {verb}?")).Yes)
+                    return [];
+                return Pay(payer, total) ? paying : [];
+            }
+            case ActionCost { Action: var action }:
+            {
+                var ctx = Context(payer, source.Id);
+                for (var i = 0; i < times; i++)
+                    if (!ActionPayable(action, payer, source.Id, 0))
+                        return [];
+                if (!Decide(new YesNo(payer, $"{Interpreter.Describe(action)} so {covered.Count} creature(s) may {verb}?")).Yes)
+                    return [];
+                for (var i = 0; i < times; i++)
+                    ctx = Interpreter.Execute(action, ctx);
+                return covered.ToImmutableList();
+            }
+            default:
+                Skip(payment.Cost, "combat tax cost kind");
+                return [];
+        }
+
+        static ManaCost Total(ManaCost unit, int times)
+        {
+            var total = ManaCost.Free;
+            for (var i = 0; i < times; i++)
+                total = total.Plus(unit);
+            return total;
+        }
+    }
+}

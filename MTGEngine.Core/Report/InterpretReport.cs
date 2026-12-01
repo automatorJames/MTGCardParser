@@ -513,6 +513,8 @@ public static class InterpreterSupport
             CantPlay => true,
             CastAsThoughFlash { Extra: null } => true,
             Optional { Effect: CastAsThoughFlash { Extra: null }, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } => true,
+            // Attack and block taxes, paid as attackers or blockers are declared.
+            UnlessPaid { Effect: CombatRestriction { Cant: var taxed, If: null, Modifiers: null or { Count: 0 } }, Payment: { Cost: PayMana or ActionCost, Player: null } } when taxed.All(x => x is "Attack" or "Block" or "BeBlocked") => true,
             MayNotUntap => true,
             CanBlock { Only: not null, Count: null } => true,
             CantBeActivated => true,

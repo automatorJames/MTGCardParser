@@ -32,6 +32,8 @@ public sealed partial class Game
         // "Can't attack alone."
         if (attackers.Count == 1 && Characteristics.Of(State, State.Object(attackers[0])).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r)))
             attackers = [];
+        // "Creatures can't attack you unless their controller pays {2} for each": paid now, or they stay home.
+        attackers = AfterAttackTaxes(attackers, active);
         if (attackers.Count == 0)
             return;
 
@@ -121,6 +123,9 @@ public sealed partial class Game
         foreach (var attacker in attackers)
             if (Characteristics.Of(State, attacker).HasKeyword("Menace") && chosen.Count(x => x.Attacker == attacker.Id) == 1)
                 chosen.RemoveAll(x => x.Attacker == attacker.Id);
+
+        // "Can't block … unless you pay {1}", "can't be blocked unless defending player pays {3} for each creature blocking it".
+        chosen = AfterBlockTaxes(chosen, defender);
 
         // Declared even when nothing blocks: "whenever this creature attacks and isn't blocked" triggers then.
         Emit(new BlockersDeclared(defender, chosen.ToImmutableDictionary(x => x.Blocker, x => x.Attacker)));
