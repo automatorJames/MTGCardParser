@@ -297,6 +297,12 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is Happened { Event: ObjectEvent historical } happened && HappenedHandled(happened))
                 replaced.Add(historical);
+        // "More cards in hand than each opponent", "more lands than you": the comparison is read with the condition it belongs to.
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is HandSize { ComparedTo: { } handComparison })
+                replaced.Add(handComparison);
+            else if (node is CompareControl { ComparedTo: { } controlComparison })
+                replaced.Add(controlComparison);
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (!replaced.Contains(node) && Problem(node) is { } problem)
                 yield return problem;
