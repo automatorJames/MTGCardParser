@@ -179,6 +179,9 @@ public sealed partial class Game
             return false;
         if (attacker.HasKeyword("Intimidate") && !(blocker.Types.Contains("Artifact") || blocker.Colors.Overlaps(attacker.Colors)))
             return false;
+        // Skulk: can't be blocked by creatures with greater power.
+        if (attacker.HasKeyword("Skulk") && blocker.Power > attacker.Power)
+            return false;
         if (attacker.HasKeyword("Unblockable") || attacker.HasKeyword("CantBeBlocked"))
             return false;
         return true;

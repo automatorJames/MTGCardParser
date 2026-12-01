@@ -482,6 +482,7 @@ public static class Conditions
                     "Untapped" => x.Zone == Zone.Battlefield && !x.Tapped,
                     "OnTheBattlefield" => x.Zone == Zone.Battlefield,
                     "Exiled" => x.Zone == Zone.Exile,
+                    "Attached" => x.Zone == Zone.Battlefield && x.AttachedTo is not null,
                     _ => false,
                 });
             }

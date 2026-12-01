@@ -56,6 +56,14 @@ public sealed record TapCreaturesWithPower(int Power) : Cost;
 public static class KeywordAbilities
 {
     static readonly PlayerSelector You = new(PlayerKind.You);
+
+    /// <summary>A keyword's parameter as a qualifier: a card type ("artifact", "creature") or a subtype ("goblin", "island").</summary>
+    static Qualifier TypeQualifier(string word)
+    {
+        var quality = word.Trim();
+        quality = char.ToUpperInvariant(quality[0]) + quality[1..];
+        return new Qualifier(quality, Vocabulary: quality is "Artifact" or "Creature" or "Land" or "Enchantment" or "Planeswalker" or "Battle" ? "CardType" : "CreatureType");
+    }
     static readonly Duration EndOfTurn = new UntilPhase(new PhaseRef("EndOfTurn"));
     static ObjectSelector Creatures(ObjectFilter filter = null) => new(Quantifier.Any, filter ?? new ObjectFilter(Kinds: [new Term("Creature", "CardType")]));
 
@@ -137,15 +145,48 @@ public static class KeywordAbilities
             // graveyard: return this card transformed under its owner's control. Craft only as a sorcery." The material is a card type or a subtype.
             case "Craft" when keyword.Cost is { } cost:
             {
-                var material = (keyword.Parameter ?? "artifact").Trim();
-                var quality = char.ToUpperInvariant(material[0]) + material[1..];
-                var qualifier = new Qualifier(quality, Vocabulary: quality is "Artifact" or "Creature" or "Land" or "Enchantment" or "Planeswalker" or "Battle" ? "CardType" : "CreatureType");
+                var qualifier = TypeQualifier(keyword.Parameter ?? "artifact");
                 var materials = new ObjectSelector(Quantifier.Count,
                     new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Any), nameof(ObjectKind))], Qualifiers: [qualifier], Zone: new ZoneRef($"{nameof(Zone.Battlefield)}/{nameof(Zone.Graveyard)}", new PlayerSelector(PlayerKind.You))),
                     new Fixed(1), Other: true);
                 yield return new ActivatedAbility([cost, new ActionCost(new Exile(new Self())), new ActionCost(new Exile(materials))],
                     new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield)), UnderControlOf: new PlayerSelector(PlayerKind.OwnerOf, new Self()), States: ["Transformed"]));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
+                break;
+            }
+            // Champion a goblin: "when this enters, sacrifice it unless you exile another goblin you control. When this leaves the
+            // battlefield, that card returns to the battlefield under its owner's control."
+            case "Champion":
+            {
+                var another = new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Permanent), nameof(ObjectKind))], Qualifiers: [TypeQualifier(keyword.Parameter ?? "creature")], Controller: new Controlled(You)), Other: true);
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]),
+                    new UnlessPaid(new Sacrifice(You, new Self()), new PayCost(new ActionCost(new Exile(another)))));
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["LeavesTheBattlefield"]),
+                    new ChangeZone(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], With: [new Related(Relation.ExiledWith, new Self())])), new ZoneRef(nameof(Zone.Battlefield))));
+                break;
+            }
+            // Hideaway N: "when this enters, look at the top N cards of your library, exile one face down, then put the rest on the bottom in a random order."
+            case "Hideaway" when keyword.Amount is Fixed:
+            {
+                var card = new Term(nameof(ObjectKind.Card), nameof(ObjectKind));
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]), new Sequence([
+                    new LookAt(You, new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [card], Qualifiers: [new Qualifier("Top", Vocabulary: "Position")], Zone: new ZoneRef(nameof(Zone.Library), You)), new Fixed(amount))),
+                    new Exile(new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [card], Qualifiers: [new Qualifier("LookedAtThisWay", Vocabulary: "AffectedThisWay")]), new Fixed(1)), Manner: "FaceDown"),
+                    new ChangeZone(new ObjectSelector(Quantifier.Rest, new ObjectFilter(Kinds: [card])), new ZoneRef(nameof(Zone.Library), You, nameof(Position.Bottom), "Random")),
+                ]));
+                break;
+            }
+            // Reconfigure {2}: "{2}: attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery.
+            // While attached, this isn't a creature."
+            case "Reconfigure" when keyword.Cost is { } cost:
+            {
+                var creature = new Term("Creature", "CardType");
+                yield return new ActivatedAbility([cost], new ModalEffect("One", [
+                    new Mode(new Attach(new Self(), new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [creature], Controller: new Controlled(You)), Other: true))),
+                    new Mode(new Attach(new Self(), null)),
+                ]));
+                yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
+                yield return new StaticAbility(new BecomesAspect(new Self(), [creature], Negated: true), new Did(new Remains(new Self(), "Attached")));
                 break;
             }
             case "LevelUp" when keyword.Cost is { } cost:
