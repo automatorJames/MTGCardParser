@@ -918,6 +918,11 @@ public static class Interpreter
                     game.RestrictRecentMana(ctx.Controller, restriction, maker);
                 return ctx;
 
+            // "Until end of turn, you don't lose this mana as steps and phases end."
+            case ManaDoesntEmpty { Duration: null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } }:
+                game.Emit(new ManaKept(ctx.Controller, state.Turn));
+                return ctx;
+
             case GainControl control:
             {
                 var players = Resolver.Players(control.Player, ctx);

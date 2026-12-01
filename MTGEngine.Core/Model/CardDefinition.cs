@@ -372,6 +372,8 @@ public sealed record CardDefinition(
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash flash } } => new StaticAbility(flash),
             // "Creatures can't attack you unless their controller pays {2} …": a tax read as attackers or blockers are declared (Game.CombatTaxes).
             EffectLine { Effect: UnlessPaid { Effect: CombatRestriction } tax } => new StaticAbility(tax),
+            // "During your turn, this creature gets +2/+0", "during turns other than yours, spells you cast cost {1} less": a static while it's that turn.
+            EffectLine { Effect: Lasting { Effect: var timed, Duration: DuringPhase { Phase: { Phase: "Turn" } phase } } } when Characteristics.IsContinuous(timed) || timed is CostModification => new StaticAbility(timed, new ItsPhase(phase)),
             EffectLine { Effect: Conditional { If: var holds, Then: var then, Else: null } } when then is not null && Characteristics.IsContinuous(then) => new StaticAbility(then, holds),
             // "Enchanted creature gets -x/-x, where x is …": a pump of -1/-1 for each of what x counts.
             EffectLine { Effect: LetVariable { Effect: Pump { Duration: null, PerEach: null } pump, Definition: var x } } when PerX(pump.Power) is { } power && PerX(pump.Toughness) is { } toughness

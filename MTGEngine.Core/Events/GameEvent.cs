@@ -101,6 +101,9 @@ public sealed record ChoiceRecorded(ObjectId Object, string Kind, string Value) 
 
 /// <summary>A play permission for a card now takes mana of any type ("you may spend mana as though it were mana of any type to cast that spell").</summary>
 public sealed record AnyManaAllowed(ObjectId Card, PlayerId Player) : GameEvent;
+
+/// <summary>"Until end of turn, you don't lose this mana as steps and phases end": the player's pool isn't emptied for the rest of the turn.</summary>
+public sealed record ManaKept(PlayerId Player, int UntilTurn) : GameEvent;
 /// <summary>A permanent phased out (or back in).</summary>
 public sealed record PhaseChanged(ObjectId Object, bool Out) : GameEvent;
 public sealed record Scryed(PlayerId Player, ImmutableList<ObjectId> Top, ImmutableList<ObjectId> Bottom) : GameEvent;
@@ -301,6 +304,9 @@ public static class Reducer
 
             case PoolEmptied emptied:
                 return state.WithPlayer(state.Player(emptied.Player) with { Pool = ManaPool.Empty, Restricted = null });
+
+            case ManaKept kept:
+                return state.WithPlayer(state.Player(kept.Player) with { ManaKeptUntilTurn = kept.UntilTurn });
 
             case LandPlayed land:
             {

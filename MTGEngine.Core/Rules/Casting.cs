@@ -382,6 +382,8 @@ public sealed partial class Game
             {
                 CostModification modification => [(modification, condition, variable)],
                 Conditional { Else: null } conditional => Walk(conditional.Then, condition is null ? conditional.If : new And([condition, conditional.If]), variable),
+                // "During turns other than yours, spells you cast cost {1} less to cast."
+                Lasting { Effect: var timed, Duration: DuringPhase { Phase: var phase } } => Walk(timed, condition is null ? new ItsPhase(phase) : new And([condition, new ItsPhase(phase)]), variable),
                 LetVariable let => Walk(let.Effect, condition, let),
                 Sequence sequence => sequence.Steps.SelectMany(x => Walk(x, condition, variable)),
                 _ => [],

@@ -391,7 +391,8 @@ public sealed partial class Game
 
     void EmptyPools()
     {
-        foreach (var player in State.Players.Where(x => !x.Pool.IsEmpty || x.RestrictedList.Count > 0))
+        // "Until end of turn, you don't lose this mana as steps and phases end": the pool is kept for the turn (all of it, an approximation of "this mana").
+        foreach (var player in State.Players.Where(x => (!x.Pool.IsEmpty || x.RestrictedList.Count > 0) && x.ManaKeptUntilTurn != State.Turn))
             Emit(new PoolEmptied(player.Id));
     }
 
