@@ -133,6 +133,21 @@ public static class KeywordAbilities
                 ])));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 break;
+            // Craft with artifact {2}{U}: "{2}{U}, exile this artifact, exile another artifact you control or an artifact card from your
+            // graveyard: return this card transformed under its owner's control. Craft only as a sorcery." The material is a card type or a subtype.
+            case "Craft" when keyword.Cost is { } cost:
+            {
+                var material = (keyword.Parameter ?? "artifact").Trim();
+                var quality = char.ToUpperInvariant(material[0]) + material[1..];
+                var qualifier = new Qualifier(quality, Vocabulary: quality is "Artifact" or "Creature" or "Land" or "Enchantment" or "Planeswalker" or "Battle" ? "CardType" : "CreatureType");
+                var materials = new ObjectSelector(Quantifier.Count,
+                    new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Any), nameof(ObjectKind))], Qualifiers: [qualifier], Zone: new ZoneRef($"{nameof(Zone.Battlefield)}/{nameof(Zone.Graveyard)}", new PlayerSelector(PlayerKind.You))),
+                    new Fixed(1), Other: true);
+                yield return new ActivatedAbility([cost, new ActionCost(new Exile(new Self())), new ActionCost(new Exile(materials))],
+                    new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield)), UnderControlOf: new PlayerSelector(PlayerKind.OwnerOf, new Self()), States: ["Transformed"]));
+                yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
+                break;
+            }
             case "LevelUp" when keyword.Cost is { } cost:
                 yield return new ActivatedAbility([cost], new PutCounters(new Self(), new CounterSpec("level", new Fixed(1))));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
