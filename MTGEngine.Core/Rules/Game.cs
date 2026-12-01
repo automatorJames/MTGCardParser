@@ -1494,7 +1494,10 @@ public sealed partial class Game
         var obj = State.Object(id);
         if (obj is null)
             return;
-        zone = Redirect(obj, zone, countered: false);
+        var redirect = RedirectWith(obj, zone, countered: false);
+        zone = redirect.Zone;
+        if (redirect.Position >= 0 && position < 0)
+            position = redirect.Position;
         var to = controller ?? (zone == Zone.Battlefield ? obj.Controller : obj.Owner);
 
         List<Effect> onEntry = [];
@@ -1502,6 +1505,12 @@ public sealed partial class Game
             tapped |= EntryReplacements(obj, to, onEntry);
 
         Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null));
+
+        // What a zone replacement adds: "shuffle it into its owner's library", "reveal it", "create a 2/2 zombie", "you gain 2 life".
+        if (redirect.Shuffle)
+            Shuffle(obj.Owner);
+        if (redirect.Then is { } then && redirect.Holder is { } holder)
+            Interpreter.Execute(then, new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [TargetRef.Of(id)]));
 
         // What this permanent exiled "until it leaves the battlefield" comes back.
         if (obj.Zone == Zone.Battlefield && zone != Zone.Battlefield)

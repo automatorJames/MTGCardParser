@@ -300,7 +300,7 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (!replaced.Contains(node) && Problem(node) is { } problem)
                 yield return problem;
-        // Damage modifiers ("deals double that damage instead") are read from permanents' abilities, not set up by effects.
+        // A damage modifier with a threshold ("if a source would deal 4 or more damage …") is read from permanents' abilities, not set up by effects.
         var standing = (root is Ability ability ? CardDefinition.Unwrap(ability) : null) switch
         {
             ReplacementAbility { Effect: Replacement stated } => stated,
@@ -308,7 +308,7 @@ public static class InterpreterSupport
             _ => null,
         };
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
-            if (node is Replacement modifier && !ReferenceEquals(modifier, standing) && Game.DamageReplacement(modifier) is null && Game.ZoneReplacementOf(modifier) is null && Game.DamageModifier(modifier) is not null)
+            if (node is Replacement modifier && !ReferenceEquals(modifier, standing) && Game.DamageReplacement(modifier) is null && Game.ZoneReplacementOf(modifier) is null && Game.DamageModifier(modifier) is { Threshold: not null })
                 yield return "Replacement.DamageModifier.Temporary";
     }
 

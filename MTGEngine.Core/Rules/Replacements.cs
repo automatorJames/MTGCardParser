@@ -276,23 +276,54 @@ public sealed partial class Game
             effect is PutCounters or Mill or Exile or MTGRulesIR.Model.Sacrifice or MTGRulesIR.Model.Destroy || effect is Sequence { Steps.Count: > 0 } steps && steps.Steps.All(Replaces);
     }
 
-    /// <summary>A zone replacement's parts: "if this creature would die, exile it instead".</summary>
-    public static (Selector Subject, string Event, Zone To)? ZoneReplacementOf(Replacement replacement)
+    /// <summary>
+    /// A zone replacement's parts: "if this creature would die, exile it instead", "reveal it and shuffle it into its
+    /// owner's library instead", "exile it instead. when you do, create a token", "you may put it on top of its owner's
+    /// library instead". The move itself, where in the library it goes, whether the library is then shuffled, what else
+    /// happens (reveal, a token, life), and whether the holder may decline.
+    /// </summary>
+    public static (Selector Subject, string Event, Zone To, int Position, bool Shuffle, Effect Then, bool Optional)? ZoneReplacementOf(Replacement replacement)
     {
         if (replacement.Would is not ObjectEvent { Events: [var name, ..] } would || !ZoneEvents.Contains(name))
             return null;
-        var to = replacement.Instead switch
+        var optional = replacement.Instead is Optional;
+        var stated = InsteadEffect(optional ? ((Optional)replacement.Instead).Effect : replacement.Instead);
+        var steps = stated is Sequence sequence ? sequence.Steps.ToList() : [stated];
+        Zone? to = null;
+        var position = -1;
+        var shuffle = false;
+        List<Effect> then = [];
+        foreach (var step in steps)
         {
-            Exile => Zone.Exile,
-            ChangeZone { To.Zone: var zone } when Enum.TryParse<Zone>(zone, out var parsed) => parsed,
-            ShuffleInto => Zone.Library,
-            _ => (Zone?)null,
-        };
-        return to is { } destination ? (would.Subject ?? new Self(), name, destination) : null;
+            var move = InsteadEffect(step);
+            var destination = move switch
+            {
+                Exile => Zone.Exile,
+                ChangeZone { To.Zone: var zone } when Enum.TryParse<Zone>(zone, out var parsed) => parsed,
+                ShuffleInto => Zone.Library,
+                _ => (Zone?)null,
+            };
+            if (destination is { } found && to is null)
+            {
+                to = found;
+                shuffle = move is ShuffleInto;
+                position = move is ChangeZone { To.Position: nameof(Position.Top) } ? 0 : move is ChangeZone { To.Position: nameof(Position.Bottom) } ? int.MaxValue : -1;
+                continue;
+            }
+            then.Add(step is WhenDone done ? done.Effect : step);
+        }
+        if (to is null || then.Any(x => x is not (Reveal or CreateTokens or GainLife or LoseLife or MTGRulesIR.Model.Draw or PutCounters)))
+            return null;
+        return (would.Subject ?? new Self(), name, to.Value, position, shuffle, then.Count == 0 ? null : then.Count == 1 ? then[0] : new Sequence(then), optional);
     }
 
+    /// <summary>Where a move really goes after the replacements that apply, with what the replacement adds: a library position, a shuffle, a follow-up effect read from its holder.</summary>
+    sealed record Redirection(Zone Zone, int Position = -1, bool Shuffle = false, Effect Then = null, GameObject Holder = null);
+
     /// <summary>Where a move to <paramref name="zone"/> really goes, after the replacements that apply: one-shot ones for this object and static ones on permanents.</summary>
-    Zone Redirect(GameObject obj, Zone zone, bool countered)
+    Zone Redirect(GameObject obj, Zone zone, bool countered) => RedirectWith(obj, zone, countered).Zone;
+
+    Redirection RedirectWith(GameObject obj, Zone zone, bool countered)
     {
         bool Fits(string name) => name switch
         {
@@ -306,7 +337,7 @@ public sealed partial class Game
 
         foreach (var replacement in State.ZoneReplacementList)
             if (replacement.To != zone && Fits(replacement.Event) && replacement.Objects.Contains((obj.Id, obj.ZoneChangeCount)))
-                return replacement.To;
+                return new Redirection(replacement.To);
 
         foreach (var source in State.Battlefield.ToList())
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<ReplacementAbility>())
@@ -318,11 +349,15 @@ public sealed partial class Game
                         ObjectSelector selector => Filters.Matches(State, selector.Filter with { Zone = null }, obj, source.Controller, source.Id, selector.Other ? source.Id : null),
                         _ => false,
                     };
-                    if (applies)
-                        return found.To;
+                    if (!applies)
+                        continue;
+                    // "You may put it on top of its owner's library instead."
+                    if (found.Optional && !Decide(new YesNo(source.Controller, $"Put {obj.Card.Name} into {found.To} instead of {zone}?")).Yes)
+                        continue;
+                    return new Redirection(found.To, found.Position, found.Shuffle, found.Then, source);
                 }
 
-        return zone;
+        return new Redirection(zone);
     }
 
     /// <summary>Prevention stated as a replacement by permanents on the battlefield ("if damage would be dealt to this creature, prevent that damage").</summary>
