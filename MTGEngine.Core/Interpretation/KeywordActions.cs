@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip"];
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
@@ -39,6 +39,19 @@ public static class KeywordActions
                 case "Venture":
                     game.Venture(ctx.Controller, ctx);
                     break;
+                // Amass [Zombies] N: N +1/+1 counters on an army you control, which is also of that type; a 0/0 black army token first if you control none.
+                case "Amass":
+                {
+                    var state = ctx.State;
+                    var army = state.Battlefield.FirstOrDefault(x => x.Controller == ctx.Controller && Characteristics.Of(state, x).Subtypes.Contains("Army"))?.Id
+                        ?? game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Army"], Colors: ["Black"], Power: new Fixed(0), Toughness: new Fixed(0)), ctx.Controller);
+                    if (keyword.Parameter is { Length: > 1 } kind)
+                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(army, 0, 0, [], null, TypeChange: new TypeChange(Subtypes: [CardDefinition.Normalize(kind.TrimEnd('s'))], InAddition: true))));
+                    if (amount > 0)
+                        game.Emit(new CountersChanged(army, "+1/+1", amount));
+                    ctx = ctx with { Last = [TargetRef.Of(army)], Affected = [TargetRef.Of(army)] };
+                    break;
+                }
                 case "Surveil":
                     Scry(game, ctx.Controller, amount, toGraveyard: true);
                     break;
