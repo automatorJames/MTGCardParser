@@ -69,6 +69,18 @@ public sealed partial class Game
         }
     }
 
+    /// <summary>The pile the controller picks of the two separated before (bindings "#pile1" and "#pile2"); the other becomes "the rest".</summary>
+    public ImmutableList<ObjectId> ChoosePile(EffectContext ctx)
+    {
+        if (ctx.Bindings is null || !ctx.Bindings.TryGetValue("#pile1", out var first) || !ctx.Bindings.TryGetValue("#pile2", out var second))
+            return [];
+        string Describe(ImmutableList<TargetRef> pile) => pile.Count == 0 ? "(no cards)" : string.Join(", ", pile.Select(x => x.IsObject ? State.Object(x.Object.Value)?.Card.Name ?? "?" : x.ToString()));
+        var pick = Decide(new ChooseOne(ctx.Controller, "Choose a pile", [Describe(first), Describe(second)])).Index;
+        var chosen = pick == 1 ? second : first;
+        ctx.Bindings["#rest"] = pick == 1 ? first : second;
+        return chosen.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+    }
+
     ObjectId? ChooseCreature(PlayerId player, string prompt)
     {
         var candidates = State.Battlefield.Where(x => Characteristics.Of(State, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();

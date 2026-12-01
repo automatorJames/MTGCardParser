@@ -727,6 +727,21 @@ public static class Interpreter
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
+            // "An opponent separates those cards into two piles": an opponent picks the first pile; the rest is the second. The piles
+            // are held as bindings for "put one pile into your hand and the other into your graveyard" (Game.ChoosePile).
+            case SeparateIntoPiles piles:
+            {
+                var cards = Resolver.Objects(piles.Objects, ctx);
+                if (cards.Count == 0)
+                    return ctx;
+                var separator = state.OpponentsOf(ctx.Controller).FirstOrDefault(ctx.Controller);
+                var candidates = cards.Select(TargetRef.Of).ToImmutableList();
+                var first = game.Decide(new ChooseTargets(separator, "Separate into piles: choose the cards of the first pile", candidates, 0, cards.Count)).Targets?.Where(candidates.Contains).Distinct().ToImmutableList() ?? [];
+                var second = candidates.Where(x => !first.Contains(x)).ToImmutableList();
+                var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []) { ["#pile1"] = first, ["#pile2"] = second };
+                return ctx with { Bindings = bindings, Last = candidates, Affected = candidates };
+            }
+
             case ChooseEffect choose:
                 return Choose(choose, ctx);
 

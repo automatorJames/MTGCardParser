@@ -81,7 +81,7 @@ public static class Resolver
     public static ImmutableList<ObjectId> ForEffect(Selector selector, EffectContext ctx)
     {
         var objects = Objects(selector, ctx);
-        if (selector is not ObjectSelector { Quantifier: Quantifier.Any } any || objects.Count <= 1)
+        if (selector is not ObjectSelector { Quantifier: Quantifier.Any } any || objects.Count <= 1 || any.Filter?.Kinds is [{ Value: nameof(ObjectKind.Pile) }])
             return objects;
         var atRandom = any.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true;
         var picked = atRandom && ctx.Game is not null ? objects.OrderBy(_ => ctx.Game.Rng.Next()).Take(1).ToImmutableList() : Choose(objects, 1, any.UpTo, ctx);
@@ -128,6 +128,9 @@ public static class Resolver
                 return Chosen(targeted, targeted.Binding, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             case ObjectSelector { Quantifier: Quantifier.Attached }:
                 return ctx.Source is { } attachment && state.Object(attachment)?.AttachedTo is { } host ? [host] : [];
+            // "One pile": the controller chooses between the piles separated before; "the other" is then the rest.
+            case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] }:
+                return ctx.Game.ChoosePile(ctx);
             case ObjectSelector pooled when PoolOf(pooled, ctx) is { } pool:
             {
                 // A sacrificed token is gone; it's judged as it last was.
