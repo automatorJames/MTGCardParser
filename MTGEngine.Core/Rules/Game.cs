@@ -111,7 +111,7 @@ public sealed partial class Game
             ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ManaPool.Empty)).ToImmutableArray();
 
         var state = new GameState(players, ImmutableDictionary<ObjectId, GameObject>.Empty, ImmutableList<StackItem>.Empty, 0, new PlayerId(0), Step.Cleanup, new PlayerId(0),
-            ImmutableList<TemporaryEffect>.Empty, 1, 1);
+            ImmutableList<TemporaryEffect>.Empty, 1, 1, StartingLife: startingLife);
         var game = new Game(state, agents.ToArray(), seed);
 
         game.Emit(new GameStarted(seed, decks.Select(x => x.PlayerName).ToImmutableArray()));
@@ -663,7 +663,7 @@ public sealed partial class Game
                 continue;
             }
 
-            var instantSpeed = card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj);
+            var instantSpeed = card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj) || PaidFlashExtra(card) is not null;
             if (!instantSpeed && !sorcerySpeed)
                 continue;
             if (!card.Abilities.OfType<ActivationLimits>().Where(x => x.ForCasting).SelectMany(x => x.Timings).All(t => TimingAllows(t, obj, player)))
@@ -711,7 +711,7 @@ public sealed partial class Game
                     continue;
                 actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Describe(zoned.Ability.Effect)));
             }
-            if (obj.Zone == Zone.Graveyard && FlashbackCost(obj.Card) is { } flashback && !Forbidden(player, obj)
+            if (obj.Zone == Zone.Graveyard && FlashbackCostOf(obj) is { } flashback && !Forbidden(player, obj)
                 && (obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash") || sorcerySpeed)
                 && AdditionalPayable(flashback, player, obj.Id, 0) && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0))
                 && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
@@ -1019,6 +1019,17 @@ public sealed partial class Game
     /// <summary>A card's flashback cost, if it has flashback.</summary>
     static Cost FlashbackCost(CardDefinition card) => KeywordCost(card, "Flashback");
 
+    /// <summary>A card's flashback cost: its own, or its mana cost when flashback was given to it ("the flashback cost is equal to its mana cost").</summary>
+    Cost FlashbackCostOf(GameObject card) =>
+        FlashbackCost(card.Card) ?? (Characteristics.Of(State, card).HasKeyword("Flashback") ? new PayMana([card.Card.ManaCost.ToString()]) : null);
+
+    /// <summary>"You may cast this spell as though it had flash if you pay {2} more to cast it": the extra, if the card says so.</summary>
+    static PayMana PaidFlashExtra(CardDefinition card) =>
+        card.Abilities.Select(a => a is SpellAbility { Effect: Optional { Effect: CastAsThoughFlash { Spells: null or Self, Extra: { } extra } } } ? extra : null).FirstOrDefault(x => x is not null);
+
+    /// <summary>Whether <paramref name="player"/> could cast a sorcery now: their main phase, with the stack empty.</summary>
+    bool SorceryTimingNow(PlayerId player) => player == State.ActivePlayer && State.IsMainPhase && State.StackIsEmpty;
+
     /// <summary>The cost a keyword of <paramref name="card"/> names ("madness {1}{r}"), if it has that keyword.</summary>
     public static Cost KeywordCost(CardDefinition card, string keyword) =>
         card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => CardDefinition.Normalize(x.Keyword) == keyword)?.Cost;
@@ -1116,6 +1127,7 @@ public sealed partial class Game
         var targetCounts = _lastTargetCounts;
 
         List<TargetRef> paid = [];
+        Dictionary<string, ImmutableList<TargetRef>> costBindings = [];
         foreach (var cost in Flatten(ability.Costs))
             switch (cost)
             {
@@ -1184,6 +1196,9 @@ public sealed partial class Game
                 {
                     var costCtx = Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
                     paid.AddRange(costCtx.Affected ?? costCtx.Last ?? []);
+                    // "Untap a tapped land an opponent controls: add one mana of any type that land could produce": the cost's own names carry over.
+                    foreach (var (name, bound) in costCtx.Binds)
+                        costBindings[name] = bound;
                     break;
                 }
                 case DiscardThis:
@@ -1205,7 +1220,7 @@ public sealed partial class Game
                 }
             }
         // What the costs took, for "the sacrificed creature's power", "the discarded card's mana value".
-        bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem("#cost", paid.ToImmutableList());
+        bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(costBindings).SetItem("#cost", paid.ToImmutableList());
 
         // A mana ability doesn't use the stack; "spend this mana only to …" after it restricts what it made.
         if (effect is AddMana or LetVariable { Effect: AddMana })

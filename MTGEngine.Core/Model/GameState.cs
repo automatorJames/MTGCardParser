@@ -209,7 +209,8 @@ public sealed record GameState(
     ImmutableList<BlockRequirement> BlockRequirements = null,
     ImmutableList<UnpreventableDamage> Unpreventable = null,
     ImmutableList<LifeGainBan> LifeGainBans = null,
-    string DayNight = null)
+    string DayNight = null,
+    int StartingLife = 20)
 {
     /// <summary>Blocks required this turn: "target creature blocks this creature this turn if able", "must be blocked this turn if able".</summary>
     public ImmutableList<BlockRequirement> BlockRequirementList => (BlockRequirements ?? ImmutableList<BlockRequirement>.Empty).Where(x => x.Turn == Turn).ToImmutableList();

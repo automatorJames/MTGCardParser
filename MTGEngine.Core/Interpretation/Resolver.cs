@@ -279,6 +279,9 @@ public static class Resolver
     public static IEnumerable<GameObject> Candidates(ObjectFilter filter, EffectContext ctx)
     {
         var state = ctx.State;
+        // "A card you own from outside the game": there is no sideboard in a simulated game, so nothing is there.
+        if (filter?.Zone is { Zone: "OutsideTheGame" })
+            return [];
         if (filter?.Zone is { } zone && Filters.ZonesOf(zone) is { Count: > 0 } wanted)
             return wanted.SelectMany(state.InZone);
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Spell)) == true)

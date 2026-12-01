@@ -59,7 +59,7 @@ public sealed partial class Game
             options.Add("FaceDown");
         }
 
-        if (alternative == Flashback && FlashbackCost(card) is { } flashback)
+        if (alternative == Flashback && FlashbackCostOf(obj) is { } flashback)
         {
             mana = ManaCost.Free;
             options.Add("Flashback");
@@ -144,6 +144,13 @@ public sealed partial class Game
                 options.Add("Buyback");
             }
 
+        // "You may cast this spell as though it had flash if you pay {2} more": the extra is due when it's cast at a time it couldn't be otherwise.
+        if (PaidFlashExtra(card) is { } flashExtra && !SorceryTimingNow(player) && !(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)))
+        {
+            mana = mana.Plus(ManaCost.Parse(string.Concat(flashExtra.Symbols)));
+            options.Add("FlashExtra");
+        }
+
         // Bargain: the caster may sacrifice an artifact, enchantment or token as the spell is cast (chosen as the cost is paid).
         if (card.Keywords.Contains("Bargain") && State.Battlefield.Any(x => x.Controller == player && (x.Card.IsArtifact || x.Card.IsEnchantment || x.IsToken))
             && Decide(new YesNo(player, "Bargain: sacrifice an artifact, enchantment or token?")).Yes)
@@ -177,6 +184,9 @@ public sealed partial class Game
         if (!card.IsPermanentCard)
             foreach (var spellEffect in spellEffects)
             {
+                // "You may cast this spell as though it had flash …" is read as the spell is cast, not as it resolves.
+                if (spellEffect is Optional { Effect: CastAsThoughFlash } or CastAsThoughFlash)
+                    continue;
                 if (Specialize(spellEffect, options) is not { } specialized)
                     continue;
                 if (options.Contains("Overloaded"))
