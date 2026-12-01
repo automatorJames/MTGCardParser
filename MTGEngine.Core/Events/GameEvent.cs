@@ -110,6 +110,9 @@ public sealed record Ventured(PlayerId Player, int Room) : GameEvent;
 
 /// <summary>A player completed a dungeon, having ventured out of its last room.</summary>
 public sealed record DungeonCompleted(PlayerId Player) : GameEvent;
+
+/// <summary>A door of a room was unlocked: the front or the back half's, as the room entered or by paying for it later; <see cref="Fully"/> when it was the second.</summary>
+public sealed record DoorUnlocked(ObjectId Room, bool Back, bool Fully, PlayerId Player) : GameEvent;
 /// <summary>A permanent phased out (or back in).</summary>
 public sealed record PhaseChanged(ObjectId Object, bool Out) : GameEvent;
 public sealed record Scryed(PlayerId Player, ImmutableList<ObjectId> Top, ImmutableList<ObjectId> Bottom) : GameEvent;

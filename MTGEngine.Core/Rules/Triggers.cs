@@ -271,6 +271,14 @@ public static class Triggers
                 && PlayerIs(exiledThisWay.Player, exiling.Controller, source) && (exiledThisWay.What is not ObjectSelector { Filter: { } wantedCard } || after.Object(moved.Object) is { } exiledCard && Filters.Matches(after, wantedCard with { Zone = null }, exiledCard, source.Controller, source.Id)):
                 return new Matched(true, TargetRef.Of(moved.Object));
 
+            // "When you unlock this door": the door this trigger is printed on.
+            case NamedEvent { Kind: "UnlockThisDoor" } when evt is DoorUnlocked unlocked && unlocked.Room == source.Id
+                && Game.OnFace(unlocked.Back ? (source.Transformed ? source.Card : source.Card.Back) : (source.Transformed ? source.FrontFace : source.Card), trigger):
+                return new Matched(true, TargetRef.Of(source.Id));
+
+            case PlayerEvent { Event: "FullyUnlocksARoom" } fully when evt is DoorUnlocked { Fully: true } opened:
+                return new Matched(PlayerIs(fully.Player, opened.Player, source), TargetRef.Of(opened.Room));
+
             case PlayerEvent { Event: "CompletesADungeon" } completes when evt is DungeonCompleted completed:
                 return new Matched(PlayerIs(completes.Player, completed.Player, source), TargetRef.Of(completed.Player));
 

@@ -1,0 +1,56 @@
+namespace MTGEngine.Core;
+
+/// <summary>Unlock the locked door of a room you control: a special action at sorcery speed, for that half's mana cost.</summary>
+public sealed record UnlockDoor(ObjectId Room) : LegalAction { public override string ToString() => $"unlock a door of {Room}"; }
+
+/// <summary>
+/// Rooms: an enchantment with two doors, cast as either half. The half cast is unlocked as the room enters; the other
+/// door can be unlocked later as a sorcery for its mana cost, after which the room has both halves' abilities, and the
+/// room is fully unlocked. "When you unlock this door" is the door's own trigger; "whenever you fully unlock a room" fires
+/// as the second door opens. Which doors are open is the object's <see cref="DoorsChoice"/>.
+/// </summary>
+public sealed partial class Game
+{
+    public const string DoorsChoice = "Doors";
+
+    /// <summary>Whether both of a room's doors are unlocked.</summary>
+    public static bool FullyUnlocked(GameObject room) => room.Chosen(DoorsChoice) == "Both";
+
+    /// <summary>The face of a room whose door is still locked: the back when the front was cast, the front when the back was. Null when both are open or it isn't a room.</summary>
+    public static CardDefinition LockedDoor(GameObject room) =>
+        (room.FrontFace ?? room.Card).Layout != CardLayout.Room || FullyUnlocked(room) ? null : room.Transformed ? room.FrontFace : room.Card.Back;
+
+    /// <summary>The rooms <paramref name="player"/> could unlock a door of now: at sorcery speed, with the locked half's cost payable.</summary>
+    IEnumerable<LegalAction> UnlockActions(PlayerId player, bool sorcerySpeed)
+    {
+        if (!sorcerySpeed)
+            yield break;
+        foreach (var room in State.Battlefield.Where(x => x.Controller == player).ToList())
+            if (LockedDoor(room) is { } locked && ManaPayment.CanPay(State, player, locked.ManaCost, purpose: new ManaPayment.Purpose(Activating: room)))
+                yield return new UnlockDoor(room.Id);
+    }
+
+    /// <summary>Pays for and unlocks the locked door of <paramref name="roomId"/>.</summary>
+    void Unlock(ObjectId roomId, PlayerId player)
+    {
+        if (State.Object(roomId) is not { Zone: Zone.Battlefield } room || LockedDoor(room) is not { } locked)
+            return;
+        if (!Pay(player, locked.ManaCost, purpose: new ManaPayment.Purpose(Activating: room)))
+            return;
+        Emit(new ChoiceRecorded(roomId, DoorsChoice, "Both"));
+        Emit(new DoorUnlocked(roomId, Back: !room.Transformed, Fully: true, player));
+    }
+
+    /// <summary>As a room enters from the stack, the door of the half that was cast is unlocked.</summary>
+    void UnlockEnteringDoor(ObjectId id)
+    {
+        if (State.Object(id) is not { Zone: Zone.Battlefield } room || (room.FrontFace ?? room.Card).Layout != CardLayout.Room)
+            return;
+        Emit(new ChoiceRecorded(id, DoorsChoice, room.Transformed ? "Back" : "Front"));
+        Emit(new DoorUnlocked(id, Back: room.Transformed, Fully: false, room.Controller));
+    }
+
+    /// <summary>Whether a trigger is one of the given face's abilities (by reference), so "when you unlock this door" is the right door's.</summary>
+    public static bool OnFace(CardDefinition face, Event trigger) =>
+        face is not null && face.Abilities.OfType<TriggeredAbility>().Any(x => ReferenceEquals(x.Trigger, trigger));
+}

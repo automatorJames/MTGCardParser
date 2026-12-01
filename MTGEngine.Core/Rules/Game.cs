@@ -563,6 +563,7 @@ public sealed partial class Game
         }
 
         actions.AddRange(FaceUpActions(player));
+        actions.AddRange(UnlockActions(player, sorcerySpeed));
         actions.AddRange(ForetellActions(player, sorcerySpeed));
         actions.AddRange(PlotActions(player, sorcerySpeed));
         actions.AddRange(SneakActions(player));
@@ -936,6 +937,9 @@ public sealed partial class Game
                 return;
             case TurnFaceUp turn:
                 TurnUp(turn.Permanent, pay: true);
+                return;
+            case UnlockDoor unlock:
+                Unlock(unlock.Room, player);
                 return;
             case ActivateAbility activate:
                 Activate(activate.Source, activate.Index, player);
@@ -1550,6 +1554,9 @@ public sealed partial class Game
                 foreach (var effect in onEntry)
                     Interpreter.Execute(effect, ctx);
             }
+            // A room's cast half has its door unlocked as it enters.
+            if (obj.Zone == Zone.Stack)
+                UnlockEnteringDoor(id);
         }
     }
 

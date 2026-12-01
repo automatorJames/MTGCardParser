@@ -115,6 +115,9 @@ public sealed record Characteristics(
         var restrictions = ImmutableHashSet.CreateBuilder<string>();
         var rules = ImmutableList.CreateBuilder<CombatRule>();
         var abilities = card.Abilities.ToBuilder();
+        // A room with both doors unlocked has both halves' abilities.
+        if (Game.FullyUnlocked(obj) && (obj.Transformed ? obj.FrontFace : card.Back) is { } otherDoor)
+            abilities.AddRange(otherDoor.Abilities);
         var types = card.Types;
         var subtypes = card.Subtypes;
         var supertypes = card.Supertypes;
