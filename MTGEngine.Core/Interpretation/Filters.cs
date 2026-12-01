@@ -115,6 +115,8 @@ public static class Filters
             "TokenWord" => obj.IsToken,
             // "That spell or ability": what's on the stack.
             "StackObjectKind" => obj.Zone == Zone.Stack,
+            // "Outlaws": assassins, mercenaries, pirates, rogues and warlocks.
+            "CreatureTypeGroup" => kind.Value == "Outlaw" && traits.Subtypes.Any(_outlaws.Contains),
             "PlayerIdentity" => false,
             nameof(ObjectKind) => kind.Value switch
             {

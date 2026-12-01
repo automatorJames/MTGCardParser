@@ -235,6 +235,17 @@ public static class KeywordAbilities
                     new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1)))));
                 break;
             }
+            // Training: whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature.
+            case "Training":
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))),
+                    new Controls(You, new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", Vocabulary: "CombatState")],
+                        With: [new CharacteristicCompared("Power", Comparison.Greater, new Self(), "Power")]), Other: true)));
+                break;
+            // Amplify N: as this creature enters, put N +1/+1 counters on it for each card sharing a creature type with it that you reveal from your hand (all of them).
+            case "Amplify" when keyword.Amount is Fixed:
+                yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(null, new CounterSpec("+1/+1", new Product(new Fixed(amount),
+                    new CountOf(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], With: [new SharesCharacteristic("CreatureType", new Self())], Zone: new ZoneRef(nameof(Zone.Hand), You)))))))]));
+                break;
             case "LevelUp" when keyword.Cost is { } cost:
                 yield return new ActivatedAbility([cost], new PutCounters(new Self(), new CounterSpec("level", new Fixed(1))));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);

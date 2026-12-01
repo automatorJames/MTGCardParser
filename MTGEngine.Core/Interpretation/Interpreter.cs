@@ -954,7 +954,7 @@ public static class Interpreter
                             break;
                         }
                         // "Add one mana of the chosen color": the color chosen as the source entered.
-                        case ManaChoice { Choice: "TheChosenColor" } chosen:
+                        case ManaChoice { Choice: "TheChosenColor" or "ThatColor" } chosen:
                         {
                             var count = Quantities.Evaluate(chosen.Count, ctx) ?? 1;
                             if (ctx.Source is { } chooser && Colors.OfName(state.Object(chooser)?.Chosen("Color")) is { } color)

@@ -144,6 +144,10 @@ public static class Quantities
                 return ctx.LastAmount;
             case Special { Kind: "TheDifference" }:
                 return ctx.Game?.LastDifference;
+            case Special { Kind: "TwiceThatMany" }:
+                return ctx.LastAmount * 2;
+            case Special { Kind: "TwiceX" }:
+                return ctx.X * 2;
             // "For each 1 damage prevented this way": what the shield just stopped.
             case DamageOrLifeTotal { Unit: "Damage", Change: "Prevented", When: "ThisWay" }:
                 return ctx.LastAmount;

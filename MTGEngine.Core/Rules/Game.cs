@@ -791,6 +791,10 @@ public sealed partial class Game
 
         Emit(new ModesChosen(player, chosen.ToImmutableList()));
         _modeCost = chosen.Select(m => modal.Modes[m].Cost).OfType<PayMana>().Aggregate(entwined ? entwine : ManaCost.Free, (sum, cost) => sum.Plus(ManaCost.Parse(string.Concat(cost.Symbols))));
+        // Escalate: its cost once for each mode chosen beyond the first.
+        if (source is { } escalating && State.Object(escalating) is { } spellCard && KeywordCost(spellCard.Card, "Escalate") is PayMana escalate)
+            for (var extra = 1; extra < chosen.Count; extra++)
+                _modeCost = _modeCost.Plus(ManaCost.Parse(string.Concat(escalate.Symbols)));
         var steps = chosen.Select(m => modal.Modes[m].Effect).ToList();
         return (steps.Count == 1 ? steps[0] : new Sequence(steps), null);
     }
@@ -1357,7 +1361,7 @@ public sealed partial class Game
             StartEngines();
 
             foreach (var player in State.Players.Where(x => !x.Lost))
-                if (player.Life <= 0 || player.DrewFromEmptyLibrary || player.Poison >= 10)
+                if ((player.Life <= 0 || player.DrewFromEmptyLibrary || player.Poison >= 10) && !OutcomeBarred(player.Id, "Lose"))
                 {
                     Emit(new PlayerLost(player.Id, player.Life <= 0 ? "life" : player.Poison >= 10 ? "poison" : "empty library"));
                     changed = true;
@@ -1675,9 +1679,15 @@ public sealed partial class Game
                 && Conditions.Evaluate(conditional.If, EffectContext.Snapshot(State, controller, obj.Id)) == true)
                 Consider(new ReplacementAbility(enters), entering);
         foreach (var other in State.Battlefield.Where(x => x.Id != obj.Id))
+        {
             foreach (var replacement in other.Card.Abilities.OfType<ReplacementAbility>()
                 .Concat(State.Temporary.Where(x => x.Target == other.Id && x.ActiveIn(State)).SelectMany(x => x.Abilities ?? []).OfType<ReplacementAbility>()))
                 Consider(replacement, other);
+            // "Each other creature you control enters with an additional +1/+1 counter on it": a standing rule on another permanent.
+            foreach (var standing in other.Card.Abilities.OfType<StaticAbility>().Where(x => x.Effect is EntersBattlefield { Objects: ObjectSelector or Union }))
+                if (standing.While is null || Conditions.Evaluate(standing.While, EffectContext.Snapshot(State, other.Controller, other.Id)) == true)
+                    Consider(new ReplacementAbility(standing.Effect), other);
+        }
 
         return tapped;
     }
@@ -1878,7 +1888,20 @@ public sealed partial class Game
 
     public void Win(PlayerId player)
     {
+        if (OutcomeBarred(player, "Win"))
+            return;
         foreach (var other in State.PlayersInGame.Where(x => x != player).ToList())
             Emit(new PlayerLost(other, "opponent won"));
+    }
+
+    /// <summary>"You can't lose the game and your opponents can't win the game": a standing rule barring that outcome for the player.</summary>
+    bool OutcomeBarred(PlayerId player, string result)
+    {
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State))
+            foreach (var step in effect is Sequence sequence ? sequence.Steps : [effect])
+                if (step is GameOutcome { Cant: true } barred && barred.Result == result
+                    && Resolver.Players(barred.Player, EffectContext.Snapshot(State, source.Controller, source.Id)).Contains(player))
+                    return true;
+        return false;
     }
 }

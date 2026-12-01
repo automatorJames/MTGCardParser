@@ -197,7 +197,7 @@ public static class InterpreterSupport
     [
         "EntersTheBattlefield", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
         "IsPutIntoAGraveyard", "LeavesTheBattlefield", "LeavesTheBattlefieldWithoutDying", "IsPutIntoExileFromTheBattlefield", "Attacks", "AttacksOrBlocks",
-        "AttacksAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "PutIntoYourGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
+        "AttacksAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
         "DealsCombatDamage", "DealsDamage", "DealsDamageToAPlayer", "DealsDamageToAnOpponent", "DealsDamageToACreature", "DealsDamageToYou",
         "DealsDamageToAPlayerOrPlaneswalker", "IsDealtDamage", "IsDealtCombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp",
@@ -213,7 +213,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _kindVocabularies =
     [
-        nameof(ObjectKind), "TokenWord", "PlayerIdentity", "ManaColor", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation",
+        nameof(ObjectKind), "TokenWord", "PlayerIdentity", "ManaColor", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CreatureTypeGroup", "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation",
     ];
 
     /// <summary>
@@ -366,7 +366,7 @@ public static class InterpreterSupport
             Animate { Duration: { } duration } when !Keeps(duration) => $"Animate.Duration[{Describe(duration)}]",
             Animate { Transforms: true } => "Animate.Transforms",
             ObjectSelector { Quantifier: Quantifier.Count, Count: null } => "ObjectSelector.Count",
-            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference") } special => $"Special.{special.Kind}",
+            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX") } special => $"Special.{special.Kind}",
             Variable { Name: not ("X" or "x") } variable => $"Variable.{variable.Name}",
             ObjectEvent objectEvent when objectEvent.Events.All(x => !_objectEvents.Contains(x)) => $"ObjectEvent.{objectEvent.Events.FirstOrDefault()}",
             ObjectEvent { By: not null } byEvent when byEvent.Events.Any(x => x is not ("BecomesTarget" or "Discarded")) || !Triggers.TargetedByKinds.Contains(byEvent.By) => "ObjectEvent.By",
@@ -393,7 +393,7 @@ public static class InterpreterSupport
             ZoneRef { Position: not (null or "Top" or "Third" or "Bottom" or "TopOrBottom") } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
             PutCounters { Counters.Kind: null, Counters.Count: not (null or Special { Kind: "All" }) } => "PutCounters.Kind",
-            ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" or "AnyTypeProduced") } choice => $"ManaChoice.{choice.Choice}",
+            ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" or "ThatColor" or "AnyTypeProduced") } choice => $"ManaChoice.{choice.Choice}",
             Destroy { Manner: not (null or "CantBeRegenerated") } destroy => $"Destroy.{destroy.Manner}",
             Exile { Until: not (null or UntilThisLeaves) } => "Exile.Until",
             CombatEncounterEvent encounter when !Triggers.EncounterKinds.Contains(encounter.Encounter) => $"CombatEncounterEvent.{encounter.Encounter}",
@@ -528,6 +528,8 @@ public static class InterpreterSupport
         {
             Pump { Duration: null } => true,
             Skip { Phase: { } skipped, Turns: null, Event: null } when Game.SkippableStep(skipped.Phase) is not null => true,
+            GameOutcome { Cant: true, Result: "Win" or "Lose" } => true,
+            EntersBattlefield { Objects: ObjectSelector or Union, If: null, With.Count: > 0 } => true,
             CombatRestriction { Duration: null } => true,
             MustCombat { Period: null or "EachCombat" } => true,
             CantBeTargeted { Duration: null } => true,

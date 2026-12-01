@@ -10,9 +10,9 @@ public static class Keywords
         "Indestructible", "Hexproof", "Shroud", "Infect", "Fear", "Intimidate", "Shadow", "Horsemanship", "Skulk",
         // Casting.
         "Flash", "Kicker", "Convoke", "Flashback", "Buyback", "Affinity", "Rebound", "Madness", "Suspend", "Foretell",
-        "Evoke", "Dash", "Plot", "Entwine", "Storm", "Delve", "Improvise", "Spree", "Offspring", "Warp", "Awaken", "Bestow", "Overload", "Escape", "Retrace", "SplitSecond", "Casualty", "Cascade", "Dredge", "Sneak", "Surge", "Spectacle", "Blitz", "JumpStart", "Prototype", "Splice", "Miracle",
+        "Evoke", "Dash", "Plot", "Entwine", "Storm", "Delve", "Improvise", "Spree", "Offspring", "Warp", "Awaken", "Bestow", "Overload", "Escape", "Retrace", "SplitSecond", "Casualty", "Cascade", "Dredge", "Sneak", "Surge", "Spectacle", "Mayhem", "Escalate", "Blitz", "JumpStart", "Prototype", "Splice", "Miracle",
         // Expanded into abilities (see KeywordAbilities).
-        "Equip", "Cycling", "Typecycling", "Unearth", "Craft", "Champion", "Hideaway", "Reconfigure", "BattleCry", "ForMirrodin", "Mobilize", "Enlist", "Afterlife", "Provoke", "Increment", "LevelUp", "Crew", "Prowess", "Exalted", "Flanking", "Bushido", "Bloodthirst", "Ward", "Echo", "CumulativeUpkeep", "Vanishing", "Fading", "Soulshift", "Fabricate", "Backup", "StartYourEngines", "Renown", "Sunburst", "Learn", "Ninjutsu",
+        "Equip", "Cycling", "Typecycling", "Unearth", "Craft", "Champion", "Hideaway", "Reconfigure", "BattleCry", "ForMirrodin", "Mobilize", "Enlist", "Afterlife", "Provoke", "Increment", "Training", "Amplify", "LevelUp", "Crew", "Prowess", "Exalted", "Flanking", "Bushido", "Bloodthirst", "Ward", "Echo", "CumulativeUpkeep", "Vanishing", "Fading", "Soulshift", "Fabricate", "Backup", "StartYourEngines", "Renown", "Sunburst", "Learn", "Ninjutsu",
         "Scavenge", "Embalm", "Eternalize", "Transmute", "Modular", "Unleash", "Mentor", "Evolve", "Extort", "Clash", "Rampage",
         "Saddle", "Station", "Riot", "Afflict", "Annihilator", "Outlast", "Decayed", "Reinforce", "Ingest", "Graft", "Incubate", "Earthbend",
         "Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt",

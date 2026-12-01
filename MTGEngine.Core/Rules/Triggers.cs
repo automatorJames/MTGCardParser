@@ -20,6 +20,9 @@ public static class Triggers
         // "When a spell or ability an opponent controls causes you to discard this card": the card itself, now in the graveyard.
         if (evt is Discarded { Card: var thrown } && after.Object(thrown) is { } discardedCard && !sources.Any(x => x.Id == thrown))
             sources.Add(discardedCard);
+        // "When this card is put into your graveyard from your library": likewise.
+        if (evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard, Object: var milled } && after.Object(milled) is { } milledCard && !sources.Any(x => x.Id == milled))
+            sources.Add(milledCard);
 
         foreach (var source in sources)
         {
@@ -465,6 +468,8 @@ public static class Triggers
                 // "Whenever a land card is put into your graveyard from anywhere": judged as the card it now is in the graveyard.
                 "PutIntoYourGraveyardFromAnywhere" when evt is ZoneMoved { To: Zone.Graveyard } intoMine && after.Object(intoMine.Object)?.Owner == source.Controller =>
                     Subject(trigger, intoMine.Object, source, after, before, judgedIn: Zone.Graveyard),
+                "PutIntoYourGraveyardFromYourLibrary" when evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard } fromLibrary && after.Object(fromLibrary.Object)?.Owner == source.Controller =>
+                    Subject(trigger, fromLibrary.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "LeavesTheBattlefield" or "LeaveTheBattlefield" or "LeavesTheBattlefieldWithoutDying" when evt is ZoneMoved { From: Zone.Battlefield } leaves =>
                     Subject(trigger, leaves.Object, source, after, before),
                 "IsPutIntoExileFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile } exiled =>

@@ -31,8 +31,11 @@ public sealed partial class Game
     /// <summary>The alternative index that marks casting a card from the graveyard transformed for its disturb cost.</summary>
     public const int DisturbCast = -25;
 
+    /// <summary>The alternative index that marks casting a card from the graveyard for its mayhem cost, the turn it was discarded.</summary>
+    public const int MayhemCast = -29;
+
     /// <summary>Keyword costs paid instead of the mana cost that aren't offered from the hand at the usual times (see <see cref="KeywordCast"/>).</summary>
-    static readonly (string Keyword, int Index, string Option)[] _otherZoneCasts = [("Escape", EscapeCast, "Escaped"), ("Sneak", SneakCast, "Sneak"), ("Miracle", MiracleCast, "Miracle")];
+    static readonly (string Keyword, int Index, string Option)[] _otherZoneCasts = [("Escape", EscapeCast, "Escaped"), ("Sneak", SneakCast, "Sneak"), ("Miracle", MiracleCast, "Miracle"), ("Mayhem", MayhemCast, "Mayhem")];
 
     /// <summary>Miracle: the first card a player draws in a turn, if it has miracle, may be cast right away for its miracle cost.</summary>
     void Miracle(ObjectId card, PlayerId player)
@@ -89,6 +92,9 @@ public sealed partial class Game
             yield return new CastSpell(obj.Id, 0, Alternative: RetraceCast);
         if (obj.Card.Keywords.Contains("JumpStart") && CanAffordToCast(obj, player) && AdditionalPayable(_jumpStartCost, player, obj.Id, 0))
             yield return new CastSpell(obj.Id, 0, Alternative: JumpStartCast);
+        // Mayhem: from the graveyard for its mayhem cost, if it was discarded this turn.
+        if (KeywordCost(obj.Card, "Mayhem") is { } mayhem && State.ThisTurnEventList.OfType<Discarded>().Any(x => x.Card == obj.Id) && AdditionalPayable(mayhem, player, obj.Id, 0) && KeywordCastPayable(obj, player, mayhem))
+            yield return new CastSpell(obj.Id, 0, Alternative: MayhemCast);
     }
 
     /// <summary>Split second: while a spell with it is on the stack, players can't cast spells or activate abilities other than mana abilities.</summary>
