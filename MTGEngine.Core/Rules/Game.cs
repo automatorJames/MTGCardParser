@@ -30,6 +30,11 @@ public sealed partial class Game
     public Dictionary<PlayerId, int> TurnsToSkip { get; } = new();
     public bool LastOptionalTaken { get; set; }
 
+    /// <summary>"Repeat this process": how many more passes over the running effect's steps are asked for, which pass is running, and how deep in nested sequences execution is (only the outermost repeats).</summary>
+    public int RepeatsRemaining { get; set; }
+    public int RepeatPass { get; set; }
+    public int ProcessDepth { get; set; }
+
     /// <summary>Whether the last condition an effect checked held, for the "otherwise" after it.</summary>
     public bool LastConditionHeld { get; set; }
 
@@ -1237,9 +1242,7 @@ public sealed partial class Game
             return;
         }
 
-        var ctx = EffectContext.For(this, item, item.Subject);
-        foreach (var effect in item.Effects)
-            ctx = Interpreter.Execute(effect, ctx);
+        var ctx = Interpreter.ExecuteSteps(item.Effects, EffectContext.For(this, item, item.Subject));
         if (item.Kind == StackKind.Triggered && item.DelayedId is { } delayedId && State.DelayedTriggers.FirstOrDefault(x => x.Id == delayedId) is not { Repeats: true })
             Emit(new DelayedTriggerRemoved(delayedId));
 

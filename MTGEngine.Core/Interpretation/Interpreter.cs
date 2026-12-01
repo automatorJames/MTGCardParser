@@ -7,6 +7,52 @@ namespace MTGEngine.Core;
 /// </summary>
 public static class Interpreter
 {
+    /// <summary>
+    /// Runs steps in order, and runs them all again for each "repeat this process" they ask for (at most fifty passes). Only
+    /// the outermost run repeats: a repeat inside a nested sequence means the whole process.
+    /// </summary>
+    public static EffectContext ExecuteSteps(IReadOnlyList<Effect> steps, EffectContext ctx)
+    {
+        var game = ctx.Game;
+        if (game is null || game.ProcessDepth > 0)
+        {
+            if (game is not null)
+                game.ProcessDepth++;
+            try
+            {
+                foreach (var step in steps)
+                    ctx = Execute(step, ctx);
+            }
+            finally
+            {
+                if (game is not null)
+                    game.ProcessDepth--;
+            }
+            return ctx;
+        }
+        game.ProcessDepth = 1;
+        try
+        {
+            game.RepeatsRemaining = 0;
+            for (var pass = 0; pass < 50; pass++)
+            {
+                game.RepeatPass = pass;
+                foreach (var step in steps)
+                    ctx = Execute(step, ctx);
+                if (game.RepeatsRemaining <= 0)
+                    break;
+                game.RepeatsRemaining--;
+            }
+        }
+        finally
+        {
+            game.ProcessDepth = 0;
+            game.RepeatPass = 0;
+            game.RepeatsRemaining = 0;
+        }
+        return ctx;
+    }
+
     public static EffectContext Execute(Effect effect, EffectContext ctx)
     {
         // Steps leave what they found under bindings ("the rest" after "put one of them into your hand"), so there's always somewhere to put it.
@@ -111,8 +157,14 @@ public static class Interpreter
             }
 
             case Sequence sequence:
-                foreach (var step in sequence.Steps)
-                    ctx = Execute(step, ctx);
+                return ExecuteSteps(sequence.Steps, ctx);
+
+            // "Repeat this process" (once more, when the condition it sits in held), "repeat this process six more times": asks the outermost run for more passes.
+            case Repeat { ForEach: null } repeat:
+                if (repeat.Times is null)
+                    game.RepeatsRemaining += 1;
+                else if (game.RepeatPass == 0)
+                    game.RepeatsRemaining += Quantities.Evaluate(repeat.Times, ctx) ?? 0;
                 return ctx;
 
             // "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield": each in turn, for themselves.
@@ -132,9 +184,18 @@ public static class Interpreter
             {
                 var chooser = optional.Chooser is null ? ctx.Controller : Resolver.Players(optional.Chooser, ctx).FirstOrDefault(ctx.Controller);
                 var yes = game.Decide(new YesNo(chooser, $"You may: {Describe(optional.Effect)}")).Yes;
-                game.LastOptionalTaken = yes;
                 game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no"));
-                return yes ? Execute(optional.Effect, ctx) : ctx;
+                if (!yes)
+                {
+                    game.LastOptionalTaken = false;
+                    // "If they don't, they lose 3 life": the one who declined.
+                    return optional.Chooser is null ? ctx : ctx with { Last = [TargetRef.Of(chooser)] };
+                }
+                // "If you do": saying yes to something that then does nothing (no land in hand to put) isn't doing it.
+                var before = game.Log.Count;
+                ctx = Execute(optional.Effect, ctx);
+                game.LastOptionalTaken = game.Log.Count > before;
+                return ctx;
             }
 
             case Conditional conditional:
