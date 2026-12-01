@@ -439,12 +439,18 @@ public static class Triggers
                     Subject(trigger, died.Object, source, after, before),
                 "IsPutIntoAGraveyardFromAnywhere" or "IsPutIntoAGraveyard" when evt is ZoneMoved { To: Zone.Graveyard } toGraveyard =>
                     Subject(trigger, toGraveyard.Object, source, after, before),
+                // "Whenever a land card is put into your graveyard from anywhere": judged as the card it now is in the graveyard.
+                "PutIntoYourGraveyardFromAnywhere" when evt is ZoneMoved { To: Zone.Graveyard } intoMine && after.Object(intoMine.Object)?.Owner == source.Controller =>
+                    Subject(trigger, intoMine.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "LeavesTheBattlefield" or "LeaveTheBattlefield" or "LeavesTheBattlefieldWithoutDying" when evt is ZoneMoved { From: Zone.Battlefield } leaves =>
                     Subject(trigger, leaves.Object, source, after, before),
                 "IsPutIntoExileFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile } exiled =>
                     Subject(trigger, exiled.Object, source, after, before),
                 "Attacks" or "AttacksOrBlocks" or "AttacksAlone" or "AttacksYou" or "AttacksAPlayer" when evt is AttackersDeclared attackers =>
                     name == "AttacksAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
+                // "Whenever a creature attacks you or a planeswalker you control": an opponent's attack (there is no one else to attack).
+                "AttacksYouOrAPlaneswalkerYouControl" when evt is AttackersDeclared attackingMe && attackingMe.Player != source.Controller =>
+                    AnySubject(trigger, attackingMe.Attackers, source, after),
                 "Blocks" or "AttacksOrBlocks" or "BlocksOrBecomesBlocked" or "BlocksACreature" when evt is BlockersDeclared blockers =>
                     AnySubject(trigger, blockers.Blocks.Keys, source, after),
                 "BecomesBlocked" or "BlocksOrBecomesBlocked" when evt is BlockersDeclared blocked =>

@@ -49,6 +49,8 @@ public static class Interpreter
             game.ProcessDepth = 0;
             game.RepeatPass = 0;
             game.RepeatsRemaining = 0;
+            foreach (var key in game.ProcessChoices.Keys.Where(x => x.Source == ctx.Source).ToList())
+                game.ProcessChoices.Remove(key);
         }
         return ctx;
     }

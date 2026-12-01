@@ -546,8 +546,48 @@ public static class TargetSlots
     static bool Protected(GameState state, GameObject obj, PlayerId by, ObjectId? source)
     {
         var traits = Characteristics.Of(state, obj);
-        if (source is { } targeting && state.Object(targeting) is { } spell && Keywords.ProtectedFrom(state, obj, traits, spell))
+        if (source is { } targeting && state.Object(targeting) is { } spell && (Keywords.ProtectedFrom(state, obj, traits, spell) || WardedFrom(state, obj, spell)))
             return true;
         return traits.HasKeyword("Shroud") || traits.Cant("BeTargeted") || (traits.HasKeyword("Hexproof") || traits.Cant("BeTargetedByOpponents")) && obj.Controller != by;
     }
+
+    /// <summary>
+    /// "Can't be the target of nongreen spells or abilities from nongreen sources", "enchanted creature can't be the target of
+    /// abilities from artifact sources": a standing rule whose qualifiers describe the targeting spell, or (the "from" ones) the
+    /// source of the targeting ability.
+    /// </summary>
+    static bool WardedFrom(GameState state, GameObject obj, GameObject targeter)
+    {
+        var isSpell = targeter.Zone == Zone.Stack;
+        foreach (var (effect, holder) in Characteristics.ActiveStatics(state))
+        {
+            if (effect is not CantBeTargeted { ByQualifiers: { Count: > 0 } qualifiers } rule)
+                continue;
+            var covers = rule.Objects switch
+            {
+                null or Self => obj.Id == holder.Id,
+                // "Enchanted creature": what the rule's source is attached to.
+                ObjectSelector { Quantifier: Quantifier.Attached } => holder.AttachedTo == obj.Id,
+                ObjectSelector selector => Filters.Matches(state, selector.Filter, obj, holder.Controller, holder.Id, selector.Other ? holder.Id : null),
+                _ => false,
+            };
+            if (!covers)
+                continue;
+            var by = rule.By ?? [];
+            if (by.Count > 0 && !by.Any(x => x is "SpellsOrAbilities" || (isSpell ? x == "Spells" : x == "Abilities")))
+                continue;
+            var relevant = qualifiers.Where(q => q.Quality.StartsWith("From") != isSpell).ToList();
+            if (relevant.Count == 0)
+                relevant = qualifiers.ToList();
+            var traits = Characteristics.Of(state, targeter);
+            if (relevant.All(q => QualityFits(q.Quality.StartsWith("From") ? q.Quality[4..] : q.Quality, targeter, traits) != q.Negated))
+                return true;
+        }
+        return false;
+    }
+
+    static bool QualityFits(string quality, GameObject obj, Characteristics traits) =>
+        Colors.OfName(quality) is { } color ? traits.Colors.Contains(color)
+            : quality == "Colorless" ? traits.Colors.Count == 0
+            : traits.Types.Contains(quality) || traits.Subtypes.Contains(quality) || obj.Card.Types.Contains(quality) || obj.Card.Subtypes.Contains(quality);
 }

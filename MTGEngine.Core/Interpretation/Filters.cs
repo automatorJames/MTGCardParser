@@ -458,6 +458,9 @@ public static class Filters
                     };
                 });
             }
+            // "Creatures of the creature type of your choice": chosen as the effect is read, once per effect.
+            case OfChosen { Characteristic: "OfTheCreatureTypeOfYourChoice" } when ctx?.Game is { } game:
+                return game.ProcessChoice("CreatureType", ctx) is { } type && traits.Subtypes.Contains(type);
             case OfChosen chosen:
                 return Choices.Matches(chosen.Characteristic, source is { } holder ? state.Object(holder) : null, obj, traits) == true;
             case Satisfying satisfying when ctx is not null:

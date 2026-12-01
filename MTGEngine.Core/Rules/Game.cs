@@ -35,6 +35,23 @@ public sealed partial class Game
     public int RepeatPass { get; set; }
     public int ProcessDepth { get; set; }
 
+    /// <summary>"Creatures of the creature type of your choice": choices an effect makes as it's read, by its source and kind, kept while that source's effect runs.</summary>
+    public Dictionary<(ObjectId? Source, string Kind), string> ProcessChoices { get; } = new();
+
+    /// <summary>The choice of <paramref name="kind"/> for the running effect: made once (by its controller) and kept until the effect is done.</summary>
+    public string ProcessChoice(string kind, EffectContext ctx)
+    {
+        if (ProcessChoices.TryGetValue((ctx.Source, kind), out var chosen))
+            return chosen;
+        var options = Choices.Options(kind, ctx.Controller, ctx, null);
+        if (options is not { Count: > 0 })
+            return null;
+        var value = options[Math.Clamp(Decide(new ChooseOne(ctx.Controller, $"Choose a {kind}", options)).Index, 0, options.Count - 1)];
+        Emit(new ChoiceMade(ctx.Controller, kind, value));
+        ProcessChoices[(ctx.Source, kind)] = value;
+        return value;
+    }
+
     /// <summary>Whether the last condition an effect checked held, for the "otherwise" after it.</summary>
     public bool LastConditionHeld { get; set; }
 
