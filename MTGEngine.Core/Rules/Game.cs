@@ -1583,6 +1583,48 @@ public sealed partial class Game
     }
 
     /// <summary>Puts the abilities triggered by the events since the last check on the stack, active player's first; true when any were.</summary>
+    /// <summary>
+    /// Panharmonicon and its kin: "if an artifact or creature entering (a creature dying, a creature attacking) causes a triggered
+    /// ability of a permanent you control to trigger, that ability triggers an additional time": the triggers an event caused, again.
+    /// </summary>
+    IEnumerable<PendingTrigger> AdditionalTriggersFor(GameEvent evt, List<PendingTrigger> fromEvent, GameState after)
+    {
+        if (fromEvent.Count == 0)
+            yield break;
+        foreach (var holder in after.Battlefield.ToList())
+            foreach (var ability in Characteristics.AbilitiesOf(after, holder).OfType<StaticAbility>())
+            {
+                if (ability.Effect is not AdditionalTriggers more)
+                    continue;
+                var ctx = new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+                if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)
+                    continue;
+                // The objects whose entering, dying or attacking this event is.
+                ImmutableList<ObjectId> causes = (more.Event, evt) switch
+                {
+                    ("Entering", ZoneMoved { To: Zone.Battlefield } entered) => [entered.Object],
+                    ("Dying", ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } died) => [died.Object],
+                    ("Attacking", AttackersDeclared attacked) => attacked.Attackers,
+                    _ => [],
+                };
+                bool Caused(ObjectId id) =>
+                    (after.Object(id) ?? after.LastKnownOf(id)) is { } cause
+                    && (more.Cause is not ObjectSelector { Filter: var wanted } || Filters.Matches(after, wanted with { Zone = null }, cause with { Zone = Zone.Battlefield }, holder.Controller, holder.Id, ctx: ctx));
+                var caused = causes.Where(Caused).ToList();
+                if (caused.Count == 0)
+                    continue;
+                foreach (var trigger in fromEvent)
+                {
+                    // The ability must be one of the permanents the holder names ("a permanent you control"), and about a cause that qualifies.
+                    if (more.Source is ObjectSelector { Filter: var ofWhich } && !Filters.Matches(after, ofWhich with { Zone = null }, trigger.Source with { Zone = Zone.Battlefield }, holder.Controller, holder.Id, ctx: ctx))
+                        continue;
+                    if (trigger.Subject is { IsObject: true } about && causes.Contains(about.Object.Value) && !caused.Contains(about.Object.Value))
+                        continue;
+                    yield return trigger;
+                }
+            }
+    }
+
     bool PutTriggersOnStack()
     {
         var pending = _pending.ToList();
@@ -1592,7 +1634,11 @@ public sealed partial class Game
         if (pending.Count == 0 && triggered.Count == 0)
             return false;
         foreach (var (evt, before, after) in pending)
-            triggered.AddRange(Triggers.For(evt, after, before));
+        {
+            var fromEvent = Triggers.For(evt, after, before).ToList();
+            triggered.AddRange(fromEvent);
+            triggered.AddRange(AdditionalTriggersFor(evt, fromEvent, after));
+        }
         // "Whenever one or more creatures die" triggers once for all that happened together.
         var once = new HashSet<(ObjectId, TriggeredAbility)>();
         triggered.RemoveAll(x => x.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } } && !once.Add((x.Source.Id, x.Ability)));
