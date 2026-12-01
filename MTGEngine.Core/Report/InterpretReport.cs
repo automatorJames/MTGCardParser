@@ -246,6 +246,8 @@ public static class InterpreterSupport
             CantBeTargeted { Objects: Self } => true,
             // Looking at hidden cards changes nothing in the game (the engine keeps no secrets from its agents).
             Optional { Effect: LookAt } or LookAt => true,
+            // "You may exert this creature as it attacks": asked as attackers are declared (Game.AsTheyAttack); its "when you do" follows as a trigger.
+            Optional { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["Attacks"] } } } => true,
             _ => false,
         };
         if (!read)
@@ -386,7 +388,8 @@ public static class InterpreterSupport
             Related { Relation: not (Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy) } related => $"Related.{related.Relation}",
             Happened happened when !HappenedHandled(happened) => $"Happened[{happened.Event?.GetType().Name}{(happened.Event is NamedEvent named ? "." + named.Kind : "")}]",
             PayCost { Cost: ActionCost { Action: var paid } } when !Game.PayableActions.Contains(paid.GetType()) => $"PayCost[ActionCost.{paid.GetType().Name}]",
-            PayCost { Cost: not (PayMana or PayLife or ActionCost) } pay => $"PayCost[{pay.Cost?.GetType().Name}]",
+            PayCost { Cost: not (PayMana or PayLife or ActionCost or CompoundCost) } pay => $"PayCost[{pay.Cost?.GetType().Name}]",
+            PayCost { Cost: CompoundCost { Parts: var parts } } when parts.Any(p => KeywordAbilities.CostOf(p) is not (PayMana or PayLife or ActionCost)) => "PayCost[CompoundCost.Part]",
             PayCost { Cost: PayMana mana } when mana.Symbols.Any(x => x.Contains('e', StringComparison.OrdinalIgnoreCase)) && !mana.Symbols.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)) => "PayCost.Energy",
             Controlled { Relation: not ("Control" or "Own") } controlled => $"Controlled.{controlled.Relation}",
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
@@ -468,7 +471,7 @@ public static class InterpreterSupport
             WouldHappen { What: not DealDamage } would => $"WouldHappen.{would.What?.GetType().Name}",
             Qualifier { Vocabulary: "DamageHistory", Quality: not ("DealtDamageThisWay" or "DealtDamageThisTurn") } history => $"Qualifier[DamageHistory.{history.Quality}]",
             ReplacementAbility { Effect: AsEventHappens { When: not ObjectEvent } } => "AsEventHappens.When",
-            AsEventHappens { When: ObjectEvent happens } when happens.Events.All(x => x is not ("EntersTheBattlefield" or "EntersOrTransforms" or "Enters")) => $"AsEventHappens.{happens.Events.FirstOrDefault()}",
+            AsEventHappens { When: ObjectEvent happens } when happens.Events.All(x => x is not ("EntersTheBattlefield" or "EntersOrTransforms" or "Enters" or "Attacks")) => $"AsEventHappens.{happens.Events.FirstOrDefault()}",
             AdditionalCost { Spells: not Self } => "AdditionalCost.Spells",
             AlternativeCost { Replaces: not "ThisSpellsManaCost" } alternative => $"AlternativeCost.{alternative.Replaces}",
             Convoke { Spells: not (null or Self) } => "Convoke.Spells",

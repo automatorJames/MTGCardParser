@@ -408,7 +408,7 @@ public static class Interpreter
                         if (game.Sacrifice(player, id))
                             affected.Add(TargetRef.Of(id));
                 }
-                return ctx with { Affected = affected.ToImmutableList(), Last = affected.ToImmutableList() };
+                return ctx with { Affected = affected.ToImmutableList(), Last = affected.ToImmutableList(), LastAmount = affected.Count };
             }
 
             case Tap tap:
@@ -1479,6 +1479,9 @@ public static class Interpreter
                                 paid = true;
                             }
                             break;
+                        case CompoundCost compound:
+                            paid = PayCompound(game, who, compound, ctx, $"Pay the cost to prevent: {Describe(unless.Effect)}?");
+                            break;
                         default:
                             game.Skip(unless.Payment.Cost, "unless-cost kind");
                             break;
@@ -1714,6 +1717,9 @@ public static class Interpreter
                         break;
                     case ActionCost:
                         break;
+                    case CompoundCost compound:
+                        paid = PayCompound(game, payer, compound, ctx, null);
+                        break;
                     default:
                         game.Skip(pay.Cost, "payment kind");
                         break;
@@ -1811,18 +1817,62 @@ public static class Interpreter
     {
         if (selector is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } objects)
         {
-            var count = objects.Quantifier == Quantifier.Any ? 1 : Quantities.Evaluate(objects.Count, ctx) ?? 1;
+            var anyNumber = objects.Count is Special { Kind: "AnyNumber" };
+            var count = objects.Quantifier == Quantifier.Any ? 1 : anyNumber ? int.MaxValue : Quantities.Evaluate(objects.Count, ctx) ?? 1;
             var candidates = Resolver.Candidates(objects.Filter, ctx)
                 .Where(obj => (!mustControl || obj.Controller == player) && Filters.Matches(ctx.State, objects.Filter, obj, ctx.Controller, ctx.Source, objects.Other ? ctx.Source : null, ctx: ctx))
                 .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
             if (candidates.Count == 0)
                 return [];
+            if (anyNumber)
+            {
+                var picked = ctx.Game.Decide(new ChooseTargets(player, prompt, candidates, 0, candidates.Count)).Targets ?? [];
+                return picked.Where(x => x.IsObject && candidates.Contains(x)).Select(x => x.Object.Value).Distinct().ToImmutableList();
+            }
             var take = Math.Min(count, candidates.Count);
             var chosen = candidates.Count <= take ? candidates : ctx.Game.Decide(new ChooseTargets(player, prompt, candidates, take, take)).Targets ?? candidates.Take(take).ToImmutableList();
             return chosen.Where(x => x.IsObject).Select(x => x.Object.Value).Take(take).ToImmutableList();
         }
 
         return Resolver.Objects(selector, ctx).Where(id => !mustControl || ctx.State.Object(id)?.Controller == player).ToImmutableList();
+    }
+
+    /// <summary>Pays a cost of several parts ("{2}, pay 2 life") all at once, if every part can be paid (and, with a <paramref name="ask"/> prompt, the payer agrees).</summary>
+    static bool PayCompound(Game game, PlayerId payer, CompoundCost compound, EffectContext ctx, string ask)
+    {
+        var state = game.State;
+        var mana = ManaCost.Free;
+        var withMana = false;
+        var life = 0;
+        List<Effect> actions = [];
+        foreach (var part in compound.Parts)
+            switch (KeywordAbilities.CostOf(part))
+            {
+                case PayMana symbols:
+                    mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)));
+                    withMana = true;
+                    break;
+                case PayLife lifeCost:
+                    life += Quantities.Evaluate(lifeCost.Amount, ctx) ?? 0;
+                    break;
+                case ActionCost { Action: var action }:
+                    actions.Add(action);
+                    break;
+                default:
+                    game.Skip(part, "compound cost part");
+                    return false;
+            }
+        if (withMana && !ManaPayment.CanPay(state, payer, mana) || state.Player(payer).Life < life || actions.Any(a => !game.ActionPayable(a, payer, ctx.Source, ctx.X)))
+            return false;
+        if (ask is not null && !game.Decide(new YesNo(payer, ask)).Yes)
+            return false;
+        if (withMana && !game.PayMana(payer, mana))
+            return false;
+        if (life > 0)
+            game.ChangeLife(payer, -life, "cost");
+        foreach (var action in actions)
+            Execute(action, ctx with { Controller = payer });
+        return true;
     }
 
     public static string Describe(IrNode node) => node?.GetType().Name ?? "nothing";

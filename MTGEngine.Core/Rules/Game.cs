@@ -1628,8 +1628,9 @@ public sealed partial class Game
             if (onEntry.Count > 0)
             {
                 var ctx = new EffectContext(this, to, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [TargetRef.Of(id)]);
+                // "Sacrifice any number of creatures. It enters with that many counters": each step reads what the one before did.
                 foreach (var effect in onEntry)
-                    Interpreter.Execute(effect, ctx);
+                    ctx = Interpreter.Execute(effect, ctx);
             }
             // A room's cast half has its door unlocked as it enters.
             if (obj.Zone == Zone.Stack)

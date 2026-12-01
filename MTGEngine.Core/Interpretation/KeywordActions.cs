@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert"];
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
@@ -325,6 +325,19 @@ public static class KeywordActions
                     }
                     else
                         actedOn = game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Spirit"], Colors: ["White"], Power: new Fixed(amount), Toughness: new Fixed(amount)), ctx.Controller);
+                    break;
+                }
+                // Exert: it won't untap during its controller's next untap step.
+                case "Exert":
+                {
+                    ImmutableList<ObjectId> exerted = action.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.ForEffect(action.Objects, ctx);
+                    foreach (var id in exerted)
+                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true)));
+                    if (exerted.Count > 0)
+                    {
+                        actedOn = exerted[0];
+                        ctx = ctx with { Last = exerted.Select(TargetRef.Of).ToImmutableList(), Affected = exerted.Select(TargetRef.Of).ToImmutableList() };
+                    }
                     break;
                 }
                 // Suspect: a suspected creature has menace and can't block, for as long as it stays.

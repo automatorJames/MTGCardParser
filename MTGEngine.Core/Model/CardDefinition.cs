@@ -220,7 +220,13 @@ public sealed record CardDefinition(
         if (line.Text.TrimEnd().EndsWith(')'))
             for (var i = 0; i < abilities.Count - 1; i++)
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(abilities[i]).OfType<KeywordAction>().Any(x => x.Actions.All(a => KeywordActions.Supported.Contains(a.Keyword))))
-                    return abilities.Take(i + 1);
+                {
+                    // "You may exert this creature as it attacks. When you do, …": the "when you do" comes before the reminder and stays.
+                    var keep = i + 1;
+                    while (keep < abilities.Count && abilities[keep] is EffectLine { Effect: WhenDone })
+                        keep++;
+                    return abilities.Take(keep);
+                }
         return keywordAt < 0 ? abilities : abilities.Where((ability, i) => i <= keywordAt || ability is not SpellAbility);
     }
 

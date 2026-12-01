@@ -49,6 +49,16 @@ public static class Triggers
             }
         }
 
+        // "You may exert this creature as it attacks. When you do, …": the "when you do" of the line whose exert was just taken.
+        if (evt is KeywordActionTaken { Keyword: "Exert", Object: { } exertedId } && after.Object(exertedId) is { } exerted)
+        {
+            var lines = Characteristics.AbilitiesOf(after, exerted);
+            for (var i = 0; i + 1 < lines.Count; i++)
+                if (lines[i] is EffectLine { Effect: Optional { Effect: AsEventHappens { When: ObjectEvent { Events: var asIt }, Effect: KeywordAction { Actions: [{ Keyword: "Exert" }] } } } } && asIt.Contains("Attacks")
+                    && lines[i + 1] is EffectLine { Effect: WhenDone done })
+                    yield return new PendingTrigger(exerted, new TriggeredAbility(new NamedEvent("Exerted"), done.Effect), TargetRef.Of(exertedId), exerted.Controller, AbilityIndex: i + 1);
+        }
+
         // "When you cycle this card" works from wherever the card went.
         if (evt is AbilityActivated { Item: { Costs: { } paidCosts, Source: { } cycledCard } } && paidCosts.Any(x => x is DiscardThis) && (after.Object(cycledCard) ?? before.Object(cycledCard)) is { } cycler)
             foreach (var ability in cycler.Card.Abilities.OfType<TriggeredAbility>())

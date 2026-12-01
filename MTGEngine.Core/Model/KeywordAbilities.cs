@@ -246,6 +246,12 @@ public static class KeywordAbilities
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(null, new CounterSpec("+1/+1", new Product(new Fixed(amount),
                     new CountOf(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], With: [new SharesCharacteristic("CreatureType", new Self())], Zone: new ZoneRef(nameof(Zone.Hand), You)))))))]));
                 break;
+            // Devour N: as this creature enters, you may sacrifice any number of creatures; it enters with N +1/+1 counters for each.
+            case "Devour" when keyword.Amount is Fixed:
+                yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [
+                    new Sacrifice(You, new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You)), new Special("AnyNumber"), UpTo: true, Other: true)),
+                    new PutCounters(null, new CounterSpec("+1/+1", new Product(new Fixed(amount), new Special("ThatMany"))))]));
+                break;
             case "LevelUp" when keyword.Cost is { } cost:
                 yield return new ActivatedAbility([cost], new PutCounters(new Self(), new CounterSpec("level", new Fixed(1))));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);

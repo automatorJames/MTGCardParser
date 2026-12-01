@@ -39,6 +39,25 @@ public sealed partial class Game
 
         _attackersThisCombat = true;
         Emit(new AttackersDeclared(active, attackers));
+        AsTheyAttack(attackers, active);
+    }
+
+    /// <summary>"You may exert this creature as it attacks": asked for each attacker with such a line, as the attack is declared; its "when you do" is a trigger (Triggers.For).</summary>
+    void AsTheyAttack(ImmutableList<ObjectId> attackers, PlayerId active)
+    {
+        foreach (var id in attackers)
+        {
+            if (State.Object(id) is not { } attacker)
+                continue;
+            foreach (var ability in Characteristics.AbilitiesOf(State, attacker))
+            {
+                if (ability is not EffectLine { Effect: Optional { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: var events }, Effect: var happens } } } || !events.Contains("Attacks"))
+                    continue;
+                if (!Decide(new YesNo(active, $"{Interpreter.Describe(happens)} {attacker.Card.Name} as it attacks?")).Yes)
+                    continue;
+                Interpreter.Execute(happens, new EffectContext(this, active, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [TargetRef.Of(id)]));
+            }
+        }
     }
 
     void DeclareBlockers()
