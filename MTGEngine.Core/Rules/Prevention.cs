@@ -20,7 +20,21 @@ public sealed record PreventionShield(
     int? ExpiresAfterTurn,
     bool OneShot = false,
     Effect Then = null,
-    ImmutableList<TargetRef> RedirectTo = null);
+    ImmutableList<TargetRef> RedirectTo = null,
+    int AllBut = 0,
+    string RedirectRule = null,
+    bool Optional = false,
+    Quantity Modifier = null)
+{
+    /// <summary>Where a redirecting shield sends damage from <paramref name="source"/>: a fixed recipient, the source itself ("deals that damage to itself"), or the source's controller.</summary>
+    public TargetRef? RedirectedTo(GameState state, ObjectId? source) =>
+        RedirectTo is { Count: > 0 } fixedTo ? fixedTo[0]
+            : RedirectRule == "Source" && source is { } self ? TargetRef.Of(self)
+            : RedirectRule == "SourceController" && source is { } dealer && state.Object(dealer) is { } obj ? TargetRef.Of(obj.Controller)
+            : null;
+
+    public bool Redirects => RedirectTo is { Count: > 0 } || RedirectRule is not null;
+}
 
 public sealed partial class Game
 {
@@ -86,7 +100,8 @@ public sealed partial class Game
                     .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                 if (candidates.Count == 0)
                     return ([], null);
-                var picked = Decide(new ChooseTargets(ctx.Controller, "Choose a source", candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+                // Named as a target so agents treat the choice as a hostile one: the source whose damage is being stopped or sent back.
+                var picked = Decide(new ChooseTargets(ctx.Controller, "Choose a target source", candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
                 return ([picked], null);
             }
             default:
@@ -134,37 +149,36 @@ public sealed partial class Game
             return 0;
         }
         var redirected = new List<(TargetRef To, int Amount, int Shield)>();
-        foreach (var shield in State.ShieldList.ToList())
+        // Shields set up by effects first (they can be used up), then those permanents state.
+        foreach (var shield in State.ShieldList.ToList().Concat(StaticShields()).Concat(ReplacementShields()))
         {
             if (amount <= 0)
                 break;
-            if (!Applies(shield, source, target, combat))
+            // A damage modifier rides on a shield but isn't prevention (see Modify).
+            if (shield.Modifier is not null || !Applies(shield, source, target, combat))
                 continue;
-            // Damage isn't redirected to what it would already be dealt to, to a permanent that's gone, or by a shield that already redirected it.
-            if (shield.RedirectTo is { } redirectTo && (_redirecting.Contains(shield.Id) || redirectTo.Contains(target) || redirectTo[0].IsObject && State.Object(redirectTo[0].Object.Value) is not { Zone: Zone.Battlefield }))
-                continue;
-            var prevented = shield.Remaining is { } remaining ? Math.Min(remaining, amount) : amount;
+            TargetRef? instead = null;
+            if (shield.Redirects)
+            {
+                instead = shield.RedirectedTo(State, source);
+                // Damage isn't redirected to what it would already be dealt to, to a permanent that's gone, or by a shield that already redirected it.
+                if (instead is not { } to || _redirecting.Contains(shield.Id) || to == target || to.IsObject && State.Object(to.Object.Value) is not { Zone: Zone.Battlefield })
+                    continue;
+            }
+            // "Prevent all but 1 of that damage."
+            var prevented = shield.AllBut > 0 ? Math.Max(0, amount - shield.AllBut) : shield.Remaining is { } remaining ? Math.Min(remaining, amount) : amount;
             if (prevented <= 0)
                 continue;
+            // "You may have that damage dealt to you instead."
+            if (shield.Optional && !Decide(new YesNo(shield.Controller, $"Have {prevented} damage to {target} dealt to {instead} instead?")).Yes)
+                continue;
             amount -= prevented;
-            if (shield.RedirectTo is { } instead)
-                redirected.Add((instead[0], prevented, shield.Id));
+            if (instead is { } redirectTo)
+                redirected.Add((redirectTo, prevented, shield.Id));
             else
                 Emit(new DamagePrevented(source, target, prevented));
-            if (shield.Remaining is not null || shield.OneShot)
+            if (shield.Id > 0 && (shield.Remaining is not null || shield.OneShot))
                 Emit(new ShieldUsed(shield.Id, shield.OneShot ? int.MaxValue : prevented));
-            AfterPreventing(shield, target, prevented);
-        }
-
-        foreach (var shield in StaticShields().Concat(ReplacementShields()))
-        {
-            if (amount <= 0)
-                break;
-            if (!Applies(shield, source, target, combat))
-                continue;
-            var prevented = shield.Remaining is { } remaining ? Math.Min(remaining, amount) : amount;
-            amount -= prevented;
-            Emit(new DamagePrevented(source, target, prevented));
             AfterPreventing(shield, target, prevented);
         }
 
@@ -212,7 +226,7 @@ public sealed partial class Game
 
     bool Applies(PreventionShield shield, ObjectId? source, TargetRef target, bool combat)
     {
-        if (shield.CombatOnly && !combat)
+        if (shield.CombatOnly && !combat || shield.ExpiresAfterTurn is { } until && until < State.Turn)
             return false;
         if (shield.To is { } to && !to.Contains(target))
             return false;

@@ -22,8 +22,42 @@ public sealed partial class Game
         {
             var (to, toSelector) = Fix(damage.To, ctx, choose: false);
             var (from, fromSelector) = Fix(damage.From, ctx, choose: true);
+            // Where redirected damage goes: a recipient fixed now ("to you", "to any target", "to this creature"), or the
+            // source or its controller, read when the damage happens.
+            ImmutableList<TargetRef> redirectTo = null;
+            string rule = null;
+            switch (damage.RedirectTo)
+            {
+                case null:
+                    break;
+                case Self:
+                    redirectTo = ctx.Source is { } own ? [TargetRef.Of(own)] : [];
+                    break;
+                case Reference:
+                    rule = "Source";
+                    break;
+                case PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf, Of: Reference }:
+                    rule = "SourceController";
+                    break;
+                default:
+                    redirectTo = Fix(damage.RedirectTo, ctx, choose: true).Fixed ?? [];
+                    break;
+            }
+            if (damage.RedirectTo is not null && rule is null && redirectTo.Count == 0)
+                return true;
             Emit(new ShieldCreated(new PreventionShield(0, ctx.Controller, ctx.Source, damage.Amount, damage.CombatOnly, to, toSelector,
-                from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime, damage.Then)));
+                from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime, damage.Then,
+                redirectTo, damage.AllBut, rule, damage.Optional)));
+            return true;
+        }
+
+        // "Each time target permanent would deal damage this turn, it deals double that damage instead": a modifier that lasts a while.
+        if (DamageModifier(replacement) is { Threshold: null } modifier)
+        {
+            var (to, toSelector) = Fix(modifier.To, ctx, choose: false);
+            var (from, fromSelector) = Fix(modifier.From, ctx, choose: true);
+            Emit(new ShieldCreated(new PreventionShield(0, ctx.Controller, ctx.Source, null, modifier.Kind == "Combat", to, toSelector,
+                from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime, Modifier: modifier.Amount)));
             return true;
         }
 
@@ -52,7 +86,7 @@ public sealed partial class Game
             return null;
         // The recipient of the replaced damage is the same as the recipient in the "would" ("to that permanent or player",
         // "to you", "to this creature"); the "would" side is what gets matched, so the instead's recipient is only read for shape.
-        if (replacement.Instead is not Instead { Effect: DealDamage { Portions: [{ Amount: { } amount, To: Reference or Self or PlayerSelector or ObjectSelector or null }] } instead })
+        if (InsteadEffect(replacement.Instead) is not DealDamage { Portions: [{ Amount: { } amount, To: Reference or Self or PlayerSelector or ObjectSelector or null }] } instead)
             return null;
         if (instead.Source is not (Reference or Self or null))
             return null;
@@ -63,12 +97,15 @@ public sealed partial class Game
         return ModifiedAmount(amount) ? (dealt.Source ?? would.Subject, dealt.Portions?.FirstOrDefault()?.To, dealt.Kind, amount, threshold as Bound) : null;
     }
 
-    /// <summary>Whether a replaced damage amount can be computed from the damage that would be dealt: doubled, halved, plus or minus a number or a count, or a fixed number.</summary>
+    /// <summary>The effect a replacement does instead, with or without its "instead" wrapper (the lowering gives both shapes).</summary>
+    static Effect InsteadEffect(Effect instead) => instead is Instead { Effect: var inner } ? inner : instead;
+
+    /// <summary>Whether a replaced damage amount can be computed from the damage that would be dealt: doubled, tripled, halved, plus or minus a number or a count, or a fixed number.</summary>
     static bool ModifiedAmount(Quantity amount) =>
         amount switch
         {
-            Adjusted { Base: Special { Kind: "ThatMuch" } } adjusted => adjusted.Factor == "Twice" && adjusted.Adjustment is null || adjusted.Factor is null && adjusted.Adjustment is Fixed,
-            Scaled { Base: Special { Kind: "ThatMuch" }, Factor: "Twice" or "Half" } => true,
+            Adjusted { Base: Special { Kind: "ThatMuch" } } adjusted => adjusted.Factor is "Twice" or "Thrice" && adjusted.Adjustment is null || adjusted.Factor is null && adjusted.Adjustment is Fixed,
+            Scaled { Base: Special { Kind: "ThatMuch" }, Factor: "Twice" or "Thrice" or "Half" } => true,
             Arithmetic { Left: Special { Kind: "ThatMuch" }, Operator: "Plus" or "Minus", Right: not null } => true,
             Fixed => true,
             _ => false,
@@ -81,10 +118,14 @@ public sealed partial class Game
         {
             case Adjusted { Factor: "Twice" }:
                 return amount * 2;
+            case Adjusted { Factor: "Thrice" }:
+                return amount * 3;
             case Adjusted { Adjustment: Fixed by } adjusted:
                 return amount + (adjusted.Minus ? -1 : 1) * by.Value;
             case Scaled { Factor: "Twice" }:
                 return amount * 2;
+            case Scaled { Factor: "Thrice" }:
+                return amount * 3;
             case Scaled { Factor: "Half" } half:
                 return half.Rounding == "Up" ? (amount + 1) / 2 : amount / 2;
             case Arithmetic arithmetic:
@@ -137,6 +178,15 @@ public sealed partial class Game
                     continue;
                 amount = ApplyModifier(modifier.Amount, amount, ctx) ?? amount;
             }
+        // Modifiers set up by effects for a while ("each time target permanent would deal damage this turn, it deals double that damage instead").
+        foreach (var shield in State.ShieldList.Where(x => x.Modifier is not null).ToList())
+        {
+            if (!Applies(shield, source, target, combat))
+                continue;
+            amount = ApplyModifier(shield.Modifier, amount, EffectContext.Snapshot(State, shield.Controller, shield.Source)) ?? amount;
+            if (shield.OneShot)
+                Emit(new ShieldUsed(shield.Id, int.MaxValue));
+        }
         return Math.Max(0, amount);
     }
 
@@ -174,7 +224,7 @@ public sealed partial class Game
     }
 
     /// <summary>A damage replacement's parts: "the next time target creature would deal damage, prevent that damage", "if damage would be dealt to this creature, prevent that damage. remove a counter".</summary>
-    public static (Selector From, Selector To, bool CombatOnly, Effect Then, int? Amount)? DamageReplacement(Replacement replacement)
+    public static (Selector From, Selector To, bool CombatOnly, Effect Then, int? Amount, int AllBut, Selector RedirectTo, bool Optional)? DamageReplacement(Replacement replacement)
     {
         if (replacement.Would is not WouldHappen { What: DealDamage dealt } would)
             return null;
@@ -183,24 +233,47 @@ public sealed partial class Game
             return null;
         PreventDamage prevent = null;
         Effect then = null;
-        if (replacement.Instead is PreventDamage only)
+        Selector redirectTo = null;
+        // "You may have that damage dealt to you instead."
+        var optional = replacement.Instead is Optional { Effect: Instead or MTGRulesIR.Model.DealDamage };
+        var stated = optional ? ((Optional)replacement.Instead).Effect : replacement.Instead;
+        var inner = InsteadEffect(stated);
+        if (stated is PreventDamage only)
             prevent = only;
         // "If damage would be dealt to this creature, put that many -1/-1 counters on it instead": the damage is
         // prevented and the counters put, "that many" being the damage.
-        else if (replacement.Instead is Instead { Effect: PutCounters or Mill or Exile or MTGRulesIR.Model.Sacrifice } instead)
+        else if (Replaces(inner))
         {
             prevent = new PreventDamage(Amount: new Special("All"));
-            then = instead.Effect;
+            then = inner;
         }
-        else if (replacement.Instead is Sequence { Steps: [PreventDamage first, ..] } sequence)
+        // "That source deals that damage to you instead", "to its controller", "to itself", "to any target": the same
+        // damage sent elsewhere (the same recipient with another amount is a modifier, DamageModifier).
+        else if (inner is DealDamage { Portions: [{ Amount: Special { Kind: "ThatMuch" }, To: { } elsewhere }] })
+        {
+            prevent = new PreventDamage(Amount: new Special("All"));
+            redirectTo = elsewhere;
+        }
+        else if (stated is Sequence { Steps: [PreventDamage first, ..] } sequence)
         {
             prevent = first;
             var rest = sequence.Steps.Skip(1).ToList();
             then = rest.Count == 0 ? null : rest.Count == 1 ? rest[0] : new Sequence(rest);
         }
-        if (prevent is null || prevent.Amount is not (Special { Kind: "ThatMuch" or "All" } or Fixed or null))
+        // "Prevent all but 1 of that damage."
+        var allBut = prevent?.Amount is Adjusted { Base: Special { Kind: "ThatMuch" }, Adjustment: Fixed { Value: > 0 } spared, Minus: true } ? spared.Value : 0;
+        if (prevent is null || allBut == 0 && prevent.Amount is not (Special { Kind: "ThatMuch" or "All" } or Fixed or null))
             return null;
-        return (dealt.Source ?? would.Subject, dealt.Portions.FirstOrDefault()?.To, dealt.Kind == "Combat", then, prevent.Amount is Fixed { Value: var some } ? some : null);
+        // "If damage would be dealt to this creature", "the next time damage would be dealt to target creature": the subject
+        // is the recipient, and any source counts.
+        var to = dealt.Portions.FirstOrDefault()?.To;
+        var recipientIsSubject = to is Self && would.Subject is Self || to is Reference { Binding: { } bound } && would.Subject is ObjectSelector { Binding: var named } && bound == named;
+        var from = dealt.Source ?? (recipientIsSubject ? null : would.Subject);
+        return (from, to, dealt.Kind == "Combat", then, prevent.Amount is Fixed { Value: var some } ? some : null, allBut, redirectTo, optional);
+
+        // What can stand in for the damage: counters, milling, exile, sacrifice, destruction, or a sequence of those.
+        static bool Replaces(Effect effect) =>
+            effect is PutCounters or Mill or Exile or MTGRulesIR.Model.Sacrifice or MTGRulesIR.Model.Destroy || effect is Sequence { Steps.Count: > 0 } steps && steps.Steps.All(Replaces);
     }
 
     /// <summary>A zone replacement's parts: "if this creature would die, exile it instead".</summary>
@@ -269,8 +342,18 @@ public sealed partial class Game
                         };
                     var to = FixedOf(damage.To);
                     var from = FixedOf(damage.From);
+                    var (redirectTo, rule) = damage.RedirectTo switch
+                    {
+                        null => ((ImmutableList<TargetRef>)null, (string)null),
+                        Reference => (null, "Source"),
+                        PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf, Of: Reference } => (null, "SourceController"),
+                        var fixedTo => (FixedOf(fixedTo), null),
+                    };
+                    if (damage.RedirectTo is not null && redirectTo is null && rule is null)
+                        continue;
                     yield return new PreventionShield(0, source.Controller, source.Id, damage.Amount, damage.CombatOnly, to, to is null ? damage.To : null,
-                        from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), from is null ? damage.From : null, null, false, damage.Then);
+                        from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), from is null ? damage.From : null, null, false, damage.Then,
+                        redirectTo, damage.AllBut, rule, damage.Optional);
                 }
     }
 }
