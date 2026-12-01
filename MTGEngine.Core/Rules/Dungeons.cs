@@ -1,0 +1,79 @@
+namespace MTGEngine.Core;
+
+/// <summary>
+/// Venture into the dungeon: a player enters the first room of a dungeon or advances to the next, choosing the branch,
+/// and the room's effect happens; leaving the last room completes the dungeon. One dungeon is modelled, Lost Mine of
+/// Phandelver (the dungeon cards aren't in the corpus), so every venture is into it, whatever the card names.
+/// </summary>
+public sealed partial class Game
+{
+    /// <summary>The rooms of Lost Mine of Phandelver by number: name, and the rooms it leads to (none from the last).</summary>
+    static readonly (string Name, int[] Next)[] _lostMine =
+    [
+        ("", []),
+        ("Cave Entrance", [2, 3]),
+        ("Goblin Lair", [4, 5]),
+        ("Mine Tunnels", [5, 6]),
+        ("Storeroom", [7]),
+        ("Dark Pool", [7]),
+        ("Fungi Cavern", [7]),
+        ("Temple of Dumathoin", []),
+    ];
+
+    public static string DungeonRoomName(int room) => room > 0 && room < _lostMine.Length ? _lostMine[room].Name : null;
+
+    /// <summary>Ventures into the dungeon for <paramref name="player"/>: into the first room, or on to a next room of their choice, whose effect happens.</summary>
+    public void Venture(PlayerId player, EffectContext ctx)
+    {
+        var current = State.Player(player).DungeonRoom;
+        var options = current == 0 ? [1] : _lostMine[current].Next;
+        if (options.Length == 0)
+            return;
+        var room = options.Length == 1 ? options[0]
+            : options[Math.Clamp(Decide(new ChooseOne(player, "Venture into the dungeon", options.Select(x => _lostMine[x].Name).ToImmutableList())).Index, 0, options.Length - 1)];
+        Emit(new Ventured(player, room));
+        EnterRoom(player, room, ctx);
+        if (_lostMine[room].Next.Length == 0)
+            Emit(new DungeonCompleted(player));
+    }
+
+    void EnterRoom(PlayerId player, int room, EffectContext ctx)
+    {
+        switch (room)
+        {
+            case 1:
+                KeywordActions.Scry(this, player, 1, toGraveyard: false);
+                break;
+            case 2:
+                CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Goblin"], Colors: ["Red"], Power: new Fixed(1), Toughness: new Fixed(1)), player);
+                break;
+            case 3:
+                CreateToken(new TokenSpec(Predefined: "Treasure"), player);
+                break;
+            case 4:
+                if (ChooseCreature(player, "Choose a target creature to put a +1/+1 counter on") is { } grown)
+                    Emit(new CountersChanged(grown, "+1/+1", 1));
+                break;
+            case 5:
+                foreach (var opponent in State.OpponentsOf(player).ToList())
+                    ChangeLife(opponent, -1, "Dark Pool");
+                ChangeLife(player, 1, "Dark Pool");
+                break;
+            case 6:
+                if (ChooseCreature(player, "Choose a target creature to get -4/-0") is { } weakened)
+                    Emit(new TemporaryEffectAdded(new TemporaryEffect(weakened, -4, 0, [], State.Turn)));
+                break;
+            case 7:
+                Draw(player, 1);
+                break;
+        }
+    }
+
+    ObjectId? ChooseCreature(PlayerId player, string prompt)
+    {
+        var candidates = State.Battlefield.Where(x => Characteristics.Of(State, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        if (candidates.Count == 0)
+            return null;
+        return (Decide(new ChooseTargets(player, prompt, candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0]).Object;
+    }
+}

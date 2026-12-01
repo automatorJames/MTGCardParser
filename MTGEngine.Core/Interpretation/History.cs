@@ -23,7 +23,7 @@ public static class History
 
     public static readonly ImmutableHashSet<string> PlayerActions =
     [
-        "Cast", "DidntCast", "Discarded", "Drew", "Sacrificed", "GainedLife", "LostLife", "WasDealtDamage", "WasDealtNoncombatDamage", "WasDealtCombatDamage", "AttackedWith",
+        "Cast", "DidntCast", "Discarded", "Drew", "Sacrificed", "GainedLife", "LostLife", "WasDealtDamage", "WasDealtNoncombatDamage", "WasDealtCombatDamage", "AttackedWith", "CompletedADungeon",
     ];
 
     public static readonly ImmutableHashSet<string> ObjectEvents =
@@ -52,6 +52,10 @@ public static class History
         var state = ctx.State;
         var events = happened.Span == "LastTurn" ? state.LastTurnEventList : state.ThisTurnEventList;
         var you = ctx.Controller;
+
+        // "As long as you've completed a dungeon": at any point in the game.
+        if (happened.Event is PlayerAction { Action: "CompletedADungeon" } completed)
+            return Resolver.Players(completed.Player ?? new PlayerSelector(PlayerKind.You), ctx).Any(p => state.Player(p).DungeonsCompleted > 0);
 
         // "If you discard a creature card this way": among what the step before affected.
         if (happened is { Span: "ThisWay", Event: PlayerAction thisWay })

@@ -250,6 +250,9 @@ public static class Triggers
             case PlayerEvent { Event: "ScriesOrSurveils" } scries when evt is Scryed scryed:
                 return new Matched(PlayerIs(scries.Player, scryed.Player, source), TargetRef.Of(scryed.Player));
 
+            case PlayerEvent { Event: "CompletesADungeon" } completes when evt is DungeonCompleted completed:
+                return new Matched(PlayerIs(completes.Player, completed.Player, source), TargetRef.Of(completed.Player));
+
             case PlayerEvent playerEvent when evt is LifeChanged life:
             {
                 var fits = playerEvent.Event switch

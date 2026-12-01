@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip"];
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
@@ -34,6 +34,10 @@ public static class KeywordActions
 
                 case "Scry":
                     Scry(game, ctx.Controller, amount, toGraveyard: false);
+                    break;
+                // "Venture into the dungeon": the first room or the next, chosen; one dungeon is modelled (Game.Venture).
+                case "Venture":
+                    game.Venture(ctx.Controller, ctx);
                     break;
                 case "Surveil":
                     Scry(game, ctx.Controller, amount, toGraveyard: true);
@@ -273,7 +277,7 @@ public static class KeywordActions
         return ctx;
     }
 
-    static void Scry(Game game, PlayerId player, int count, bool toGraveyard, PlayerId? chooser = null)
+    public static void Scry(Game game, PlayerId player, int count, bool toGraveyard, PlayerId? chooser = null)
     {
         var library = game.State.Player(player).Library;
         var top = library.Take(count).ToImmutableList();

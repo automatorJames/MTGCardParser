@@ -10,5 +10,7 @@ public sealed partial class Lowerer
     {
         Rule<G.TransformsIntoThis>((g, ctx) => new Term(nameof(ObjectEventKind.Transforms), nameof(ObjectEventKind)));
         Rule<G.TransformsFrom>((g, ctx) => null);
+        // "You've completed a dungeon": a history condition the engine reads from the player's count of dungeons completed.
+        Rule<G.CompletedDungeon>((g, ctx) => new Happened(new PlayerAction(Lower(g.Player, ctx) as Selector ?? new PlayerSelector(PlayerKind.You), "CompletedADungeon"), null));
     }
 }

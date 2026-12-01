@@ -104,6 +104,12 @@ public sealed record AnyManaAllowed(ObjectId Card, PlayerId Player) : GameEvent;
 
 /// <summary>"Until end of turn, you don't lose this mana as steps and phases end": the player's pool isn't emptied for the rest of the turn.</summary>
 public sealed record ManaKept(PlayerId Player, int UntilTurn) : GameEvent;
+
+/// <summary>A player ventured into the dungeon: into room <see cref="Room"/> (see Game.DungeonRoomName).</summary>
+public sealed record Ventured(PlayerId Player, int Room) : GameEvent;
+
+/// <summary>A player completed a dungeon, having ventured out of its last room.</summary>
+public sealed record DungeonCompleted(PlayerId Player) : GameEvent;
 /// <summary>A permanent phased out (or back in).</summary>
 public sealed record PhaseChanged(ObjectId Object, bool Out) : GameEvent;
 public sealed record Scryed(PlayerId Player, ImmutableList<ObjectId> Top, ImmutableList<ObjectId> Bottom) : GameEvent;
@@ -307,6 +313,12 @@ public static class Reducer
 
             case ManaKept kept:
                 return state.WithPlayer(state.Player(kept.Player) with { ManaKeptUntilTurn = kept.UntilTurn });
+
+            case Ventured ventured:
+                return state.WithPlayer(state.Player(ventured.Player) with { DungeonRoom = ventured.Room });
+
+            case DungeonCompleted completed:
+                return state.WithPlayer(state.Player(completed.Player) with { DungeonRoom = 0, DungeonsCompleted = state.Player(completed.Player).DungeonsCompleted + 1 });
 
             case LandPlayed land:
             {
