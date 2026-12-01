@@ -461,7 +461,7 @@ public static class Interpreter
                 var objects = put.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.ForEffect(put.Objects, ctx);
                 foreach (var id in objects)
                     // Sunburst's counters are +1/+1 on a creature, charge counters on anything else.
-                    game.Emit(new CountersChanged(id, kind != "sunburst" ? kind : state.Object(id) is { } burst && burst.Card.IsCreature ? "+1/+1" : "charge", count));
+                    game.Emit(new CountersChanged(id, kind != "sunburst" ? kind : state.Object(id) is { } burst && burst.Card.IsCreature ? "+1/+1" : "charge", count, ctx.Controller));
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
@@ -828,7 +828,7 @@ public static class Interpreter
                     return Skipped(game, change, $"zone {change.To?.Zone}", ctx);
                 var objects = Resolver.ForEffect(change.Objects, ctx);
                 var controller = change.UnderControlOf is null ? (PlayerId?)null : Resolver.Players(change.UnderControlOf, ctx).FirstOrDefault(ctx.Controller);
-                var position = change.To.Position == nameof(Position.Top) ? 0 : change.To.Position == nameof(Position.Bottom) ? int.MaxValue : -1;
+                var position = change.To.Position switch { nameof(Position.Top) => 0, "Third" => 2, nameof(Position.Bottom) => int.MaxValue, _ => -1 };
                 foreach (var id in objects)
                 {
                     var obj = state.Object(id);

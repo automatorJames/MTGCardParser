@@ -1430,7 +1430,7 @@ public sealed partial class Game
                     continue;
                 var targetCounts = _lastTargetCounts;
                 var item = new StackItem(State.NextStackId, controller, trigger.Source.Zone == Zone.Command ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, 0,
-                    Description: $"{trigger.Source.Card.Name} trigger", Subject: trigger.Subject, Bindings: bindings, DelayedId: trigger.Delayed?.Id, AbilityIndex: trigger.AbilityIndex, TargetCounts: targetCounts);
+                    Description: $"{trigger.Source.Card.Name} trigger", Subject: trigger.Subject, Bindings: bindings, DelayedId: trigger.Delayed?.Id, AbilityIndex: trigger.AbilityIndex, TargetCounts: targetCounts, Amount: trigger.Amount);
                 if (trigger.Delayed is { Repeats: false } fired)
                     Emit(new DelayedTriggerRemoved(fired.Id));
                 Emit(new Triggered(item));

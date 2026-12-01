@@ -307,7 +307,7 @@ public sealed partial class Game
             {
                 to = found;
                 shuffle = move is ShuffleInto;
-                position = move is ChangeZone { To.Position: nameof(Position.Top) } ? 0 : move is ChangeZone { To.Position: nameof(Position.Bottom) } ? int.MaxValue : -1;
+                position = move switch { ChangeZone { To.Position: nameof(Position.Top) } => 0, ChangeZone { To.Position: "Third" } => 2, ChangeZone { To.Position: nameof(Position.Bottom) } => int.MaxValue, _ => -1 };
                 continue;
             }
             then.Add(step is WhenDone done ? done.Effect : step);

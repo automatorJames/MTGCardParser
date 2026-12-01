@@ -1,7 +1,7 @@
 namespace MTGEngine.Core;
 
 /// <summary>A triggered ability that has triggered: its source, the ability, and what it triggered on.</summary>
-public sealed record PendingTrigger(GameObject Source, TriggeredAbility Ability, TargetRef? Subject, PlayerId Controller, DelayedTrigger Delayed = null, int AbilityIndex = -1, ObjectId? Bound = null);
+public sealed record PendingTrigger(GameObject Source, TriggeredAbility Ability, TargetRef? Subject, PlayerId Controller, DelayedTrigger Delayed = null, int AbilityIndex = -1, ObjectId? Bound = null, int? Amount = null);
 
 /// <summary>Matches the IR's trigger events against the game's events.</summary>
 public static class Triggers
@@ -39,7 +39,7 @@ public static class Triggers
                         yield return new PendingTrigger(source, ability, other, source.Controller, AbilityIndex: index);
                 }
                 else if (Match(ability.Trigger, evt, source, after, before) is { } matched && matched.Fires)
-                    yield return new PendingTrigger(source, ability, matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index);
+                    yield return new PendingTrigger(source, ability, matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount);
             }
         }
 
@@ -93,12 +93,12 @@ public static class Triggers
                 ? Match(when, evt, (after.Object(subject.Object.Value) ?? before.Object(subject.Object.Value) ?? source) with { Controller = delayed.Controller }, after, before)
                 : Match(when, evt, source, after, before);
             if (matched is { Fires: true })
-                yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), matched.Subject ?? delayed.Subject, delayed.Controller, delayed);
+                yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), matched.Subject ?? delayed.Subject, delayed.Controller, delayed, Amount: matched.Amount);
         }
     }
 
     /// <summary>Whether a trigger fires, what it's about, and (when that's a player) the object its subject's selector matched ("that land").</summary>
-    sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null);
+    sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null);
 
     static bool Victim(TargetRef target, PlayerId criminal, GameState state) =>
         target.IsPlayer ? target.Player != criminal
@@ -344,6 +344,56 @@ public static class Triggers
                 {
                     Filter = cast.Filter with { Kinds = cast.Filter.Kinds?.Select(x => x.Value == nameof(ObjectKind.Card) ? new Term(nameof(ObjectKind.Spell), nameof(ObjectKind)) : x).ToList() },
                 }), evt, source, after, before);
+
+            // "Whenever you put one or more -1/-1 counters on a creature", "whenever you put one or more +1/+1 counters on this creature":
+            // counters put by this controller's effects (or, where no one put them, on something they control); "that many" is how many.
+            case EffectEvent { Effect: PutCounters put } when evt is CountersChanged { Delta: > 0 } placed:
+            {
+                if (put.Counters?.Kind is { } kind && kind != placed.Kind)
+                    return null;
+                var receiver = after.Object(placed.Object) ?? before.Object(placed.Object);
+                if (placed.By is { } by ? by != source.Controller : receiver?.Controller != source.Controller)
+                    return null;
+                var fits = put.Objects switch
+                {
+                    null or Self => placed.Object == source.Id,
+                    ObjectSelector selector => receiver is not null && Filters.Matches(after, selector.Filter, receiver, source.Controller, source.Id, selector.Other ? source.Id : null),
+                    _ => false,
+                };
+                return fits ? new Matched(true, TargetRef.Of(placed.Object), Amount: placed.Delta) : null;
+            }
+
+            // "Whenever this creature deals damage to a dinosaur", "whenever a creature deals damage to this creature", "whenever this
+            // creature deals 6 or more damage to an opponent", "whenever equipped creature deals combat damage to defending player".
+            case EffectEvent { Effect: DealDamage { Portions: [var portion] } dealing } when evt is DamageDealt { Source: { } dealerId } damage:
+            {
+                if ((dealing.Kind == "Combat" || portion.Kind == "Combat") && !damage.Combat)
+                    return null;
+                var dealer = after.Object(dealerId) ?? before.Object(dealerId);
+                var bySource = dealing.Source switch
+                {
+                    null or Self => dealerId == source.Id,
+                    ObjectSelector selector => dealer is not null && Filters.Matches(after, selector.Filter, dealer, source.Controller, source.Id, selector.Other ? source.Id : null),
+                    _ => false,
+                };
+                if (!bySource)
+                    return null;
+                var victim = damage.Target.IsObject ? after.Object(damage.Target.Object.Value) ?? before.Object(damage.Target.Object.Value) : null;
+                var toFits = portion.To switch
+                {
+                    null => true,
+                    Self => damage.Target.IsObject && damage.Target.Object == source.Id,
+                    PlayerSelector player => damage.Target.IsPlayer && PlayerIs(player, damage.Target.Player.Value, source),
+                    ObjectSelector selector => victim is not null && Filters.Matches(after, selector.Filter, victim, source.Controller, source.Id, selector.Other ? source.Id : null),
+                    _ => false,
+                };
+                if (!toFits)
+                    return null;
+                if (portion.Amount is Bound { Value: Fixed threshold } bound && !Filters.Compare(damage.Amount, bound.Comparison, threshold.Value))
+                    return null;
+                // "That creature" is the one dealt the damage, or, when this was what was hit, the one that dealt it.
+                return new Matched(true, portion.To is Self ? TargetRef.Of(dealerId) : damage.Target, Amount: damage.Amount);
+            }
 
             case EffectEvent { Effect: Draw draw } when evt is Drew { Card: not null } drew:
                 return new Matched(PlayerIs(draw.Player, drew.Player, source), TargetRef.Of(drew.Player));

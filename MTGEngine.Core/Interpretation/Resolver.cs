@@ -39,7 +39,8 @@ public sealed record EffectContext(
             if (slot.Binding is { } binding && bySelector.TryGetValue(slot.Selector, out var chosen))
                 bindings[binding] = chosen;
 
-        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: triggerSubject is { } subject ? [subject] : null);
+        // A trigger's "that much" / "that many": the amount of the event that set it off.
+        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0);
     }
 }
 

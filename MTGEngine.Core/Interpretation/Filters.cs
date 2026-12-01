@@ -306,6 +306,15 @@ public static class Filters
         {
             case HasKeywords has:
                 return has.Keywords.All(traits.HasKeyword) != has.Negated;
+            // "A spell cast during an opponent's turn", "a blue spell cast during your turn": judged from the caster's own-turn record,
+            // relative to whoever "you" is here (with two players, the other's turn is an opponent's).
+            case CastDuring { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: var whose } } }:
+            {
+                var yourTurn = obj.Controller == you ? obj.WasCastWith("DuringYourTurn") : obj.WasCastWith("DuringOpponentsTurn");
+                return whose == PlayerKind.You ? yourTurn : !yourTurn;
+            }
+            case CastDuring during:
+                return Conditions.CastDuringHolds(obj, during.Phase);
             case HasStats stats:
                 return (stats.Power is not Fixed p || traits.Power == p.Value) && (stats.Toughness is not Fixed t || traits.Toughness == t.Value);
             case CharacteristicBound bound when ctx is not null:
