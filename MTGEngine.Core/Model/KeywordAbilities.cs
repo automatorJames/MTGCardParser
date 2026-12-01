@@ -217,6 +217,10 @@ public static class KeywordAbilities
                     new Pump(new Self(), Power: new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter()), "Power"), Toughness: new Fixed(0), Duration: new ThisTurn())]), You));
                 break;
             // Afterlife N: when this creature dies, create N 1/1 white and black Spirit creature tokens with flying.
+            // Exploit: when this creature enters, you may sacrifice a creature (KeywordActions; "when this creature exploits a creature" triggers on the sacrifice).
+            case "Exploit":
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]), new KeywordAction([new KeywordInstance("Exploit")]));
+                break;
             case "Afterlife" when keyword.Amount is Fixed:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]),
                     new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Spirit"], Colors: ["White", "Black"], Power: new Fixed(1), Toughness: new Fixed(1), Keywords: [new KeywordInstance("Flying")]), new Fixed(amount)));

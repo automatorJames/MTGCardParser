@@ -144,6 +144,14 @@ public sealed partial class Game
                 options.Add("Buyback");
             }
 
+        // Bargain: the caster may sacrifice an artifact, enchantment or token as the spell is cast (chosen as the cost is paid).
+        if (card.Keywords.Contains("Bargain") && State.Battlefield.Any(x => x.Controller == player && (x.Card.IsArtifact || x.Card.IsEnchantment || x.IsToken))
+            && Decide(new YesNo(player, "Bargain: sacrifice an artifact, enchantment or token?")).Yes)
+        {
+            actions.Add(_bargainCost);
+            options.Add("Bargained");
+        }
+
         // Gift: the caster may promise an opponent a gift, given as the spell starts to resolve (Game.GiveGift).
         if (card.Keywords.Contains("Gift") && State.OpponentsOf(player).Any() && Decide(new YesNo(player, "Promise an opponent a gift?")).Yes)
             options.Add("GiftPromised");
@@ -298,6 +306,11 @@ public sealed partial class Game
     }
 
     static IEnumerable<ManaCost> Kickers(CardDefinition card) => OptionalCosts(card, "Kicker");
+
+    /// <summary>What bargaining sacrifices: an artifact, an enchantment or a token the caster controls.</summary>
+    static readonly Effect _bargainCost = new Sacrifice(new PlayerSelector(PlayerKind.You),
+        new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Permanent", "CardType")], Controller: new Controlled(new PlayerSelector(PlayerKind.You)),
+            With: [new QualifierChoice([new Qualifier("Artifact", Vocabulary: "CardType"), new Qualifier("Enchantment", Vocabulary: "CardType"), new Qualifier("Token", Vocabulary: "TokenWord")])])));
 
     /// <summary>The mana of a card's optional extra cost keyword ("kicker {4}", "buyback {3}").</summary>
     static IEnumerable<ManaCost> OptionalCosts(CardDefinition card, string keyword) =>

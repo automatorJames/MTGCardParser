@@ -195,7 +195,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _objectEvents =
     [
-        "EntersTheBattlefield", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
+        "EntersTheBattlefield", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "ExploitsACreature", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
         "IsPutIntoAGraveyard", "LeavesTheBattlefield", "LeavesTheBattlefieldWithoutDying", "IsPutIntoExileFromTheBattlefield", "Attacks", "AttacksOrBlocks",
         "AttacksAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",

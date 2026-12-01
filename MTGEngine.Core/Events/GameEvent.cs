@@ -111,7 +111,7 @@ public sealed record ManaKept(PlayerId Player, int UntilTurn) : GameEvent;
 public sealed record Ventured(PlayerId Player, int Room) : GameEvent;
 
 /// <summary>A keyword action was taken: a player explored (with a creature), clashed, proliferated, blighted ...; <see cref="Object"/> is what it was done with or to, when there is one.</summary>
-public sealed record KeywordActionTaken(string Keyword, PlayerId Player, ObjectId? Object = null) : GameEvent;
+public sealed record KeywordActionTaken(string Keyword, PlayerId Player, ObjectId? Object = null, ObjectId? Other = null) : GameEvent;
 
 /// <summary>A player searched their library.</summary>
 public sealed record LibrarySearched(PlayerId Player) : GameEvent;

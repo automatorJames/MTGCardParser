@@ -536,6 +536,9 @@ public static class Triggers
                     Subject(trigger, turnedUp.Object, source, after, before),
                 "Transforms" or "EntersOrTransforms" or "TransformsInto" when evt is Transformed transformed =>
                     Subject(trigger, transformed.Object, source, after, before),
+                // "When this creature exploits a creature": the exploit sacrificed something; "that creature" is what was sacrificed.
+                "ExploitsACreature" when evt is KeywordActionTaken { Keyword: "Exploit", Object: { } exploiter, Other: { } eaten } =>
+                    Subject(trigger, exploiter, source, after, before) is { Fires: true } exploited ? exploited with { Bound = eaten } : null,
                 "IsTappedForMana" when evt is TappedForMana tappedForMana =>
                     Subject(trigger, tappedForMana.Object, source, after, before) is { Fires: true } forMana ? forMana with { Subject = TargetRef.Of(tappedForMana.Player), Bound = tappedForMana.Object } : null,
                 "BecomesTarget" when TargetsOf(evt) is { Count: > 0 } targeted && TargetedBy(trigger, ItemOf(evt), source, after) =>

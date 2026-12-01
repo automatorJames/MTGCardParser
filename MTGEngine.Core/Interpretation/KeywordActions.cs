@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit"];
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
@@ -25,6 +25,7 @@ public static class KeywordActions
         {
             var amount = Quantities.Evaluate(keyword.Amount, ctx) ?? 1;
             ObjectId? actedOn = null;
+            ObjectId? eaten = null;
             var handled = true;
             switch (keyword.Keyword)
             {
@@ -332,6 +333,23 @@ public static class KeywordActions
                     ctx = Interpreter.Execute(new CollectEvidence(amount), ctx);
                     break;
                 // Exert: it won't untap during its controller's next untap step.
+                // Exploit: the entering creature's controller may sacrifice a creature; the exploiter and what it ate are the event's.
+                case "Exploit":
+                {
+                    var state = game.State;
+                    var creatures = state.Battlefield.Where(x => x.Controller == ctx.Controller && Characteristics.Of(state, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    if (creatures.Count > 0 && game.Decide(new YesNo(ctx.Controller, "Exploit: sacrifice a creature?")).Yes)
+                    {
+                        var picked = game.Decide(new ChooseTargets(ctx.Controller, "Exploit: choose a creature to sacrifice", creatures, 1, 1)).Targets?.FirstOrDefault(creatures.Contains) ?? creatures[0];
+                        if (game.Sacrifice(ctx.Controller, picked.Object.Value))
+                        {
+                            eaten = picked.Object.Value;
+                            actedOn = ctx.Source;
+                            ctx = ctx with { Last = [picked], Affected = [picked] };
+                        }
+                    }
+                    break;
+                }
                 case "Exert":
                 {
                     ImmutableList<ObjectId> exerted = action.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.ForEffect(action.Objects, ctx);
@@ -361,7 +379,7 @@ public static class KeywordActions
             }
             // "Whenever a creature you control explores", "whenever you clash": the action as an event of its own.
             if (handled)
-                game.Emit(new KeywordActionTaken(keyword.Keyword, ctx.Controller, actedOn));
+                game.Emit(new KeywordActionTaken(keyword.Keyword, ctx.Controller, actedOn, eaten));
         }
         return ctx;
     }
