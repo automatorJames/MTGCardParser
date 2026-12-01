@@ -197,6 +197,7 @@ public sealed record GameState(
     int NextShieldId = 1,
     ImmutableList<PlayPermission> Permissions = null,
     ImmutableList<ZoneReplacement> ZoneReplacements = null,
+    ImmutableList<DrawReplacement> DrawReplacements = null,
     ImmutableList<GameEvent> ThisTurnEvents = null,
     ImmutableList<GameEvent> LastTurnEvents = null,
     ImmutableList<LinkedExile> LinkedExiles = null,
@@ -237,6 +238,8 @@ public sealed record GameState(
     public ImmutableList<GameEvent> LastTurnEventList => LastTurnEvents ?? ImmutableList<GameEvent>.Empty;
 
     public ImmutableList<ZoneReplacement> ZoneReplacementList => ZoneReplacements ?? ImmutableList<ZoneReplacement>.Empty;
+
+    public ImmutableList<DrawReplacement> DrawReplacementList => DrawReplacements ?? ImmutableList<DrawReplacement>.Empty;
 
     public ImmutableList<PlayPermission> PermissionList => Permissions ?? ImmutableList<PlayPermission>.Empty;
 

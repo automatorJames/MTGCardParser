@@ -144,7 +144,7 @@ public static class InterpreterSupport
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
         typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
-        typeof(GainClassLevel), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice),
+        typeof(GainClassLevel), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
     ];
 
@@ -246,6 +246,9 @@ public static class InterpreterSupport
             CantBeTargeted { Objects: Self } => true,
             // Looking at hidden cards changes nothing in the game (the engine keeps no secrets from its agents).
             Optional { Effect: LookAt } or LookAt => true,
+            // "You may reveal this card from your opening hand. If you do, …": read as the game starts (Game.OpeningHands).
+            Optional { Effect: Reveal { What: Self } } => true,
+            Conditional { If: OutcomeCondition { Result: "Did" }, Then: Delayed, Else: null } => true,
             // "You may exert this creature as it attacks": asked as attackers are declared (Game.AsTheyAttack); its "when you do" follows as a trigger.
             Optional { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["Attacks"] } } } => true,
             _ => false,
@@ -470,9 +473,10 @@ public static class InterpreterSupport
             EntersBattlefield enters when enters.States?.Any(x => x is not ("Tapped" or "Escapes" or "Prepared")) == true => $"EntersBattlefield.{enters.States.First(x => x is not ("Tapped" or "Escapes" or "Prepared"))}",
             EntersBattlefield { Duration: not null } => "EntersBattlefield.Duration",
             ReplacementAbility { Effect: not (EntersBattlefield or AsEventHappens or Replacement) } replacement => $"ReplacementAbility[{replacement.Effect.GetType().Name}]",
-            Replacement replacement when Game.DamageReplacement(replacement) is null && Game.ZoneReplacementOf(replacement) is null && Game.DamageModifier(replacement) is null => $"Replacement[{replacement.Would?.GetType().Name}{(replacement.Would is WouldHappen { What: var what } ? "." + what?.GetType().Name : "")}]",
+            Replacement replacement when Game.DamageReplacement(replacement) is null && Game.ZoneReplacementOf(replacement) is null && Game.DamageModifier(replacement) is null && !Game.IsDrawReplacement(replacement) => $"Replacement[{replacement.Would?.GetType().Name}{(replacement.Would is WouldHappen { What: var what } ? "." + what?.GetType().Name : "")}]",
             Replacement { Duration: { } duration } when !Keeps(duration) => $"Replacement.Duration[{Describe(duration)}]",
-            WouldHappen { What: not DealDamage } would => $"WouldHappen.{would.What?.GetType().Name}",
+            WouldHappen { What: not (DealDamage or Draw) } would => $"WouldHappen.{would.What?.GetType().Name}",
+            WouldHappen { What: Draw, Subject: not (null or PlayerSelector) } => "WouldHappen.Draw.Subject",
             Qualifier { Vocabulary: "DamageHistory", Quality: not ("DealtDamageThisWay" or "DealtDamageThisTurn") } history => $"Qualifier[DamageHistory.{history.Quality}]",
             ReplacementAbility { Effect: AsEventHappens { When: not ObjectEvent } } => "AsEventHappens.When",
             AsEventHappens { When: ObjectEvent happens } when happens.Events.All(x => x is not ("EntersTheBattlefield" or "EntersOrTransforms" or "Enters" or "Attacks")) => $"AsEventHappens.{happens.Events.FirstOrDefault()}",
@@ -563,10 +567,12 @@ public static class InterpreterSupport
             BecomesAspect { Duration: null } => true,
             Animate { Duration: null, Transforms: false } => true,
             PreventDamage { Duration: null, Amount: Special { Kind: "All" } or Fixed } => true,
+            // "You may begin the game with it on the battlefield": read as the game starts (Game.OpeningHands).
+            BeginGameOnBattlefield => true,
             RedirectDamage { Duration: null, Amount: Special { Kind: "All" } or Fixed, To: Self or ObjectSelector { Quantifier: Quantifier.Attached } or PlayerSelector { Kind: PlayerKind.You } } => true,
             CantGainLife { Duration: null, RestOfGame: false } => true,
             MayPlayFrom from => Game.PlayFromHandled(from),
-            Replacement replacement => Game.DamageModifier(replacement) is not null || Game.DamageReplacement(replacement) is not null,
+            Replacement replacement => Game.DamageModifier(replacement) is not null || Game.DamageReplacement(replacement) is not null || Game.IsDrawReplacement(replacement),
             CostModification { Spells: Self or ObjectSelector or Union, Action: null or "Cast" } => true,
             CostModification { Spells: ObjectSelector { Filter.With: [Related { Relation: Relation.AbilityOf }] }, Action: "Activate" } => true,
             CostModification { Spells: SelfAbility, Action: "Activate" } => true,

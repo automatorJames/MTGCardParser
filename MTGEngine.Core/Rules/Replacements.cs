@@ -7,8 +7,54 @@ namespace MTGEngine.Core;
 /// </summary>
 public sealed record ZoneReplacement(string Event, ImmutableList<(ObjectId Object, int ZoneChangeCount)> Objects, Zone To, int? ExpiresAfterTurn);
 
+/// <summary>"The next time you would draw a card this turn, … instead": what replaces the player's next draw, run as the source's controller's effect.</summary>
+public sealed record DrawReplacement(PlayerId Player, Effect Instead, ObjectId? Source, PlayerId Controller, int? ExpiresAfterTurn);
+
 public sealed partial class Game
 {
+    /// <summary>Whether a replacement stands in for drawing a card.</summary>
+    public static bool IsDrawReplacement(Replacement replacement) => replacement.Would is WouldHappen { What: MTGRulesIR.Model.Draw };
+
+    bool _replacingDraw;
+
+    /// <summary>
+    /// "If you would draw a card, … instead": a one-shot replacement waiting for this player's next draw, else the first standing
+    /// one on a permanent they control. True when the draw was replaced; an optional replacement declined leaves the draw alone.
+    /// </summary>
+    bool ReplaceDraw(PlayerId player)
+    {
+        var oneShot = State.DrawReplacementList.FirstOrDefault(x => x.Player == player);
+        Effect instead;
+        ObjectId? source;
+        PlayerId controller;
+        if (oneShot is not null)
+            (instead, source, controller) = (oneShot.Instead, oneShot.Source, oneShot.Controller);
+        else
+        {
+            var standing = State.Battlefield.Where(x => x.Controller == player)
+                .SelectMany(x => x.Card.Abilities.OfType<ReplacementAbility>().Select(a => (Holder: x, a.Effect)))
+                .FirstOrDefault(x => x.Effect is Replacement { Would: WouldHappen { Subject: null or PlayerSelector { Kind: PlayerKind.You }, What: MTGRulesIR.Model.Draw } });
+            if (standing.Holder is null)
+                return false;
+            (instead, source, controller) = (((Replacement)standing.Effect).Instead, standing.Holder.Id, player);
+        }
+        _replacingDraw = true;
+        try
+        {
+            var ctx = new EffectContext(this, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, new Dictionary<string, ImmutableList<TargetRef>>());
+            Interpreter.Execute(instead, ctx);
+            if (instead is Optional && !LastOptionalTaken)
+                return false;
+            if (oneShot is not null)
+                Emit(new DrawReplacementUsed(oneShot));
+            return true;
+        }
+        finally
+        {
+            _replacingDraw = false;
+        }
+    }
+
     /// <summary>The events a zone replacement can stand in for, as the IR names them.</summary>
     public static readonly ImmutableHashSet<string> ZoneEvents = ["Die", "Dies", "IsPutIntoAGraveyard", "IsPutIntoAGraveyardFromAnywhere", "LeaveTheBattlefield", "LeavesTheBattlefield", "Countered"];
 
@@ -17,6 +63,15 @@ public sealed partial class Game
     {
         var until = Interpreter.UntilTurn(replacement.Duration, State);
         var expires = until is null or -1 ? (int?)null : until;
+
+        // "The next time you would draw a card this turn, … instead": waits for the player's next draw (Game.ReplaceDraw).
+        if (IsDrawReplacement(replacement) && replacement.Would is WouldHappen { Subject: var drawer })
+        {
+            var players = Resolver.Players(drawer ?? new PlayerSelector(PlayerKind.You), ctx);
+            foreach (var player in players.Count > 0 ? players : [ctx.Controller])
+                Emit(new DrawReplacementCreated(new DrawReplacement(player, replacement.Instead, ctx.Source, ctx.Controller, expires)));
+            return true;
+        }
 
         if (DamageReplacement(replacement) is { } damage)
         {

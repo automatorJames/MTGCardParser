@@ -102,6 +102,11 @@ public sealed record DesignationGained(PlayerId Player, string Designation) : Ga
 public sealed record LinkedExileCreated(LinkedExile Link) : GameEvent;
 public sealed record LinkedExileEnded(ObjectId Source) : GameEvent;
 public sealed record ZoneReplacementCreated(ZoneReplacement Replacement) : GameEvent;
+
+/// <summary>A draw replacement was set up for a player's next draw, or (Used) stood in for it.</summary>
+public sealed record DrawReplacementCreated(DrawReplacement Replacement) : GameEvent;
+
+public sealed record DrawReplacementUsed(DrawReplacement Replacement) : GameEvent;
 public sealed record UnpreventableDamageCreated(UnpreventableDamage Entry) : GameEvent;
 public sealed record LifeGainBanned(LifeGainBan Ban) : GameEvent;
 public sealed record PermissionGranted(PlayPermission Permission) : GameEvent;
@@ -438,6 +443,7 @@ public static class Reducer
                     Shields = state.ShieldList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
                     Permissions = state.PermissionList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
                     ZoneReplacements = state.ZoneReplacementList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
+                    DrawReplacements = state.DrawReplacementList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
                     PlayRestrictions = state.PlayRestrictionList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
                     Unpreventable = state.UnpreventableList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
                     LifeGainBans = state.LifeGainBanList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
@@ -514,6 +520,12 @@ public static class Reducer
 
             case ZoneReplacementCreated replacement:
                 return state with { ZoneReplacements = state.ZoneReplacementList.Add(replacement.Replacement) };
+
+            case DrawReplacementCreated created:
+                return state with { DrawReplacements = state.DrawReplacementList.Add(created.Replacement) };
+
+            case DrawReplacementUsed used:
+                return state with { DrawReplacements = state.DrawReplacementList.Remove(used.Replacement) };
 
             case PermissionGranted granted:
                 return state with { Permissions = state.PermissionList.Add(granted.Permission) };

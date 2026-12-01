@@ -129,9 +129,38 @@ public sealed partial class Game
 
         foreach (var player in game.State.PlayerIds)
             game.Draw(player, handSize);
+        game.OpeningHands();
 
         game._pending.Clear();
         return game;
+    }
+
+    /// <summary>
+    /// Opening-hand choices: a card with "you may begin the game with it on the battlefield" is put there, and "you may reveal
+    /// this card from your opening hand. If you do, …" sets up what follows (a delayed trigger, as the line after says).
+    /// </summary>
+    void OpeningHands()
+    {
+        foreach (var player in State.PlayerIds)
+            foreach (var id in State.Player(player).Hand.ToList())
+            {
+                if (State.Object(id) is not { Zone: Zone.Hand } card)
+                    continue;
+                if (card.Card.Abilities.OfType<StaticAbility>().Any(x => x.Effect is BeginGameOnBattlefield) && Decide(new YesNo(player, $"Begin the game with {card.Card.Name} on the battlefield?")).Yes)
+                {
+                    MoveToZone(id, Zone.Battlefield, player);
+                    continue;
+                }
+                var lines = card.Card.Abilities.ToList();
+                for (var i = 0; i + 1 < lines.Count; i++)
+                    if (lines[i] is EffectLine { Effect: Optional { Effect: Reveal { What: Self } } }
+                        && lines[i + 1] is EffectLine { Effect: Conditional { If: OutcomeCondition { Result: "Did" }, Then: var then } }
+                        && Decide(new YesNo(player, $"Reveal {card.Card.Name} from your opening hand?")).Yes)
+                    {
+                        Emit(new Note($"{card.Card.Name} revealed from the opening hand"));
+                        Interpreter.Execute(then, new EffectContext(this, player, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, new Dictionary<string, ImmutableList<TargetRef>>()));
+                    }
+            }
     }
 
     /// <summary>More events or decisions than any real turn has: the game is looping, and stops with what it was doing rather than hang.</summary>
@@ -1808,6 +1837,8 @@ public sealed partial class Game
     {
         for (var i = 0; i < count; i++)
         {
+            if (!_replacingDraw && ReplaceDraw(player))
+                continue;
             if (Dredged(player))
                 continue;
             var library = State.Player(player).Library;

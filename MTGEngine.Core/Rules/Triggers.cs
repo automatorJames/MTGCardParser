@@ -110,12 +110,21 @@ public static class Triggers
             var source = (delayed.Source is { } id ? after.Object(id) ?? before.Object(id) : null)
                 ?? new GameObject(new ObjectId(-delayed.Id), new CardDefinition("delayed", ManaCost.Free, [], [], [], null, null, null, [], [], []), delayed.Controller, delayed.Controller, Zone.Command);
             var when = delayed.When;
+            var matchSource = source;
+            // "At the beginning of that player's next upkeep": the player the trigger was set up for; "at the beginning of the first upkeep" (no player) is anyone's.
+            if (when is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.ThatPlayer } } phaseEvent)
+            {
+                var about = delayed.Subject is { IsPlayer: true } who ? who.Player : null;
+                when = phaseEvent with { At = phaseEvent.At with { Whose = about is null ? null : new PlayerSelector(PlayerKind.You) } };
+                if (about is { } aboutPlayer)
+                    matchSource = source with { Controller = aboutPlayer };
+            }
             // "when that creature dies" names what the effect bound; the subject matched is the one the trigger was set up for.
             if (when is ObjectEvent { Subject: ObjectSelector { Quantifier: Quantifier.Target } or Reference } objectEvent && delayed.Subject is { IsObject: true } bound)
                 when = objectEvent with { Subject = new Self() };
             var matched = when is ObjectEvent && delayed.Subject is { IsObject: true } subject
                 ? Match(when, evt, (after.Object(subject.Object.Value) ?? before.Object(subject.Object.Value) ?? source) with { Controller = delayed.Controller }, after, before)
-                : Match(when, evt, source, after, before);
+                : Match(when, evt, matchSource, after, before);
             if (matched is { Fires: true })
                 yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), matched.Subject ?? delayed.Subject, delayed.Controller, delayed, Amount: matched.Amount);
         }
