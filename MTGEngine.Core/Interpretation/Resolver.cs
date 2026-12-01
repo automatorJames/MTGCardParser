@@ -360,6 +360,19 @@ public static class Resolver
                 if (Conditions.Evaluate(satisfying.Condition, ctx with { Subject = TargetRef.Of(player), Last = [TargetRef.Of(player)] }) != true)
                     return false;
             }
+            // "A player has more life than each other player", "controls more wizards than each other player".
+            else if (predicate is Compared compared)
+            {
+                var state = ctx.State;
+                int Measure(PlayerId p) => compared.Measure is ObjectSelector counted
+                    ? state.Battlefield.Count(x => x.Controller == p && Filters.Matches(state, counted.Filter, x, p, ctx.Source, ctx: ctx))
+                    : state.Player(p).Life;
+                var others = Players(compared.Than, ctx with { Controller = player }).Where(o => o != player).ToList();
+                var mine = Measure(player);
+                var holds = others.Count > 0 && others.All(o => compared.Comparison is "More" or "Greater" ? mine > Measure(o) : compared.Comparison is "Fewer" or "Less" ? mine < Measure(o) : mine == Measure(o));
+                if (!holds)
+                    return false;
+            }
             else
                 return false;
         return true;
@@ -398,7 +411,13 @@ public static class Resolver
             return [subject];
         // "Target player … permanents they control": a player word with nothing before it is that player.
         if (ctx.Last is null or { Count: 0 } && reference.Text is "they" or "their" or "them" or "that player")
-            return ThatPlayer(ctx).Select(TargetRef.Of).ToImmutableList();
+        {
+            var that = ThatPlayer(ctx);
+            // "For each opponent, … that player controls" before any opponent is in hand (choosing targets as the spell is cast): the opponents.
+            if (that.Count == 0 && reference.Antecedent is "opponent" or "opponents")
+                return ctx.State.OpponentsOf(ctx.Controller).Select(TargetRef.Of).ToImmutableList();
+            return that.Select(TargetRef.Of).ToImmutableList();
+        }
         return ctx.Last ?? [];
     }
 }

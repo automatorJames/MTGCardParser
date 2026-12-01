@@ -585,7 +585,7 @@ public static class Interpreter
                 return ctx;
             }
             case AdditionalPhase extra:
-                game.AddPhase(extra);
+                game.AddPhase(extra, ctx.Source);
                 return ctx;
             case DamageCantBePrevented cantPrevent:
             {
@@ -1297,12 +1297,14 @@ public static class Interpreter
             // "For each creature target player controls, create a token that's a copy of that creature": once for each, about it.
             case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
             {
-                foreach (var id in Resolver.Objects(each, ctx).ToList())
+                // "For each opponent, …": each player; otherwise each object.
+                var items = each.Filter?.Kinds is [{ Value: nameof(ObjectKind.Player) }] ? Resolver.Players(each, ctx).Select(TargetRef.Of).ToList() : Resolver.Objects(each, ctx).Select(TargetRef.Of).ToList();
+                foreach (var item in items)
                 {
                     var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
                     if (each.Binding is { } binding)
-                        bindings[binding] = [TargetRef.Of(id)];
-                    ctx = Execute(forEach.Effect, ctx with { Last = [TargetRef.Of(id)], TriggerSubject = TargetRef.Of(id), Bindings = bindings }) with { TriggerSubject = ctx.TriggerSubject, Bindings = ctx.Bindings };
+                        bindings[binding] = [item];
+                    ctx = Execute(forEach.Effect, ctx with { Last = [item], TriggerSubject = item, Bindings = bindings }) with { TriggerSubject = ctx.TriggerSubject, Bindings = ctx.Bindings };
                 }
                 return ctx;
             }

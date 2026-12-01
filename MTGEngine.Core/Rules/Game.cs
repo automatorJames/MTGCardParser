@@ -97,7 +97,10 @@ public sealed partial class Game
         _pending.Add((evt, before, State));
         _eventsThisTurn = evt is TurnBegan ? 0 : _eventsThisTurn + 1;
         if (evt is TurnBegan)
+        {
             _decisionsThisTurn = _triggersThisTurn = 0;
+            _extraPhasesThisTurn.Clear();
+        }
         if (_eventsThisTurn > RunawayEvents)
             throw Runaway("events");
         // A trigger loop grows the board, and each round of priority slows with it, so the event limit would take hours to reach.
@@ -189,10 +192,18 @@ public sealed partial class Game
     /// followed by an additional main phase": the steps are inserted after the phase the effect resolves in (or after the
     /// second main phase when it says so), once or twice.
     /// </summary>
-    public void AddPhase(AdditionalPhase extra)
+    /// <summary>The additional steps each source added this turn, by phase name: a source adds a kind of step once per turn ("at the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step" would otherwise never end).</summary>
+    readonly HashSet<(ObjectId? Source, string Phase)> _extraPhasesThisTurn = [];
+
+    public void AddPhase(AdditionalPhase extra, ObjectId? source = null)
     {
         if (_turnSteps is null || _stepIndex >= _turnSteps.Count)
             return;
+        if (!_extraPhasesThisTurn.Add((source, extra.Phase)))
+        {
+            Emit(new Note($"{source} already added a {extra.Phase} this turn"));
+            return;
+        }
         List<Step> steps = extra.Phase switch
         {
             "CombatPhase" or "Combat" => [Step.BeginCombat, Step.DeclareAttackers, Step.DeclareBlockers, Step.CombatDamage, Step.EndCombat],
