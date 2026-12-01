@@ -241,6 +241,7 @@ public static class Filters
             "AttachedBy" => true,
             "Kind" => qualifier.Quality == "Token" ? obj.IsToken : qualifier.Quality == "Nontoken" ? !obj.IsToken : false,
             "TokenWord" => qualifier.Quality == "Token" ? obj.IsToken : false,
+            "ManaValueParity" => qualifier.Quality is "Even" or "Odd" && (obj.Card.ManaCost.ManaValue % 2 == 0) == (qualifier.Quality == "Even"),
             "CounterKind" => true,
             "PermanentDesignation" => Designated(state, obj, qualifier.Quality),
             // Leftovers and "… this way" name a pool the resolver supplies; within it they hold.

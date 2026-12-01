@@ -547,6 +547,14 @@ public static class Interpreter
                     spec = spec with { Power = new Fixed(tokenPower) };
                 if (spec.Toughness is not (null or Fixed) && Quantities.Evaluate(spec.Toughness, ctx) is { } tokenToughness)
                     spec = spec with { Toughness = new Fixed(tokenToughness) };
+                // "Create a 1/1 creature token of the chosen color and type": what the source recorded as it entered.
+                if (ctx.Source is { } chooser && state.Object(chooser) is { } choices)
+                {
+                    if (spec.ChosenColor && choices.Chosen("Color") is { } chosenColor)
+                        spec = spec with { Colors = [chosenColor] };
+                    if (spec.ChosenType && (choices.Chosen("CreatureType") ?? choices.Chosen("CardType")) is { } chosenType)
+                        spec = spec with { Subtypes = [.. spec.Subtypes ?? [], chosenType] };
+                }
                 List<TargetRef> made = [];
                 for (var i = 0; i < count; i++)
                     made.Add(TargetRef.Of(game.CreateToken(spec, ctx.Controller)));
