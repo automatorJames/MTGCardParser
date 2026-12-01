@@ -13,7 +13,7 @@ public static class History
 
     /// <summary>Whether an attacking creature was blocked this combat, even if its blockers have since left.</summary>
     public static bool WasBlocked(GameState state, ObjectId attacker) =>
-        state.Object(attacker) is { Attacking: true } && state.ThisTurnEventList.OfType<BlockersDeclared>().Any(x => x.Blocks.Values.Contains(attacker));
+        state.Object(attacker) is { Attacking: true } && state.ThisTurnEventList.OfType<BlockersDeclared>().Any(x => x.Blocks.Any(b => b.Attacker == attacker));
 
     public static readonly ImmutableHashSet<string> NamedEvents =
     [
@@ -163,8 +163,8 @@ public static class History
                     "PutThere" => events.OfType<ZoneMoved>().Count(x => state.Object(x.Object) is { } arrived && x.To == arrived.Zone && about(x.Object, arrived.Zone)),
                     "PutThereFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && state.Object(x.Object) is { } arrived && x.To == arrived.Zone && about(x.Object, arrived.Zone)),
                     "Attacked" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield))),
-                    "Blocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Keys.Count(id => about(id, Zone.Battlefield))),
-                    "AttackedOrBlocked" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield))) + events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Keys.Count(id => about(id, Zone.Battlefield))),
+                    "Blocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
+                    "AttackedOrBlocked" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield))) + events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "DidntAttack" => events.OfType<AttackersDeclared>().Any(x => x.Attackers.Any(id => about(id, Zone.Battlefield))) ? 0 : 1,
                     "WasDealtDamage" => events.OfType<DamageDealt>().Count(x => x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)),
                     "DealtDamage" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && about(dealer, Zone.Battlefield)),
@@ -175,7 +175,7 @@ public static class History
                     // "If a +1/+1 counter was put on a permanent under your control this turn".
                     "CountersPut" => events.OfType<CountersChanged>().Count(x => x.Delta > 0 && (objectEvent.Counters?.Kind is not { } kind || kind == x.Kind) && about(x.Object, Zone.Battlefield)
                         && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(state.Object(x.Object)?.Controller ?? you))),
-                    "WasBlocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Values.Distinct().Count(id => about(id, Zone.Battlefield))),
+                    "WasBlocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Attacker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "Discarded" => events.OfType<Discarded>().Count(x => about(x.Card, Zone.Graveyard)),
                     _ => 0,
                 });

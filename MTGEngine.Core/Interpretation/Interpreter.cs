@@ -1139,6 +1139,15 @@ public static class Interpreter
             }
 
             // "Target creature blocks this creature this turn if able"; "it must be blocked this turn if able".
+            // "It can block an additional creature this turn."
+            case CanBlock { Count: { } howMany } canBlock:
+            {
+                var objects = canBlock.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(canBlock.Objects, ctx);
+                foreach (var id in objects)
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], state.Turn, Restrictions: [howMany is "AnyNumberOfCreatures" or "AnyNumber" ? "BlockAny" : "BlockAdditional"]), effect, ctx)));
+                return ctx;
+            }
+
             case MustBlock must when must.Attacker is not null && must.Duration is ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }:
             {
                 var attackers = must.Attacker is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(must.Attacker, ctx);

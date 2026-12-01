@@ -286,6 +286,10 @@ public sealed record Characteristics(
                 case CanBlock { Only: { } only, Count: null }:
                     rules.Add(new CombatRule("BlockOnly", only, null, null, null, source.Id, source.Controller));
                     break;
+                // "Can block an additional creature each combat", "can block any number of creatures".
+                case CanBlock { Count: { } howMany }:
+                    restrictions.Add(howMany is "AnyNumberOfCreatures" or "AnyNumber" ? "BlockAny" : "BlockAdditional");
+                    break;
                 case CantBeActivated cantActivate:
                     restrictions.Add(cantActivate.ExceptMana ? "ActivateNonMana" : "Activate");
                     break;
@@ -434,7 +438,7 @@ public sealed record Characteristics(
             CantBeTargeted { Duration: null } => [effect],
             SetStats => [effect],
             CanAsThough { Duration: null } => [effect],
-            CanBlock { Only: not null, Count: null } => [effect],
+            CanBlock { Only: not null, Count: null } or CanBlock { Count: not null, Period: null or "EachCombat" } => [effect],
             CantBeActivated => [effect],
             GrantAbility => [effect],
             LoseAllAbilities => [effect],

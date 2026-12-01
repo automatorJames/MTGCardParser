@@ -86,7 +86,7 @@ public sealed class EngineRoundThirtyFourTests
         game.PlayTurn(new PlayerId(0));
 
         var blocks = Assert.Single(game.Log.OfType<BlockersDeclared>());
-        Assert.Equal(attacker, blocks.Blocks[hipparion]);
+        Assert.Equal(attacker, Assert.Single(blocks.Blocks, x => x.Blocker == hipparion).Attacker);
         Assert.Contains(game.Log.OfType<TappedForMana>(), x => x.Object == plains);
         Assert.Equal(20, game.P1().Life);
 

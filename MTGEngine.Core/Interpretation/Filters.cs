@@ -440,9 +440,9 @@ public static class Filters
                 var others = combat.Other is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(combat.Other, ctx) : [];
                 return others.Any(o => combat.Relation switch
                 {
-                    "Blocking" => obj.Blocking == o,
-                    "BlockedBy" => state.Object(o)?.Blocking == obj.Id,
-                    _ => obj.Blocking == o || state.Object(o)?.Blocking == obj.Id,
+                    "Blocking" => obj.Blocks(o),
+                    "BlockedBy" => state.Object(o)?.Blocks(obj.Id) == true,
+                    _ => obj.Blocks(o) || state.Object(o)?.Blocks(obj.Id) == true,
                 });
             }
             case SharesCharacteristic shares:

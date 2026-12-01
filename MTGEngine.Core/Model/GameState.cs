@@ -24,10 +24,17 @@ public sealed record GameObject(
     bool PhasedOut = false,
     bool Transformed = false,
     CardDefinition FrontFace = null,
-    PlayerId? AttachedToPlayer = null)
+    PlayerId? AttachedToPlayer = null,
+    ImmutableList<ObjectId> AlsoBlocking = null)
 {
     /// <summary>How the object was cast, while it's the spell or the permanent that spell became: "Kicked", "AdditionalCost", an alternative cost's name.</summary>
     public bool WasCastWith(string how) => CastWith?.Contains(how) == true;
+
+    /// <summary>Whether this creature is blocking <paramref name="attacker"/>: the first it blocks, or ("can block an additional creature") another.</summary>
+    public bool Blocks(ObjectId attacker) => Blocking == attacker || AlsoBlocking?.Contains(attacker) == true;
+
+    /// <summary>Every attacker this creature is blocking.</summary>
+    public IEnumerable<ObjectId> BlockingAll => Blocking is { } first ? (AlsoBlocking ?? ImmutableList<ObjectId>.Empty).Insert(0, first) : [];
 
     /// <summary>A choice made for the object ("as this enters, choose a color"), by kind: "Color", "CreatureType", "CardName", …</summary>
     public string Chosen(string kind) => Choices?.GetValueOrDefault(kind);

@@ -500,12 +500,12 @@ public static class Triggers
                 "AttacksYouOrAPlaneswalkerYouControl" when evt is AttackersDeclared attackingMe && attackingMe.Player != source.Controller =>
                     AnySubject(trigger, attackingMe.Attackers, source, after),
                 "Blocks" or "AttacksOrBlocks" or "BlocksOrBecomesBlocked" or "BlocksACreature" when evt is BlockersDeclared blockers =>
-                    AnySubject(trigger, blockers.Blocks.Keys, source, after),
+                    AnySubject(trigger, blockers.Blocks.Select(b => b.Blocker).Distinct(), source, after),
                 "BecomesBlocked" or "BlocksOrBecomesBlocked" when evt is BlockersDeclared blocked =>
-                    AnySubject(trigger, blocked.Blocks.Values.Distinct(), source, after),
+                    AnySubject(trigger, blocked.Blocks.Select(b => b.Attacker).Distinct(), source, after),
                 // "Whenever this creature attacks and isn't blocked": once blockers are declared, an attacker none block.
                 "AttacksAndIsntBlocked" when evt is BlockersDeclared declared =>
-                    AnySubject(trigger, after.Battlefield.Where(x => x.Attacking && !declared.Blocks.Values.Contains(x.Id)).Select(x => x.Id).ToList(), source, after),
+                    AnySubject(trigger, after.Battlefield.Where(x => x.Attacking && !declared.Blocks.Any(b => b.Attacker == x.Id)).Select(x => x.Id).ToList(), source, after),
                 "BecomesMonstrous" when evt is CountersChanged { Kind: "monstrous", Delta: > 0 } monstrous =>
                     Subject(trigger, monstrous.Object, source, after, before),
                 "BecomesTapped" when evt is Tapped tapped => Subject(trigger, tapped.Object, source, after, before),

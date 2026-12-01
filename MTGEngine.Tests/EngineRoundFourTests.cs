@@ -104,7 +104,7 @@ public sealed class EngineRoundFourTests
         game.PlayTurn(new PlayerId(0));
 
         var blocks = Assert.Single(game.Log.OfType<BlockersDeclared>()).Blocks;
-        Assert.Equal("Raging Goblin", game.State.Object(Assert.Single(blocks).Key).Card.Name);
+        Assert.Equal("Raging Goblin", game.State.Object(Assert.Single(blocks).Blocker).Card.Name);
     }
 
     [Fact]

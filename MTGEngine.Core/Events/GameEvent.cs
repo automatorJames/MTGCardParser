@@ -37,7 +37,8 @@ public sealed record Resolved(int StackId) : GameEvent;
 public sealed record Countered(int StackId) : GameEvent;
 public sealed record Fizzled(int StackId) : GameEvent;
 public sealed record AttackersDeclared(PlayerId Player, ImmutableList<ObjectId> Attackers) : GameEvent;
-public sealed record BlockersDeclared(PlayerId Player, ImmutableDictionary<ObjectId, ObjectId> Blocks) : GameEvent;
+/// <summary>Blockers were declared: each (blocker, attacker) pairing; a blocker that may block more than one creature appears more than once.</summary>
+public sealed record BlockersDeclared(PlayerId Player, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks) : GameEvent;
 public sealed record RemovedFromCombat(ObjectId Object) : GameEvent;
 public sealed record CombatEnded : GameEvent;
 public sealed record TemporaryEffectAdded(TemporaryEffect Effect) : GameEvent;
@@ -219,6 +220,7 @@ public static class Reducer
                     AttachedToPlayer = entering ? moved.AttachToPlayer : null,
                     Attacking = false,
                     Blocking = null,
+                    AlsoBlocking = null,
                     // A face-down spell becomes a face-down permanent; anything else that moves is face up.
                     // (A card manifested from the library enters face down too.)
                     FaceDown = entering && moved.From is Zone.Stack or Zone.Library && obj.FaceDown,
@@ -393,18 +395,18 @@ public static class Reducer
                 var next = state;
                 foreach (var (blocker, attacker) in blockers.Blocks)
                     if (next.Object(blocker) is { } obj)
-                        next = next.WithObject(obj with { Blocking = attacker });
+                        next = next.WithObject(obj.Blocking is null || obj.Blocking == attacker ? obj with { Blocking = attacker } : obj with { AlsoBlocking = (obj.AlsoBlocking ?? ImmutableList<ObjectId>.Empty).Add(attacker) });
                 return next;
             }
 
             case RemovedFromCombat removed:
-                return state.Object(removed.Object) is { } fighter ? state.WithObject(fighter with { Attacking = false, Blocking = null }) : state;
+                return state.Object(removed.Object) is { } fighter ? state.WithObject(fighter with { Attacking = false, Blocking = null, AlsoBlocking = null }) : state;
 
             case CombatEnded:
             {
                 var next = state;
                 foreach (var obj in next.Objects.Values.Where(x => x.Attacking || x.Blocking is not null))
-                    next = next.WithObject(obj with { Attacking = false, Blocking = null });
+                    next = next.WithObject(obj with { Attacking = false, Blocking = null, AlsoBlocking = null });
                 return next;
             }
 

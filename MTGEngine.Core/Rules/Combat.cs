@@ -82,15 +82,17 @@ public sealed partial class Game
             return;
         if (legal.Count == 0)
         {
-            Emit(new BlockersDeclared(defender, ImmutableDictionary<ObjectId, ObjectId>.Empty));
+            Emit(new BlockersDeclared(defender, ImmutableList<(ObjectId, ObjectId)>.Empty));
             return;
         }
 
         var response = Decide(new ChooseBlockers(defender, legal.ToImmutableList()));
+        // A creature blocks one attacker, or more where it "can block an additional creature" or "any number of creatures".
         var chosen = (response.Blocks ?? ImmutableList<(ObjectId, ObjectId)>.Empty)
             .Where(legal.Contains)
+            .Distinct()
             .GroupBy(x => x.Blocker)
-            .Select(x => x.First())
+            .SelectMany(x => x.Take(BlocksAllowed(State.Object(x.Key))))
             .ToList();
 
         // Required blocks: "target creature blocks this creature this turn if able", "all walls able to block this creature
@@ -147,7 +149,16 @@ public sealed partial class Game
         chosen = AfterBlockTaxes(chosen, defender);
 
         // Declared even when nothing blocks: "whenever this creature attacks and isn't blocked" triggers then.
-        Emit(new BlockersDeclared(defender, chosen.ToImmutableDictionary(x => x.Blocker, x => x.Attacker)));
+        Emit(new BlockersDeclared(defender, chosen.ToImmutableList()));
+    }
+
+    /// <summary>How many attackers a creature may block: one, "an additional creature" two, "any number of creatures" all.</summary>
+    int BlocksAllowed(GameObject blocker)
+    {
+        if (blocker is null)
+            return 1;
+        var traits = Characteristics.Of(State, blocker);
+        return traits.Cant("BlockAny") ? int.MaxValue : traits.Cant("BlockAdditional") ? 2 : 1;
     }
 
     /// <summary>Whether no one attacking may be attacked by this creature: "can't attack unless …", "creatures can't attack you".</summary>
@@ -254,7 +265,7 @@ public sealed partial class Game
             var power = CombatDamageOf(traits);
             if (power <= 0)
                 continue;
-            var blockers = state.Battlefield.Where(x => x.Blocking == attacker.Id).OrderBy(x => x.Id.Value).ToList();
+            var blockers = state.Battlefield.Where(x => x.Blocks(attacker.Id)).OrderBy(x => x.Id.Value).ToList();
 
             // "Assigns its combat damage as though it weren't blocked": all of it to the defender.
             if (blockers.Count > 0 && traits.Has("AssignsDamageAsThoughUnblocked"))
@@ -293,9 +304,22 @@ public sealed partial class Game
             if (!Deals(blocker))
                 continue;
             var traits = Characteristics.Of(state, blocker);
-            if (CombatDamageOf(traits) <= 0 || state.Object(blocker.Blocking.Value)?.Attacking != true)
+            var attacked = blocker.BlockingAll.Select(state.Object).Where(x => x is { Attacking: true }).ToList();
+            if (CombatDamageOf(traits) <= 0 || attacked.Count == 0)
                 continue;
-            assignments.Add((blocker.Id, TargetRef.Of(blocker.Blocking.Value), CombatDamageOf(traits)));
+            // A creature blocking several attackers divides its damage among them in order, lethal to each before the next.
+            var remaining = CombatDamageOf(traits);
+            foreach (var attacker in attacked)
+            {
+                if (remaining <= 0)
+                    break;
+                var lethal = Math.Max(0, Characteristics.Of(state, attacker).Toughness - attacker.Damage);
+                if (traits.HasKeyword("Deathtouch"))
+                    lethal = Math.Min(lethal, 1);
+                var amount = attacker == attacked[^1] ? remaining : Math.Min(remaining, Math.Max(lethal, 1));
+                assignments.Add((blocker.Id, TargetRef.Of(attacker.Id), amount));
+                remaining -= amount;
+            }
         }
 
         foreach (var (source, target, amount) in assignments)
