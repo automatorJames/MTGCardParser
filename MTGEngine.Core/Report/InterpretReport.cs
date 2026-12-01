@@ -19,6 +19,9 @@ public sealed class InterpretReport
     /// <summary>The cards and lines <see cref="Listing"/> blocks, where it is the card's only blocker.</summary>
     public List<(string Card, string Line)> Listed { get; } = [];
 
+    /// <summary>Every card that isn't executable, with every node kind blocking it: the input for clustering the tail by mechanism (<c>tools/blocker_clusters.py</c>).</summary>
+    public List<(string Card, IReadOnlyList<string> Blockers)> Blocked { get; } = [];
+
     public void Add(CardRules card)
     {
         _cards++;
@@ -71,7 +74,9 @@ public sealed class InterpretReport
 
         if (allExecutable)
             _cardsExecutable++;
-        else if (cardBlockers.Count == 1)
+        else
+            Blocked.Add((card.Name, cardBlockers.Order(StringComparer.Ordinal).ToList()));
+        if (!allExecutable && cardBlockers.Count == 1)
         {
             var kind = cardBlockers.Single();
             var (count, example) = _soleBlockers.GetValueOrDefault(kind);

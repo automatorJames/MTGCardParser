@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# One verification chain for a unit of work, printing only summary lines. Run from anywhere; nothing here changes directory.
+#
+#   tools/verify.sh [--lower] [--games N] [--no-tests]
+#
+# Builds ConsoleUtility (which builds the engine and the IR), runs the engine tests, re-lowers the corpus and runs the
+# lowering tests when --lower is given (grammar or lowering changed; about 5 minutes), then the interpret report and
+# N simulated games (default 100). Outputs go to the working corpus directory below; the summary is what to read.
+set -u
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+out=/c/Users/James/source/forge-study/lower-r15
+dll="$repo/ConsoleUtility/bin/Debug/net10.0/ConsoleUtility.dll"
+lower=0; games=100; tests=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --lower) lower=1 ;;
+    --games) games="$2"; shift ;;
+    --no-tests) tests=0 ;;
+    *) echo "unknown argument $1"; exit 2 ;;
+  esac
+  shift
+done
+
+echo "== build"
+build="$(dotnet build "$repo/ConsoleUtility/ConsoleUtility.csproj" 2>&1)"
+echo "$build" | grep -E " error |Error\(s\)"
+echo "$build" | grep -q " 0 Error(s)" || { echo "BUILD FAILED"; exit 1; }
+
+if [ $tests = 1 ]; then
+  echo "== engine tests"
+  dotnet test "$repo/MTGEngine.Tests/MTGEngine.Tests.csproj" 2>&1 | grep -E "^\s+Failed |Passed!|Failed!| error " | head -30
+fi
+
+if [ $lower = 1 ]; then
+  echo "== lower"
+  dotnet "$dll" lower "$out" every > "$out/lower-log.txt" 2>&1
+  grep -E "^(Cards|Lines):" "$out/lower-log.txt"
+  if [ $tests = 1 ]; then
+    echo "== lowering tests"
+    dotnet test "$repo/MTGRulesIR.Tests/MTGRulesIR.Tests.csproj" 2>&1 | grep -E "^\s+Failed |Passed!|Failed!| error " | head -30
+  fi
+fi
+
+echo "== interpret"
+dotnet "$dll" interpret "$out/rules.jsonl" "$out" > "$out/interpret-log.txt" 2>&1
+head -2 "$out/interpret-report.txt"
+
+if [ "$games" -gt 0 ]; then
+  echo "== simulate $games"
+  dotnet "$dll" simulate "$out/rules.jsonl" "$games" 29 2>&1 | grep -E "games:|threw|Skipped|^\s+[0-9]" | head -12
+fi
+echo "== done"

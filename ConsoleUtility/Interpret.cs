@@ -18,8 +18,10 @@ static class Interpret
                 report.Add(IrJson.Deserialize<CardRules>(line));
 
         var text = report.ToText();
-        var target = Path.Combine(outDir ?? Path.GetDirectoryName(Path.GetFullPath(rulesPath)) ?? ".", "interpret-report.txt");
-        File.WriteAllText(target, text);
+        var dir = outDir ?? Path.GetDirectoryName(Path.GetFullPath(rulesPath)) ?? ".";
+        File.WriteAllText(Path.Combine(dir, "interpret-report.txt"), text);
+        // Every non-executable card with all its blockers, tab-separated, for tools/blocker_clusters.py.
+        File.WriteAllLines(Path.Combine(dir, "blockers.txt"), report.Blocked.Select(x => string.Join('\t', [x.Card, .. x.Blockers])));
         Console.WriteLine(text);
     }
 
