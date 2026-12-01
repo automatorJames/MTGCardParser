@@ -31,7 +31,7 @@ public sealed record CardDefinition(
         var cost = ManaCost.Parse(info.ManaCost);
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(WithoutCastingReminders).Select(Unwrap))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(WithoutCastingReminders(line))).Select(Unwrap))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             .SelectMany(x => spell ? new[] { x } : AsStatics(x)))).ToImmutableList();
         abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
@@ -136,6 +136,44 @@ public sealed record CardDefinition(
             (spec.Keywords ?? []).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet(),
             colors,
             IsToken: true);
+    }
+
+    /// <summary>
+    /// "Add {c}{c}. This mana can't be spent to cast spells." as a triggered or loyalty ability followed by a static: the
+    /// restriction is on the mana the ability makes, so it joins that ability's effect (the interpreter restricts the mana
+    /// just added). After a granted mana ability ("creatures you control have '{t}: add {c}. this mana can't be spent …'")
+    /// the restriction is granted alongside, so it follows the mana ability where it's read (ManaPayment.Sources). After a
+    /// mana ability of the card's own it stays where it is for the same reader, and after a powerstone's reminder text it
+    /// goes: the token's own abilities carry it.
+    /// </summary>
+    public static IEnumerable<Ability> FoldManaRestrictions(IEnumerable<Ability> abilities)
+    {
+        var list = abilities.ToList();
+        for (var i = 1; i < list.Count; i++)
+        {
+            if (list[i] is not StaticAbility { Effect: ManaRestriction restriction, While: null })
+                continue;
+            static bool MakesMana(IrNode node) => MTGRulesIR.Lowering.NodeWalker.Nodes(node).Any(x => x is AddMana);
+            switch (list[i - 1])
+            {
+                case TriggeredAbility triggered when MakesMana(triggered.Effect):
+                    list[i - 1] = triggered with { Effect = new Sequence([triggered.Effect, restriction]) };
+                    break;
+                case LoyaltyAbility loyalty when MakesMana(loyalty.Effect):
+                    list[i - 1] = loyalty with { Effect = new Sequence([loyalty.Effect, restriction]) };
+                    break;
+                case StaticAbility { Effect: GrantAbility grant } granting when MakesMana(grant.Ability):
+                    list[i] = granting with { Effect = grant with { Ability = list[i] } };
+                    continue;
+                case var before when MTGRulesIR.Lowering.NodeWalker.Nodes(before).OfType<TokenSpec>().Any(x => x.Predefined == "Powerstone"):
+                    break;
+                default:
+                    continue;
+            }
+            list.RemoveAt(i);
+            i--;
+        }
+        return list;
     }
 
     /// <summary>Keywords that change how a spell is cast; their reminder text describes that, not something the spell does.</summary>
@@ -375,6 +413,12 @@ public sealed record CardDefinition(
         predefined switch
         {
             "Treasure" => [new ActivatedAbility([new TapSelf(), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new AddMana([new ManaChoice(new Fixed(1), "AnyColor")]))],
+            // "{t}: add {c}. This mana can't be spent to cast a nonartifact spell."
+            "Powerstone" =>
+            [
+                new ActivatedAbility([new TapSelf()], new AddMana([new ManaAmount(["{c}"])])),
+                new StaticAbility(new ManaRestriction("NotFor", [new Playable("Cast", new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Spell), nameof(ObjectKind))], Qualifiers: [new Qualifier("Artifact", Negated: true, Vocabulary: "CardType")])))])),
+            ],
             "Food" => [new ActivatedAbility([new PayMana(["{2}"]), new TapSelf(), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new GainLife(new PlayerSelector(PlayerKind.You), new Fixed(3)))],
             "Clue" => [new ActivatedAbility([new PayMana(["{2}"]), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new Draw(new PlayerSelector(PlayerKind.You), new Fixed(1)))],
             _ => null,
