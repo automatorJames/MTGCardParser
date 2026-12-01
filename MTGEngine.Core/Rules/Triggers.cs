@@ -102,6 +102,7 @@ public static class Triggers
 
     static bool Victim(TargetRef target, PlayerId criminal, GameState state) =>
         target.IsPlayer ? target.Player != criminal
+            : target.IsAbility ? state.Stack.FirstOrDefault(x => x.Id == target.Ability)?.Controller != criminal
             : state.Object(target.Object.Value) is { } obj && (obj.Zone is Zone.Battlefield or Zone.Stack ? obj.Controller != criminal : obj.Owner != criminal);
 
     static StackItem ItemOf(GameEvent evt) =>

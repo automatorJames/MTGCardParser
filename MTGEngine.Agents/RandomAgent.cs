@@ -106,7 +106,7 @@ public sealed class RandomAgent(int seed, double aggression = 0.7) : IDecisionMa
     }
 
     static bool OwnedBy(GameState state, TargetRef target, PlayerId player) =>
-        target.IsPlayer ? target.Player == player : state.Object(target.Object.Value)?.Controller == player;
+        target.IsPlayer ? target.Player == player : target.IsAbility ? state.Stack.FirstOrDefault(x => x.Id == target.Ability)?.Controller == player : state.Object(target.Object.Value)?.Controller == player;
 }
 
 /// <summary>Always passes and declines; the null agent for tests that drive one side.</summary>

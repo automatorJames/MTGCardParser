@@ -38,8 +38,20 @@ public sealed partial class Game
     /// <summary>"Change the target of target spell", "you may choose new targets for the copy": the item's targets chosen again (or set to <paramref name="to"/> where that's legal).</summary>
     public void ChangeTargets(ObjectId spell, PlayerId chooser, ObjectId? source, Selector to)
     {
-        var item = State.Stack.LastOrDefault(x => x.Spell == spell || x.Source == spell && x.Spell is null);
-        if (item is null || item.Targets.Count == 0)
+        if (State.Stack.LastOrDefault(x => x.Spell == spell || x.Source == spell && x.Spell is null) is { } item)
+            Retarget(item, chooser, source, to);
+    }
+
+    /// <summary>"Change the target of target activated ability": the stack item's targets chosen again.</summary>
+    public void ChangeTargetsOf(int stackId, PlayerId chooser, ObjectId? source, Selector to)
+    {
+        if (State.Stack.FirstOrDefault(x => x.Id == stackId) is { } item)
+            Retarget(item, chooser, source, to);
+    }
+
+    void Retarget(StackItem item, PlayerId chooser, ObjectId? source, Selector to)
+    {
+        if (item.Targets.Count == 0)
             return;
         ImmutableList<TargetRef> targets;
         ImmutableList<int> counts = null;

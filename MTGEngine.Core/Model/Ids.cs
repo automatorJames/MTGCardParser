@@ -14,13 +14,16 @@ public readonly record struct PlayerId(int Value)
 }
 
 /// <summary>An object or a player, as the thing a spell targets, damage goes to, or a reference points at.</summary>
-public readonly record struct TargetRef(ObjectId? Object, PlayerId? Player)
+/// <summary>Something a spell or ability can point at: an object, a player, or an activated or triggered ability on the stack (by its stack item's id).</summary>
+public readonly record struct TargetRef(ObjectId? Object, PlayerId? Player, int? Ability = null)
 {
     public static TargetRef Of(ObjectId id) => new(id, null);
     public static TargetRef Of(PlayerId id) => new(null, id);
+    public static TargetRef OfAbility(int stackId) => new(null, null, stackId);
     public bool IsObject => Object is not null;
     public bool IsPlayer => Player is not null;
-    public override string ToString() => Object?.ToString() ?? Player?.ToString() ?? "-";
+    public bool IsAbility => Ability is not null;
+    public override string ToString() => Object?.ToString() ?? Player?.ToString() ?? (Ability is { } ability ? $"ability@{ability}" : "-");
 }
 
 public enum Zone { Library, Hand, Battlefield, Graveyard, Stack, Exile, Command }

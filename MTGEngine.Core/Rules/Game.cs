@@ -1247,6 +1247,8 @@ public sealed partial class Game
     {
         if (target.IsPlayer)
             return !State.Player(target.Player.Value).Lost;
+        if (target.IsAbility)
+            return State.Stack.Any(x => x.Id == target.Ability);
         var obj = State.Object(target.Object.Value);
         return obj is not null && obj.Zone is Zone.Battlefield or Zone.Stack or Zone.Graveyard or Zone.Exile or Zone.Hand or Zone.Library;
     }

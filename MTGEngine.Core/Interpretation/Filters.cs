@@ -136,6 +136,8 @@ public static class Filters
             "TapState" => kind.Value == "Tapped" ? obj.Tapped : !obj.Tapped,
             // "The copy", "the copies", "that spell": a pool the resolver supplies (what the copying step made).
             "RetargetedObject" or "CopiedSpell" => true,
+            // "Target spell or ability": the spells; abilities on the stack are candidates of their own (Game.StackAbilities).
+            "StackAbilityKind" => kind.Value.Contains("Spell") && obj.Zone == Zone.Stack,
             "SourceNoun" => kind.Value != nameof(ObjectKind.Spell) || obj.Zone == Zone.Stack,
             "CombatState" => kind.Value switch { "Attacking" => obj.Attacking, "Blocking" => obj.Blocking is not null, _ => false },
             _ => false,
@@ -396,7 +398,14 @@ public static class Filters
             case Targeting targeting:
             {
                 var item = state.Stack.LastOrDefault(x => x.Spell == obj.Id) ?? state.Stack.LastOrDefault(x => x.Spell is null && x.Source == obj.Id);
-                return item is not null && item.Targets.Any(target => targeting.Target switch
+                if (item is null)
+                    return false;
+                // "With a single target".
+                if (targeting.Count == "OnlyASingle" && item.Targets.Count != 1)
+                    return false;
+                if (targeting.Target is null)
+                    return item.Targets.Count > 0;
+                return item.Targets.Any(target => targeting.Target switch
                 {
                     Self => target.Object == source,
                     ObjectSelector selector => target.IsObject && state.Object(target.Object.Value) is { } targeted && Matches(state, selector.Filter, targeted, you, source, ctx: ctx),

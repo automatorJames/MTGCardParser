@@ -90,6 +90,27 @@ public static class Resolver
         return picked;
     }
 
+    /// <summary>
+    /// The activated or triggered abilities on the stack a selector names, by stack item id: the targets chosen for it, what a
+    /// reference or "the copy" points at, or every ability its filter matches ("counter all abilities").
+    /// </summary>
+    public static ImmutableList<int> Abilities(Selector selector, EffectContext ctx)
+    {
+        switch (selector)
+        {
+            case Reference reference:
+                return Referenced(reference, ctx).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
+            case ObjectSelector { Quantifier: Quantifier.Target } targeted:
+                return Chosen(targeted, targeted.Binding, ctx).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
+            case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(k => k.Vocabulary is "RetargetedObject" or "CopiedSpell") == true:
+                return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
+            case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(k => k.Vocabulary == "StackAbilityKind") == true:
+                return ctx.Game.StackAbilities(filter, ctx).Select(x => x.Id).ToImmutableList();
+            default:
+                return [];
+        }
+    }
+
     public static ImmutableList<ObjectId> Objects(Selector selector, EffectContext ctx)
     {
         var state = ctx.State;
@@ -306,7 +327,9 @@ public static class Resolver
                 if (ctx is null)
                     return [];
                 var objects = Objects(player.Of, ctx);
-                return objects.Select(id => state.Object(id)).Where(x => x is not null).Select(x => player.Kind == PlayerKind.OwnerOf ? x.Owner : x.Controller).Distinct().ToImmutableList();
+                // "Its controller" of an ability on the stack is the ability's controller.
+                var ofAbilities = Abilities(player.Of, ctx).Select(id => state.Stack.FirstOrDefault(x => x.Id == id)).Where(x => x is not null).Select(x => x.Controller);
+                return objects.Select(id => state.Object(id)).Where(x => x is not null).Select(x => player.Kind == PlayerKind.OwnerOf ? x.Owner : x.Controller).Concat(ofAbilities).Distinct().ToImmutableList();
             }
             case PlayerKind.DefendingPlayer:
                 return state.PlayersInGame.Where(p => p != state.ActivePlayer).Take(1).ToImmutableList();
@@ -459,6 +482,14 @@ public static class TargetSlots
             {
                 var filter = objects.Filter;
                 List<TargetRef> candidates = [];
+                // "Target activated ability", "target spell or ability": the abilities on the stack, and for the latter the spells too.
+                if (filter?.Kinds?.Where(k => k.Vocabulary == "StackAbilityKind").ToList() is { Count: > 0 } abilityKinds)
+                {
+                    candidates.AddRange(game.StackAbilities(filter, ctx).Select(item => TargetRef.OfAbility(item.Id)));
+                    if (!abilityKinds.Any(k => k.Value.Contains("Spell")))
+                        return candidates.ToImmutableList();
+                    filter = filter with { Kinds = filter.Kinds.Where(k => k.Vocabulary != "StackAbilityKind").Append(new Term(nameof(ObjectKind.Spell), nameof(ObjectKind))).ToList() };
+                }
                 var anyTarget = filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Any)) == true;
                 bool IsPlayerKind(Term x) => x.Value == nameof(ObjectKind.Player) || x.Vocabulary == "PlayerIdentity";
                 var playersToo = anyTarget || filter?.Kinds?.Any(IsPlayerKind) == true;

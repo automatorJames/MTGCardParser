@@ -95,7 +95,7 @@ public sealed class GreedyAgent(bool attacks = true, bool blocks = false) : IDec
     }
 
     static bool Mine(GameState state, TargetRef target, PlayerId me) =>
-        target.IsPlayer ? target.Player == me : state.Object(target.Object.Value)?.Controller == me;
+        target.IsPlayer ? target.Player == me : target.IsAbility ? state.Stack.FirstOrDefault(x => x.Id == target.Ability)?.Controller == me : state.Object(target.Object.Value)?.Controller == me;
 }
 
 public static class GameExtensions

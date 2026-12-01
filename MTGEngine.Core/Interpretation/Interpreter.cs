@@ -834,8 +834,12 @@ public static class Interpreter
                 var objects = Resolver.Objects(counter.Objects, ctx);
                 foreach (var id in objects)
                     game.CounterSpell(id);
+                var abilities = Resolver.Abilities(counter.Objects, ctx);
+                foreach (var ability in abilities)
+                    game.CounterAbility(ability);
                 // "If that spell's mana value was 3 or less": the spell countered.
-                return objects.Count > 0 ? ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() } : ctx;
+                var countered = objects.Select(TargetRef.Of).Concat(abilities.Select(TargetRef.OfAbility)).ToImmutableList();
+                return countered.Count > 0 ? ctx with { Last = countered } : ctx;
             }
 
             case AddMana add:
@@ -1122,6 +1126,8 @@ public static class Interpreter
                 List<TargetRef> copies = [];
                 foreach (var spell in spells.Where(id => state.Object(id)?.Zone == Zone.Stack))
                     copies.AddRange(game.CopySpell(spell, ctx.Controller, times, copy.NewTargets).Select(TargetRef.Of));
+                foreach (var ability in Resolver.Abilities(copy.Spell, ctx))
+                    copies.AddRange(game.CopyAbility(ability, ctx.Controller, times, copy.NewTargets).Select(TargetRef.OfAbility));
                 return ctx with { Last = copies.ToImmutableList(), Affected = copies.ToImmutableList() };
             }
 
@@ -1130,6 +1136,8 @@ public static class Interpreter
                 var spells = Resolver.Objects(change.Spell, ctx);
                 foreach (var spell in spells)
                     game.ChangeTargets(spell, ctx.Controller, ctx.Source, change.To);
+                foreach (var ability in Resolver.Abilities(change.Spell, ctx))
+                    game.ChangeTargetsOf(ability, ctx.Controller, ctx.Source, change.To);
                 return ctx;
             }
 
