@@ -142,6 +142,8 @@ public static class Quantities
             }
             case Special { Kind: "ThatMany" or "ThatMuch" }:
                 return ctx.LastAmount;
+            case Special { Kind: "TheDifference" }:
+                return ctx.Game?.LastDifference;
             // "For each 1 damage prevented this way": what the shield just stopped.
             case DamageOrLifeTotal { Unit: "Damage", Change: "Prevented", When: "ThisWay" }:
                 return ctx.LastAmount;
@@ -304,15 +306,22 @@ public static class Conditions
                 return players.Any(p =>
                 {
                     var size = state.Player(p).Hand.Count;
+                    // "Draw cards equal to the difference": how far apart the hands were.
+                    int Noted(int mine, int theirs)
+                    {
+                        if (ctx.Game is { } game)
+                            game.LastDifference = Math.Abs(mine - theirs);
+                        return mine;
+                    }
                     if (hand.ComparedTo is { } compared)
                     {
                         var comparison = compared.Comparison switch { "More" or "Greater" => Comparison.Greater, "Fewer" or "Less" => Comparison.Less, _ => Comparison.Equal };
-                        return Resolver.Players(compared.Than, ctx).Where(o => o != p).All(o => Filters.Compare(size, comparison, state.Player(o).Hand.Count));
+                        return Resolver.Players(compared.Than, ctx).Where(o => o != p).All(o => Filters.Compare(Noted(size, state.Player(o).Hand.Count), comparison, state.Player(o).Hand.Count));
                     }
                     return hand.Size switch
                     {
                         Fixed exactly => size == exactly.Value,
-                        Bound bound when Quantities.Evaluate(bound.Value, ctx) is { } threshold => Filters.Compare(size, bound.Comparison, threshold),
+                        Bound bound when Quantities.Evaluate(bound.Value, ctx) is { } threshold => Filters.Compare(Noted(size, threshold), bound.Comparison, threshold),
                         null => size > 0,
                         _ => false,
                     };

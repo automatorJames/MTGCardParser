@@ -213,6 +213,28 @@ public static class KeywordAbilities
                     new Tap(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", true, "CombatState")], Controller: new Controlled(You)), Other: true)),
                     new Pump(new Self(), Power: new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter()), "Power"), Toughness: new Fixed(0), Duration: new ThisTurn())]), You));
                 break;
+            // Afterlife N: when this creature dies, create N 1/1 white and black Spirit creature tokens with flying.
+            case "Afterlife" when keyword.Amount is Fixed:
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]),
+                    new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Spirit"], Colors: ["White", "Black"], Power: new Fixed(1), Toughness: new Fixed(1), Keywords: [new KeywordInstance("Flying")]), new Fixed(amount)));
+                break;
+            // Provoke: whenever this creature attacks, you may have target creature defending player controls untap and block it if able.
+            case "Provoke":
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Optional(new Sequence([
+                    new Untap(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(new PlayerSelector(PlayerKind.DefendingPlayer))))),
+                    new MustBlock(new ObjectSelector(Quantifier.Those, new ObjectFilter()), new Self(), new ThisTurn())]), You));
+                break;
+            // Increment: whenever you cast a spell, if the mana spent on it is greater than this creature's power or toughness, put a +1/+1 counter on it.
+            case "Increment":
+            {
+                var thatSpell = new ObjectSelector(Quantifier.Those, new ObjectFilter());
+                yield return new TriggeredAbility(new SpellCastEvent(You, new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Spell), nameof(ObjectKind))]))),
+                    new Conditional(new Or([
+                        new ManaSpent(new Bound(new CharacteristicOf(new Self(), "Power"), Comparison.Greater), thatSpell),
+                        new ManaSpent(new Bound(new CharacteristicOf(new Self(), "Toughness"), Comparison.Greater), thatSpell)]),
+                    new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1)))));
+                break;
+            }
             case "LevelUp" when keyword.Cost is { } cost:
                 yield return new ActivatedAbility([cost], new PutCounters(new Self(), new CounterSpec("level", new Fixed(1))));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);

@@ -898,7 +898,7 @@ public static class Interpreter
                         chosen = game.Decide(new ChooseTargets(player, "Discard", hand.Select(TargetRef.Of).ToImmutableList(), take, take)).Targets?.Where(x => x.IsObject).Select(x => x.Object.Value).Take(take) ?? hand.Take(take);
                     foreach (var id in chosen.ToList())
                     {
-                        game.Discard(player, id);
+                        game.Discard(player, id, ctx.Controller);
                         affected.Add(TargetRef.Of(id));
                     }
                 }

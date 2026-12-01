@@ -113,6 +113,8 @@ public static class Filters
         kind.Vocabulary switch
         {
             "TokenWord" => obj.IsToken,
+            // "That spell or ability": what's on the stack.
+            "StackObjectKind" => obj.Zone == Zone.Stack,
             "PlayerIdentity" => false,
             nameof(ObjectKind) => kind.Value switch
             {

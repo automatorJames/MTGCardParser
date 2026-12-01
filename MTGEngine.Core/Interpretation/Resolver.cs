@@ -107,6 +107,9 @@ public static class Resolver
                 return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
             case ObjectSelector { Filter: { } filter } when filter.Kinds?.Any(k => k.Vocabulary == "StackAbilityKind") == true:
                 return ctx.Game.StackAbilities(filter, ctx).Select(x => x.Id).ToImmutableList();
+            // "Counter that spell or ability": the ability that set the trigger off.
+            case ObjectSelector { Quantifier: Quantifier.Those }:
+                return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
             default:
                 return [];
         }

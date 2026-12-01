@@ -17,6 +17,9 @@ public static class Triggers
             sources.Add(leaver);
             leaving = leaver;
         }
+        // "When a spell or ability an opponent controls causes you to discard this card": the card itself, now in the graveyard.
+        if (evt is Discarded { Card: var thrown } && after.Object(thrown) is { } discardedCard && !sources.Any(x => x.Id == thrown))
+            sources.Add(discardedCard);
 
         foreach (var source in sources)
         {
@@ -119,6 +122,22 @@ public static class Triggers
     public static readonly ImmutableHashSet<string> TargetedByKinds = ["SpellOrAbility", "Spell", "InstantOrSorcerySpell", "AuraSpell"];
 
     /// <summary>Whether what's targeting is what "becomes the target of …" names: any spell or ability, a spell, an instant or sorcery spell, an aura spell, one an opponent controls.</summary>
+    /// <summary>"When a spell or ability an opponent controls causes you to discard this card": a discard made by someone's effect, that someone fitting the trigger's "by".</summary>
+    static bool DiscardedBy(ObjectEvent trigger, Discarded discarded, GameObject source, GameState after)
+    {
+        if (trigger.By is null && trigger.ByController is null)
+            return true;
+        if (discarded.By is not { } by)
+            return false;
+        if (trigger.ByController is { } controller)
+        {
+            var players = Resolver.Players(after, controller.Player, source.Controller, source.Id);
+            if (players.Contains(by) == controller.Negated)
+                return false;
+        }
+        return true;
+    }
+
     static bool TargetedBy(ObjectEvent trigger, StackItem item, GameObject source, GameState after)
     {
         var spell = item.Spell is { } id ? after.Object(id) : null;
@@ -484,7 +503,7 @@ public static class Triggers
                     Subject(trigger, spellId, source, after, before),
                 "Countered" when evt is Countered countered && before.Stack.FirstOrDefault(x => x.Id == countered.StackId)?.Spell is { } counteredSpell =>
                     Subject(trigger, counteredSpell, source, after, before),
-                "Discarded" when evt is Discarded discarded =>
+                "Discarded" when evt is Discarded discarded && DiscardedBy(trigger, discarded, source, after) =>
                     Subject(trigger, discarded.Card, source, after, before),
                 "CountersPut" when evt is CountersChanged { Delta: > 0 } put =>
                     Subject(trigger, put.Object, source, after, before),
@@ -496,7 +515,7 @@ public static class Triggers
                     Subject(trigger, tappedForMana.Object, source, after, before) is { Fires: true } forMana ? forMana with { Subject = TargetRef.Of(tappedForMana.Player), Bound = tappedForMana.Object } : null,
                 "BecomesTarget" when TargetsOf(evt) is { Count: > 0 } targeted && TargetedBy(trigger, ItemOf(evt), source, after) =>
                     targeted.Where(x => x.IsObject).Select(x => Subject(trigger, x.Object.Value, source, after, before)).FirstOrDefault(x => x is { Fires: true }) is { } hit
-                        ? hit with { Subject = ItemOf(evt)?.Spell is { } spell ? TargetRef.Of(spell) : hit.Subject }
+                        ? hit with { Subject = ItemOf(evt) is { } targeting ? (targeting.Spell is { } spell ? TargetRef.Of(spell) : TargetRef.OfAbility(targeting.Id)) : hit.Subject }
                         : null,
                 _ => null,
             };

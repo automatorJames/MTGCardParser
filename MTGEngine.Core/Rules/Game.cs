@@ -30,6 +30,9 @@ public sealed partial class Game
     public Dictionary<PlayerId, int> TurnsToSkip { get; } = new();
     public bool LastOptionalTaken { get; set; }
 
+    /// <summary>"Draw cards equal to the difference": how far apart the last comparison's two sides were.</summary>
+    public int? LastDifference { get; set; }
+
     /// <summary>"Repeat this process": how many more passes over the running effect's steps are asked for, which pass is running, and how deep in nested sequences execution is (only the outermost repeats).</summary>
     public int RepeatsRemaining { get; set; }
     public int RepeatPass { get; set; }
@@ -686,6 +689,8 @@ public sealed partial class Game
                 var limits = index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits following ? following.Timings.ToList() : [];
                 var sorceryOnly = limits.Any(t => t.Kind == nameof(TimingKind.SorcerySpeed));
                 var onceEachTurn = limits.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once));
+                // "Activate no more than twice each turn."
+                var timesEachTurn = limits.FirstOrDefault(t => t.Kind == "TimesEachTurn")?.Times is Fixed { Value: var cap } ? cap : (int?)null;
                 switch (ability)
                 {
                     case ActivatedAbility activated when obj.Controller == player
@@ -699,6 +704,8 @@ public sealed partial class Game
                         if (activated.Effect is Conditional { If: AtMaxSpeed, Else: null } && state.Player(player).Speed < 4)
                             continue;
                         if (onceEachTurn && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0)
+                            continue;
+                        if (timesEachTurn is { } most && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") >= most)
                             continue;
                         if (!limits.All(t => TimingAllows(t, obj, player)))
                             continue;
@@ -1801,11 +1808,11 @@ public sealed partial class Game
         return true;
     }
 
-    public void Discard(PlayerId player, ObjectId id)
+    public void Discard(PlayerId player, ObjectId id, PlayerId? causedBy = null)
     {
         if (State.Object(id)?.Zone != Zone.Hand)
             return;
-        Emit(new Discarded(player, id));
+        Emit(new Discarded(player, id, causedBy));
         // Madness: the card is discarded into exile, and its owner may cast it for its madness cost; if not, it goes to the graveyard.
         if (State.Object(id) is { IsToken: false } discarded && KeywordCost(discarded.Card, "Madness") is { } madness)
         {

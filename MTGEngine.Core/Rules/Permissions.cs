@@ -20,7 +20,7 @@ public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnl
         };
 
     /// <summary>Whether <see cref="By"/> limits which creatures (rather than how many).</summary>
-    public bool LimitsWhich => By is Self || By is ObjectSelector { Count: null };
+    public bool LimitsWhich => By is Self || By is ObjectSelector { Count: null } || By is Union { Members: { Count: > 0 } } union && union.Members.All(x => x is Self or ObjectSelector { Count: null });
 }
 
 public sealed partial class Game
@@ -153,7 +153,7 @@ public sealed partial class Game
     {
         switch (timing.Kind)
         {
-            case nameof(TimingKind.SorcerySpeed) or nameof(TimingKind.InstantSpeed) or nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once) or "AnyPlayer":
+            case nameof(TimingKind.SorcerySpeed) or nameof(TimingKind.InstantSpeed) or nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once) or "AnyPlayer" or "TimesEachTurn":
                 return true;
             case "If":
                 return Conditions.Evaluate(timing.If, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true;
@@ -186,7 +186,7 @@ public sealed partial class Game
         };
 
     public static readonly ImmutableHashSet<string> TimingKinds =
-        [nameof(TimingKind.SorcerySpeed), nameof(TimingKind.InstantSpeed), nameof(TimingKind.OnceEachTurn), nameof(TimingKind.Once), "If", "During", "AnyPlayer"];
+        [nameof(TimingKind.SorcerySpeed), nameof(TimingKind.InstantSpeed), nameof(TimingKind.OnceEachTurn), nameof(TimingKind.Once), "If", "During", "AnyPlayer", "TimesEachTurn"];
 
     /// <summary>Whether a combat rule applies now: its condition holds (judged from its source).</summary>
     bool RuleHolds(CombatRule rule) =>
@@ -198,6 +198,8 @@ public sealed partial class Game
         {
             Self => other.Id == rule.Source,
             ObjectSelector selector => Filters.Matches(State, selector.Filter, other, rule.Controller, rule.Source, selector.Other ? rule.Source : null),
+            // "Can't be blocked by vampires or zombies", "except by walls and/or creatures with flying".
+            Union union => union.Members.Any(member => RuleNames(rule with { By = member }, other)),
             _ => false,
         };
 

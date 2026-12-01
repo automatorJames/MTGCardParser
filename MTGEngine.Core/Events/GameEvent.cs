@@ -51,7 +51,8 @@ public sealed record ControlEffectCreated(ControlEffect Effect) : GameEvent;
 public sealed record ExtraLandsGranted(PlayerId Player, int Count) : GameEvent;
 public sealed record ControlEffectEnded(int Id) : GameEvent;
 public sealed record Attached(ObjectId Attachment, ObjectId? To) : GameEvent;
-public sealed record Discarded(PlayerId Player, ObjectId Card) : GameEvent;
+/// <summary>A player discarded a card; <see cref="By"/> is the controller of the spell or ability that made them, when one did.</summary>
+public sealed record Discarded(PlayerId Player, ObjectId Card, PlayerId? By = null) : GameEvent;
 public sealed record Sacrificed(PlayerId Player, ObjectId Object) : GameEvent;
 public sealed record Destroyed(ObjectId Object) : GameEvent;
 public sealed record Exiled(ObjectId Object) : GameEvent;
