@@ -262,6 +262,15 @@ public static class Triggers
             case PlayerEvent { Event: "ScriesOrSurveils" } scries when evt is Scryed scryed:
                 return new Matched(PlayerIs(scries.Player, scryed.Player, source), TargetRef.Of(scryed.Player));
 
+            // "When you discard a card this way", "when you exile a nonland card this way": a reflexive trigger, read as the card
+            // discarded or exiled while an ability of this source is resolving (the one that did it), if it fits the filter.
+            case PlayerAction { Action: "Discard", FromHand: false } discardedThisWay when evt is Discarded thisWay && after.Stack.LastOrDefault() is { } resolving && resolving.Source == source.Id
+                && PlayerIs(discardedThisWay.Player, thisWay.Player, source) && (discardedThisWay.What is not ObjectSelector { Filter: { } wanted } || after.Object(thisWay.Card) is { } discardedCard && Filters.Matches(after, wanted with { Zone = null }, discardedCard, source.Controller, source.Id)):
+                return new Matched(true, TargetRef.Of(thisWay.Card));
+            case PlayerAction { Action: "Exile", FromHand: false } exiledThisWay when evt is ZoneMoved { To: Zone.Exile } moved && after.Stack.LastOrDefault() is { } exiling && exiling.Source == source.Id
+                && PlayerIs(exiledThisWay.Player, exiling.Controller, source) && (exiledThisWay.What is not ObjectSelector { Filter: { } wantedCard } || after.Object(moved.Object) is { } exiledCard && Filters.Matches(after, wantedCard with { Zone = null }, exiledCard, source.Controller, source.Id)):
+                return new Matched(true, TargetRef.Of(moved.Object));
+
             case PlayerEvent { Event: "CompletesADungeon" } completes when evt is DungeonCompleted completed:
                 return new Matched(PlayerIs(completes.Player, completed.Player, source), TargetRef.Of(completed.Player));
 
