@@ -31,6 +31,13 @@ public sealed partial class Game
     /// <summary>The alternative index that marks casting for an overload cost.</summary>
     const int OverloadCast = -15;
 
+    /// <summary>The alternative index that marks casting for a mutate cost.</summary>
+    const int MutateCast = -30;
+
+    /// <summary>A mutating spell's target: a non-Human creature its caster owns.</summary>
+    static readonly TargetSlot _mutateSlot = new(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Human", true, "CreatureType")],
+        Controller: new Controlled(new PlayerSelector(PlayerKind.You), "Own"))), null, false, 1);
+
     /// <summary>An overloaded spell's effect: each "target" is "each".</summary>
     static Effect Overloaded(Effect effect) =>
         (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(effect, node => node is ObjectSelector { Quantifier: Quantifier.Target } target ? target with { Quantifier = Quantifier.All, UpTo = false, Count = null } : node);
@@ -41,7 +48,7 @@ public sealed partial class Game
     /// <summary>The casting keywords that replace the mana cost when cast from the hand, with their indices and the option a spell cast that way records.</summary>
     static readonly (string Keyword, int Index, string Option)[] _keywordCasts =
         [("Evoke", EvokeCast, "Evoked"), ("Dash", DashCast, "Dashed"), ("Warp", WarpCast, "Warped"), ("Awaken", AwakenCast, "Awakened"), ("Bestow", BestowCast, "Bestowed"), ("Overload", OverloadCast, "Overloaded"),
-         ("Surge", SurgeCast, "Surge"), ("Spectacle", SpectacleCast, "Spectacle"), ("Blitz", BlitzCast, "Blitz"), ("Prototype", PrototypeCast, "Prototyped")];
+         ("Surge", SurgeCast, "Surge"), ("Spectacle", SpectacleCast, "Spectacle"), ("Blitz", BlitzCast, "Blitz"), ("Prototype", PrototypeCast, "Prototyped"), ("Mutate", MutateCast, "Mutated")];
 
     /// <summary>Exiles a warped permanent at the end step; its owner may cast it from exile on a later turn.</summary>
     public void ExileForLater(ObjectId id)
@@ -63,7 +70,7 @@ public sealed partial class Game
     {
         foreach (var (keyword, index, _) in _keywordCasts)
             if (KeywordCost(obj.Card, keyword) is { } cost && AdditionalPayable(cost, player, obj.Id, 0) && KeywordCastPayable(obj, player, cost)
-                && (index != BestowCast || TargetsAvailable([_bestowSlot], player, obj.Id)) && KeywordCastAllowed(index, player))
+                && (index != BestowCast || TargetsAvailable([_bestowSlot], player, obj.Id)) && (index != MutateCast || TargetsAvailable([_mutateSlot], player, obj.Id)) && KeywordCastAllowed(index, player))
                 yield return new CastSpell(obj.Id, 0, Alternative: index);
     }
 

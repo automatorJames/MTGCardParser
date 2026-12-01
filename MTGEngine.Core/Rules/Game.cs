@@ -1357,7 +1357,9 @@ public sealed partial class Game
 
         // A bestowed aura whose creature is gone resolves as a creature instead.
         var bestowed = item.Spell is { } bestowId && State.Object(bestowId)?.WasCastWith("Bestowed") == true;
-        if (item.Targets.Count > 0 && item.Targets.All(x => !TargetStillLegal(x)) && !bestowed)
+        // A mutating creature spell whose target is gone resolves as a creature instead.
+        var mutating = item.Spell is { } mutateId && State.Object(mutateId)?.WasCastWith("Mutated") == true;
+        if (item.Targets.Count > 0 && item.Targets.All(x => !TargetStillLegal(x)) && !bestowed && !mutating)
         {
             Emit(new Fizzled(item.Id));
             if (item.Spell is { } fizzledSpell)
@@ -1367,6 +1369,13 @@ public sealed partial class Game
 
         if (item.Spell is { } spellId && State.Object(spellId) is { } spell && spell.Card.IsPermanentCard)
         {
+            // A mutating creature spell merges with the creature it targets rather than entering.
+            if (mutating && item.Targets.FirstOrDefault(x => x.IsObject && TargetStillLegal(x)) is { IsObject: true } mutateTarget && State.Object(mutateTarget.Object.Value) is { Zone: Zone.Battlefield } mutateHost)
+            {
+                Mutate(spell, mutateHost);
+                Emit(new Resolved(item.Id));
+                return;
+            }
             // An aura enters attached to its target: a permanent, or for a curse a player.
             var host = spell.Card.IsAura || bestowed ? item.Targets.FirstOrDefault(x => (x.IsObject || x.IsPlayer) && TargetStillLegal(x)) : default;
             MoveToZone(spellId, Zone.Battlefield, item.Controller, attachTo: host.Object, attachToPlayer: host.Player);
@@ -1477,6 +1486,23 @@ public sealed partial class Game
             changed = true;
         }
         return changed;
+    }
+
+    /// <summary>
+    /// Mutate: the spell's card merges with the creature it targets, over it (the merged creature takes the spell's name, cost,
+    /// types and size) or under it (the host keeps its own), with the abilities of both; the card itself is exiled with the merge
+    /// noted, and the merged creature "mutates" for the triggers that say so.
+    /// </summary>
+    void Mutate(GameObject spell, GameObject host)
+    {
+        var onTop = Decide(new YesNo(spell.Controller, $"Mutate: put {spell.Card.Name} on top of {host.Card.Name}?")).Yes;
+        var top = onTop ? spell.Card : host.Card;
+        var under = onTop ? host.Card : spell.Card;
+        var merged = top with { Abilities = top.Abilities.AddRange(under.Abilities), Keywords = top.Keywords.Union(under.Keywords) };
+        Emit(new BecameCopy(host.Id, merged, null));
+        MoveToZone(spell.Id, Zone.Exile);
+        Emit(new ChoiceRecorded(spell.Id, "MergedWith", host.Id.Value.ToString()));
+        Emit(new Mutated(host.Id, spell.Id));
     }
 
     /// <summary>Ascend on a permanent: its controller gets the city's blessing for the rest of the game once they control ten or more permanents.</summary>

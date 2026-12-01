@@ -91,6 +91,9 @@ public sealed record ExiledWith(ExileLink Link) : GameEvent;
 public sealed record PlayRestricted(PlayRestriction Restriction) : GameEvent;
 public sealed record EnergyChanged(PlayerId Player, int Delta) : GameEvent;
 
+/// <summary>Mutate: a creature merged with the card of a mutating spell (now exiled, the merge noted on it).</summary>
+public sealed record Mutated(ObjectId Object, ObjectId Card) : GameEvent;
+
 /// <summary>Soulbond: two creatures became a pair.</summary>
 public sealed record Paired(ObjectId First, ObjectId Second) : GameEvent;
 

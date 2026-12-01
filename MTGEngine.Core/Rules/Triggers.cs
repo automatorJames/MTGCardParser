@@ -543,6 +543,8 @@ public static class Triggers
                     Subject(trigger, put.Object, source, after, before),
                 "IsTurnedFaceUp" when evt is TurnedFace { FaceDown: false } turnedUp =>
                     Subject(trigger, turnedUp.Object, source, after, before),
+                "Mutates" when evt is Mutated mutated =>
+                    Subject(trigger, mutated.Object, source, after, before),
                 "Transforms" or "EntersOrTransforms" or "TransformsInto" when evt is Transformed transformed =>
                     Subject(trigger, transformed.Object, source, after, before),
                 // "When this creature exploits a creature": the exploit sacrificed something; "that creature" is what was sacrificed.
