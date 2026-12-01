@@ -173,7 +173,7 @@ public enum PlayerKind
     Chosen,
 }
 
-public sealed record PlayerSelector(PlayerKind Kind, Selector Of = null, string Binding = null) : Selector;
+public sealed record PlayerSelector(PlayerKind Kind, Selector Of = null, string Binding = null, Condition Where = null) : Selector;
 
 /// <summary>
 /// Something named earlier in the line - "it", "that creature", "that player" - as the lowering resolved it: the

@@ -298,6 +298,9 @@ public static class Resolver
             case PlayerSelector player:
             {
                 var result = PlayersOf(state, player, ctx.Controller, ctx.Source, ctx);
+                // "Each opponent who doesn't control an Elf": each is judged in turn, as "who".
+                if (player.Where is { } where)
+                    result = result.Where(p => Conditions.Evaluate(where, ctx with { Subject = TargetRef.Of(p) }) == true).ToImmutableList();
                 if (player.Binding is { } binding)
                     ctx.Binds[binding] = result.Select(TargetRef.Of).ToImmutableList();
                 return result;

@@ -65,6 +65,9 @@ public static class History
             if (thisWay.Action == "SearchedLibrary")
                 return ctx.Game?.SearchedThisWay;
             var pool = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
+            // "Each player who didn't discard a creature card this way": only the cards that player owns count for them.
+            if (thisWay.Player is not null && Resolver.Players(thisWay.Player, ctx) is { Count: > 0 } whose)
+                pool = pool.Where(x => whose.Contains(x.Owner)).ToList();
             var matching = thisWay.What is ObjectSelector { Filter: var wanted } ? pool.Count(x => Resolver.PoolMatches(wanted ?? new ObjectFilter(), x, ctx)) : pool.Count;
             return thisWay.Count is { } needed ? Holds(matching, needed, ctx) : matching > 0;
         }
