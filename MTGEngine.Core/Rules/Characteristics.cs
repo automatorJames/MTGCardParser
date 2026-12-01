@@ -16,7 +16,8 @@ public sealed record Characteristics(
     bool LostAbilities,
     ImmutableHashSet<string> Restrictions,
     ImmutableList<Ability> Abilities,
-    ImmutableList<CombatRule> CombatRules = null)
+    ImmutableList<CombatRule> CombatRules = null,
+    ImmutableHashSet<string> Supertypes = null)
 {
     public ImmutableList<CombatRule> Rules => CombatRules ?? ImmutableList<CombatRule>.Empty;
 
@@ -116,6 +117,7 @@ public sealed record Characteristics(
         var abilities = card.Abilities.ToBuilder();
         var types = card.Types;
         var subtypes = card.Subtypes;
+        var supertypes = card.Supertypes;
         // Bestowed and attached, it's an aura, not a creature; when what it enchants leaves, it's a creature again.
         if (obj.Zone == Zone.Battlefield && obj.AttachedTo is not null && obj.WasCastWith("Bestowed"))
         {
@@ -153,6 +155,11 @@ public sealed record Characteristics(
                 colors = change.InAddition ? colors.Union(newColors) : newColors.ToImmutableHashSet();
             if (change.Removes is { Count: > 0 } removed)
                 types = types.Except(removed);
+            // "No longer an equipment", "no longer snow", "except it isn't legendary".
+            if (change.RemovesSubtypes is { Count: > 0 } removedSubtypes)
+                subtypes = subtypes.Except(removedSubtypes);
+            if (change.RemovesSupertypes is { Count: > 0 } removedSupertypes)
+                supertypes = supertypes.Except(removedSupertypes);
         }
         foreach (var (effect, _, source) in statics)
             Change(TypeChangeOf(effect, source));
@@ -313,7 +320,7 @@ public sealed record Characteristics(
                     break;
             }
 
-        return new Characteristics(power, toughness, keywords.ToImmutable(), types, subtypes, colors, lost, restrictions.ToImmutable(), abilities.ToImmutable(), rules.ToImmutable());
+        return new Characteristics(power, toughness, keywords.ToImmutable(), types, subtypes, colors, lost, restrictions.ToImmutable(), abilities.ToImmutable(), rules.ToImmutable(), supertypes);
     }
 
     /// <summary>The abilities an object has now: printed, granted for a while, and granted by statics on the battlefield.</summary>
@@ -323,7 +330,7 @@ public sealed record Characteristics(
     public static TypeChange TypeChangeOf(Effect effect, GameObject source) =>
         effect switch
         {
-            BecomesAspect { Negated: true } aspect => new TypeChange(Removes: aspect.Aspects.Where(x => x.Vocabulary == "CardType").Select(x => x.Value).ToImmutableList()),
+            BecomesAspect { Negated: true } aspect => TypeChange.Removal(aspect.Aspects),
             BecomesAspect aspect => TypeChange.OfAspects(aspect.Aspects, aspect.InAddition, source),
             Animate animate => TypeChange.OfAnimate(animate),
             _ => null,
@@ -567,8 +574,25 @@ public sealed record Characteristics(
 }
 
 /// <summary>A change to an object's card types, subtypes and colors: added to what it has, or instead of it.</summary>
-public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableList<string> Subtypes = null, ImmutableList<Color> Colors = null, bool InAddition = false, ImmutableList<string> Removes = null)
+public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableList<string> Subtypes = null, ImmutableList<Color> Colors = null, bool InAddition = false, ImmutableList<string> Removes = null,
+    ImmutableList<string> RemovesSubtypes = null, ImmutableList<string> RemovesSupertypes = null)
 {
+    /// <summary>The subtype vocabularies an aspect can name.</summary>
+    public static readonly ImmutableHashSet<string> SubtypeVocabularies = ["CreatureType", "LandType", "ArtifactType", "EnchantmentType", "PlaneswalkerType", "PermanentSubtype", "SpellSubtype"];
+
+    /// <summary>The change "is no longer an equipment", "isn't legendary", "are no longer snow", "isn't a creature" describes: types, subtypes and supertypes lost.</summary>
+    public static TypeChange Removal(IEnumerable<Term> aspects)
+    {
+        var terms = aspects.ToList();
+        return new TypeChange(
+            Removes: terms.Where(x => x.Vocabulary == "CardType").Select(x => x.Value).ToImmutableList(),
+            RemovesSubtypes: terms.Where(x => SubtypeVocabularies.Contains(x.Vocabulary)).Select(x => x.Value).ToImmutableList(),
+            RemovesSupertypes: terms.Where(x => x.Vocabulary == "Supertype").Select(x => x.Value).ToImmutableList());
+    }
+
+    /// <summary>Whether every aspect is one <see cref="Removal"/> can take away.</summary>
+    public static bool Removable(IEnumerable<Term> aspects) =>
+        aspects.All(x => x.Vocabulary is "CardType" or "Supertype" || SubtypeVocabularies.Contains(x.Vocabulary));
     /// <summary>The change "is the chosen type", "are mountains", "becomes an artifact" describes; null when an aspect isn't one the engine can apply.</summary>
     public static TypeChange OfAspects(IEnumerable<Term> aspects, bool inAddition, GameObject source)
     {

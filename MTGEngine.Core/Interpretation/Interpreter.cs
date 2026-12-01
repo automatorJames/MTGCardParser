@@ -712,7 +712,7 @@ public static class Interpreter
                     return Skipped(game, aspect, "aspect duration", ctx);
                 if (aspect.Negated)
                 {
-                    var removes = new TypeChange(Removes: aspect.Aspects.Where(x => x.Vocabulary == "CardType").Select(x => x.Value).ToImmutableList());
+                    var removes = TypeChange.Removal(aspect.Aspects);
                     foreach (var id in aspect.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(aspect.Objects, ctx))
                         game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, TypeChange: removes), effect, ctx)));
                     return ctx;

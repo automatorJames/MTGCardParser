@@ -129,7 +129,7 @@ public static class Filters
             "CardType" => traits.Types.Contains(kind.Value),
             "CreatureType" => traits.Subtypes.Contains(kind.Value) || traits.HasKeyword("Changeling"),
             "LandType" or "PermanentSubtype" or "PlaneswalkerType" or "ArtifactType" or "EnchantmentType" or "SpellSubtype" => traits.Subtypes.Contains(kind.Value),
-            "Supertype" => obj.Card.Supertypes.Contains(kind.Value),
+            "Supertype" => (traits.Supertypes ?? obj.Card.Supertypes).Contains(kind.Value),
             "PermanentKind" => traits.Types.Contains(kind.Value) || traits.Subtypes.Contains(kind.Value),
             "PermanentDesignation" => Designated(state, obj, kind.Value),
             "ManaColor" => Colors.OfName(kind.Value) is { } color ? traits.Colors.Contains(color) : kind.Value == "Colorless" && traits.Colors.Count == 0,
@@ -172,7 +172,7 @@ public static class Filters
             "CardType" => traits.Types.Contains(qualifier.Quality),
             "CreatureType" => traits.Subtypes.Contains(qualifier.Quality) || traits.HasKeyword("Changeling"),
             "LandType" or "PermanentSubtype" or "PlaneswalkerType" or "ArtifactType" or "EnchantmentType" => traits.Subtypes.Contains(qualifier.Quality),
-            "Supertype" => obj.Card.Supertypes.Contains(qualifier.Quality),
+            "Supertype" => (traits.Supertypes ?? obj.Card.Supertypes).Contains(qualifier.Quality),
             "ManaColor" => Colors.OfName(qualifier.Quality) is { } color && traits.Colors.Contains(color),
             "ColorCount" or "Colorfulness" => qualifier.Quality switch
             {
