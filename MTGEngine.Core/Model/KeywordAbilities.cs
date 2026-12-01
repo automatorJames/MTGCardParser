@@ -189,6 +189,30 @@ public static class KeywordAbilities
                 yield return new StaticAbility(new BecomesAspect(new Self(), [creature], Negated: true), new Did(new Remains(new Self(), "Attached")));
                 break;
             }
+            // Battle cry: whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.
+            case "BattleCry":
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]),
+                    new Pump(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", Vocabulary: "CombatState")]), Other: true),
+                        Power: new Fixed(1), Toughness: new Fixed(0), Duration: new ThisTurn()));
+                break;
+            // For Mirrodin!: when this equipment enters, create a 2/2 red Rebel creature token, then attach this to it.
+            case "ForMirrodin":
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]), new Sequence([
+                    new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Rebel"], Colors: ["Red"], Power: new Fixed(2), Toughness: new Fixed(2)), new Fixed(1)),
+                    new Attach(new Self(), new ObjectSelector(Quantifier.Those, new ObjectFilter()))]));
+                break;
+            // Mobilize N: whenever this creature attacks, create N tapped and attacking 1/1 red Warrior tokens, each sacrificed at the beginning of the next end step.
+            case "Mobilize" when keyword.Amount is Fixed:
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]),
+                    new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Warrior"], Colors: ["Red"], Power: new Fixed(1), Toughness: new Fixed(1), Tapped: true, Attacking: true,
+                        Abilities: [new TriggeredAbility(new PhaseEvent(new PhaseRef("EndStep", "Beginning", Next: true)), new Sacrifice(You, new Self()))]), new Fixed(amount)));
+                break;
+            // Enlist: as this creature attacks, you may tap a nonattacking creature you control; when you do, add its power to this creature's until end of turn.
+            case "Enlist":
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Optional(new Sequence([
+                    new Tap(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", true, "CombatState")], Controller: new Controlled(You)), Other: true)),
+                    new Pump(new Self(), Power: new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter()), "Power"), Toughness: new Fixed(0), Duration: new ThisTurn())]), You));
+                break;
             case "LevelUp" when keyword.Cost is { } cost:
                 yield return new ActivatedAbility([cost], new PutCounters(new Self(), new CounterSpec("level", new Fixed(1))));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);

@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect"];
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
@@ -295,6 +295,46 @@ public static class KeywordActions
                     game.Emit(new CountersChanged(pick.Object.Value, "-1/-1", amount, ctx.Controller));
                     actedOn = pick.Object;
                     ctx = ctx with { Last = [pick], Affected = [pick] };
+                    break;
+                }
+                // Recruit: draw a card, then discard a card; if a nonland card was discarded, create a 1/1 white Human Soldier token.
+                case "Recruit":
+                {
+                    game.Draw(ctx.Controller, 1);
+                    var hand = ctx.State.Player(ctx.Controller).Hand.Select(TargetRef.Of).ToImmutableList();
+                    if (hand.Count == 0)
+                        break;
+                    var pick = hand.Count == 1 ? hand[0] : game.Decide(new ChooseTargets(ctx.Controller, "Discard", hand, 1, 1)).Targets?.FirstOrDefault(hand.Contains) ?? hand[0];
+                    var discarded = pick.Object.Value;
+                    var nonland = ctx.State.Object(discarded)?.Card.IsLand == false;
+                    game.Discard(ctx.Controller, discarded);
+                    if (nonland)
+                        actedOn = game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Human", "Soldier"], Colors: ["White"], Power: new Fixed(1), Toughness: new Fixed(1)), ctx.Controller);
+                    break;
+                }
+                // Endure N: put N +1/+1 counters on it, or create an N/N white Spirit creature token.
+                case "Endure":
+                {
+                    ObjectId? enduring = action.Objects is null ? ctx.Source : Resolver.ForEffect(action.Objects, ctx) is [var first, ..] ? first : null;
+                    var onIt = enduring is { } id && ctx.State.Object(id) is { Zone: Zone.Battlefield }
+                        && game.Decide(new ChooseOne(ctx.Controller, $"Endure {amount}", ImmutableList.Create("Put +1/+1 counters on it", $"Create a {amount}/{amount} white Spirit token"))).Index == 0;
+                    if (onIt)
+                    {
+                        game.Emit(new CountersChanged(enduring.Value, "+1/+1", amount, ctx.Controller));
+                        actedOn = enduring;
+                    }
+                    else
+                        actedOn = game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Spirit"], Colors: ["White"], Power: new Fixed(amount), Toughness: new Fixed(amount)), ctx.Controller);
+                    break;
+                }
+                // Suspect: a suspected creature has menace and can't block, for as long as it stays.
+                case "Suspect":
+                {
+                    ImmutableList<ObjectId> suspects = action.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.ForEffect(action.Objects, ctx);
+                    foreach (var id in suspects)
+                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, ["Menace"], null, Restrictions: ["Block"])));
+                    if (suspects.Count > 0)
+                        ctx = ctx with { Last = suspects.Select(TargetRef.Of).ToImmutableList(), Affected = suspects.Select(TargetRef.Of).ToImmutableList() };
                     break;
                 }
                 default:

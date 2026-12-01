@@ -1850,6 +1850,9 @@ public sealed partial class Game
         var definition = CardDefinition.FromToken(spec);
         Emit(new ObjectCreated(new GameObject(id, definition, controller, controller, Zone.Battlefield, Tapped: spec.Tapped, EnteredThisTurn: true, Attacking: spec.Attacking)));
         Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller, spec.Tapped));
+        // "Create a tapped and attacking 1/1 red Warrior token": it enters the combat already under way.
+        if (spec.Attacking)
+            Emit(new EnteredAttacking(id));
         return id;
     }
 
