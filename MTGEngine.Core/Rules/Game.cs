@@ -1215,8 +1215,9 @@ public sealed partial class Game
 
         if (item.Spell is { } spellId && State.Object(spellId) is { } spell && spell.Card.IsPermanentCard)
         {
-            var host = spell.Card.IsAura || bestowed ? item.Targets.FirstOrDefault(x => x.IsObject && TargetStillLegal(x)).Object : null;
-            MoveToZone(spellId, Zone.Battlefield, item.Controller, attachTo: host);
+            // An aura enters attached to its target: a permanent, or for a curse a player.
+            var host = spell.Card.IsAura || bestowed ? item.Targets.FirstOrDefault(x => (x.IsObject || x.IsPlayer) && TargetStillLegal(x)) : default;
+            MoveToZone(spellId, Zone.Battlefield, item.Controller, attachTo: host.Object, attachToPlayer: host.Player);
             Emit(new Resolved(item.Id));
             return;
         }
@@ -1341,7 +1342,13 @@ public sealed partial class Game
                     changed = true;
                     continue;
                 }
-                if (obj.Card.IsAura && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { Zone: Zone.Battlefield } enchanted
+                if (obj.Card.IsAura && obj.AttachedToPlayer is { } cursed && State.Player(cursed).Lost)
+                {
+                    MoveToZone(obj.Id, Zone.Graveyard);
+                    changed = true;
+                    continue;
+                }
+                if (obj.Card.IsAura && obj.AttachedToPlayer is null && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { Zone: Zone.Battlefield } enchanted
                     || Keywords.ProtectedFrom(State, enchanted, Characteristics.Of(State, enchanted), obj) && !ProtectionExempt(obj)))
                 {
                     MoveToZone(obj.Id, Zone.Graveyard);
@@ -1490,7 +1497,7 @@ public sealed partial class Game
             SetDayNight("Day");
     }
 
-    public void MoveToZone(ObjectId id, Zone zone, PlayerId? controller = null, bool tapped = false, int position = -1, ObjectId? attachTo = null)
+    public void MoveToZone(ObjectId id, Zone zone, PlayerId? controller = null, bool tapped = false, int position = -1, ObjectId? attachTo = null, PlayerId? attachToPlayer = null)
     {
         var obj = State.Object(id);
         if (obj is null)
@@ -1505,7 +1512,7 @@ public sealed partial class Game
         if (zone == Zone.Battlefield)
             tapped |= EntryReplacements(obj, to, onEntry);
 
-        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null));
+        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer));
 
         // What a zone replacement adds: "shuffle it into its owner's library", "reveal it", "create a 2/2 zombie", "you gain 2 life".
         if (redirect.Shuffle)

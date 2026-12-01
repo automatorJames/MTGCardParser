@@ -23,7 +23,8 @@ public sealed record GameObject(
     int? CopyUntilTurn = null,
     bool PhasedOut = false,
     bool Transformed = false,
-    CardDefinition FrontFace = null)
+    CardDefinition FrontFace = null,
+    PlayerId? AttachedToPlayer = null)
 {
     /// <summary>How the object was cast, while it's the spell or the permanent that spell became: "Kicked", "AdditionalCost", an alternative cost's name.</summary>
     public bool WasCastWith(string how) => CastWith?.Contains(how) == true;

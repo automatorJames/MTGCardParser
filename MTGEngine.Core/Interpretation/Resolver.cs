@@ -337,8 +337,9 @@ public static class Resolver
                 return [state.ActivePlayer];
             case PlayerKind.ThatPlayer:
                 return ThatPlayer(ctx);
+            // "Enchanted player": whom the curse is attached to.
             case PlayerKind.EnchantedPlayer:
-                return [];
+                return source is { } curse && state.Object(curse)?.AttachedToPlayer is { } enchanted ? [enchanted] : [];
             case PlayerKind.Chosen:
                 return [];
             case PlayerKind.NoPlayer:

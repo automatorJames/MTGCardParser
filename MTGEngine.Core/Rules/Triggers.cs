@@ -204,6 +204,8 @@ public static class Triggers
                     PlayerSelector { Kind: PlayerKind.You } => step.Player == source.Controller,
                     PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } => step.Player != source.Controller,
                     PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.AnyPlayer or PlayerKind.Players } => true,
+                    // "At the beginning of enchanted player's upkeep": a curse's player.
+                    PlayerSelector { Kind: PlayerKind.EnchantedPlayer } => source.AttachedToPlayer == step.Player,
                     _ => false,
                 };
                 return new Matched(whose, TargetRef.Of(step.Player));
