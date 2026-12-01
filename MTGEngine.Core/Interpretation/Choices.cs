@@ -67,11 +67,14 @@ public static class Choices
                 return Colors.OfName(holder?.Chosen("Color")) is { } color && traits.Colors.Contains(color);
             case "Name" or "WithTheChosenName" or "OfTheChosenName":
                 return holder?.Chosen("CardName") is { } name && obj.Card.Name == name;
+            // "With mana value of the chosen quality": odd or even, zero being even.
+            case "OfTheChosenQuality":
+                return holder?.Chosen("OddOrEven") is { } parity && (obj.Card.ManaCost.ManaValue % 2 == 0) == (parity == "Even");
             default:
                 return null;
         }
     }
 
     /// <summary>The "of the chosen …" characteristics <see cref="Matches"/> understands.</summary>
-    public static readonly ImmutableHashSet<string> Supported = ["OfTheChosenType", "OfThatType", "OfTheChosenCreatureType", "OfTheChosenColor", "OfThatColor", "Name", "WithTheChosenName", "OfTheChosenName", "OfTheCreatureTypeOfYourChoice"];
+    public static readonly ImmutableHashSet<string> Supported = ["OfTheChosenType", "OfThatType", "OfTheChosenCreatureType", "OfTheChosenColor", "OfThatColor", "Name", "WithTheChosenName", "OfTheChosenName", "OfTheCreatureTypeOfYourChoice", "OfTheChosenQuality"];
 }

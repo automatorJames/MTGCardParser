@@ -455,7 +455,8 @@ public static class Filters
                     _ when ctx is not null => Resolver.Objects(shares.With, ctx).Select(state.Object).Where(x => x is not null).ToList(),
                     _ => [],
                 };
-                return others.Any(other =>
+                // "That doesn't have the same name as a room you control": the others are judged apart from the object itself.
+                return others.Where(other => other.Id != obj.Id).Any(other =>
                 {
                     var theirs = Characteristics.Of(state, other, withStatics: false);
                     return shares.Characteristic switch
@@ -466,13 +467,14 @@ public static class Filters
                         "CardType" => traits.Types.Overlaps(theirs.Types),
                         _ => false,
                     };
-                });
+                }) != shares.Negated;
             }
             // "Creatures of the creature type of your choice": chosen as the effect is read, once per effect.
             case OfChosen { Characteristic: "OfTheCreatureTypeOfYourChoice" } when ctx?.Game is { } game:
                 return game.ProcessChoice("CreatureType", ctx) is { } type && traits.Subtypes.Contains(type);
+            // "Creatures that aren't of the chosen type": the predicate negated.
             case OfChosen chosen:
-                return Choices.Matches(chosen.Characteristic, source is { } holder ? state.Object(holder) : null, obj, traits) == true;
+                return (Choices.Matches(chosen.Characteristic, source is { } holder ? state.Object(holder) : null, obj, traits) == true) != chosen.Negated;
             case Satisfying satisfying when ctx is not null:
                 return Conditions.Evaluate(satisfying.Condition, ctx with { Subject = TargetRef.Of(obj.Id) }) == true;
             default:

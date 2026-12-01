@@ -115,7 +115,7 @@ public enum Relation
 public sealed record Related(Relation Relation, Selector To) : Predicate;
 
 /// <summary>Objects of a characteristic chosen or named earlier: "of the chosen type", "of that color".</summary>
-public sealed record OfChosen(string Characteristic) : Predicate;
+public sealed record OfChosen(string Characteristic, bool Negated = false) : Predicate;
 
 /// <summary>Spells cast from a zone: "a spell cast from your graveyard".</summary>
 public sealed record CastFrom(ZoneRef Zone) : Predicate;
@@ -136,7 +136,7 @@ public sealed record Named(string Name) : Predicate;
 public sealed record Distinct(string Characteristic) : Predicate;
 
 /// <summary>Objects sharing a characteristic with another: "with the same name as that card".</summary>
-public sealed record SharesCharacteristic(string Characteristic, Selector With) : Predicate;
+public sealed record SharesCharacteristic(string Characteristic, Selector With, bool Negated = false) : Predicate;
 
 /// <summary>Objects with the greatest or least of a characteristic, among a group: "with the greatest power among creatures you control".</summary>
 public sealed record HasExtreme(string Characteristic, string Which, Selector Among = null) : Predicate;
