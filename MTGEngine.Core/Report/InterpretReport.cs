@@ -299,6 +299,11 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is Happened { Event: ObjectEvent historical } happened && HappenedHandled(happened))
                 replaced.Add(historical);
+        // "Whenever a player activates an ability that isn't a mana ability", "a loyalty ability": the ability's kind is read by the trigger.
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is PlayerAction { Action: "Activate", What: ObjectSelector { Filter.Qualifiers: { } kinds } })
+                foreach (var kind in kinds.Where(q => q.Vocabulary == "AbilityKindWord"))
+                    replaced.Add(kind);
         // "More cards in hand than each opponent", "more lands than you": the comparison is read with the condition it belongs to.
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is HandSize { ComparedTo: { } handComparison })

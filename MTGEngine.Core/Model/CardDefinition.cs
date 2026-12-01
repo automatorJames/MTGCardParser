@@ -118,7 +118,7 @@ public sealed record CardDefinition(
         var types = (spec.Types ?? []).Select(Normalize).ToImmutableHashSet();
         var subtypes = (spec.Subtypes ?? []).ToImmutableHashSet();
         var colors = (spec.Colors ?? []).Select(MTGEngine.Core.Colors.OfName).Where(x => x is not null).Select(x => x.Value).ToImmutableHashSet();
-        var name = spec.Name ?? (spec.Predefined is not null ? spec.Predefined : string.Join(" ", subtypes.Count > 0 ? subtypes : types));
+        var name = spec.Name?.Trim() ?? (spec.Predefined is not null ? spec.Predefined : string.Join(" ", subtypes.Count > 0 ? subtypes : types));
         var abilities = (spec.Abilities ?? []).ToImmutableList();
         if (spec.Keywords is { Count: > 0 })
             abilities = abilities.Add(new KeywordLine(spec.Keywords));

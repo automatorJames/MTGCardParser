@@ -322,6 +322,11 @@ public static class Triggers
                     ObjectSelector { Filter: var filter } => holder is not null && Filters.Matches(after, filter, holder, source.Controller, source.Id),
                     _ => true,
                 };
+                // "An ability that isn't a mana ability" (abilities on the stack never are), "a loyalty ability".
+                var loyalty = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex) is LoyaltyAbility;
+                foreach (var kind in (activated.What as ObjectSelector)?.Filter?.Qualifiers?.Where(q => q.Vocabulary == "AbilityKindWord") ?? [])
+                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, _ => true }) == kind.Negated)
+                        fits = false;
                 return new Matched(fits, TargetRef.Of(ability.Item.Controller));
             }
 
