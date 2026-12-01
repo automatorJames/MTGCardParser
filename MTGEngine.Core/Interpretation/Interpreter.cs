@@ -386,7 +386,7 @@ public static class Interpreter
                 if (ctx.Source is { } exiler && game.State.Object(exiler) is { } by)
                     foreach (var card in objects.Select(game.State.Object).Where(x => x is { Zone: Zone.Exile }))
                         game.Emit(new ExiledWith(new ExileLink(exiler, by.ZoneChangeCount, card.Id, card.ZoneChangeCount)));
-                if (exile.Until is UntilThisLeaves && ctx.Source is { } keeper && game.State.Object(keeper) is { Zone: Zone.Battlefield } holder)
+                if (exile.Until is UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } && ctx.Source is { } keeper && game.State.Object(keeper) is { Zone: Zone.Battlefield } holder)
                 {
                     var exiled = objects.Select(game.State.Object).Where(x => x is { Zone: Zone.Exile }).Select(x => (x.Id, x.ZoneChangeCount)).ToImmutableList();
                     if (exiled.Count > 0)
@@ -1069,6 +1069,10 @@ public static class Interpreter
                         game.Skip(outcome, "outcome");
                 return ctx;
             }
+
+            case EndTheTurn:
+                game.EndTheTurn();
+                return ctx;
 
             case ExtraTurn extra:
             {
@@ -1772,7 +1776,7 @@ public static class Interpreter
             UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" } => state.Turn,
             UntilPhase { Phase.Phase: "Turn", Phase.Next: true } => state.Turn + 1,
             UntilPhase { Phase.Phase: "Untap" or "Upkeep" or "YourNextTurn" } => state.Turn + 1,
-            While or UntilThisLeaves => -1,
+            While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => -1,
             _ => null,
         };
 

@@ -517,6 +517,8 @@ public static class Conditions
                 return ctx.Game?.LastOptionalTaken;
             case OutcomeCondition { Result: "DidNot" or "Cannot" }:
                 return ctx.Game is null ? null : !ctx.Game.LastOptionalTaken;
+            case SelfOnBattlefield:
+                return ctx.Source is { } here && state.Object(here)?.Zone == Zone.Battlefield;
             case OutcomeCondition { Result: "WonFlip" or "Won" }:
                 return ctx.Game?.WonLastFlip;
             case OutcomeCondition { Result: "LostFlip" or "Lost" }:

@@ -191,6 +191,20 @@ public sealed partial class Game
     /// <summary>The steps of the turn being played, in order; additional phases are inserted as effects add them.</summary>
     List<Step> _turnSteps;
     int _stepIndex;
+    bool _turnEnding;
+
+    /// <summary>"End the turn": what's on the stack is exiled, and the turn jumps to its cleanup step.</summary>
+    public void EndTheTurn()
+    {
+        foreach (var item in State.Stack.ToList())
+            if (item.Spell is { } spell && State.Object(spell) is { Zone: Zone.Stack })
+                MoveToZone(spell, Zone.Exile);
+            else if (State.Stack.Any(x => x.Id == item.Id))
+                Emit(new Countered(item.Id));
+        _turnEnding = true;
+        if (_turnSteps is not null)
+            _stepIndex = Math.Max(_stepIndex, _turnSteps.LastIndexOf(Step.Cleanup) - 1);
+    }
 
     public void PlayTurn(PlayerId player)
     {
@@ -201,6 +215,7 @@ public sealed partial class Game
         _attackersThisCombat = false;
 
         _turnSteps = [.. Enum.GetValues<Step>()];
+        _turnEnding = false;
         for (_stepIndex = 0; _stepIndex < _turnSteps.Count; _stepIndex++)
         {
             if (State.Over)
@@ -461,7 +476,7 @@ public sealed partial class Game
         while (!State.Over)
         {
             CheckStateAndTriggers();
-            if (State.Over)
+            if (State.Over || _turnEnding && State.Step != Step.Cleanup)
                 return;
 
             if (State.Player(player).Lost)
@@ -544,7 +559,10 @@ public sealed partial class Game
     /// <summary>Whether <paramref name="player"/> may cast <paramref name="card"/> as though it had flash ("you may cast creature spells as though they had flash").</summary>
     bool AsThoughFlash(PlayerId player, GameObject card) =>
         RestrictionsOn(player).Any(x => x.Verb == "Flash"
-            && (x.What is not ObjectSelector { Filter: var filter } || Filters.Matches(State, filter with { Zone = null }, card with { Zone = Zone.Stack, Controller = player }, x.Controller, x.Source)));
+            && (x.What is not ObjectSelector { Filter: var filter } || Filters.Matches(State, filter with { Zone = null }, card with { Zone = Zone.Stack, Controller = player }, x.Controller, x.Source)))
+        // "As long as you control a green or blue permanent, you may cast this spell as though it had flash": the card's own rule, under its condition.
+        || card.Card.Abilities.Any(a => a is StaticAbility { Effect: CastAsThoughFlash { Spells: null or Self, Extra: null }, While: { } condition }
+            && Conditions.Evaluate(condition, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true);
 
     /// <summary>Whether a restriction forbids <paramref name="player"/> casting (or playing, for a land) <paramref name="card"/> now.</summary>
     bool Forbidden(PlayerId player, GameObject card)
@@ -948,7 +966,7 @@ public sealed partial class Game
     static Cost FlashbackCost(CardDefinition card) => KeywordCost(card, "Flashback");
 
     /// <summary>The cost a keyword of <paramref name="card"/> names ("madness {1}{r}"), if it has that keyword.</summary>
-    static Cost KeywordCost(CardDefinition card, string keyword) =>
+    public static Cost KeywordCost(CardDefinition card, string keyword) =>
         card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => CardDefinition.Normalize(x.Keyword) == keyword)?.Cost;
 
     static bool IsEnergy(string symbol) => symbol.Equals("{e}", StringComparison.OrdinalIgnoreCase);

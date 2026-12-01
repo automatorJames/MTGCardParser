@@ -42,6 +42,7 @@ public static class History
         {
             NamedEvent named => NamedEvents.Contains(named.Kind),
             PlayerAction action => PlayerActions.Contains(action.Action) && (!action.FromHand || action.Action is "Cast" or "DidntCast"),
+            PlayerEvent playerEvent => playerEvent.Event is "IsDealtDamage" or "LosesLife" or "LostLife" or "GainsLife" or "GainedLife",
             ObjectEvent objectEvent => objectEvent.Events.All(ObjectEvents.Contains),
             _ => false,
         };
@@ -119,6 +120,26 @@ public static class History
                 };
                 var holds = action.Count is { } wanted ? Holds(count, wanted, ctx) : count > 0;
                 return action.Action == "DidntCast" ? !holds : holds;
+            }
+
+            case PlayerEvent playerEvent:
+            {
+                ImmutableList<PlayerId> players;
+                // "One of their opponents": the opponents of whoever the effect is about.
+                if (playerEvent.Player is Reference { Text: { } text } && text.Contains("opponent"))
+                {
+                    var about = ctx.TriggerSubject is { IsPlayer: true } subject ? subject.Player.Value : ctx.Controller;
+                    players = state.OpponentsOf(about).ToImmutableList();
+                }
+                else
+                    players = Resolver.Players(playerEvent.Player, ctx);
+                return playerEvent.Event switch
+                {
+                    "IsDealtDamage" => events.OfType<DamageDealt>().Any(x => x.Target.IsPlayer && players.Contains(x.Target.Player.Value)),
+                    "LosesLife" or "LostLife" => events.OfType<LifeChanged>().Any(x => x.Delta < 0 && players.Contains(x.Player)),
+                    "GainsLife" or "GainedLife" => events.OfType<LifeChanged>().Any(x => x.Delta > 0 && players.Contains(x.Player)),
+                    _ => null,
+                };
             }
 
             case ObjectEvent objectEvent:

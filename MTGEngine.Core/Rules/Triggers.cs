@@ -55,6 +55,14 @@ public static class Triggers
                 if (ability.Trigger is PlayerEvent { Event: "CyclesThisCard" } || ability.Trigger is EitherEvent either && either.Events.Any(x => x is PlayerEvent { Event: "CyclesThisCard" }))
                     yield return new PendingTrigger(cycler, ability, null, cycler.Controller);
 
+        // Recover {cost}: when a creature is put into your graveyard from the battlefield, you may pay the cost; if you do, this card returns from your graveyard to your hand, otherwise it's exiled.
+        if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } buried && before.Object(buried.Object) is { } corpse && Characteristics.Of(before, corpse).IsCreature)
+            foreach (var card in after.Player(corpse.Owner).Graveyard.Select(after.Object).Where(x => x is not null && x.Id != buried.Object && x.Card.Keywords.Contains("Recover")).ToList())
+                if (Game.KeywordCost(card.Card, "Recover") is PayMana recover)
+                    yield return new PendingTrigger(card, new TriggeredAbility(new NamedEvent("Recover"), new Sequence([
+                        new Optional(new PayCost(recover), new PlayerSelector(PlayerKind.You)),
+                        new Conditional(new OutcomeCondition(new PlayerSelector(PlayerKind.You), "Did"), new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Hand))), new Exile(new Self()))])), null, card.Owner);
+
         // Persist and undying: a creature that died without a -1/-1 (or +1/+1) counter returns with one.
         if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } died && before.Object(died.Object) is { } fallen)
         {
@@ -470,6 +478,8 @@ public static class Triggers
                     Subject(trigger, intoMine.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "PutIntoYourGraveyardFromYourLibrary" when evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard } fromLibrary && after.Object(fromLibrary.Object)?.Owner == source.Controller =>
                     Subject(trigger, fromLibrary.Object, source, after, before, judgedIn: Zone.Graveyard),
+                "PutIntoAnOpponentsGraveyardFromAnywhere" when evt is ZoneMoved { To: Zone.Graveyard } intoTheirs && after.Object(intoTheirs.Object) is { } theirCard && theirCard.Owner != source.Controller =>
+                    Subject(trigger, intoTheirs.Object, source, after, before, judgedIn: Zone.Graveyard) is { Fires: true } theirs ? theirs with { Subject = TargetRef.Of(theirCard.Owner), Bound = intoTheirs.Object } : null,
                 "LeavesTheBattlefield" or "LeaveTheBattlefield" or "LeavesTheBattlefieldWithoutDying" when evt is ZoneMoved { From: Zone.Battlefield } leaves =>
                     Subject(trigger, leaves.Object, source, after, before),
                 "IsPutIntoExileFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile } exiled =>
@@ -492,16 +502,16 @@ public static class Triggers
                 "BecomesUntapped" when evt is Untapped untapped => Subject(trigger, untapped.Object, source, after, before),
                 "DealsCombatDamageToAPlayer" or "DealsCombatDamageToAPlayerOrPlaneswalker" or "DealsCombatDamageToAPlayerOrBattle" or "DealsCombatDamageToAnOpponent" or "DealsCombatDamageToYou"
                     when evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } dealer } combat && (name != "DealsCombatDamageToYou" || combat.Target.Player == source.Controller) && (name != "DealsCombatDamageToAnOpponent" || combat.Target.Player != source.Controller) =>
-                    Subject(trigger, dealer, source, after, before) is { Fires: true } m ? m with { Subject = combat.Target } : null,
+                    Subject(trigger, dealer, source, after, before) is { Fires: true } m ? m with { Subject = combat.Target, Bound = dealer } : null,
                 "DealsCombatDamageToACreature" when evt is DamageDealt { Combat: true, Source: { } dealer5 } combat5 && Recipient("DealsDamageToACreature", combat5, source, after) =>
-                    Subject(trigger, dealer5, source, after, before) is { Fires: true } m5 ? m5 with { Subject = combat5.Target } : null,
+                    Subject(trigger, dealer5, source, after, before) is { Fires: true } m5 ? m5 with { Subject = combat5.Target, Bound = dealer5 } : null,
                 "LeaveYourGraveyard" or "LeavesYourGraveyard" when evt is ZoneMoved { From: Zone.Graveyard } left && before.Object(left.Object)?.Owner == source.Controller =>
                     Subject(trigger, left.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "DealsCombatDamage" when evt is DamageDealt { Combat: true, Source: { } dealer2 } combat2 =>
-                    Subject(trigger, dealer2, source, after, before) is { Fires: true } m2 ? m2 with { Subject = combat2.Target } : null,
+                    Subject(trigger, dealer2, source, after, before) is { Fires: true } m2 ? m2 with { Subject = combat2.Target, Bound = dealer2 } : null,
                 "DealsDamage" or "DealsDamageToAPlayer" or "DealsDamageToAnOpponent" or "DealsDamageToACreature" or "DealsDamageToYou" or "DealsDamageToAPlayerOrPlaneswalker"
                     when evt is DamageDealt { Source: { } dealer3 } any && Recipient(name, any, source, after) =>
-                    Subject(trigger, dealer3, source, after, before) is { Fires: true } m3 ? m3 with { Subject = any.Target } : null,
+                    Subject(trigger, dealer3, source, after, before) is { Fires: true } m3 ? m3 with { Subject = any.Target, Bound = dealer3 } : null,
                 "IsDealtDamage" or "IsDealtCombatDamage" when evt is DamageDealt { Target.IsObject: true } hit && (name == "IsDealtDamage" || hit.Combat) =>
                     Subject(trigger, hit.Target.Object.Value, source, after, before) is { Fires: true } m4 ? m4 with { Subject = hit.Source is { } s ? TargetRef.Of(s) : null } : null,
                 "Cast" when evt is SpellCast cast && cast.Item.Spell is { } spellId =>

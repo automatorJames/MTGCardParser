@@ -33,6 +33,8 @@ public sealed record CardDefinition(
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
         var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(WithoutCastingReminders(line))).Select(Unwrap))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
+            // On an instant or sorcery, "at the beginning of your next end step, you lose the game" is a delayed trigger the spell sets up.
+            .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later ? new SpellAbility(new Delayed(later.Trigger, later.Effect)) : x)
             .SelectMany(x => spell ? new[] { x } : AsStatics(x)))).ToImmutableList();
         abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
@@ -370,6 +372,8 @@ public sealed record CardDefinition(
             // "You may cast creature spells as though they had flash": likewise; "any player may …" keeps its chooser (Game.RestrictionsOn).
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } anyone } => new StaticAbility(anyone),
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash flash } } => new StaticAbility(flash),
+            // "As long as you control a green or blue permanent, you may cast this spell as though it had flash": the permission, under its condition.
+            StaticAbility { Effect: Optional { Effect: CastAsThoughFlash or MayPlayFrom } } conditioned => conditioned with { Effect = ((Optional)conditioned.Effect).Effect },
             // "Creatures can't attack you unless their controller pays {2} …": a tax read as attackers or blockers are declared (Game.CombatTaxes).
             EffectLine { Effect: UnlessPaid { Effect: CombatRestriction } tax } => new StaticAbility(tax),
             // "During your turn, this creature gets +2/+0", "during turns other than yours, spells you cast cost {1} less": a static while it's that turn.
