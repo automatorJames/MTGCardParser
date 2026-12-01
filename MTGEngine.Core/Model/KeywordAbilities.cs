@@ -341,6 +341,11 @@ public static class KeywordAbilities
                 ])]));
                 break;
             // Afflict N: whenever it becomes blocked, defending player loses N life.
+            // Firebending N: whenever it attacks, add N red mana that lasts until end of combat (kept for the turn here).
+            case "Firebending" when keyword.Amount is Fixed:
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]),
+                    new Sequence([new AddMana([new ManaAmount(Enumerable.Repeat("{r}", amount).ToList())]), new ManaDoesntEmpty()]));
+                break;
             case "Afflict" when keyword.Amount is Fixed:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["BecomesBlocked"]), new LoseLife(new PlayerSelector(PlayerKind.DefendingPlayer), new Fixed(amount)));
                 break;

@@ -25,6 +25,8 @@ public static class Keywords
         "Daybound", "Nightbound", "Disturb",
         // Split cards: both halves at once, or the second half from the graveyard.
         "Fuse", "Aftermath",
+        // Expanded into an attack trigger (KeywordAbilities).
+        "Firebending",
     ];
 
     /// <summary>
