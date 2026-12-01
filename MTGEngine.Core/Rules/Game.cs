@@ -231,6 +231,23 @@ public sealed partial class Game
     }
 
     /// <summary>The step "skip your next … step" names, for the steps the engine can skip (a whole combat is its beginning step).</summary>
+    /// <summary>Whether a permanent's standing skip ("skip your draw step", "players skip their upkeep steps") covers this step of this player's.</summary>
+    bool StaticallySkipped(PlayerId active, Step step)
+    {
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State).ToList())
+        {
+            if (effect is not Skip skip || SkippableStep(skip.Phase?.Phase) != step)
+                continue;
+            var ctx = EffectContext.Snapshot(State, source.Controller, source.Id);
+            var players = skip.Player is not null ? Resolver.Players(skip.Player, ctx)
+                : skip.Phase.Whose is { } whose and not PlayerSelector { Kind: PlayerKind.ThatPlayer } ? Resolver.Players(whose, ctx)
+                : [source.Controller];
+            if (players.Contains(active))
+                return true;
+        }
+        return false;
+    }
+
     public static Step? SkippableStep(string phase) =>
         phase switch
         {
@@ -245,8 +262,8 @@ public sealed partial class Game
     {
         var active = State.ActivePlayer;
 
-        // "You skip your next untap step"; skipping combat skips all its steps.
-        if (State.SkipList.Contains((active, step)))
+        // "You skip your next untap step", or a permanent's "skip your draw step"; skipping combat skips all its steps.
+        if (State.SkipList.Contains((active, step)) || StaticallySkipped(active, step))
         {
             Emit(new StepSkipped(active, step));
             if (step == Step.BeginCombat)

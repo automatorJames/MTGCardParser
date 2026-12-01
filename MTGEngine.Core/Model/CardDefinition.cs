@@ -375,6 +375,8 @@ public sealed record CardDefinition(
             // "During your turn, this creature gets +2/+0", "during turns other than yours, spells you cast cost {1} less": a static while it's that turn.
             EffectLine { Effect: Lasting { Effect: var timed, Duration: DuringPhase { Phase: { Phase: "Turn" } phase } } } when Characteristics.IsContinuous(timed) || timed is CostModification => new StaticAbility(timed, new ItsPhase(phase)),
             EffectLine { Effect: Conditional { If: var holds, Then: var then, Else: null } } when then is not null && Characteristics.IsContinuous(then) => new StaticAbility(then, holds),
+            // "Skip your draw step", "players skip their upkeep steps": a standing skip, read as each step would begin (Game.BeginStep).
+            EffectLine { Effect: Skip { Phase: { } phase, Turns: null, Event: null } skip } when Game.SkippableStep(phase.Phase) is not null => new StaticAbility(skip),
             // "Enchanted creature gets -x/-x, where x is …": a pump of -1/-1 for each of what x counts.
             EffectLine { Effect: LetVariable { Effect: Pump { Duration: null, PerEach: null } pump, Definition: var x } } when PerX(pump.Power) is { } power && PerX(pump.Toughness) is { } toughness
                 => new StaticAbility(pump with { Power = new Fixed(power), Toughness = new Fixed(toughness), PerEach = x }),

@@ -174,7 +174,11 @@ public static class Resolver
                     var owners = selector2.Filter.Zone.Owner is null ? [ctx.Controller] : Players(selector2.Filter.Zone.Owner, ctx);
                     var ordered = owners.SelectMany(p => position == "Top" ? state.Player(p).Library : state.Player(p).Library.Reverse()).Where(matches.Contains).ToImmutableList();
                     var wanted = selector2.Quantifier == Quantifier.Count ? Quantities.Evaluate(selector2.Count, ctx) ?? 1 : 1;
-                    return ordered.Take(wanted).ToImmutableList();
+                    var top = ordered.Take(wanted).ToImmutableList();
+                    // "Reveal the top card of your library. Put that card into your hand": the card is what a later step names.
+                    if (selector2.Binding is { } topBinding)
+                        ctx.Binds[topBinding] = top.Select(TargetRef.Of).ToImmutableList();
+                    return top;
                 }
                 var result = selector2.Quantifier == Quantifier.Count && Quantities.Evaluate(selector2.Count, ctx) is { } count && selector2.Count is not Bound ? matches.Take(count).ToImmutableList() : matches;
                 if (selector2.Binding is { } binding)

@@ -1577,6 +1577,8 @@ public static class Interpreter
                 if (search.Optional && !game.Decide(new YesNo(ctx.Controller, "Search your library?")).Yes)
                     return ctx;
                 game.SearchedThisWay = true;
+                foreach (var searcher in searchers)
+                    game.Emit(new LibrarySearched(searcher));
                 List<TargetRef> found = [];
                 foreach (var searcher in searchers)
                     foreach (var wanted in search.Wanted ?? [])

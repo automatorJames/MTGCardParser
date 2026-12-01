@@ -9,7 +9,7 @@ public static class History
 {
     /// <summary>The events the state keeps as the turn's history.</summary>
     public static bool Kept(GameEvent evt) =>
-        evt is SpellCast or BlockersDeclared or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled;
+        evt is SpellCast or BlockersDeclared or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen;
 
     /// <summary>Whether an attacking creature was blocked this combat, even if its blockers have since left.</summary>
     public static bool WasBlocked(GameState state, ObjectId attacker) =>
@@ -24,6 +24,7 @@ public static class History
     public static readonly ImmutableHashSet<string> PlayerActions =
     [
         "Cast", "DidntCast", "Discarded", "Drew", "Sacrificed", "GainedLife", "LostLife", "WasDealtDamage", "WasDealtNoncombatDamage", "WasDealtCombatDamage", "AttackedWith", "CompletedADungeon",
+        "Attacked", "Played", "SearchedLibrary",
     ];
 
     public static readonly ImmutableHashSet<string> ObjectEvents =
@@ -40,7 +41,7 @@ public static class History
         happened.Span is "ThisTurn" or "LastTurn" or "ThisCombat" or null && happened.Event switch
         {
             NamedEvent named => NamedEvents.Contains(named.Kind),
-            PlayerAction action => PlayerActions.Contains(action.Action) && !action.FromHand,
+            PlayerAction action => PlayerActions.Contains(action.Action) && (!action.FromHand || action.Action is "Cast" or "DidntCast"),
             ObjectEvent objectEvent => objectEvent.Events.All(ObjectEvents.Contains),
             _ => false,
         };
@@ -99,7 +100,12 @@ public static class History
                 bool Is(ObjectId id, Zone zone) => action.What is not ObjectSelector selector || state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, selector.Other ? ctx.Source : null, ctx: ctx);
                 var count = action.Action switch
                 {
-                    "Cast" or "DidntCast" => events.OfType<SpellCast>().Count(x => players.Contains(x.Item.Controller) && x.Item.Spell is { } spell && spell != ctx.Source && Is(spell, Zone.Stack)),
+                    // "If you haven't cast a spell from your hand this turn": the cast's options say where it was cast from.
+                    "Cast" or "DidntCast" => events.OfType<SpellCast>().Count(x => players.Contains(x.Item.Controller) && x.Item.Spell is { } spell && spell != ctx.Source && Is(spell, Zone.Stack)
+                        && (!action.FromHand || events.OfType<CastOptionsChosen>().Any(o => o.Spell == spell && o.Options.Contains("FromHand")))),
+                    "Attacked" => events.OfType<AttackersDeclared>().Count(x => players.Contains(x.Player) && x.Attackers.Count > 0),
+                    "Played" => events.OfType<LandPlayed>().Count(x => players.Contains(x.Player) && Is(x.Land, Zone.Battlefield)),
+                    "SearchedLibrary" => events.OfType<LibrarySearched>().Count(x => players.Contains(x.Player)),
                     "Discarded" => events.OfType<Discarded>().Count(x => players.Contains(x.Player) && Is(x.Card, Zone.Graveyard)),
                     "Drew" => events.OfType<Drew>().Count(x => players.Contains(x.Player)),
                     "Sacrificed" => events.OfType<Sacrificed>().Count(x => players.Contains(x.Player) && Is(x.Object, Zone.Battlefield)),

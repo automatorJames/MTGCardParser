@@ -108,6 +108,12 @@ public sealed record ManaKept(PlayerId Player, int UntilTurn) : GameEvent;
 /// <summary>A player ventured into the dungeon: into room <see cref="Room"/> (see Game.DungeonRoomName).</summary>
 public sealed record Ventured(PlayerId Player, int Room) : GameEvent;
 
+/// <summary>A keyword action was taken: a player explored (with a creature), clashed, proliferated, blighted ...; <see cref="Object"/> is what it was done with or to, when there is one.</summary>
+public sealed record KeywordActionTaken(string Keyword, PlayerId Player, ObjectId? Object = null) : GameEvent;
+
+/// <summary>A player searched their library.</summary>
+public sealed record LibrarySearched(PlayerId Player) : GameEvent;
+
 /// <summary>A player completed a dungeon, having ventured out of its last room.</summary>
 public sealed record DungeonCompleted(PlayerId Player) : GameEvent;
 

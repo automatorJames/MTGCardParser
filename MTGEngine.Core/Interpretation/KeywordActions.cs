@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight"];
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
@@ -24,6 +24,8 @@ public static class KeywordActions
         foreach (var keyword in action.Actions)
         {
             var amount = Quantities.Evaluate(keyword.Amount, ctx) ?? 1;
+            ObjectId? actedOn = null;
+            var handled = true;
             switch (keyword.Keyword)
             {
                 // "Flip it": a flip card turns to its flipped half, once.
@@ -94,6 +96,7 @@ public static class KeywordActions
                 case "Explore":
                 {
                     var explorer = ctx.Source is { } s && ctx.State.Object(s) is { Zone: Zone.Battlefield } ? s : (ctx.Last?.FirstOrDefault(x => x.IsObject).Object);
+                    actedOn = explorer;
                     var library = ctx.State.Player(ctx.Controller).Library;
                     if (library.Count == 0)
                         break;
@@ -282,10 +285,26 @@ public static class KeywordActions
                     }
                     break;
                 }
+                // Blight N: put N -1/-1 counters on a creature you control (nothing happens with none to put them on).
+                case "Blight":
+                {
+                    var own = ctx.State.Battlefield.Where(x => x.Controller == ctx.Controller && Characteristics.Of(ctx.State, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    if (own.Count == 0)
+                        break;
+                    var pick = own.Count == 1 ? own[0] : game.Decide(new ChooseTargets(ctx.Controller, $"Blight {amount}: choose a creature you control", own, 1, 1)).Targets?.FirstOrDefault(own.Contains) ?? own[0];
+                    game.Emit(new CountersChanged(pick.Object.Value, "-1/-1", amount, ctx.Controller));
+                    actedOn = pick.Object;
+                    ctx = ctx with { Last = [pick], Affected = [pick] };
+                    break;
+                }
                 default:
+                    handled = false;
                     game.Skip(keyword, $"keyword action {keyword.Keyword}");
                     break;
             }
+            // "Whenever a creature you control explores", "whenever you clash": the action as an event of its own.
+            if (handled)
+                game.Emit(new KeywordActionTaken(keyword.Keyword, ctx.Controller, actedOn));
         }
         return ctx;
     }

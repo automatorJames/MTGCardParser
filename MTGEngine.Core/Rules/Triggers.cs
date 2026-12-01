@@ -395,6 +395,10 @@ public static class Triggers
                 return new Matched(true, portion.To is Self ? TargetRef.Of(dealerId) : damage.Target, Amount: damage.Amount);
             }
 
+            // "Whenever a creature you control explores", "whenever you clash", "when you proliferate": this controller's keyword action.
+            case EffectEvent { Effect: KeywordAction { Actions: [{ Keyword: var keyword }] } } when evt is KeywordActionTaken taken && taken.Keyword == keyword:
+                return taken.Player == source.Controller ? new Matched(true, taken.Object is { } acted ? TargetRef.Of(acted) : TargetRef.Of(taken.Player)) : null;
+
             case EffectEvent { Effect: Draw draw } when evt is Drew { Card: not null } drew:
                 return new Matched(PlayerIs(draw.Player, drew.Player, source), TargetRef.Of(drew.Player));
 
