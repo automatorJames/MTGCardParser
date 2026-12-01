@@ -466,7 +466,7 @@ public sealed partial class Game
     public static readonly ImmutableHashSet<Type> PayableActions =
     [
         typeof(Optional), typeof(PayCost), typeof(ChoiceOf), typeof(Sequence), typeof(Sacrifice), typeof(Discard), typeof(Exile), typeof(Reveal), typeof(Tap),
-        typeof(Untap), typeof(ChangeZone), typeof(PutCounters), typeof(RemoveCounters), typeof(Mill), typeof(ChooseEffect), typeof(CollectEvidence),
+        typeof(Untap), typeof(ChangeZone), typeof(PutCounters), typeof(RemoveCounters), typeof(Mill), typeof(ChooseEffect), typeof(CollectEvidence), typeof(Exert),
     ];
 
     /// <summary>Whether <paramref name="player"/> can do <paramref name="action"/> as a cost now: enough to sacrifice, discard, exile, reveal, tap, return, mill, or counters to remove.</summary>
@@ -517,6 +517,8 @@ public sealed partial class Game
                     case CollectEvidence evidence:
                         return State.Player(player).Graveyard.Where(id => id != spell).Sum(id => State.Object(id)?.Card.ManaCost.ManaValue ?? 0) >= evidence.Total;
                     case Sacrifice { Objects: Self }:
+                        return self is { Zone: Zone.Battlefield };
+                    case Exert { Objects: null or Self }:
                         return self is { Zone: Zone.Battlefield };
                     case Tap { Objects: Self }:
                         return self is { Zone: Zone.Battlefield, Tapped: false };

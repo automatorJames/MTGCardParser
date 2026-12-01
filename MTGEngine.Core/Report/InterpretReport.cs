@@ -144,7 +144,7 @@ public static class InterpreterSupport
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
         typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
-        typeof(GainClassLevel), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(EndTheTurn),
+        typeof(GainClassLevel), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(EndTheTurn), typeof(Exert),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
     ];
 
@@ -213,7 +213,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _kindVocabularies =
     [
-        nameof(ObjectKind), "TokenWord", "PlayerIdentity", "ManaColor", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CreatureTypeGroup", "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation",
+        nameof(ObjectKind), "TokenWord", "PlayerIdentity", "ManaColor", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CreatureTypeGroup", "CardAspectWord", "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation",
     ];
 
     /// <summary>
@@ -369,12 +369,13 @@ public static class InterpreterSupport
             Animate { Transforms: true } => "Animate.Transforms",
             ObjectSelector { Quantifier: Quantifier.Count, Count: null } => "ObjectSelector.Count",
             Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX") } special => $"Special.{special.Kind}",
+            Term { Vocabulary: "CardAspectWord" } aspect when aspect.Value is not ("Nonbasic" or "Token") => $"Term[CardAspectWord.{aspect.Value}]",
             Variable { Name: not ("X" or "x") } variable => $"Variable.{variable.Name}",
             ObjectEvent objectEvent when objectEvent.Events.All(x => !_objectEvents.Contains(x)) => $"ObjectEvent.{objectEvent.Events.FirstOrDefault()}",
             ObjectEvent { By: not null } byEvent when byEvent.Events.Any(x => x is not ("BecomesTarget" or "Discarded")) || !Triggers.TargetedByKinds.Contains(byEvent.By) => "ObjectEvent.By",
             PhaseEvent phase when Conditions.StepOf(phase.At.Phase) is null => $"PhaseEvent.{phase.At.Phase}",
             TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" } } => null,
-            TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
+            TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
             Delayed { When: PlayerAction or NamedEvent } delayed => $"Delayed[{delayed.When.GetType().Name}]",
             PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom") => $"PlayerEvent.{playerEvent.Event}",
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
@@ -425,7 +426,6 @@ public static class InterpreterSupport
             GameOutcome { Result: not ("Win" or "Lose") } outcome => $"GameOutcome.{outcome.Result}",
             AmountOfManaSpent { Kind: { } spentKind } when Colors.OfName(spentKind) is null => $"AmountOfManaSpent.{spentKind}",
             AmountThisWay { Kind: "ExcessDamage" } => "AmountThisWay.ExcessDamage",
-            CounterSpec { Prefix: "Nth" } => "CounterSpec.Nth",
             // A standing rule's qualifiers are read as targets are chosen (Resolver.WardedFrom); a one-shot's aren't.
             CantBeTargeted { ByQualifiers: { Count: > 0 }, Duration: not null } => "CantBeTargeted.ByQualifiers",
             PayCost { Times: not null } => "PayCost.Times",
@@ -559,6 +559,7 @@ public static class InterpreterSupport
             BecomesAspect { Duration: null } => true,
             Animate { Duration: null, Transforms: false } => true,
             PreventDamage { Duration: null, Amount: Special { Kind: "All" } or Fixed } => true,
+            RedirectDamage { Duration: null, Amount: Special { Kind: "All" } or Fixed, To: Self or ObjectSelector { Quantifier: Quantifier.Attached } or PlayerSelector { Kind: PlayerKind.You } } => true,
             CantGainLife { Duration: null, RestOfGame: false } => true,
             MayPlayFrom from => Game.PlayFromHandled(from),
             Replacement replacement => Game.DamageModifier(replacement) is not null || Game.DamageReplacement(replacement) is not null,

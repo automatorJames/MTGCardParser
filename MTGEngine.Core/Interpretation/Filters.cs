@@ -117,6 +117,8 @@ public static class Filters
             "StackObjectKind" => obj.Zone == Zone.Stack,
             // "Outlaws": assassins, mercenaries, pirates, rogues and warlocks.
             "CreatureTypeGroup" => kind.Value == "Outlaw" && traits.Subtypes.Any(_outlaws.Contains),
+            // "If that land was nonbasic".
+            "CardAspectWord" => kind.Value switch { "Nonbasic" => traits.Supertypes?.Contains("Basic") != true, "Token" => obj.IsToken, _ => false },
             "PlayerIdentity" => false,
             nameof(ObjectKind) => kind.Value switch
             {

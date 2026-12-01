@@ -222,6 +222,23 @@ public sealed partial class Game
                 if (prevent.ToAndBy)
                     yield return shield with { To = null, ToSelector = null, From = to?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), FromSelector = Later(prevent.To) };
             }
+            // "All damage that would be dealt to you is dealt to enchanted creature instead", "… to you and other permanents you control is dealt to this creature instead".
+            else if (effect is RedirectDamage { Duration: null } redirect && redirect.Amount is Special { Kind: "All" } or Fixed)
+            {
+                ImmutableList<TargetRef> FixedOf(Selector selector) =>
+                    selector switch
+                    {
+                        Self => [TargetRef.Of(source.Id)],
+                        ObjectSelector { Quantifier: Quantifier.Attached } when source.AttachedTo is { } host => [TargetRef.Of(host)],
+                        PlayerSelector { Kind: PlayerKind.You } => [TargetRef.Of(source.Controller)],
+                        _ => null,
+                    };
+                if (FixedOf(redirect.To) is not { } destination)
+                    continue;
+                var amount = redirect.Amount is Fixed fixedAmount ? fixedAmount.Value : (int?)null;
+                var from = FixedOf(redirect.From);
+                yield return new PreventionShield(0, source.Controller, source.Id, amount, redirect.Combat, from, from is null ? redirect.From : null, null, redirect.Source, null, RedirectTo: destination);
+            }
     }
 
     bool Applies(PreventionShield shield, ObjectId? source, TargetRef target, bool combat)

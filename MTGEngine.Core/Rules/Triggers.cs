@@ -124,7 +124,7 @@ public static class Triggers
     /// <summary>Whether a trigger fires, what it's about, and (when that's a player) the object its subject's selector matched ("that land").</summary>
     sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null);
 
-    static bool Victim(TargetRef target, PlayerId criminal, GameState state) =>
+    internal static bool Victim(TargetRef target, PlayerId criminal, GameState state) =>
         target.IsPlayer ? target.Player != criminal
             : target.IsAbility ? state.Stack.FirstOrDefault(x => x.Id == target.Ability)?.Controller != criminal
             : state.Object(target.Object.Value) is { } obj && (obj.Zone is Zone.Battlefield or Zone.Stack ? obj.Controller != criminal : obj.Owner != criminal);
@@ -530,7 +530,7 @@ public static class Triggers
                     Subject(trigger, counteredSpell, source, after, before),
                 "Discarded" when evt is Discarded discarded && DiscardedBy(trigger, discarded, source, after) =>
                     Subject(trigger, discarded.Card, source, after, before),
-                "CountersPut" when evt is CountersChanged { Delta: > 0 } put =>
+                "CountersPut" when evt is CountersChanged { Delta: > 0 } put && CountersFit(trigger.Counters, put, after) =>
                     Subject(trigger, put.Object, source, after, before),
                 "IsTurnedFaceUp" when evt is TurnedFace { FaceDown: false } turnedUp =>
                     Subject(trigger, turnedUp.Object, source, after, before),
@@ -553,6 +553,21 @@ public static class Triggers
         }
 
         return null;
+    }
+
+    /// <summary>"Whenever a +1/+1 counter is put on …", "when the third plan counter is put on this": the kind, and with "Nth" the count just reached.</summary>
+    static bool CountersFit(CounterSpec wanted, CountersChanged put, GameState after)
+    {
+        if (wanted is null)
+            return true;
+        if (wanted.Kind is { } kind && kind != put.Kind)
+            return false;
+        if (wanted.Prefix == "Nth" && wanted.Count is Fixed { Value: var nth })
+        {
+            var now = after.Object(put.Object)?.CountersOf(put.Kind) ?? 0;
+            return now >= nth && now - put.Delta < nth;
+        }
+        return true;
     }
 
     static bool Recipient(string name, DamageDealt damage, GameObject source, GameState state) =>

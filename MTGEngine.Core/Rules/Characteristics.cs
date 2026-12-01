@@ -445,6 +445,7 @@ public sealed record Characteristics(
             BecomesAspect { Duration: null } => [effect],
             Animate { Duration: null, Transforms: false } => [effect],
             PreventDamage { Duration: null } => [effect],
+            RedirectDamage { Duration: null } => [effect],
             MayPlayFrom { Duration: null } => [effect],
             GainControl { Duration: null } => [effect],
             ExtraLandPlays { EachTurn: true, Duration: null } => [effect],
@@ -475,6 +476,7 @@ public sealed record Characteristics(
             Animate animate => animate.Objects ?? new Self(),
             // Prevention is read by the damage rules (Game.Prevent), not applied to an object's characteristics.
             PreventDamage => new Self(),
+            RedirectDamage => new Self(),
             // "Players can't gain life" is read by the life rules (Game.ChangeLife).
             CantGainLife => new Self(),
             // So are permissions to play from elsewhere (Game.StaticPermitted).

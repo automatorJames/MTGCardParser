@@ -1455,6 +1455,10 @@ public static class Interpreter
             case KeywordAction action:
                 return KeywordActions.Execute(action, ctx);
 
+            // "Exert this creature" as a cost or an effect: the same as the keyword action.
+            case Exert exert:
+                return KeywordActions.Execute(new KeywordAction([new KeywordInstance("Exert")], Objects: exert.Objects), ctx);
+
             case UnlessPaid unless:
             {
                 var payer = Payer(unless, ctx);

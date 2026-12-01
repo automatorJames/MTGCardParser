@@ -9,7 +9,7 @@ public static class History
 {
     /// <summary>The events the state keeps as the turn's history.</summary>
     public static bool Kept(GameEvent evt) =>
-        evt is SpellCast or BlockersDeclared or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged;
+        evt is SpellCast or BlockersDeclared or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated;
 
     /// <summary>Whether an attacking creature was blocked this combat, even if its blockers have since left.</summary>
     public static bool WasBlocked(GameState state, ObjectId attacker) =>
@@ -18,7 +18,7 @@ public static class History
     public static readonly ImmutableHashSet<string> NamedEvents =
     [
         "YouAttacked", "YouDidntAttack", "CreatureDied", "PermanentLeft", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
-        "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouDescended", "SpellWasWarped",
+        "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
     ];
 
     public static readonly ImmutableHashSet<string> PlayerActions =
@@ -90,6 +90,9 @@ public static class History
                     "YouDidntPlayLand" => !events.OfType<LandPlayed>().Any(x => x.Player == you),
                     "YouDescended" => events.OfType<ZoneMoved>().Any(x => x.To == Zone.Graveyard && state.Object(x.Object) is { } card && card.Owner == you && card.Card.IsPermanentCard),
                     "SpellWasWarped" => events.OfType<CastOptionsChosen>().Any(x => x.Options.Contains("Warped")),
+                    // A crime: targeting an opponent, something they control, or a card in their graveyard with a spell or ability.
+                    "YouCommittedCrime" => events.OfType<SpellCast>().Select(x => x.Item).Concat(events.OfType<AbilityActivated>().Select(x => x.Item))
+                        .Any(item => item.Controller == you && item.Targets.Any(t => Triggers.Victim(t, you, state))),
                     _ => null,
                 };
             }
