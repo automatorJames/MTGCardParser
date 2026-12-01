@@ -44,6 +44,6 @@ public interface IDecisionMaker
 /// <summary>Something a player with priority may do.</summary>
 public abstract record LegalAction;
 public sealed record PassPriority : LegalAction { public override string ToString() => "pass"; }
-public sealed record PlayLand(ObjectId Card) : LegalAction { public override string ToString() => $"play land {Card}"; }
+public sealed record PlayLand(ObjectId Card, bool Back = false) : LegalAction { public override string ToString() => Back ? $"play land {Card} (back face)" : $"play land {Card}"; }
 public sealed record CastSpell(ObjectId Card, int MaxX = 0, bool Free = false, int Alternative = -1) : LegalAction { public override string ToString() => Free ? $"cast {Card} free" : Alternative >= 0 ? $"cast {Card} (alternative {Alternative})" : $"cast {Card}"; }
 public sealed record ActivateAbility(ObjectId Source, int Index, string Text) : LegalAction { public override string ToString() => $"activate {Source}[{Index}]"; }

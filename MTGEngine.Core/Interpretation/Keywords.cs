@@ -23,6 +23,8 @@ public static class Keywords
         "Morph", "Megamorph", "Disguise",
         // Two-faced cards.
         "Daybound", "Nightbound", "Disturb",
+        // Split cards: both halves at once, or the second half from the graveyard.
+        "Fuse", "Aftermath",
     ];
 
     /// <summary>

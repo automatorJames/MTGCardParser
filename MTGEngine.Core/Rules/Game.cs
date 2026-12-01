@@ -518,6 +518,8 @@ public sealed partial class Game
 
             if (Forbidden(player, obj))
                 continue;
+            // A modal, split, adventure or omen card's other face, or both halves of a split card fused.
+            actions.AddRange(BackFaceActions(obj, player, sorcerySpeed));
             if (card.IsLand)
             {
                 if (sorcerySpeed && playerState.LandsPlayedThisTurn < LandPlays(player))
@@ -583,7 +585,9 @@ public sealed partial class Game
                 && AdditionalPayable(disturb, player, obj.Id, 0) && TargetsAvailable(SpellSlots(disturbed), player, obj.Id))
                 actions.Add(new CastSpell(obj.Id, 0, Alternative: DisturbCast));
             actions.AddRange(GraveyardCastActions(obj, player, sorcerySpeed));
+            actions.AddRange(AftermathActions(obj, player, sorcerySpeed));
         }
+        actions.AddRange(AdventureCastActions(player, sorcerySpeed));
 
         foreach (var (permission, obj) in Permitted(player).Concat(StaticPermitted(player)).DistinctBy(x => x.Card.Id).ToList())
         {
@@ -897,6 +901,9 @@ public sealed partial class Game
         switch (action)
         {
             case PlayLand land:
+                // A modal card's back-face land is played as that face.
+                if (land.Back && State.Object(land.Card) is { Transformed: false, Card.Back: not null })
+                    Emit(new Transformed(land.Card));
                 MoveToZone(land.Card, Zone.Battlefield, player);
                 Emit(new LandPlayed(player, land.Card));
                 return;
@@ -1207,19 +1214,25 @@ public sealed partial class Game
 
         if (item.Spell is { } cardId && State.Object(cardId) is { Zone: Zone.Stack } resolved)
         {
-            // Rebound: cast from the hand, it's exiled as it resolves, and may be cast free at its owner's next upkeep.
-            if (!resolved.IsToken && resolved.WasCastWith("FromHand") && resolved.Card.Keywords.Contains("Rebound"))
-            {
-                MoveToZone(cardId, Zone.Exile);
-                var you = new PlayerSelector(PlayerKind.You);
-                Emit(new DelayedTriggerCreated(new DelayedTrigger(State.NextDelayedId, new PhaseEvent(new PhaseRef("Upkeep", Whose: you, Next: true)),
-                    new PlayCard(you, new Self(), Free: true), item.Controller, cardId, null, null)));
-            }
-            else
+            // An adventure goes on its adventure in exile, an omen is shuffled into its owner's library, a rebound spell
+            // is exiled to be cast again; anything else goes to the graveyard, or to the hand with buyback.
+            if (!FinishSpellHalf(resolved) && !ReboundOnResolve(resolved, item.Controller))
                 MoveToZone(cardId, resolved.WasCastWith("Buyback") ? Zone.Hand : Zone.Graveyard);
         }
 
         Emit(new Resolved(item.Id));
+    }
+
+    /// <summary>Rebound: cast from the hand, the spell is exiled as it resolves, and may be cast free at its owner's next upkeep. False for any other spell.</summary>
+    bool ReboundOnResolve(GameObject resolved, PlayerId controller)
+    {
+        if (resolved.IsToken || !resolved.WasCastWith("FromHand") || !resolved.Card.Keywords.Contains("Rebound"))
+            return false;
+        MoveToZone(resolved.Id, Zone.Exile);
+        var you = new PlayerSelector(PlayerKind.You);
+        Emit(new DelayedTriggerCreated(new DelayedTrigger(State.NextDelayedId, new PhaseEvent(new PhaseRef("Upkeep", Whose: you, Next: true)),
+            new PlayCard(you, new Self(), Free: true), controller, resolved.Id, null, null)));
+        return true;
     }
 
     bool TargetStillLegal(TargetRef target)
@@ -1422,6 +1435,9 @@ public sealed partial class Game
         if (obj is null || obj.Zone is not (Zone.Battlefield or Zone.Stack) && toBack != true)
             return false;
         if (toBack == obj.Transformed || !obj.Transformed && obj.Card.Back is null)
+            return false;
+        // Only a transforming card turns over: a modal or split card, an adventure or a room has two faces but never transforms.
+        if ((obj.FrontFace ?? obj.Card).Layout is not (CardLayout.Transform or CardLayout.Single))
             return false;
         Emit(new Transformed(id));
         return true;

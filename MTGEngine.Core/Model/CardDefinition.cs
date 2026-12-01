@@ -20,7 +20,8 @@ public sealed record CardDefinition(
     bool IsToken = false,
     string PrintedPower = null,
     string PrintedToughness = null,
-    CardDefinition Back = null)
+    CardDefinition Back = null,
+    CardLayout Layout = CardLayout.Single)
 {
     static readonly char[] _separators = [',', ' '];
 
@@ -40,9 +41,11 @@ public sealed record CardDefinition(
         var colors = keywords.Contains("Devoid") ? ImmutableHashSet<Color>.Empty
             : info.Colors is { } named ? named.Split(',').Select(MTGEngine.Core.Colors.OfSymbol).Where(x => x is not null).Select(x => x.Value).ToImmutableHashSet()
             : cost.Colored.Keys.Concat(cost.Hybrid.SelectMany(x => x)).ToImmutableHashSet();
-        // A transforming card's back face has no mana cost of its own: its mana value is the front's.
+        // A transforming card's back face has no mana cost of its own: its mana value is the front's. Any other
+        // layout's back face (a split card's other half, a modal card's, an adventure) is cast for its own cost.
+        var layout = LayoutOf(rules);
         var back = rules.Back is null ? null : From(rules.Back);
-        if (back is not null && rules.Back.Info?.ManaCost is null)
+        if (back is not null && layout == CardLayout.Transform && rules.Back.Info?.ManaCost is null)
             back = back with { ManaCost = cost };
 
         return new CardDefinition(
@@ -59,8 +62,52 @@ public sealed record CardDefinition(
             colors,
             PrintedPower: info.Power,
             PrintedToughness: info.Toughness,
-            Back: back);
+            Back: back,
+            Layout: layout);
     }
+
+    /// <summary>
+    /// How a two-faced card's faces relate, from what the lowering knows of them. Transforming (and flipping, daybound,
+    /// disturb) when the text turns the card over or the back face has no cost of its own and isn't a land; otherwise
+    /// by the back face's subtype (adventure, omen, room), a split card when both halves are instants or sorceries,
+    /// a permanent whose spell half is cast only as a copy while it's prepared, and modal for the rest.
+    /// </summary>
+    public static CardLayout LayoutOf(CardRules rules)
+    {
+        if (rules.Back is not { } back)
+            return CardLayout.Single;
+        var backTypes = Split(back.Types);
+        var backCost = back.Info?.ManaCost;
+        if (Transforms(rules) || backCost is null && !backTypes.Contains("Land"))
+            return CardLayout.Transform;
+        var backSubtypes = Split(back.Info?.Subtypes);
+        if (backSubtypes.Contains("Adventure"))
+            return CardLayout.Adventure;
+        if (backSubtypes.Contains("Omen"))
+            return CardLayout.Omen;
+        if (backSubtypes.Contains("Room"))
+            return CardLayout.Room;
+        var frontTypes = Split(rules.Types);
+        bool Spell(ImmutableHashSet<string> types) => types.Contains("Instant") || types.Contains("Sorcery");
+        if (Spell(frontTypes) && Spell(backTypes))
+            return CardLayout.Split;
+        // "This creature enters prepared": its spell half is cast only as a copy; any other permanent with a spell on its back is modal.
+        if (!Spell(frontTypes) && Spell(backTypes) && (rules.Info?.Keywords?.Any(x => Normalize(x) == "Prepared") == true
+            || rules.Lines.SelectMany(x => x.Abilities).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(node => node is Term { Value: "Prepared", Vocabulary: "PermanentDesignation" })))
+            return CardLayout.Prepared;
+        return CardLayout.Modal;
+    }
+
+    /// <summary>Whether the card's text turns it to another face: transforming, flipping, daybound, disturb.</summary>
+    public static bool Transforms(CardRules card) =>
+        card.Info?.Keywords?.Any(x => Normalize(x) is "Transform" or "Daybound" or "Nightbound" or "Disturb") == true
+        || card.Lines.SelectMany(x => x.Abilities).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(node => node switch
+        {
+            // "Transform {this}", "transform it"; not "transform all humans", which a one-faced card can say.
+            Transform { Objects: Self or Reference } => true,
+            KeywordInstance keyword => Normalize(keyword.Keyword) is "Daybound" or "Disturb" or "Flip",
+            _ => false,
+        });
 
     /// <summary>A token's definition from the lowering's description of it.</summary>
     public static CardDefinition FromToken(TokenSpec spec)
@@ -96,7 +143,7 @@ public sealed record CardDefinition(
     [
         "Flashback", "JumpStart", "Harmonize", "Overload", "Gift", "Awaken", "Storm", "Conspire", "Convoke", "Retrace", "Escape", "Replicate",
         "Splice", "Buyback", "Entwine", "Kicker", "Multikicker", "Cascade", "Delve", "Emerge", "Spectacle", "Surge", "Madness", "Miracle",
-        "Foretell", "Disturb", "Casualty", "Bargain", "Cleave", "Squad", "Plot", "Improvise", "Affinity", "Evoke", "Dash", "Blitz", "Prowl", "Rebound", "Suspend",
+        "Foretell", "Disturb", "Casualty", "Bargain", "Cleave", "Squad", "Plot", "Improvise", "Affinity", "Evoke", "Dash", "Blitz", "Prowl", "Rebound", "Suspend", "Fuse", "Aftermath",
     ];
 
     /// <summary>
@@ -362,5 +409,19 @@ public sealed record CardDefinition(
     /// <summary>The spell's effect(s) when it's an instant or sorcery: every spell ability's effect, in order.</summary>
     public IEnumerable<Effect> SpellEffects => Abilities.OfType<SpellAbility>().Select(x => x.Effect);
 
+    /// <summary>Whether the back face is cast or played from the hand on its own: a modal card's, a split card's other half, a room's other door.</summary>
+    public bool BackCastableFromHand => Layout is CardLayout.Modal or CardLayout.Split or CardLayout.Adventure or CardLayout.Omen or CardLayout.Room && Back is not null && !Back.Keywords.Contains("Aftermath");
+
     public override string ToString() => Name;
 }
+
+/// <summary>
+/// How a two-faced card's faces relate. <see cref="Transform"/>: one object that turns over (transform, flip, daybound,
+/// disturb). <see cref="Modal"/>: either face may be cast or played from the hand. <see cref="Split"/>: two instant or
+/// sorcery halves, either cast from the hand (both at once with fuse; the second only from the graveyard with aftermath).
+/// <see cref="Adventure"/> and <see cref="Omen"/>: a permanent whose spell half may be cast first, after which the card is
+/// exiled (and the permanent cast from there) or shuffled into the library. <see cref="Room"/>: a permanent cast as
+/// either half, whose other door can be unlocked later. <see cref="Prepared"/>: a permanent whose spell half is cast only
+/// as a copy while the permanent is prepared.
+/// </summary>
+public enum CardLayout { Single, Transform, Modal, Split, Adventure, Omen, Room, Prepared }

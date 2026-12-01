@@ -54,13 +54,17 @@ public sealed class InterpretReport
             }
         }
 
-        // A card that transforms or flips needs its other face; a card whose back face is cast or played on its own
-        // (a modal double-faced card, a split card's other half, an adventure) needs that face played, which the engine doesn't do.
-        var faces = card.Back is null && NeedsBackFace(card) ? "Face.Missing" : card.Back is { } back && (back.Info?.ManaCost is not null || back.Types?.Contains("Land") == true) ? "Face.Castable" : null;
+        // A card that transforms or flips needs its other face. The engine casts or plays a modal card's, a split card's
+        // and an adventure's or omen's other face, but a room's second door can't be unlocked yet and a prepared
+        // permanent's spell isn't cast as a copy.
+        var faces = card.Back is null && NeedsBackFace(card) ? "Face.Missing"
+            : CardDefinition.LayoutOf(card) switch { CardLayout.Room => "Face.Room", CardLayout.Prepared => "Face.Prepared", _ => null };
         if (faces is not null)
         {
             allExecutable = false;
             cardBlockers.Add(faces);
+            if (faces == Listing)
+                listed.Add(card.Back?.Name ?? card.Name);
             var (count, example) = _blockers.GetValueOrDefault(faces);
             _blockers[faces] = (count + 1, example ?? card.Name);
         }
@@ -80,14 +84,11 @@ public sealed class InterpretReport
 
     public double LineFraction => _lines == 0 ? 0 : (double)_linesExecutable / _lines;
 
-    /// <summary>Whether the card's text turns it to another face: transforming, flipping, daybound, disturb.</summary>
-    public static bool NeedsBackFace(CardRules card) =>
-        card.Lines.SelectMany(x => x.Abilities).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(node => node switch
-        {
-            Transform => true,
-            KeywordInstance keyword => CardDefinition.Normalize(keyword.Keyword) is "Daybound" or "Disturb" or "Flip",
-            _ => false,
-        });
+    /// <summary>
+    /// Whether a two-faced card (by its "Front // Back" name) turns to its other face: transforming, flipping, daybound,
+    /// disturb. A one-faced card that transforms something ("transform enchanted creature", an incubator's reminder) doesn't need one.
+    /// </summary>
+    public static bool NeedsBackFace(CardRules card) => card.Name?.Contains(" // ") == true && CardDefinition.Transforms(card);
 
     public string ToText(int top = 60)
     {

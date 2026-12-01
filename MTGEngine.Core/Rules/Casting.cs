@@ -9,19 +9,33 @@ public sealed partial class Game
 {
     void Cast(ObjectId id, PlayerId player, int maxX, bool free = false, int alternative = -1, string also = null)
     {
-        var obj = State.Object(id);
-        // Disturb casts the card transformed: it's the back face from here on.
-        if (alternative == DisturbCast && obj.Card.Back is not null && !obj.Transformed)
-        {
+        // Disturb casts the card transformed, and a modal, split, adventure or omen card may be cast as its back face:
+        // it's the back face from here on, and front face up again if the cast falls through.
+        var turned = alternative is DisturbCast or BackFaceCast && State.Object(id) is { Transformed: false, Card.Back: not null };
+        if (turned)
             Emit(new Transformed(id));
-            obj = State.Object(id);
-        }
+        CastFace(id, player, maxX, free, alternative, also);
+        if (turned && State.Object(id) is { Zone: not Zone.Stack, Transformed: true })
+            Emit(new Transformed(id));
+    }
+
+    void CastFace(ObjectId id, PlayerId player, int maxX, bool free, int alternative, string also)
+    {
+        var obj = State.Object(id);
         var card = obj.Card;
-        var x = card.ManaCost.X > 0 && maxX > 0 && alternative == -1 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) : 0;
+        var x = card.ManaCost.X > 0 && maxX > 0 && alternative is -1 or BackFaceCast ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) : 0;
         var mana = free || alternative >= 0 || alternative is Flashback or MadnessCast or ForetoldCast or PlottedCast or DisturbCast || KeywordCast(card, alternative) is not null ? ManaCost.Free : card.ManaCost.WithX(x);
         var options = ImmutableHashSet.CreateBuilder<string>();
         if (also is not null)
             options.Add(also);
+        // Fused, a split card is one spell for both halves' costs; aftermath's second half comes from the graveyard and is exiled after.
+        if (alternative == FusedCast && card.Back is { } fusedHalf)
+        {
+            mana = mana.Plus(fusedHalf.ManaCost.WithX(0));
+            options.Add("Fused");
+        }
+        if (alternative == BackFaceCast && obj.Zone == Zone.Graveyard && card.Keywords.Contains("Aftermath"))
+            options.Add("Aftermath");
         // When it was cast, for "if you cast this spell during your main phase".
         options.Add(State.ActivePlayer == player ? "DuringYourTurn" : "DuringOpponentsTurn");
         if (State.ActivePlayer == player && State.Step is Step.Main1 or Step.Main2)
@@ -53,10 +67,7 @@ public sealed partial class Game
         {
             options.Add("Disturbed");
             if (!PlanAdditional(disturb, player, id, 0, ref mana, actions, options))
-            {
-                Emit(new Transformed(id));
                 return;
-            }
         }
 
         if (alternative == MadnessCast && KeywordCost(card, "Madness") is { } madness)
@@ -130,8 +141,9 @@ public sealed partial class Game
         List<Effect> effects = [];
         ImmutableDictionary<string, ImmutableList<TargetRef>> bindings = null;
         _modeCost = ManaCost.Free;
+        var spellEffects = options.Contains("Fused") ? card.SpellEffects.Concat(card.Back.SpellEffects.Select(e => Rebound(e, "fuse"))) : card.SpellEffects;
         if (!card.IsPermanentCard)
-            foreach (var spellEffect in card.SpellEffects)
+            foreach (var spellEffect in spellEffects)
             {
                 if (Specialize(spellEffect, options) is not { } specialized)
                     continue;
@@ -190,7 +202,7 @@ public sealed partial class Game
         options.Add("From" + obj.Zone);
 
         MoveToZone(id, Zone.Stack, player);
-        if ((options.Contains("Flashback") || options.Contains("JumpStart")) && State.Object(id) is { } onStack)
+        if ((options.Contains("Flashback") || options.Contains("JumpStart") || options.Contains("Aftermath")) && State.Object(id) is { } onStack)
             Emit(new ZoneReplacementCreated(new ZoneReplacement("LeaveTheStack", [(id, onStack.ZoneChangeCount)], Zone.Exile, null)));
         if (actions.Count > 0)
         {
