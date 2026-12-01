@@ -131,7 +131,8 @@ public sealed record PlayerState(
     int SpeedRaisedOnTurn = 0,
     int? ManaKeptUntilTurn = null,
     int DungeonRoom = 0,
-    int DungeonsCompleted = 0)
+    int DungeonsCompleted = 0,
+    int ManaSpentOnSpellsThisTurn = 0)
 {
     /// <summary>Mana in the pool that can be spent only on some things ("spend this mana only to cast creature spells"), apart from <see cref="Pool"/>.</summary>
     public ImmutableList<RestrictedMana> RestrictedList => Restricted ?? ImmutableList<RestrictedMana>.Empty;

@@ -142,7 +142,7 @@ public static class Reducer
                     DiedThisTurn = ImmutableList<ObjectId>.Empty,
                     ActivationsThisTurn = ImmutableDictionary<string, int>.Empty,
                     AbilityResolutionsThisTurn = ImmutableDictionary<ObjectId, int>.Empty,
-                    Players = state.Players.Select(p => p with { LandsPlayedThisTurn = 0, ExtraLandsThisTurn = 0, LifeGainedThisTurn = 0, LifeLostThisTurn = 0, SpellsCastThisTurn = 0 }).ToImmutableArray(),
+                    Players = state.Players.Select(p => p with { LandsPlayedThisTurn = 0, ExtraLandsThisTurn = 0, LifeGainedThisTurn = 0, LifeLostThisTurn = 0, SpellsCastThisTurn = 0, ManaSpentOnSpellsThisTurn = 0 }).ToImmutableArray(),
                 };
 
             case StepBegan step:
@@ -539,7 +539,14 @@ public static class Reducer
                 return state.Object(attached.Attachment) is { } attachment ? state.WithObject(attachment with { AttachedTo = attached.To }) : state;
 
             case CastOptionsChosen options:
-                return state.Object(options.Spell) is { } spell ? state.WithObject(spell with { CastWith = options.Options, SpentToCast = options.Spent, FaceDown = options.Options.Contains("FaceDown") }) : state;
+            {
+                if (state.Object(options.Spell) is not { } spell)
+                    return state;
+                var next = state.WithObject(spell with { CastWith = options.Options, SpentToCast = options.Spent, FaceDown = options.Options.Contains("FaceDown") });
+                // The mana spent to cast spells this turn, for "whenever you expend 4".
+                var caster = next.Player(spell.Controller);
+                return next.WithPlayer(caster with { ManaSpentOnSpellsThisTurn = caster.ManaSpentOnSpellsThisTurn + (options.Spent?.Total ?? 0) });
+            }
 
             case PhaseChanged phase:
                 return state.Object(phase.Object) is { } phased ? state.WithObject(phased with { PhasedOut = phase.Out, Attacking = phase.Out ? false : phased.Attacking, Blocking = phase.Out ? null : phased.Blocking }) : state;

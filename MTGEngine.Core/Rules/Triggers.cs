@@ -190,6 +190,16 @@ public static class Triggers
                 return MatchObjectEvent(objectEvent, evt, source, after, before);
 
             // "When this class becomes level 3": its level counters reach that level (a class starts at level 1).
+            // "Whenever you expend 4": as the fourth total mana is spent to cast spells this turn (the spell's payment crosses the line).
+            case NamedEvent { Kind: "Expend", Amount: Fixed { Value: var expended } } when evt is CastOptionsChosen paid && after.Object(paid.Spell) is { } castSpell && castSpell.Controller == source.Controller
+                && before.Player(castSpell.Controller).ManaSpentOnSpellsThisTurn < expended && after.Player(castSpell.Controller).ManaSpentOnSpellsThisTurn >= expended:
+                return new Matched(true, TargetRef.Of(castSpell.Controller));
+
+            // "When the last ore counter is removed from this aura": a removal that leaves none of that kind.
+            case NamedEvent { Kind: "LastCounterRemoved" } when evt is CountersChanged { Delta: < 0 } removed && removed.Object == source.Id
+                && (before.Object(source.Id)?.CountersOf(removed.Kind) ?? 0) > 0 && (after.Object(source.Id)?.CountersOf(removed.Kind) ?? 0) == 0:
+                return new Matched(true, TargetRef.Of(source.Id));
+
             case NamedEvent { Kind: "ClassBecomesLevel", Amount: Fixed { Value: var level } } when evt is CountersChanged { Kind: "class-level", Delta: > 0 } leveled && leveled.Object == source.Id:
                 return new Matched(after.Object(source.Id)?.CountersOf("class-level") == level - 1, null);
 
