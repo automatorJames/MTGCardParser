@@ -22,6 +22,13 @@ public static class Cards
     public static CardDefinition Named(string name) =>
         _library.Value.TryGetValue(name, out var card) ? card : throw new KeyNotFoundException($"No fixture card named {name}");
 
+    static readonly Lazy<Dictionary<string, CardRules>> _rules = new(() =>
+        File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Cards", "cards.jsonl")).Select(IrJson.Deserialize<CardRules>).ToDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>A fixture card's lowered rules as the corpus has them, for the interpret report.</summary>
+    public static CardRules Rules(string name) =>
+        _rules.Value.TryGetValue(name, out var rules) ? rules : throw new KeyNotFoundException($"No fixture card named {name}");
+
     public static IEnumerable<CardDefinition> All => _library.Value.Values;
 
     public static CardDefinition Vanilla(string name, string cost, int power, int toughness, params string[] subtypes) =>

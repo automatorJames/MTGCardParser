@@ -331,7 +331,11 @@ public static class Reducer
                 return state with { Stack = state.Stack.Select(x => x.Id == changed.StackId ? x with { Targets = changed.Targets, TargetCounts = changed.Counts ?? x.TargetCounts } : x).ToImmutableList() };
 
             case Triggered triggered:
-                return state with { Stack = state.Stack.Add(triggered.Item), NextStackId = Math.Max(state.NextStackId, triggered.Item.Id + 1), ConsecutivePasses = 0 };
+            {
+                // A permanent's triggered ability counts its triggerings this turn under its ability index, as an activated ability counts its activations ("triggers only once each turn").
+                var activations = triggered.Item is { Source: { } source, AbilityIndex: >= 0 } ? state.Activations.SetItem($"{source}:{triggered.Item.AbilityIndex}", state.Activations.GetValueOrDefault($"{source}:{triggered.Item.AbilityIndex}") + 1) : state.Activations;
+                return state with { Stack = state.Stack.Add(triggered.Item), NextStackId = Math.Max(state.NextStackId, triggered.Item.Id + 1), ConsecutivePasses = 0, ActivationsThisTurn = activations };
+            }
 
             case Resolved resolved:
                 return state with { Stack = state.Stack.RemoveAll(x => x.Id == resolved.StackId), ConsecutivePasses = 0 };

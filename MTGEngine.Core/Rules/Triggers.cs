@@ -24,14 +24,23 @@ public static class Triggers
             var judged = ReferenceEquals(source, leaving) ? before : after;
             if (judged.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities))
                 continue;
-            foreach (var ability in Characteristics.AbilitiesOf(judged, source).OfType<TriggeredAbility>())
+            var abilities = Characteristics.AbilitiesOf(judged, source);
+            for (var index = 0; index < abilities.Count; index++)
+            {
+                if (abilities[index] is not TriggeredAbility ability)
+                    continue;
+                // "This ability triggers only once each turn": the limit follows the ability it limits.
+                if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits limits && limits.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))
+                    && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
+                    continue;
                 if (ability.Trigger is CombatEncounterEvent encounter)
                 {
                     foreach (var other in Encounters(encounter, evt, source, after))
-                        yield return new PendingTrigger(source, ability, other, source.Controller);
+                        yield return new PendingTrigger(source, ability, other, source.Controller, AbilityIndex: index);
                 }
                 else if (Match(ability.Trigger, evt, source, after, before) is { } matched && matched.Fires)
-                    yield return new PendingTrigger(source, ability, matched.Subject, source.Controller, Bound: matched.Bound);
+                    yield return new PendingTrigger(source, ability, matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index);
+            }
         }
 
         // "When you cycle this card" works from wherever the card went.

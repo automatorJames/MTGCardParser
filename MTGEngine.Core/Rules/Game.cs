@@ -85,7 +85,8 @@ public sealed partial class Game
     }
 
     /// <summary>More events or decisions than any real turn has: the game is looping, and stops with what it was doing rather than hang.</summary>
-    const int RunawayEvents = 50_000, RunawayDecisions = 10_000, RunawayObjects = 1_500;
+    const int RunawayEvents = 50_000, RunawayDecisions = 10_000, RunawayObjects = 1_500, RunawayTriggers = 2_000;
+    int _triggersThisTurn;
     int _eventsThisTurn, _decisionsThisTurn;
 
     public void Emit(GameEvent evt)
@@ -96,9 +97,12 @@ public sealed partial class Game
         _pending.Add((evt, before, State));
         _eventsThisTurn = evt is TurnBegan ? 0 : _eventsThisTurn + 1;
         if (evt is TurnBegan)
-            _decisionsThisTurn = 0;
+            _decisionsThisTurn = _triggersThisTurn = 0;
         if (_eventsThisTurn > RunawayEvents)
             throw Runaway("events");
+        // A trigger loop grows the board, and each round of priority slows with it, so the event limit would take hours to reach.
+        if (evt is Triggered && ++_triggersThisTurn > RunawayTriggers)
+            throw Runaway("triggers: last " + evt);
         if (evt is LifeChanged { Delta: < 0 } lost)
             RaiseSpeed(lost.Player);
         if (evt is TemporaryEffectAdded && State.Temporary.Count > RunawayObjects)
@@ -588,6 +592,7 @@ public sealed partial class Game
             actions.AddRange(AftermathActions(obj, player, sorcerySpeed));
         }
         actions.AddRange(AdventureCastActions(player, sorcerySpeed));
+        actions.AddRange(PreparedCastActions(player, sorcerySpeed));
 
         foreach (var (permission, obj) in Permitted(player).Concat(StaticPermitted(player)).DistinctBy(x => x.Card.Id).ToList())
         {
@@ -915,6 +920,9 @@ public sealed partial class Game
                 return;
             case CastSpell { Alternative: ForetellExile } foretell:
                 Foretell(foretell.Card, player);
+                return;
+            case CastSpell { Alternative: PreparedCopyCast } prepared:
+                CastPreparedCopy(prepared.Card, player, prepared.MaxX);
                 return;
             case CastSpell cast:
                 Cast(cast.Card, player, cast.MaxX, cast.Free, cast.Alternative);
@@ -1546,6 +1554,9 @@ public sealed partial class Game
                         return;
                     if (enters.States?.Contains("Tapped") == true)
                         tapped = true;
+                    // "Enters prepared": the designation is recorded once it's on the battlefield.
+                    if (enters.States?.Contains("Prepared") == true)
+                        onEntry.Add(new BecomesAspect(new Self(), [new Term("Prepared", "PermanentDesignation")], Verb: "Becomes"));
                     onEntry.AddRange(enters.With ?? []);
                     return;
                 }

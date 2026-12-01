@@ -154,6 +154,9 @@ public sealed record CardDefinition(
     public static IEnumerable<Ability> WithoutCastingReminders(LineRules line)
     {
         var abilities = line.Abilities;
+        // "(While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)": the reminder's "unprepares it" is not a static.
+        if (line.Text?.Contains("prepared") == true)
+            abilities = abilities.Where(a => a is not StaticAbility { Effect: BecomesAspect { Negated: true, Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Prepared" }] } }).ToList();
         var keywordAt = -1;
         for (var i = 0; i < abilities.Count; i++)
             if (abilities[i] is KeywordLine keywords && keywords.Keywords.Any(k => _castingKeywords.Contains(Normalize(k.Keyword))))

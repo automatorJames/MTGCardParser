@@ -58,10 +58,9 @@ public sealed class InterpretReport
         }
 
         // A card that transforms or flips needs its other face. The engine casts or plays a modal card's, a split card's
-        // and an adventure's or omen's other face, but a room's second door can't be unlocked yet and a prepared
-        // permanent's spell isn't cast as a copy.
+        // and an adventure's or omen's other face, and a copy of a prepared permanent's; a room's second door can't be unlocked yet.
         var faces = card.Back is null && NeedsBackFace(card) ? "Face.Missing"
-            : CardDefinition.LayoutOf(card) switch { CardLayout.Room => "Face.Room", CardLayout.Prepared => "Face.Prepared", _ => null };
+            : CardDefinition.LayoutOf(card) == CardLayout.Room ? "Face.Room" : null;
         if (faces is not null)
         {
             allExecutable = false;
@@ -440,7 +439,7 @@ public static class InterpreterSupport
             EffectEvent { Effect: not (Draw or Sacrifice or PlayCard { Card: ObjectSelector }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
             CombatRestriction { Duration: { } duration } when !Keeps(duration) => $"CombatRestriction.Duration[{Describe(duration)}]",
             SearchLibrary { Zones: not (null or "Library" or "LibraryAndOrGraveyard" or "LibraryAndGraveyard" or "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary") } search => $"SearchLibrary.{search.Zones}",
-            EntersBattlefield enters when enters.States?.Any(x => x is not ("Tapped" or "Escapes")) == true => $"EntersBattlefield.{enters.States.First(x => x is not ("Tapped" or "Escapes"))}",
+            EntersBattlefield enters when enters.States?.Any(x => x is not ("Tapped" or "Escapes" or "Prepared")) == true => $"EntersBattlefield.{enters.States.First(x => x is not ("Tapped" or "Escapes" or "Prepared"))}",
             EntersBattlefield { Duration: not null } => "EntersBattlefield.Duration",
             ReplacementAbility { Effect: not (EntersBattlefield or AsEventHappens or Replacement) } replacement => $"ReplacementAbility[{replacement.Effect.GetType().Name}]",
             Replacement replacement when Game.DamageReplacement(replacement) is null && Game.ZoneReplacementOf(replacement) is null && Game.DamageModifier(replacement) is null => $"Replacement[{replacement.Would?.GetType().Name}{(replacement.Would is WouldHappen { What: var what } ? "." + what?.GetType().Name : "")}]",
@@ -456,7 +455,7 @@ public static class InterpreterSupport
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
             OfChosen chosen when !Choices.Supported.Contains(chosen.Characteristic) => $"OfChosen.{chosen.Characteristic}",
             SharesCharacteristic shares when shares.Characteristic is not ("Name" or "Color" or "CreatureType" or "CardType") => $"SharesCharacteristic.{shares.Characteristic}",
-            BecomesAspect { Negated: true } negated when negated.Aspects.Any(x => x.Vocabulary != "CardType") => "BecomesAspect.Negated",
+            BecomesAspect { Negated: true } negated when negated.Aspects.Any(x => x.Vocabulary != "CardType" && x is not { Vocabulary: "PermanentDesignation", Value: "Prepared" }) => "BecomesAspect.Negated",
             BecomesAspect { Duration: { } duration } when !Keeps(duration) => $"BecomesAspect.Duration[{Describe(duration)}]",
             BecomesAspect aspect when aspect.Aspects.FirstOrDefault(x => !AspectHandled(x)) is { } unhandled => $"BecomesAspect[{unhandled.Vocabulary}]",
             PreventDamage { Amount: Special { Kind: "ThatMuch" } } => "PreventDamage.ThatMuch",
@@ -551,7 +550,7 @@ public static class InterpreterSupport
         {
             "CardType" or "CreatureType" or "LandType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype" or "ManaColor" => true,
             "TypeDesignation" => aspect.Value is "ChosenType" or "ChosenColor",
-            "PermanentDesignation" => aspect.Value == "Saddled",
+            "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared",
             nameof(ChosenCharacteristic) => aspect.Value is "ColorOfYourChoice" or "ColorOrColorsOfYourChoice" or "BasicLandTypeOfYourChoice" or "CreatureTypeOfYourChoice",
             _ => false,
         };

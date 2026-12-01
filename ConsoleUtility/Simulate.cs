@@ -48,9 +48,34 @@ static class Simulate
             }
             var decks = new[] { Build("A"), Build("B") };
             var game = Game.Start(decks, [new RandomAgent(gameSeed), new RandomAgent(gameSeed + 7919)], gameSeed);
+            // SIMULATE_DECKS prints each game's decks; SIMULATE_TIMEOUT=<seconds> dumps a game that hasn't ended by then (an engine loop that emits nothing) and stops.
+            if (Environment.GetEnvironmentVariable("SIMULATE_DECKS") is { Length: > 0 })
+                Console.WriteLine($"seed {gameSeed}: A = {string.Join(", ", decks[0].Cards.Select(x => x.Name).Where(x => !lands.Any(l => l.Name == x)))}; B = {string.Join(", ", decks[1].Cards.Select(x => x.Name).Where(x => !lands.Any(l => l.Name == x)))}");
+            var timeout = int.TryParse(Environment.GetEnvironmentVariable("SIMULATE_TIMEOUT"), out var seconds) ? seconds : 0;
+            void Dump(string why)
+            {
+                if (Environment.GetEnvironmentVariable("SIMULATE_DUMP") is not { Length: > 0 } dumpDir)
+                    return;
+                Directory.CreateDirectory(dumpDir);
+                var names = game.State.Objects.ToDictionary(x => x.Key, x => $"{x.Value.Card.Name} ({x.Value.Zone}, controller {x.Value.Controller}, attached to {x.Value.AttachedTo})");
+                File.WriteAllLines(Path.Combine(dumpDir, $"game-{gameSeed}-{why}.log"),
+                    names.Select(x => $"#{x.Key.Value} = {x.Value}").Concat(game.Log.TakeLast(400).Select(x => x.ToString())));
+            }
             try
             {
-                game.Run(maxTurns: 25);
+                if (timeout > 0)
+                {
+                    var run = Task.Run(() => game.Run(maxTurns: 25));
+                    if (!run.Wait(TimeSpan.FromSeconds(timeout)))
+                    {
+                        Dump("hang");
+                        Console.WriteLine($"seed {gameSeed}: not over after {timeout}s at turn {game.State.Turn}, {game.Log.Count:N0} events; last: {string.Join(" | ", game.Log.TakeLast(5).Select(x => x.ToString()))}");
+                        Environment.Exit(3);
+                    }
+                    run.GetAwaiter().GetResult();
+                }
+                else
+                    game.Run(maxTurns: 25);
                 finished++;
                 turns += game.State.Turn;
             }
@@ -61,13 +86,7 @@ static class Simulate
                 var involved = string.Join(", ", game.State.Objects.Values.Where(x => x.Zone is Zone.Stack or Zone.Battlefield && !x.Card.IsLand).Select(x => x.Card.Name).Distinct().Take(8));
                 failures[key] = failures.TryGetValue(key, out var seen) ? (seen.Count + 1, seen.Seed, seen.Message, seen.Cards) : (1, gameSeed, ex.Message, involved);
                 // The failing game's events, with each object's card, for reading what went wrong.
-                if (Environment.GetEnvironmentVariable("SIMULATE_DUMP") is { Length: > 0 } dumpDir)
-                {
-                    Directory.CreateDirectory(dumpDir);
-                    var names = game.State.Objects.ToDictionary(x => x.Key, x => $"{x.Value.Card.Name} ({x.Value.Zone}, controller {x.Value.Controller}, attached to {x.Value.AttachedTo})");
-                    File.WriteAllLines(Path.Combine(dumpDir, $"game-{gameSeed}.log"),
-                        names.Select(x => $"#{x.Key.Value} = {x.Value}").Concat(game.Log.TakeLast(400).Select(x => x.ToString())));
-                }
+                Dump("threw");
             }
             // Each skip with the stack item resolving when it happened.
             var items = new Dictionary<int, string>();

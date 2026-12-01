@@ -681,6 +681,15 @@ public static class Interpreter
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
+            // "This creature becomes prepared", "doing so unprepares it": the designation is a choice on the object.
+            case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Prepared" }] } prepared:
+            {
+                foreach (var id in prepared.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(prepared.Objects, ctx))
+                    if (state.Object(id) is { Zone: Zone.Battlefield })
+                        game.Emit(new ChoiceRecorded(id, Game.PreparedChoice, prepared.Negated ? "false" : "true"));
+                return ctx;
+            }
+
             case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Saddled" }], Negated: false } saddled:
                 return Execute(new BecomeSaddled(saddled.Objects), ctx);
 

@@ -47,6 +47,7 @@ head -2 "$out/interpret-report.txt"
 
 if [ "$games" -gt 0 ]; then
   echo "== simulate $games"
-  dotnet "$dll" simulate "$out/rules.jsonl" "$games" 29 2>&1 | grep -E "games:|threw|Skipped|^\s+[0-9]" | head -12
+  # A game that hasn't ended after 60 s is an engine loop that emits nothing; the watchdog dumps its last events to $out/dump and stops.
+  SIMULATE_TIMEOUT=60 SIMULATE_DUMP="$out/dump" dotnet "$dll" simulate "$out/rules.jsonl" "$games" 29 2>&1 | grep -E "games:|threw|Skipped|not over|^\s+[0-9]" | head -12
 fi
 echo "== done"
