@@ -403,7 +403,8 @@ public static class Interpreter
                 List<TargetRef> affected = [];
                 foreach (var player in players)
                 {
-                    var chosen = ChooseFromSelector(sacrifice.Objects, player, ctx, "Sacrifice", mustControl: true);
+                    // "Each opponent sacrifices a creature with the greatest power among creatures that player controls": "that player" is the one sacrificing.
+                    var chosen = ChooseFromSelector(sacrifice.Objects, player, players.Count > 1 || sacrifice.Player is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(player)] } : ctx, "Sacrifice", mustControl: true);
                     foreach (var id in chosen)
                         if (game.Sacrifice(player, id))
                             affected.Add(TargetRef.Of(id));
@@ -555,8 +556,9 @@ public static class Interpreter
             case Pump pump:
             {
                 var objects = pump.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(pump.Objects, ctx);
-                var power = Quantities.Evaluate(pump.Power, ctx) ?? 0;
-                var toughness = Quantities.Evaluate(pump.Toughness, ctx) ?? 0;
+                // "Gains haste until end of turn" changes no stats (an absent quantity elsewhere means one).
+                var power = pump.Power is null ? 0 : Quantities.Evaluate(pump.Power, ctx) ?? 0;
+                var toughness = pump.Toughness is null ? 0 : Quantities.Evaluate(pump.Toughness, ctx) ?? 0;
                 if (pump.PerEach is not null)
                 {
                     var factor = Quantities.Evaluate(pump.PerEach, ctx) ?? 0;
@@ -1541,6 +1543,20 @@ public static class Interpreter
             {
                 foreach (var attacker in must.Objects is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(must.Objects, ctx))
                     game.Emit(new BlockRequired(new BlockRequirement(null, attacker, state.Turn)));
+                return ctx;
+            }
+
+            // Tribute: an opponent of the controller's choice may put the counters on it as it enters; the answer is recorded for "if tribute wasn't paid".
+            case TributeChoice tribute when ctx.Source is { } tributed && state.Object(tributed) is { } entering:
+            {
+                var opponents = state.OpponentsOf(ctx.Controller).ToList();
+                if (opponents.Count == 0)
+                    return ctx;
+                var asked = opponents.Count == 1 ? opponents[0] : opponents[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Tribute: choose an opponent", opponents.Select(x => state.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];
+                var paid = game.Decide(new YesNo(asked, $"Pay tribute: put {tribute.Amount} +1/+1 counters on {entering.Card.Name}?")).Yes;
+                if (paid)
+                    game.Emit(new CountersChanged(tributed, "+1/+1", tribute.Amount, asked));
+                game.Emit(new ChoiceRecorded(tributed, "Tribute", paid ? "Paid" : "NotPaid"));
                 return ctx;
             }
 

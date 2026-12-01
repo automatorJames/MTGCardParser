@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence"];
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
@@ -327,6 +327,10 @@ public static class KeywordActions
                         actedOn = game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Spirit"], Colors: ["White"], Power: new Fixed(amount), Toughness: new Fixed(amount)), ctx.Controller);
                     break;
                 }
+                // Collect evidence N: exile cards with total mana value N or greater from your graveyard.
+                case "CollectEvidence":
+                    ctx = Interpreter.Execute(new CollectEvidence(amount), ctx);
+                    break;
                 // Exert: it won't untap during its controller's next untap step.
                 case "Exert":
                 {

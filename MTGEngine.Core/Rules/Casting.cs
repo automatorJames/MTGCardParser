@@ -135,6 +135,10 @@ public sealed partial class Game
                 options.Add("Buyback");
             }
 
+        // Gift: the caster may promise an opponent a gift, given as the spell starts to resolve (Game.GiveGift).
+        if (card.Keywords.Contains("Gift") && State.OpponentsOf(player).Any() && Decide(new YesNo(player, "Promise an opponent a gift?")).Yes)
+            options.Add("GiftPromised");
+
         // Offspring: an optional additional cost; a 1/1 copy as it enters (KeywordAbilities).
         foreach (var offspring in OptionalCosts(card, "Offspring"))
             if (ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(offspring), null)) && Decide(new YesNo(player, $"Pay offspring {offspring}?")).Yes)
@@ -416,6 +420,9 @@ public sealed partial class Game
                 if (!AdditionalPayable(inner, player, spell, x) || !Decide(new YesNo(player, $"Pay the additional cost: {Interpreter.Describe(optional.Effect)}?")).Yes)
                     return true;
                 options.Add("AdditionalCost");
+                // "If evidence was collected": the optional cost that was.
+                if (optional.Effect is KeywordAction { Actions: [{ Keyword: "CollectEvidence" }] })
+                    options.Add("EvidenceCollected");
                 return PlanAdditional(inner, player, spell, x, ref mana, actions, options);
             }
             case ActionCost { Action: PayCost pay }:
@@ -516,6 +523,8 @@ public sealed partial class Game
                         return true;
                     case CollectEvidence evidence:
                         return State.Player(player).Graveyard.Where(id => id != spell).Sum(id => State.Object(id)?.Card.ManaCost.ManaValue ?? 0) >= evidence.Total;
+                    case KeywordAction { Actions: [{ Keyword: "CollectEvidence", Amount: Fixed { Value: var needed } }] }:
+                        return State.Player(player).Graveyard.Where(id => id != spell).Sum(id => State.Object(id)?.Card.ManaCost.ManaValue ?? 0) >= needed;
                     case Sacrifice { Objects: Self }:
                         return self is { Zone: Zone.Battlefield };
                     case Exert { Objects: null or Self }:
@@ -589,6 +598,12 @@ public sealed partial class Game
             case Conditional { If: WasCastWith { Spell: Self, Twice: false } cast } conditional:
             {
                 var taken = options.Contains(cast.How) != cast.Negated;
+                return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
+            }
+            // "If the gift was promised, instead …", "if evidence was collected, instead …": known as the spell is cast, so only one version's targets are asked for.
+            case Conditional { If: MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" or "EvidenceCollected" } made } conditional:
+            {
+                var taken = options.Contains(made.Choice);
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
             }
             case Conditional conditional:

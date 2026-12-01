@@ -21,6 +21,9 @@ public sealed record SourceTapped : Condition;
 /// <summary>Ninjutsu's effect: this card from the hand onto the battlefield tapped and attacking.</summary>
 public sealed record NinjutsuEnter : Effect;
 
+/// <summary>Tribute N's choice as the creature enters: an opponent may put N +1/+1 counters on it; whether they did is recorded on it ("Tribute": "Paid" or "NotPaid").</summary>
+public sealed record TributeChoice(int Amount) : Effect;
+
 /// <summary>Embalm's and eternalize's token: a copy of this card, except it's <see cref="Color"/>, a zombie in addition to its other types, with no mana cost, and (eternalize) <see cref="Size"/>/<see cref="Size"/>.</summary>
 public sealed record ZombieCopyOfThis(string Color, int? Size = null) : Effect;
 
@@ -251,6 +254,10 @@ public static class KeywordAbilities
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [
                     new Sacrifice(You, new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You)), new Special("AnyNumber"), UpTo: true, Other: true)),
                     new PutCounters(null, new CounterSpec("+1/+1", new Product(new Fixed(amount), new Special("ThatMany"))))]));
+                break;
+            // Tribute N: as this creature enters, an opponent of your choice may put N +1/+1 counters on it ("if tribute wasn't paid, …" reads the choice).
+            case "Tribute" when keyword.Amount is Fixed:
+                yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new TributeChoice(amount)]));
                 break;
             case "LevelUp" when keyword.Cost is { } cost:
                 yield return new ActivatedAbility([cost], new PutCounters(new Self(), new CounterSpec("level", new Fixed(1))));

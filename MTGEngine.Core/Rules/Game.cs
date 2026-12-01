@@ -33,6 +33,31 @@ public sealed partial class Game
     /// <summary>"Draw cards equal to the difference": how far apart the last comparison's two sides were.</summary>
     public int? LastDifference { get; set; }
 
+    /// <summary>The gift promised as a spell was cast, given to an opponent as the spell starts to resolve: a card drawn, a tapped 1/1 blue fish, a food, a treasure.</summary>
+    void GiveGift(GameObject spell)
+    {
+        var opponents = State.OpponentsOf(spell.Controller).ToList();
+        if (opponents.Count == 0)
+            return;
+        var opponent = opponents[0];
+        var gift = spell.Card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(k => CardDefinition.Normalize(k.Keyword) == "Gift")?.Parameter;
+        switch (gift)
+        {
+            case "Card":
+                Draw(opponent, 1);
+                break;
+            case "TappedFish":
+                CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Fish"], Colors: ["Blue"], Power: new Fixed(1), Toughness: new Fixed(1), Tapped: true), opponent);
+                break;
+            case "Food" or "Treasure" or "Clue":
+                CreateToken(new TokenSpec(Predefined: gift), opponent);
+                break;
+            default:
+                Emit(new Note($"gift {gift} not given"));
+                break;
+        }
+    }
+
     /// <summary>"Repeat this process": how many more passes over the running effect's steps are asked for, which pass is running, and how deep in nested sequences execution is (only the outermost repeats).</summary>
     public int RepeatsRemaining { get; set; }
     public int RepeatPass { get; set; }
@@ -1305,6 +1330,9 @@ public sealed partial class Game
             return;
         }
 
+        // A promised gift is given before the spell's other effects.
+        if (item.Spell is { } giftSpell && State.Object(giftSpell) is { } promised && promised.WasCastWith("GiftPromised"))
+            GiveGift(promised);
         var ctx = Interpreter.ExecuteSteps(item.Effects, EffectContext.For(this, item, item.Subject));
         if (item.Kind == StackKind.Triggered && item.DelayedId is { } delayedId && State.DelayedTriggers.FirstOrDefault(x => x.Id == delayedId) is not { Repeats: true })
             Emit(new DelayedTriggerRemoved(delayedId));

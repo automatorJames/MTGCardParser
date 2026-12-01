@@ -510,6 +510,15 @@ public static class Conditions
             }
             case Did:
                 return ctx.Game?.LastOptionalTaken;
+            // "If the gift was promised", "if tribute wasn't paid", "if evidence was collected": choices made as the spell was cast or the permanent entered.
+            case MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" }:
+                return ctx.Source is { } gifted && state.Object(gifted)?.WasCastWith("GiftPromised") == true;
+            case MTGRulesIR.Model.ChoiceMade { Choice: "EvidenceCollected" }:
+                return ctx.Source is { } evidenced && state.Object(evidenced)?.WasCastWith("EvidenceCollected") == true;
+            case MTGRulesIR.Model.ChoiceMade { Choice: "TributeNotPaid" }:
+                return ctx.Source is { } untributed && state.Object(untributed)?.Chosen("Tribute") == "NotPaid";
+            case MTGRulesIR.Model.ChoiceMade { Choice: "TributePaid" }:
+                return ctx.Source is { } tributed && state.Object(tributed)?.Chosen("Tribute") == "Paid";
             // "Any player may have this deal 6 damage to them. If no one does, …".
             case OutcomeCondition { Result: "Did", Player: PlayerSelector { Kind: PlayerKind.NoPlayer } }:
                 return ctx.Game is null ? null : !ctx.Game.LastOptionalTaken;
