@@ -128,6 +128,15 @@ public sealed partial class Game
                 options.Add("Kicked");
             }
 
+        // Multikicker: the kicker may be paid any number of times; each payment is another "Kicked".
+        foreach (var kicker in OptionalCosts(card, "Multikicker"))
+            for (var times = 0; ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(kicker), null)) && Decide(new YesNo(player, $"Pay multikicker {kicker} (paid {times} times so far)?")).Yes; times++)
+            {
+                mana = mana.Plus(kicker);
+                // The options are a set, so the second and later payments are numbered ("Kicked", "Kicked2", …).
+                options.Add(times == 0 ? "Kicked" : $"Kicked{times + 1}");
+            }
+
         foreach (var buyback in OptionalCosts(card, "Buyback"))
             if (ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(buyback), null)) && Decide(new YesNo(player, $"Pay buyback {buyback}?")).Yes)
             {

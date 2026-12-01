@@ -140,6 +140,9 @@ public static class Quantities
                 var obj = ctx.State.Object(objects[0]) ?? ctx.State.LastKnownOf(objects[0]);
                 return obj is null ? null : Filters.CharacteristicValue(characteristic.Characteristic, obj, Characteristics.Of(ctx.State, obj));
             }
+            // "For each time it was kicked": how many times the kicker or multikicker was paid as the spell was cast.
+            case Special { Kind: "TimesKicked" }:
+                return ctx.Source is { } kickedSpell ? ctx.State.Object(kickedSpell)?.CastWith?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "ThatMany" or "ThatMuch" }:
                 return ctx.LastAmount;
             case Special { Kind: "TheDifference" }:

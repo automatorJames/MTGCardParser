@@ -184,7 +184,8 @@ public static class Interpreter
 
             case Optional optional:
             {
-                ImmutableList<PlayerId> askable = optional.Chooser is null ? [ctx.Controller] : Resolver.Players(optional.Chooser, ctx) is { Count: > 0 } named ? named : [ctx.Controller];
+                // "At the beginning of each player's upkeep, that player may …": with no chooser named, the player the trigger is about.
+                ImmutableList<PlayerId> askable = optional.Chooser is null ? [ctx.TriggerSubject is { IsPlayer: true } about ? about.Player.Value : ctx.Controller] : Resolver.Players(optional.Chooser, ctx) is { Count: > 0 } named ? named : [ctx.Controller];
                 // "Any player may …": each is asked in turn order until one does.
                 var several = optional.Chooser is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent };
                 PlayerId? taker = null;
@@ -1505,6 +1506,9 @@ public static class Interpreter
                         case CompoundCost compound:
                             paid = PayCompound(game, who, compound, ctx, $"Pay the cost to prevent: {Describe(unless.Effect)}?");
                             break;
+                        case CostChoice choice:
+                            paid = PayChoice(game, who, choice, ctx, $"Pay one of the costs to prevent: {Describe(unless.Effect)}?");
+                            break;
                         default:
                             game.Skip(unless.Payment.Cost, "unless-cost kind");
                             break;
@@ -1719,7 +1723,7 @@ public static class Interpreter
 
             case PayCost pay:
             {
-                var payer = pay.Player is null ? ctx.Controller : Resolver.Players(pay.Player, ctx).FirstOrDefault(ctx.Controller);
+                var payer = pay.Player is null ? (ctx.TriggerSubject is { IsPlayer: true } about ? about.Player.Value : ctx.Controller) : Resolver.Players(pay.Player, ctx).FirstOrDefault(ctx.Controller);
                 var paid = false;
                 switch (KeywordAbilities.CostOf(pay.Cost))
                 {
@@ -1756,6 +1760,9 @@ public static class Interpreter
                         break;
                     case CompoundCost compound:
                         paid = PayCompound(game, payer, compound, ctx, null);
+                        break;
+                    case CostChoice choice:
+                        paid = PayChoice(game, payer, choice, ctx, null);
                         break;
                     default:
                         game.Skip(pay.Cost, "payment kind");
@@ -1910,6 +1917,27 @@ public static class Interpreter
         foreach (var action in actions)
             Execute(action, ctx with { Controller = payer });
         return true;
+    }
+
+    /// <summary>"Pay {r}{r} or 2 life": the payer picks one of the options they can pay (asked first when <paramref name="ask"/> is given), or pays nothing.</summary>
+    static bool PayChoice(Game game, PlayerId payer, CostChoice choice, EffectContext ctx, string ask)
+    {
+        var state = game.State;
+        bool Payable(Cost option) => KeywordAbilities.CostOf(option) switch
+        {
+            PayMana mana => ManaPayment.CanPay(state, payer, ManaCost.Parse(string.Concat(mana.Symbols))),
+            PayLife life => state.Player(payer).Life >= (Quantities.Evaluate(life.Amount, ctx) ?? 0),
+            ActionCost { Action: var action } => game.ActionPayable(action, payer, ctx.Source, ctx.X),
+            CompoundCost => true,
+            _ => false,
+        };
+        var options = choice.Options.Where(Payable).ToList();
+        if (options.Count == 0)
+            return false;
+        if (ask is not null && !game.Decide(new YesNo(payer, ask)).Yes)
+            return false;
+        var picked = options.Count == 1 ? options[0] : options[Math.Clamp(game.Decide(new ChooseOne(payer, "Choose a cost to pay", options.Select(x => Describe(KeywordAbilities.CostOf(x))).ToImmutableList())).Index, 0, options.Count - 1)];
+        return PayCompound(game, payer, picked is CompoundCost compound ? compound : new CompoundCost([picked]), ctx, null);
     }
 
     public static string Describe(IrNode node) => node?.GetType().Name ?? "nothing";
