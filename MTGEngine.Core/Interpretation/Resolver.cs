@@ -348,8 +348,9 @@ public static class Resolver
             // "Enchanted player": whom the curse is attached to.
             case PlayerKind.EnchantedPlayer:
                 return source is { } curse && state.Object(curse)?.AttachedToPlayer is { } enchanted ? [enchanted] : [];
+            // "The chosen player": whom the source's "as this enters, choose an opponent" picked.
             case PlayerKind.Chosen:
-                return [];
+                return source is { } chooser && state.Object(chooser)?.Chosen("Player") is { } picked && int.TryParse(picked, out var number) ? [new PlayerId(number)] : [];
             case PlayerKind.NoPlayer:
                 return [];
             default:

@@ -208,7 +208,7 @@ public static class InterpreterSupport
     [
         "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "Supertype", "ManaColor",
         "ColorCount", "Colorfulness", "TapState", "CombatState", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
-        "LeftoverCards", "AffectedThisWay", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellCountPeriod", "AbilityCategory", "FromAmongCards",
+        "LeftoverCards", "AffectedThisWay", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards",
     ];
 
     static readonly HashSet<string> _kindVocabularies =
@@ -366,7 +366,6 @@ public static class InterpreterSupport
             Animate { Duration: { } duration } when !Keeps(duration) => $"Animate.Duration[{Describe(duration)}]",
             Animate { Transforms: true } => "Animate.Transforms",
             ObjectSelector { Quantifier: Quantifier.Count, Count: null } => "ObjectSelector.Count",
-            PlayerSelector { Kind: PlayerKind.Chosen or PlayerKind.NoPlayer } player => $"PlayerSelector.{player.Kind}",
             Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo") } special => $"Special.{special.Kind}",
             Variable { Name: not ("X" or "x") } variable => $"Variable.{variable.Name}",
             ObjectEvent objectEvent when objectEvent.Events.All(x => !_objectEvents.Contains(x)) => $"ObjectEvent.{objectEvent.Events.FirstOrDefault()}",
@@ -375,7 +374,7 @@ public static class InterpreterSupport
             TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" } } => null,
             TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
             Delayed { When: PlayerAction or NamedEvent } delayed => $"Delayed[{delayed.When.GetType().Name}]",
-            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom") => $"PlayerEvent.{playerEvent.Event}",
+            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom") => $"PlayerEvent.{playerEvent.Event}",
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
             Term { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Value) => $"Term[PermanentDesignation.{designation.Value}]",
             Qualifier qualifier when qualifier.Vocabulary != "PermanentDesignation" && !_qualifierVocabularies.Contains(qualifier.Vocabulary ?? "") => $"Qualifier[{qualifier.Vocabulary}]",
@@ -450,7 +449,7 @@ public static class InterpreterSupport
             CombatRestriction { Recipient: not (null or "You" or "YouOrYourPlaneswalkers") } restriction => $"CombatRestriction.Recipient.{restriction.Recipient}",
             PlayCard { Duration: { } duration } when !Keeps(duration) => $"PlayCard.Duration[{Describe(duration)}]",
             PlayCard { ByPaying: not null } => "PlayCard.ByPaying",
-            PlayCard { From: not null } => "PlayCard.From",
+            PlayCard { From: { } from } when !Enum.TryParse<Zone>(from, out _) => "PlayCard.From",
             MustCombat must when must.Period is not (null or "EachCombat" or "ThisTurn") || must.Actions.Any(x => x is not ("Attack" or "Block")) => "MustCombat.Kind",
             CantBeTargeted cantBe when cantBe.By?.Any(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities")) == true => $"CantBeTargeted.{cantBe.By.First(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities"))}",
             CantBeTargeted { Duration: { } duration } when !Keeps(duration) => $"CantBeTargeted.Duration[{Describe(duration)}]",
@@ -499,7 +498,7 @@ public static class InterpreterSupport
             MustBeBlocked { Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBeBlocked.Duration",
             LabeledAbility { Word: "MaxSpeed", Ability: not (StaticAbility or TriggeredAbility or ActivatedAbility or EffectLine) } => "LabeledAbility.MaxSpeed",
             KeywordCost keywordCost when !KeywordAbilities.CostHandled(keywordCost) => "KeywordCost",
-            CastBy cast when cast.Relation is not ("Control" or "Cast") || cast.Relation == "Cast" && (cast.ThisTurn || cast.From is not null || cast.During is not null) => $"CastBy.{cast.Relation}{(cast.ThisTurn ? ".ThisTurn" : "")}{(cast.From is not null ? ".From" : "")}",
+            CastBy cast when cast.Relation is not ("Control" or "Cast") || cast.Relation == "Cast" && (cast.From is not null || cast.During is not null) => $"CastBy.{cast.Relation}{(cast.ThisTurn ? ".ThisTurn" : "")}{(cast.From is not null ? ".From" : "")}",
             Timing timing when !Game.TimingKinds.Contains(timing.Kind) => $"Timing.{timing.Kind}",
             PayCost { Plus: not null } => "PayCost.Plus",
             Mode { Cost: not (null or PayMana) } => "Mode.Cost",

@@ -18,7 +18,7 @@ public static class History
     public static readonly ImmutableHashSet<string> NamedEvents =
     [
         "YouAttacked", "YouDidntAttack", "CreatureDied", "PermanentLeft", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
-        "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouDescended",
+        "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouDescended", "SpellWasWarped",
     ];
 
     public static readonly ImmutableHashSet<string> PlayerActions =
@@ -88,6 +88,7 @@ public static class History
                     "YouScriedOrSurveilled" => events.OfType<Scryed>().Any(x => x.Player == you),
                     "YouDidntPlayLand" => !events.OfType<LandPlayed>().Any(x => x.Player == you),
                     "YouDescended" => events.OfType<ZoneMoved>().Any(x => x.To == Zone.Graveyard && state.Object(x.Object) is { } card && card.Owner == you && card.Card.IsPermanentCard),
+                    "SpellWasWarped" => events.OfType<CastOptionsChosen>().Any(x => x.Options.Contains("Warped")),
                     _ => null,
                 };
             }

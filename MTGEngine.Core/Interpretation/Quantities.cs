@@ -497,6 +497,9 @@ public static class Conditions
             }
             case Did:
                 return ctx.Game?.LastOptionalTaken;
+            // "Any player may have this deal 6 damage to them. If no one does, …".
+            case OutcomeCondition { Result: "Did", Player: PlayerSelector { Kind: PlayerKind.NoPlayer } }:
+                return ctx.Game is null ? null : !ctx.Game.LastOptionalTaken;
             case OutcomeCondition { Result: "Did" }:
                 return ctx.Game?.LastOptionalTaken;
             case OutcomeCondition { Result: "DidNot" or "Cannot" }:

@@ -239,6 +239,10 @@ public static class Triggers
                 return new Matched(true, TargetRef.Of(spellId));
             }
 
+            // "Whenever you're dealt damage": "that many" is the damage.
+            case PlayerEvent { Event: "IsDealtDamage" } hurt when evt is DamageDealt { Target.IsPlayer: true } blow:
+                return new Matched(PlayerIs(hurt.Player, blow.Target.Player.Value, source), blow.Target, Amount: blow.Amount);
+
             case PlayerEvent { Event: "Attacks" } attacks when evt is AttackersDeclared { Attackers.Count: > 0 } declared:
                 return new Matched(PlayerIs(attacks.Player, declared.Player, source), TargetRef.Of(declared.Player));
 

@@ -182,6 +182,9 @@ public static class Filters
                 "OneOrMoreColors" => traits.Colors.Count > 0,
                 _ => false,
             },
+            // "A kicked spell": cast with its kicker paid. "Each turn", of "the first spell you cast each turn", scopes the ordinal.
+            "SpellStatus" => qualifier.Quality == "Kicked" && obj.WasCastWith("Kicked"),
+            "SpellTurnScope" => true,
             "TapState" => qualifier.Quality == "Tapped" ? obj.Tapped : !obj.Tapped,
             "CombatState" => qualifier.Quality switch
             {
@@ -395,7 +398,8 @@ public static class Filters
                 return KindMatches(qualified.Kind, obj, traits, state) && qualified.Qualifiers.All(x => QualifierMatches(x, obj, traits, source, state));
             case CastBy { Relation: "Control" } cast when ctx is not null:
                 return Resolver.Players(cast.Player, ctx).Contains(obj.Controller);
-            case CastBy { Relation: "Cast", ThisTurn: false, From: null, During: null } cast:
+            // "Spells you cast this turn cost {1} less": the effect's own duration is the turn, so "this turn" adds nothing.
+            case CastBy { Relation: "Cast", From: null, During: null } cast:
                 return obj.Zone == Zone.Stack && (ctx is not null ? Resolver.Players(cast.Player, ctx) : Resolver.Players(state, cast.Player, you, source)).Contains(obj.Controller);
             // "Creatures with no counters on them".
             case WithCounters { Counters.Count: Fixed { Value: 0 } } none:

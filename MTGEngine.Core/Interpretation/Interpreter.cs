@@ -184,18 +184,30 @@ public static class Interpreter
 
             case Optional optional:
             {
-                var chooser = optional.Chooser is null ? ctx.Controller : Resolver.Players(optional.Chooser, ctx).FirstOrDefault(ctx.Controller);
-                var yes = game.Decide(new YesNo(chooser, $"You may: {Describe(optional.Effect)}")).Yes;
-                game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no"));
-                if (!yes)
+                ImmutableList<PlayerId> askable = optional.Chooser is null ? [ctx.Controller] : Resolver.Players(optional.Chooser, ctx) is { Count: > 0 } named ? named : [ctx.Controller];
+                // "Any player may …": each is asked in turn order until one does.
+                var several = optional.Chooser is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent };
+                PlayerId? taker = null;
+                foreach (var chooser in several ? askable : askable.Take(1).ToImmutableList())
+                {
+                    var yes = game.Decide(new YesNo(chooser, $"You may: {Describe(optional.Effect)}")).Yes;
+                    game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no"));
+                    if (yes)
+                    {
+                        taker = chooser;
+                        break;
+                    }
+                }
+                if (taker is null)
                 {
                     game.LastOptionalTaken = false;
                     // "If they don't, they lose 3 life": the one who declined.
-                    return optional.Chooser is null ? ctx : ctx with { Last = [TargetRef.Of(chooser)] };
+                    return optional.Chooser is null ? ctx : ctx with { Last = [TargetRef.Of(askable[0])] };
                 }
                 // "If you do": saying yes to something that then does nothing (no land in hand to put) isn't doing it.
                 var before = game.Log.Count;
-                ctx = Execute(optional.Effect, ctx);
+                // "Any player may have this deal 6 damage to them": "them" is whoever took it up.
+                ctx = Execute(optional.Effect, optional.Chooser is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(taker.Value)] } : ctx);
                 game.LastOptionalTaken = game.Log.Count > before;
                 return ctx;
             }
@@ -1312,6 +1324,9 @@ public static class Interpreter
             {
                 var player = play.Player is null ? ctx.Controller : Resolver.Players(play.Player, ctx).FirstOrDefault(ctx.Controller);
                 var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(play.Card, ctx);
+                // "You may cast that card from exile": only where it is.
+                if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
+                    cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();
                 if (UntilTurn(play.Duration, state, player) is null)
                     return Skipped(game, play, "play duration", ctx);
                 game.GrantPlay(play, cards, player, ctx);
