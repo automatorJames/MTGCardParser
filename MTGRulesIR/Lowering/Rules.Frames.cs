@@ -144,7 +144,10 @@ public sealed partial class Lowerer
             : new OpaqueNode(ctx.TextOf(g), nameof(G.ActivationTiming)));
 
         Rule<G.DelayedEffect>((g, ctx) =>
-            new Delayed(PhaseEventOf(g.When, ctx), LowerAs<Effect>(g.Effect, ctx)));
+            // "You may play it until the end of your next turn": not delayed to then but lasting until then.
+            g.When.TemporalDisposition == G.TemporalDisposition.Until && PhaseRefOf(g.When, ctx) is { } until
+                ? new Lasting(LowerAs<Effect>(g.Effect, ctx), new UntilPhase(until))
+                : new Delayed(PhaseEventOf(g.When, ctx), LowerAs<Effect>(g.Effect, ctx)));
 
         Rule<G.ThenEffect>((g, ctx) => Lower(g.Effect, ctx));
 

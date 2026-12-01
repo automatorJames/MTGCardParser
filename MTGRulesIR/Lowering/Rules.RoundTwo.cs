@@ -120,7 +120,11 @@ public sealed partial class Lowerer
         });
         Rule<G.AmongThem>((g, ctx) => LowerAs<Selector>(g.Cards, ctx));
         Rule<G.PlayersZones>((g, ctx) =>
-            new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("card")], Zone: new ZoneRef(Terms(g.Zones, ctx) is { Count: > 0 } zones ? string.Join("/", zones) : OpenSlots.Placeholder, LowerAs<Selector>(g.Whose, ctx)))));
+        {
+            // The zones lower to zone references ("graveyard", "graveyard or hand" as "Graveyard/Hand").
+            var zones = LowerAll(g.Zones, ctx).Select(x => x switch { ZoneRef zone => zone.Zone, Term term => term.Value, _ => null }).Where(x => x is not null).ToList();
+            return new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("card")], Zone: new ZoneRef(zones.Count > 0 ? string.Join("/", zones) : OpenSlots.Placeholder, LowerAs<Selector>(g.Whose, ctx))));
+        });
         Rule<G.OfPlayersChoice>((g, ctx) => new ChosenBy(LowerAs<Selector>(g.Chooser, ctx)));
         Rule<G.ChooseNewTargets>((g, ctx) => new ChangeTargets(LowerAs<Selector>(g.Spell, ctx)));
         Rule<G.RetargetedObject>((retargeted, ctx) => new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(retargeted)])));

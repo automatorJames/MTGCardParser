@@ -151,7 +151,10 @@ public sealed partial class Lowerer
 
     /// <summary>A player's phase or step as a phase reference: "your upkeep", "each player's draw step".</summary>
     PhaseRef PlayersPhaseOf(G.PlayersPhase phase, LoweringContext ctx) =>
-        new(phase.Phase.ToString(), Whose: phase.Whose?.GetResolvedValue() is G.Whose whose ? PlayerOf(whose) : phase.Whose is null ? null : LowerAs<Selector>(phase.Whose, ctx));
+        new(phase.Phase.ToString(),
+            Whose: phase.Whose?.GetResolvedValue() is G.Whose whose ? PlayerOf(whose) : phase.Whose is null ? null : LowerAs<Selector>(phase.Whose, ctx),
+            // "Your next turn", "their next turn".
+            Next: phase.Whose?.GetResolvedValue() is G.Whose ordered && ordered.ToString().Contains("Next"));
 
     /// <summary>A turn as a phase reference by whose it is: "during your turn", "during an opponent's turn".</summary>
     static PhaseRef TurnOf(G.TurnOwner owner) =>

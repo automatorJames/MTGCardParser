@@ -249,15 +249,17 @@ public static class Filters
 
     static bool ZoneMatches(GameState state, ZoneRef zone, GameObject obj, PlayerId you, EffectContext ctx)
     {
-        if (!Enum.TryParse<Zone>(zone.Zone, out var wanted))
-            return false;
-        if (obj.Zone != wanted)
+        if (!ZonesOf(zone).Contains(obj.Zone))
             return false;
         if (zone.Owner is null)
             return true;
         var owners = ctx is not null ? Resolver.Players(zone.Owner, ctx) : Resolver.Players(state, zone.Owner, you, null);
-        return owners.Contains(wanted == Zone.Battlefield ? obj.Controller : obj.Owner);
+        return owners.Contains(obj.Zone == Zone.Battlefield ? obj.Controller : obj.Owner);
     }
+
+    /// <summary>The zones a reference names: one, or several ("that player's graveyard or hand" is "Graveyard/Hand").</summary>
+    public static IReadOnlyList<Zone> ZonesOf(ZoneRef zone) =>
+        zone?.Zone is null ? [] : zone.Zone.Split('/').Select(x => Enum.TryParse<Zone>(x, out var parsed) ? parsed : (Zone?)null).Where(x => x is not null).Select(x => x.Value).ToList();
 
     /// <summary>
     /// "A spell cast from your hand", "spells cast from graveyards", "cast from anywhere other than your hand": for a

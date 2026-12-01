@@ -271,8 +271,8 @@ public static class Resolver
     public static IEnumerable<GameObject> Candidates(ObjectFilter filter, EffectContext ctx)
     {
         var state = ctx.State;
-        if (filter?.Zone is { } zone && Enum.TryParse<Zone>(zone.Zone, out var wanted))
-            return state.InZone(wanted);
+        if (filter?.Zone is { } zone && Filters.ZonesOf(zone) is { Count: > 0 } wanted)
+            return wanted.SelectMany(state.InZone);
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Spell)) == true)
             return state.InZone(Zone.Stack);
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Card)) == true)
