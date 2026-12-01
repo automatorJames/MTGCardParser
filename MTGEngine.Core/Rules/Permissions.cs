@@ -5,7 +5,7 @@ namespace MTGEngine.Core;
 /// turn, you may play that card". Good while the card stays where it was put (its zone-change count is unchanged)
 /// and until the turn it expires after; <see cref="Free"/> casts it without paying its mana cost.
 /// </summary>
-public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free);
+public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null);
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
 public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnlyList<string> Modifiers, string Recipient, ObjectId Source, PlayerId Controller)
@@ -62,9 +62,33 @@ public sealed partial class Game
     /// from your graveyard as long as you control a zombie").
     /// </summary>
     public static bool PlayFromHandled(MayPlayFrom from) =>
-        from is { Player: PlayerSelector { Kind: PlayerKind.You }, Duration: null or While, Using: null, Free: false, Plays.Count: > 0 }
+        from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Plays.Count: > 0 }
+        && from.Duration is null or While or DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.You } } }
+        && (from.Using is null || from.Using is PayMana && from.Plays.All(x => x.What is Self))
         && (from.From is { Zone: nameof(Zone.Library), Position: "Top" } && from.Plays.All(x => x.What is ObjectSelector)
-            || from.From?.Zone is nameof(Zone.Graveyard) or nameof(Zone.Exile) && from.Plays.All(x => x.What is Self or ObjectSelector));
+            || from.From?.Zone is nameof(Zone.Graveyard) or nameof(Zone.Exile) && from.Plays.All(x => x.What is Self or ObjectSelector)
+            // "You may play lands and cast spells from among cards exiled with this creature."
+            || from.From is null && ExiledWithThis(from.Among) && from.Plays.All(x => x.What is ObjectSelector));
+
+    /// <summary>Whether a selector means the cards exiled with the permanent itself.</summary>
+    static bool ExiledWithThis(Selector among) =>
+        among is ObjectSelector { Filter.With: { } with } && with.Any(x => x is Related { Relation: Relation.ExiledWith, To: Self });
+
+    /// <summary>Whether a static permission's duration allows <paramref name="player"/> now: "during each of your turns" only on their turn.</summary>
+    bool PermissionTimely(MayPlayFrom from, PlayerId player) =>
+        from.Duration is not DuringPhase { Phase.Whose: PlayerSelector { Kind: PlayerKind.You } } || State.ActivePlayer == player;
+
+    /// <summary>The permission <paramref name="player"/> would cast or play <paramref name="card"/> under now, if any.</summary>
+    PlayPermission PermissionFor(ObjectId card, PlayerId player) =>
+        Permitted(player).Concat(StaticPermitted(player)).FirstOrDefault(x => x.Card.Id == card).Permission;
+
+    /// <summary>"You may spend mana as though it were mana of any type to cast that spell": the permissions just given for <paramref name="cards"/> take any mana.</summary>
+    public void AllowAnyMana(IEnumerable<ObjectId> cards, PlayerId player)
+    {
+        foreach (var card in cards)
+            if (State.PermissionList.Any(x => x.Card == card && x.Player == player))
+                Emit(new AnyManaAllowed(card, player));
+    }
 
     /// <summary>Whether a play permission's verb and selector allow <paramref name="player"/> playing <paramref name="card"/>: "play" lands or spells, "cast" spells only.</summary>
     bool PlayableBy(Playable play, GameObject card, PlayerId player, ObjectId source)
@@ -92,7 +116,7 @@ public sealed partial class Game
         // "You may play lands from your graveyard", "you may cast spells from among cards exiled with this creature": a
         // permanent's permission for the cards its filter names, in your graveyard or in exile.
         foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
-            if (effect is MayPlayFrom { From.Zone: nameof(Zone.Graveyard) or nameof(Zone.Exile) } elsewhere && source.Controller == player && PlayFromHandled(elsewhere) && elsewhere.Plays.All(x => x.What is ObjectSelector))
+            if (effect is MayPlayFrom { From.Zone: nameof(Zone.Graveyard) or nameof(Zone.Exile) } elsewhere && source.Controller == player && PlayFromHandled(elsewhere) && PermissionTimely(elsewhere, player) && elsewhere.Plays.All(x => x.What is ObjectSelector))
             {
                 var zone = elsewhere.From.Zone == nameof(Zone.Graveyard) ? Zone.Graveyard : Zone.Exile;
                 var yours = zone == Zone.Graveyard && elsewhere.From.Owner is null or PlayerSelector { Kind: PlayerKind.You };
@@ -100,15 +124,26 @@ public sealed partial class Game
                     if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
                         yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false), card);
             }
+            else if (effect is MayPlayFrom { From: null } among && source.Controller == player && ExiledWithThis(among.Among) && PlayFromHandled(among) && PermissionTimely(among, player))
+            {
+                // The cards this permanent exiled, still in exile.
+                foreach (var link in State.ExileLinkList.Where(x => x.Source == source.Id).ToList())
+                    if (State.Object(link.Card) is { Zone: Zone.Exile, FaceDown: false } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false), card);
+            }
 
         foreach (var obj in State.Objects.Values.Where(x => x.Owner == player && x.Zone is Zone.Graveyard or Zone.Exile && !x.FaceDown).ToList())
             foreach (var ability in obj.Card.Abilities.Concat(State.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(State)).SelectMany(x => x.Abilities ?? [])).OfType<StaticAbility>())
             {
-                if (ability.Effect is not MayPlayFrom own || !PlayFromHandled(own) || own.From.Zone != obj.Zone.ToString() || !own.Plays.All(x => x.What is Self) || !own.Plays.Any(x => PlayableBy(x, obj, player, obj.Id)))
+                if (ability.Effect is not MayPlayFrom own || !PlayFromHandled(own) || own.From?.Zone != obj.Zone.ToString() || !own.Plays.All(x => x.What is Self) || !own.Plays.Any(x => PlayableBy(x, obj, player, obj.Id)))
                     continue;
                 if (ability.While is { } condition && Conditions.Evaluate(condition, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) != true)
                     continue;
-                yield return (new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, false), obj);
+                if (!PermissionTimely(own, player))
+                    continue;
+                // "You may cast this card from your graveyard by paying {w}{u}{b}{r}{g} rather than paying its mana cost."
+                var cost = own.Using is PayMana paying ? ManaCost.Parse(string.Concat(paying.Symbols)) : null;
+                yield return (new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, false, Cost: cost), obj);
                 break;
             }
     }

@@ -98,6 +98,9 @@ public sealed record ShieldCreated(PreventionShield Shield) : GameEvent;
 public sealed record ShieldUsed(int Id, int Amount) : GameEvent;
 public sealed record DamagePrevented(ObjectId? Source, TargetRef Target, int Amount) : GameEvent;
 public sealed record ChoiceRecorded(ObjectId Object, string Kind, string Value) : GameEvent;
+
+/// <summary>A play permission for a card now takes mana of any type ("you may spend mana as though it were mana of any type to cast that spell").</summary>
+public sealed record AnyManaAllowed(ObjectId Card, PlayerId Player) : GameEvent;
 /// <summary>A permanent phased out (or back in).</summary>
 public sealed record PhaseChanged(ObjectId Object, bool Out) : GameEvent;
 public sealed record Scryed(PlayerId Player, ImmutableList<ObjectId> Top, ImmutableList<ObjectId> Bottom) : GameEvent;
@@ -456,6 +459,9 @@ public static class Reducer
 
             case PermissionGranted granted:
                 return state with { Permissions = state.PermissionList.Add(granted.Permission) };
+
+            case AnyManaAllowed allowed:
+                return state with { Permissions = state.PermissionList.Select(x => x.Card == allowed.Card && x.Player == allowed.Player ? x with { AnyMana = true } : x).ToImmutableList() };
 
             case ShieldCreated created:
                 return state with { Shields = state.ShieldList.Add(created.Shield with { Id = state.NextShieldId }), NextShieldId = state.NextShieldId + 1 };

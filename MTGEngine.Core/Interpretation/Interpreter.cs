@@ -1217,6 +1217,14 @@ public static class Interpreter
                 return ctx with { LastAmount = total };
             }
 
+            // "You may cast that card this turn, and you may spend mana as though it were mana of any type to cast that spell."
+            case SpendManaAsThough { Spent: null, For.Count: > 0 } asThough:
+            {
+                var player = asThough.Player is null ? ctx.Controller : Resolver.Players(asThough.Player, ctx).FirstOrDefault(ctx.Controller);
+                game.AllowAnyMana((ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value), player);
+                return ctx;
+            }
+
             case PlayCard play:
             {
                 var player = play.Player is null ? ctx.Controller : Resolver.Players(play.Player, ctx).FirstOrDefault(ctx.Controller);

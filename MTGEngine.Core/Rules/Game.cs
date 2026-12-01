@@ -611,7 +611,7 @@ public sealed partial class Game
             }
             if (!(card.IsInstant || card.Keywords.Contains("Flash")) && !sorcerySpeed)
                 continue;
-            if (!permission.Free && !CanAffordToCast(obj, player))
+            if (!permission.Free && !CanAffordToCast(obj, player, permission))
                 continue;
             if (!TargetsAvailable(SpellSlots(card), player, obj.Id))
                 continue;

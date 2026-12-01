@@ -144,7 +144,7 @@ public static class InterpreterSupport
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
         typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
-        typeof(GainClassLevel), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays),
+        typeof(GainClassLevel), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
     ];
 
@@ -470,6 +470,9 @@ public static class InterpreterSupport
             PreventDamage { Amount: Special { Kind: "ThatMuch" } } => "PreventDamage.ThatMuch",
             RedirectDamage { Amount: Special { Kind: not "All" } } => "RedirectDamage.Amount",
             MayPlayFrom from when !Game.PlayFromHandled(from) => "MayPlayFrom",
+            // "You may spend white mana as though it were mana of any color" (a kind of mana) and the static form aren't read; the permission form is.
+            SpendManaAsThough { Spent: not null } => "SpendManaAsThough.Spent",
+            SpendManaAsThough { For: null or { Count: 0 } } => "SpendManaAsThough.For",
             DamageOrLifeTotal total when !(total is { Unit: "Damage", Change: "Prevented", When: "ThisWay" } || total is { When: "ThisTurn", Player: not null } && (total.Unit == "Life" && total.Change is "Gained" or "Lost" || total.Unit == "Damage" && total.Change == "Dealt")) => $"DamageOrLifeTotal.{total.Unit}{total.Change}{total.When}",
             RedirectDamage { Duration: { } redirectFor } when !Keeps(redirectFor) => $"RedirectDamage.Duration[{Describe(redirectFor)}]",
             PreventDamage { Duration: { } duration } when !Keeps(duration) => $"PreventDamage.Duration[{Describe(duration)}]",

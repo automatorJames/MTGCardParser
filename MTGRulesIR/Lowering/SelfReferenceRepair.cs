@@ -82,9 +82,13 @@ public static class SelfReferenceRepair
         var local = steps.SelectMany(NodeWalker.Nodes).OfType<ObjectSelector>().Select(x => x.Binding).Where(x => x is not null).ToHashSet();
         var found = false;
         var made = false;
+        var exiled = false;
         for (var i = 0; i < steps.Count; i++)
         {
             var step = steps[i];
+            // "Exile target instant or sorcery card from an opponent's graveyard. You may cast that card this turn": "that card" is what was exiled, not this.
+            if (exiled)
+                step = (Effect)Rewrite(step, node => node is PlayCard { Card: Self } play ? play with { Card = _thoseCards } : node);
             // "Manifest dread, then attach this equipment to that creature", "create a 1/1 token, then attach this to it".
             if (made)
                 step = (Effect)Rewrite(step, node => node is Reference { Text: "it" or "that creature" or "that token" } that && that.Binding is null ? _thoseMade : node);
@@ -115,6 +119,7 @@ public static class SelfReferenceRepair
                 repaired[i] = step;
             }
             found |= FindsOtherCards(steps[i]);
+            exiled |= steps[i] is Exile { Objects: not (Self or null) };
             made = steps[i] is CreateTokens || steps[i] is KeywordAction { Actions: [{ Keyword: "Manifest" or "ManifestDread" or "Amass" }, ..] } || made && steps[i] is not (Reveal or LookAt or SearchLibrary);
         }
         return repaired;

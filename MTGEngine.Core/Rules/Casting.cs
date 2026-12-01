@@ -28,6 +28,17 @@ public sealed partial class Game
         var options = ImmutableHashSet.CreateBuilder<string>();
         if (also is not null)
             options.Add(also);
+        // Cast under a permission: for the cost it names rather than the mana cost, or with mana of any type.
+        if (!free && alternative == -1 && obj.Zone is not Zone.Hand && PermissionFor(id, player) is { } permission)
+        {
+            if (permission.Cost is { } instead)
+            {
+                mana = instead;
+                options.Add("Alternative");
+            }
+            if (permission.AnyMana)
+                mana = AsGeneric(mana);
+        }
         // Fused, a split card is one spell for both halves' costs; aftermath's second half comes from the graveyard and is exiled after.
         if (alternative == FusedCast && card.Back is { } fusedHalf)
         {
@@ -226,10 +237,18 @@ public sealed partial class Game
         Emit(new SpellCast(item));
     }
 
-    /// <summary>Whether <paramref name="player"/> could cast <paramref name="obj"/> now as far as its costs go: mana (with cost changes) and additional costs.</summary>
-    bool CanAffordToCast(GameObject obj, PlayerId player) =>
-        ManaPayment.CanPay(State, player, CostToCast(obj, player, obj.Card.ManaCost.WithX(0).Plus(RequiredAdditionalMana(obj.Card)), PossibleTargets(obj, player)), HasConvoke(obj.Card), new ManaPayment.Purpose(Spell: obj))
-        && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0));
+    /// <summary>Whether <paramref name="player"/> could cast <paramref name="obj"/> now as far as its costs go: mana (with cost changes) and additional costs; under <paramref name="permission"/>, for the cost it names or with any mana.</summary>
+    bool CanAffordToCast(GameObject obj, PlayerId player, PlayPermission permission = null)
+    {
+        var mana = permission?.Cost ?? obj.Card.ManaCost.WithX(0);
+        if (permission?.AnyMana == true)
+            mana = AsGeneric(mana);
+        return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), PossibleTargets(obj, player)), HasConvoke(obj.Card), new ManaPayment.Purpose(Spell: obj))
+            && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0));
+    }
+
+    /// <summary>A mana cost paid with mana of any type: the same amount, all generic.</summary>
+    static ManaCost AsGeneric(ManaCost cost) => cost.ManaValue == 0 ? ManaCost.Free : ManaCost.Parse("{" + cost.ManaValue + "}");
 
     /// <summary>
     /// Every legal target for each of a spell's target slots, so a cost change that depends on its targets ("costs {3}
