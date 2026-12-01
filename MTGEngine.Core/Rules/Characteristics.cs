@@ -572,6 +572,9 @@ public sealed record Characteristics(
                 return obj.Id == source.Id;
             case ObjectSelector { Quantifier: Quantifier.Attached }:
                 return source.AttachedTo == obj.Id;
+            // "Each of those creatures", "both creatures": a soulbond pair, read from either creature.
+            case ObjectSelector { Quantifier: Quantifier.Those } when source.PairedWith is { } pair:
+                return obj.Id == source.Id || obj.Id == pair;
             case ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any } selector:
                 return Filters.Matches(state, selector.Filter, obj, source.Controller, source.Id, selector.Other ? source.Id : null, withStatics: false);
             case Union union:

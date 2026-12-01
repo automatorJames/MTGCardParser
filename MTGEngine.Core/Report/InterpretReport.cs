@@ -161,7 +161,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _conditions =
     [
-        typeof(And), typeof(Not), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
+        typeof(And), typeof(Not), typeof(HasDesignation), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
         typeof(HasKeywordsCondition), typeof(HasCountersCondition), typeof(IsInZone), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
         typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight),
     ];
@@ -397,6 +397,7 @@ public static class InterpreterSupport
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
             ZoneRef { Position: not (null or "Top" or "Third" or "Bottom" or "TopOrBottom") } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
+            HasDesignation { Designation: not "CitysBlessing" } designation => $"HasDesignation.{designation.Designation}",
             MTGRulesIR.Model.ChoiceMade { Choice: not ("GiftPromised" or "EvidenceCollected" or "TributeNotPaid" or "TributePaid") } made => $"ChoiceMade.{made.Choice}",
             // "Until this leaves the battlefield" is kept as a linked exile; other events aren't watched for.
             UntilEvent { Event: not ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => "UntilEvent",

@@ -529,6 +529,16 @@ public static class Conditions
                 return ctx.Game?.LastOptionalTaken;
             case OutcomeCondition { Result: "DidNot" or "Cannot" }:
                 return ctx.Game is null ? null : !ctx.Game.LastOptionalTaken;
+            // "As long as this creature is paired with another creature", "unless it's paired with a creature with soulbond".
+            case IsPaired paired:
+            {
+                var objects = paired.Object is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(paired.Object, ctx);
+                return objects.Any(id => state.Object(id) is { PairedWith: { } partnerId } && state.Object(partnerId) is { Zone: Zone.Battlefield } partner
+                    && (paired.With is not ObjectSelector { Filter: { } wanted } || Filters.Matches(state, wanted, partner, ctx.Controller, ctx.Source, ctx: ctx)));
+            }
+            // "If you have the city's blessing".
+            case HasDesignation { Designation: "CitysBlessing" } blessing:
+                return Resolver.Players(blessing.Player ?? new PlayerSelector(PlayerKind.You), ctx).Any(p => state.Player(p).CitysBlessing);
             case SelfOnBattlefield:
                 return ctx.Source is { } here && state.Object(here)?.Zone == Zone.Battlefield;
             case OutcomeCondition { Result: "WonFlip" or "Won" }:

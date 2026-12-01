@@ -1330,6 +1330,10 @@ public sealed partial class Game
             return;
         }
 
+        // Ascend on an instant or sorcery: the blessing as it resolves, if its controller has ten or more permanents.
+        if (item.Spell is { } ascending && State.Object(ascending) is { } ascender && ascender.Card.Keywords.Contains("Ascend")
+            && !State.Player(ascender.Controller).CitysBlessing && State.Battlefield.Count(x => x.Controller == ascender.Controller) >= 10)
+            Emit(new DesignationGained(ascender.Controller, "CitysBlessing"));
         // A promised gift is given before the spell's other effects.
         if (item.Spell is { } giftSpell && State.Object(giftSpell) is { } promised && promised.WasCastWith("GiftPromised"))
             GiveGift(promised);
@@ -1398,6 +1402,55 @@ public sealed partial class Game
         }
     }
 
+    readonly HashSet<(ObjectId, int)> _soulbondAsked = [];
+
+    /// <summary>
+    /// Soulbond: as a creature enters, its controller may pair it with another unpaired creature they control when either has
+    /// soulbond (asked once per entry); a pair ends when either creature leaves, changes hands or stops being a creature.
+    /// </summary>
+    bool PairSoulbond()
+    {
+        var changed = false;
+        foreach (var obj in State.Battlefield.Where(x => x.PairedWith is not null).ToList())
+            if (State.Object(obj.PairedWith.Value) is not { Zone: Zone.Battlefield } partner || partner.Controller != obj.Controller
+                || !Characteristics.Of(State, obj).IsCreature || !Characteristics.Of(State, partner).IsCreature)
+            {
+                Emit(new Unpaired(obj.Id));
+                changed = true;
+            }
+        foreach (var entering in State.Battlefield.Where(x => x.EnteredThisTurn && x.PairedWith is null && Characteristics.Of(State, x).IsCreature).ToList())
+        {
+            if (!_soulbondAsked.Add((entering.Id, entering.ZoneChangeCount)))
+                continue;
+            var soulbond = entering.Card.Keywords.Contains("Soulbond");
+            var candidates = State.Battlefield
+                .Where(x => x.Id != entering.Id && x.Controller == entering.Controller && x.PairedWith is null && Characteristics.Of(State, x).IsCreature && (soulbond || x.Card.Keywords.Contains("Soulbond")))
+                .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+            if (candidates.Count == 0 || !Decide(new YesNo(entering.Controller, $"Soulbond: pair {entering.Card.Name} with another creature?")).Yes)
+                continue;
+            var partner = Decide(new ChooseTargets(entering.Controller, "Soulbond: choose the creature to pair with", candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+            Emit(new Paired(entering.Id, partner.Object.Value));
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>Ascend on a permanent: its controller gets the city's blessing for the rest of the game once they control ten or more permanents.</summary>
+    bool Ascend()
+    {
+        var changed = false;
+        foreach (var player in State.PlayersInGame.Where(p => !State.Player(p).CitysBlessing).ToList())
+        {
+            var mine = State.Battlefield.Where(x => x.Controller == player).ToList();
+            if (mine.Count >= 10 && mine.Any(x => x.Card.Keywords.Contains("Ascend")))
+            {
+                Emit(new DesignationGained(player, "CitysBlessing"));
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     void StateBasedActions()
     {
         for (var round = 0; round < 50; round++)
@@ -1405,6 +1458,10 @@ public sealed partial class Game
             var changed = PhaseInWhenSourcesLeave();
             UpdateControl();
             StartEngines();
+            if (Ascend())
+                changed = true;
+            if (PairSoulbond())
+                changed = true;
 
             foreach (var player in State.Players.Where(x => !x.Lost))
                 if ((player.Life <= 0 || player.DrewFromEmptyLibrary || player.Poison >= 10) && !OutcomeBarred(player.Id, "Lose"))

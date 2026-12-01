@@ -90,6 +90,15 @@ public sealed record TappedForMana(ObjectId Object, PlayerId Player) : GameEvent
 public sealed record ExiledWith(ExileLink Link) : GameEvent;
 public sealed record PlayRestricted(PlayRestriction Restriction) : GameEvent;
 public sealed record EnergyChanged(PlayerId Player, int Delta) : GameEvent;
+
+/// <summary>Soulbond: two creatures became a pair.</summary>
+public sealed record Paired(ObjectId First, ObjectId Second) : GameEvent;
+
+/// <summary>Soulbond: a pair ended (either creature left, changed hands or stopped being a creature).</summary>
+public sealed record Unpaired(ObjectId Object) : GameEvent;
+
+/// <summary>A player gained a designation that lasts the rest of the game: the city's blessing (ascend).</summary>
+public sealed record DesignationGained(PlayerId Player, string Designation) : GameEvent;
 public sealed record LinkedExileCreated(LinkedExile Link) : GameEvent;
 public sealed record LinkedExileEnded(ObjectId Source) : GameEvent;
 public sealed record ZoneReplacementCreated(ZoneReplacement Replacement) : GameEvent;
@@ -441,6 +450,21 @@ public static class Reducer
                     ? state.WithObject(copier with { OriginalCard = copier.OriginalCard ?? copier.Card, Card = copied.Copy with { IsToken = copier.Card.IsToken }, CopyUntilTurn = copied.UntilTurn })
                     : state;
 
+            case Paired paired:
+            {
+                if (state.Object(paired.First) is not { } first || state.Object(paired.Second) is not { } second)
+                    return state;
+                return state.WithObject(first with { PairedWith = paired.Second }).WithObject(second with { PairedWith = paired.First });
+            }
+
+            case Unpaired unpaired:
+            {
+                if (state.Object(unpaired.Object) is not { PairedWith: { } partnerId } pairedObject)
+                    return state;
+                var unpairedState = state.WithObject(pairedObject with { PairedWith = null });
+                return unpairedState.Object(partnerId) is { } partner && partner.PairedWith == unpaired.Object ? unpairedState.WithObject(partner with { PairedWith = null }) : unpairedState;
+            }
+
             case TurnedFace turned:
                 return state.Object(turned.Object) is { } turning ? state.WithObject(turning with { FaceDown = turned.FaceDown }) : state;
 
@@ -468,6 +492,8 @@ public static class Reducer
             case PlayRestricted restricted:
                 return state with { PlayRestrictions = state.PlayRestrictionList.Add(restricted.Restriction) };
 
+            case DesignationGained gained when gained.Designation == "CitysBlessing":
+                return state.WithPlayer(state.Player(gained.Player) with { CitysBlessing = true });
             case EnergyChanged energy:
             {
                 var player = state.Player(energy.Player);

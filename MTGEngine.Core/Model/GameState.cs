@@ -25,7 +25,8 @@ public sealed record GameObject(
     bool Transformed = false,
     CardDefinition FrontFace = null,
     PlayerId? AttachedToPlayer = null,
-    ImmutableList<ObjectId> AlsoBlocking = null)
+    ImmutableList<ObjectId> AlsoBlocking = null,
+    ObjectId? PairedWith = null)
 {
     /// <summary>How the object was cast, while it's the spell or the permanent that spell became: "Kicked", "AdditionalCost", an alternative cost's name.</summary>
     public bool WasCastWith(string how) => CastWith?.Contains(how) == true;
@@ -140,7 +141,8 @@ public sealed record PlayerState(
     int? ManaKeptUntilTurn = null,
     int DungeonRoom = 0,
     int DungeonsCompleted = 0,
-    int ManaSpentOnSpellsThisTurn = 0)
+    int ManaSpentOnSpellsThisTurn = 0,
+    bool CitysBlessing = false)
 {
     /// <summary>Mana in the pool that can be spent only on some things ("spend this mana only to cast creature spells"), apart from <see cref="Pool"/>.</summary>
     public ImmutableList<RestrictedMana> RestrictedList => Restricted ?? ImmutableList<RestrictedMana>.Empty;
