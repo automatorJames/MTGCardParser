@@ -1,0 +1,132 @@
+using MTGEngine.Core;
+using MTGRulesIR.Model;
+
+namespace MTGEngine.Agents.Evaluation;
+
+/// <summary>
+/// How good a position is for a player: the score a searching agent gives the end of each rollout, and the thing step 5
+/// tunes. A sum of named terms (<see cref="EvaluationTerms"/>), each a value worked out for every player (life, cards in
+/// hand, creatures, …), weighted separately for the player's own side and for the opponents' side, in units of about one
+/// card in hand: score = Σ mine·value(me) − theirs·value(opponents, averaged). A game won is <see cref="Win"/>, lost
+/// <c>−Win</c>.
+/// <para>
+/// Separate weights for each side let a personality care more about one side than the other (an aggressive wizard
+/// weighs the opponent's life more than its own), and make the weights a plain vector for tuning. Adding a term for a new
+/// mechanic is one entry in <see cref="EvaluationTerms.Standard"/>; nothing else changes.
+/// </para>
+/// </summary>
+public sealed class BoardEvaluator
+{
+    /// <summary>The score of a game won: beyond any position's.</summary>
+    public const double Win = 1000;
+
+    public IReadOnlyList<EvaluationTerm> Terms { get; }
+
+    /// <summary>Each term's weights, by name: (for the player's own side, for the opponents' side).</summary>
+    public ImmutableDictionary<string, (double Mine, double Theirs)> Weights { get; }
+
+    /// <summary>The score difference that makes a win about 73% likely (one logistic unit): see <see cref="WinProbability"/>. The default, 2.7, is the best fit over random corpus games (evalcheck, 2026-12-01).</summary>
+    public double Scale { get; }
+
+    public BoardEvaluator(IReadOnlyList<EvaluationTerm> terms, IReadOnlyDictionary<string, (double Mine, double Theirs)> weights = null, double scale = 2.7)
+    {
+        Terms = terms;
+        Weights = terms.ToImmutableDictionary(x => x.Name, x => weights?.GetValueOrDefault(x.Name, (x.Weight, x.Weight)) ?? (x.Weight, x.Weight));
+        Scale = scale;
+    }
+
+    public static BoardEvaluator Default { get; } = new(EvaluationTerms.Standard);
+
+    /// <summary>The same terms with some weights changed.</summary>
+    public BoardEvaluator With(IReadOnlyDictionary<string, (double Mine, double Theirs)> weights, double? scale = null) =>
+        new(Terms, Weights.SetItems(weights), scale ?? Scale);
+
+    /// <summary>The same weights with only some terms: an ablation, or a simpler evaluator to compare against.</summary>
+    public BoardEvaluator Only(Func<EvaluationTerm, bool> keep) => new(Terms.Where(keep).ToList(), Weights, Scale);
+
+    /// <summary>How good <paramref name="state"/> is for <paramref name="player"/>: positive when ahead.</summary>
+    public double Score(GameState state, PlayerId player)
+    {
+        if (Outcome(state, player) is { } final)
+            return final;
+        var board = new BoardView(state);
+        var opponents = board.Opponents(player);
+        var score = 0.0;
+        foreach (var term in Terms)
+        {
+            var (mine, theirs) = Weights[term.Name];
+            if (mine == 0 && theirs == 0)
+                continue;
+            score += mine * term.Value(board, player);
+            if (opponents.Count > 0)
+                score -= theirs * opponents.Average(x => term.Value(board, x));
+        }
+        return score;
+    }
+
+    /// <summary>The score as a chance of winning, from 0 to 1: a logistic of the score over <see cref="Scale"/>.</summary>
+    public double WinProbability(GameState state, PlayerId player) => Logistic(Score(state, player) / Scale);
+
+    public static double Logistic(double x) => 1 / (1 + Math.Exp(-x));
+
+    /// <summary>Each term's value for the player and (averaged) for the opponents, and what it adds to the score: for reading why a position scores as it does.</summary>
+    public IReadOnlyList<(string Term, double Mine, double Theirs, double Contribution)> Explain(GameState state, PlayerId player)
+    {
+        var board = new BoardView(state);
+        var opponents = board.Opponents(player);
+        return Terms.Select(term =>
+        {
+            var mine = term.Value(board, player);
+            var theirs = opponents.Count == 0 ? 0 : opponents.Average(x => term.Value(board, x));
+            var (wMine, wTheirs) = Weights[term.Name];
+            return (term.Name, mine, theirs, wMine * mine - wTheirs * theirs);
+        }).ToList();
+    }
+
+    /// <summary>The raw values, each term's for the player then for the opponents: the features a tuner fits weights to.</summary>
+    public double[] Features(GameState state, PlayerId player)
+    {
+        var board = new BoardView(state);
+        var opponents = board.Opponents(player);
+        var features = new double[Terms.Count * 2];
+        for (var i = 0; i < Terms.Count; i++)
+        {
+            features[2 * i] = Terms[i].Value(board, player);
+            features[2 * i + 1] = opponents.Count == 0 ? 0 : opponents.Average(x => Terms[i].Value(board, x));
+        }
+        return features;
+    }
+
+    /// <summary>±<see cref="Win"/> once the game is decided for the player (lost, or every opponent lost); null while it's still going (a game ended at its turn limit is judged on the board).</summary>
+    static double? Outcome(GameState state, PlayerId player)
+    {
+        if (state.Player(player).Lost || state.Over && state.Winner is { } winner && winner != player)
+            return -Win;
+        if (state.Winner == player || state.Players.All(x => x.Id == player || x.Lost))
+            return Win;
+        return null;
+    }
+}
+
+/// <summary>One thing the evaluation counts: its name, its default weight for both sides, and its value for a player.</summary>
+public sealed record EvaluationTerm(string Name, double Weight, Func<BoardView, PlayerId, double> Value, string Description);
+
+/// <summary>A state with each player's permanents and their current characteristics worked out once, for the terms to share.</summary>
+public sealed class BoardView(GameState state)
+{
+    public GameState State { get; } = state;
+
+    readonly Dictionary<PlayerId, List<(GameObject Object, Characteristics Traits)>> _permanents = [];
+
+    /// <summary>The permanents a player controls, with their characteristics as they are now.</summary>
+    public List<(GameObject Object, Characteristics Traits)> Permanents(PlayerId player)
+    {
+        if (!_permanents.TryGetValue(player, out var list))
+            _permanents[player] = list = State.Battlefield.Where(x => x.Controller == player).Select(x => (x, Characteristics.Of(State, x))).ToList();
+        return list;
+    }
+
+    public IEnumerable<(GameObject Object, Characteristics Traits)> Creatures(PlayerId player) => Permanents(player).Where(x => x.Traits.IsCreature);
+
+    public List<PlayerId> Opponents(PlayerId player) => State.OpponentsOf(player).ToList();
+}

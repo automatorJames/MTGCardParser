@@ -1,0 +1,126 @@
+using MTGEngine.Core;
+using MTGRulesIR.Model;
+
+namespace MTGEngine.Agents.Evaluation;
+
+/// <summary>
+/// The standard evaluation terms, valued in about one card in hand each. The defaults are hand-set starting points, meant
+/// to be tuned (step 5) rather than trusted: what matters now is that each term points the right way and the terms are on
+/// one scale. A term for a new resource or mechanic is one more entry here. Each value is zero where a player stands at
+/// the start of a game (no permanents, starting life), so a side's weight scales what that side gained or lost.
+/// </summary>
+public static class EvaluationTerms
+{
+    public static IReadOnlyList<EvaluationTerm> Standard { get; } =
+    [
+        new("Life", 1, (board, p) => LifeValue(board.State.Player(p).Life) - LifeValue(board.State.StartingLife),
+            "Life against the starting life (zero at the start, negative below it), with diminishing returns: about 0.1 card a point at 20, 0.6 at 5. Losing the game is handled apart. Measured from the start so that weighing one side more weighs that side's losses more."),
+        new("Poison", 1, (board, p) => -PoisonCost(board.State.Player(p).Poison),
+            "Poison counters, worse as they near ten."),
+        new("Hand", 1, (board, p) => HandValue(board.State.Player(p).Hand.Count),
+            "Cards in hand, the unit of the scale; past seven each counts half (they'll be discarded or sit uncast)."),
+        new("Library", 1, (board, p) => -DeckingCost(board.State.Player(p).Library.Count),
+            "Running out of cards to draw: nothing until fewer than five are left."),
+        new("ManaSources", 0.6, (board, p) => ManaValue(board.Permanents(p).Count(x => IsManaSource(x.Object, x.Traits))),
+            "Lands and other permanents that make mana, with diminishing returns past six."),
+        new("Creatures", 1, (board, p) => board.Creatures(p).Sum(x => CreatureValue(x.Object, x.Traits)),
+            "Each creature by its current power and toughness, its keywords (evasion counting with its power) and its other abilities."),
+        new("Planeswalkers", 1, (board, p) => board.Permanents(p).Where(x => x.Traits.Types.Contains("Planeswalker")).Sum(x => 1 + 0.3 * x.Object.CountersOf("loyalty")),
+            "Each planeswalker, more with more loyalty."),
+        new("OtherPermanents", 1, (board, p) => board.Permanents(p).Where(x => IsOtherPermanent(x.Traits)).Sum(x => 0.5 + 0.25 * x.Object.Card.ManaCost.ManaValue),
+            "Artifacts, enchantments and battles that aren't creatures or lands, by mana value as a stand-in for what they do."),
+        new("Clock", 1, (board, p) => ClockValue(board, p),
+            "How soon the player's creatures could kill the opponent if unblocked: two for one turn, one for two, half for four."),
+        new("Resources", 1, (board, p) => ResourceValue(board.State.Player(p)),
+            "Energy, speed, dungeon progress and the city's blessing."),
+    ];
+
+    /// <summary>10·(1 − e^(−life/8)): a point of life is worth more the less there is.</summary>
+    public static double LifeValue(int life) => life <= 0 ? 0 : 10 * (1 - Math.Exp(-life / 8.0));
+
+    public static double PoisonCost(int poison) => poison <= 0 ? 0 : 10 * Math.Pow(Math.Min(poison, 10) / 10.0, 2);
+
+    public static double HandValue(int cards) => cards <= 7 ? cards : 7 + 0.5 * (cards - 7);
+
+    public static double DeckingCost(int library) => library >= 5 ? 0 : 2 * (5 - library);
+
+    public static double ManaValue(int sources) => sources <= 6 ? sources : 6 + 0.25 * (sources - 6);
+
+    public static bool IsManaSource(GameObject obj, Characteristics traits) =>
+        traits.Types.Contains("Land") || traits.Abilities.Any(a => a is ActivatedAbility && MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is AddMana));
+
+    static bool IsOtherPermanent(Characteristics traits) =>
+        !traits.IsCreature && !traits.Types.Contains("Land") && !traits.Types.Contains("Planeswalker");
+
+    /// <summary>
+    /// A creature's worth: 0.4 + 0.3·power + 0.2·toughness (toughness less damage marked), then its keywords, evasion
+    /// and damage-dealing ones scaled by its power (a 1/1 flier isn't much of a threat; a 6/6 one is), and its other
+    /// abilities a little each. A 2/2 is about 1.4 cards, a 5/5 flier about 3.9.
+    /// </summary>
+    public static double CreatureValue(GameObject obj, Characteristics traits)
+    {
+        var power = Math.Max(0, traits.Power);
+        var toughness = Math.Max(0, traits.Toughness - obj.Damage);
+        var value = 0.4 + 0.3 * power + 0.2 * toughness;
+
+        bool Has(string keyword) => traits.HasKeyword(keyword);
+        if (Has("Flying"))
+            value += 0.15 * power + 0.2;
+        if (Has("Unblockable") || Has("CantBeBlocked") || Has("Shadow") || Has("Horsemanship"))
+            value += 0.25 * power;
+        else if (Has("Fear") || Has("Intimidate") || Has("Skulk") || Has("Menace"))
+            value += 0.1 * power;
+        if (Has("Trample"))
+            value += 0.05 * power;
+        if (Has("DoubleStrike"))
+            value += 0.3 * power + 0.2;
+        else if (Has("FirstStrike"))
+            value += 0.1 * power + 0.15;
+        if (Has("Lifelink"))
+            value += 0.15 * power;
+        if (Has("Infect") || Has("Wither"))
+            value += 0.1 * power;
+        if (Has("Deathtouch"))
+            value += 0.5;
+        if (Has("Indestructible"))
+            value += 0.8;
+        if (Has("Hexproof"))
+            value += 0.4;
+        else if (Has("Shroud"))
+            value += 0.3;
+        if (Has("Protection"))
+            value += 0.3;
+        if (Has("Ward"))
+            value += 0.2;
+        if (Has("Vigilance"))
+            value += 0.1;
+        if (Has("Reach"))
+            value += 0.1;
+        if (Has("Defender") || traits.Cant("Attack"))
+            value -= 0.25 * power;
+
+        // Abilities beyond keywords: something it can do or that happens, worth a little each (at most a card's worth).
+        var abilities = traits.LostAbilities ? 0 : traits.Abilities.Count(a => a is ActivatedAbility or TriggeredAbility or StaticAbility);
+        value += Math.Min(1, 0.2 * abilities);
+        return value;
+    }
+
+    /// <summary>2 / turns to kill: the player's attacking power (creatures that can attack) against the opponents' lowest life.</summary>
+    static double ClockValue(BoardView board, PlayerId player)
+    {
+        var opponents = board.Opponents(player);
+        if (opponents.Count == 0)
+            return 0;
+        var life = opponents.Min(x => Math.Max(1, board.State.Player(x).Life));
+        var power = board.Creatures(player)
+            .Where(x => !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack"))
+            .Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
+        if (power == 0)
+            return 0;
+        var turns = Math.Ceiling(life / (double)power);
+        return 2 / turns;
+    }
+
+    static double ResourceValue(PlayerState player) =>
+        0.1 * player.Energy + 0.2 * player.Speed + 0.2 * player.DungeonRoom + 1.0 * player.DungeonsCompleted + (player.CitysBlessing ? 0.5 : 0);
+}

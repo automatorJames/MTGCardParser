@@ -87,6 +87,11 @@ internal class Program
                 LookaheadCommands.Bench(args[1], int.TryParse(args.ElementAtOrDefault(2), out var benchGames) ? benchGames : 20, int.TryParse(args.ElementAtOrDefault(3), out var benchSeed) ? benchSeed : 1);
                 break;
 
+            // evalcheck rules.jsonl [games] [seed]: how well the board evaluation predicts the winners of random corpus games, against simpler evaluators, each term left out, and weights fitted to half the games.
+            case "evalcheck":
+                EvaluationCommands.Check(args[1], int.TryParse(args.ElementAtOrDefault(2), out var evalGames) ? evalGames : 1000, int.TryParse(args.ElementAtOrDefault(3), out var evalSeed) ? evalSeed : 1);
+                break;
+
             // castcheck rules.jsonl [out.txt]: each executable card cast from the hand of a full board; what the engine offers to cast but then doesn't.
             case "castcheck":
                 CastCheck.Run(args[1], args.ElementAtOrDefault(2));
