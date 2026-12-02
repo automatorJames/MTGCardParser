@@ -538,6 +538,9 @@ public sealed partial class Game
                 if (!AdditionalPayable(inner, player, spell, x) || !Decide(new YesNo(player, $"Pay the additional cost: {Interpreter.Describe(optional.Effect)}?")).Yes)
                     return true;
                 options.Add("AdditionalCost");
+                // "If you revealed a dragon card as you cast this spell": the optional reveal that was.
+                if (optional.Effect is Reveal)
+                    options.Add("RevealedCard");
                 // "If evidence was collected": the optional cost that was.
                 if (optional.Effect is KeywordAction { Actions: [{ Keyword: "CollectEvidence" }] })
                     options.Add("EvidenceCollected");
@@ -719,7 +722,7 @@ public sealed partial class Game
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
             }
             // "If the gift was promised, instead …", "if evidence was collected, instead …": known as the spell is cast, so only one version's targets are asked for.
-            case Conditional { If: MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" or "EvidenceCollected" } made } conditional:
+            case Conditional { If: MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" or "EvidenceCollected" or "RevealedCard" } made } conditional:
             {
                 var taken = options.Contains(made.Choice);
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);

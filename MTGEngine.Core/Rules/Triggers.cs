@@ -472,6 +472,16 @@ public static class Triggers
             case EffectEvent { Effect: Draw draw } when evt is Drew { Card: not null } drew:
                 return new Matched(PlayerIs(draw.Player, drew.Player, source), TargetRef.Of(drew.Player));
 
+            case EffectEvent { Effect: Discard discard } when evt is Discarded thrown:
+            {
+                if (!PlayerIs(discard.Player, thrown.Player, source))
+                    return null;
+                var card = after.Object(thrown.Card) ?? before.Object(thrown.Card);
+                if (card is null || discard.Filter is { } wanted && !Filters.Matches(after, wanted with { Zone = null }, card with { Zone = Zone.Battlefield }, source.Controller, source.Id))
+                    return null;
+                return new Matched(true, TargetRef.Of(thrown.Card));
+            }
+
             case EffectEvent { Effect: Sacrifice sacrifice } when evt is Sacrificed sacrificed:
             {
                 if (!PlayerIs(sacrifice.Player, sacrificed.Player, source))

@@ -707,7 +707,7 @@ public sealed partial class Game
                 // Ninjutsu: once blockers are declared, on your own turn.
                 if (zoned.Ability.Effect is NinjutsuEnter && (state.Step != Step.DeclareBlockers || state.ActivePlayer != player))
                     continue;
-                if (!CanPayCosts(obj, zoned.Ability.Costs, player) || !TargetsAvailable(TargetSlots.Of([zoned.Ability.Effect]).ToList(), player, obj.Id))
+                if (!CanPayCosts(obj, zoned.Ability.Costs, player, zoned.Ability.Effect) || !TargetsAvailable(TargetSlots.Of([zoned.Ability.Effect]).ToList(), player, obj.Id))
                     continue;
                 actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Describe(zoned.Ability.Effect)));
             }
@@ -781,7 +781,7 @@ public sealed partial class Game
                             continue;
                         if (!limits.All(t => TimingAllows(t, obj, player)))
                             continue;
-                        if (!CanPayCosts(obj, activated.Costs, player))
+                        if (!CanPayCosts(obj, activated.Costs, player, activated.Effect))
                             continue;
                         if (!TargetsAvailable(TargetSlots.Of([activated.Effect]).ToList(), player, obj.Id))
                             continue;
@@ -906,7 +906,7 @@ public sealed partial class Game
         return true;
     }
 
-    bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player)
+    bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player, Effect effect = null)
     {
         var traits = Characteristics.Of(State, source);
         foreach (var cost in Flatten(costs))
@@ -921,7 +921,7 @@ public sealed partial class Game
                         return false;
                     break;
                 case PayMana mana:
-                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana), purpose: new ManaPayment.Purpose(Activating: source)))
+                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect), purpose: new ManaPayment.Purpose(Activating: source)))
                         return false;
                     break;
                 case PayLife life:
@@ -959,9 +959,13 @@ public sealed partial class Game
     }
 
     /// <summary>An activated ability's mana cost after "this ability costs {1} less to activate for each …" on its permanent.</summary>
-    ManaCost ActivationCost(GameObject source, PayMana mana)
+    ManaCost ActivationCost(GameObject source, PayMana mana, Effect effect = null)
     {
         var cost = ManaCost.Parse(string.Concat(mana.Symbols.Where(x => !IsEnergy(x))));
+        // "{x}, {t}: draw a card. x is the number of cards in an opponent's hand": x as the ability defines it.
+        if (cost.X > 0 && effect is LetVariable { Name: "X" or "x", Definition: { } definition }
+            && Quantities.Evaluate(definition, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } defined)
+            cost = cost.WithX(Math.Max(0, defined));
         var reduction = 0;
         foreach (var ability in source.Card.Abilities)
             foreach (var (modification, condition, variable) in CostModifications(ability))
@@ -1145,7 +1149,7 @@ public sealed partial class Game
                 case PayMana mana:
                     if (EnergyIn(mana) is > 0 and var energy)
                         Emit(new EnergyChanged(player, -energy));
-                    if (!Pay(player, ActivationCost(obj, mana), purpose: new ManaPayment.Purpose(Activating: obj)))
+                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect), purpose: new ManaPayment.Purpose(Activating: obj)))
                         return;
                     break;
                 case PayLife { Amount: Fixed life }:

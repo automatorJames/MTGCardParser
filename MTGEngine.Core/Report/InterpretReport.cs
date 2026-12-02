@@ -412,7 +412,7 @@ public static class InterpreterSupport
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
             AdditionalTriggers { Event: not ("Entering" or "Dying" or "Attacking") } additional => $"AdditionalTriggers.{additional.Event}",
             HasDesignation { Designation: not "CitysBlessing" } designation => $"HasDesignation.{designation.Designation}",
-            MTGRulesIR.Model.ChoiceMade { Choice: not ("GiftPromised" or "EvidenceCollected" or "TributeNotPaid" or "TributePaid") } made => $"ChoiceMade.{made.Choice}",
+            MTGRulesIR.Model.ChoiceMade { Choice: not ("GiftPromised" or "EvidenceCollected" or "TributeNotPaid" or "TributePaid" or "RevealedCard") } made => $"ChoiceMade.{made.Choice}",
             // "Until this leaves the battlefield" is kept as a linked exile; other events aren't watched for.
             // Exiling "until" something other than this leaving the battlefield isn't linked to anything yet.
             Exile { Until: UntilEvent { Event: not ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } } => "Exile.Until",
@@ -451,7 +451,6 @@ public static class InterpreterSupport
             PayCost { Times: not null } => "PayCost.Times",
             AlternativeCost { Spells: not null } => "AlternativeCost.Spells",
             // "{x}, {t}: draw a card. x is …": the engine still lets the player choose X.
-            ActivatedAbility { Effect: LetVariable } defined when defined.Costs.Any(c => c is PayMana mana && mana.Symbols.Any(s => s.Equals("{x}", StringComparison.OrdinalIgnoreCase))) => "ActivatedAbility.DefinedX",
             AmountOfManaSpent { From: not null } => "AmountOfManaSpent.From",
             AssignsDamageAsThoughUnblocked { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageAsThoughUnblocked.Duration[{Describe(duration)}]",
             WasCast { During: { } castDuring } when !Conditions.CastDuringSupported(castDuring) => $"WasCast.During.{castDuring.Phase}",
@@ -478,7 +477,7 @@ public static class InterpreterSupport
             MustCombat must when must.Period is not (null or "EachCombat" or "ThisTurn") || must.Actions.Any(x => x is not ("Attack" or "Block")) => "MustCombat.Kind",
             CantBeTargeted cantBe when cantBe.By?.Any(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities")) == true => $"CantBeTargeted.{cantBe.By.First(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities"))}",
             CantBeTargeted { Duration: { } duration } when !Keeps(duration) => $"CantBeTargeted.Duration[{Describe(duration)}]",
-            EffectEvent { Effect: not (Draw or Sacrifice or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
+            EffectEvent { Effect: not (Draw or Sacrifice or Discard or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
             EffectEvent { Effect: KeywordAction { Actions: [var acted] } } when !KeywordActions.Supported.Contains(acted.Keyword) => $"EffectEvent.KeywordAction.{acted.Keyword}",
             EffectEvent { Effect: DealDamage { Portions: [{ To: not (null or Self or PlayerSelector or ObjectSelector) } or { Amount: not (null or Bound { Value: Fixed }) }] } } => "EffectEvent.DealDamage.Portion",
             CombatRestriction { Duration: { } duration } when !Keeps(duration) => $"CombatRestriction.Duration[{Describe(duration)}]",

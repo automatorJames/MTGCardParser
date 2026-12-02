@@ -520,6 +520,8 @@ public static class Conditions
             case Did:
                 return ctx.Game?.LastOptionalTaken;
             // "If the gift was promised", "if tribute wasn't paid", "if evidence was collected": choices made as the spell was cast or the permanent entered.
+            case MTGRulesIR.Model.ChoiceMade { Choice: "RevealedCard" }:
+                return ctx.Source is { } revealedFor && state.Object(revealedFor)?.WasCastWith("RevealedCard") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" }:
                 return ctx.Source is { } gifted && state.Object(gifted)?.WasCastWith("GiftPromised") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "EvidenceCollected" }:
