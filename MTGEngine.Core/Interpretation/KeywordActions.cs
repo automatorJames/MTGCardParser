@@ -48,8 +48,10 @@ public static class KeywordActions
                     var state = ctx.State;
                     var army = state.Battlefield.FirstOrDefault(x => x.Controller == ctx.Controller && Characteristics.Of(state, x).Subtypes.Contains("Army"))?.Id
                         ?? game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Army"], Colors: ["Black"], Power: new Fixed(0), Toughness: new Fixed(0)), ctx.Controller);
-                    if (keyword.Parameter is { Length: > 1 } kind)
-                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(army, 0, 0, [], null, TypeChange: new TypeChange(Subtypes: [CardDefinition.Normalize(kind.TrimEnd('s'))], InAddition: true))));
+                    // "Amass zombies 1", "amass orcs 2": the army is also of that type; a line that names none is read as zombies, the original kind.
+                    var kind = keyword.Parameter is { Length: > 1 } named ? CardDefinition.Normalize(named.TrimEnd('s')) : "Zombie";
+                    if (game.State.Object(army) is { } armyNow && !Characteristics.Of(game.State, armyNow).Subtypes.Contains(kind))
+                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(army, 0, 0, [], null, TypeChange: new TypeChange(Subtypes: [kind], InAddition: true))));
                     if (amount > 0)
                         game.Emit(new CountersChanged(army, "+1/+1", amount));
                     ctx = ctx with { Last = [TargetRef.Of(army)], Affected = [TargetRef.Of(army)] };

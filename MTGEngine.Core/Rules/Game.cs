@@ -1566,7 +1566,9 @@ public sealed partial class Game
                         continue;
                     }
                 }
-                if (obj.Card.IsSaga && obj.Card.FinalChapter is { } final && obj.CountersOf("lore") >= final && !State.Stack.Any(x => x.Source == obj.Id && x.Kind == StackKind.Triggered))
+                // A saga is sacrificed once its last chapter has triggered and left the stack: not while that chapter is on the stack, nor before its lore counters have been read for triggers.
+                if (obj.Card.IsSaga && obj.Card.FinalChapter is { } final && obj.CountersOf("lore") >= final && !State.Stack.Any(x => x.Source == obj.Id && x.Kind == StackKind.Triggered)
+                    && !_pending.Any(x => x.Event is CountersChanged { Kind: "lore", Delta: > 0 } lore && lore.Object == obj.Id))
                 {
                     Sacrifice(obj.Controller, obj.Id);
                     changed = true;
@@ -1817,7 +1819,13 @@ public sealed partial class Game
             if (obj.Card.IsPlaneswalker && obj.Card.Loyalty is { } loyalty)
                 Emit(new CountersChanged(id, "loyalty", loyalty));
             if (obj.Card.IsSaga)
-                Emit(new CountersChanged(id, "lore", 1));
+            {
+                // Read ahead: "choose a chapter and start with that many lore counters" (the skipped chapters don't trigger: Triggers.For).
+                var chapter = obj.Card.Keywords.Contains("ReadAhead") && obj.Card.FinalChapter is { } final && final > 1
+                    ? Math.Clamp(Decide(new ChooseNumber(State.Object(id)?.Controller ?? obj.Controller, $"Read ahead: choose a chapter of {obj.Card.Name}", 1, final)).Number, 1, final)
+                    : 1;
+                Emit(new CountersChanged(id, "lore", chapter));
+            }
             // A daybound permanent entering starts the day if it's neither day nor night; if it's night, it enters transformed.
             if (obj.Card.Keywords.Contains("Daybound") && !State.Object(id).Transformed)
             {
@@ -1992,6 +2000,8 @@ public sealed partial class Game
         }
         else
         {
+            if (!target.IsObject)
+                return;
             var victim = State.Object(target.Object.Value);
             if (victim is null || victim.Zone != Zone.Battlefield)
                 return;

@@ -416,6 +416,12 @@ public static class Resolver
         return ctx.TriggerSubject is { IsPlayer: true } subject ? [subject.Player.Value] : [];
     }
 
+    /// <summary>The player controlling what a reference points at: a permanent or card (its controller), or a spell or ability on the stack.</summary>
+    static PlayerId? ControllerOf(TargetRef what, EffectContext ctx) =>
+        what.IsObject ? (ctx.State.Object(what.Object.Value) ?? ctx.State.LastKnownOf(what.Object.Value))?.Controller
+        : what.IsAbility ? ctx.State.Stack.FirstOrDefault(x => x.Id == what.Ability.Value)?.Controller
+        : what.IsPlayer ? what.Player : null;
+
     static ImmutableList<TargetRef> Referenced(Reference reference, EffectContext ctx)
     {
         if (reference.Binding is { } binding && ctx.Binds.TryGetValue(binding, out var bound))
@@ -426,7 +432,12 @@ public static class Resolver
         if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is "it" or "its" or "it's" && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } acted)
             return acted;
         if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
+        {
+            // "That player" about a spell or ability the trigger is about ("becomes the target of a spell or ability an opponent controls"): its controller.
+            if (reference.Text is "that player" && !subject.IsPlayer)
+                return ControllerOf(subject, ctx) is { } controller ? [TargetRef.Of(controller)] : [];
             return [subject];
+        }
         // "Target player … permanents they control": a player word with nothing before it is that player.
         if (ctx.Last is null or { Count: 0 } && reference.Text is "they" or "their" or "them" or "that player")
         {
