@@ -35,6 +35,8 @@ written. "Pairs" counts the deck pairs one agent won both games of.
 | Heuristic: random ability chance 0.5 / 0.08 vs 0.25 | pairs 28–69 / 62–27 | random activations cost games |
 | Heuristic: always yes to yes-or-no; land choice alone; no extra attacker | 49.7%, 50.3%, 50.7% | neutral |
 | Heuristic: mulligan by land count vs always keep | 49.7% over 2,000 games | neutral |
+| Search horizon 2 vs 1 | 42.2% over 200 games, pairs 7–15, twice the time per decision | worse: horizon 1 kept |
+| Heuristic: removal only at a worthy creature; counter only spells of mana value 2 or 3+ | 50.1–50.2% over 2,000 games each | neutral, not kept |
 | Role-conditioned evaluation fit (who's the beatdown) | held-out log loss 0.489 vs 0.499 | prediction better; arena pending |
 
 ## Phase 1: measure well
@@ -108,7 +110,7 @@ improvements will be worth 2 to 5 points, so measurement comes first.
     - **What:** test horizon 2 against 1, and 96 rollouts against 48, in the arena.
     - **Why:** each is a simple setting, and either may be worth several points.
     - **Cost:** runs only.
-12. **Plan the remaining choices.**
+12. **Plan the remaining choices.** *(Modes done: the flat search plans a modal spell's mode, and targets for each.)*
     - **What:** plan modes, X values, which costs to pay and which cards to discard the way targets are planned, with
       a probe that stops at the prompt and one candidate per likely answer. "Cast Fireball for X = 5 at the
       opponent" becomes one candidate.

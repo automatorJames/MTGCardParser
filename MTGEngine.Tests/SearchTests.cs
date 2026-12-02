@@ -209,4 +209,23 @@ public sealed class SearchTests
 
         Assert.True(game.State.Winner == Me, $"no win; last search: {string.Join("; ", tree.LastSearch.Select(x => $"{x.Move} {x.Visits} {x.WinChance:F2}"))}");
     }
+
+    [Fact]
+    public void TheFlatSearchChoosesTheModeThatWins()
+    {
+        var search = new SearchAgent(new LastMode(), new SearchOptions(Rollouts: 16, Seed: 7, Parallelism: 1, RolloutPolicy: _ => new LastMode()));
+        var game = GameExtensions.Started(
+            Cards.DeckOf("A", (Cards.Named("Boros Charm"), 1), (Cards.Basic("Mountain"), 10), (Cards.Basic("Plains"), 9)),
+            Cards.DeckOf("B", (Cards.Basic("Forest"), 20)), search, new PassiveAgent());
+        var them = new PlayerId(1);
+        if (game.Find("Boros Charm", Zone.Hand) is null)
+            game.MoveToZone(game.Find("Boros Charm").Id, Zone.Hand);
+        foreach (var name in new[] { "Mountain", "Plains" })
+            game.MoveToZone(game.State.Player(Me).Library.Select(game.State.Object).First(x => x.Card.Name == name).Id, Zone.Battlefield, Me);
+        game.Emit(new LifeChanged(them, -16, "test"));
+
+        game.Run(maxTurns: 1);
+
+        Assert.True(game.State.Winner == Me, $"no win; last search: {string.Join("; ", search.LastSearch.Select(x => $"{x.Plan} {x.Rollouts} {x.WinChance:F2}"))}");
+    }
 }

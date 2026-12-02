@@ -42,7 +42,7 @@ public sealed class SearchStats
 /// One candidate a search tries: an action by its index among those offered and, with passing just before combat, how
 /// to attack or block when the declaration comes (null: as the fallback agent would).
 /// </summary>
-public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, ImmutableList<TargetRef> Targets = null)
+public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, ImmutableList<TargetRef> Targets = null, int? Mode = null, string ModeText = null)
 {
     public string Describe(GameState state, ImmutableList<LegalAction> actions)
     {
@@ -54,6 +54,8 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
             ActivateAbility ability => $"activate {Name(ability.Source)}",
             var other => other.ToString(),
         };
+        if (ModeText is not null)
+            text += $" ({ModeText})";
         if (Targets is not null)
             text += $" at {string.Join(", ", Targets.Select(x => x.IsPlayer ? $"player {x.Player}" : x.IsObject ? Name(x.Object.Value) : "a spell"))}";
         if (Attackers is not null)
@@ -93,6 +95,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <summary>The targets chosen with the action just taken, for its target prompt.</summary>
     ImmutableList<TargetRef> _targetPlan;
+    int? _modePlan;
 
     public SearchStats Stats { get; } = new();
 
@@ -120,8 +123,12 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 return chosen.Where(targets.Candidates.Contains).ToList() is { Count: > 0 } legal && legal.Count >= targets.Min
                     ? DecisionResponse.Of(legal.Take(targets.Max))
                     : fallback.Decide(state, decision);
+            case ChooseOne { Prompt: ModePrompt } modes when _modePlan is { } mode && mode < modes.Options.Count:
+                _modePlan = null;
+                return DecisionResponse.Choose(mode);
             case ChooseAction choose when game.CanCopy:
                 _targetPlan = null;
+                _modePlan = null;
                 break;
             default:
                 return fallback.Decide(state, decision);
@@ -151,6 +158,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             Stats.AttackPlans++;
         }
         _targetPlan = best.Targets;
+        _modePlan = best.Mode;
         if (best.Blocks is not null)
         {
             _blockPlan = (state.Turn, best.Blocks);
@@ -183,27 +191,31 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         return plans;
     }
 
+    /// <summary>The prompt a modal spell's mode is chosen with as it's cast.</summary>
+    const string ModePrompt = "Choose a mode";
+
     /// <summary>
-    /// The action as one candidate, or, when it targets and there's a choice, one candidate for each of its likeliest
-    /// targets. Its target prompt is found by starting the action on a copy and stopping there.
+    /// The action as one candidate, or, when there's a choice to make as it starts, one candidate for each of its modes
+    /// (up to four) and, for each mode, each of its likeliest targets. The prompts are found by starting the action on a
+    /// copy and stopping at them.
     /// </summary>
     IEnumerable<Plan> Targeted(Game game, ChooseAction choose, int action)
     {
         if (_options.TargetOptions <= 1 || choose.Options[action] is not (CastSpell or ActivateAbility) || choose.Options.Count == 1)
             return [new Plan(action)];
-        var probe = new Probe(action);
-        var agents = game.State.Players.Select(p => p.Id == choose.Player ? probe : (IDecisionMaker)new Probe(-1)).ToList();
-        try
-        {
-            game.Copy(agents, seed: 0).Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn);
-        }
-        catch (ProbeDone)
-        {
-        }
-        catch (Exception)
-        {
+        var probe = Run(game, choose, action, null);
+        if (probe is null)
             return [new Plan(action)];
-        }
+        if (probe.Modes is { Options.Count: > 1 } modes)
+            return modes.Options.Take(4).SelectMany((text, mode) => Run(game, choose, action, mode) is { } moded
+                ? WithTargets(action, moded).Select(x => x with { Mode = mode, ModeText = text })
+                : [new Plan(action, Mode: mode, ModeText: text)]).ToList();
+        return WithTargets(action, probe);
+    }
+
+    /// <summary>One candidate for each of the likeliest targets the probe found, or the action alone when it found no choice of target.</summary>
+    List<Plan> WithTargets(int action, Probe probe)
+    {
         if (probe.Found is not { Candidates.Count: > 1 } prompt)
             return [new Plan(action)];
         var ranked = HeuristicAgent.Rank(probe.State, prompt);
@@ -214,11 +226,34 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         }).ToList();
     }
 
-    /// <summary>Starts an action on a copy and stops at its first target prompt, noting it; any other player's decision, or the next action choice, stops it with nothing found.</summary>
-    sealed class Probe(int action) : IDecisionMaker
+    /// <summary>Starts the action on a copy (with the mode, if given) and runs it to its first target or mode prompt; null if the copy failed.</summary>
+    static Probe Run(Game game, ChooseAction choose, int action, int? mode)
     {
-        bool _acted;
+        var probe = new Probe(action, mode);
+        var agents = game.State.Players.Select(p => p.Id == choose.Player ? probe : (IDecisionMaker)new Probe(-1, null)).ToList();
+        try
+        {
+            game.Copy(agents, seed: 0).Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn);
+        }
+        catch (ProbeDone)
+        {
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+        return probe;
+    }
+
+    /// <summary>
+    /// Starts an action on a copy and stops at its first target prompt, or at its mode prompt when no mode is given,
+    /// noting it; any other player's decision, or the next action choice, stops it with nothing found.
+    /// </summary>
+    sealed class Probe(int action, int? mode) : IDecisionMaker
+    {
+        bool _acted, _moded;
         public ChooseTargets Found { get; private set; }
+        public ChooseOne Modes { get; private set; }
         public GameState State { get; private set; }
         readonly HeuristicAgent _meanwhile = new(0);
 
@@ -230,6 +265,14 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             {
                 _acted = true;
                 return DecisionResponse.Choose(action);
+            }
+            if (decision is ChooseOne { Prompt: ModePrompt } modes && !_moded)
+            {
+                _moded = true;
+                if (mode is { } chosen)
+                    return DecisionResponse.Choose(Math.Min(chosen, modes.Options.Count - 1));
+                (Modes, State) = (modes, state);
+                throw new ProbeDone();
             }
             if (decision is ChooseTargets { Prompt: "Choose a target" } targets)
             {
@@ -316,7 +359,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <summary>Carries out the plan in a rollout: its action at the decision the copy resumes with, and its attack or block when that declaration comes this turn; then plays as the rollout agent.</summary>
     sealed class Forced(Plan plan, int turn, IDecisionMaker then) : IDecisionMaker
     {
-        bool _acted, _attacked, _blocked, _targeted;
+        bool _acted, _attacked, _blocked, _targeted, _moded;
 
         public DecisionResponse Decide(GameState state, Decision decision)
         {
@@ -324,6 +367,11 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             {
                 _acted = true;
                 return DecisionResponse.Choose(plan.Action);
+            }
+            if (plan.Mode is { } mode && !_moded && decision is ChooseOne { Prompt: ModePrompt } modes)
+            {
+                _moded = true;
+                return DecisionResponse.Choose(Math.Min(mode, modes.Options.Count - 1));
             }
             if (plan.Targets is { } chosen && !_targeted && decision is ChooseTargets { Prompt: "Choose a target" } targets)
             {
