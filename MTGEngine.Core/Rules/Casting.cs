@@ -742,9 +742,9 @@ public sealed partial class Game
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
             }
             // "If the gift was promised, instead …", "if evidence was collected, instead …": known as the spell is cast, so only one version's targets are asked for.
-            case Conditional { If: MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" or "EvidenceCollected" or "RevealedCard" } made } conditional:
+            case Conditional { If: MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" or "GiftNotPromised" or "EvidenceCollected" or "RevealedCard" } made } conditional:
             {
-                var taken = options.Contains(made.Choice);
+                var taken = made.Choice == "GiftNotPromised" ? !options.Contains("GiftPromised") : options.Contains(made.Choice);
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
             }
             case Conditional conditional:

@@ -598,5 +598,8 @@ public static class KeywordAbilities
                 yield return "ProtectionFrom" + CardDefinition.Normalize(part.Replace("from ", ""));
         if (name == "Toxic" && keyword.Amount is Fixed { Value: var poison })
             yield return $"Toxic:{poison}";
+        // "Legendary landwalk", "nonbasic landwalk": the kind of land in the name, as "islandwalk" has it.
+        if (name == "Landwalk" && keyword.Parameter is { Length: > 0 } landKind)
+            yield return CardDefinition.Normalize(landKind) + "walk";
     }
 }

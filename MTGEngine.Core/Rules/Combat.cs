@@ -252,7 +252,9 @@ public sealed partial class Game
         // Landwalk: unblockable while the defending player controls a land of the type.
         foreach (var keyword in attackerTraits.Keywords)
             if (Keywords.Landwalk(keyword) is { } landType && !attackerTraits.Cant("Landwalk")
-                && State.Battlefield.Any(x => x.Controller == blocker.Controller && Characteristics.Of(State, x).Subtypes.Contains(landType)))
+                && State.Battlefield.Any(x => x.Controller == blocker.Controller && Characteristics.Of(State, x) is var land && (land.Subtypes.Contains(landType)
+                    // "Legendary landwalk", "nonbasic landwalk": a land of the supertype, or a land without the basic one.
+                    || land.Types.Contains("Land") && (land.Supertypes.Contains(landType) || landType == "Nonbasic" && !land.Supertypes.Contains("Basic")))))
                 return false;
         // "Can block only creatures with flying."
         foreach (var rule in blockerTraits.Rules.Where(r => r.Cant == "BlockOnly"))

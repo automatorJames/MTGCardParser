@@ -150,7 +150,7 @@ public static class Filters
         };
 
     /// <summary>The designations the engine tracks: equipped, enchanted, face down, monstrous, modified.</summary>
-    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Enchanted", "FaceDown", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained", "Renowned"];
+    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Enchanted", "FaceDown", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained", "Renowned", "Suspected"];
 
     public static bool Designated(GameState state, GameObject obj, string designation)
     {
@@ -166,6 +166,7 @@ public static class Filters
             "Saddled" => state is not null && obj.Chosen("SaddledTurn") == state.Turn.ToString(),
             "Prepared" => Game.IsPrepared(obj),
             "Renowned" => obj.CountersOf("renowned") > 0 || obj.Chosen("Renowned") == "true",
+            "Suspected" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Suspected") == true && x.ActiveIn(state)),
             "Monstrous" => obj.CountersOf("monstrous") > 0,
             "Modified" => obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous")) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
             _ => false,
@@ -195,6 +196,7 @@ public static class Filters
             "SpellStatus" => qualifier.Quality == "Kicked" && obj.WasCastWith("Kicked"),
             "SpellTurnScope" => true,
             "TapState" => qualifier.Quality == "Tapped" ? obj.Tapped : !obj.Tapped,
+            "CardState" => qualifier.Quality switch { "FaceDown" => obj.FaceDown, "FaceUp" => !obj.FaceDown, "Foretold" => obj.Chosen("ForetoldTurn") is not null, _ => false },
             "CombatState" => qualifier.Quality switch
             {
                 "Attacking" => obj.Attacking,

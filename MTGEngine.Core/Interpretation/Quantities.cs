@@ -43,7 +43,8 @@ public static class Quantities
                 var kind = counters.Filter.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "CounterKind")?.Quality;
                 var on = counters.Filter.With?.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.On)?.To;
                 var holders = on is null ? ctx.State.Battlefield.Select(x => x.Id).ToImmutableList() : Resolver.Objects(on, ctx);
-                return holders.Select(ctx.State.Object).Where(x => x is not null)
+                // "The number of +1/+1 counters on this creature" as it dies: as it last was on the battlefield.
+                return holders.Select(id => ctx.State.Object(id) is { Zone: Zone.Battlefield } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)).Where(x => x is not null)
                     .Sum(x => kind is null ? x.CounterMap.Where(c => c.Key != "deathtouch-damage" && c.Key != "regeneration-shield").Sum(c => c.Value) : x.CountersOf(kind));
             }
             // "The number of creatures in your party": up to one each of cleric, rogue, warrior and wizard.
@@ -527,6 +528,8 @@ public static class Conditions
             // "If the gift was promised", "if tribute wasn't paid", "if evidence was collected": choices made as the spell was cast or the permanent entered.
             case MTGRulesIR.Model.ChoiceMade { Choice: "RevealedCard" }:
                 return ctx.Source is { } revealedFor && state.Object(revealedFor)?.WasCastWith("RevealedCard") == true;
+            case MTGRulesIR.Model.ChoiceMade { Choice: "GiftNotPromised" }:
+                return ctx.Source is { } ungifted && state.Object(ungifted)?.WasCastWith("GiftPromised") != true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" }:
                 return ctx.Source is { } gifted && state.Object(gifted)?.WasCastWith("GiftPromised") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "EvidenceCollected" }:

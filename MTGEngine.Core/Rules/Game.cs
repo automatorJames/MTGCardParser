@@ -1934,6 +1934,12 @@ public sealed partial class Game
                         return;
                     if (enters.States?.Contains("Tapped") == true)
                         tapped = true;
+                    // "Enters tapped and attacking": tapped, and attacking in the combat under way (Interpreter EnterAttacking).
+                    if (enters.States?.Contains("TappedAndAttacking") == true)
+                    {
+                        tapped = true;
+                        onEntry.Add(new EnterAttacking());
+                    }
                     // "Enters prepared": the designation is recorded once it's on the battlefield.
                     if (enters.States?.Contains("Prepared") == true)
                         onEntry.Add(new BecomesAspect(new Self(), [new Term("Prepared", "PermanentDesignation")], Verb: "Becomes"));

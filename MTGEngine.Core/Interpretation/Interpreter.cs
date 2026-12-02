@@ -602,6 +602,23 @@ public static class Interpreter
 
             // "Double the number of +1/+1 counters on it": as many again of that kind (each kind, for "each kind of counter").
             // Each target gets one counter, and what's left goes one at a time around them again.
+            case DistributeCounters { Targeted: false, Among: ObjectSelector pool } spread:
+            {
+                var total = Quantities.Evaluate(spread.Counters.Count, ctx) ?? 0;
+                var candidates = Resolver.Objects(pool with { Quantifier = Quantifier.All, Count = null }, ctx).Where(id => state.Object(id) is { Zone: Zone.Battlefield }).Select(TargetRef.Of).ToImmutableList();
+                if (candidates.Count == 0 || total <= 0 || spread.Counters.Kind is not { } spreadKind)
+                    return ctx;
+                var picked = game.Decide(new ChooseTargets(ctx.Controller, "Distribute counters among", candidates, 1, candidates.Count)).Targets?.Where(candidates.Contains).Distinct().Select(x => x.Object.Value).ToList() ?? [];
+                if (picked.Count == 0)
+                    picked = [candidates[0].Object.Value];
+                var share = picked.ToDictionary(x => x, _ => 0);
+                for (var i = 0; i < total; i++)
+                    share[picked[i % picked.Count]]++;
+                foreach (var (id, count) in share.Where(x => x.Value > 0))
+                    game.Emit(new CountersChanged(id, spreadKind, count));
+                return ctx with { Affected = share.Where(x => x.Value > 0).Select(x => TargetRef.Of(x.Key)).ToImmutableList(), LastAmount = total };
+            }
+
             case DistributeCounters { Targeted: true, Among: ObjectSelector among } distribute:
             {
                 var total = Quantities.Evaluate(distribute.Counters.Count, ctx) ?? 0;
@@ -786,6 +803,10 @@ public static class Interpreter
 
             case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Saddled" }], Negated: false } saddled:
                 return Execute(new BecomeSaddled(saddled.Objects), ctx);
+
+            // "It becomes suspected": the suspect action.
+            case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Suspected" }], Negated: false } suspected:
+                return Execute(new KeywordAction([new KeywordInstance("Suspect")], Objects: suspected.Objects ?? new Self()), ctx);
 
             // "It becomes renowned": recorded on the permanent (Filters.Designated).
             case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Renowned" }], Negated: false } renowned:
@@ -1694,7 +1715,14 @@ public static class Interpreter
             case Delayed delayed:
             {
                 var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } || delayed.When is PhaseEvent { At.Next: false } ? state.Turn : (int?)null;
-                var subject = ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
+                // What the trigger is about: what its effect names by a binding, else what was just affected, else what set it off.
+                // "Exile up to one target creature. return that card at the beginning of the next end step" with nothing exiled sets up nothing.
+                var named = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.Effect).OfType<Reference>().Select(r => r.Binding).Where(b => b is not null).Distinct().ToList();
+                var bound = named.Select(b => ctx.Binds.TryGetValue(b, out var found) ? found : null).FirstOrDefault(x => x is { Count: > 0 });
+                var acted = (ctx.Affected ?? ctx.Last)?.Where(x => x.IsObject).ToImmutableList();
+                if (named.Count > 0 && bound is null && acted is null or { Count: 0 })
+                    return ctx;
+                var subject = bound?.FirstOrDefault() ?? acted?.FirstOrDefault() ?? ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
                 game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, delayed.Effect, ctx.Controller, ctx.Source, subject, expires)));
                 return ctx;
             }

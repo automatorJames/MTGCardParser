@@ -421,7 +421,7 @@ public static class KeywordActions
                 {
                     ImmutableList<ObjectId> suspects = action.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.ForEffect(action.Objects, ctx);
                     foreach (var id in suspects)
-                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, ["Menace"], null, Restrictions: ["Block"])));
+                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, ["Menace"], null, Restrictions: ["Block", "Suspected"])));
                     if (suspects.Count > 0)
                         ctx = ctx with { Last = suspects.Select(TargetRef.Of).ToImmutableList(), Affected = suspects.Select(TargetRef.Of).ToImmutableList() };
                     break;
