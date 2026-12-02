@@ -189,8 +189,22 @@ public sealed partial class Game
         [nameof(TimingKind.SorcerySpeed), nameof(TimingKind.InstantSpeed), nameof(TimingKind.OnceEachTurn), nameof(TimingKind.Once), "If", "During", "AnyPlayer", "TimesEachTurn"];
 
     /// <summary>Whether a combat rule applies now: its condition holds (judged from its source).</summary>
-    bool RuleHolds(CombatRule rule) =>
-        rule.If is null || Conditions.Evaluate(rule.If, new EffectContext(this, rule.Controller, rule.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true;
+    /// <summary>
+    /// Whether a combat rule's condition holds: on the game as it is or on a provisional state (<paramref name="among"/>, the
+    /// attackers as declared), about the creature the rule is judged for ("creatures that attacked during their controller's
+    /// last turn can't attack": "it" is that creature).
+    /// </summary>
+    bool RuleHolds(CombatRule rule, ObjectId? about = null, GameState among = null)
+    {
+        if (rule.If is null)
+            return true;
+        var ctx = among is null
+            ? new EffectContext(this, rule.Controller, rule.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))
+            : EffectContext.Snapshot(among, rule.Controller, rule.Source);
+        if (about is { } creature)
+            ctx = ctx with { Subject = TargetRef.Of(creature), Last = [TargetRef.Of(creature)] };
+        return Conditions.Evaluate(rule.If, ctx) == true;
+    }
 
     /// <summary>Whether <paramref name="other"/> is one of the creatures a rule's "by" names (for "can't be blocked by walls", "can't block creatures with power 2 or greater", "can't block it").</summary>
     bool RuleNames(CombatRule rule, GameObject other) =>

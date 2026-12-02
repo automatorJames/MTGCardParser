@@ -149,7 +149,12 @@ public static class Reducer
     {
         var next = ApplyCore(state, evt);
         if (evt is TurnBegan)
-            return next with { LastTurnEvents = state.ThisTurnEventList, ThisTurnEvents = ImmutableList<GameEvent>.Empty };
+            return next with
+            {
+                LastTurnEvents = state.ThisTurnEventList,
+                LastTurnEventsByPlayer = (state.LastTurnEventsByPlayer ?? ImmutableDictionary<PlayerId, ImmutableList<GameEvent>>.Empty).SetItem(state.ActivePlayer, state.ThisTurnEventList),
+                ThisTurnEvents = ImmutableList<GameEvent>.Empty,
+            };
         return History.Kept(evt) ? next with { ThisTurnEvents = next.ThisTurnEventList.Add(evt) } : next;
     }
 

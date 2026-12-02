@@ -31,6 +31,7 @@ public static class History
     [
         "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "DealtDamage", "DealtDamageToYou",
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
+        "Attacks", "Blocks",
     ];
 
     /// <summary>Whether <see cref="Evaluate"/> can answer this condition.</summary>
@@ -38,7 +39,7 @@ public static class History
 
     public static bool Supported(Happened happened) =>
         happened is { Span: "ThisWay", Event: PlayerAction { Action: var thisWay } } && ThisWayActions.Contains(thisWay) ||
-        happened.Span is "ThisTurn" or "LastTurn" or "ThisCombat" or null && happened.Event switch
+        happened.Span is "ThisTurn" or "LastTurn" or "ThisCombat" or "DuringYourLastTurn" or "DuringItsControllersLastTurn" or null && happened.Event switch
         {
             NamedEvent named => NamedEvents.Contains(named.Kind),
             PlayerAction action => PlayerActions.Contains(action.Action) && (!action.FromHand || action.Action is "Cast" or "DidntCast"),
@@ -52,7 +53,13 @@ public static class History
         if (!Supported(happened))
             return null;
         var state = ctx.State;
-        var events = happened.Span == "LastTurn" ? state.LastTurnEventList : state.ThisTurnEventList;
+        var events = happened.Span switch
+        {
+            "LastTurn" => state.LastTurnEventList,
+            "DuringYourLastTurn" => state.LastTurnEventsOf(ctx.Controller),
+            "DuringItsControllersLastTurn" => happened.Event is ObjectEvent { Subject: var its } && Subjects(its, ctx).FirstOrDefault() is { } about && state.Object(about) is { } whose ? state.LastTurnEventsOf(whose.Controller) : ImmutableList<GameEvent>.Empty,
+            _ => state.ThisTurnEventList,
+        };
         var you = ctx.Controller;
 
         // "As long as you've completed a dungeon": at any point in the game.
@@ -151,12 +158,13 @@ public static class History
             case ObjectEvent objectEvent:
             {
                 // Who it's about: the object a filter is testing ("target creature that was dealt damage this turn"), the source, or a selector's matches.
+                var named = objectEvent.Subject is null or Self or ObjectSelector ? null : Subjects(objectEvent.Subject, ctx);
                 Func<ObjectId, Zone, bool> about = objectEvent.Subject switch
                 {
                     null => (id, _) => ctx.Subject is { IsObject: true } subject ? subject.Object == id : id == ctx.Source,
                     Self => (id, _) => id == ctx.Source,
                     ObjectSelector selector => (id, zone) => state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, selector.Other ? ctx.Source : null, ctx: ctx),
-                    var other => (id, _) => Resolver.Objects(other, ctx).Contains(id),
+                    _ => (id, _) => named.Contains(id),
                 };
                 var count = objectEvent.Events.Sum(name => name switch
                 {
@@ -169,6 +177,9 @@ public static class History
                     "PutThere" => events.OfType<ZoneMoved>().Count(x => state.Object(x.Object) is { } arrived && x.To == arrived.Zone && about(x.Object, arrived.Zone)),
                     "PutThereFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && state.Object(x.Object) is { } arrived && x.To == arrived.Zone && about(x.Object, arrived.Zone)),
                     "Attacked" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield))),
+                    // "Unless a creature with greater power also attacks", "if a creature you control attacks": another creature among the attackers declared.
+                    "Attacks" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield) && (objectEvent.Subject is not ObjectSelector || id != ctx.Source))),
+                    "Blocks" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield) && (objectEvent.Subject is not ObjectSelector || id != ctx.Source))),
                     "Blocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "AttackedOrBlocked" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield))) + events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "DidntAttack" => events.OfType<AttackersDeclared>().Any(x => x.Attackers.Any(id => about(id, Zone.Battlefield))) ? 0 : 1,
@@ -191,6 +202,15 @@ public static class History
             default:
                 return null;
         }
+    }
+
+    /// <summary>The objects a reference names: what it resolves to, or, for an aura's or equipment's "it" naming nothing, what the source is attached to.</summary>
+    static ImmutableList<ObjectId> Subjects(Selector subject, EffectContext ctx)
+    {
+        var objects = subject is null or Self ? (ctx.Source is { } self ? [self] : []) : Resolver.Objects(subject, ctx);
+        if (objects.Count == 0 && subject is Reference && ctx.Source is { } holder && ctx.State.Object(holder)?.AttachedTo is { } host)
+            objects = [host];
+        return objects;
     }
 
     static bool Holds(int count, Quantity wanted, EffectContext ctx) =>

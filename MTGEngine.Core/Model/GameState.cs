@@ -200,6 +200,7 @@ public sealed record GameState(
     ImmutableList<DrawReplacement> DrawReplacements = null,
     ImmutableList<GameEvent> ThisTurnEvents = null,
     ImmutableList<GameEvent> LastTurnEvents = null,
+    ImmutableDictionary<PlayerId, ImmutableList<GameEvent>> LastTurnEventsByPlayer = null,
     ImmutableList<LinkedExile> LinkedExiles = null,
     ImmutableList<ExileLink> ExileLinks = null,
     ImmutableList<PlayRestriction> PlayRestrictions = null,
@@ -237,6 +238,9 @@ public sealed record GameState(
     /// <summary>What happened this turn and last turn, for "if a creature died this turn" (see <see cref="History"/>).</summary>
     public ImmutableList<GameEvent> ThisTurnEventList => ThisTurnEvents ?? ImmutableList<GameEvent>.Empty;
     public ImmutableList<GameEvent> LastTurnEventList => LastTurnEvents ?? ImmutableList<GameEvent>.Empty;
+
+    /// <summary>What happened during the player's last turn (the turn they were the active player), for "if it attacked during your last turn".</summary>
+    public ImmutableList<GameEvent> LastTurnEventsOf(PlayerId player) => LastTurnEventsByPlayer?.GetValueOrDefault(player) ?? ImmutableList<GameEvent>.Empty;
 
     public ImmutableList<ZoneReplacement> ZoneReplacementList => ZoneReplacements ?? ImmutableList<ZoneReplacement>.Empty;
 

@@ -16,7 +16,7 @@ public sealed partial class Game
             .Where(x =>
             {
                 var traits = Characteristics.Of(State, x);
-                return traits.IsCreature && (!traits.HasKeyword("Defender") || traits.Cant("AttackDespiteDefender")) && !traits.Cant("Attack") && !AttackForbidden(traits)
+                return traits.IsCreature && (!traits.HasKeyword("Defender") || traits.Cant("AttackDespiteDefender")) && !traits.Cant("Attack") && !AttackForbidden(traits, x.Id)
                     && (!x.EnteredThisTurn || traits.HasKeyword("Haste") || traits.Cant("AttackAsThoughHaste"));
             })
             .Select(x => x.Id)
@@ -29,6 +29,7 @@ public sealed partial class Game
         var attackers = (response.Objects ?? ImmutableList<ObjectId>.Empty).Where(candidates.Contains).Distinct().ToImmutableList();
         // Creatures that attack each combat if able do.
         attackers = attackers.AddRange(candidates.Where(id => !attackers.Contains(id) && Characteristics.Of(State, State.Object(id)).Cant("MustAttack")));
+        attackers = SettleAttackers(attackers, candidates, active);
         // "Can't attack alone."
         if (attackers.Count == 1 && Characteristics.Of(State, State.Object(attackers[0])).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r)))
             attackers = [];
@@ -140,6 +141,8 @@ public sealed partial class Game
         if (chosen.Count == 1 && Characteristics.Of(State, State.Object(chosen[0].Blocker)).Rules.Any(r => r.Cant == "Block" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r)))
             chosen.Clear();
 
+        SettleBlockers(chosen, defender);
+
         // Menace: an attacker blocked by exactly one creature isn't blocked.
         foreach (var attacker in attackers)
             if (Characteristics.Of(State, attacker).HasKeyword("Menace") && chosen.Count(x => x.Attacker == attacker.Id) == 1)
@@ -152,6 +155,26 @@ public sealed partial class Game
         Emit(new BlockersDeclared(defender, chosen.ToImmutableList()));
     }
 
+    /// <summary>
+    /// The blocks as declared together: a creature that "can't block unless a creature with greater power also blocks" or "unless
+    /// at least two other creatures block" doesn't unless the others declared meet its requirement; judged against the blocks
+    /// provisionally declared, again after each change, until nothing changes.
+    /// </summary>
+    void SettleBlockers(List<(ObjectId Blocker, ObjectId Attacker)> chosen, PlayerId defender)
+    {
+        var rounds = chosen.Count + 1;
+        for (var round = 0; round < rounds; round++)
+        {
+            var among = Reducer.Apply(State, new BlockersDeclared(defender, chosen.ToImmutableList()));
+            var leaving = chosen.Select(x => x.Blocker).Distinct()
+                .Where(id => among.Object(id) is { } blocker && Characteristics.Of(among, blocker).Rules.Any(r => r.Cant == "Block" && r.Modifiers is not { Count: > 0 } && r.By is null && AboutThisCombat(r.If) && RuleHolds(r, id, among)))
+                .ToList();
+            if (leaving.Count == 0)
+                break;
+            chosen.RemoveAll(x => leaving.Contains(x.Blocker));
+        }
+    }
+
     /// <summary>How many attackers a creature may block: one, "an additional creature" two, "any number of creatures" all.</summary>
     int BlocksAllowed(GameObject blocker)
     {
@@ -162,10 +185,40 @@ public sealed partial class Game
     }
 
     /// <summary>Whether no one attacking may be attacked by this creature: "can't attack unless …", "creatures can't attack you".</summary>
-    bool AttackForbidden(Characteristics traits) =>
+    /// <summary>
+    /// Whether a conditional "can't attack" rule keeps the creature home: judged on the state as it is, where a rule about the
+    /// other attackers ("unless a creature with greater power also attacks") waits for the attackers to be declared, or on the
+    /// attackers provisionally declared (<paramref name="among"/>), where every rule is judged.
+    /// </summary>
+    bool AttackForbidden(Characteristics traits, ObjectId creature, GameState among = null) =>
         traits.Rules.Any(r => r.Cant == "Attack" && r.Modifiers is not { Count: > 0 } && r.By is null
             && (r.Recipient is null || r.Recipient is "You" or "YouOrYourPlaneswalkers" && r.Controller == _defender)
-            && RuleHolds(r));
+            && (among is not null || !AboutThisCombat(r.If))
+            && RuleHolds(r, creature, among));
+
+    /// <summary>Whether a condition reads the attackers declared this combat ("unless at least two other creatures attack").</summary>
+    static bool AboutThisCombat(Condition condition) =>
+        condition is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(condition).OfType<Happened>().Any(x => x.Span == "ThisCombat");
+
+    /// <summary>
+    /// The attackers as declared together: a creature that "can't attack unless a creature with greater power also attacks"
+    /// or "unless at least two other creatures attack" stays home unless the others declared meet its requirement, and one
+    /// that attacks "if a creature you control attacks" or "if this creature attacks, all creatures you control" joins; judged
+    /// against the set provisionally declared, again after each change, until nothing changes (or once per candidate).
+    /// </summary>
+    ImmutableList<ObjectId> SettleAttackers(ImmutableList<ObjectId> attackers, ImmutableList<ObjectId> candidates, PlayerId active)
+    {
+        for (var round = 0; round <= candidates.Count; round++)
+        {
+            var among = Reducer.Apply(State, new AttackersDeclared(active, attackers));
+            var joining = candidates.Where(id => !attackers.Contains(id) && Characteristics.Of(among, among.Object(id)).Cant("MustAttack")).ToList();
+            var leaving = attackers.Where(id => AttackForbidden(Characteristics.Of(among, among.Object(id)), id, among)).ToList();
+            if (joining.Count == 0 && leaving.Count == 0)
+                break;
+            attackers = attackers.AddRange(joining).RemoveRange(leaving);
+        }
+        return attackers;
+    }
 
     /// <summary>The combat rules of the blocker and the attacker: "can't block creatures with power 2 or greater", "can't be blocked by walls", conditional "can't block".</summary>
     bool RulesAllowBlock(Characteristics blockerTraits, GameObject blocker, Characteristics attackerTraits, GameObject attacker)
@@ -182,8 +235,9 @@ public sealed partial class Game
         foreach (var rule in blockerTraits.Rules.Where(r => r.Cant == "BlockOnly"))
             if (!RuleNames(rule, attacker))
                 return false;
-        foreach (var rule in blockerTraits.Rules.Where(r => r.Cant == "Block" && r.Modifiers is not { Count: > 0 }))
-            if ((rule.By is null || RuleNames(rule, attacker)) && RuleHolds(rule))
+        // A rule about the other blockers ("unless a creature with greater power also blocks") waits for the blocks to be declared (SettleBlockers).
+        foreach (var rule in blockerTraits.Rules.Where(r => r.Cant == "Block" && r.Modifiers is not { Count: > 0 } && !AboutThisCombat(r.If)))
+            if ((rule.By is null || RuleNames(rule, attacker)) && RuleHolds(rule, blocker.Id))
                 return false;
         foreach (var rule in attackerTraits.Rules.Where(r => r.Cant == "BeBlocked" && r.Modifiers is not { Count: > 0 }))
             if ((rule.By is null || rule.LimitsWhich && RuleNames(rule, blocker)) && RuleHolds(rule))
