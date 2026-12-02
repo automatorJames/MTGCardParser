@@ -28,39 +28,51 @@ public sealed class BoardEvaluator
     /// <summary>The score difference that makes a win about 73% likely (one logistic unit): see <see cref="WinProbability"/>. The default, 5.5, goes with the fitted weights of <see cref="EvaluationTerms.Standard"/> (evalcheck, 2026-12-02).</summary>
     public double Scale { get; }
 
-    public BoardEvaluator(IReadOnlyList<EvaluationTerm> terms, IReadOnlyDictionary<string, (double Mine, double Theirs)> weights = null, double scale = 5.5)
+    /// <summary>
+    /// Each term's weights for the player's role in the matchup (<see cref="Matchup.Role"/>), added to <see cref="Weights"/>
+    /// times the role: more for the beatdown (+1), less for the control (−1), unchanged in a mirror. Empty when roles don't count.
+    /// </summary>
+    public ImmutableDictionary<string, (double Mine, double Theirs)> RoleWeights { get; }
+
+    public BoardEvaluator(IReadOnlyList<EvaluationTerm> terms, IReadOnlyDictionary<string, (double Mine, double Theirs)> weights = null, double scale = 5.5,
+        IReadOnlyDictionary<string, (double Mine, double Theirs)> roleWeights = null)
     {
         Terms = terms;
         Weights = terms.ToImmutableDictionary(x => x.Name, x => weights?.GetValueOrDefault(x.Name, (x.Weight, x.Weight)) ?? (x.Weight, x.Weight));
         Scale = scale;
+        RoleWeights = (roleWeights ?? ImmutableDictionary<string, (double, double)>.Empty)
+            .Where(x => terms.Any(t => t.Name == x.Key) && (x.Value.Mine != 0 || x.Value.Theirs != 0)).ToImmutableDictionary();
     }
 
     public static BoardEvaluator Default { get; } = new(EvaluationTerms.Standard);
 
     /// <summary>The same terms with some weights changed.</summary>
-    public BoardEvaluator With(IReadOnlyDictionary<string, (double Mine, double Theirs)> weights, double? scale = null) =>
-        new(Terms, Weights.SetItems(weights), scale ?? Scale);
+    public BoardEvaluator With(IReadOnlyDictionary<string, (double Mine, double Theirs)> weights, double? scale = null,
+        IReadOnlyDictionary<string, (double Mine, double Theirs)> roleWeights = null) =>
+        new(Terms, Weights.SetItems(weights), scale ?? Scale, roleWeights ?? RoleWeights);
 
     /// <summary>The weights and scale as JSON: <c>{"Scale": 1, "Weights": {"Life": [mine, theirs], …}}</c>.</summary>
     public string ToJson() =>
         System.Text.Json.JsonSerializer.Serialize(
-            new WeightsFile(Scale, Weights.OrderBy(x => x.Key, StringComparer.Ordinal).ToDictionary(x => x.Key, x => new[] { x.Value.Mine, x.Value.Theirs })),
+            new WeightsFile(Scale, Weights.OrderBy(x => x.Key, StringComparer.Ordinal).ToDictionary(x => x.Key, x => new[] { x.Value.Mine, x.Value.Theirs }),
+                RoleWeights.Count == 0 ? null : RoleWeights.OrderBy(x => x.Key, StringComparer.Ordinal).ToDictionary(x => x.Key, x => new[] { x.Value.Mine, x.Value.Theirs })),
             new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
 
     /// <summary>These terms with the weights and scale read from <see cref="ToJson"/>'s form; terms it doesn't name keep their weights.</summary>
     public BoardEvaluator WithJson(string json)
     {
         var file = System.Text.Json.JsonSerializer.Deserialize<WeightsFile>(json) ?? throw new FormatException("no weights");
-        var unknown = file.Weights.Keys.Where(x => !Weights.ContainsKey(x)).ToList();
+        var unknown = file.Weights.Keys.Concat(file.Roles?.Keys ?? Enumerable.Empty<string>()).Where(x => !Weights.ContainsKey(x)).Distinct().ToList();
         if (unknown.Count > 0)
             throw new FormatException($"unknown terms: {string.Join(", ", unknown)}");
-        return With(file.Weights.ToDictionary(x => x.Key, x => (x.Value[0], x.Value[1])), file.Scale);
+        return With(file.Weights.ToDictionary(x => x.Key, x => (x.Value[0], x.Value[1])), file.Scale,
+            (file.Roles ?? []).ToDictionary(x => x.Key, x => (x.Value[0], x.Value[1])));
     }
 
-    sealed record WeightsFile(double Scale, Dictionary<string, double[]> Weights);
+    sealed record WeightsFile(double Scale, Dictionary<string, double[]> Weights, Dictionary<string, double[]> Roles = null);
 
     /// <summary>The same weights with only some terms: an ablation, or a simpler evaluator to compare against.</summary>
-    public BoardEvaluator Only(Func<EvaluationTerm, bool> keep) => new(Terms.Where(keep).ToList(), Weights, Scale);
+    public BoardEvaluator Only(Func<EvaluationTerm, bool> keep) => new(Terms.Where(keep).ToList(), Weights, Scale, RoleWeights);
 
     /// <summary>How good <paramref name="state"/> is for <paramref name="player"/>: positive when ahead.</summary>
     public double Score(GameState state, PlayerId player)
@@ -70,9 +82,12 @@ public sealed class BoardEvaluator
         var board = new BoardView(state);
         var opponents = board.Opponents(player);
         var score = 0.0;
+        var role = RoleWeights.Count == 0 ? 0 : Matchup.Role(state, player);
         foreach (var term in Terms)
         {
             var (mine, theirs) = Weights[term.Name];
+            if (role != 0 && RoleWeights.TryGetValue(term.Name, out var shift))
+                (mine, theirs) = (mine + role * shift.Mine, theirs + role * shift.Theirs);
             if (mine == 0 && theirs == 0)
                 continue;
             score += mine * term.Value(board, player);

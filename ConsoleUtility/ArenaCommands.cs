@@ -67,7 +67,7 @@ static class ArenaCommands
                 "search" => new SearchAgent(heuristic(agentSeed), options with { RolloutPolicy = s => heuristic(s) }),
                 "search-random" => new SearchAgent(new RandomAgent(agentSeed), options),
                 "tree" => new TreeSearchAgent(heuristic(agentSeed), new TreeSearchOptions(
-                    Iterations: Whole("iterations", options.Rollouts), Horizon: options.Horizon, Exploration: Real("explore", 0.5),
+                    Iterations: Whole("iterations", options.Rollouts), Horizon: options.Horizon, Exploration: Real("explore", 0.5), OpponentLevels: Whole("opplevels", 1) != 0,
                     TargetOptions: options.TargetOptions, MaxCandidates: options.MaxCandidates, Seed: agentSeed, Evaluator: options.Evaluator,
                     RolloutPolicy: s => heuristic(s))),
                 _ => throw new ArgumentException($"unknown agent {parts[0]}: random, heuristic, search or search-random"),
@@ -106,7 +106,7 @@ static class ArenaCommands
                 // The type and the message's first two clauses (for a runaway turn, what was activated most): enough to find the bug, no game log.
                 errors.Add($"{ex.GetType().Name}: {string.Join(";", ex.Message.Split((char)10)[0].Split(';').Take(2))}");
                 if (Number("verbose", 0) != 0)
-                    Console.WriteLine($"game {g}: {ex.Message}");
+                    Console.WriteLine($"game {g}: {ex.Message}{(char)10}{string.Join((char)10, (ex.StackTrace ?? "").Split((char)10).Take(6))}");
             }
             var stats = new SearchStats();
             foreach (var searched in new[] { agentA, agentB }.Select(x => x switch { SearchAgent s => s.Stats, TreeSearchAgent s => s.Stats, _ => null }).OfType<SearchStats>())

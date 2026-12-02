@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using MTGEngine.Agents;
 using MTGEngine.Agents.Evaluation;
 
@@ -145,6 +146,30 @@ public sealed class EvaluationTests
         var features = Eval.Features(game.State, Me);
         Assert.Equal(Eval.Terms.Count * 2, features.Length);
         Assert.Equal(Score(game), Eval.Terms.Select((t, i) => Eval.Weights[t.Name].Mine * features[2 * i] - Eval.Weights[t.Name].Theirs * features[2 * i + 1]).Sum(), 6);
+    }
+
+    [Fact]
+    public void RoleWeightsCountForTheFasterDeckOnly()
+    {
+        var game = GameExtensions.Started(
+            Cards.DeckOf("Fast", (Cards.Vanilla("Bear", "{1}{G}", 2, 2), 20), (Cards.Basic("Forest"), 20)),
+            Cards.DeckOf("Slow", (Cards.Vanilla("Giant", "{4}{G}", 5, 5), 20), (Cards.Basic("Forest"), 20)), new PassiveAgent(), new PassiveAgent());
+        var plain = BoardEvaluator.Default;
+        var racing = plain.With(new Dictionary<string, (double, double)>(), roleWeights: new Dictionary<string, (double, double)> { ["Life"] = (0, 1) });
+        var before = game.State;
+        double Gain(BoardEvaluator eval, PlayerId player, PlayerId hurt)
+        {
+            // What the other player's 5 life lost is worth to the player.
+            var after = before with { Players = before.Players.Select(x => x.Id == hurt ? x with { Life = x.Life - 5 } : x).ToImmutableArray() };
+            return eval.Score(after, player) - eval.Score(before, player);
+        }
+
+        Assert.Equal(1, Matchup.Role(game.State, Me));
+        Assert.Equal(-1, Matchup.Role(game.State, Them));
+        // The beatdown weighs the opponent's life more than the plain evaluation does, the control less.
+        Assert.True(Gain(racing, Me, Them) > Gain(plain, Me, Them));
+        Assert.True(Gain(racing, Them, Me) < Gain(plain, Them, Me));
+        Assert.Equal(racing.ToJson(), plain.WithJson(racing.ToJson()).ToJson());
     }
 
     [Fact]

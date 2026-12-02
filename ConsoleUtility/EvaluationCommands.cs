@@ -115,6 +115,22 @@ static class EvaluationCommands
         Report("standard", x => standard.Score(x.State, x.Player), test);
         Report("fitted on even games", x => fittedEvaluator.Score(x.State, x.Player), test, fixedScale: true);
 
+        // The same fit with each feature also times the player's role in the matchup (Matchup.Role: +1 beatdown, -1 control).
+        double[] WithRole(Sample x)
+        {
+            var features = standard.Features(x.State, x.Player);
+            var role = Matchup.Role(x.State, x.Player);
+            return [.. features, .. features.Select(f => f * role)];
+        }
+        var roles = Fit(train.Select(x => (WithRole(x), x.Won)).ToList(), standard.Terms.Count * 2);
+        Report("fitted with roles", x => Dot(roles.Weights, WithRole(x)) + roles.Bias, test, fixedScale: true);
+        var roleSpread = samples.Select(x => Matchup.Role(x.State, x.Player)).ToList();
+        Console.WriteLine($"  roles: {roleSpread.Count(x => x >= 0.99) / (double)roleSpread.Count:P0} whole beatdown, {roleSpread.Count(x => x <= -0.99) / (double)roleSpread.Count:P0} whole control, {roleSpread.Count(x => Math.Abs(x) < 0.01) / (double)roleSpread.Count:P0} mirror");
+        var allRoles = Fit(samples.Select(x => (WithRole(x), x.Won)).ToList(), standard.Terms.Count * 2);
+        Console.WriteLine($"  {"term",-16}{"mine",8}{"theirs",8}   {"beatdown mine",14}{"theirs",8}   (role weights, logistic units: added for the beatdown, taken away for the control)");
+        for (var i = 0; i < standard.Terms.Count; i++)
+            Console.WriteLine($"  {standard.Terms[i].Name,-16}{allRoles.Weights[2 * i],8:F3}{-allRoles.Weights[2 * i + 1],8:F3}   {allRoles.Weights[2 * standard.Terms.Count + 2 * i],14:F3}{-allRoles.Weights[2 * standard.Terms.Count + 2 * i + 1],8:F3}");
+
         // The fit on all the games, in logistic units (scale 1), and on the standard's scale where creatures (mine) weigh as they do there.
         var all = Fit(samples.Select(x => (standard.Features(x.State, x.Player), x.Won)).ToList(), standard.Terms.Count);
         var final = Evaluator(standard, all.Weights);
@@ -131,6 +147,16 @@ static class EvaluationCommands
         {
             File.WriteAllText(path, final.ToJson());
             Console.WriteLine($"Saved to {path}.");
+        }
+        // With roles: the role fit, base and role weights, in logistic units.
+        if (options.GetValueOrDefault("rolesout") is { } rolesPath)
+        {
+            var count = standard.Terms.Count;
+            var withRoles = standard.With(
+                standard.Terms.Select((term, i) => (term.Name, Weights: (allRoles.Weights[2 * i], -allRoles.Weights[2 * i + 1]))).ToDictionary(x => x.Name, x => x.Weights), scale: 1,
+                roleWeights: standard.Terms.Select((term, i) => (term.Name, Weights: (allRoles.Weights[2 * count + 2 * i], -allRoles.Weights[2 * count + 2 * i + 1]))).ToDictionary(x => x.Name, x => x.Weights));
+            File.WriteAllText(rolesPath, withRoles.ToJson());
+            Console.WriteLine($"Role fit saved to {rolesPath}.");
         }
     }
 

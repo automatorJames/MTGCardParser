@@ -14,6 +14,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Parallelism">Iterations run at once at most (default: the processor count; never more than an eighth of the iterations, and with 1 the search repeats exactly from its seed).</param>
 /// <param name="Seed">Seeds the redeals and the rollout agents.</param>
 /// <param name="Evaluator">Scores where an iteration ends (default: <see cref="BoardEvaluator.Default"/>).</param>
+/// <param name="OpponentLevels">Whether the opponents' decisions are levels of the tree too (searched for their best), or left to the rollout policy (a model of how they play).</param>
 /// <param name="RolloutPolicy">Plays both sides once an iteration leaves the tree, and every decision that isn't a tree move.</param>
 public sealed record TreeSearchOptions(
     int Iterations = 48,
@@ -24,6 +25,7 @@ public sealed record TreeSearchOptions(
     int? Parallelism = null,
     int Seed = 1,
     BoardEvaluator Evaluator = null,
+    bool OpponentLevels = true,
     Func<int, IDecisionMaker> RolloutPolicy = null);
 
 /// <summary>
@@ -143,7 +145,8 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
         // Pass over the opponents' levels by their most visited move (what they most likely did).
         for (var depth = 0; depth < 8 && node.Edges.Count > 0 && node.Edges.Values.First().Player != decision.Player; depth++)
             node = node.Edges.Values.MaxBy(x => x.Visits).Child;
-        var best = node.Edges.Where(x => x.Value.Player == decision.Player && moves.Any(m => m.Key == x.Key)).MaxBy(x => x.Value.Visits);
+        // (A KeyValuePair is a struct: MaxBy over none throws rather than giving null.)
+        var best = node.Edges.Where(x => x.Value.Player == decision.Player && moves.Any(m => m.Key == x.Key)).OrderByDescending(x => x.Value.Visits).FirstOrDefault();
         if (best.Value is null)
         {
             _follow = null;
@@ -191,7 +194,7 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
 
         public DecisionResponse Decide(GameState state, Decision decision, IDecisionMaker policy)
         {
-            if (!_inTree || Moves(state, decision, search._options) is not { Count: > 1 } moves)
+            if (!_inTree || decision.Player != me && !search._options.OpponentLevels || Moves(state, decision, search._options) is not { Count: > 1 } moves)
                 return null;
             var player = decision.Player;
             Edge chosen;
