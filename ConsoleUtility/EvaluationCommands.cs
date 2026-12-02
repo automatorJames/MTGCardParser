@@ -63,7 +63,7 @@ static class EvaluationCommands
             var gameSeed = seed + g;
             var noted = new List<(GameState, int)>();
             var deck = decks[g];
-            var game = Game.Start(deck, [new Sampler(Make(gameSeed), noted), new Sampler(Make(gameSeed + 7919), noted)], gameSeed);
+            var game = Game.Start(deck, [new Sampler(Make(gameSeed), noted), new Sampler(Make(gameSeed + 7919), noted)], gameSeed, mulligans: Number("mulligans", 1) != 0);
             try
             {
                 game.Run(maxTurns: 40);

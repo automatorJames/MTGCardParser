@@ -21,12 +21,28 @@ The bot is a flat Monte Carlo search:
 
 It takes 0.4 to 0.6 s per searched decision.
 
+## Results log
+
+Arena runs on the Premodern net decks (`decks=premodern`, 37 playable decks in 15 archetypes) since the roadmap was
+written. "Pairs" counts the deck pairs one agent won both games of.
+
+| Change | Result | Verdict |
+|---|---|---|
+| Search weights fitted to Premodern heuristic games vs the current ones | 50.5% over 200 games, pairs 11–9 | neutral, current weights kept |
+| Tree search (ISMCTS, both players' levels, explore 0.5) vs flat search | 43% over 100 games, pairs 2–14 | worse |
+| Tree search (own levels only, explore 0.25) vs flat search | 39% over 100 games, pairs 1–10 | worse: at 48 iterations the tree spends them growing deeper levels, while the flat search compares root moves on shared seeds; kept as an option (`tree`) for bigger budgets |
+| Heuristic: abilities by role, 0.08 random chance, land by colours needed vs old | 53.1% over 2,000 games, pairs 102–55 | adopted |
+| Heuristic: random ability chance 0.5 / 0.08 vs 0.25 | pairs 28–69 / 62–27 | random activations cost games |
+| Heuristic: always yes to yes-or-no; land choice alone; no extra attacker | 49.7%, 50.3%, 50.7% | neutral |
+| Heuristic: mulligan by land count vs always keep | 49.7% over 2,000 games | neutral |
+| Role-conditioned evaluation fit (who's the beatdown) | held-out log loss 0.489 vs 0.499 | prediction better; arena pending |
+
 ## Phase 1: measure well
 
 Every later item is judged by the arena, and 100 games only resolve differences of about ±9 points. Most single
 improvements will be worth 2 to 5 points, so measurement comes first.
 
-1. **Stop when the answer is clear.**
+1. **Stop when the answer is clear.** *(Done: the arena's `stop=1` stops once the pairs settle it at 99%.)*
    - **What:** a sequential test (SPRT, as chess engines use) that plays games until a change is confirmed or ruled
      out at a set confidence, rather than a fixed count.
    - **Why:** clear wins stop early, and close calls get the games they need.
@@ -107,7 +123,7 @@ improvements will be worth 2 to 5 points, so measurement comes first.
     - **What:** make sure holding a trick or removal for the opponent's turn, or for combat, is a real candidate. Test
       with scenarios: Giant Growth in response to a block, and a counterspell on the opponent's big spell.
     - **Cost:** small to check; medium if the candidate set needs work.
-15. **A real tree instead of flat rollouts.**
+15. **A real tree instead of flat rollouts.** *(Tried: `TreeSearchAgent`; it loses to the flat search at 48 iterations, see the results log.)*
     - **What:** move to information-set Monte Carlo tree search (ISMCTS).
     - **Why:** the flat search chooses only the current action and plays everything after it heuristically. A tree
       reuses rollouts across the next few decisions and learns the opponent's best replies. This is the usual

@@ -91,8 +91,9 @@ public sealed class RandomAgent(int seed, double aggression = 0.7) : IDecisionMa
                 return new DecisionResponse(Blocks: blocks.ToImmutableList());
             }
 
-            case YesNo:
-                return new DecisionResponse(Yes: _rng.NextDouble() < 0.8);
+            case YesNo yesNo:
+                // An opening hand is always kept: mulligans at random would only be noise in the baseline.
+                return new DecisionResponse(Yes: yesNo.Prompt.StartsWith(Game.KeepPrompt) || _rng.NextDouble() < 0.8);
 
             case ChooseOne one:
                 return DecisionResponse.Choose(_rng.Next(one.Options.Count));

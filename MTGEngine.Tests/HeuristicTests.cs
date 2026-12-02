@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using MTGEngine.Agents;
 using MTGEngine.Agents.Heuristics;
 
@@ -121,6 +122,47 @@ public sealed class HeuristicTests
         var ability = Cards.Named(card).Abilities.OfType<MTGRulesIR.Model.ActivatedAbility>().Single(x => !MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(n => n is MTGRulesIR.Model.AddMana));
         Assert.Equal(role, CardRoles.OfAbility(ability));
         Assert.Equal(searches, CardRoles.Searches(ability));
+    }
+
+    [Fact]
+    public void AHandWithoutLandsIsMulliganedAndTheExtraCardsGoToTheBottom()
+    {
+        // All lands: every seven is unkeepable (more than five lands), down to five, which are kept as they come.
+        var lands = Cards.DeckOf("Lands", (Cards.Basic("Forest"), 40));
+        var game = Game.Start([lands, Cards.DeckOf("B", (Cards.Basic("Forest"), 40))], [new HeuristicAgent(1), new HeuristicAgent(2)], seed: 3, mulligans: true);
+
+        Assert.Equal(5, game.State.Player(Me).Hand.Count);
+        Assert.Equal(35, game.State.Player(Me).Library.Count);
+    }
+
+    [Fact]
+    public void AGoodHandIsKept()
+    {
+        var bear = Cards.Vanilla("Bear", "{1}{G}", 2, 2);
+        // Alternate lands and bears so any seven has three or four lands and a bear.
+        var cards = Enumerable.Range(0, 40).Select(i => i % 2 == 0 ? Cards.Basic("Forest") : bear).ToImmutableList();
+        var deck = new Deck("Good", cards);
+        var game = Game.Start([deck, deck], [new HeuristicAgent(1), new HeuristicAgent(2)], seed: 3, shuffle: false, mulligans: true);
+
+        Assert.Equal(7, game.State.Player(Me).Hand.Count);
+    }
+
+    [Fact]
+    public void AfterAMulliganTheBottomKeepsAboutThreeLandsInSeven()
+    {
+        var bear = Cards.Vanilla("Bear", "{1}{G}", 2, 2);
+        var giant = Cards.Vanilla("Giant", "{6}{G}", 7, 7);
+        var game = GameExtensions.Started(Cards.DeckOf("A", (bear, 20), (Cards.Basic("Forest"), 20)), Cards.DeckOf("B", (Cards.Basic("Forest"), 40)), new PassiveAgent(), new PassiveAgent());
+        var hand = game.State.Player(Me).Hand.Select(TargetRef.Of).ToImmutableList();
+        var choice = new ChooseTargets(Me, Game.BottomPrompt, hand, 1, 1);
+
+        var bottom = Mulligans.Bottom(game.State, choice).ToList();
+
+        Assert.Single(bottom);
+        var lands = hand.Count(x => game.State.Object(x.Object.Value).Card.IsLand);
+        var bottomed = game.State.Object(bottom[0].Object.Value).Card;
+        // More than three lands left in the six: a land goes; otherwise the costliest spell.
+        Assert.Equal(lands > 3, bottomed.IsLand);
     }
 
     [Fact]

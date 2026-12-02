@@ -15,12 +15,13 @@ namespace MTGEngine.Agents.Heuristics;
 /// (damage at a creature it kills, or at a player it kills), help at its own. When the effect is unknown, the opponents'
 /// things for "choose a target" and its own otherwise, as the random agent does.</item>
 /// <item>It says yes to every yes-or-no question (kicker, "you may", paying for an unless); that's usually right.</item>
+/// <item>It mulligans a hand with too few or too many lands (<see cref="Mulligans"/>).</item>
 /// <item>It discards and sacrifices its least valuable cards; it attacks and blocks sensibly
 /// (<see cref="CombatPlans.SensibleAttack"/>, <see cref="CombatPlans.Sensible"/>), with an occasional extra attacker.</item>
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -30,9 +31,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         decision switch
         {
             ChooseAction action => Act(state, action),
+            ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
             ChooseTargets targets => DecisionResponse.Of(Targets(state, targets)),
             ChooseAttackers attackers => DecisionResponse.Of(Attack(state, attackers)),
             ChooseBlockers blockers => new DecisionResponse(Blocks: Block(state, blockers)),
+            YesNo keep when keep.Prompt.StartsWith(Game.KeepPrompt) => new DecisionResponse(Yes: !mulligan || Mulligans.Keep(state, keep)),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
             ChooseOne one => DecisionResponse.Choose(_rng.Next(one.Options.Count)),
             ChooseNumber number => new DecisionResponse(Number: number.Max),

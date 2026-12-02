@@ -48,7 +48,7 @@ static class ArenaCommands
             var own = parts.Skip(1).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x.ElementAtOrDefault(1) ?? "");
             double Real(string key, double fallback) => own.TryGetValue(key, out var v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : fallback;
             int Whole(string key, int fallback) => own.TryGetValue(key, out var v) ? int.Parse(v) : fallback;
-            var heuristic = (int s) => new HeuristicAgent(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), castByRole: Whole("roles", 1) != 0, yesChance: Real("yes", 1), chooseLands: Whole("lands", 1) != 0, abilitiesByRole: Whole("abilityroles", 1) != 0);
+            var heuristic = (int s) => new HeuristicAgent(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), castByRole: Whole("roles", 1) != 0, yesChance: Real("yes", 1), chooseLands: Whole("lands", 1) != 0, abilitiesByRole: Whole("abilityroles", 1) != 0, mulligan: Whole("mulligan", 1) != 0);
             var options = search with
             {
                 Seed = agentSeed,
@@ -98,7 +98,7 @@ static class ArenaCommands
             var agentB = Make(b, pairSeed * 2 + 2);
             IDecisionMaker[] agents = aFirst ? [agentA, agentB] : [agentB, agentA];
             var seatA = new PlayerId(aFirst ? 0 : 1);
-            var game = Game.Start(deckPairs[g / 2], agents, pairSeed);
+            var game = Game.Start(deckPairs[g / 2], agents, pairSeed, mulligans: Number("mulligans", 1) != 0);
             string outcome;
             try
             {

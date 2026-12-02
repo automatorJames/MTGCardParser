@@ -102,7 +102,7 @@ public sealed partial class Game
         Rng = new GameRandom(seed);
     }
 
-    public static Game Start(IReadOnlyList<Deck> decks, IReadOnlyList<IDecisionMaker> agents, int seed = 0, int startingLife = 20, int handSize = 7, bool shuffle = true)
+    public static Game Start(IReadOnlyList<Deck> decks, IReadOnlyList<IDecisionMaker> agents, int seed = 0, int startingLife = 20, int handSize = 7, bool shuffle = true, bool mulligans = false)
     {
         if (decks.Count != agents.Count || decks.Count < 2)
             throw new ArgumentException("A game needs at least two decks, one agent each.");
@@ -129,6 +129,8 @@ public sealed partial class Game
 
         foreach (var player in game.State.PlayerIds)
             game.Draw(player, handSize);
+        if (mulligans)
+            game.Mulligans(handSize);
         game.OpeningHands();
 
         game._pending.Clear();
@@ -139,6 +141,43 @@ public sealed partial class Game
     /// Opening-hand choices: a card with "you may begin the game with it on the battlefield" is put there, and "you may reveal
     /// this card from your opening hand. If you do, …" sets up what follows (a delayed trigger, as the line after says).
     /// </summary>
+    /// <summary>The prompt that asks whether to keep an opening hand (it ends with the mulligans taken so far).</summary>
+    public const string KeepPrompt = "Keep this opening hand?";
+
+    /// <summary>The prompt that asks for the cards to put on the bottom after mulligans.</summary>
+    public const string BottomPrompt = "Put cards from your opening hand on the bottom of your library";
+
+    /// <summary>
+    /// The London mulligan (rule 103.5): each player in turn order keeps their hand or shuffles it away and draws a new
+    /// one of the same size, as often as they like; once they keep, they put a card on the bottom of their library for each
+    /// mulligan taken.
+    /// </summary>
+    void Mulligans(int handSize)
+    {
+        foreach (var player in State.PlayerIds)
+        {
+            var taken = 0;
+            while (taken < handSize && !Decide(new YesNo(player, KeepPrompt + (taken == 0 ? "" : $" (mulligans taken: {taken})"))).Yes)
+            {
+                taken++;
+                foreach (var id in State.Player(player).Hand.ToList())
+                    MoveToZone(id, Zone.Library);
+                Shuffle(player);
+                Draw(player, handSize);
+            }
+            if (taken == 0)
+                continue;
+            var hand = State.Player(player).Hand.Select(TargetRef.Of).ToImmutableList();
+            var count = Math.Min(taken, hand.Count);
+            var chosen = Decide(new ChooseTargets(player, BottomPrompt, hand, count, count)).Targets ?? [];
+            var bottom = chosen.Where(hand.Contains).Distinct().Take(count).ToList();
+            // An answer short of the count is filled from the end of the hand.
+            bottom.AddRange(hand.Where(x => !bottom.Contains(x)).Reverse().Take(count - bottom.Count));
+            foreach (var card in bottom)
+                MoveToZone(card.Object.Value, Zone.Library, position: int.MaxValue);
+        }
+    }
+
     void OpeningHands()
     {
         foreach (var player in State.PlayerIds)
