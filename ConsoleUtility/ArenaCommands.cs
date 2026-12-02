@@ -47,7 +47,7 @@ static class ArenaCommands
             var own = parts.Skip(1).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x.ElementAtOrDefault(1) ?? "");
             double Real(string key, double fallback) => own.TryGetValue(key, out var v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : fallback;
             int Whole(string key, int fallback) => own.TryGetValue(key, out var v) ? int.Parse(v) : fallback;
-            var heuristic = (int s) => new HeuristicAgent(s, extraAttackerChance: Real("extra", 0.1), castByRole: Whole("roles", 1) != 0);
+            var heuristic = (int s) => new HeuristicAgent(s, extraAttackerChance: Real("extra", 0.1), castByRole: Whole("roles", 1) != 0, yesChance: Real("yes", 1));
             var options = search with
             {
                 Seed = agentSeed,

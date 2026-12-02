@@ -33,7 +33,8 @@ public sealed record TreeSearchOptions(
 /// <para>
 /// Every decision of either player that offers a few distinct moves is a level of the tree: action choices (the distinct
 /// actions, without mana abilities, and without passing when a land can be played), target prompts (the likeliest
-/// targets), and attack and block declarations (the plans of <see cref="CombatPlans"/>). An iteration walks down by UCB
+/// targets), attack and block declarations (the plans of <see cref="CombatPlans"/>), yes-or-no questions (kicker, "you
+/// may", paying for a counterspell's unless), modes, and numbers (the ends of the range and a few between). An iteration walks down by UCB
 /// from the deciding player's side, counting each move as available wherever it was offered (moves differ between
 /// redeals), adds one new move, then leaves the rest to the rollout policy and backs the evaluation up the path. Iterations
 /// run in parallel on one tree, with a virtual loss on the moves in flight.
@@ -250,7 +251,7 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
     }
 
     static bool Same(DecisionResponse a, DecisionResponse b) =>
-        a.Index == b.Index && (a.Targets ?? []).SequenceEqual(b.Targets ?? []) && (a.Objects ?? []).ToHashSet().SetEquals(b.Objects ?? [])
+        a.Index == b.Index && a.Yes == b.Yes && a.Number == b.Number && (a.Targets ?? []).SequenceEqual(b.Targets ?? []) && (a.Objects ?? []).ToHashSet().SetEquals(b.Objects ?? [])
         && (a.Blocks ?? []).ToHashSet().SetEquals(b.Blocks ?? []);
 
     /// <summary>The moves of a tree decision, or null when the decision isn't one (it goes to the rollout policy).</summary>
@@ -297,6 +298,17 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
                     .Select(plan => SearchAgent.Legal(plan, blockers))
                     .Select(chosen => new Move("block " + string.Join(",", chosen.Select(x => $"{state.Object(x.Item1)?.Card.Name}>{state.Object(x.Item2)?.Card.Name}").Order()), new DecisionResponse(Blocks: chosen)))
                     .DistinctBy(x => x.Key).ToList();
+            case YesNo:
+                return [new Move("yes", new DecisionResponse(Yes: true)), new Move("no", new DecisionResponse(Yes: false))];
+            case ChooseOne one when one.Options.Count > 1:
+                return one.Options.Select((x, i) => new Move($"one {i} {x}", DecisionResponse.Choose(i))).ToList();
+            case ChooseNumber number when number.Max > number.Min:
+            {
+                // The ends and up to three numbers between them.
+                var span = number.Max - number.Min;
+                return Enumerable.Range(0, Math.Min(span, 4) + 1).Select(i => number.Min + (int)Math.Round(span * i / (double)Math.Min(span, 4))).Distinct()
+                    .Select(x => new Move($"number {x}", new DecisionResponse(Number: x))).ToList();
+            }
             default:
                 return null;
         }
