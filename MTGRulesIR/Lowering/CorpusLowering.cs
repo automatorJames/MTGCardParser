@@ -134,6 +134,8 @@ public sealed class CorpusLowering
             }
 
         abilities = SelfReferenceRepair.RepairLine(abilities.Select(SelfReferenceRepair.Repair).ToList());
+        // A number past twenty is one token with no value; the line's text says which it was (LargerNumbers).
+        abilities = LargerNumbers.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
         if (_overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written))
             abilities = written.Abilities.ToList();
