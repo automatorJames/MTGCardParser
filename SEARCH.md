@@ -76,6 +76,9 @@ rollouts, and it is the search's fallback.
   (`CardRoles.cs`): permanents and sorcery-speed spells on its own main phase, removal there when the opponent has a
   creature or during the opponent's attack, sweepers only when behind, counterspells at an opponent's spell, tricks
   once blocks are known, instant card draw at the end of the opponent's turn.
+- **Creature lands** (`Role.Animate`) are made creatures at the start of its own combat when no untapped creature of
+  the opponent's could block one and kill it, and in the opponent's attack when there's an attacker one could block and
+  survive or kill. From three lands in play, a creature land is played over a basic of the same colours.
 - **Abilities** get roles the same way: searches (fetch lands) at once, cycling at the end of the opponent's turn,
   removal like removal spells, pumps in combat. Other abilities are used at a 0.08 chance, at most four times a turn
   each; random use at 0.25 was costing games.

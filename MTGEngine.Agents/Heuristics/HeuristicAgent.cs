@@ -14,6 +14,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// <item>Targets go where the effect wants them (<see cref="TargetIntent"/>): harm at the opponents' most valuable things
 /// (damage at a creature it kills, or at a player it kills), help at its own. When the effect is unknown, the opponents'
 /// things for "choose a target" and its own otherwise, as the random agent does.</item>
+/// <item>It makes a creature land a creature to attack when nothing can block it and kill it, or to block an attacker it survives or kills.</item>
 /// <item>It says yes to every yes-or-no question (kicker, "you may", paying for an unless); that's usually right.</item>
 /// <item>It mulligans a hand with too few or too many lands (<see cref="Mulligans"/>).</item>
 /// <item>It discards and sacrifices its least valuable cards; it attacks and blocks sensibly
@@ -21,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -68,7 +69,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             // Abilities with a role are used when it's time for it, like spells; the rest (Other) now and then.
             var timely = abilities.Where(i => Timely(state, me, options[i], myTurn, mainPhase)).ToList();
-            abilities = timely.Count > 0 ? timely : abilities.Where(i => AbilityRole(state, options[i]) == Role.Other).ToList();
+            abilities = timely.Count > 0 ? timely : abilities.Where(i => AbilityRole(state, options[i]) is var role && (role == Role.Other || !animateLands && role == Role.Animate)).ToList();
             if (timely.Count > 0)
                 return Activate(state, options, timely[_rng.Next(timely.Count)]);
         }
@@ -111,8 +112,32 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             Role.Removal or Role.Sweeper => state.StackIsEmpty && TheyHaveCreatures(state, me) && (mainPhase || !myTurn && (state.Step == Step.End || attacking)),
             Role.Trick => state.StackIsEmpty && attacking && _rng.NextDouble() < 0.5,
             Role.Counter => opponentsSpellOnTop,
+            Role.Animate => animateLands && state.StackIsEmpty && AnimateNow(state, me, a, ability, myTurn),
             _ => false,
         };
+    }
+
+    /// <summary>
+    /// Whether to make a creature land a creature now: at the start of its own combat when no untapped creature of the
+    /// opponent's could block it and kill it (so it attacks), or in the opponent's attack, before blocks, when there's an
+    /// attacker it could block and survive or kill.
+    /// </summary>
+    static bool AnimateNow(GameState state, PlayerId me, ActivateAbility action, IrNode ability, bool myTurn)
+    {
+        if (state.Object(action.Source) is not { Tapped: false } source || Characteristics.Of(state, source).IsCreature
+            || CardRoles.Animation(ability) is not { } animation)
+            return false;
+        var power = (animation.Power as Fixed)?.Value ?? 0;
+        var toughness = (animation.Toughness as Fixed)?.Value ?? 0;
+        var flying = animation.Keywords?.Any(k => k.Keyword == "Flying") == true;
+        if (myTurn)
+            return state.Step == Step.BeginCombat && power > 0 && state.Battlefield
+                .Where(x => x.Controller != me && !x.Tapped).Select(x => Characteristics.Of(state, x))
+                .Where(x => x.IsCreature && !x.Cant("Block") && (!flying || x.HasKeyword("Flying") || x.HasKeyword("Reach")))
+                .All(x => x.Power < toughness);
+        return state.Step == Step.DeclareAttackers && toughness > 0 && state.Battlefield
+            .Where(x => x.Attacking).Select(x => Characteristics.Of(state, x))
+            .Any(x => (flying || !x.HasKeyword("Flying")) && !x.HasKeyword("Shadow") && !x.Cant("BeBlocked") && (x.Power < toughness || x.Toughness <= power));
     }
 
     /// <summary>
@@ -191,7 +216,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// </summary>
     int BestLand(GameState state, PlayerId me, IReadOnlyList<LegalAction> options)
     {
-        var score = LandScorer(state, me, fetchLands);
+        var score = LandScorer(state, me, fetchLands, animateLands);
         var best = -1;
         var bestScore = double.MinValue;
         for (var i = 0; i < options.Count; i++)
@@ -207,10 +232,12 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// <summary>
     /// How much a land helps the player now: 4 for each colour the hand's spells need that its lands don't make yet, 1 for
     /// each colour the hand needs at all, and 0.5 if it makes mana itself. With <paramref name="fetches"/>, a fetch land
-    /// counts the colours of the basic land types it can find.
+    /// counts the colours of the basic land types it can find. With <paramref name="creatureLands"/>, a creature land
+    /// gets 1 more once three lands are in play: a threat that costs no card, worth more than the untapped mana by then.
     /// </summary>
-    static Func<CardDefinition, double> LandScorer(GameState state, PlayerId me, bool fetches)
+    static Func<CardDefinition, double> LandScorer(GameState state, PlayerId me, bool fetches, bool creatureLands)
     {
+        var plenty = creatureLands && state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand) >= 3;
         IEnumerable<Color> ColorsOf(CardDefinition land) => fetches ? LandColors(land).Colors.Concat(FetchColors(land)) : LandColors(land).Colors;
         var needed = new HashSet<Color>();
         foreach (var id in state.Player(me).Hand)
@@ -227,7 +254,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         return land =>
         {
             var colors = ColorsOf(land).Distinct().ToList();
-            return 4 * colors.Count(x => needed.Contains(x) && !have.Contains(x)) + colors.Count(needed.Contains) + (LandColors(land).MakesMana ? 0.5 : 0);
+            return 4 * colors.Count(x => needed.Contains(x) && !have.Contains(x)) + colors.Count(needed.Contains) + (LandColors(land).MakesMana ? 0.5 : 0)
+                + (plenty && land.Abilities.Any(a => CardRoles.Animation(a) is not null) ? 1 : 0);
         };
     }
 
@@ -277,7 +305,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
 
     IEnumerable<TargetRef> Targets(GameState state, ChooseTargets targets)
     {
-        var score = Scorer(state, targets, fetchLands);
+        var score = Scorer(state, targets, fetchLands, animateLands);
         var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
         // Up to the most allowed, but past the least required only those worth choosing.
         return ranked.Where((x, i) => i < targets.Min || i < targets.Max && x.Score > 0).Select(x => x.Target).ToList();
@@ -286,12 +314,12 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// <summary>The candidates best first, ties in the order offered: for a search choosing among the likeliest targets.</summary>
     public static List<(TargetRef Target, double Score)> Rank(GameState state, ChooseTargets targets)
     {
-        var score = Scorer(state, targets, true);
+        var score = Scorer(state, targets, true, true);
         return targets.Candidates.Select(x => (x, score(x))).OrderByDescending(x => x.Item2).ToList();
     }
 
     /// <summary>How good each candidate is to choose: by what the effect does to it when that's known, else by the prompt.</summary>
-    static Func<TargetRef, double> Scorer(GameState state, ChooseTargets targets, bool fetchLands)
+    static Func<TargetRef, double> Scorer(GameState state, ChooseTargets targets, bool fetchLands, bool animateLands)
     {
         var me = targets.Player;
         var purpose = targets.Prompt == "Choose a target" ? TargetIntent.Of(state, targets) : TargetPurpose.Unknown;
@@ -304,7 +332,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         else if (IsLoss(targets.Prompt))
             // Discarding, sacrificing, tapping for a cost: its least valuable things first.
             score = x => -Worth(state, x, discarding: true);
-        else if (fetchLands && targets.Prompt.StartsWith("Search") && LandScorer(state, me, true) is var land)
+        else if (fetchLands && targets.Prompt.StartsWith("Search") && LandScorer(state, me, true, animateLands) is var land)
             // Searching (a fetch land, a tutor): its own most valuable cards, and of lands, the one that adds the colours it needs.
             score = x => (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x))
                 + (x.Object is { } id && state.Object(id) is { Card.IsLand: true } card ? 0.1 * land(card.Card) : 0);

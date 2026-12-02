@@ -206,8 +206,9 @@ public static class ManaPayment
         if (remaining.Count == 0 && cost.Snow == 0)
             return [];
 
-        // Snow symbols need snow sources, so the others are paid from non-snow sources where they can be.
-        sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ToImmutableList();
+        // Snow symbols need snow sources, so the others are paid from non-snow sources where they can be. The permanent
+        // whose ability is being paid for goes last: a creature land animating itself would rather stay untapped to attack.
+        sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => purpose?.Activating?.Id == x.Id).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Count)
             return null;
         var used = new bool[sources.Count];

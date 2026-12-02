@@ -22,6 +22,8 @@ public enum Role
     CardFlow,
     /// <summary>Anything else.</summary>
     Other,
+    /// <summary>An ability that makes its own permanent a creature (a creature land): used to attack or to block.</summary>
+    Animate,
 }
 
 /// <summary>Reads a card's role from its rules: the effects of its spell abilities, worked out once per card.</summary>
@@ -36,10 +38,16 @@ public static class CardRoles
     public static Role OfAbility(IrNode ability) => _abilities.GetValue(ability, x =>
     {
         var effects = NodeWalker.Nodes(x).OfType<Effect>().ToList();
+        if (Animation(x) is not null)
+            return new StrongBox<Role>(Role.Animate);
         var role = Read(effects);
         // A pump of the creature itself (firebreathing) is a combat trick too.
         return new StrongBox<Role>(role == Role.Other && effects.Any(e => e is Pump && !Harms(e)) ? Role.Trick : role);
     }).Value;
+
+    /// <summary>The ability's effect that makes its own permanent a creature (a creature land's), or null.</summary>
+    public static Animate Animation(IrNode ability) =>
+        NodeWalker.Nodes(ability).OfType<Animate>().FirstOrDefault(a => a.Objects is Self && a.Types?.Contains("Creature") == true);
 
     /// <summary>Whether the ability searches a library (a fetch land, a tutor): worth doing at once on its own turn.</summary>
     public static bool Searches(IrNode ability) => NodeWalker.Nodes(ability).Any(x => x is SearchLibrary);

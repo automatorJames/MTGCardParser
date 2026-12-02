@@ -167,4 +167,25 @@ public sealed class HeuristicTests
 
     [Fact]
     public void APermanentsRoleIsPermanent() => Assert.Equal(Role.Permanent, CardRoles.Of(Cards.Vanilla("Bear", "{1}{G}", 2, 2)));
+
+    /// <summary>Mishra's Factory and an Island in play for me, nothing for the opponent: three turns, mine played by the heuristic agent.</summary>
+    static Game FactoryGame(bool animateLands)
+    {
+        var island = Cards.Basic("Island");
+        var game = GameExtensions.Started(Cards.DeckOf("A", (Cards.Named("Mishra's Factory"), 2), (island, 18)), Cards.DeckOf("B", (island, 20)),
+            new HeuristicAgent(1, abilityChance: 0, animateLands: animateLands), new PassiveAgent());
+        foreach (var name in new[] { "Mishra's Factory", "Island" })
+            game.MoveToZone(game.State.Player(Me).Hand.Concat(game.State.Player(Me).Library).Select(game.State.Object).First(x => x.Card.Name == name).Id, Zone.Battlefield, Me);
+        game.Run(maxTurns: 3);
+        return game;
+    }
+
+    [Fact]
+    public void ACreatureLandAttacksWhenNothingCanBlockIt()
+    {
+        Assert.Equal(Role.Animate, CardRoles.OfAbility(Cards.Named("Mishra's Factory").Abilities.First(a => CardRoles.Animation(a) is not null)));
+        // Paid for with the Island, so the Factory stays untapped to attack.
+        Assert.True(FactoryGame(animateLands: true).State.Player(Them).Life < 20);
+        Assert.Equal(20, FactoryGame(animateLands: false).State.Player(Them).Life);
+    }
 }
