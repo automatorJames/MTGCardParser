@@ -600,7 +600,7 @@ public static class Conditions
             "EndOfCombat" or "EndOfCombatStep" or "CombatEnd" => Step.EndCombat,
             "NextEndStep" or "TheNextEndStep" => Step.End,
             "Untap" => Step.Untap,
-            "Cleanup" => Step.Cleanup,
+            "Cleanup" or "CleanupStep" => Step.Cleanup,
             "MainPhase" or "PrecombatMainPhase" or "FirstMainPhase" => Step.Main1,
             "PostcombatMainPhase" or "SecondMainPhase" => Step.Main2,
             _ => null,

@@ -550,6 +550,10 @@ public static class Triggers
             {
                 "EntersTheBattlefield" or "Enters" or "EntersOrTransforms" or "EntersUntapped" when evt is ZoneMoved { To: Zone.Battlefield } entered =>
                     Subject(trigger, entered.Object, source, after, before: null, under: trigger.UnderControlOf),
+                "EntersFromAGraveyard" when evt is ZoneMoved { To: Zone.Battlefield, From: Zone.Graveyard } fromGraveyard =>
+                    Subject(trigger, fromGraveyard.Object, source, after, before: null, under: trigger.UnderControlOf),
+                "EntersFromYourGraveyard" when evt is ZoneMoved { To: Zone.Battlefield, From: Zone.Graveyard } fromYours && after.Object(fromYours.Object)?.Owner == source.Controller =>
+                    Subject(trigger, fromYours.Object, source, after, before: null, under: trigger.UnderControlOf),
                 "Dies" or "Die" or "IsPutIntoAGraveyardFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } died =>
                     Subject(trigger, died.Object, source, after, before),
                 "IsPutIntoAGraveyardFromAnywhere" or "IsPutIntoAGraveyard" when evt is ZoneMoved { To: Zone.Graveyard } toGraveyard =>

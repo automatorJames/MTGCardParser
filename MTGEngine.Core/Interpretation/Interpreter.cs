@@ -1463,7 +1463,7 @@ public static class Interpreter
             case MustCombat must:
             {
                 var objects = must.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(must.Objects, ctx);
-                var until = must.Period is "ThisTurn" ? state.Turn : (int?)null;
+                var until = must.Period is "ThisTurn" or "ThisCombat" ? state.Turn : (int?)null;
                 foreach (var id in objects)
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until, Restrictions: must.Actions.Select(x => "Must" + x).ToImmutableList()), effect, ctx)));
                 return ctx;

@@ -481,6 +481,8 @@ public static class Filters
                 }) != shares.Negated;
             }
             // "Creatures of the creature type of your choice": chosen as the effect is read, once per effect.
+            case OfChosen { Characteristic: "OfTheColorOfYourChoice" } when ctx?.Game is { } chooser:
+                return chooser.ProcessChoice("Color", ctx) is { } chosenColorName && Colors.OfName(chosenColorName) is { } chosenColor && traits.Colors.Contains(chosenColor);
             case OfChosen { Characteristic: "OfTheCreatureTypeOfYourChoice" } when ctx?.Game is { } game:
                 return game.ProcessChoice("CreatureType", ctx) is { } type && traits.Subtypes.Contains(type);
             // "Creatures that aren't of the chosen type": the predicate negated.
