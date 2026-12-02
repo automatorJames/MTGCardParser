@@ -1082,6 +1082,22 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Unattach {this}" as a cost on the creature it equips: the equipment attached to it comes off (or the object itself, if it is what is attached).
+            case Attach { To: null } unattach:
+            {
+                foreach (var id in unattach.Attachment is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(unattach.Attachment, ctx))
+                {
+                    var obj = game.State.Object(id);
+                    if (obj is null)
+                        continue;
+                    if (obj.AttachedTo is not null)
+                        game.Emit(new Attached(id, null));
+                    else if (game.State.Battlefield.FirstOrDefault(x => x.AttachedTo == id && x.Card.IsEquipment) is { } equipment)
+                        game.Emit(new Attached(equipment.Id, null));
+                }
+                return ctx;
+            }
+
             case Attach attach:
             {
                 var attachments = Resolver.Objects(attach.Attachment, ctx);

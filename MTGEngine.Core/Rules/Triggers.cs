@@ -491,11 +491,21 @@ public static class Triggers
             }
 
             // "Whenever a creature you control explores", "whenever you clash", "when you proliferate": this controller's keyword action.
-            case EffectEvent { Effect: KeywordAction { Actions: [{ Keyword: var keyword }] } } when evt is KeywordActionTaken taken && taken.Keyword == keyword:
+            case EffectEvent { Effect: KeywordAction { Actions: [{ Keyword: var keyword }], Objects: var actedOn } } when evt is KeywordActionTaken taken && taken.Keyword == keyword
+                && (actedOn is not ObjectSelector { Filter: var actedFilter } || taken.Object is { } actedId && (after.Object(actedId) ?? before.Object(actedId)) is { } actedObject
+                    && Filters.Matches(after, (actedFilter ?? new ObjectFilter()) with { Zone = null }, actedObject with { Zone = Zone.Battlefield }, source.Controller, source.Id)):
                 return taken.Player == source.Controller ? new Matched(true, taken.Object is { } acted ? TargetRef.Of(acted) : TargetRef.Of(taken.Player)) : null;
 
             case EffectEvent { Effect: Draw draw } when evt is Drew { Card: not null } drew:
                 return new Matched(PlayerIs(draw.Player, drew.Player, source), TargetRef.Of(drew.Player));
+
+            case EffectEvent { Effect: ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector arriving } } when evt is ZoneMoved { To: Zone.Battlefield } arrived:
+            {
+                var permanent = after.Object(arrived.Object);
+                if (permanent is null || arriving.Filter is { } wanted && !Filters.Matches(after, wanted with { Zone = null }, permanent, source.Controller, source.Id))
+                    return null;
+                return new Matched(true, TargetRef.Of(arrived.Object));
+            }
 
             case EffectEvent { Effect: Discard discard } when evt is Discarded thrown:
             {

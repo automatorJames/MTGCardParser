@@ -441,7 +441,7 @@ public static class Resolver
         if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
         {
             // "That player" about a spell or ability the trigger is about ("becomes the target of a spell or ability an opponent controls"): its controller.
-            if (reference.Text is "that player" && !subject.IsPlayer)
+            if (reference.Text is "that player" or "they" or "their" && !subject.IsPlayer)
                 return ControllerOf(subject, ctx) is { } controller ? [TargetRef.Of(controller)] : [];
             return [subject];
         }

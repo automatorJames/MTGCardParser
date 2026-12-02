@@ -610,7 +610,7 @@ public sealed partial class Game
     /// <summary>The action costs the engine can pay: what <see cref="ActionPayable"/> knows how to judge.</summary>
     public static readonly ImmutableHashSet<Type> PayableActions =
     [
-        typeof(Optional), typeof(PayCost), typeof(ChoiceOf), typeof(Sequence), typeof(Sacrifice), typeof(Discard), typeof(Exile), typeof(Reveal), typeof(Tap),
+        typeof(Optional), typeof(PayCost), typeof(ChoiceOf), typeof(Sequence), typeof(Sacrifice), typeof(Discard), typeof(Exile), typeof(Reveal), typeof(Tap), typeof(Attach),
         typeof(Untap), typeof(ChangeZone), typeof(PutCounters), typeof(RemoveCounters), typeof(Mill), typeof(ChooseEffect), typeof(CollectEvidence), typeof(Exert),
     ];
 
@@ -630,6 +630,9 @@ public sealed partial class Game
         {
                     case Optional:
                         return true;
+                    // "Unattach {this}": something is attached to pay with.
+                    case Attach { To: null }:
+                        return self is not null && (self.AttachedTo is not null || State.Battlefield.Any(x => x.AttachedTo == self.Id && x.Card.IsEquipment));
                     case PayCost pay:
                         return AdditionalPayable(pay.Cost, player, spell, x);
                     case ChoiceOf choice:

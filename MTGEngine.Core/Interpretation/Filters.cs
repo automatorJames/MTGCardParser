@@ -409,6 +409,8 @@ public static class Filters
             case CastBy { Relation: "Control" } cast when ctx is not null:
                 return Resolver.Players(cast.Player, ctx).Contains(obj.Controller);
             // "Spells you cast this turn cost {1} less": the effect's own duration is the turn, so "this turn" adds nothing.
+            case CastBy { Relation: "Cast", From: { } castFrom, During: null } castFromZone:
+                return obj.Zone == Zone.Stack && obj.WasCastWith("From" + castFrom) && (ctx is not null ? Resolver.Players(castFromZone.Player, ctx) : Resolver.Players(state, castFromZone.Player, you, source)).Contains(obj.Controller);
             case CastBy { Relation: "Cast", From: null, During: null } cast:
                 return obj.Zone == Zone.Stack && (ctx is not null ? Resolver.Players(cast.Player, ctx) : Resolver.Players(state, cast.Player, you, source)).Contains(obj.Controller);
             // "Creatures with no counters on them".

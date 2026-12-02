@@ -150,6 +150,8 @@ public static class Quantities
                 return ctx.Source is { } kickedSpell ? ctx.State.Object(kickedSpell)?.CastWith?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "ThatMany" or "ThatMuch" }:
                 return ctx.LastAmount;
+            case Special { Kind: "HighestAmongPlayers" }:
+                return ctx.State.PlayersInGame.Max(p => ctx.State.Player(p).Life);
             case Special { Kind: "TheDifference" }:
                 return ctx.Game?.LastDifference;
             case Special { Kind: "TwiceThatMany" }:
