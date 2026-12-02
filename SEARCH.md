@@ -43,8 +43,16 @@ copies on, and scores where they end with the board evaluation (`EVALUATION.md`)
    the opponent's turn, keep removal for an attack) usually can.
 7. **Everything else** (X, attacks and blocks with no plan, yes/no, costs) goes to the fallback agent.
 
-`ConsoleUtility searchtrace rules.jsonl [decks=premodern] [seed=1]` plays one game of the search against the heuristic
-agent and prints every searched decision with its candidates, rollouts and win chances, for reading what it does.
+`ConsoleUtility searchtrace rules.jsonl [decks=premodern] [seed=1] [deck=psychatog] [against=goblins] [keystops=1]`
+plays one game of the search against the heuristic agent and prints every searched decision with its candidates,
+rollouts and win chances, and once a turn the searcher's hand and both boards, for reading what it does. `deck=` and
+`against=` choose the archetypes (any part of the name).
+
+With `KeyStops` (`keystops=1` in the arena; off by default until measured), the search runs only at the priority stops
+where acting can matter (`SearchAgent.KeyStop`): anything on the stack; its own main phases and combat up to blockers;
+an opponent's start of combat, attack and end step. The rest (upkeeps, draw steps, combat damage, end of combat, an
+opponent's main phases with the stack empty, its own end step) go to the fallback. Rollouts can't tell acting there from
+acting at the next stop, yet each cost a full search, and they're where the search cast card draw on its own upkeep.
 
 ### The tree search
 
@@ -63,7 +71,8 @@ rollouts, and it is the search's fallback.
 
 - **Mulligans.** With mulligans on (`Game.Start(mulligans: true)`, the arena's default), it keeps a seven with two to
   five lands and an early spell, and bottoms extra lands, then its costliest spells (`Mulligans.cs`).
-- **Actions.** On its own main phase, it plays the land that adds the most colours its hand needs, then casts by role
+- **Actions.** On its own main phase, it plays the land that adds the most colours its hand needs (a fetch land counting
+  the colours it can find, and fetching the one that adds a needed colour), then casts by role
   (`CardRoles.cs`): permanents and sorcery-speed spells on its own main phase, removal there when the opponent has a
   creature or during the opponent's attack, sweepers only when behind, counterspells at an opponent's spell, tricks
   once blocks are known, instant card draw at the end of the opponent's turn.

@@ -19,7 +19,7 @@ namespace ConsoleUtility;
 /// <item><c>tree</c>: <see cref="TreeSearchAgent"/> with heuristic rollouts and fallback (<c>iterations</c>, <c>explore</c>; the rollout budget by default).</item>
 /// </list>
 /// An agent can carry settings of its own, overriding the arena-wide ones: <c>search,eval=fit.json,rollouts=96,horizon=2</c>
-/// (<c>eval</c>: weights saved by evalcheck; <c>targets</c>, <c>candidates</c>, <c>combat</c>; <c>extra</c>: the heuristic
+/// (<c>eval</c>: weights saved by evalcheck; <c>targets</c>, <c>candidates</c>, <c>combat</c>, <c>prune</c>, <c>prior</c>, <c>keystops</c>; <c>fetch=0</c>: the heuristic agent ignores what a fetch land finds; <c>extra</c>: the heuristic
 /// agent's chance of attacking with a creature its plan leaves out).
 /// With <c>decks=premodern</c> (a folder under <c>decks/</c>), each pair is two playable tournament decks of different
 /// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
@@ -48,7 +48,7 @@ static class ArenaCommands
             var own = parts.Skip(1).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x.ElementAtOrDefault(1) ?? "");
             double Real(string key, double fallback) => own.TryGetValue(key, out var v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : fallback;
             int Whole(string key, int fallback) => own.TryGetValue(key, out var v) ? int.Parse(v) : fallback;
-            var heuristic = (int s) => new HeuristicAgent(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), castByRole: Whole("roles", 1) != 0, yesChance: Real("yes", 1), chooseLands: Whole("lands", 1) != 0, abilitiesByRole: Whole("abilityroles", 1) != 0, mulligan: Whole("mulligan", 1) != 0);
+            var heuristic = (int s) => new HeuristicAgent(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), castByRole: Whole("roles", 1) != 0, yesChance: Real("yes", 1), chooseLands: Whole("lands", 1) != 0, abilitiesByRole: Whole("abilityroles", 1) != 0, mulligan: Whole("mulligan", 1) != 0, fetchLands: Whole("fetch", 1) != 0);
             var options = search with
             {
                 Seed = agentSeed,
@@ -59,6 +59,7 @@ static class ArenaCommands
                 MaxCandidates = Whole("candidates", search.MaxCandidates),
                 Prune = Whole("prune", 1) != 0,
                 PriorMargin = Real("prior", search.PriorMargin),
+                KeyStops = Whole("keystops", search.KeyStops ? 1 : 0) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
             };
             return parts[0] switch

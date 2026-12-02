@@ -17,6 +17,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Prune">Leave out candidates that are never better: mana abilities on their own, and passing when a land can be played.</param>
 /// <param name="PriorMargin">When the fallback agent's own choice scores within this much of the best candidate, it's played instead: rollouts can't tell such candidates apart, and the fallback's rules of thumb (draw at the end of the opponent's turn, keep removal for an attack) usually can. 0 turns it off.</param>
 /// <param name="RolloutPolicy">The agent playing both sides in rollouts, by seed (default: <see cref="RandomAgent"/>).</param>
+/// <param name="KeyStops">Search only at the priority stops where acting can matter (<see cref="SearchAgent.KeyStop"/>) and leave the rest to the fallback: rollouts can't tell acting at those from acting at the next stop, and they cost a full search each.</param>
 public sealed record SearchOptions(
     int Rollouts = 48,
     int Horizon = 1,
@@ -29,7 +30,8 @@ public sealed record SearchOptions(
     bool Prune = true,
     double PriorMargin = 0.02,
     BoardEvaluator Evaluator = null,
-    Func<int, IDecisionMaker> RolloutPolicy = null);
+    Func<int, IDecisionMaker> RolloutPolicy = null,
+    bool KeyStops = false);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -136,6 +138,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
         var action = (ChooseAction)decision;
         Stats.Decisions++;
+        if (_options.KeyStops && !KeyStop(state, action.Player))
+            return fallback.Decide(state, decision);
         var plans = Plans(game, action);
         if (plans.Count == 1)
             return DecisionResponse.Choose(plans[0].Action);
@@ -166,6 +170,18 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         }
         return DecisionResponse.Choose(best.Action);
     }
+
+    /// <summary>
+    /// Whether acting at this priority stop can matter more than acting at the next one: with something on the stack (a
+    /// spell or ability to answer); on its own turn, the main phases and combat up to blockers (spells, attack plans,
+    /// tricks); on an opponent's, the start of combat (tap an attacker), the attack (removal, blocks, a creature land
+    /// animated to block) and the end step (instants, card draw). Not the upkeep, draw step, combat damage, end of combat,
+    /// an opponent's main phases with the stack empty, or its own end step.
+    /// </summary>
+    public static bool KeyStop(GameState state, PlayerId me) =>
+        !state.StackIsEmpty || (state.ActivePlayer == me
+            ? state.Step is Step.Main1 or Step.Main2 or Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers
+            : state.Step is Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers or Step.End);
 
     /// <summary>The candidates: each distinct action, and with passing just before a declaration, passing with each combat plan.</summary>
     List<Plan> Plans(Game game, ChooseAction choose)
