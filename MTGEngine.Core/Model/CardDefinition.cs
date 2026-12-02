@@ -31,12 +31,12 @@ public sealed record CardDefinition(
         var cost = ManaCost.Parse(info.ManaCost);
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(WithoutCastingReminders(line))).Select(Unwrap))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(WithoutCastingReminders(line))).Select(Unwrap))
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             // On an instant or sorcery, "at the beginning of your next end step, you lose the game" is a delayed trigger the spell sets up.
             .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later ? new SpellAbility(new Delayed(later.Trigger, later.Effect)) : x)
-            .SelectMany(x => spell ? new[] { x } : AsStatics(x)))).ToImmutableList();
+            .SelectMany(x => spell ? new[] { x } : AsStatics(x))))).ToImmutableList();
         abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
@@ -285,6 +285,8 @@ public sealed record CardDefinition(
             // you control a zombie": a permission that holds while its card is where it works (a static, read by Game).
             EffectLine { Effect: Optional { Effect: MayPlayFrom optional } } => PlayFromStatic(optional),
             EffectLine { Effect: MayPlayFrom permission } => PlayFromStatic(permission),
+            // "You may cast this card from your graveyard if you gained life this turn": the permission, under its condition.
+            EffectLine { Effect: Conditional { If: var holds, Then: Optional { Effect: MayPlayFrom conditioned }, Else: null } } => PlayFromStatic(conditioned, holds),
             _ when OfferedAlternative(ability) is { } offered => offered,
             _ => ability,
         };
@@ -302,6 +304,8 @@ public sealed record CardDefinition(
         {
             AlternativeCostOffer { Alternative: { Replaces: "ThisSpellsManaCost" } alternative } => alternative,
             Conditional { If: var holds, Then: AlternativeCostOffer { Alternative: { Replaces: "ThisSpellsManaCost", If: null } alternative }, Else: null } => alternative with { If = holds },
+            // "If an opponent controls a swamp and you control a plains, you may cast this spell without paying its mana cost": a free alternative, under its condition.
+            Conditional { If: var holds, Then: Optional { Effect: PlayCard { Card: Self, Free: true } }, Else: null } => new AlternativeCost(null, "ThisSpellsManaCost", If: holds),
             _ => null,
         };
     }
@@ -406,6 +410,8 @@ public sealed record CardDefinition(
             // "You may cast creature spells as though they had flash": likewise; "any player may …" keeps its chooser (Game.RestrictionsOn).
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } anyone } => new StaticAbility(anyone),
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash flash } } => new StaticAbility(flash),
+            // "You may cast this spell as though it had flash if you control a faerie": the permission, under its condition (Game.AsThoughFlash).
+            EffectLine { Effect: Conditional { If: var holds, Then: Optional { Effect: CastAsThoughFlash { Extra: null } conditioned }, Else: null } } => new StaticAbility(conditioned, holds),
             // "As long as you control a green or blue permanent, you may cast this spell as though it had flash": the permission, under its condition.
             StaticAbility { Effect: Optional { Effect: CastAsThoughFlash or MayPlayFrom } } conditioned => conditioned with { Effect = ((Optional)conditioned.Effect).Effect },
             // "Creatures can't attack you unless their controller pays {2} …": a tax read as attackers or blockers are declared (Game.CombatTaxes).
@@ -445,8 +451,47 @@ public sealed record CardDefinition(
         };
     }
 
-    static StaticAbility PlayFromStatic(MayPlayFrom permission) =>
-        new(permission with { Duration = null }, permission.Duration is While holds ? holds.Condition : null);
+    static StaticAbility PlayFromStatic(MayPlayFrom permission, Condition under = null)
+    {
+        var lasting = permission.Duration is While holds ? holds.Condition : null;
+        return new(permission with { Duration = null }, lasting is null ? under : under is null ? lasting : new And([lasting, under]));
+    }
+
+    /// <summary>
+    /// "As this enchantment enters, choose khans or dragons." followed by "• khans — at the beginning of combat on your turn, …"
+    /// and "• dragons — …": the choice is recorded as the permanent enters (ChooseOption), and each mode is the permanent's
+    /// ability while that option is the one chosen: a delayed "at the beginning of …" as a triggered ability, a continuous
+    /// effect as a static.
+    /// </summary>
+    static IEnumerable<Ability> ChosenModes(IEnumerable<Ability> abilities)
+    {
+        var list = abilities.ToList();
+        for (var i = 0; i < list.Count; i++)
+        {
+            yield return list[i];
+            if (list[i] is not ReplacementAbility { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["Enters"] }, Effect: ChooseOption { Options: { Count: > 1 } options } } })
+                continue;
+            var modes = new List<Mode>();
+            while (i + 1 < list.Count && list[i + 1] is Mode mode && modes.Count < options.Count)
+            {
+                modes.Add(mode);
+                i++;
+            }
+            for (var m = 0; m < modes.Count; m++)
+            {
+                var chosen = new MTGRulesIR.Model.ChoiceMade(options[m].Value);
+                switch (modes[m].Effect)
+                {
+                    case Delayed { When: { } when, Effect: { } effect }:
+                        yield return new TriggeredAbility(when, effect, chosen);
+                        break;
+                    case var effect when Characteristics.IsContinuous(effect):
+                        yield return new StaticAbility(effect, chosen);
+                        break;
+                }
+            }
+        }
+    }
 
     static ImmutableHashSet<string> PredefinedTypes(string predefined) =>
         predefined switch
