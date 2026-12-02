@@ -43,6 +43,9 @@ public sealed partial class Game
     /// <summary>The alternative index that marks casting for a web-slinging cost, returning a tapped creature you control to its owner's hand.</summary>
     const int WebSlingingCast = -34;
 
+    /// <summary>The alternative index that marks casting for an impending cost: it enters with N time counters and isn't a creature until the last is removed.</summary>
+    const int ImpendingCast = -35;
+
     /// <summary>A mutating spell's target: a non-Human creature its caster owns.</summary>
     static readonly TargetSlot _mutateSlot = new(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Human", true, "CreatureType")],
         Controller: new Controlled(new PlayerSelector(PlayerKind.You), "Own"))), null, false, 1);
@@ -57,7 +60,7 @@ public sealed partial class Game
     /// <summary>The casting keywords that replace the mana cost when cast from the hand, with their indices and the option a spell cast that way records.</summary>
     static readonly (string Keyword, int Index, string Option)[] _keywordCasts =
         [("Evoke", EvokeCast, "Evoked"), ("Dash", DashCast, "Dashed"), ("Warp", WarpCast, "Warped"), ("Awaken", AwakenCast, "Awakened"), ("Bestow", BestowCast, "Bestowed"), ("Overload", OverloadCast, "Overloaded"),
-         ("Surge", SurgeCast, "Surge"), ("Spectacle", SpectacleCast, "Spectacle"), ("Blitz", BlitzCast, "Blitz"), ("Prototype", PrototypeCast, "Prototyped"), ("Mutate", MutateCast, "Mutated"), ("Emerge", EmergeCast, "Emerged"), ("Prowl", ProwlCast, "Prowl"), ("WebSlinging", WebSlingingCast, "WebSlinging")];
+         ("Surge", SurgeCast, "Surge"), ("Spectacle", SpectacleCast, "Spectacle"), ("Blitz", BlitzCast, "Blitz"), ("Prototype", PrototypeCast, "Prototyped"), ("Mutate", MutateCast, "Mutated"), ("Emerge", EmergeCast, "Emerged"), ("Prowl", ProwlCast, "Prowl"), ("WebSlinging", WebSlingingCast, "WebSlinging"), ("Impending", ImpendingCast, "Impending")];
 
     /// <summary>Exiles a warped permanent at the end step; its owner may cast it from exile on a later turn.</summary>
     public void ExileForLater(ObjectId id)

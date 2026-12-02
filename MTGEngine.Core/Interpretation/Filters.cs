@@ -150,7 +150,7 @@ public static class Filters
         };
 
     /// <summary>The designations the engine tracks: equipped, enchanted, face down, monstrous, modified.</summary>
-    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Enchanted", "FaceDown", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained"];
+    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Enchanted", "FaceDown", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained", "Renowned"];
 
     public static bool Designated(GameState state, GameObject obj, string designation)
     {
@@ -165,6 +165,7 @@ public static class Filters
             "Transformed" => obj.Transformed,
             "Saddled" => state is not null && obj.Chosen("SaddledTurn") == state.Turn.ToString(),
             "Prepared" => Game.IsPrepared(obj),
+            "Renowned" => obj.CountersOf("renowned") > 0 || obj.Chosen("Renowned") == "true",
             "Monstrous" => obj.CountersOf("monstrous") > 0,
             "Modified" => obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous")) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
             _ => false,

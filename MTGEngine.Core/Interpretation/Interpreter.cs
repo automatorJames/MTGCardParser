@@ -783,6 +783,15 @@ public static class Interpreter
             case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Saddled" }], Negated: false } saddled:
                 return Execute(new BecomeSaddled(saddled.Objects), ctx);
 
+            // "It becomes renowned": recorded on the permanent (Filters.Designated).
+            case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Renowned" }], Negated: false } renowned:
+            {
+                foreach (var id in renowned.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(renowned.Objects, ctx))
+                    if (state.Object(id) is { Zone: Zone.Battlefield })
+                        game.Emit(new ChoiceRecorded(id, "Renowned", "true"));
+                return ctx;
+            }
+
             case BecomeSaddled saddle:
             {
                 foreach (var id in saddle.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(saddle.Objects, ctx))
@@ -868,7 +877,7 @@ public static class Interpreter
                     return Skipped(game, change, $"zone {change.To?.Zone}", ctx);
                 var objects = Resolver.ForEffect(change.Objects, ctx);
                 var controller = change.UnderControlOf is null ? (PlayerId?)null : Resolver.Players(change.UnderControlOf, ctx).FirstOrDefault(ctx.Controller);
-                var position = change.To.Position switch { nameof(Position.Top) => 0, "Third" => 2, nameof(Position.Bottom) => int.MaxValue, _ => -1 };
+                var position = change.To.Position switch { nameof(Position.Top) => 0, "Second" => 1, "Third" => 2, nameof(Position.Bottom) => int.MaxValue, _ => -1 };
                 foreach (var id in objects)
                 {
                     var obj = state.Object(id);

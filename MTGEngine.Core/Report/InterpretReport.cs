@@ -408,7 +408,7 @@ public static class InterpreterSupport
             PayCost { Cost: PayMana mana } when mana.Symbols.Any(x => x.Contains('e', StringComparison.OrdinalIgnoreCase)) && !mana.Symbols.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)) => "PayCost.Energy",
             Controlled { Relation: not ("Control" or "Own") } controlled => $"Controlled.{controlled.Relation}",
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => x != "OutsideTheGame" && !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
-            ZoneRef { Position: not (null or "Top" or "Third" or "Bottom" or "TopOrBottom") } zone => $"ZoneRef.Position.{zone.Position}",
+            ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "Bottom" or "TopOrBottom") } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
             AdditionalTriggers { Event: not ("Entering" or "Dying" or "Attacking") } additional => $"AdditionalTriggers.{additional.Event}",
             HasDesignation { Designation: not "CitysBlessing" } designation => $"HasDesignation.{designation.Designation}",
@@ -564,6 +564,9 @@ public static class InterpreterSupport
             CantPlay => true,
             CastAsThoughFlash { Extra: null } => true,
             Optional { Effect: CastAsThoughFlash { Extra: null }, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } => true,
+            // "As long as …, you may cast this spell as though it had flash", "you may look at the top card of your library any time", "you may play lands from the top of your library": the permission is the static (CardDefinition.AsStatic).
+            Optional { Effect: CastAsThoughFlash { Extra: null } or LookAt } => true,
+            Optional { Effect: MayPlayFrom permitted } => Game.PlayFromHandled(permitted),
             // Attack and block taxes, paid as attackers or blockers are declared.
             UnlessPaid { Effect: CombatRestriction { Cant: var taxed, If: null, Modifiers: null or { Count: 0 } }, Payment: { Cost: PayMana or ActionCost, Player: null } } when taxed.All(x => x is "Attack" or "Block" or "BeBlocked") => true,
             MayNotUntap => true,
@@ -614,7 +617,7 @@ public static class InterpreterSupport
             "CardType" or "CreatureType" or "LandType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype" or "ManaColor" => true,
             "TypeDesignation" => aspect.Value is "ChosenType" or "ChosenColor",
             "Supertype" => aspect.Value is "Snow" or "Legendary",
-            "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared",
+            "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared" or "Renowned",
             nameof(ChosenCharacteristic) => aspect.Value is "ColorOfYourChoice" or "ColorOrColorsOfYourChoice" or "BasicLandTypeOfYourChoice" or "CreatureTypeOfYourChoice",
             _ => false,
         };

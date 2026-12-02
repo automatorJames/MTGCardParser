@@ -435,6 +435,9 @@ public static class Resolver
         // "At the beginning of your upkeep, reveal the top card … its mana value": an object word means the objects just acted on, not the player the trigger is about.
         if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is "it" or "its" or "it's" && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } acted)
             return acted;
+        // "At the beginning of your end step, remove a time counter from it": with nothing acted on, the permanent whose ability this is.
+        if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is "it" or "its" or "it's" && reference.Antecedent is null && ctx.Source is { } holder && ctx.State.Object(holder) is { Zone: Zone.Battlefield })
+            return [TargetRef.Of(holder)];
         if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
         {
             // "That player" about a spell or ability the trigger is about ("becomes the target of a spell or ability an opponent controls"): its controller.

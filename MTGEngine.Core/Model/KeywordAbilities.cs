@@ -221,6 +221,12 @@ public static class KeywordAbilities
             case "Exploit":
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]), new KeywordAction([new KeywordInstance("Exploit")]));
                 break;
+            // Impending N: cast for its impending cost it enters with N time counters and is no creature while it has any (Game.MoveToZone, Characteristics);
+            // "at the beginning of your end step, remove a time counter from it" is the reminder's trigger, dropped with the reminder, so it is given here.
+            case "Impending" when !spell:
+                yield return new TriggeredAbility(new PhaseEvent(new PhaseRef("EndStep", "Beginning", You)), new RemoveCounters(new Self(), new CounterSpec("time", new Fixed(1))),
+                    new HasCountersCondition(new Self(), new CounterSpec("time", null)));
+                break;
             case "Afterlife" when keyword.Amount is Fixed:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]),
                     new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Spirit"], Colors: ["White", "Black"], Power: new Fixed(1), Toughness: new Fixed(1), Keywords: [new KeywordInstance("Flying")]), new Fixed(amount)));

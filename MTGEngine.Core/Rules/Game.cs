@@ -1875,6 +1875,9 @@ public sealed partial class Game
                     : 1;
                 Emit(new CountersChanged(id, "lore", chapter));
             }
+            // Impending N: cast for its impending cost, it enters with N time counters (and isn't a creature while it has any: Characteristics).
+            if (obj.WasCastWith("Impending") && KeywordAmount(obj.Card, "Impending") is { } impending && impending > 0)
+                Emit(new CountersChanged(id, "time", impending));
             // A daybound permanent entering starts the day if it's neither day nor night; if it's night, it enters transformed.
             if (obj.Card.Keywords.Contains("Daybound") && !State.Object(id).Transformed)
             {
