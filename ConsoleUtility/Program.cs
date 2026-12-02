@@ -97,6 +97,11 @@ internal class Program
                 VanillaCards.Write(GlobalSettings.Current, args[1]);
                 break;
 
+            // searchtrace rules.jsonl [decks=premodern] [seed=1] [maxturns=40]: one game of search against heuristic, printing each searched decision with its candidates.
+            case "searchtrace":
+                TraceCommands.SearchTrace(args[1], args.Skip(2));
+                break;
+
             // deckcheck rules.jsonl decks: which tournament decklists (tools/fetch-decks.py) the engine can play, by format and archetype, and the cards keeping the most decks out.
             case "deckcheck":
                 NetDecks.Check(args[1], args[2]);

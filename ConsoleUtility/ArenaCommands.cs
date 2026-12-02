@@ -16,6 +16,7 @@ namespace ConsoleUtility;
 /// <item><c>heuristic</c>: <see cref="HeuristicAgent"/>.</item>
 /// <item><c>search</c>: <see cref="SearchAgent"/> with heuristic rollouts and a heuristic fallback.</item>
 /// <item><c>search-random</c>: <see cref="SearchAgent"/> with random rollouts and a random fallback.</item>
+/// <item><c>tree</c>: <see cref="TreeSearchAgent"/> with heuristic rollouts and fallback (<c>iterations</c>, <c>explore</c>; the rollout budget by default).</item>
 /// </list>
 /// An agent can carry settings of its own, overriding the arena-wide ones: <c>search,eval=fit.json,rollouts=96,horizon=2</c>
 /// (<c>eval</c>: weights saved by evalcheck; <c>targets</c>, <c>candidates</c>, <c>combat</c>; <c>extra</c>: the heuristic
@@ -55,6 +56,8 @@ static class ArenaCommands
                 Combat = Whole("combat", search.Combat ? 1 : 0) != 0,
                 TargetOptions = Whole("targets", search.TargetOptions),
                 MaxCandidates = Whole("candidates", search.MaxCandidates),
+                Prune = Whole("prune", 1) != 0,
+                PriorMargin = Real("prior", search.PriorMargin),
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
             };
             return parts[0] switch
@@ -63,6 +66,10 @@ static class ArenaCommands
                 "heuristic" => heuristic(agentSeed),
                 "search" => new SearchAgent(heuristic(agentSeed), options with { RolloutPolicy = s => heuristic(s) }),
                 "search-random" => new SearchAgent(new RandomAgent(agentSeed), options),
+                "tree" => new TreeSearchAgent(heuristic(agentSeed), new TreeSearchOptions(
+                    Iterations: Whole("iterations", options.Rollouts), Horizon: options.Horizon, Exploration: Real("explore", 0.5),
+                    TargetOptions: options.TargetOptions, MaxCandidates: options.MaxCandidates, Seed: agentSeed, Evaluator: options.Evaluator,
+                    RolloutPolicy: s => heuristic(s))),
                 _ => throw new ArgumentException($"unknown agent {parts[0]}: random, heuristic, search or search-random"),
             };
         }
@@ -102,12 +109,12 @@ static class ArenaCommands
                     Console.WriteLine($"game {g}: {ex.Message}");
             }
             var stats = new SearchStats();
-            foreach (var searcher in new[] { agentA, agentB }.OfType<SearchAgent>())
+            foreach (var searched in new[] { agentA, agentB }.Select(x => x switch { SearchAgent s => s.Stats, TreeSearchAgent s => s.Stats, _ => null }).OfType<SearchStats>())
             {
-                stats.Searched += searcher.Stats.Searched;
-                stats.Seconds += searcher.Stats.Seconds;
-                stats.Rollouts += searcher.Stats.Rollouts;
-                stats.FailedRollouts += searcher.Stats.FailedRollouts;
+                stats.Searched += searched.Searched;
+                stats.Seconds += searched.Seconds;
+                stats.Rollouts += searched.Rollouts;
+                stats.FailedRollouts += searched.FailedRollouts;
             }
             played[g] = (outcome, game.State.Turn, stats);
         });
@@ -170,7 +177,7 @@ static class ArenaCommands
     /// The decks for each pair: two playable tournament decks of different archetypes from <c>decks/&lt;format&gt;</c> when
     /// <paramref name="format"/> is given (see <see cref="NetDecks"/>), else random corpus decks.
     /// </summary>
-    static Deck[][] DeckPairs(string rulesPath, string format, bool coherent, int seed, int pairs)
+    internal static Deck[][] DeckPairs(string rulesPath, string format, bool coherent, int seed, int pairs)
     {
         if (format is null)
         {

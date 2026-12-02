@@ -93,6 +93,26 @@ public sealed class SearchTests
     }
 
     [Fact]
+    public void WithALandToPlayNeitherPassingNorAManaAbilityIsACandidate()
+    {
+        // Two different lands in hand (so there's a search) and a forest in play whose mana ability is offered.
+        var search = new SearchAgent(new PassiveAgent(), new SearchOptions(Rollouts: 8, Seed: 2));
+        var game = GameExtensions.Started(
+            Cards.DeckOf("A", (Cards.Basic("Forest"), 10), (Cards.Basic("Mountain"), 10)),
+            Cards.DeckOf("B", (Cards.Basic("Forest"), 20)), search, new PassiveAgent());
+        foreach (var name in new[] { "Forest", "Mountain" })
+            if (game.Find(name, Zone.Hand) is null)
+                game.MoveToZone(game.Find(name).Id, Zone.Hand);
+        game.MoveToZone(game.State.Player(Me).Library.Select(game.State.Object).First(x => x.Card.Name == "Forest").Id, Zone.Battlefield, Me);
+
+        game.Run(maxTurns: 1);
+
+        Assert.True(search.Stats.Searched >= 1);
+        Assert.All(search.LastSearch, x => Assert.StartsWith("play ", x.Plan));
+        Assert.Equal(2, game.State.Battlefield.Count(x => x.Controller == Me && x.Card.IsLand));
+    }
+
+    [Fact]
     public void AGameWithASearchingAgentReplaysFromItsSeed()
     {
         string Play()
@@ -107,5 +127,60 @@ public sealed class SearchTests
         }
 
         Assert.Equal(Play(), Play());
+    }
+
+    [Fact]
+    public void TheTreeSearchCastsTheBiggerCreature()
+    {
+        var tree = new TreeSearchAgent(new PassiveAgent(), new TreeSearchOptions(Iterations: 24, Seed: 3));
+        var game = OneOfTwo(tree);
+
+        game.Run(maxTurns: 1);
+
+        var searched = string.Join("; ", tree.LastSearch.Select(x => $"{x.Move} {x.Visits} {x.WinChance:F3}"));
+        Assert.True(game.Find("Big", Zone.Battlefield) is not null && game.Find("Small", Zone.Battlefield) is null, searched);
+    }
+
+    [Fact]
+    public void TheTreeSearchAttacksWithEverythingWhenOnlyThatIsLethal()
+    {
+        var forest = Cards.Basic("Forest");
+        var bear = Cards.Vanilla("Bear", "{1}{G}", 2, 2);
+        var giant = Cards.Vanilla("Giant", "{4}{G}", 5, 5);
+        var tree = new TreeSearchAgent(new RandomAgent(4), new TreeSearchOptions(Iterations: 48, Seed: 4));
+        var game = GameExtensions.Started(
+            Cards.DeckOf("A", (bear, 10), (forest, 10)),
+            Cards.DeckOf("B", (giant, 10), (forest, 10)), tree, new GreedyAgent(attacks: false, blocks: true));
+        foreach (var card in game.State.Player(Me).Hand.Concat(game.State.Player(Me).Library).Select(game.State.Object).Where(x => x.Card.Name == "Bear").Take(3).ToList())
+            game.MoveToZone(card.Id, Zone.Battlefield, Me);
+        game.MoveToZone(game.State.Player(new PlayerId(1)).Hand.Concat(game.State.Player(new PlayerId(1)).Library).Select(game.State.Object).First(x => x.Card.Name == "Giant").Id, Zone.Battlefield, new PlayerId(1));
+        game.Emit(new LifeChanged(new PlayerId(1), -16, "test"));
+
+        game.Run(maxTurns: 1);
+
+        Assert.True(game.State.Winner == Me, $"no win; last search: {string.Join("; ", tree.LastSearch.Select(x => $"{x.Move} {x.Visits} {x.WinChance:F2}"))}");
+    }
+
+    [Fact]
+    public void TheTreeSearchChoosesTheTargetThatWins()
+    {
+        var mountain = Cards.Basic("Mountain");
+        var bear = Cards.Vanilla("Bear", "{1}{G}", 2, 2);
+        var giant = Cards.Vanilla("Giant", "{4}{G}", 5, 5);
+        var tree = new TreeSearchAgent(new PassiveAgent(), new TreeSearchOptions(Iterations: 24, Seed: 6));
+        var game = GameExtensions.Started(
+            Cards.DeckOf("A", (Cards.Named("Lightning Bolt"), 1), (mountain, 19)),
+            Cards.DeckOf("B", (bear, 5), (giant, 5), (Cards.Basic("Forest"), 10)), tree, new PassiveAgent());
+        var them = new PlayerId(1);
+        if (game.Find("Lightning Bolt", Zone.Hand) is null)
+            game.MoveToZone(game.Find("Lightning Bolt").Id, Zone.Hand);
+        game.MoveToZone(game.State.Player(Me).Hand.Select(game.State.Object).First(x => x.Card.Name == "Mountain").Id, Zone.Battlefield, Me);
+        foreach (var name in new[] { "Bear", "Giant" })
+            game.MoveToZone(game.State.Player(them).Hand.Concat(game.State.Player(them).Library).Select(game.State.Object).First(x => x.Card.Name == name).Id, Zone.Battlefield, them);
+        game.Emit(new LifeChanged(them, -17, "test"));
+
+        game.Run(maxTurns: 1);
+
+        Assert.True(game.State.Winner == Me, $"no win; last search: {string.Join("; ", tree.LastSearch.Select(x => $"{x.Move} {x.Visits} {x.WinChance:F2}"))}");
     }
 }

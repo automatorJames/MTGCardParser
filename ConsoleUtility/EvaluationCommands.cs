@@ -8,7 +8,7 @@ using MTGEngine.Core;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>evalcheck rules.jsonl [games=1000] [seed=1] [agent=heuristic] [coherent=1] [out=weights.json]</c>: how well the board
+/// <c>evalcheck rules.jsonl [games=1000] [seed=1] [agent=heuristic] [coherent=1] [decks=premodern] [out=weights.json]</c>: how well the board
 /// evaluation predicts who wins. Plays corpus games between two agents of a kind (<c>random</c> or <c>heuristic</c>), takes
 /// the position at the first decision of each turn (where a rollout's horizon ends), and asks each evaluator, for each
 /// player, whether that player will win: accuracy, log loss at the best scale, and accuracy by stage of the game. Compares
@@ -53,7 +53,8 @@ static class EvaluationCommands
                 _ => throw new ArgumentException($"unknown agent {agent}: random or heuristic"),
             };
 
-        var decks = new CorpusDecks(rulesPath);
+        var format = options.GetValueOrDefault("decks");
+        var decks = ArenaCommands.DeckPairs(rulesPath, format, coherent, seed, games);
         var clock = Stopwatch.StartNew();
         var collected = new ConcurrentBag<Sample>();
         var decided = 0;
@@ -61,7 +62,7 @@ static class EvaluationCommands
         {
             var gameSeed = seed + g;
             var noted = new List<(GameState, int)>();
-            var deck = coherent ? decks.Coherent(gameSeed) : decks.For(gameSeed);
+            var deck = decks[g];
             var game = Game.Start(deck, [new Sampler(Make(gameSeed), noted), new Sampler(Make(gameSeed + 7919), noted)], gameSeed);
             try
             {
@@ -79,7 +80,7 @@ static class EvaluationCommands
                     collected.Add(new Sample(state, player.Id, turn, player.Id == winner, g));
         });
         var samples = collected.OrderBy(x => x.Game).ThenBy(x => x.Turn).ThenBy(x => x.Player.Value).ToList();
-        Console.WriteLine($"{games:N0} games of {agent} agents on {(coherent ? "coherent" : "any-color")} decks, {decided:N0} won by someone, {samples.Count:N0} positions (each from both sides); {clock.Elapsed.TotalSeconds:N0} s");
+        Console.WriteLine($"{games:N0} games of {agent} agents on {format ?? (coherent ? "coherent" : "any-color")} decks, {decided:N0} won by someone, {samples.Count:N0} positions (each from both sides); {clock.Elapsed.TotalSeconds:N0} s");
         Console.WriteLine("Predicting whether each player wins, at the first decision of each turn. Log loss of a coin is 0.693.");
         Console.WriteLine($"{"evaluator",-26}{"accuracy",10}{"log loss",10}{"scale",7}   accuracy by turn: 1-4 / 5-8 / 9+");
 

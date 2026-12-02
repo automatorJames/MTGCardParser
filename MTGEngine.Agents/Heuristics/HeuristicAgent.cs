@@ -139,7 +139,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
 
     static int Cost(GameState state, LegalAction action) => action is CastSpell cast ? state.Object(cast.Card)?.Card.ManaCost.ManaValue ?? 0 : 0;
 
-    static bool IsManaAbility(GameState state, ActivateAbility action) =>
+    /// <summary>Whether the ability adds mana: worth nothing as an action of its own, since paying a cost taps for mana as needed.</summary>
+    public static bool IsManaAbility(GameState state, ActivateAbility action) =>
         state.Object(action.Source) is { } source && Characteristics.AbilitiesOf(state, source) is var abilities
         && action.Index >= 0 && action.Index < abilities.Count && MTGRulesIR.Lowering.NodeWalker.Nodes(abilities[action.Index]).Any(n => n is AddMana);
 

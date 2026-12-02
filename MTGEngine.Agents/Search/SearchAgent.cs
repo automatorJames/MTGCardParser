@@ -14,6 +14,8 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Redeal">Deal the hidden cards again for each rollout (on by default); off, rollouts see the actual hidden cards.</param>
 /// <param name="Combat">Try attack and block plans (<see cref="CombatPlans"/>) at the last action choice before attackers or blockers are declared.</param>
 /// <param name="TargetOptions">For a spell or ability that targets, how many of its likeliest targets (by <see cref="HeuristicAgent.Rank"/>) are tried as separate candidates; 1 leaves the target to the fallback.</param>
+/// <param name="Prune">Leave out candidates that are never better: mana abilities on their own, and passing when a land can be played.</param>
+/// <param name="PriorMargin">When the fallback agent's own choice scores within this much of the best candidate, it's played instead: rollouts can't tell such candidates apart, and the fallback's rules of thumb (draw at the end of the opponent's turn, keep removal for an attack) usually can. 0 turns it off.</param>
 /// <param name="RolloutPolicy">The agent playing both sides in rollouts, by seed (default: <see cref="RandomAgent"/>).</param>
 public sealed record SearchOptions(
     int Rollouts = 48,
@@ -24,13 +26,15 @@ public sealed record SearchOptions(
     bool Redeal = true,
     bool Combat = true,
     int TargetOptions = 3,
+    bool Prune = true,
+    double PriorMargin = 0.02,
     BoardEvaluator Evaluator = null,
     Func<int, IDecisionMaker> RolloutPolicy = null);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
 {
-    public int Decisions, Searched, Rollouts, FailedRollouts, AttackPlans, BlockPlans;
+    public int Decisions, Searched, Rollouts, FailedRollouts, AttackPlans, BlockPlans, PriorChoices;
     public double Seconds;
 }
 
@@ -92,6 +96,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     public SearchStats Stats { get; } = new();
 
+    /// <summary>The last search's final-round candidates and their means, for the prior.</summary>
+    List<(Plan Plan, double Mean)> _means = [];
+
     /// <summary>The last search's candidates with their rollouts and mean win chance, best first: for reading a decision.</summary>
     public IReadOnlyList<(string Plan, int Rollouts, double WinChance)> LastSearch { get; private set; } = [];
 
@@ -128,6 +135,14 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
         var clock = Stopwatch.StartNew();
         var best = Search(game, action.Player, action.Options, plans, Stats.Decisions);
+        if (_options.PriorMargin > 0 && best.Attackers is null && best.Blocks is null
+            && fallback.Decide(state, decision).Index is var preferred && preferred != best.Action
+            && _means.FirstOrDefault(x => x.Plan.Action == preferred && x.Plan.Attackers is null && x.Plan.Blocks is null) is { Plan: { } prior } candidate
+            && candidate.Mean >= _means.Max(x => x.Mean) - _options.PriorMargin)
+        {
+            best = prior;
+            Stats.PriorChoices++;
+        }
         Stats.Searched++;
         Stats.Seconds += clock.Elapsed.TotalSeconds;
         if (best.Attackers is not null)
@@ -263,6 +278,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             {
                 LastSearch = Enumerable.Range(0, plans.Count).OrderByDescending(Mean).ThenBy(c => c)
                     .Select(c => (plans[c].Describe(game.State, actions), counts[c], Mean(c))).ToList();
+                // Only candidates that lasted to the final round were measured as well as the winner.
+                _means = remaining.Select(c => (plans[c], Mean(c))).ToList();
                 return plans[remaining[0]];
             }
             remaining = remaining.Take((remaining.Count + 1) / 2).ToList();
@@ -290,7 +307,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     int Seed(int decision, int rollout) => HashCode.Combine(_options.Seed, decision, rollout);
 
-    static ImmutableList<(ObjectId, ObjectId)> Legal(ImmutableList<(ObjectId Blocker, ObjectId Attacker)> plan, ChooseBlockers blockers)
+    internal static ImmutableList<(ObjectId, ObjectId)> Legal(ImmutableList<(ObjectId Blocker, ObjectId Attacker)> plan, ChooseBlockers blockers)
     {
         var used = new HashSet<ObjectId>();
         return plan.Where(x => blockers.LegalBlocks.Contains(x) && used.Add(x.Blocker)).ToImmutableList();
@@ -338,9 +355,19 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     {
         var seen = new HashSet<string>();
         var distinct = new List<int>();
+        // Playing a land on its own main phase is all but always right, and its worth shows only past the horizon, where
+        // rollouts can't see it: with a land to play, passing isn't a candidate.
+        var landToPlay = _options.Prune && options.Any(x => x is PlayLand);
         for (var i = 0; i < options.Count; i++)
+        {
+            // Mana abilities on their own only float mana that empties: costs tap for mana as they're paid.
+            if (_options.Prune && options[i] is ActivateAbility ability && HeuristicAgent.IsManaAbility(state, ability))
+                continue;
+            if (landToPlay && options[i] is PassPriority)
+                continue;
             if (seen.Add(Key(state, options[i])))
                 distinct.Add(i);
+        }
         if (distinct.Count <= _options.MaxCandidates)
             return distinct;
         return distinct
@@ -351,7 +378,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             .ToList();
     }
 
-    static string Key(GameState state, LegalAction action) =>
+    internal static string Key(GameState state, LegalAction action) =>
         action switch
         {
             PassPriority => "pass",
@@ -361,7 +388,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             _ => action.ToString(),
         };
 
-    static int Cost(GameState state, LegalAction action) =>
+    internal static int Cost(GameState state, LegalAction action) =>
         action switch
         {
             CastSpell cast => state.Object(cast.Card)?.Card.ManaCost.ManaValue ?? 0,
