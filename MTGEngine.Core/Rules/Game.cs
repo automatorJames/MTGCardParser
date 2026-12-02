@@ -22,7 +22,7 @@ public sealed partial class Game
 
     public GameState State { get; private set; }
     public IReadOnlyList<GameEvent> Log => _log;
-    public Random Rng { get; }
+    public GameRandom Rng { get; }
     public int Seed { get; }
     public Queue<PlayerId> ExtraTurns { get; } = new();
 
@@ -99,7 +99,7 @@ public sealed partial class Game
         State = state;
         _agents = agents;
         Seed = seed;
-        Rng = new Random(seed);
+        Rng = new GameRandom(seed);
     }
 
     public static Game Start(IReadOnlyList<Deck> decks, IReadOnlyList<IDecisionMaker> agents, int seed = 0, int startingLife = 20, int handSize = 7, bool shuffle = true)
@@ -197,7 +197,8 @@ public sealed partial class Game
     {
         if (++_decisionsThisTurn > RunawayDecisions)
             throw Runaway("decisions: last " + decision);
-        var response = _agents[decision.Player.Value].Decide(State, decision) ?? new DecisionResponse();
+        var agent = _agents[decision.Player.Value];
+        var response = (agent is IGameDecisionMaker withGame ? withGame.Decide(this, decision) : agent.Decide(State, decision)) ?? new DecisionResponse();
         return response;
     }
 
@@ -219,10 +220,15 @@ public sealed partial class Game
 
     // ---- Running the game -------------------------------------------------------------------------------------
 
-    public void Run(int maxTurns = 100)
+    public void Run(int maxTurns = 100) => RunTurns(maxTurns, null);
+
+    /// <summary>Plays turns until the game ends or reaches <paramref name="maxTurns"/>; with <paramref name="throughTurn"/>, stops quietly (the game not ended) once that turn is over.</summary>
+    void RunTurns(int maxTurns, int? throughTurn)
     {
         while (!State.Over)
         {
+            if (State.Turn >= throughTurn)
+                return;
             if (State.Turn >= maxTurns)
             {
                 Emit(new GameEnded(null, "turn limit"));
@@ -270,7 +276,13 @@ public sealed partial class Game
 
         _turnSteps = [.. Enum.GetValues<Step>()];
         _turnEnding = false;
-        for (_stepIndex = 0; _stepIndex < _turnSteps.Count; _stepIndex++)
+        PlaySteps(0);
+    }
+
+    /// <summary>The turn's steps from <paramref name="from"/> on (a copy continuing a turn resumes after the step it was copied in).</summary>
+    void PlaySteps(int from)
+    {
+        for (_stepIndex = from; _stepIndex < _turnSteps.Count; _stepIndex++)
         {
             if (State.Over)
                 return;
@@ -520,28 +532,44 @@ public sealed partial class Game
 
     // ---- Priority and the stack -------------------------------------------------------------------------------
 
-    void Priority()
+    /// <summary>
+    /// Priority until every player passes in succession on an empty stack. A copy of the game made while a player is
+    /// choosing an action (<see cref="Copy"/>) resumes here with <paramref name="resume"/>, asking that player again, and
+    /// then goes on with the rest of the step: nothing in a step may follow its priority, as the copy wouldn't do it.
+    /// </summary>
+    void Priority(PriorityPoint resume = null)
     {
-        var player = State.ActivePlayer;
-        var passes = 0;
-        var stalls = 0;
-        var inGame = State.PlayersInGame.Count();
+        var player = resume?.Player ?? State.ActivePlayer;
+        var passes = resume?.Passes ?? 0;
+        var stalls = resume?.Stalls ?? 0;
+        var inGame = resume?.InGame ?? State.PlayersInGame.Count();
 
         while (!State.Over)
         {
-            CheckStateAndTriggers();
-            if (State.Over || _turnEnding && State.Step != Step.Cleanup)
-                return;
-
-            if (State.Player(player).Lost)
+            ImmutableList<LegalAction> actions;
+            if (resume is not null)
             {
-                player = State.NextInTurnOrder(player);
-                continue;
+                actions = resume.Actions;
+                resume = null;
             }
+            else
+            {
+                CheckStateAndTriggers();
+                if (State.Over || _turnEnding && State.Step != Step.Cleanup)
+                    return;
 
-            Emit(new PriorityGiven(player));
-            var actions = LegalActions(player);
+                if (State.Player(player).Lost)
+                {
+                    player = State.NextInTurnOrder(player);
+                    continue;
+                }
+
+                Emit(new PriorityGiven(player));
+                actions = LegalActions(player);
+            }
+            _priorityPoint = new PriorityPoint(player, passes, stalls, inGame, actions);
             var response = Decide(new ChooseAction(player, actions));
+            _priorityPoint = null;
             var action = actions[Math.Clamp(response.Index, 0, actions.Count - 1)];
 
             if (action is PassPriority)

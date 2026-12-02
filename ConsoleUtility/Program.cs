@@ -77,6 +77,16 @@ internal class Program
                 Simulate.Run(args[1], int.TryParse(args.ElementAtOrDefault(2), out var simulated) ? simulated : 200, int.TryParse(args.ElementAtOrDefault(3), out var simulateSeed) ? simulateSeed : 1);
                 break;
 
+            // copycheck rules.jsonl [games] [seed]: random games of the corpus's executable cards, each copied at some action choices and the copies replayed through three more turns; any copy that plays differently from its original.
+            case "copycheck":
+                LookaheadCommands.CopyCheck(args[1], int.TryParse(args.ElementAtOrDefault(2), out var copyChecked) ? copyChecked : 100, int.TryParse(args.ElementAtOrDefault(3), out var copyCheckSeed) ? copyCheckSeed : 1);
+                break;
+
+            // lookahead-bench rules.jsonl [games] [seed]: how fast games are copied and copies played on (two-turn rollouts), single-threaded and in parallel.
+            case "lookahead-bench":
+                LookaheadCommands.Bench(args[1], int.TryParse(args.ElementAtOrDefault(2), out var benchGames) ? benchGames : 20, int.TryParse(args.ElementAtOrDefault(3), out var benchSeed) ? benchSeed : 1);
+                break;
+
             // castcheck rules.jsonl [out.txt]: each executable card cast from the hand of a full board; what the engine offers to cast but then doesn't.
             case "castcheck":
                 CastCheck.Run(args[1], args.ElementAtOrDefault(2));

@@ -1,0 +1,36 @@
+namespace MTGEngine.Core;
+
+/// <summary>
+/// What a player can't see, dealt again at random, so an agent looking ahead plays against what it could know rather
+/// than the actual cards ("determinization"): each opponent's hand and library are shuffled together and dealt back
+/// into the same number of cards in each, and the viewer's own library is put in a random order.
+/// <para>
+/// The cards change places, not the objects: each hidden object keeps its id, zone and position and takes another
+/// hidden card's definition, so the state's bookkeeping stays whole. Not yet modelled: cards the viewer has seen
+/// (revealed, or put on top of a library by scry), face-down permanents and face-down exiled cards, which keep their
+/// actual identities; and the viewer knows which cards make up each opponent's deck, as it would from its decklist.
+/// </para>
+/// </summary>
+public static class HiddenInformation
+{
+    public static GameState Redeal(GameState state, PlayerId viewer, Random rng)
+    {
+        var objects = state.Objects.ToBuilder();
+        foreach (var player in state.Players)
+        {
+            var hidden = (player.Id == viewer ? player.Library : player.Hand.AddRange(player.Library))
+                .Where(objects.ContainsKey)
+                .ToList();
+            var cards = hidden.Select(id => objects[id]).Select(x => (x.Card, x.OriginalCard, x.FrontFace)).ToList();
+            // Fisher-Yates.
+            for (var i = cards.Count - 1; i > 0; i--)
+            {
+                var j = rng.Next(i + 1);
+                (cards[i], cards[j]) = (cards[j], cards[i]);
+            }
+            for (var i = 0; i < hidden.Count; i++)
+                objects[hidden[i]] = objects[hidden[i]] with { Card = cards[i].Card, OriginalCard = cards[i].OriginalCard, FrontFace = cards[i].FrontFace };
+        }
+        return state with { Objects = objects.ToImmutable() };
+    }
+}
