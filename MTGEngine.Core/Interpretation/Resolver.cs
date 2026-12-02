@@ -454,6 +454,10 @@ public static class Resolver
                 return ctx.State.OpponentsOf(ctx.Controller).Select(TargetRef.Of).ToImmutableList();
             return that.Select(TargetRef.Of).ToImmutableList();
         }
+        // "Exile that creature instead if its controller has three or more poison counters": an object word nothing bound, in a spell with one object targeted, is that target.
+        if (ctx.Last is null or { Count: 0 } && reference.Text is not ("they" or "their" or "them" or "that player")
+            && ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Distinct().ToList() is { Count: 1 } onlyTarget)
+            return onlyTarget.ToImmutableList();
         return ctx.Last ?? [];
     }
 }

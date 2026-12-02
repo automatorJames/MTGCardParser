@@ -296,7 +296,10 @@ public static class Interpreter
                             }
                         continue;
                     }
-                    var amount = Quantities.Evaluate(portion.Amount, own);
+                    // "An amount of damage of your choice": chosen now, up to the chooser's life total.
+                    var amount = portion.Amount is Special { Kind: "AnyNumber" }
+                        ? game.Decide(new ChooseNumber(ctx.Controller, "Choose an amount of damage", 0, Math.Max(0, game.State.Player(ctx.Controller).Life))).Number
+                        : Quantities.Evaluate(portion.Amount, own);
                     if (amount is null)
                     {
                         game.Skip(portion.Amount, "amount not evaluable");
@@ -1387,10 +1390,12 @@ public static class Interpreter
             }
 
             // "Exile the top x cards of their library face down. You may look at and play those cards …": a permission for the cards named, granted like a play of them.
-            case MayPlayFrom from when from.Among is not null || from.Plays.All(x => x.What is Self):
+            case MayPlayFrom from when from.Among is not null || from.Plays.All(x => x.What is Self) || from.From is { Zone: nameof(Zone.Graveyard) or nameof(Zone.Exile) } && from.Plays.All(x => x.What is ObjectSelector):
             {
                 var player = from.Player is null ? ctx.Controller : Resolver.Players(from.Player, ctx).FirstOrDefault(ctx.Controller);
-                var cards = from.Among is { } among ? Resolver.Objects(among, ctx) : ctx.Source is { } own ? [own] : [];
+                var cards = from.Among is { } among ? Resolver.Objects(among, ctx)
+                    : from.Plays.All(x => x.What is Self) ? (ctx.Source is { } own ? [own] : [])
+                    : PlayableFrom(from, player, ctx);
                 // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
                 game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, indefinite: from.Among is null && from.Duration is null);
                 return ctx;
@@ -2014,6 +2019,19 @@ public static class Interpreter
             UntilEvent { Event: ObjectEvent or SpellCastEvent } ending => temporary with { UntilEndOfTurn = null, Until = ending.Event, WhileSource = ctx.Source, WhileController = ctx.Controller },
             _ => temporary,
         };
+    }
+
+    /// <summary>"You may play lands and cast spells from your graveyard": the cards in that zone a play of the permission could take, lands as permanents and the rest as spells.</summary>
+    static ImmutableList<ObjectId> PlayableFrom(MayPlayFrom from, PlayerId player, EffectContext ctx)
+    {
+        if (!Enum.TryParse<Zone>(from.From?.Zone, out var zone))
+            return [];
+        var state = ctx.State;
+        var owners = from.From.Owner is null ? [player] : Resolver.Players(from.From.Owner, ctx);
+        return owners.SelectMany(owner => state.InZone(zone, owner))
+            .Where(card => from.Plays.Any(play => play.What is ObjectSelector { Filter: var wanted }
+                && Filters.Matches(state, (wanted ?? new ObjectFilter()) with { Zone = null }, card with { Zone = play.Verb == "Play" ? Zone.Battlefield : Zone.Stack, Controller = player }, ctx.Controller, ctx.Source, ctx: ctx)))
+            .Select(x => x.Id).ToImmutableList();
     }
 
     /// <summary>The ability whose effect is resolving now ("this ability"): the top stack item's, by its index among its source's abilities.</summary>
