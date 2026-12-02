@@ -1301,13 +1301,13 @@ public sealed partial class Game
             // "Two target creatures controlled by the same player": the first chosen settles whose the rest must be.
             if (slot.Count > 1 && candidates.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates } && predicates.Any(p => p is SharedController { Which: "SamePlayer" }))
             {
-                var first = Decide(new ChooseTargets(player, "Choose a target", candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+                var first = Decide(new ChooseTargets(player, "Choose a target", candidates, 1, 1, source, slot.Selector)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
                 var whose = first.IsObject ? State.Object(first.Object.Value)?.Controller : null;
                 candidates = candidates.Where(c => c.Equals(first) || c.IsObject && State.Object(c.Object.Value)?.Controller == whose).ToImmutableList();
                 max = Math.Min(slot.Count, candidates.Count);
                 min = slot.UpTo ? 0 : Math.Min(1, max);
             }
-            var chosen = Decide(new ChooseTargets(player, "Choose a target", candidates, min, max)).Targets?.Where(candidates.Contains).Distinct().Take(max).ToList() ?? [];
+            var chosen = Decide(new ChooseTargets(player, "Choose a target", candidates, min, max, source, slot.Selector)).Targets?.Where(candidates.Contains).Distinct().Take(max).ToList() ?? [];
             if (chosen.Count < min)
                 chosen = candidates.Take(min).ToList();
             targets.AddRange(chosen);

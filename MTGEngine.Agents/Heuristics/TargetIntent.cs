@@ -1,0 +1,78 @@
+using MTGEngine.Core;
+using MTGRulesIR.Lowering;
+using MTGRulesIR.Model;
+
+namespace MTGEngine.Agents.Heuristics;
+
+/// <summary>Whether what an effect does to its target hurts it or helps it.</summary>
+public enum Intent { Unknown, Harm, Help }
+
+/// <summary>What a target is chosen for: harm or help, and for damage, how much (when it's a fixed amount).</summary>
+public sealed record TargetPurpose(Intent Intent, int? Damage = null)
+{
+    public static readonly TargetPurpose Unknown = new(Intent.Unknown);
+}
+
+/// <summary>
+/// Reads what a spell or ability does to the target being chosen: finds, in the rules of the prompt's source, the
+/// innermost effect holding the target's selector, and judges it by kind. Damage, destruction, exile, tapping, -N/-N,
+/// -1/-1 counters, bouncing and countering harm; +N/+N, +1/+1 counters, untapping, regeneration, abilities granted and
+/// returning to the battlefield help. A creature that deals the damage or does the fighting is helped, not harmed.
+/// Anything else is unknown, and the agent falls back to guessing.
+/// </summary>
+public static class TargetIntent
+{
+    public static TargetPurpose Of(GameState state, ChooseTargets decision)
+    {
+        if (decision.Slot is not { } slot || decision.Source is not { } source)
+            return TargetPurpose.Unknown;
+        var obj = state.Object(source) ?? state.LastKnownOf(source);
+        if (obj is null)
+            return TargetPurpose.Unknown;
+        IEnumerable<IrNode> roots = obj.Card.Abilities;
+        if (obj.Card.Back is { } back)
+            roots = roots.Concat(back.Abilities);
+        if (obj.Zone == MTGEngine.Core.Zone.Battlefield)
+            roots = roots.Concat(Characteristics.AbilitiesOf(state, obj));
+        foreach (var root in roots)
+            if (Innermost(root, slot) is { } effect)
+                return Classify(effect, slot);
+        return TargetPurpose.Unknown;
+    }
+
+    /// <summary>The innermost effect under <paramref name="root"/> holding <paramref name="slot"/>: in a pre-order walk, the last effect found holding it (effects holding it nest).</summary>
+    static Effect Innermost(IrNode root, IrNode slot)
+    {
+        Effect found = null;
+        foreach (var node in NodeWalker.Nodes(root))
+            if (node is Effect effect && Holds(effect, slot))
+                found = effect;
+        return found;
+    }
+
+    static bool Holds(IrNode node, IrNode slot) => node is not null && NodeWalker.Nodes(node).Any(x => ReferenceEquals(x, slot));
+
+    static TargetPurpose Classify(Effect effect, IrNode slot) =>
+        effect switch
+        {
+            DealDamage damage when Holds(damage.Source, slot) => new(Intent.Help),
+            DealDamage damage => new(Intent.Harm, damage.Portions.FirstOrDefault(p => Holds(p, slot))?.Amount is Fixed { Value: var amount } ? amount : null),
+            Fight fight when Holds(fight.Fighter, slot) => new(Intent.Help),
+            Fight => new(Intent.Harm),
+            Destroy or Exile or Tap or CounterSpell or Sacrifice or LoseAllAbilities or CombatRestriction or GainControl or LoseLife or Discard or Mill
+                or DoesntUntap or RemoveFromCombat or ExchangeControl => new(Intent.Harm),
+            ChangeZone move => new(move.To?.Zone is "Battlefield" ? Intent.Help : Intent.Harm),
+            Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help),
+            PutCounters counters => new(counters.Counters?.Kind is { } kind && kind.StartsWith('-') ? Intent.Harm : Intent.Help),
+            Untap or Regenerate or PreventDamage or GrantAbility or GainLife or Draw => new(Intent.Help),
+            _ => TargetPurpose.Unknown,
+        };
+
+    static int Sign(Quantity quantity) =>
+        quantity switch
+        {
+            Fixed { Value: var value } => Math.Sign(value),
+            Negated => -1,
+            _ => 0,
+        };
+}

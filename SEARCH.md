@@ -74,3 +74,29 @@ Fifty corpus deck pairs (100 games, seed 100), 64 rollouts a decision, horizon 1
 4. **Measurement.** 100 games gives intervals about ±12 points. Comparing variants well needs several hundred games
    each, which means faster rollouts (`LOOKAHEAD.md`: engine speed, parallel scaling).
 5. **The evaluation's weights** are hand-set (`EVALUATION.md`). Tuning them on the search agent's own games is step 5.
+
+## Work in progress (2026-12-01, second session)
+
+- **Target prompts now carry their source and the target's selector** (`ChooseTargets.Source`, `ChooseTargets.Slot`;
+  `Game.ChooseTargetsFor` fills them). `Heuristics/TargetIntent.cs` uses them to find the effect the target is for and
+  judges whether it harms the target (damage with its amount, destroy, exile, tap, -N/-N, bounce, counter) or helps it.
+- **`Heuristics/HeuristicAgent.cs`:** a fast rule-of-thumb agent.
+  - Plays a land, then its costliest castable spell.
+  - Aims harm at the opponent's best target (damage at a creature it kills, or at a player it kills) and help at its own.
+  - Discards and sacrifices its least valuable cards.
+  - Attacks safely, or all-out when that's lethal (`CombatPlans.SensibleAttack`), and blocks well, chumping only against
+    lethal (`CombatPlans.Sensible`).
+  - Checked by `HeuristicTests`: Bolt kills the bear rather than chipping the giant, and goes face when that's lethal;
+    Terror takes the giant; Giant Growth pumps its own creature.
+- **Arena:** `arena rules.jsonl a=… b=… pairs= seed= rollouts= horizon= combat= maxturns=40 coherent=1`, with agents
+  `random`, `heuristic`, `search` (heuristic rollouts and fallback) and `search-random`. Draws count half in the score.
+- **Coherent decks (`CorpusDecks.Coherent`):** two colors, castable spells of mana value 1 to 6, 14 creatures, 9 other
+  spells and 17 lands. The old decks drew spells of any color, so most couldn't be cast, and the games measured luck:
+  - With the old decks, the heuristic agent scored only 50–55% against random at every attack aggression tried.
+  - With coherent decks (200 games), it won 138, lost 61 and drew 1: 69.3%, 95% interval 62.6% to 75.3%.
+  - The search results above used the old decks and should be measured again.
+
+Still to do:
+- Measure `search` (heuristic rollouts) against `heuristic` and `random` on coherent decks.
+- Plan targets in the search, like combat.
+- Profile rollouts and their parallel scaling.

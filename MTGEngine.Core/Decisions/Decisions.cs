@@ -10,8 +10,13 @@ public abstract record Decision(PlayerId Player, string Prompt);
 /// <summary>What to do with priority: one of the listed actions (passing is always among them).</summary>
 public sealed record ChooseAction(PlayerId Player, ImmutableList<LegalAction> Options) : Decision(Player, "Choose an action");
 
-/// <summary>Pick between <paramref name="Min"/> and <paramref name="Max"/> of the candidates (targets, cards to discard, creatures to sacrifice, …).</summary>
-public sealed record ChooseTargets(PlayerId Player, string Prompt, ImmutableList<TargetRef> Candidates, int Min, int Max) : Decision(Player, Prompt);
+/// <summary>
+/// Pick between <paramref name="Min"/> and <paramref name="Max"/> of the candidates (targets, cards to discard, creatures to
+/// sacrifice, …). For a spell's or ability's targets, <paramref name="Source"/> is the object whose spell or ability it is
+/// and <paramref name="Slot"/> the target's selector in its rules, so an agent can find the effect the target is for (is
+/// it dealt damage, or given +1/+1?).
+/// </summary>
+public sealed record ChooseTargets(PlayerId Player, string Prompt, ImmutableList<TargetRef> Candidates, int Min, int Max, ObjectId? Source = null, IrNode Slot = null) : Decision(Player, Prompt);
 
 /// <summary>Which creatures attack (any subset of the candidates).</summary>
 public sealed record ChooseAttackers(PlayerId Player, ImmutableList<ObjectId> Candidates, ImmutableList<TargetRef> Defenders) : Decision(Player, "Declare attackers");

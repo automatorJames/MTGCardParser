@@ -39,4 +39,30 @@ sealed class CorpusDecks
         }
         return [Build("A"), Build("B")];
     }
+
+    /// <summary>
+    /// Decks that could be played on purpose: two colors, spells of those colors or colorless with mana value 1 to 6,
+    /// 14 creatures and 9 other spells, and 17 basic lands split between the colors. <see cref="For"/>'s decks take spells
+    /// of any color, so most can't be cast and the games turn on which castable cards are drawn, not on how they're played.
+    /// </summary>
+    public Deck[] Coherent(int seed)
+    {
+        var rng = new Random(seed);
+        Deck Build(string name)
+        {
+            var colors = Enum.GetValues<Color>().OrderBy(_ => rng.Next()).Take(2).ToList();
+            var pool = _cards.Where(x => x.Colors.All(colors.Contains) && x.ManaCost.ManaValue is >= 1 and <= 6 && x.ManaCost.X == 0).ToList();
+            var creatures = pool.Where(x => x.IsCreature).ToList();
+            var others = pool.Where(x => !x.IsCreature).ToList();
+            List<CardDefinition> deck = [];
+            for (var i = 0; i < 14; i++)
+                deck.Add(creatures[rng.Next(creatures.Count)]);
+            for (var i = 0; i < 9; i++)
+                deck.Add(others[rng.Next(others.Count)]);
+            for (var i = 0; i < 17; i++)
+                deck.Add(_lands[(int)colors[i % 2]]);
+            return new Deck(name, deck.ToImmutableList());
+        }
+        return [Build("A"), Build("B")];
+    }
 }

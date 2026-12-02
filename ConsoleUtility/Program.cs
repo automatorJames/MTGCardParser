@@ -92,10 +92,9 @@ internal class Program
                 EvaluationCommands.Check(args[1], int.TryParse(args.ElementAtOrDefault(2), out var evalGames) ? evalGames : 1000, int.TryParse(args.ElementAtOrDefault(3), out var evalSeed) ? evalSeed : 1);
                 break;
 
-            // arena rules.jsonl [pairs] [seed] [rollouts] [horizon] [combat 1|0]: the searching agent against the random agent over corpus deck pairs, each pair played with decks and seats swapped.
+            // arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=48] [horizon=1] [combat=1] [maxturns=40]: agent A against agent B (random, heuristic, search, search-random) over corpus deck pairs, each pair played with decks and seats swapped.
             case "arena":
-                ArenaCommands.Run(args[1], int.TryParse(args.ElementAtOrDefault(2), out var arenaPairs) ? arenaPairs : 20, int.TryParse(args.ElementAtOrDefault(3), out var arenaSeed) ? arenaSeed : 1,
-                    int.TryParse(args.ElementAtOrDefault(4), out var arenaRollouts) ? arenaRollouts : 32, int.TryParse(args.ElementAtOrDefault(5), out var arenaHorizon) ? arenaHorizon : 1, args.ElementAtOrDefault(6) != "0");
+                ArenaCommands.Run(args[1], args.Skip(2));
                 break;
 
             // castcheck rules.jsonl [out.txt]: each executable card cast from the hand of a full board; what the engine offers to cast but then doesn't.
