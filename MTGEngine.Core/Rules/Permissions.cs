@@ -49,6 +49,16 @@ public sealed partial class Game
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free)));
     }
 
+    /// <summary>
+    /// "You may cast spells from your hand without paying their mana costs" (Omniscience), "you may cast dragon spells without paying
+    /// their mana costs", "… spells with mana value less than or equal to the number of lands you control …": whether a permanent
+    /// <paramref name="player"/> controls lets <paramref name="obj"/>, in their hand, be cast free.
+    /// </summary>
+    bool FreeCastGranted(GameObject obj, PlayerId player) =>
+        obj.Zone == Zone.Hand && !obj.Card.IsLand && State.Battlefield.Any(holder => holder.Controller == player
+            && Characteristics.AbilitiesOf(State, holder).Any(a => a is EffectLine { Effect: Optional { Effect: PlayCard { Free: true, From: null or "Hand", Card: ObjectSelector { Filter: var spells }, Player: null or PlayerSelector { Kind: PlayerKind.You } } } }
+                && Filters.Matches(State, (spells ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player }, holder.Controller, holder.Id)));
+
     /// <summary>The permissions <paramref name="player"/> may use now: their card is still where it was when the permission was given.</summary>
     IEnumerable<(PlayPermission Permission, GameObject Card)> Permitted(PlayerId player) =>
         State.PermissionList

@@ -1303,10 +1303,13 @@ public static class Interpreter
                 var picked = options.Count == 1 ? options[0] : game.Decide(new ChooseTargets(ctx.Controller, "Choose what to copy", options, 1, 1)).Targets?.FirstOrDefault(options.Contains) ?? options[0];
                 if (state.Object(picked.Object.Value) is not { } original)
                     return ctx;
+                // "Except it has this ability": the ability being resolved, read before the copy replaces the card's abilities.
+                var thisAbility = ResolvingAbility(game);
+                var exceptions = (copy.Exceptions ?? []).Select(x => x is GrantAbility { Ability: SameAbility } same && thisAbility is not null ? same with { Ability = thisAbility } : x).ToList();
                 foreach (var id in copiers)
                 {
                     game.Emit(new BecameCopy(id, original.Card, until == -1 ? null : until));
-                    foreach (var exception in copy.Exceptions ?? [])
+                    foreach (var exception in exceptions)
                         Execute(exception, ctx with { Source = id, Last = [TargetRef.Of(id)] });
                 }
                 return ctx;
@@ -1763,6 +1766,22 @@ public static class Interpreter
             case PayCost pay:
             {
                 var payer = pay.Player is null ? (ctx.TriggerSubject is { IsPlayer: true } about ? about.Player.Value : ctx.Controller) : Resolver.Players(pay.Player, ctx).FirstOrDefault(ctx.Controller);
+                // "You may pay {1}{g} any number of times", "you may pay {g} up to three times": paid while the payer can and wants to; "that many" is how often.
+                if (pay.Times is { } times && KeywordAbilities.CostOf(pay.Cost) is PayMana repeated && repeated.Symbols.All(x => !x.Contains('e', StringComparison.OrdinalIgnoreCase)))
+                {
+                    var limit = times switch
+                    {
+                        Bound { Value: var bound } => Quantities.Evaluate(bound, ctx) ?? int.MaxValue,
+                        Special { Kind: "AnyNumber" } => int.MaxValue,
+                        _ => Quantities.Evaluate(times, ctx) ?? 1,
+                    };
+                    var each = ManaCost.Parse(string.Concat(repeated.Symbols));
+                    var count = 0;
+                    while (count < limit && ManaPayment.CanPay(game.State, payer, each) && game.Decide(new YesNo(payer, $"Pay {each} (paid {count} times so far)?")).Yes && game.PayMana(payer, each))
+                        count++;
+                    game.LastOptionalTaken = count > 0;
+                    return ctx with { LastAmount = count };
+                }
                 var paid = false;
                 switch (KeywordAbilities.CostOf(pay.Cost))
                 {
@@ -1995,6 +2014,12 @@ public static class Interpreter
             _ => temporary,
         };
     }
+
+    /// <summary>The ability whose effect is resolving now ("this ability"): the top stack item's, by its index among its source's abilities.</summary>
+    static Ability ResolvingAbility(Game game) =>
+        game.State.Stack.LastOrDefault() is { AbilityIndex: >= 0 } item && item.Source is { } holder && game.State.Object(holder) is { } source
+            ? Characteristics.AbilitiesOf(game.State, source).ElementAtOrDefault(item.AbilityIndex)
+            : null;
 
     /// <summary>A quantity as a fixed number now, for effects that keep it ("becomes an X/X creature").</summary>
     static Quantity Evaluated(Quantity quantity, EffectContext ctx) =>

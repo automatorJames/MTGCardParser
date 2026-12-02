@@ -125,7 +125,7 @@ public static class InterpreterSupport
 {
     static readonly HashSet<Type> _abilities =
     [
-        typeof(KeywordLine), typeof(SpellAbility), typeof(TriggeredAbility), typeof(ActivatedAbility), typeof(StaticAbility),
+        typeof(KeywordLine), typeof(SpellAbility), typeof(TriggeredAbility), typeof(ActivatedAbility), typeof(StaticAbility), typeof(SameAbility),
         typeof(EffectLine), typeof(EnchantAbility), typeof(LabeledAbility), typeof(FlavorAbility), typeof(ReplacementAbility), typeof(LoyaltyAbility), typeof(ActivationLimits), typeof(Mode),
         typeof(ChapterAbility), typeof(AdditionalCost), typeof(AlternativeCost), typeof(DieResultRow), typeof(LevelRange), typeof(StationThresholdRow), typeof(StatsLine),
     ];
@@ -256,6 +256,8 @@ public static class InterpreterSupport
             CantBeTargeted { Objects: Self } => true,
             // Looking at hidden cards changes nothing in the game (the engine keeps no secrets from its agents).
             Optional { Effect: LookAt } or LookAt => true,
+            // "You may cast spells from your hand without paying their mana costs": read where casts are offered (Game.FreeCastGranted).
+            Optional { Effect: PlayCard { Free: true, From: null or "Hand", Card: ObjectSelector } } => true,
             // "You may reveal this card from your opening hand. If you do, …": read as the game starts (Game.OpeningHands).
             Optional { Effect: Reveal { What: Self } } => true,
             Conditional { If: OutcomeCondition { Result: "Did" }, Then: Delayed, Else: null } => true,
@@ -448,7 +450,7 @@ public static class InterpreterSupport
             AmountOfManaSpent { Kind: { } spentKind } when Colors.OfName(spentKind) is null => $"AmountOfManaSpent.{spentKind}",
             // A standing rule's qualifiers are read as targets are chosen (Resolver.WardedFrom); a one-shot's aren't.
             CantBeTargeted { ByQualifiers: { Count: > 0 }, Duration: not null } => "CantBeTargeted.ByQualifiers",
-            PayCost { Times: not null } => "PayCost.Times",
+            PayCost { Times: not null } repeated when KeywordAbilities.CostOf(repeated.Cost) is not PayMana => "PayCost.Times",
             AlternativeCost { Spells: not (null or ObjectSelector) } => "AlternativeCost.Spells",
             // "{x}, {t}: draw a card. x is …": the engine still lets the player choose X.
             AmountOfManaSpent { From: not null } => "AmountOfManaSpent.From",
