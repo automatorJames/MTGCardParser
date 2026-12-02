@@ -7,7 +7,7 @@ public static class Keywords
     [
         // Combat and evasion, read by the combat rules and damage.
         "Flying", "Reach", "Trample", "Vigilance", "Haste", "FirstStrike", "DoubleStrike", "Deathtouch", "Lifelink", "Menace", "Defender",
-        "Indestructible", "Hexproof", "Shroud", "Infect", "Fear", "Intimidate", "Shadow", "Horsemanship", "Skulk",
+        "Indestructible", "Hexproof", "Shroud", "Infect", "Fear", "Intimidate", "Shadow", "Horsemanship", "Skulk", "Banding",
         // Casting.
         "Flash", "Kicker", "Multikicker", "Bargain", "Exploit", "Ascend", "Soulbond", "Mutate", "Emerge", "Conspire", "Replicate", "Harmonize", "Prowl", "WebSlinging", "Support", "Amass", "ReadAhead", "Cipher", "Teamwork", "Empower", "Ripple", "Renown", "Impending", "Convoke", "Flashback", "Buyback", "Affinity", "Rebound", "Madness", "Suspend", "Foretell",
         "Evoke", "Dash", "Plot", "Entwine", "Storm", "Delve", "Improvise", "Spree", "Offspring", "Warp", "Awaken", "Bestow", "Overload", "Escape", "Retrace", "SplitSecond", "Casualty", "Cascade", "Dredge", "Sneak", "Surge", "Spectacle", "Mayhem", "Escalate", "Gift", "Blitz", "JumpStart", "Prototype", "Splice", "Miracle",

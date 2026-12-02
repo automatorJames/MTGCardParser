@@ -41,6 +41,8 @@ public sealed record AttackersDeclared(PlayerId Player, ImmutableList<ObjectId> 
 public sealed record BlockersDeclared(PlayerId Player, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks) : GameEvent;
 public sealed record RemovedFromCombat(ObjectId Object) : GameEvent;
 public sealed record CombatEnded : GameEvent;
+/// <summary>Banding: these attackers attack as one band this combat.</summary>
+public sealed record BandFormed(ImmutableList<ObjectId> Members) : GameEvent;
 public sealed record TemporaryEffectAdded(TemporaryEffect Effect) : GameEvent;
 public sealed record TemporaryEffectsExpired(int Turn) : GameEvent;
 /// <summary>A lasting effect ended on the event it lasted until ("until a player casts a creature spell").</summary>
@@ -431,8 +433,11 @@ public static class Reducer
                 var next = state;
                 foreach (var obj in next.Objects.Values.Where(x => x.Attacking || x.Blocking is not null))
                     next = next.WithObject(obj with { Attacking = false, Blocking = null, AlsoBlocking = null });
-                return next;
+                return next with { Bands = null };
             }
+
+            case BandFormed band:
+                return state with { Bands = state.BandList.Add(band.Members) };
 
             case TemporaryEffectAdded temporary:
                 return state with { Temporary = state.Temporary.Add(temporary.Effect) };
