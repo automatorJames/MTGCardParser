@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support"];
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
@@ -334,6 +334,18 @@ public static class KeywordActions
                     break;
                 // Exert: it won't untap during its controller's next untap step.
                 // Exploit: the entering creature's controller may sacrifice a creature; the exploiter and what it ate are the event's.
+                // Support N: a +1/+1 counter on each of up to N other creatures, chosen as it happens.
+                case "Support":
+                {
+                    var state = game.State;
+                    var candidates = state.Battlefield.Where(x => x.Id != ctx.Source && Characteristics.Of(state, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    var supported = candidates.Count == 0 ? new List<TargetRef>()
+                        : game.Decide(new ChooseTargets(ctx.Controller, $"Support {amount}: choose up to {amount} other creatures", candidates, 0, Math.Min(amount, candidates.Count))).Targets?.Where(candidates.Contains).Distinct().Take(amount).ToList() ?? new List<TargetRef>();
+                    foreach (var target in supported)
+                        game.Emit(new CountersChanged(target.Object.Value, "+1/+1", 1));
+                    ctx = ctx with { Affected = supported.ToImmutableList(), Last = supported.ToImmutableList() };
+                    break;
+                }
                 case "Exploit":
                 {
                     var state = game.State;

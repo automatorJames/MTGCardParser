@@ -37,6 +37,12 @@ public sealed partial class Game
     /// <summary>The alternative index that marks casting for an emerge cost: a creature sacrificed, the cost reduced by its mana value.</summary>
     const int EmergeCast = -31;
 
+    /// <summary>The alternative index that marks casting for a prowl cost: once a creature sharing a type with the card has dealt combat damage to a player this turn.</summary>
+    const int ProwlCast = -33;
+
+    /// <summary>The alternative index that marks casting for a web-slinging cost, returning a tapped creature you control to its owner's hand.</summary>
+    const int WebSlingingCast = -34;
+
     /// <summary>A mutating spell's target: a non-Human creature its caster owns.</summary>
     static readonly TargetSlot _mutateSlot = new(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Human", true, "CreatureType")],
         Controller: new Controlled(new PlayerSelector(PlayerKind.You), "Own"))), null, false, 1);
@@ -51,7 +57,7 @@ public sealed partial class Game
     /// <summary>The casting keywords that replace the mana cost when cast from the hand, with their indices and the option a spell cast that way records.</summary>
     static readonly (string Keyword, int Index, string Option)[] _keywordCasts =
         [("Evoke", EvokeCast, "Evoked"), ("Dash", DashCast, "Dashed"), ("Warp", WarpCast, "Warped"), ("Awaken", AwakenCast, "Awakened"), ("Bestow", BestowCast, "Bestowed"), ("Overload", OverloadCast, "Overloaded"),
-         ("Surge", SurgeCast, "Surge"), ("Spectacle", SpectacleCast, "Spectacle"), ("Blitz", BlitzCast, "Blitz"), ("Prototype", PrototypeCast, "Prototyped"), ("Mutate", MutateCast, "Mutated"), ("Emerge", EmergeCast, "Emerged")];
+         ("Surge", SurgeCast, "Surge"), ("Spectacle", SpectacleCast, "Spectacle"), ("Blitz", BlitzCast, "Blitz"), ("Prototype", PrototypeCast, "Prototyped"), ("Mutate", MutateCast, "Mutated"), ("Emerge", EmergeCast, "Emerged"), ("Prowl", ProwlCast, "Prowl"), ("WebSlinging", WebSlingingCast, "WebSlinging")];
 
     /// <summary>Exiles a warped permanent at the end step; its owner may cast it from exile on a later turn.</summary>
     public void ExileForLater(ObjectId id)
@@ -73,7 +79,8 @@ public sealed partial class Game
     {
         foreach (var (keyword, index, _) in _keywordCasts)
             if (KeywordCost(obj.Card, keyword) is { } cost && (index == EmergeCast ? EmergeFodder(obj, player, cost).Count > 0 : AdditionalPayable(cost, player, obj.Id, 0) && KeywordCastPayable(obj, player, cost))
-                && (index != BestowCast || TargetsAvailable([_bestowSlot], player, obj.Id)) && (index != MutateCast || TargetsAvailable([_mutateSlot], player, obj.Id)) && KeywordCastAllowed(index, player))
+                && (index != BestowCast || TargetsAvailable([_bestowSlot], player, obj.Id)) && (index != MutateCast || TargetsAvailable([_mutateSlot], player, obj.Id))
+                && (index != WebSlingingCast || AdditionalPayable(_webSlingingReturn, player, obj.Id, 0)) && KeywordCastAllowed(index, player, obj.Card))
                 yield return new CastSpell(obj.Id, 0, Alternative: index);
     }
 

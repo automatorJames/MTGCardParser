@@ -114,6 +114,8 @@ public sealed partial class Game
         }
         if (alternative == SneakCast && !PlanAdditional(_sneakReturn, player, id, 0, ref mana, actions, options))
             return;
+        if (alternative == WebSlingingCast && !PlanAdditional(_webSlingingReturn, player, id, 0, ref mana, actions, options))
+            return;
         if (alternative == RetraceCast)
         {
             options.Add("Retraced");

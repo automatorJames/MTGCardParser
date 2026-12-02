@@ -60,14 +60,24 @@ public sealed partial class Game
         new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Unblocked", Vocabulary: "CombatState")], Controller: new Controlled(new PlayerSelector(PlayerKind.You)))),
         new ZoneRef(nameof(Zone.Hand))));
 
-    /// <summary>Whether a keyword cost's condition holds: surge once you've cast another spell this turn, spectacle once an opponent has lost life.</summary>
-    bool KeywordCastAllowed(int index, PlayerId player) =>
+    /// <summary>
+    /// Whether a keyword cost's condition holds: surge once you've cast another spell this turn, spectacle once an opponent has
+    /// lost life, prowl once a creature you control sharing a creature type with the card has dealt combat damage to a player.
+    /// </summary>
+    bool KeywordCastAllowed(int index, PlayerId player, CardDefinition card = null) =>
         index switch
         {
             SurgeCast => State.ThisTurnEventList.OfType<SpellCast>().Any(x => x.Item.Controller == player),
             SpectacleCast => State.ThisTurnEventList.OfType<LifeChanged>().Any(x => x.Delta < 0 && x.Player != player),
+            ProwlCast => card is not null && State.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Combat && x.Target.IsPlayer && x.Source is { } dealer
+                && (State.Object(dealer) ?? State.LastKnownOf(dealer)) is { } by && by.Controller == player && card.Subtypes.Any(Characteristics.Of(State, by).Subtypes.Contains)),
             _ => true,
         };
+
+    /// <summary>Web-slinging's other cost: returning a tapped creature you control to its owner's hand.</summary>
+    static readonly Cost _webSlingingReturn = new ActionCost(new ChangeZone(
+        new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Tapped", Vocabulary: "TapState")], Controller: new Controlled(new PlayerSelector(PlayerKind.You)))),
+        new ZoneRef(nameof(Zone.Hand))));
 
     /// <summary>The cards <paramref name="player"/> could cast for their sneak cost now: on their turn, once blockers are declared, with an unblocked attacker.</summary>
     IEnumerable<LegalAction> SneakActions(PlayerId player)
