@@ -37,6 +37,12 @@ public sealed partial class Game
     {
         if (spell.WasCastWith("Casualty"))
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Casualty"), new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);
+        // Conspire: "when you do, copy it and you may choose new targets for the copy."
+        if (spell.WasCastWith("Conspired"))
+            yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Conspire"), new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);
+        // Replicate: "copy it for each time you paid its replicate cost" (the payments are "Replicated", "Replicated2", …).
+        if (spell.CastWith?.Count(x => x.StartsWith("Replicated")) is > 0 and var replicated)
+            yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Replicate"), new CopySpell(new Self(), new Fixed(replicated), NewTargets: true)), null, controller);
         if (spell.Card.Keywords.Contains("Cascade"))
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Cascade"),
                 new KeywordAction([new KeywordInstance("Cascade", Amount: new Fixed(spell.Card.ManaCost.ManaValue - 1))])), null, controller);

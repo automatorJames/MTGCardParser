@@ -65,6 +65,16 @@ public static class Triggers
                 if (ability.Trigger is PlayerEvent { Event: "CyclesThisCard" } || ability.Trigger is EitherEvent either && either.Events.Any(x => x is PlayerEvent { Event: "CyclesThisCard" }))
                     yield return new PendingTrigger(cycler, ability, null, cycler.Controller);
 
+        // "When you cast this spell": the spell's own cast triggers, from the stack (it isn't on the battlefield to be a source above).
+        if (evt is SpellCast { Item: { Spell: { } ownId } ownItem } && after.Object(ownId) is { Zone: Zone.Stack } own)
+        {
+            var ownAbilities = own.Card.Abilities;
+            for (var index = 0; index < ownAbilities.Count; index++)
+                if (ownAbilities[index] is TriggeredAbility { Trigger: ObjectEvent { Subject: Self, Events: var ownEvents } } ability && ownEvents.Contains("Cast")
+                    && Match(ability.Trigger, evt, own, after, before) is { Fires: true } matched)
+                    yield return new PendingTrigger(own, ability, matched.Subject, ownItem.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount);
+        }
+
         // Recover {cost}: when a creature is put into your graveyard from the battlefield, you may pay the cost; if you do, this card returns from your graveyard to your hand, otherwise it's exiled.
         if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } buried && before.Object(buried.Object) is { } corpse && Characteristics.Of(before, corpse).IsCreature)
             foreach (var card in after.Player(corpse.Owner).Graveyard.Select(after.Object).Where(x => x is not null && x.Id != buried.Object && x.Card.Keywords.Contains("Recover")).ToList())

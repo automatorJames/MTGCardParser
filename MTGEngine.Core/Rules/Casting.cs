@@ -91,7 +91,12 @@ public sealed partial class Game
         if (KeywordCast(card, alternative) is var (keywordCost, keywordOption))
         {
             options.Add(keywordOption);
-            if (!PlanAdditional(keywordCost, player, id, 0, ref mana, actions, options))
+            if (alternative == EmergeCast)
+            {
+                if (!PlanEmerge(obj, player, keywordCost, ref mana))
+                    return;
+            }
+            else if (!PlanAdditional(keywordCost, player, id, 0, ref mana, actions, options))
                 return;
         }
         if (alternative == PlottedCast)
@@ -137,6 +142,14 @@ public sealed partial class Game
                 options.Add(times == 0 ? "Kicked" : $"Kicked{times + 1}");
             }
 
+        // Replicate: the replicate cost may be paid any number of times; the spell is copied once for each as it's cast (CastKeywordTriggers).
+        foreach (var replicate in OptionalCosts(card, "Replicate"))
+            for (var times = 0; ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(replicate), null)) && Decide(new YesNo(player, $"Pay replicate {replicate} (paid {times} times so far)?")).Yes; times++)
+            {
+                mana = mana.Plus(replicate);
+                options.Add(times == 0 ? "Replicated" : $"Replicated{times + 1}");
+            }
+
         foreach (var buyback in OptionalCosts(card, "Buyback"))
             if (ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(buyback), null)) && Decide(new YesNo(player, $"Pay buyback {buyback}?")).Yes)
             {
@@ -176,6 +189,7 @@ public sealed partial class Game
                 return;
         if (!PlanCasualty(card, player, id, ref mana, actions, options))
             return;
+        PlanConspire(card, player, actions, options);
 
         List<Effect> effects = [];
         ImmutableDictionary<string, ImmutableList<TargetRef>> bindings = null;
@@ -316,6 +330,51 @@ public sealed partial class Game
     }
 
     static IEnumerable<ManaCost> Kickers(CardDefinition card) => OptionalCosts(card, "Kicker");
+
+    /// <summary>
+    /// Emerge: the creatures the caster could sacrifice to cast <paramref name="obj"/> for its emerge <paramref name="cost"/>
+    /// reduced by the creature's mana value, with the mana at hand.
+    /// </summary>
+    ImmutableList<GameObject> EmergeFodder(GameObject obj, PlayerId player, Cost cost)
+    {
+        if (cost is not PayMana symbols)
+            return [];
+        var emerge = ManaCost.Parse(string.Concat(symbols.Symbols));
+        return State.Battlefield.Where(x => x.Controller == player && Characteristics.Of(State, x).IsCreature
+                && ManaPayment.CanPay(State, player, CostToCast(obj, player, emerge.AdjustGeneric(-x.Card.ManaCost.ManaValue).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj.Card), new ManaPayment.Purpose(Spell: obj)))
+            .ToImmutableList();
+    }
+
+    /// <summary>Emerge, as the spell is cast: a creature is sacrificed, and the emerge cost reduced by its mana value is what's paid.</summary>
+    bool PlanEmerge(GameObject obj, PlayerId player, Cost cost, ref ManaCost mana)
+    {
+        var fodder = EmergeFodder(obj, player, cost);
+        if (fodder.Count == 0 || cost is not PayMana symbols)
+            return false;
+        var candidates = fodder.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        var picked = Decide(new ChooseTargets(player, $"Emerge: sacrifice a creature to cast {obj.Card.Name}", candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+        var eaten = State.Object(picked.Object.Value);
+        if (eaten is null || !Sacrifice(player, eaten.Id))
+            return false;
+        mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)).AdjustGeneric(-eaten.Card.ManaCost.ManaValue));
+        return true;
+    }
+
+    /// <summary>What conspiring taps: two untapped creatures the caster controls that share a color with the spell.</summary>
+    static readonly Effect _conspireCost = new Tap(new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Untapped", false, "TapState")],
+        Controller: new Controlled(new PlayerSelector(PlayerKind.You)), With: [new SharesCharacteristic("Color", new Self())]), new Fixed(2)));
+
+    /// <summary>Conspire, decided as the spell is cast: two untapped creatures sharing a color with it are tapped (with its other costs), and the spell is copied (CastKeywordTriggers).</summary>
+    void PlanConspire(CardDefinition card, PlayerId player, List<Effect> actions, ImmutableHashSet<string>.Builder options)
+    {
+        if (!card.Keywords.Contains("Conspire"))
+            return;
+        var able = State.Battlefield.Count(x => x.Controller == player && !x.Tapped && Characteristics.Of(State, x) is { IsCreature: true } traits && traits.Colors.Overlaps(card.Colors));
+        if (able < 2 || !Decide(new YesNo(player, $"Conspire: tap two untapped creatures that share a color with {card.Name} to copy it?")).Yes)
+            return;
+        actions.Add(_conspireCost);
+        options.Add("Conspired");
+    }
 
     /// <summary>What bargaining sacrifices: an artifact, an enchantment or a token the caster controls.</summary>
     static readonly Effect _bargainCost = new Sacrifice(new PlayerSelector(PlayerKind.You),
