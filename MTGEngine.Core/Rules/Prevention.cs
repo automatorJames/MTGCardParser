@@ -120,6 +120,17 @@ public sealed partial class Game
         if (dealer is not null && dealer.Card.Abilities.Any(x => CardDefinition.Unwrap(x) is SpellAbility { Effect: DamageCantBePrevented { Source: null, Duration: null, Which: null or "The" } }
             || CardDefinition.Unwrap(x) is EffectLine { Effect: DamageCantBePrevented { Source: null, Duration: null, Which: null or "The" } }))
             return true;
+        foreach (var (effect, _, holder) in Characteristics.StaticEffects(State))
+            if (effect is DamageCantBePrevented { Duration: null } standing && (standing.Which != "Combat" || combat))
+                switch (standing.Source)
+                {
+                    case null:
+                        return true;
+                    case Self when source == holder.Id:
+                        return true;
+                    case ObjectSelector objects when dealer is not null && Filters.Matches(State, objects.Filter ?? new ObjectFilter(), dealer, holder.Controller, holder.Id, objects.Other ? holder.Id : null):
+                        return true;
+                }
         foreach (var entry in State.UnpreventableList)
         {
             if (entry.CombatOnly && !combat)

@@ -615,9 +615,10 @@ public static class Interpreter
 
             // "Move a +1/+1 counter from target creature onto a second target creature", "move all counters from this onto target creature".
             // "Until end of turn, target creature … assigns combat damage equal to its toughness rather than its power."
-            case AssignsDamageByToughness byToughness when byToughness.Duration is not null:
+            // As an effect ("it assigns combat damage equal to its toughness rather than its power this turn"), for the turn when no duration is given.
+            case AssignsDamageByToughness byToughness:
             {
-                var until = UntilTurn(byToughness.Duration, state, ctx.Controller);
+                var until = UntilTurn(byToughness.Duration ?? new ThisTurn(), state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, byToughness, "duration not understood", ctx);
                 foreach (var id in byToughness.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(byToughness.Objects, ctx))
