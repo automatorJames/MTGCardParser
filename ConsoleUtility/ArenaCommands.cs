@@ -23,7 +23,8 @@ namespace ConsoleUtility;
 /// agent's chance of attacking with a creature its plan leaves out).
 /// With <c>decks=premodern</c> (a folder under <c>decks/</c>), each pair is two playable tournament decks of different
 /// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
-/// <c>maxturns</c> is drawn; the score counts a draw as half a win. <c>parallel</c> games are played at once: each is seeded
+/// <c>maxturns</c> is drawn; the score counts a draw as half a win. With <c>stop=1</c> the arena stops starting games once
+/// the deck pairs say which agent is better at 99% (pairs finished early are a little more likely to be quick games). <c>parallel</c> games are played at once: each is seeded
 /// on its own, so the results are those of playing them one by one.
 /// </summary>
 static class ArenaCommands
@@ -85,7 +86,11 @@ static class ArenaCommands
         // Game 2p has agent A going first with deck A; game 2p + 1 has agent B going first with deck A.
         var played = new (string Outcome, int Turn, SearchStats Stats)[pairs * 2];
         var errors = new System.Collections.Concurrent.ConcurrentBag<string>();
-        Parallel.For(0, pairs * 2, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Number("parallel", 4)) }, g =>
+        // With stop=1, no more games start once the pairs one side took say who's better at 99% (and at least ten were
+        // taken): a clear result needs far fewer pairs than a close one. The stricter interval pays for looking often.
+        var stopEarly = Number("stop", 0) != 0;
+        var stoppedAt = 0;
+        Parallel.For(0, pairs * 2, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Number("parallel", 4)) }, (g, loop) =>
         {
             var pairSeed = seed + g / 2;
             var aFirst = g % 2 == 0;
@@ -117,14 +122,38 @@ static class ArenaCommands
                 stats.FailedRollouts += searched.FailedRollouts;
             }
             played[g] = (outcome, game.State.Turn, stats);
+            if (stopEarly)
+                lock (played)
+                {
+                    var (sweptBy, sweptOf) = (0, 0);
+                    for (var p = 0; p < pairs; p++)
+                        if (played[2 * p].Outcome is { } first && played[2 * p + 1].Outcome is { } second)
+                        {
+                            var won = (first == "won" ? 1 : first == "drew" ? 0.5 : 0) + (second == "won" ? 1 : second == "drew" ? 0.5 : 0);
+                            if (won == 2) { sweptBy++; sweptOf++; }
+                            else if (won == 0) sweptOf++;
+                        }
+                    var (low99, high99) = Wilson(sweptBy, sweptOf, 2.576);
+                    if (sweptOf >= 10 && (low99 > 0.5 || high99 < 0.5) && !loop.IsStopped)
+                    {
+                        stoppedAt = sweptOf;
+                        loop.Stop();
+                    }
+                }
         });
 
         int wins = 0, losses = 0, draws = 0, failed = 0, sweeps = 0, swept = 0, splits = 0;
         // A's points by the deck it played: game 2p has A on deck 0 of pair p, game 2p + 1 on deck 1.
         var byDeck = new Dictionary<string, (double Points, int Games)>();
         var total = new SearchStats();
+        var unfinished = 0;
         for (var p = 0; p < pairs; p++)
         {
+            if (played[2 * p].Outcome is null || played[2 * p + 1].Outcome is null)
+            {
+                unfinished++;
+                continue;
+            }
             var line = $"pair {p + 1,3} ({deckPairs[p][0].PlayerName} / {deckPairs[p][1].PlayerName}):";
             var points = 0.0;
             foreach (var g in new[] { 2 * p, 2 * p + 1 })
@@ -159,6 +188,8 @@ static class ArenaCommands
         var decided = wins + losses;
         var (low, high) = Wilson(wins, decided);
         Console.WriteLine($"A = {a} against B = {b}{(a.StartsWith("search") || b.StartsWith("search") ? $" (rollouts {search.Rollouts}, horizon {search.Horizon}, combat plans {(search.Combat ? "on" : "off")})" : "")}, {pairs * 2} games to turn {maxTurns}:");
+        if (unfinished > 0)
+            Console.WriteLine($"  Stopped early: {stoppedAt} pairs one side took settled it at 99%; {unfinished} pairs not played or not finished.");
         Console.WriteLine($"  A won {wins}, lost {losses}, drew {draws}; {failed} threw.");
         // A pair is both agents playing both decks: winning both is an edge the decks didn't give; a split is the decks deciding.
         var (pairLow, pairHigh) = Wilson(sweeps, sweeps + swept);
@@ -197,11 +228,10 @@ static class ArenaCommands
     }
 
     /// <summary>The Wilson score interval for a proportion, at 95%.</summary>
-    static (double Low, double High) Wilson(int successes, int trials)
+    static (double Low, double High) Wilson(int successes, int trials, double Z = 1.96)
     {
         if (trials == 0)
             return (0, 1);
-        const double Z = 1.96;
         var p = successes / (double)trials;
         var denominator = 1 + Z * Z / trials;
         var centre = (p + Z * Z / (2 * trials)) / denominator;
