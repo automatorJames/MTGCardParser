@@ -20,7 +20,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.25, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -46,7 +46,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var myTurn = state.ActivePlayer == me;
         var mainPhase = myTurn && state.IsMainPhase && state.StackIsEmpty;
         if (mainPhase && options.FindIndex(x => x is PlayLand) is var land and >= 0)
-            return DecisionResponse.Choose(land);
+            return DecisionResponse.Choose(chooseLands ? BestLand(state, me, options) : land);
 
         if (castByRole && Spell(state, me, options, myTurn, mainPhase) is { } spell)
             return DecisionResponse.Choose(spell);
@@ -61,14 +61,55 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var abilities = Enumerable.Range(0, options.Count)
             .Where(i => options[i] is TurnFaceUp || options[i] is ActivateAbility a && !IsManaAbility(state, a) && _activated.GetValueOrDefault((state.Turn, a.Source, a.Index)) < RepeatsPerTurn)
             .ToList();
-        if (abilities.Count > 0 && _rng.NextDouble() < abilityChance)
+        if (abilitiesByRole && abilities.Count > 0)
         {
-            var pick = abilities[_rng.Next(abilities.Count)];
+            // Abilities with a role are used when it's time for it, like spells; the rest (Other) now and then.
+            var timely = abilities.Where(i => Timely(state, me, options[i], myTurn, mainPhase)).ToList();
+            abilities = timely.Count > 0 ? timely : abilities.Where(i => AbilityRole(state, options[i]) == Role.Other).ToList();
+            if (timely.Count > 0)
+                return Activate(state, options, timely[_rng.Next(timely.Count)]);
+        }
+        if (abilities.Count > 0 && _rng.NextDouble() < abilityChance)
+            return Activate(state, options, abilities[_rng.Next(abilities.Count)]);
+        return DecisionResponse.Pass;
+    }
+
+    DecisionResponse Activate(GameState state, ImmutableList<LegalAction> options, int pick)
+    {
+        {
             if (options[pick] is ActivateAbility chosen)
                 _activated[(state.Turn, chosen.Source, chosen.Index)] = _activated.GetValueOrDefault((state.Turn, chosen.Source, chosen.Index)) + 1;
             return DecisionResponse.Choose(pick);
         }
-        return DecisionResponse.Pass;
+    }
+
+    static Role AbilityRole(GameState state, LegalAction action) =>
+        action is ActivateAbility a && Ability(state, a) is { } ability ? CardRoles.OfAbility(ability) : Role.Other;
+
+    static IrNode Ability(GameState state, ActivateAbility action) =>
+        state.Object(action.Source) is { } source && Characteristics.AbilitiesOf(state, source) is var abilities && action.Index >= 0 && action.Index < abilities.Count
+            ? abilities[action.Index] : null;
+
+    /// <summary>
+    /// Whether it's time for the ability, by its role, as for a spell: a search (fetch land, tutor) at once on its own
+    /// main phase; card draw (cycling) at the end of the opponent's turn; removal there, during the opponent's attack, or
+    /// on its own main phase at a creature; a pump in combat once blocks are known; a counter at an opponent's spell.
+    /// </summary>
+    bool Timely(GameState state, PlayerId me, LegalAction action, bool myTurn, bool mainPhase)
+    {
+        if (action is not ActivateAbility a || Ability(state, a) is not { } ability)
+            return false;
+        var opponentsSpellOnTop = state.Stack.Count > 0 && state.Stack[^1] is { Kind: StackKind.Spell } top && top.Controller != me;
+        var attacking = state.Step is Step.DeclareBlockers && state.Battlefield.Any(x => x.Attacking);
+        return CardRoles.OfAbility(ability) switch
+        {
+            Role.CardFlow when CardRoles.Searches(ability) => mainPhase,
+            Role.CardFlow => !myTurn && state.Step == Step.End && state.StackIsEmpty,
+            Role.Removal or Role.Sweeper => state.StackIsEmpty && TheyHaveCreatures(state, me) && (mainPhase || !myTurn && (state.Step == Step.End || attacking)),
+            Role.Trick => state.StackIsEmpty && attacking && _rng.NextDouble() < 0.5,
+            Role.Counter => opponentsSpellOnTop,
+            _ => false,
+        };
     }
 
     /// <summary>
@@ -139,6 +180,70 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     }
 
     static int Cost(GameState state, LegalAction action) => action is CastSpell cast ? state.Object(cast.Card)?.Card.ManaCost.ManaValue ?? 0 : 0;
+
+    /// <summary>
+    /// The land to play: the one that adds the most colours the hand's spells need and the lands in play don't make yet,
+    /// then the most colours the hand needs at all, then one that makes mana over one that doesn't (a fetch land or a
+    /// utility land waits while there's a basic).
+    /// </summary>
+    static int BestLand(GameState state, PlayerId me, IReadOnlyList<LegalAction> options)
+    {
+        var needed = new HashSet<Color>();
+        foreach (var id in state.Player(me).Hand)
+            if (state.Object(id) is { Card: { IsLand: false } card })
+            {
+                needed.UnionWith(card.ManaCost.Colored.Keys);
+                foreach (var hybrid in card.ManaCost.Hybrid)
+                    needed.UnionWith(hybrid);
+            }
+        var have = new HashSet<Color>();
+        foreach (var obj in state.Battlefield)
+            if (obj.Controller == me && obj.Card.IsLand)
+                have.UnionWith(LandColors(obj.Card).Colors);
+        var best = -1;
+        var bestScore = double.MinValue;
+        for (var i = 0; i < options.Count; i++)
+        {
+            if (options[i] is not PlayLand play || state.Object(play.Card) is not { } land)
+                continue;
+            var (colors, makesMana) = LandColors(land.Card);
+            var score = 4 * colors.Count(x => needed.Contains(x) && !have.Contains(x)) + colors.Count(needed.Contains) + (makesMana ? 0.5 : 0);
+            if (score > bestScore)
+                (best, bestScore) = (i, score);
+        }
+        return best;
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, Tuple<Color[], bool>> _landColors = new();
+
+    /// <summary>The colours a land's mana abilities make (its basic land types' too), and whether it makes any mana at all.</summary>
+    public static (Color[] Colors, bool MakesMana) LandColors(CardDefinition card)
+    {
+        var known = _landColors.GetValue(card, c =>
+        {
+            var colors = new HashSet<Color>(c.Subtypes.Select(Colors.OfBasicLandType).OfType<Color>());
+            var makesMana = colors.Count > 0;
+            foreach (var add in c.Abilities.SelectMany(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a)).OfType<AddMana>())
+            {
+                makesMana = true;
+                foreach (var option in add.Options)
+                    switch (option)
+                    {
+                        case ManaAmount amount:
+                            colors.UnionWith(amount.Symbols.Select(s => Colors.OfSymbol(s.Trim('{', '}'))).OfType<Color>());
+                            break;
+                        case ManaChoice { Choice: "AnyColor" }:
+                            colors.UnionWith(Colors.All);
+                            break;
+                        case ManaChoice { Among: { } among }:
+                            colors.UnionWith(among.Select(s => Colors.OfSymbol(s.Trim('{', '}')) ?? Colors.OfName(s)).OfType<Color>());
+                            break;
+                    }
+            }
+            return Tuple.Create(colors.ToArray(), makesMana);
+        });
+        return (known.Item1, known.Item2);
+    }
 
     /// <summary>Whether the ability adds mana: worth nothing as an action of its own, since paying a cost taps for mana as needed.</summary>
     public static bool IsManaAbility(GameState state, ActivateAbility action) =>

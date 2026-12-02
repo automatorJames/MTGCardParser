@@ -28,14 +28,31 @@ public enum Role
 public static class CardRoles
 {
     static readonly ConditionalWeakTable<CardDefinition, StrongBox<Role>> _known = new();
+    static readonly ConditionalWeakTable<IrNode, StrongBox<Role>> _abilities = new();
 
     public static Role Of(CardDefinition card) => _known.GetValue(card, x => new StrongBox<Role>(Read(x))).Value;
+
+    /// <summary>An activated ability's role, read from its effects the same way (never <see cref="Role.Permanent"/>).</summary>
+    public static Role OfAbility(IrNode ability) => _abilities.GetValue(ability, x =>
+    {
+        var effects = NodeWalker.Nodes(x).OfType<Effect>().ToList();
+        var role = Read(effects);
+        // A pump of the creature itself (firebreathing) is a combat trick too.
+        return new StrongBox<Role>(role == Role.Other && effects.Any(e => e is Pump && !Harms(e)) ? Role.Trick : role);
+    }).Value;
+
+    /// <summary>Whether the ability searches a library (a fetch land, a tutor): worth doing at once on its own turn.</summary>
+    public static bool Searches(IrNode ability) => NodeWalker.Nodes(ability).Any(x => x is SearchLibrary);
 
     static Role Read(CardDefinition card)
     {
         if (!card.IsInstant && !card.IsSorcery)
             return Role.Permanent;
-        var effects = card.Abilities.OfType<SpellAbility>().SelectMany(x => NodeWalker.Nodes(x)).OfType<Effect>().ToList();
+        return Read(card.Abilities.OfType<SpellAbility>().SelectMany(x => NodeWalker.Nodes(x)).OfType<Effect>().ToList());
+    }
+
+    static Role Read(List<Effect> effects)
+    {
         if (effects.Any(x => x is CounterSpell))
             return Role.Counter;
         if (effects.Any(x => Harms(x) && Selects(x, Quantifier.All, Quantifier.Each)))

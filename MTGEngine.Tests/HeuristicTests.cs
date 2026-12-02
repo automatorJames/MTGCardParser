@@ -112,6 +112,17 @@ public sealed class HeuristicTests
     [InlineData("Divination", Role.CardFlow)]
     public void ASpellsRoleIsReadFromItsRules(string card, Role role) => Assert.Equal(role, CardRoles.Of(Cards.Named(card)));
 
+    [Theory]
+    [InlineData("Prodigal Sorcerer", Role.Removal, false)]
+    [InlineData("Evolving Wilds", Role.CardFlow, true)]
+    [InlineData("Shivan Dragon", Role.Trick, false)]
+    public void AnAbilitysRoleIsReadFromItsRules(string card, Role role, bool searches)
+    {
+        var ability = Cards.Named(card).Abilities.OfType<MTGRulesIR.Model.ActivatedAbility>().Single(x => !MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(n => n is MTGRulesIR.Model.AddMana));
+        Assert.Equal(role, CardRoles.OfAbility(ability));
+        Assert.Equal(searches, CardRoles.Searches(ability));
+    }
+
     [Fact]
     public void APermanentsRoleIsPermanent() => Assert.Equal(Role.Permanent, CardRoles.Of(Cards.Vanilla("Bear", "{1}{G}", 2, 2)));
 }
