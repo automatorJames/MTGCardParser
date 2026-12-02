@@ -68,6 +68,31 @@ public sealed class SearchTests
     }
 
     [Fact]
+    public void ItChoosesTheTargetThatWins()
+    {
+        // They're at 3 with a bear and a giant; a Bolt at the player wins. The fallback here would aim at whatever is
+        // offered first, so the win comes from the search trying each likely target.
+        var mountain = Cards.Basic("Mountain");
+        var bear = Cards.Vanilla("Bear", "{1}{G}", 2, 2);
+        var giant = Cards.Vanilla("Giant", "{4}{G}", 5, 5);
+        var search = new SearchAgent(new PassiveAgent(), new SearchOptions(Rollouts: 24, Seed: 6, Combat: false));
+        var game = GameExtensions.Started(
+            Cards.DeckOf("A", (Cards.Named("Lightning Bolt"), 1), (mountain, 19)),
+            Cards.DeckOf("B", (bear, 5), (giant, 5), (Cards.Basic("Forest"), 10)), search, new PassiveAgent());
+        var them = new PlayerId(1);
+        if (game.Find("Lightning Bolt", Zone.Hand) is null)
+            game.MoveToZone(game.Find("Lightning Bolt").Id, Zone.Hand);
+        game.MoveToZone(game.State.Player(Me).Hand.Select(game.State.Object).First(x => x.Card.Name == "Mountain").Id, Zone.Battlefield, Me);
+        foreach (var name in new[] { "Bear", "Giant" })
+            game.MoveToZone(game.State.Player(them).Hand.Concat(game.State.Player(them).Library).Select(game.State.Object).First(x => x.Card.Name == name).Id, Zone.Battlefield, them);
+        game.Emit(new LifeChanged(them, -17, "test"));
+
+        game.Run(maxTurns: 1);
+
+        Assert.True(game.State.Winner == Me, $"no win; last search: {string.Join("; ", search.LastSearch.Select(x => $"{x.Plan} {x.WinChance:F2}"))}");
+    }
+
+    [Fact]
     public void AGameWithASearchingAgentReplaysFromItsSeed()
     {
         string Play()

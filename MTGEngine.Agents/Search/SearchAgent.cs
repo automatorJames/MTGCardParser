@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MTGEngine.Agents.Evaluation;
+using MTGEngine.Agents.Heuristics;
 using MTGEngine.Core;
 
 namespace MTGEngine.Agents.Search;
@@ -12,6 +13,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Seed">Seeds the redeals and the rollout agents, so a game with a search agent replays.</param>
 /// <param name="Redeal">Deal the hidden cards again for each rollout (on by default); off, rollouts see the actual hidden cards.</param>
 /// <param name="Combat">Try attack and block plans (<see cref="CombatPlans"/>) at the last action choice before attackers or blockers are declared.</param>
+/// <param name="TargetOptions">For a spell or ability that targets, how many of its likeliest targets (by <see cref="HeuristicAgent.Rank"/>) are tried as separate candidates; 1 leaves the target to the fallback.</param>
 /// <param name="RolloutPolicy">The agent playing both sides in rollouts, by seed (default: <see cref="RandomAgent"/>).</param>
 public sealed record SearchOptions(
     int Rollouts = 48,
@@ -21,6 +23,7 @@ public sealed record SearchOptions(
     int Seed = 1,
     bool Redeal = true,
     bool Combat = true,
+    int TargetOptions = 3,
     BoardEvaluator Evaluator = null,
     Func<int, IDecisionMaker> RolloutPolicy = null);
 
@@ -35,7 +38,7 @@ public sealed class SearchStats
 /// One candidate a search tries: an action by its index among those offered and, with passing just before combat, how
 /// to attack or block when the declaration comes (null: as the fallback agent would).
 /// </summary>
-public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null)
+public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, ImmutableList<TargetRef> Targets = null)
 {
     public string Describe(GameState state, ImmutableList<LegalAction> actions)
     {
@@ -47,6 +50,8 @@ public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = nul
             ActivateAbility ability => $"activate {Name(ability.Source)}",
             var other => other.ToString(),
         };
+        if (Targets is not null)
+            text += $" at {string.Join(", ", Targets.Select(x => x.IsPlayer ? $"player {x.Player}" : x.IsObject ? Name(x.Object.Value) : "a spell"))}";
         if (Attackers is not null)
             text += Attackers.Count == 0 ? ", no attack" : $", attack with {string.Join(", ", Attackers.Select(Name))}";
         if (Blocks is not null)
@@ -82,6 +87,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     (int Turn, ImmutableHashSet<ObjectId> Attackers)? _attackPlan;
     (int Turn, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks)? _blockPlan;
 
+    /// <summary>The targets chosen with the action just taken, for its target prompt.</summary>
+    ImmutableList<TargetRef> _targetPlan;
+
     public SearchStats Stats { get; } = new();
 
     /// <summary>The last search's candidates with their rollouts and mean win chance, best first: for reading a decision.</summary>
@@ -100,7 +108,13 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             case ChooseBlockers blockers when _blockPlan is { } plan && plan.Turn == state.Turn:
                 _blockPlan = null;
                 return new DecisionResponse(Blocks: Legal(plan.Blocks, blockers));
+            case ChooseTargets targets when _targetPlan is { } chosen && targets.Prompt == "Choose a target":
+                _targetPlan = null;
+                return chosen.Where(targets.Candidates.Contains).ToList() is { Count: > 0 } legal && legal.Count >= targets.Min
+                    ? DecisionResponse.Of(legal.Take(targets.Max))
+                    : fallback.Decide(state, decision);
             case ChooseAction choose when game.CanCopy:
+                _targetPlan = null;
                 break;
             default:
                 return fallback.Decide(state, decision);
@@ -108,7 +122,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
         var action = (ChooseAction)decision;
         Stats.Decisions++;
-        var plans = Plans(state, action);
+        var plans = Plans(game, action);
         if (plans.Count == 1)
             return DecisionResponse.Choose(plans[0].Action);
 
@@ -121,6 +135,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             _attackPlan = (state.Turn, best.Attackers);
             Stats.AttackPlans++;
         }
+        _targetPlan = best.Targets;
         if (best.Blocks is not null)
         {
             _blockPlan = (state.Turn, best.Blocks);
@@ -130,9 +145,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     }
 
     /// <summary>The candidates: each distinct action, and with passing just before a declaration, passing with each combat plan.</summary>
-    List<Plan> Plans(GameState state, ChooseAction choose)
+    List<Plan> Plans(Game game, ChooseAction choose)
     {
-        var plans = Candidates(state, choose.Options).Select(i => new Plan(i)).ToList();
+        var state = game.State;
+        var plans = Candidates(state, choose.Options).SelectMany(i => Targeted(game, choose, i)).ToList();
         if (!_options.Combat || !state.StackIsEmpty)
             return plans;
         var me = choose.Player;
@@ -151,6 +167,65 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         }
         return plans;
     }
+
+    /// <summary>
+    /// The action as one candidate, or, when it targets and there's a choice, one candidate for each of its likeliest
+    /// targets. Its target prompt is found by starting the action on a copy and stopping there.
+    /// </summary>
+    IEnumerable<Plan> Targeted(Game game, ChooseAction choose, int action)
+    {
+        if (_options.TargetOptions <= 1 || choose.Options[action] is not (CastSpell or ActivateAbility) || choose.Options.Count == 1)
+            return [new Plan(action)];
+        var probe = new Probe(action);
+        var agents = game.State.Players.Select(p => p.Id == choose.Player ? probe : (IDecisionMaker)new Probe(-1)).ToList();
+        try
+        {
+            game.Copy(agents, seed: 0).Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn);
+        }
+        catch (ProbeDone)
+        {
+        }
+        catch (Exception)
+        {
+            return [new Plan(action)];
+        }
+        if (probe.Found is not { Candidates.Count: > 1 } prompt)
+            return [new Plan(action)];
+        var ranked = HeuristicAgent.Rank(probe.State, prompt);
+        return ranked.Take(_options.TargetOptions).Select(first =>
+        {
+            var rest = ranked.Where(x => !x.Target.Equals(first.Target)).Where((x, i) => i + 1 < prompt.Min || x.Score > 0).Select(x => x.Target);
+            return new Plan(action, Targets: [first.Target, .. rest.Take(Math.Max(0, prompt.Max - 1))]);
+        }).ToList();
+    }
+
+    /// <summary>Starts an action on a copy and stops at its first target prompt, noting it; any other player's decision, or the next action choice, stops it with nothing found.</summary>
+    sealed class Probe(int action) : IDecisionMaker
+    {
+        bool _acted;
+        public ChooseTargets Found { get; private set; }
+        public GameState State { get; private set; }
+        readonly HeuristicAgent _meanwhile = new(0);
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (action < 0 || _acted && decision is ChooseAction)
+                throw new ProbeDone();
+            if (!_acted)
+            {
+                _acted = true;
+                return DecisionResponse.Choose(action);
+            }
+            if (decision is ChooseTargets { Prompt: "Choose a target" } targets)
+            {
+                (Found, State) = (targets, state);
+                throw new ProbeDone();
+            }
+            return _meanwhile.Decide(state, decision);
+        }
+    }
+
+    sealed class ProbeDone : Exception;
 
     Plan Search(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int decision)
     {
@@ -224,7 +299,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <summary>Carries out the plan in a rollout: its action at the decision the copy resumes with, and its attack or block when that declaration comes this turn; then plays as the rollout agent.</summary>
     sealed class Forced(Plan plan, int turn, IDecisionMaker then) : IDecisionMaker
     {
-        bool _acted, _attacked, _blocked;
+        bool _acted, _attacked, _blocked, _targeted;
 
         public DecisionResponse Decide(GameState state, Decision decision)
         {
@@ -232,6 +307,13 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             {
                 _acted = true;
                 return DecisionResponse.Choose(plan.Action);
+            }
+            if (plan.Targets is { } chosen && !_targeted && decision is ChooseTargets { Prompt: "Choose a target" } targets)
+            {
+                _targeted = true;
+                var legal = chosen.Where(targets.Candidates.Contains).ToList();
+                if (legal.Count > 0 && legal.Count >= targets.Min)
+                    return DecisionResponse.Of(legal.Take(targets.Max));
             }
             if (plan.Attackers is { } attack && !_attacked && decision is ChooseAttackers attackers && state.Turn == turn)
             {

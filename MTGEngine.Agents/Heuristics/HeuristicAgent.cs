@@ -71,6 +71,22 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
 
     IEnumerable<TargetRef> Targets(GameState state, ChooseTargets targets)
     {
+        var score = Scorer(state, targets);
+        var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
+        // Up to the most allowed, but past the least required only those worth choosing.
+        return ranked.Where((x, i) => i < targets.Min || i < targets.Max && x.Score > 0).Select(x => x.Target).ToList();
+    }
+
+    /// <summary>The candidates best first, ties in the order offered: for a search choosing among the likeliest targets.</summary>
+    public static List<(TargetRef Target, double Score)> Rank(GameState state, ChooseTargets targets)
+    {
+        var score = Scorer(state, targets);
+        return targets.Candidates.Select(x => (x, score(x))).OrderByDescending(x => x.Item2).ToList();
+    }
+
+    /// <summary>How good each candidate is to choose: by what the effect does to it when that's known, else by the prompt.</summary>
+    static Func<TargetRef, double> Scorer(GameState state, ChooseTargets targets)
+    {
         var me = targets.Player;
         var purpose = targets.Prompt == "Choose a target" ? TargetIntent.Of(state, targets) : TargetPurpose.Unknown;
         Func<TargetRef, double> score;
@@ -85,10 +101,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         else
             // Searching, choosing cards, choosing for its own effect: its own things, the most valuable first.
             score = x => (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x));
-
-        var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
-        // Up to the most allowed, but past the least required only those worth choosing.
-        return ranked.Where((x, i) => i < targets.Min || i < targets.Max && x.Score > 0).Select(x => x.Target).ToList();
+        return score;
     }
 
     static bool IsLoss(string prompt) =>

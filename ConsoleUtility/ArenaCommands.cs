@@ -7,7 +7,7 @@ using MTGEngine.Core;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=48] [horizon=1] [combat=1] [maxturns=40] [coherent=1]</c>:
+/// <c>arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=48] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=4]</c>:
 /// agent A against agent B over random corpus deck pairs. Each pair is played twice, each agent taking each deck once
 /// and each seat once, so neither a better deck nor going first favours either side. Agents:
 /// <list type="bullet">
@@ -17,7 +17,8 @@ namespace ConsoleUtility;
 /// <item><c>search-random</c>: <see cref="SearchAgent"/> with random rollouts and a random fallback.</item>
 /// </list>
 /// Decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
-/// <c>maxturns</c> is drawn; the score counts a draw as half a win.
+/// <c>maxturns</c> is drawn; the score counts a draw as half a win. <c>parallel</c> games are played at once: each is seeded
+/// on its own, so the results are those of playing them one by one.
 /// </summary>
 static class ArenaCommands
 {
@@ -45,32 +46,49 @@ static class ArenaCommands
             };
 
         var decks = new CorpusDecks(rulesPath);
-        int wins = 0, losses = 0, draws = 0, failed = 0;
-        var stats = new SearchStats();
+        var coherent = Number("coherent", 1) != 0;
+        var deckPairs = Enumerable.Range(0, pairs).Select(p => coherent ? decks.Coherent(seed + p) : decks.For(seed + p)).ToArray();
         var clock = Stopwatch.StartNew();
+        // Game 2p has agent A going first with deck A; game 2p + 1 has agent B going first with deck A.
+        var played = new (string Outcome, int Turn, SearchStats Stats)[pairs * 2];
+        Parallel.For(0, pairs * 2, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Number("parallel", 4)) }, g =>
+        {
+            var pairSeed = seed + g / 2;
+            var aFirst = g % 2 == 0;
+            var agentA = Make(a, pairSeed * 2 + 1);
+            var agentB = Make(b, pairSeed * 2 + 2);
+            IDecisionMaker[] agents = aFirst ? [agentA, agentB] : [agentB, agentA];
+            var seatA = new PlayerId(aFirst ? 0 : 1);
+            var game = Game.Start(deckPairs[g / 2], agents, pairSeed);
+            string outcome;
+            try
+            {
+                game.Run(maxTurns);
+                outcome = game.State.Winner == seatA ? "won" : game.State.Winner is null ? "drew" : "lost";
+            }
+            catch (Exception ex)
+            {
+                outcome = $"threw ({ex.GetType().Name})";
+            }
+            var stats = new SearchStats();
+            foreach (var searcher in new[] { agentA, agentB }.OfType<SearchAgent>())
+            {
+                stats.Searched += searcher.Stats.Searched;
+                stats.Seconds += searcher.Stats.Seconds;
+                stats.Rollouts += searcher.Stats.Rollouts;
+                stats.FailedRollouts += searcher.Stats.FailedRollouts;
+            }
+            played[g] = (outcome, game.State.Turn, stats);
+        });
+
+        int wins = 0, losses = 0, draws = 0, failed = 0;
+        var total = new SearchStats();
         for (var p = 0; p < pairs; p++)
         {
-            var pairSeed = seed + p;
-            var deckPair = Number("coherent", 1) != 0 ? decks.Coherent(pairSeed) : decks.For(pairSeed);
             var line = $"pair {p + 1,3}:";
-            // Deck A always sits first, so each agent plays deck A going first once and deck B going second once.
-            foreach (var aFirst in new[] { true, false })
+            foreach (var g in new[] { 2 * p, 2 * p + 1 })
             {
-                var agentA = Make(a, pairSeed * 2 + 1);
-                var agentB = Make(b, pairSeed * 2 + 2);
-                IDecisionMaker[] agents = aFirst ? [agentA, agentB] : [agentB, agentA];
-                var seatA = new PlayerId(aFirst ? 0 : 1);
-                var game = Game.Start(deckPair, agents, pairSeed);
-                string outcome;
-                try
-                {
-                    game.Run(maxTurns);
-                    outcome = game.State.Winner == seatA ? "won" : game.State.Winner is null ? "drew" : "lost";
-                }
-                catch (Exception ex)
-                {
-                    outcome = $"threw ({ex.GetType().Name})";
-                }
+                var (outcome, turn, stats) = played[g];
                 switch (outcome)
                 {
                     case "won": wins++; break;
@@ -78,14 +96,11 @@ static class ArenaCommands
                     case "drew": draws++; break;
                     default: failed++; break;
                 }
-                foreach (var searcher in new[] { agentA, agentB }.OfType<SearchAgent>())
-                {
-                    stats.Searched += searcher.Stats.Searched;
-                    stats.Seconds += searcher.Stats.Seconds;
-                    stats.Rollouts += searcher.Stats.Rollouts;
-                    stats.FailedRollouts += searcher.Stats.FailedRollouts;
-                }
-                line += $"  A {(aFirst ? "first" : "second")} {outcome} on turn {game.State.Turn}";
+                total.Searched += stats.Searched;
+                total.Seconds += stats.Seconds;
+                total.Rollouts += stats.Rollouts;
+                total.FailedRollouts += stats.FailedRollouts;
+                line += $"  A {(g % 2 == 0 ? "first" : "second")} {outcome} on turn {turn}";
             }
             Console.WriteLine(line);
         }
@@ -96,8 +111,8 @@ static class ArenaCommands
         Console.WriteLine($"A = {a} against B = {b}{(a.StartsWith("search") || b.StartsWith("search") ? $" (rollouts {search.Rollouts}, horizon {search.Horizon}, combat plans {(search.Combat ? "on" : "off")})" : "")}, {pairs * 2} games to turn {maxTurns}:");
         Console.WriteLine($"  A won {wins}, lost {losses}, drew {draws}; {failed} threw.");
         Console.WriteLine($"  Score {(games == 0 ? 0 : (wins + draws / 2.0) / games):P1} (draws half); decided games won {(decided == 0 ? 0 : wins / (double)decided):P1} (95% interval {low:P1} to {high:P1}).");
-        if (stats.Searched > 0)
-            Console.WriteLine($"  {stats.Searched:N0} searched decisions, {stats.Seconds / stats.Searched * 1000:N0} ms each; {stats.Rollouts:N0} rollouts, {stats.FailedRollouts:N0} failed.");
+        if (total.Searched > 0)
+            Console.WriteLine($"  {total.Searched:N0} searched decisions, {total.Seconds / total.Searched * 1000:N0} ms each; {total.Rollouts:N0} rollouts, {total.FailedRollouts:N0} failed.");
         Console.WriteLine($"  {clock.Elapsed.TotalMinutes:N1} min");
     }
 

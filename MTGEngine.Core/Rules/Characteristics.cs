@@ -348,8 +348,23 @@ public sealed record Characteristics(
             _ => null,
         };
 
-    /// <summary>The continuous effects of static abilities on the battlefield whose condition (if any) holds now: each effect with what it applies to and its source.</summary>
-    public static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> StaticEffects(GameState state)
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameState, (Effect Effect, Selector Objects, GameObject Source)[]> _statics = new();
+
+    /// <summary>
+    /// The continuous effects of static abilities on the battlefield whose condition (if any) holds now: each effect with
+    /// what it applies to and its source. Worked out once per state (a condition is always judged without statics, so the
+    /// answer depends on the state alone): every object's characteristics read them.
+    /// </summary>
+    public static IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> StaticEffects(GameState state)
+    {
+        if (_statics.TryGetValue(state, out var known))
+            return known;
+        var found = FindStaticEffects(state).ToArray();
+        _statics.AddOrUpdate(state, found);
+        return found;
+    }
+
+    static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> FindStaticEffects(GameState state)
     {
         foreach (var source in state.Battlefield.Concat(state.Emblems))
         {
@@ -521,7 +536,18 @@ public sealed record Characteristics(
     }
 
     /// <summary>The effects of static abilities whose condition holds now, whatever they act on, each with its source; sequences flattened. For rules read elsewhere than an object's characteristics (hand sizes, untap steps).</summary>
-    public static IEnumerable<(Effect Effect, GameObject Source)> ActiveStatics(GameState state)
+    public static IReadOnlyList<(Effect Effect, GameObject Source)> ActiveStatics(GameState state)
+    {
+        if (_active.TryGetValue(state, out var known))
+            return known;
+        var found = FindActiveStatics(state).ToArray();
+        _active.AddOrUpdate(state, found);
+        return found;
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameState, (Effect Effect, GameObject Source)[]> _active = new();
+
+    static IEnumerable<(Effect Effect, GameObject Source)> FindActiveStatics(GameState state)
     {
         foreach (var source in state.Battlefield.Concat(state.Emblems))
         {
