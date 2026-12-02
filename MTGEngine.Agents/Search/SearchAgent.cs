@@ -1,0 +1,289 @@
+using System.Diagnostics;
+using MTGEngine.Agents.Evaluation;
+using MTGEngine.Core;
+
+namespace MTGEngine.Agents.Search;
+
+/// <summary>How a <see cref="SearchAgent"/> spends its effort.</summary>
+/// <param name="Rollouts">Rollouts for one decision, shared among the candidate plans.</param>
+/// <param name="Horizon">Rollouts play through the end of the turn this many after the current one.</param>
+/// <param name="MaxCandidates">Actions considered at most; past this, passing, one land and the costliest spells and abilities are kept.</param>
+/// <param name="Parallelism">Rollouts run at once (default: the processor count).</param>
+/// <param name="Seed">Seeds the redeals and the rollout agents, so a game with a search agent replays.</param>
+/// <param name="Redeal">Deal the hidden cards again for each rollout (on by default); off, rollouts see the actual hidden cards.</param>
+/// <param name="Combat">Try attack and block plans (<see cref="CombatPlans"/>) at the last action choice before attackers or blockers are declared.</param>
+/// <param name="RolloutPolicy">The agent playing both sides in rollouts, by seed (default: <see cref="RandomAgent"/>).</param>
+public sealed record SearchOptions(
+    int Rollouts = 48,
+    int Horizon = 1,
+    int MaxCandidates = 10,
+    int? Parallelism = null,
+    int Seed = 1,
+    bool Redeal = true,
+    bool Combat = true,
+    BoardEvaluator Evaluator = null,
+    Func<int, IDecisionMaker> RolloutPolicy = null);
+
+/// <summary>What a search agent did over a game: for reading where its time went.</summary>
+public sealed class SearchStats
+{
+    public int Decisions, Searched, Rollouts, FailedRollouts, AttackPlans, BlockPlans;
+    public double Seconds;
+}
+
+/// <summary>
+/// One candidate a search tries: an action by its index among those offered and, with passing just before combat, how
+/// to attack or block when the declaration comes (null: as the fallback agent would).
+/// </summary>
+public sealed record Plan(int Action, ImmutableHashSet<ObjectId> Attackers = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null)
+{
+    public string Describe(GameState state, ImmutableList<LegalAction> actions)
+    {
+        string Name(ObjectId id) => state.Object(id)?.Card.Name ?? id.ToString();
+        var text = actions[Action] switch
+        {
+            CastSpell cast => $"cast {Name(cast.Card)}",
+            PlayLand land => $"play {Name(land.Card)}",
+            ActivateAbility ability => $"activate {Name(ability.Source)}",
+            var other => other.ToString(),
+        };
+        if (Attackers is not null)
+            text += Attackers.Count == 0 ? ", no attack" : $", attack with {string.Join(", ", Attackers.Select(Name))}";
+        if (Blocks is not null)
+            text += Blocks.Count == 0 ? ", no blocks" : $", block {string.Join(", ", Blocks.Select(x => $"{Name(x.Attacker)} with {Name(x.Blocker)}"))}";
+        return text;
+    }
+}
+
+/// <summary>
+/// Chooses by looking ahead: at each <see cref="ChooseAction"/> with more than one distinct candidate, copies the game
+/// (<see cref="Game.Copy"/>) once per candidate and rollout, deals the hidden cards again
+/// (<see cref="HiddenInformation.Redeal"/>), plays the copy on a turn or so with a fast agent for both sides, and scores
+/// where it ends with the board evaluation as a chance of winning. The candidate with the best average is played.
+/// <para>
+/// Candidates are the distinct actions offered and, at the last action choice before attackers (on its own turn) or
+/// blockers (on an opponent's) are declared, passing with each of a few attack or block plans (<see cref="CombatPlans"/>).
+/// A chosen plan is kept and used when the declaration comes, since a game can't be copied in the middle of combat.
+/// </para>
+/// <para>
+/// The rollout budget is spent by successive halving: every candidate gets a few rollouts, the worse half are dropped, and
+/// the rest get more. Rollout <c>j</c> uses the same redeal and the same seeds for every candidate ("common random
+/// numbers"), so candidates are compared on the same luck. Every other decision (targets, modes, attackers or blockers
+/// with no plan) goes to <paramref name="fallback"/>.
+/// </para>
+/// </summary>
+public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options = null) : IGameDecisionMaker
+{
+    readonly SearchOptions _options = options ?? new SearchOptions();
+    readonly BoardEvaluator _evaluator = options?.Evaluator ?? BoardEvaluator.Default;
+    readonly Func<int, IDecisionMaker> _policy = options?.RolloutPolicy ?? (seed => new RandomAgent(seed));
+
+    /// <summary>The attack or block plan chosen, for the declaration still to come this turn.</summary>
+    (int Turn, ImmutableHashSet<ObjectId> Attackers)? _attackPlan;
+    (int Turn, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks)? _blockPlan;
+
+    public SearchStats Stats { get; } = new();
+
+    /// <summary>The last search's candidates with their rollouts and mean win chance, best first: for reading a decision.</summary>
+    public IReadOnlyList<(string Plan, int Rollouts, double WinChance)> LastSearch { get; private set; } = [];
+
+    public DecisionResponse Decide(GameState state, Decision decision) => fallback.Decide(state, decision);
+
+    public DecisionResponse Decide(Game game, Decision decision)
+    {
+        var state = game.State;
+        switch (decision)
+        {
+            case ChooseAttackers attackers when _attackPlan is { } plan && plan.Turn == state.Turn:
+                _attackPlan = null;
+                return DecisionResponse.Of(attackers.Candidates.Where(plan.Attackers.Contains));
+            case ChooseBlockers blockers when _blockPlan is { } plan && plan.Turn == state.Turn:
+                _blockPlan = null;
+                return new DecisionResponse(Blocks: Legal(plan.Blocks, blockers));
+            case ChooseAction choose when game.CanCopy:
+                break;
+            default:
+                return fallback.Decide(state, decision);
+        }
+
+        var action = (ChooseAction)decision;
+        Stats.Decisions++;
+        var plans = Plans(state, action);
+        if (plans.Count == 1)
+            return DecisionResponse.Choose(plans[0].Action);
+
+        var clock = Stopwatch.StartNew();
+        var best = Search(game, action.Player, action.Options, plans, Stats.Decisions);
+        Stats.Searched++;
+        Stats.Seconds += clock.Elapsed.TotalSeconds;
+        if (best.Attackers is not null)
+        {
+            _attackPlan = (state.Turn, best.Attackers);
+            Stats.AttackPlans++;
+        }
+        if (best.Blocks is not null)
+        {
+            _blockPlan = (state.Turn, best.Blocks);
+            Stats.BlockPlans++;
+        }
+        return DecisionResponse.Choose(best.Action);
+    }
+
+    /// <summary>The candidates: each distinct action, and with passing just before a declaration, passing with each combat plan.</summary>
+    List<Plan> Plans(GameState state, ChooseAction choose)
+    {
+        var plans = Candidates(state, choose.Options).Select(i => new Plan(i)).ToList();
+        if (!_options.Combat || !state.StackIsEmpty)
+            return plans;
+        var me = choose.Player;
+        var pass = choose.Options.FindIndex(x => x is PassPriority);
+        if (pass < 0)
+            return plans;
+        if (state.ActivePlayer == me && state.Step == Step.BeginCombat && CombatPlans.Attacks(state, me) is { Count: > 1 } attacks)
+        {
+            plans.RemoveAll(x => x.Action == pass);
+            plans.InsertRange(0, attacks.Select(x => new Plan(pass, Attackers: x)));
+        }
+        else if (state.ActivePlayer != me && state.Step == Step.DeclareAttackers && CombatPlans.Blocks(state, me) is { Count: > 1 } blocks)
+        {
+            plans.RemoveAll(x => x.Action == pass);
+            plans.InsertRange(0, blocks.Select(x => new Plan(pass, Blocks: x)));
+        }
+        return plans;
+    }
+
+    Plan Search(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int decision)
+    {
+        var through = game.State.Turn + _options.Horizon;
+        var total = new double[plans.Count];
+        var counts = new int[plans.Count];
+        var remaining = Enumerable.Range(0, plans.Count).ToList();
+        var rounds = (int)Math.Ceiling(Math.Log2(plans.Count));
+        var next = 0;
+        while (true)
+        {
+            var each = Math.Max(2, _options.Rollouts / (remaining.Count * Math.Max(1, rounds)));
+            var jobs = remaining.SelectMany(c => Enumerable.Range(next, each).Select(j => (Candidate: c, Rollout: j))).ToArray();
+            var results = new double?[jobs.Length];
+            Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = _options.Parallelism ?? Environment.ProcessorCount },
+                i => results[i] = Rollout(game, me, plans[jobs[i].Candidate], Seed(decision, jobs[i].Rollout), through));
+            for (var i = 0; i < jobs.Length; i++)
+            {
+                Stats.Rollouts++;
+                if (results[i] is not { } value)
+                {
+                    Stats.FailedRollouts++;
+                    continue;
+                }
+                total[jobs[i].Candidate] += value;
+                counts[jobs[i].Candidate]++;
+            }
+            next += each;
+            double Mean(int c) => counts[c] == 0 ? -1 : total[c] / counts[c];
+            // Best first; ties go to the earlier candidate (the engine lists passing first).
+            remaining = [.. remaining.OrderByDescending(Mean).ThenBy(c => c)];
+            // Two left were just compared on the same rollouts: the better is the choice. More are halved (rounding up), so
+            // k candidates take ⌈log2 k⌉ rounds, as the share per round assumed.
+            if (remaining.Count <= 2 || counts.Sum() >= _options.Rollouts * 2)
+            {
+                LastSearch = Enumerable.Range(0, plans.Count).OrderByDescending(Mean).ThenBy(c => c)
+                    .Select(c => (plans[c].Describe(game.State, actions), counts[c], Mean(c))).ToList();
+                return plans[remaining[0]];
+            }
+            remaining = remaining.Take((remaining.Count + 1) / 2).ToList();
+        }
+    }
+
+    /// <summary>One rollout: a copy of the game with the hidden cards dealt again, the plan carried out, played on and scored as a chance of winning; null if the copy failed.</summary>
+    double? Rollout(Game game, PlayerId me, Plan plan, int seed, int through)
+    {
+        var state = _options.Redeal ? HiddenInformation.Redeal(game.State, me, new Random(seed)) : null;
+        var agents = game.State.Players
+            .Select(p => p.Id == me ? new Forced(plan, game.State.Turn, _policy(seed ^ 0x5bd1e995)) : _policy(seed + 7919 * (p.Id.Value + 1)))
+            .ToList();
+        var copy = game.Copy(agents, seed: seed, state: state);
+        try
+        {
+            copy.Continue(maxTurns: int.MaxValue, throughTurn: through);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+        return _evaluator.WinProbability(copy.State, me);
+    }
+
+    int Seed(int decision, int rollout) => HashCode.Combine(_options.Seed, decision, rollout);
+
+    static ImmutableList<(ObjectId, ObjectId)> Legal(ImmutableList<(ObjectId Blocker, ObjectId Attacker)> plan, ChooseBlockers blockers)
+    {
+        var used = new HashSet<ObjectId>();
+        return plan.Where(x => blockers.LegalBlocks.Contains(x) && used.Add(x.Blocker)).ToImmutableList();
+    }
+
+    /// <summary>Carries out the plan in a rollout: its action at the decision the copy resumes with, and its attack or block when that declaration comes this turn; then plays as the rollout agent.</summary>
+    sealed class Forced(Plan plan, int turn, IDecisionMaker then) : IDecisionMaker
+    {
+        bool _acted, _attacked, _blocked;
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (!_acted && decision is ChooseAction)
+            {
+                _acted = true;
+                return DecisionResponse.Choose(plan.Action);
+            }
+            if (plan.Attackers is { } attack && !_attacked && decision is ChooseAttackers attackers && state.Turn == turn)
+            {
+                _attacked = true;
+                return DecisionResponse.Of(attackers.Candidates.Where(attack.Contains));
+            }
+            if (plan.Blocks is { } blocks && !_blocked && decision is ChooseBlockers blockers && state.Turn == turn)
+            {
+                _blocked = true;
+                return new DecisionResponse(Blocks: Legal(blocks, blockers));
+            }
+            return then.Decide(state, decision);
+        }
+    }
+
+    /// <summary>
+    /// The actions worth trying, by index: one of each distinct action (two copies of the same card in hand, or the
+    /// same ability of two copies of a permanent, are one), at most <see cref="SearchOptions.MaxCandidates"/>, keeping
+    /// passing, a land, and the costliest spells and abilities.
+    /// </summary>
+    List<int> Candidates(GameState state, ImmutableList<LegalAction> options)
+    {
+        var seen = new HashSet<string>();
+        var distinct = new List<int>();
+        for (var i = 0; i < options.Count; i++)
+            if (seen.Add(Key(state, options[i])))
+                distinct.Add(i);
+        if (distinct.Count <= _options.MaxCandidates)
+            return distinct;
+        return distinct
+            .OrderBy(i => options[i] switch { PassPriority => 0, PlayLand => 1, _ => 2 })
+            .ThenByDescending(i => Cost(state, options[i]))
+            .Take(_options.MaxCandidates)
+            .OrderBy(i => i)
+            .ToList();
+    }
+
+    static string Key(GameState state, LegalAction action) =>
+        action switch
+        {
+            PassPriority => "pass",
+            PlayLand land => $"land {state.Object(land.Card)?.Card.Name} {land.Back}",
+            CastSpell cast => $"cast {state.Object(cast.Card)?.Card.Name} {cast.MaxX} {cast.Free} {cast.Alternative}",
+            ActivateAbility ability => $"activate {state.Object(ability.Source)?.Card.Name} {ability.Index}",
+            _ => action.ToString(),
+        };
+
+    static int Cost(GameState state, LegalAction action) =>
+        action switch
+        {
+            CastSpell cast => state.Object(cast.Card)?.Card.ManaCost.ManaValue ?? 0,
+            ActivateAbility ability => state.Object(ability.Source)?.Card.ManaCost.ManaValue ?? 0,
+            _ => 0,
+        };
+}
