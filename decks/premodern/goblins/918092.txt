@@ -1,0 +1,28 @@
+# Goblins
+# https://mtgtop8.com/event?e=94619&d=918092&f=PREM
+4 Goblin Warchief
+9 Mountain
+1 Forest
+3 Rishadan Port
+1 Goblin Tinkerer
+1 Goblin Sharpshooter
+4 Goblin Matron
+3 Wasteland
+3 Siege-Gang Commander
+4 Gempalm Incinerator
+1 Skirk Prospector
+4 Wooded Foothills
+4 Mogg Fanatic
+2 Naturalize
+4 Goblin Piledriver
+4 Karplusan Forest
+4 Goblin Ringleader
+4 Goblin Lackey
+Sideboard
+1 Naturalize
+2 Tormod's Crypt
+4 Pyroblast
+2 Tranquil Domain
+3 Pyrokinesis
+2 Red Elemental Blast
+1 Goblin King

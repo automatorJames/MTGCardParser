@@ -1,0 +1,29 @@
+# Mono Black Aggro
+# https://mtgtop8.com/event?e=94700&d=918791&f=PREM
+4 Dark Supplicant
+4 Withered Wretch
+4 Cabal Archon
+4 Priest of Gix
+4 Rotlung Reanimator
+1 Scion of Darkness
+2 Graveborn Muse
+4 Dark Ritual
+1 Snuff Out
+2 Smother
+2 Diabolic Edict
+4 Duress
+3 Cabal Therapy
+2 Wasteland
+14 Swamp
+1 Barren Moor
+4 Rishadan Port
+Sideboard
+1 Snuff Out
+1 Smother
+1 Diabolic Edict
+1 Plaguebearer
+2 Powder Keg
+3 Engineered Plague
+3 Dystopia
+2 Perish
+1 Contagion

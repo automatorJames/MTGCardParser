@@ -1,0 +1,26 @@
+# Mono Black Aggro
+# https://mtgtop8.com/event?e=94693&d=918742&f=PREM
+17 Swamp
+4 Mishra's Factory
+2 Wasteland
+4 Withered Wretch
+4 Hypnotic Specter
+3 Nantuko Shade
+3 Knight of Stromgald
+2 Graveborn Muse
+1 Plaguebearer
+4 Cabal Therapy
+4 Dark Ritual
+4 Duress
+3 Smother
+2 Diabolic Edict
+2 Cursed Scroll
+1 Phyrexian Arena
+Sideboard
+1 Diabolic Edict
+3 Dystopia
+4 Engineered Plague
+2 Gloom
+2 Powder Keg
+2 Spinning Darkness
+1 Tormod's Crypt

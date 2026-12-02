@@ -1,0 +1,22 @@
+# Reanimator
+# https://mtgtop8.com/event?e=94768&d=919253&f=PREM
+4 Unmask
+4 Cabal Therapy
+4 Akroma, Angel of Wrath
+4 Lotus Petal
+4 Reanimate
+4 Putrid Imp
+4 Exhume
+4 Life/Death
+4 Spirit of the Night
+4 Dark Ritual
+8 Swamp
+4 Rorix Bladewing
+4 Polluted Delta
+4 Bloodstained Mire
+Sideboard
+3 Ihsan's Shade
+4 Phantom Nishoba
+3 Snuff Out
+3 Strength of Lunacy
+2 Duress

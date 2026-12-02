@@ -1,0 +1,31 @@
+# Stasis
+# https://mtgtop8.com/event?e=94723&d=918979&f=PREM
+1 Root Maze
+1 Flash of Insight
+1 Mana Short
+1 Upheaval
+2 Portent
+2 Fire/Ice
+3 Daze
+4 Counterspell
+3 Thwart
+1 Foil
+4 Impulse
+4 Gush
+4 Chain of Vapor
+4 Stasis
+3 Black Vise
+16 Island
+4 Forsaken City
+1 Cephalid Coliseum
+1 Shivan Reef
+Sideboard
+2 Annul
+3 Pyroclasm
+1 Brain Freeze
+1 Cursed Totem
+1 Hydroblast
+2 Blue Elemental Blast
+3 Chill
+1 Mystic Penitent
+1 Zephyr Falcon

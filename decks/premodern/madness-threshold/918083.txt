@@ -1,0 +1,31 @@
+# Madness / Threshold
+# https://mtgtop8.com/event?e=94618&d=918083&f=PREM
+1 Anger
+2 Arrogant Wurm
+4 Basking Rootwalla
+2 Gilded Drake
+3 Squee, Goblin Nabob
+2 Waterfront Bouncer
+4 Wild Mongrel
+1 Wonder
+2 Daze
+3 Frantic Search
+3 Lightning Bolt
+1 Mana Leak
+4 Careful Study
+2 Roar of the Wurm
+4 Survival of the Fittest
+1 City of Brass
+3 Forest
+6 Island
+2 Mountain
+2 Wasteland
+4 Wooded Foothills
+4 Yavimaya Coast
+Sideboard
+1 Blue Elemental Blast
+3 Cave-In
+1 Hydroblast
+4 Naturalize
+3 Pyroclasm
+3 Reverent Silence

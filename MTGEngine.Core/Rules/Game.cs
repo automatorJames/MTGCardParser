@@ -594,10 +594,12 @@ public sealed partial class Game
 
             passes = 0;
             var before = State;
+            _castFellThrough = false;
             Perform(action, player, response);
             // An action that changed nothing (a cast that couldn't be paid after all) three times running is taken as a pass.
-            // Events that change nothing leave the very same state, so the reference says whether anything happened.
-            stalls = ReferenceEquals(State, before) ? stalls + 1 : 0;
+            // Events that change nothing leave the very same state, so the reference says whether anything happened; a cast
+            // of a back face that fell through turned the card and back, a new state with nothing changed, and says so itself.
+            stalls = ReferenceEquals(State, before) || _castFellThrough ? stalls + 1 : 0;
             if (stalls >= 3)
             {
                 stalls = 0;

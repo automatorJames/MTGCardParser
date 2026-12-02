@@ -1,0 +1,36 @@
+# Broccoli Soup (BG Aggro)
+# https://mtgtop8.com/event?e=94207&d=915106&f=PREM
+10 Swamp
+4 Llanowar Wastes
+4 Treetop Village
+3 Tainted Wood
+2 Forest
+4 Tempting Wurm
+4 Ravenous Rats
+3 Wall of Blossoms
+2 Withered Wretch
+1 Bane of the Living
+1 Graveborn Muse
+4 Call of the Herd
+4 Cabal Therapy
+4 Duress
+2 Smother
+2 Naturalize
+1 Rancor
+1 Vendetta
+1 Skeletal Scrying
+1 Funeral Charm
+1 Cursed Scroll
+1 Chainer's Edict
+Sideboard
+1 Withered Wretch
+2 Naturalize
+1 Tranquil Domain
+1 Compost
+1 Cursed Totem
+2 Engineered Plague
+1 Haunting Echoes
+2 Hidden Gibbons
+2 Infest
+1 Pernicious Deed
+1 Tormod's Crypt

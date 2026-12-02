@@ -1,0 +1,31 @@
+# Enchantress
+# https://mtgtop8.com/event?e=94768&d=919252&f=PREM
+2 Plains
+1 Krosan Reclamation
+3 Replenish
+4 Windswept Heath
+2 Opalescence
+4 Brushland
+4 Mirri's Guile
+2 Wooded Foothills
+2 Parallax Wave
+4 Enchantress's Presence
+4 Wild Growth
+2 Exploration
+2 Seal of Cleansing
+1 Aura of Silence
+2 Solitary Confinement
+3 Sterling Grove
+4 Oath of Druids
+4 Serra's Sanctum
+4 Argothian Enchantress
+6 Forest
+Sideboard
+2 Aura of Silence
+2 Abeyance
+1 Sphere of Law
+1 Sacred Ground
+3 Xantid Swarm
+2 Swords to Plowshares
+2 Gaea's Blessing
+2 Tormod's Crypt

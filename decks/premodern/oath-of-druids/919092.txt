@@ -1,0 +1,28 @@
+# Oath of Druids
+# https://mtgtop8.com/event?e=94741&d=919092&f=PREM
+4 Terravore
+4 Sphere of Resistance
+3 Smokestack
+1 Reckless Charge
+4 Winter's Grasp
+4 Thermokarst
+1 Volcanic Spray
+4 Wild Growth
+3 Sylvan Library
+4 Oath of Druids
+3 Forest
+4 Mishra's Factory
+4 Karplusan Forest
+4 Rishadan Port
+4 Wooded Foothills
+4 Wasteland
+1 Mountain
+4 Treetop Village
+Sideboard
+2 Pyroclasm
+3 Naturalize
+3 Call of the Herd
+1 Tranquil Domain
+1 Cursed Totem
+3 Pyroblast
+2 Earthquake

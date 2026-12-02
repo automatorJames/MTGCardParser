@@ -1,0 +1,25 @@
+# Sligh (RDW)
+# https://mtgtop8.com/event?e=94784&d=919351&f=PREM
+4 Grim Lavamancer
+4 Ball Lightning
+4 Mogg Fanatic
+4 Jackal Pup
+2 Cursed Scroll
+4 Urza's Bauble
+4 Fireblast
+4 Lightning Bolt
+4 Incinerate
+1 Lava Dart
+2 Sulfuric Vortex
+4 Seal of Fire
+9 Mountain
+2 Barbarian Ring
+4 Wooded Foothills
+4 Bloodstained Mire
+Sideboard
+2 Overload
+3 Price of Progress
+4 Pyroblast
+1 Red Elemental Blast
+2 Pyrokinesis
+3 Pyrostatic Pillar

@@ -1,0 +1,26 @@
+# Mono Blue Storm
+# https://mtgtop8.com/event?e=94531&d=917456&f=PREM
+4 Cloud of Faeries
+4 Helm of Awakening
+4 Sapphire Medallion
+4 Accumulated Knowledge
+4 Frantic Search
+4 Meditate
+3 Snap
+2 Brain Freeze
+2 Cunning Wish
+4 Impulse
+3 Deep Analysis
+4 Merchant Scroll
+18 Island
+Sideboard
+1 Snap
+1 Brain Freeze
+3 Hydroblast
+1 Chain of Vapor
+4 Arcane Denial
+1 Stifle
+1 Tormod's Crypt
+1 Words of Wisdom
+1 Rushing River
+1 Tolarian Winds

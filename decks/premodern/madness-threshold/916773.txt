@@ -1,0 +1,27 @@
+# Madness / Threshold
+# https://mtgtop8.com/event?e=94436&d=916773&f=PREM
+4 Basking Rootwalla
+4 Aquamoeba
+1 Waterfront Bouncer
+4 Wild Mongrel
+1 Wonder
+4 Arrogant Wurm
+3 Daze
+4 Circular Logic
+3 Frantic Search
+2 Naturalize
+3 Careful Study
+3 Deep Analysis
+2 Roar of the Wurm
+1 Cephalid Coliseum
+7 Forest
+8 Island
+2 Wasteland
+4 Yavimaya Coast
+Sideboard
+2 Waterfront Bouncer
+2 Wonder
+2 Naturalize
+4 Tormod's Crypt
+3 Blue Elemental Blast
+2 Tranquil Domain

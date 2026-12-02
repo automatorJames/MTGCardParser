@@ -1,0 +1,32 @@
+# Mono Red Control
+# https://mtgtop8.com/event?e=94434&d=916756&f=PREM
+3 Mogg Fanatic
+2 Grim Lavamancer
+3 Avalanche Riders
+3 Veteran Brawlers
+3 Black Vise
+2 Phyrexian Furnace
+1 Powder Keg
+4 Lightning Bolt
+2 Incinerate
+1 Earthquake
+3 Pillage
+4 Stone Rain
+1 Breath of Darigaaz
+2 Seal of Fire
+11 Mountain
+4 Rishadan Port
+2 Wasteland
+4 Mishra's Factory
+3 Ghitu Encampment
+1 Barbarian Ring
+1 Dust Bowl
+Sideboard
+2 Red Elemental Blast
+3 Overload
+2 Pyroclasm
+2 Pyroblast
+2 Tormod's Crypt
+2 Anarchy
+1 Zuran Orb
+1 Crash

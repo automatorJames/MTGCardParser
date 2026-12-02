@@ -1,0 +1,29 @@
+# Mono Red Control
+# https://mtgtop8.com/event?e=94429&d=916726&f=PREM
+3 Cursed Scroll
+3 Burning Wish
+4 Stone Rain
+4 Lightning Bolt
+4 Pillage
+3 Avalanche Riders
+4 Grim Lavamancer
+4 Mogg Fanatic
+4 Veteran Brawlers
+1 Forest
+1 Ghitu Encampment
+3 Rishadan Port
+4 Mishra's Factory
+4 Wooded Foothills
+4 Wasteland
+10 Mountain
+Sideboard
+4 Tormod's Crypt
+1 Anarchy
+1 Cave-In
+1 Devastating Dreams
+1 Earthquake
+1 Lightning Surge
+2 Meltdown
+2 Pyroblast
+1 Pyroclasm
+1 Reverent Silence

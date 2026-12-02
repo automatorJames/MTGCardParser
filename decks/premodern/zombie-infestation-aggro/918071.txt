@@ -1,0 +1,34 @@
+# Zombie Infestation Aggro
+# https://mtgtop8.com/event?e=94617&d=918071&f=PREM
+2 Duress
+3 Zombie Infestation
+4 Cabal Therapy
+4 Survival of the Fittest
+1 Wall of Roots
+1 Withered Wretch
+1 Nantuko Vigilante
+1 Mesmeric Fiend
+1 Graveborn Muse
+1 Genesis
+1 Bone Shredder
+1 Tempting Wurm
+2 Squee, Goblin Nabob
+2 Arrogant Wurm
+3 Basking Rootwalla
+3 Krovikan Horror
+4 Wild Mongrel
+4 Birds of Paradise
+1 Gaea's Cradle
+4 Llanowar Wastes
+6 Swamp
+10 Forest
+Sideboard
+1 Uktabi Orangutan
+3 Naturalize
+2 Engineered Plague
+2 Smother
+2 Tsabo's Web
+1 Plague Spitter
+1 Plaguebearer
+1 Spike Feeder
+2 Duress

@@ -1,0 +1,26 @@
+# Mono Black Control
+# https://mtgtop8.com/event?e=94741&d=919094&f=PREM
+4 Hypnotic Specter
+2 Plague Spitter
+2 Skittering Skirge
+2 Withered Wretch
+2 Cursed Scroll
+4 The Rack
+4 Dark Ritual
+2 Diabolic Edict
+4 Funeral Charm
+3 Smother
+2 Cabal Therapy
+4 Duress
+3 Bottomless Pit
+4 Mishra's Factory
+15 Swamp
+1 Volrath's Stronghold
+2 Wasteland
+Sideboard
+2 Withered Wretch
+2 Diabolic Edict
+1 Cabal Therapy
+3 Dystopia
+4 Engineered Plague
+3 Gloom

@@ -28,7 +28,8 @@ public sealed class HeuristicTests
         var bear = Cards.Vanilla("Bear", "{1}{G}", 2, 2);
         var giant = Cards.Vanilla("Giant", "{4}{G}", 5, 5);
         var basic = Cards.Basic(land);
-        var watching = new Watching(new HeuristicAgent(1, instantChance: 0, abilityChance: 0));
+        // Cast on the main phase whatever the role (a trick would otherwise wait for combat): these tests are about aim, not timing.
+        var watching = new Watching(new HeuristicAgent(1, instantChance: 0, abilityChance: 0, castByRole: false));
         var game = GameExtensions.Started(
             Cards.DeckOf("A", (Cards.Named(spell), 1), (bear, 3), (giant, 3), (basic, 13)),
             Cards.DeckOf("B", (bear, 3), (giant, 3), (basic, 14)), watching, new PassiveAgent());
@@ -99,4 +100,18 @@ public sealed class HeuristicTests
         var (game, watching) = Cast("Giant Growth", "Forest", ["Bear"], ["Giant"]);
         Assert.Equal(Me, Target(game, watching).Controller);
     }
+
+    [Theory]
+    [InlineData("Counterspell", Role.Counter)]
+    [InlineData("Wrath of God", Role.Sweeper)]
+    [InlineData("Pyroclasm", Role.Sweeper)]
+    [InlineData("Lightning Bolt", Role.Removal)]
+    [InlineData("Terror", Role.Removal)]
+    [InlineData("Giant Growth", Role.Trick)]
+    [InlineData("Impulse", Role.CardFlow)]
+    [InlineData("Divination", Role.CardFlow)]
+    public void ASpellsRoleIsReadFromItsRules(string card, Role role) => Assert.Equal(role, CardRoles.Of(Cards.Named(card)));
+
+    [Fact]
+    public void APermanentsRoleIsPermanent() => Assert.Equal(Role.Permanent, CardRoles.Of(Cards.Vanilla("Bear", "{1}{G}", 2, 2)));
 }

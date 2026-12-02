@@ -1,0 +1,30 @@
+# Mono Black Control
+# https://mtgtop8.com/event?e=94700&d=918789&f=PREM
+1 Innocent Blood
+1 Vendetta
+2 Smother
+2 Diabolic Edict
+3 Cabal Therapy
+3 Bottomless Pit
+3 Cursed Scroll
+4 Duress
+4 Dark Ritual
+4 The Rack
+1 Hollow Specter
+1 Silent Specter
+2 Withered Wretch
+2 Skittering Skirge
+2 Plague Spitter
+4 Hypnotic Specter
+3 Wasteland
+4 Mishra's Factory
+15 Swamp
+Sideboard
+1 Well of Life
+1 Rejuvenation Chamber
+2 Tormod's Crypt
+1 Perish
+1 Infest
+3 Gloom
+3 Engineered Plague
+3 Dystopia

@@ -16,8 +16,15 @@ public sealed partial class Game
             Emit(new Transformed(id));
         CastFace(id, player, maxX, free, alternative, also);
         if (turned && State.Object(id) is { Zone: not Zone.Stack, Transformed: true })
+        {
             Emit(new Transformed(id));
+            // Turned and turned back: the state is a new one but nothing happened, which the priority loop's stall count must see.
+            _castFellThrough = true;
+        }
     }
+
+    /// <summary>Set when a cast turned a card to its back face and fell through, turning it back: an action that changed nothing.</summary>
+    bool _castFellThrough;
 
     void CastFace(ObjectId id, PlayerId player, int maxX, bool free, int alternative, string also)
     {

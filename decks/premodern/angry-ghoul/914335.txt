@@ -1,0 +1,38 @@
+# Angry Ghoul
+# https://mtgtop8.com/event?e=94086&d=914335&f=PREM
+1 Dragon Breath
+1 Krosan Reclamation
+1 Exhume
+1 Naturalize
+2 Cabal Therapy
+2 Reanimate
+3 Gerrard's Verdict
+3 Vindicate
+3 Swords to Plowshares
+4 Duress
+1 Sutured Ghoul
+3 Birds of Paradise
+4 Hermit Druid
+4 Exalted Angel
+4 Tempting Wurm
+1 Reflecting Pool
+1 Undiscovered Paradise
+1 Darigaaz's Caldera
+1 Elfhame Palace
+1 Grand Coliseum
+2 Gemstone Mine
+4 Caves of Koilos
+4 Llanowar Wastes
+4 Brushland
+4 City of Brass
+Sideboard
+1 Sphere of Law
+1 Ray of Revelation
+2 Tormod's Crypt
+3 Call of the Herd
+1 Tsabo's Web
+2 Warmth
+1 Disenchant
+2 Engineered Plague
+1 Krosan Reclamation
+1 Swords to Plowshares

@@ -1,0 +1,27 @@
+# Mono Red Control
+# https://mtgtop8.com/event?e=94520&d=917366&f=PREM
+2 Starstorm
+2 Hammer of Bogardan
+3 Black Vise
+3 Nevinyrral's Disk
+3 Earthquake
+4 Phyrexian Furnace
+4 Powder Keg
+4 Incinerate
+4 Lightning Bolt
+4 Pillage
+1 Masticore
+4 Rishadan Port
+4 Ghitu Encampment
+4 Wasteland
+4 Mishra's Factory
+10 Mountain
+Sideboard
+2 Zuran Orb
+1 Thran Foundry
+2 Shattering Pulse
+3 Red Elemental Blast
+1 Pyroclasm
+3 Pyroblast
+1 Bottle Gnomes
+2 Anarchy

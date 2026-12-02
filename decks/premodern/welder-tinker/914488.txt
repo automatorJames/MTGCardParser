@@ -1,0 +1,35 @@
+# Welder Tinker
+# https://mtgtop8.com/event?e=94110&d=914488&f=PREM
+1 Charcoal Diamond
+1 Umbilicus
+1 Sky Diamond
+1 Mishra's Helix
+1 Smokestack
+1 Fire Diamond
+1 Purging Scythe
+1 Icy Manipulator
+1 Tsabo's Web
+4 Tinker
+4 Tangle Wire
+4 Thran Dynamo
+4 Mind Stone
+4 Winter Orb
+4 Sphere of Resistance
+1 Masticore
+1 Triskelion
+4 Goblin Welder
+1 Shivan Reef
+1 Underground River
+1 Sulfurous Springs
+2 Gemstone Mine
+4 Rishadan Port
+4 Ancient Tomb
+4 Crosis's Catacombs
+4 City of Traitors
+Sideboard
+1 Serrated Arrows
+4 Gloom
+2 Phyrexian Furnace
+3 Rejuvenation Chamber
+2 Powder Keg
+3 Tsabo's Web

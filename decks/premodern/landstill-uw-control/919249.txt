@@ -1,0 +1,31 @@
+# Landstill (UW Control)
+# https://mtgtop8.com/event?e=94768&d=919249&f=PREM
+3 Standstill
+4 Counterspell
+4 Swords to Plowshares
+3 Fact or Fiction
+2 Wrath of God
+3 Decree of Justice
+2 Disenchant
+4 Mishra's Factory
+2 Faerie Conclave
+2 Dust Bowl
+4 Flooded Strand
+4 Adarkar Wastes
+1 Coastal Tower
+4 Plains
+5 Island
+1 Exalted Angel
+3 Mana Leak
+1 Prohibit
+4 Impulse
+2 Phyrexian Furnace
+2 Powder Keg
+Sideboard
+1 Disenchant
+2 Exalted Angel
+4 Blue Elemental Blast
+1 Circle of Protection: Red
+1 Annul
+4 Meddling Mage
+2 Teferi's Response

@@ -1,0 +1,30 @@
+# The Rock
+# https://mtgtop8.com/event?e=94532&d=917461&f=PREM
+4 Birds of Paradise
+4 Hypnotic Specter
+4 Wall of Blossoms
+3 Yavimaya Elder
+2 Deranged Hermit
+2 Graveborn Muse
+2 Ravenous Baloth
+2 Diabolic Edict
+2 Smother
+4 Cabal Therapy
+3 Duress
+4 Pernicious Deed
+2 Recurring Nightmare
+6 Swamp
+4 Forest
+4 Llanowar Wastes
+4 Treetop Village
+3 Tainted Wood
+1 Volrath's Stronghold
+Sideboard
+1 Ravenous Baloth
+1 Duress
+4 Engineered Plague
+2 Gloom
+2 Naturalize
+2 Tormod's Crypt
+2 Tranquil Domain
+1 Haunting Echoes

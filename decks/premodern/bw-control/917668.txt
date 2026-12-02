@@ -1,0 +1,32 @@
+# BW Control
+# https://mtgtop8.com/event?e=94565&d=917668&f=PREM
+3 Eternal Dragon
+4 Exalted Angel
+3 Skeletal Scrying
+4 Swords to Plowshares
+2 Death Grasp
+4 Decree of Justice
+4 Duress
+4 Gerrard's Verdict
+1 Haunting Echoes
+4 Vindicate
+2 Wrath of God
+4 Caves of Koilos
+2 Dust Bowl
+1 Kor Haven
+8 Plains
+8 Swamp
+2 Thawing Glaciers
+Sideboard
+1 Haunting Echoes
+1 Aura of Silence
+1 Circle of Protection: Red
+2 Engineered Plague
+2 Enlightened Tutor
+1 Gaea's Blessing
+1 Perish
+1 Phyrexian Furnace
+1 Seal of Cleansing
+2 Stromgald Cabal
+1 Tormod's Crypt
+1 Warmth

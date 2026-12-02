@@ -20,7 +20,8 @@ namespace ConsoleUtility;
 /// An agent can carry settings of its own, overriding the arena-wide ones: <c>search,eval=fit.json,rollouts=96,horizon=2</c>
 /// (<c>eval</c>: weights saved by evalcheck; <c>targets</c>, <c>candidates</c>, <c>combat</c>; <c>extra</c>: the heuristic
 /// agent's chance of attacking with a creature its plan leaves out).
-/// Decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
+/// With <c>decks=premodern</c> (a folder under <c>decks/</c>), each pair is two playable tournament decks of different
+/// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
 /// <c>maxturns</c> is drawn; the score counts a draw as half a win. <c>parallel</c> games are played at once: each is seeded
 /// on its own, so the results are those of playing them one by one.
 /// </summary>
@@ -45,7 +46,7 @@ static class ArenaCommands
             var own = parts.Skip(1).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x.ElementAtOrDefault(1) ?? "");
             double Real(string key, double fallback) => own.TryGetValue(key, out var v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : fallback;
             int Whole(string key, int fallback) => own.TryGetValue(key, out var v) ? int.Parse(v) : fallback;
-            var heuristic = (int s) => new HeuristicAgent(s, extraAttackerChance: Real("extra", 0.1));
+            var heuristic = (int s) => new HeuristicAgent(s, extraAttackerChance: Real("extra", 0.1), castByRole: Whole("roles", 1) != 0);
             var options = search with
             {
                 Seed = agentSeed,
@@ -72,12 +73,11 @@ static class ArenaCommands
                 return evaluators.TryGetValue(path, out var known) ? known : evaluators[path] = BoardEvaluator.Default.WithJson(File.ReadAllText(path));
         }
 
-        var decks = new CorpusDecks(rulesPath);
-        var coherent = Number("coherent", 1) != 0;
-        var deckPairs = Enumerable.Range(0, pairs).Select(p => coherent ? decks.Coherent(seed + p) : decks.For(seed + p)).ToArray();
+        var deckPairs = DeckPairs(rulesPath, options.GetValueOrDefault("decks"), Number("coherent", 1) != 0, seed, pairs);
         var clock = Stopwatch.StartNew();
         // Game 2p has agent A going first with deck A; game 2p + 1 has agent B going first with deck A.
         var played = new (string Outcome, int Turn, SearchStats Stats)[pairs * 2];
+        var errors = new System.Collections.Concurrent.ConcurrentBag<string>();
         Parallel.For(0, pairs * 2, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Number("parallel", 4)) }, g =>
         {
             var pairSeed = seed + g / 2;
@@ -96,6 +96,10 @@ static class ArenaCommands
             catch (Exception ex)
             {
                 outcome = $"threw ({ex.GetType().Name})";
+                // The type and the message's first two clauses (for a runaway turn, what was activated most): enough to find the bug, no game log.
+                errors.Add($"{ex.GetType().Name}: {string.Join(";", ex.Message.Split((char)10)[0].Split(';').Take(2))}");
+                if (Number("verbose", 0) != 0)
+                    Console.WriteLine($"game {g}: {ex.Message}");
             }
             var stats = new SearchStats();
             foreach (var searcher in new[] { agentA, agentB }.OfType<SearchAgent>())
@@ -108,27 +112,39 @@ static class ArenaCommands
             played[g] = (outcome, game.State.Turn, stats);
         });
 
-        int wins = 0, losses = 0, draws = 0, failed = 0;
+        int wins = 0, losses = 0, draws = 0, failed = 0, sweeps = 0, swept = 0, splits = 0;
+        // A's points by the deck it played: game 2p has A on deck 0 of pair p, game 2p + 1 on deck 1.
+        var byDeck = new Dictionary<string, (double Points, int Games)>();
         var total = new SearchStats();
         for (var p = 0; p < pairs; p++)
         {
-            var line = $"pair {p + 1,3}:";
+            var line = $"pair {p + 1,3} ({deckPairs[p][0].PlayerName} / {deckPairs[p][1].PlayerName}):";
+            var points = 0.0;
             foreach (var g in new[] { 2 * p, 2 * p + 1 })
             {
                 var (outcome, turn, stats) = played[g];
                 switch (outcome)
                 {
-                    case "won": wins++; break;
+                    case "won": wins++; points += 1; break;
                     case "lost": losses++; break;
-                    case "drew": draws++; break;
+                    case "drew": draws++; points += 0.5; break;
                     default: failed++; break;
                 }
+                var deckName = deckPairs[p][g % 2].PlayerName;
+                var (deckPoints, deckGames) = byDeck.GetValueOrDefault(deckName);
+                byDeck[deckName] = (deckPoints + (outcome == "won" ? 1 : outcome == "drew" ? 0.5 : 0), deckGames + 1);
                 total.Searched += stats.Searched;
                 total.Seconds += stats.Seconds;
                 total.Rollouts += stats.Rollouts;
                 total.FailedRollouts += stats.FailedRollouts;
                 line += $"  A {(g % 2 == 0 ? "first" : "second")} {outcome} on turn {turn}";
             }
+            if (points == 2)
+                sweeps++;
+            else if (points == 0)
+                swept++;
+            else
+                splits++;
             Console.WriteLine(line);
         }
 
@@ -137,10 +153,40 @@ static class ArenaCommands
         var (low, high) = Wilson(wins, decided);
         Console.WriteLine($"A = {a} against B = {b}{(a.StartsWith("search") || b.StartsWith("search") ? $" (rollouts {search.Rollouts}, horizon {search.Horizon}, combat plans {(search.Combat ? "on" : "off")})" : "")}, {pairs * 2} games to turn {maxTurns}:");
         Console.WriteLine($"  A won {wins}, lost {losses}, drew {draws}; {failed} threw.");
+        // A pair is both agents playing both decks: winning both is an edge the decks didn't give; a split is the decks deciding.
+        var (pairLow, pairHigh) = Wilson(sweeps, sweeps + swept);
+        Console.WriteLine($"  Deck pairs: A won both {sweeps}, B won both {swept}, split {splits}; A took {(sweeps + swept == 0 ? 0 : sweeps / (double)(sweeps + swept)):P1} of the pairs one side took (95% interval {pairLow:P1} to {pairHigh:P1}).");
         Console.WriteLine($"  Score {(games == 0 ? 0 : (wins + draws / 2.0) / games):P1} (draws half); decided games won {(decided == 0 ? 0 : wins / (double)decided):P1} (95% interval {low:P1} to {high:P1}).");
         if (total.Searched > 0)
             Console.WriteLine($"  {total.Searched:N0} searched decisions, {total.Seconds / total.Searched * 1000:N0} ms each; {total.Rollouts:N0} rollouts, {total.FailedRollouts:N0} failed.");
+        if (byDeck.Count <= 60)
+            Console.WriteLine("  A's score by the deck A played: " + string.Join("; ", byDeck.OrderByDescending(x => x.Value.Points / x.Value.Games).Select(x => $"{x.Key} {x.Value.Points / x.Value.Games:P0} of {x.Value.Games}")));
+        foreach (var error in errors.GroupBy(x => x).OrderByDescending(x => x.Count()))
+            Console.WriteLine($"  threw {error.Count()}×: {error.Key}");
         Console.WriteLine($"  {clock.Elapsed.TotalMinutes:N1} min");
+    }
+
+    /// <summary>
+    /// The decks for each pair: two playable tournament decks of different archetypes from <c>decks/&lt;format&gt;</c> when
+    /// <paramref name="format"/> is given (see <see cref="NetDecks"/>), else random corpus decks.
+    /// </summary>
+    static Deck[][] DeckPairs(string rulesPath, string format, bool coherent, int seed, int pairs)
+    {
+        if (format is null)
+        {
+            var corpus = new CorpusDecks(rulesPath);
+            return Enumerable.Range(0, pairs).Select(p => coherent ? corpus.Coherent(seed + p) : corpus.For(seed + p)).ToArray();
+        }
+        var playable = NetDecks.Load(rulesPath, "decks").Where(x => x.Format == format && x.Playable).ToList();
+        Console.WriteLine($"{playable.Count} playable {format} decks in {playable.Select(x => x.Archetype).Distinct().Count()} archetypes");
+        return Enumerable.Range(0, pairs).Select(p =>
+        {
+            var rng = new Random(seed + p);
+            var first = playable[rng.Next(playable.Count)];
+            var others = playable.Where(x => x.Archetype != first.Archetype).ToList();
+            var second = others[rng.Next(others.Count)];
+            return new[] { first.Deck, second.Deck };
+        }).ToArray();
     }
 
     /// <summary>The Wilson score interval for a proportion, at 95%.</summary>

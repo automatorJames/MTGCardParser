@@ -1,0 +1,33 @@
+# The Rock
+# https://mtgtop8.com/event?e=94540&d=917500&f=PREM
+1 Skeletal Scrying
+1 Corpse Dance
+1 Grizzly Fate
+2 Smother
+3 Innocent Blood
+3 Oath of Druids
+4 Pernicious Deed
+4 Cabal Therapy
+4 Call of the Herd
+4 Duress
+3 Terravore
+3 Gamekeeper
+1 Barren Moor
+1 Bloodstained Mire
+1 City of Brass
+1 Tranquil Thicket
+1 Wooded Foothills
+4 Wasteland
+4 Llanowar Wastes
+4 Forest
+4 Treetop Village
+6 Swamp
+Sideboard
+1 Tranquil Domain
+4 Naturalize
+2 Engineered Plague
+2 Infest
+2 Phyrexian Furnace
+2 Ravenous Baloth
+1 Haunting Echoes
+1 Tormod's Crypt

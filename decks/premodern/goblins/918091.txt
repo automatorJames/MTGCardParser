@@ -1,0 +1,26 @@
+# Goblins
+# https://mtgtop8.com/event?e=94619&d=918091&f=PREM
+1 Skirk Prospector
+4 Goblin Piledriver
+4 Rishadan Port
+17 Mountain
+4 Mogg Fanatic
+4 Goblin Warchief
+1 Goblin Tinkerer
+1 Goblin Sharpshooter
+4 Goblin Ringleader
+4 Goblin Matron
+4 Goblin Lackey
+2 Goblin Goon
+4 Gempalm Incinerator
+3 Wasteland
+3 Siege-Gang Commander
+Sideboard
+1 Goblin Tinkerer
+1 Goblin Goon
+3 Pyrokinesis
+1 Red Elemental Blast
+1 Mogg Salvage
+2 Overload
+4 Tormod's Crypt
+2 Pyroblast

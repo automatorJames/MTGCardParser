@@ -1,0 +1,38 @@
+# Elves
+# https://mtgtop8.com/event?e=94723&d=918973&f=PREM
+1 Anger
+2 Birchlore Rangers
+1 Birds of Paradise
+2 Deranged Hermit
+7 Forest
+3 Fyndhorn Elves
+4 Gaea's Cradle
+1 Goblin Bombardment
+2 Karplusan Forest
+3 Llanowar Elves
+1 Masticore
+1 Mountain
+3 Multani's Acolyte
+1 Nantuko Vigilante
+3 Priest of Titania
+3 Quirion Ranger
+1 Squee, Goblin Nabob
+4 Survival of the Fittest
+1 Thornscape Battlemage
+1 Wall of Roots
+4 Wirewood Symbiote
+4 Wooded Foothills
+1 Yavimaya Granger
+2 Wall of Blossoms
+1 Skyshroud Poacher
+1 Rishadan Port
+1 Kamahl, Fist of Krosa
+1 Crop Rotation
+Sideboard
+2 Wall of Blossoms
+3 Call of the Herd
+1 Caller of the Claw
+4 Naturalize
+2 Tormod's Crypt
+2 Tranquil Domain
+1 Reverent Silence

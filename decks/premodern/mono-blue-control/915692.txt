@@ -1,0 +1,29 @@
+# Mono Blue Control
+# https://mtgtop8.com/event?e=94287&d=915692&f=PREM
+1 Flash of Insight
+1 Forbid
+1 Prohibit
+2 Fact or Fiction
+3 Nevinyrral's Disk
+3 Powder Keg
+3 Force Spike
+3 Mana Leak
+4 Impulse
+4 Counterspell
+4 Chain of Vapor
+4 Accumulated Knowledge
+2 Quicksilver Dragon
+1 Dust Bowl
+3 Quicksand
+3 Faerie Conclave
+4 Mishra's Factory
+14 Island
+Sideboard
+2 Tormod's Crypt
+3 Annul
+3 Blue Elemental Blast
+1 Essence Flare
+1 Hibernation
+3 Hydroblast
+1 Teferi's Response
+1 Dust Bowl

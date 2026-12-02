@@ -1,0 +1,27 @@
+# Replenish
+# https://mtgtop8.com/event?e=94775&d=919290&f=PREM
+2 Abeyance
+3 Frantic Search
+3 Intuition
+2 Mana Leak
+4 Swords to Plowshares
+4 Replenish
+4 Attunement
+3 Decree of Silence
+4 Opalescence
+4 Parallax Wave
+2 Seal of Cleansing
+4 Adarkar Wastes
+4 Ancient Tomb
+4 Flooded Strand
+5 Island
+5 Plains
+3 Skycloud Expanse
+Sideboard
+1 Abeyance
+2 Seal of Cleansing
+3 Exalted Angel
+2 Hydroblast
+4 Meddling Mage
+2 Tsabo's Web
+1 Wrath of God

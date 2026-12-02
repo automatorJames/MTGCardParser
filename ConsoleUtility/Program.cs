@@ -92,6 +92,16 @@ internal class Program
                 EvaluationCommands.Check(args[1], args.Skip(2));
                 break;
 
+            // vanilla out.jsonl: the card database's cards with no rules text, as rules records for the deck loader (decks/vanilla.jsonl).
+            case "vanilla":
+                VanillaCards.Write(GlobalSettings.Current, args[1]);
+                break;
+
+            // deckcheck rules.jsonl decks: which tournament decklists (tools/fetch-decks.py) the engine can play, by format and archetype, and the cards keeping the most decks out.
+            case "deckcheck":
+                NetDecks.Check(args[1], args[2]);
+                break;
+
             // arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=48] [horizon=1] [combat=1] [maxturns=40]: agent A against agent B (random, heuristic, search, search-random) over corpus deck pairs, each pair played with decks and seats swapped.
             case "arena":
                 ArenaCommands.Run(args[1], args.Skip(2));

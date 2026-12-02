@@ -1,0 +1,33 @@
+# Broccoli Soup (BG Aggro)
+# https://mtgtop8.com/event?e=94260&d=915484&f=PREM
+1 Snuff Out
+2 Blackmail
+2 Smother
+2 Vendetta
+2 Funeral Charm
+2 Sylvan Library
+2 Cursed Scroll
+2 Diabolic Edict
+3 Cabal Therapy
+4 Duress
+4 Call of the Herd
+1 Bane of the Living
+3 Withered Wretch
+4 Tempting Wurm
+4 Ravenous Rats
+1 Forest
+1 Darigaaz's Caldera
+2 Tainted Wood
+2 Bloodstained Mire
+3 Treetop Village
+4 Llanowar Wastes
+9 Swamp
+Sideboard
+1 Infest
+4 Engineered Plague
+2 Tormod's Crypt
+3 Naturalize
+1 Tranquil Domain
+2 Smother
+1 Diabolic Edict
+1 Cabal Therapy

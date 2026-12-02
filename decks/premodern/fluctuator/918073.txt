@@ -1,0 +1,32 @@
+# Fluctuator
+# https://mtgtop8.com/event?e=94617&d=918073&f=PREM
+4 Barkhide Mauler
+4 Cloud of Faeries
+4 Primoc Escapee
+4 Sandbar Merfolk
+4 Wild Dogs
+3 Disciple of Grace
+3 Disciple of Law
+4 Fluctuator
+2 Expunge
+1 Gilded Light
+1 Songs of the Damned
+1 Drain Life
+4 Blasted Landscape
+4 Drifting Meadow
+4 Polluted Mire
+4 Remote Isle
+4 Slippery Karst
+4 Smoldering Crater
+1 Crosis's Catacombs
+Sideboard
+2 Songs of the Damned
+4 Lightning Rift
+2 Twilight's Call
+1 Chartooth Cougar
+1 Clear
+1 Haunting Misery
+1 Lotus Petal
+1 Mountain
+1 Swamp
+1 Twisted Abomination

@@ -19,7 +19,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.25, double extraAttackerChance = 0.1) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.25, double extraAttackerChance = 0.1, bool castByRole = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -42,13 +42,20 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     {
         var me = action.Player;
         var options = action.Options;
-        var mainPhase = state.ActivePlayer == me && state.IsMainPhase && state.StackIsEmpty;
+        var myTurn = state.ActivePlayer == me;
+        var mainPhase = myTurn && state.IsMainPhase && state.StackIsEmpty;
         if (mainPhase && options.FindIndex(x => x is PlayLand) is var land and >= 0)
             return DecisionResponse.Choose(land);
 
-        var spells = Enumerable.Range(0, options.Count).Where(i => options[i] is CastSpell).ToList();
-        if (spells.Count > 0 && (mainPhase || _rng.NextDouble() < instantChance))
-            return DecisionResponse.Choose(spells.OrderByDescending(i => Cost(state, options[i])).ThenBy(_ => _rng.Next()).First());
+        if (castByRole && Spell(state, me, options, myTurn, mainPhase) is { } spell)
+            return DecisionResponse.Choose(spell);
+        if (!castByRole)
+        {
+            // The first version: the costliest spell on its own main phase, any castable spell now and then otherwise.
+            var any = Enumerable.Range(0, options.Count).Where(i => options[i] is CastSpell).ToList();
+            if (any.Count > 0 && (mainPhase || _rng.NextDouble() < instantChance))
+                return DecisionResponse.Choose(any.OrderByDescending(i => Cost(state, options[i])).ThenBy(_ => _rng.Next()).First());
+        }
 
         var abilities = Enumerable.Range(0, options.Count)
             .Where(i => options[i] is TurnFaceUp || options[i] is ActivateAbility a && !IsManaAbility(state, a) && _activated.GetValueOrDefault((state.Turn, a.Source, a.Index)) < RepeatsPerTurn)
@@ -61,6 +68,73 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return DecisionResponse.Choose(pick);
         }
         return DecisionResponse.Pass;
+    }
+
+    /// <summary>
+    /// The spell to cast now, by its role (<see cref="CardRoles"/>), or null:
+    /// <list type="bullet">
+    /// <item>An opponent's spell on top of the stack: a counterspell.</item>
+    /// <item>Its own main phase with the stack empty: the costliest permanent or sorcery-speed spell, removal when the
+    /// opponent has a creature, a sweeper only when behind on creatures; counterspells, tricks and instant card draw are
+    /// held.</item>
+    /// <item>The opponent's end step: instant card draw, flash permanents, instant removal.</item>
+    /// <item>The opponent's attack: instant removal, at an attacker by the targeting.</item>
+    /// <item>Its own combat after blockers: a trick.</item>
+    /// <item>Otherwise, now and then, any instant (<c>instantChance</c>), so rollouts still try the unclassified.</item>
+    /// </list>
+    /// </summary>
+    int? Spell(GameState state, PlayerId me, ImmutableList<LegalAction> options, bool myTurn, bool mainPhase)
+    {
+        var spells = Enumerable.Range(0, options.Count).Where(i => options[i] is CastSpell).Select(i => (Index: i, Card: CardOf(state, options[i]))).Where(x => x.Card is not null).ToList();
+        if (spells.Count == 0)
+            return null;
+        int? Best(Func<(int Index, CardDefinition Card), bool> keep) =>
+            spells.Where(keep).OrderByDescending(x => x.Card.ManaCost.ManaValue).ThenBy(_ => _rng.Next()).Select(x => (int?)x.Index).FirstOrDefault();
+
+        if (state.Stack.Count > 0 && state.Stack[^1] is { Kind: StackKind.Spell } top && top.Controller != me)
+            return Best(x => CardRoles.Of(x.Card) == Role.Counter);
+
+        if (mainPhase)
+            return Best(x => CardRoles.Of(x.Card) switch
+            {
+                Role.Permanent => !x.Card.IsInstant,
+                Role.Removal => TheyHaveCreatures(state, me),
+                Role.Sweeper => Behind(state, me),
+                Role.Counter or Role.Trick => false,
+                Role.CardFlow => !x.Card.IsInstant,
+                _ => true,
+            });
+
+        if (!state.StackIsEmpty)
+            return _rng.NextDouble() < instantChance / 4 ? Best(x => CardRoles.Of(x.Card) is not (Role.Counter or Role.Sweeper)) : null;
+
+        if (!myTurn && state.Step == Step.End)
+            return Best(x => CardRoles.Of(x.Card) switch
+            {
+                Role.CardFlow or Role.Permanent or Role.Other => true,
+                Role.Removal => TheyHaveCreatures(state, me),
+                _ => false,
+            });
+
+        if (!myTurn && state.Step is Step.DeclareAttackers or Step.DeclareBlockers && state.Battlefield.Any(x => x.Attacking))
+            return Best(x => CardRoles.Of(x.Card) == Role.Removal);
+
+        if (myTurn && state.Step == Step.DeclareBlockers && state.Battlefield.Any(x => x.Controller == me && x.Attacking))
+            return _rng.NextDouble() < 0.5 ? Best(x => CardRoles.Of(x.Card) == Role.Trick) : null;
+
+        return _rng.NextDouble() < instantChance / 4 ? Best(x => CardRoles.Of(x.Card) is Role.Other or Role.Permanent) : null;
+    }
+
+    static CardDefinition CardOf(GameState state, LegalAction action) => action is CastSpell cast ? state.Object(cast.Card)?.Card : null;
+
+    static bool TheyHaveCreatures(GameState state, PlayerId me) => state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x).IsCreature);
+
+    /// <summary>Whether the opponents' creatures are worth clearly more than its own: when a sweeper pays.</summary>
+    static bool Behind(GameState state, PlayerId me)
+    {
+        double Value(bool mine) => state.Battlefield.Where(x => x.Controller == me == mine).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => x.Traits.IsCreature).Sum(x => EvaluationTerms.CreatureValue(x.Object, x.Traits));
+        return Value(false) - Value(true) >= 2;
     }
 
     static int Cost(GameState state, LegalAction action) => action is CastSpell cast ? state.Object(cast.Card)?.Card.ManaCost.ManaValue ?? 0 : 0;

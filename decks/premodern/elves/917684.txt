@@ -1,0 +1,35 @@
+# Elves
+# https://mtgtop8.com/event?e=94569&d=917684&f=PREM
+3 Goblin Bombardment
+4 Survival of the Fittest
+1 Squee, Goblin Nabob
+1 Spike Feeder
+1 Yavimaya Granger
+1 Anger
+1 Nantuko Vigilante
+1 Quirion Ranger
+1 Thornscape Battlemage
+1 Goblin Sharpshooter
+1 Elvish Champion
+2 Wirewood Hivemaster
+2 Priest of Titania
+2 Birchlore Rangers
+3 Deranged Hermit
+4 Wirewood Symbiote
+4 Llanowar Elves
+4 Multani's Acolyte
+4 Fyndhorn Elves
+1 Mountain
+4 Wooded Foothills
+4 Gaea's Cradle
+10 Forest
+Sideboard
+1 Goblin Tinkerer
+2 Cursed Scroll
+3 Naturalize
+1 Tranquility
+3 Tormod's Crypt
+1 Sylvan Messenger
+2 Wall of Blossoms
+1 Overload
+1 Spike Feeder
