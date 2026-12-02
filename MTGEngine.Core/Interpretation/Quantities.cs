@@ -86,6 +86,8 @@ public static class Quantities
             // "You gain life equal to the life lost this way": what the step before did.
             case AmountThisWay { Kind: "LifeLost" or "DamageDealt" or "DamagePrevented" }:
                 return ctx.LastAmount;
+            case AmountThisWay { Kind: "ExcessDamage" }:
+                return ctx.Excess;
             case TotalOf total:
                 return Resolver.Objects(total.Of, ctx).Select(ctx.State.Object).Where(x => x is not null)
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));
@@ -297,7 +299,8 @@ public static class Conditions
                 // A permanent that has left the battlefield ("when it dies, if it was cast for its blitz cost") as it last was there.
                 var objects = Resolver.Objects(cast.Spell, ctx).Select(state.Object).Where(x => x is not null)
                     .Select(x => x.Zone is Zone.Graveyard or Zone.Exile && state.LastKnownOf(x.Id) is { } known && known.ZoneChangeCount == x.ZoneChangeCount - 1 ? known : x).ToList();
-                return objects.Count == 0 ? null : objects.Any(x => x.WasCastWith(cast.How)) != cast.Negated;
+                var how = cast.How == "Foretell" ? "Foretold" : cast.How;
+                return objects.Count == 0 ? null : objects.Any(x => x.WasCastWith(how)) != cast.Negated;
             }
             case WasAffectedThisWay affected:
             {
@@ -517,6 +520,8 @@ public static class Conditions
             case Did:
                 return ctx.Game?.LastOptionalTaken;
             // "If the gift was promised", "if tribute wasn't paid", "if evidence was collected": choices made as the spell was cast or the permanent entered.
+            case MTGRulesIR.Model.ChoiceMade { Choice: "RevealedCard" }:
+                return ctx.Source is { } revealedFor && state.Object(revealedFor)?.WasCastWith("RevealedCard") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" }:
                 return ctx.Source is { } gifted && state.Object(gifted)?.WasCastWith("GiftPromised") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "EvidenceCollected" }:

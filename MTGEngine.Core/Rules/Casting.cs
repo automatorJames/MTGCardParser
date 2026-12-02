@@ -124,7 +124,7 @@ public sealed partial class Game
         }
 
         // "You may exile two green cards from your hand rather than pay this spell's mana cost."
-        if (alternative >= 0 && Alternatives(card).FirstOrDefault(a => a.Index == alternative).Alternative is { } chosen)
+        if (alternative >= 0 && Alternatives(card).Concat(GrantedAlternatives(obj, player)).FirstOrDefault(a => a.Index == alternative).Alternative is { } chosen)
         {
             options.Add("Alternative");
             foreach (var part in new[] { chosen.Cost, chosen.Additional }.Where(c => c is not null))
@@ -197,6 +197,7 @@ public sealed partial class Game
         if (!PlanCasualty(card, player, id, ref mana, actions, options))
             return;
         PlanConspire(card, player, actions, options);
+        PlanTeamwork(card, player, options);
 
         List<Effect> effects = [];
         ImmutableDictionary<string, ImmutableList<TargetRef>> bindings = null;
@@ -215,7 +216,7 @@ public sealed partial class Game
                 // Entwine: all the modes for an extra cost, if it can be paid on top of what's due.
                 var entwine = OptionalCosts(card, "Entwine").FirstOrDefault();
                 var entwinable = entwine is not null && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(entwine), null), HasConvoke(card), new ManaPayment.Purpose(Spell: obj)) ? entwine : null;
-                var (resolved, modeBindings) = ResolveModes(specialized, player, entwinable, id);
+                var (resolved, modeBindings) = ResolveModes(specialized, player, entwinable, id, options);
                 effects.Add(resolved);
                 if (modeBindings is not null)
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(modeBindings);
@@ -325,6 +326,23 @@ public sealed partial class Game
     static IEnumerable<(int Index, AlternativeCost Alternative)> Alternatives(CardDefinition card) =>
         card.Abilities.OfType<AlternativeCost>().Select((alternative, i) => (i, alternative)).Where(x => x.alternative.Replaces == "ThisSpellsManaCost");
 
+    /// <summary>
+    /// "You may pay {w}{u}{b}{r}{g} rather than pay the mana cost for spells you cast", "… for zombie creature spells you cast": the
+    /// alternatives permanents the caster controls grant to <paramref name="obj"/>, numbered from 1000 (after the card's own).
+    /// </summary>
+    IEnumerable<(int Index, AlternativeCost Alternative)> GrantedAlternatives(GameObject obj, PlayerId player)
+    {
+        var n = 0;
+        foreach (var holder in State.Battlefield.Where(x => x.Controller == player).ToList())
+            foreach (var granted in Characteristics.AbilitiesOf(State, holder).OfType<AlternativeCost>())
+            {
+                var index = 1000 + n++;
+                if (granted is { Replaces: "Mana" or "ItsManaCost", Spells: ObjectSelector { Filter: var spells } }
+                    && Filters.Matches(State, (spells ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player }, holder.Controller, holder.Id))
+                    yield return (index, granted with { Replaces = "ThisSpellsManaCost", Spells = null });
+            }
+    }
+
     /// <summary>Whether <paramref name="player"/> could cast <paramref name="obj"/> now for an alternative cost: its condition holds and its costs can be paid.</summary>
     bool CanAffordAlternative(GameObject obj, PlayerId player, AlternativeCost alternative)
     {
@@ -365,6 +383,25 @@ public sealed partial class Game
             return false;
         mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)).AdjustGeneric(-eaten.Card.ManaCost.ManaValue));
         return true;
+    }
+
+    /// <summary>Teamwork N, decided as the spell is cast: the caster may tap creatures they control with total power N or more (the strongest first), recorded as "Teamwork".</summary>
+    void PlanTeamwork(CardDefinition card, PlayerId player, ImmutableHashSet<string>.Builder options)
+    {
+        if (KeywordAmount(card, "Teamwork") is not { } power)
+            return;
+        var untapped = State.Battlefield.Where(x => x.Controller == player && !x.Tapped && Characteristics.Of(State, x).IsCreature).OrderByDescending(x => Characteristics.Of(State, x).Power).ToList();
+        if (untapped.Sum(x => Characteristics.Of(State, x).Power) < power || !Decide(new YesNo(player, $"Teamwork {power}: tap creatures with total power {power} or more to cast {card.Name} using teamwork?")).Yes)
+            return;
+        var total = 0;
+        foreach (var creature in untapped)
+        {
+            if (total >= power)
+                break;
+            total += Characteristics.Of(State, creature).Power;
+            Emit(new Tapped(creature.Id));
+        }
+        options.Add("Teamwork");
     }
 
     /// <summary>What conspiring taps: two untapped creatures the caster controls that share a color with the spell.</summary>
@@ -518,6 +555,9 @@ public sealed partial class Game
                 if (!AdditionalPayable(inner, player, spell, x) || !Decide(new YesNo(player, $"Pay the additional cost: {Interpreter.Describe(optional.Effect)}?")).Yes)
                     return true;
                 options.Add("AdditionalCost");
+                // "If you revealed a dragon card as you cast this spell": the optional reveal that was.
+                if (optional.Effect is Reveal)
+                    options.Add("RevealedCard");
                 // "If evidence was collected": the optional cost that was.
                 if (optional.Effect is KeywordAction { Actions: [{ Keyword: "CollectEvidence" }] })
                     options.Add("EvidenceCollected");
@@ -693,13 +733,13 @@ public sealed partial class Game
     {
         switch (effect)
         {
-            case Conditional { If: WasCastWith { Spell: Self, Twice: false } cast } conditional:
+            case Conditional { If: WasCastWith { Spell: Self or Reference { Text: "ThisSpell" }, Twice: false } cast } conditional:
             {
                 var taken = options.Contains(cast.How) != cast.Negated;
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
             }
             // "If the gift was promised, instead …", "if evidence was collected, instead …": known as the spell is cast, so only one version's targets are asked for.
-            case Conditional { If: MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" or "EvidenceCollected" } made } conditional:
+            case Conditional { If: MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" or "EvidenceCollected" or "RevealedCard" } made } conditional:
             {
                 var taken = options.Contains(made.Choice);
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);

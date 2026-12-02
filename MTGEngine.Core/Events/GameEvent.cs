@@ -43,6 +43,8 @@ public sealed record RemovedFromCombat(ObjectId Object) : GameEvent;
 public sealed record CombatEnded : GameEvent;
 public sealed record TemporaryEffectAdded(TemporaryEffect Effect) : GameEvent;
 public sealed record TemporaryEffectsExpired(int Turn) : GameEvent;
+/// <summary>A lasting effect ended on the event it lasted until ("until a player casts a creature spell").</summary>
+public sealed record TemporaryEffectEnded(TemporaryEffect Effect) : GameEvent;
 public sealed record DamageRemoved : GameEvent;
 public sealed record DamageRemovedFrom(ObjectId Object) : GameEvent;
 public sealed record SummoningSicknessCleared(PlayerId Player) : GameEvent;
@@ -434,6 +436,9 @@ public static class Reducer
 
             case TemporaryEffectAdded temporary:
                 return state with { Temporary = state.Temporary.Add(temporary.Effect) };
+
+            case TemporaryEffectEnded ended:
+                return state with { Temporary = state.Temporary.Remove(ended.Effect) };
 
             case TemporaryEffectsExpired expired when state.Objects.Values.Any(x => x.CopyUntilTurn is { } until && until <= expired.Turn):
             {

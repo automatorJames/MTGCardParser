@@ -3,7 +3,11 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
+
+    /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
+    static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
+        Abilities: [new LoyaltyAbility(new Fixed(-1), new KeywordAction([new KeywordInstance("Surveil", new Fixed(1))])), new LoyaltyAbility(new Fixed(-3), new Draw(new PlayerSelector(PlayerKind.You), new Fixed(1)))]);
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
@@ -48,8 +52,10 @@ public static class KeywordActions
                     var state = ctx.State;
                     var army = state.Battlefield.FirstOrDefault(x => x.Controller == ctx.Controller && Characteristics.Of(state, x).Subtypes.Contains("Army"))?.Id
                         ?? game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Army"], Colors: ["Black"], Power: new Fixed(0), Toughness: new Fixed(0)), ctx.Controller);
-                    if (keyword.Parameter is { Length: > 1 } kind)
-                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(army, 0, 0, [], null, TypeChange: new TypeChange(Subtypes: [CardDefinition.Normalize(kind.TrimEnd('s'))], InAddition: true))));
+                    // "Amass zombies 1", "amass orcs 2": the army is also of that type; a line that names none is read as zombies, the original kind.
+                    var kind = keyword.Parameter is { Length: > 1 } named ? CardDefinition.Normalize(named.TrimEnd('s')) : "Zombie";
+                    if (game.State.Object(army) is { } armyNow && !Characteristics.Of(game.State, armyNow).Subtypes.Contains(kind))
+                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(army, 0, 0, [], null, TypeChange: new TypeChange(Subtypes: [kind], InAddition: true))));
                     if (amount > 0)
                         game.Emit(new CountersChanged(army, "+1/+1", amount));
                     ctx = ctx with { Last = [TargetRef.Of(army)], Affected = [TargetRef.Of(army)] };
@@ -334,6 +340,42 @@ public static class KeywordActions
                     break;
                 // Exert: it won't untap during its controller's next untap step.
                 // Exploit: the entering creature's controller may sacrifice a creature; the exploiter and what it ate are the event's.
+                // Cipher's trigger: a copy of the encoded card (the source) cast without paying its mana cost.
+                case "Cipher":
+                {
+                    if (ctx.Source is { } encodedId && game.State.Object(encodedId) is { Zone: Zone.Exile } encoded)
+                    {
+                        var copy = game.CopyCard(encoded, ctx.Controller);
+                        if (!game.CastFree(copy, ctx.Controller))
+                            game.Emit(new Note($"{encoded.Card.Name}: the copy could not be cast"));
+                    }
+                    break;
+                }
+                // Ripple N: the top N cards revealed; each with this spell's name may be cast free, and the rest go to the bottom of the library.
+                case "Ripple":
+                {
+                    if (ctx.Source is not { } rippling || game.State.Object(rippling) is not { } spell)
+                        break;
+                    var top = game.State.Player(ctx.Controller).Library.Take(amount).ToList();
+                    foreach (var id in top)
+                        if (game.State.Object(id) is { Zone: Zone.Library } card && card.Card.Name == spell.Card.Name && game.Decide(new YesNo(ctx.Controller, $"Ripple: cast {card.Card.Name} without paying its mana cost?")).Yes)
+                            game.CastFree(id, ctx.Controller);
+                    foreach (var id in top)
+                        if (game.State.Object(id) is { Zone: Zone.Library })
+                            game.MoveToZone(id, Zone.Library, position: int.MaxValue);
+                    break;
+                }
+                // Empower N: N loyalty counters on a Jace planeswalker you control; the Jace token is created first if you control none.
+                case "Empower":
+                {
+                    var state = game.State;
+                    var jace = state.Battlefield.FirstOrDefault(x => x.Controller == ctx.Controller && x.Card.IsPlaneswalker && Characteristics.Of(state, x).Subtypes.Contains("Jace"))?.Id
+                        ?? game.CreateToken(_jaceToken, ctx.Controller);
+                    if (amount > 0)
+                        game.Emit(new CountersChanged(jace, "loyalty", amount));
+                    ctx = ctx with { Last = [TargetRef.Of(jace)], Affected = [TargetRef.Of(jace)] };
+                    break;
+                }
                 // Support N: a +1/+1 counter on each of up to N other creatures, chosen as it happens.
                 case "Support":
                 {

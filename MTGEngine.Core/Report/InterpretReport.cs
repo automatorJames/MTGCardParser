@@ -180,7 +180,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _predicates =
     [
         typeof(HasKeywords), typeof(HasStats), typeof(CharacteristicBound), typeof(CharacteristicCompared), typeof(HasExtreme), typeof(Distinct), typeof(Related), typeof(ActedOn), typeof(CastFrom), typeof(QualifierChoice), typeof(QualifiedKind), typeof(Compared), typeof(CastDuring),
-        typeof(CastBy), typeof(WithCounters), typeof(Satisfying), typeof(ChosenBy), typeof(OfChosen), typeof(Targeting), typeof(SharesCharacteristic), typeof(Named), typeof(InCombatWith), typeof(RelativeCharacteristic), typeof(WithKeyword),
+        typeof(CastBy), typeof(WithCounters), typeof(Satisfying), typeof(ChosenBy), typeof(OfChosen), typeof(Targeting), typeof(SharesCharacteristic), typeof(SharedController), typeof(Named), typeof(InCombatWith), typeof(RelativeCharacteristic), typeof(WithKeyword),
     ];
 
     static readonly HashSet<Type> _durations =
@@ -210,6 +210,12 @@ public static class InterpreterSupport
         "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "Supertype", "ManaColor",
         "ColorCount", "Colorfulness", "TapState", "CombatState", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
         "LeftoverCards", "AffectedThisWay", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards",
+    ];
+
+    /// <summary>The ways of casting the engine records on a spell (Casting.CastFace), which "if this spell was cast using …" reads.</summary>
+    static readonly HashSet<string> _castOptions =
+    [
+        "Kicked", "AdditionalCost", "Bargained", "Madness", "Foretell", "Surge", "Spectacle", "Sneak", "Mayhem", "Warped", "Prowl", "WebSlinging", "Teamwork", "Casualty", "Conspired", "Flashback", "Buyback", "Offspring",
     ];
 
     static readonly HashSet<string> _kindVocabularies =
@@ -406,9 +412,11 @@ public static class InterpreterSupport
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
             AdditionalTriggers { Event: not ("Entering" or "Dying" or "Attacking") } additional => $"AdditionalTriggers.{additional.Event}",
             HasDesignation { Designation: not "CitysBlessing" } designation => $"HasDesignation.{designation.Designation}",
-            MTGRulesIR.Model.ChoiceMade { Choice: not ("GiftPromised" or "EvidenceCollected" or "TributeNotPaid" or "TributePaid") } made => $"ChoiceMade.{made.Choice}",
+            MTGRulesIR.Model.ChoiceMade { Choice: not ("GiftPromised" or "EvidenceCollected" or "TributeNotPaid" or "TributePaid" or "RevealedCard") } made => $"ChoiceMade.{made.Choice}",
             // "Until this leaves the battlefield" is kept as a linked exile; other events aren't watched for.
-            UntilEvent { Event: not ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => "UntilEvent",
+            // Exiling "until" something other than this leaving the battlefield isn't linked to anything yet.
+            Exile { Until: UntilEvent { Event: not ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } } => "Exile.Until",
+            UntilEvent { Event: not (ObjectEvent or SpellCastEvent) } => "UntilEvent",
             PutCounters { Counters.Kind: null, Counters.Count: not (null or Special { Kind: "All" }) } => "PutCounters.Kind",
             ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" or "ThatColor" or "AnyTypeProduced" or "AnyTypeCouldProduce" or "AnyColorCouldProduce") } choice => $"ManaChoice.{choice.Choice}",
             ManaChoice { Choice: "AnyTypeCouldProduce" or "AnyColorCouldProduce", Producer: null } => "ManaChoice.CouldProduce.Producer",
@@ -438,18 +446,15 @@ public static class InterpreterSupport
             Remains remains when remains.State is not ("Tapped" or "Untapped" or "OnTheBattlefield" or "Exiled") => $"Remains.{remains.State}",
             GameOutcome { Result: not ("Win" or "Lose") } outcome => $"GameOutcome.{outcome.Result}",
             AmountOfManaSpent { Kind: { } spentKind } when Colors.OfName(spentKind) is null => $"AmountOfManaSpent.{spentKind}",
-            AmountThisWay { Kind: "ExcessDamage" } => "AmountThisWay.ExcessDamage",
             // A standing rule's qualifiers are read as targets are chosen (Resolver.WardedFrom); a one-shot's aren't.
             CantBeTargeted { ByQualifiers: { Count: > 0 }, Duration: not null } => "CantBeTargeted.ByQualifiers",
             PayCost { Times: not null } => "PayCost.Times",
-            AlternativeCost { Spells: not null } => "AlternativeCost.Spells",
+            AlternativeCost { Spells: not (null or ObjectSelector) } => "AlternativeCost.Spells",
             // "{x}, {t}: draw a card. x is …": the engine still lets the player choose X.
-            ActivatedAbility { Effect: LetVariable } defined when defined.Costs.Any(c => c is PayMana mana && mana.Symbols.Any(s => s.Equals("{x}", StringComparison.OrdinalIgnoreCase))) => "ActivatedAbility.DefinedX",
             AmountOfManaSpent { From: not null } => "AmountOfManaSpent.From",
             AssignsDamageAsThoughUnblocked { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageAsThoughUnblocked.Duration[{Describe(duration)}]",
             WasCast { During: { } castDuring } when !Conditions.CastDuringSupported(castDuring) => $"WasCast.During.{castDuring.Phase}",
             // A second mode count under a condition ("choose both instead") isn't read by the modal rules yet.
-            Instead { Effect: ChooseModes } => "ChooseModes.Instead",
             AssignsDamageByToughness { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageByToughness.Duration[{Describe(duration)}]",
             GainAbilitiesOf { Duration: { } duration } when !Keeps(duration) => $"GainAbilitiesOf.Duration[{Describe(duration)}]",
             GainAbilitiesOf { Category: not "Activated" } gainedOf => $"GainAbilitiesOf.{gainedOf.Category}",
@@ -472,7 +477,7 @@ public static class InterpreterSupport
             MustCombat must when must.Period is not (null or "EachCombat" or "ThisTurn") || must.Actions.Any(x => x is not ("Attack" or "Block")) => "MustCombat.Kind",
             CantBeTargeted cantBe when cantBe.By?.Any(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities")) == true => $"CantBeTargeted.{cantBe.By.First(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities"))}",
             CantBeTargeted { Duration: { } duration } when !Keeps(duration) => $"CantBeTargeted.Duration[{Describe(duration)}]",
-            EffectEvent { Effect: not (Draw or Sacrifice or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
+            EffectEvent { Effect: not (Draw or Sacrifice or Discard or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
             EffectEvent { Effect: KeywordAction { Actions: [var acted] } } when !KeywordActions.Supported.Contains(acted.Keyword) => $"EffectEvent.KeywordAction.{acted.Keyword}",
             EffectEvent { Effect: DealDamage { Portions: [{ To: not (null or Self or PlayerSelector or ObjectSelector) } or { Amount: not (null or Bound { Value: Fixed }) }] } } => "EffectEvent.DealDamage.Portion",
             CombatRestriction { Duration: { } duration } when !Keeps(duration) => $"CombatRestriction.Duration[{Describe(duration)}]",
@@ -488,7 +493,7 @@ public static class InterpreterSupport
             ReplacementAbility { Effect: AsEventHappens { When: not ObjectEvent } } => "AsEventHappens.When",
             AsEventHappens { When: ObjectEvent happens } when happens.Events.All(x => x is not ("EntersTheBattlefield" or "EntersOrTransforms" or "Enters" or "Attacks")) => $"AsEventHappens.{happens.Events.FirstOrDefault()}",
             AdditionalCost { Spells: not Self } => "AdditionalCost.Spells",
-            AlternativeCost { Replaces: not "ThisSpellsManaCost" } alternative => $"AlternativeCost.{alternative.Replaces}",
+            AlternativeCost { Replaces: not "ThisSpellsManaCost" } alternative when !(alternative.Replaces is "Mana" or "ItsManaCost" && alternative.Spells is ObjectSelector) => $"AlternativeCost.{alternative.Replaces}",
             Convoke { Spells: not (null or Self) } => "Convoke.Spells",
             ChooseEffect { Kinds: [var kind, ..] } when kind != "Opponent" && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
@@ -512,7 +517,7 @@ public static class InterpreterSupport
             CostModification { Action: not (null or "Cast" or "Activate") } modification => $"CostModification.{modification.Action}",
             CostModification { Action: "Activate" } activate when activate.Spells is not (SelfAbility or ObjectSelector { Filter.With: [Related { Relation: Relation.AbilityOf }] }) => "CostModification.Activate",
             WasCastWith { Twice: true } => "WasCastWith.Twice",
-            WasCastWith cast when cast.How is not ("Kicked" or "AdditionalCost") => $"WasCastWith.{cast.How}",
+            WasCastWith cast when !_castOptions.Contains(cast.How) => $"WasCastWith.{cast.How}",
             Targets { Spell: not (Self or Reference { Text: "it" }) } => "Targets.Spell",
             MustBlock { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBlock.Duration",
             MustBeBlocked { Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBeBlocked.Duration",
@@ -551,6 +556,8 @@ public static class InterpreterSupport
             GameOutcome { Cant: true, Result: "Win" or "Lose" } => true,
             EntersBattlefield { Objects: ObjectSelector or Union, If: null, With.Count: > 0 } => true,
             CombatRestriction { Duration: null } => true,
+            // "The flashback cost is equal to its mana cost": read where a granted flashback is cast (Game.FlashbackCostOf).
+            KeywordCostIsManaCost { Keyword: "Flashback" } => true,
             MustCombat { Period: null or "EachCombat" } => true,
             CantBeTargeted { Duration: null } => true,
             SetStats => true,
@@ -606,6 +613,7 @@ public static class InterpreterSupport
         {
             "CardType" or "CreatureType" or "LandType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype" or "ManaColor" => true,
             "TypeDesignation" => aspect.Value is "ChosenType" or "ChosenColor",
+            "Supertype" => aspect.Value is "Snow" or "Legendary",
             "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared",
             nameof(ChosenCharacteristic) => aspect.Value is "ColorOfYourChoice" or "ColorOrColorsOfYourChoice" or "BasicLandTypeOfYourChoice" or "CreatureTypeOfYourChoice",
             _ => false,

@@ -450,6 +450,9 @@ public static class Filters
                     _ => obj.Blocks(o) || state.Object(o)?.Blocks(obj.Id) == true,
                 });
             }
+            // "Two target creatures controlled by the same player": judged as the targets are chosen (Game.ChooseTargetsFor).
+            case SharedController:
+                return true;
             case SharesCharacteristic shares:
             {
                 var others = shares.With switch

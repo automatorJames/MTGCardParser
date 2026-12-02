@@ -260,6 +260,7 @@ public static class Interpreter
             {
                 var sources = damage.Source is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(damage.Source, ctx);
                 var total = 0;
+                var excess = 0;
                 List<TargetRef> hit = [];
                 // "Each creature deals damage to itself equal to its power", "up to two target creatures each deal damage
                 // equal to their power": each source deals its own, with "its" and "itself" meaning that source.
@@ -309,12 +310,15 @@ public static class Interpreter
                     {
                         if (shares[n] <= 0)
                             continue;
+                        // "Excess damage is dealt to that creature's controller instead": what is dealt beyond what would be lethal.
+                        if (targets[n].IsObject && game.State.Object(targets[n].Object.Value) is { } victim && Characteristics.Of(game.State, victim) is { IsCreature: true } victimTraits)
+                            excess += Math.Max(0, shares[n] - Math.Max(0, victimTraits.Toughness - victim.Damage));
                         game.DealDamage(source, targets[n], shares[n], combat: false);
                         total += shares[n];
                         hit.Add(targets[n]);
                     }
                 }
-                return ctx with { LastAmount = total, Last = hit.Count > 0 ? hit.ToImmutableList() : ctx.Last };
+                return ctx with { LastAmount = total, Excess = excess, Last = hit.Count > 0 ? hit.ToImmutableList() : ctx.Last };
             }
 
             case Draw draw:
@@ -1369,6 +1373,16 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Exile the top x cards of their library face down. You may look at and play those cards …": a permission for the cards named, granted like a play of them.
+            case MayPlayFrom from when from.Among is not null || from.Plays.All(x => x.What is Self):
+            {
+                var player = from.Player is null ? ctx.Controller : Resolver.Players(from.Player, ctx).FirstOrDefault(ctx.Controller);
+                var cards = from.Among is { } among ? Resolver.Objects(among, ctx) : ctx.Source is { } own ? [own] : [];
+                // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
+                game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, indefinite: from.Among is null && from.Duration is null);
+                return ctx;
+            }
+
             case CantBeRegenerated cantRegenerate:
             {
                 var objects = cantRegenerate.Objects is null ? (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList() : Resolver.Objects(cantRegenerate.Objects, ctx);
@@ -1843,6 +1857,8 @@ public static class Interpreter
             UntilPhase { Phase.Phase: "Turn", Phase.Next: true } => state.Turn + 1,
             UntilPhase { Phase.Phase: "Untap" or "Upkeep" or "YourNextTurn" } => state.Turn + 1,
             While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => -1,
+            // "Until a player casts a creature spell", "until this card is cast from exile": kept until the event (Hold, Game.PutTriggersOnStack).
+            UntilEvent { Event: ObjectEvent or SpellCastEvent } => -1,
             _ => null,
         };
 
@@ -1966,6 +1982,7 @@ public static class Interpreter
         {
             While lasting => temporary with { UntilEndOfTurn = null, While = lasting.Condition, WhileSource = ctx.Source, WhileController = ctx.Controller },
             UntilThisLeaves when ctx.Source is { } source && ctx.State.Object(source) is { } holder => temporary with { UntilEndOfTurn = null, WhileSource = source, WhileSourceZoneChanges = holder.ZoneChangeCount },
+            UntilEvent { Event: ObjectEvent or SpellCastEvent } ending => temporary with { UntilEndOfTurn = null, Until = ending.Event, WhileSource = ctx.Source, WhileController = ctx.Controller },
             _ => temporary,
         };
     }

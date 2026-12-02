@@ -156,6 +156,8 @@ public sealed record Characteristics(
             }
             if (change.Colors is { } newColors)
                 colors = change.InAddition ? colors.Union(newColors) : newColors.ToImmutableHashSet();
+            if (change.Supertypes is { Count: > 0 } gainedSupertypes)
+                supertypes = supertypes.Union(gainedSupertypes);
             if (change.Removes is { Count: > 0 } removed)
                 types = types.Except(removed);
             // "No longer an equipment", "no longer snow", "except it isn't legendary".
@@ -587,7 +589,7 @@ public sealed record Characteristics(
 
 /// <summary>A change to an object's card types, subtypes and colors: added to what it has, or instead of it.</summary>
 public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableList<string> Subtypes = null, ImmutableList<Color> Colors = null, bool InAddition = false, ImmutableList<string> Removes = null,
-    ImmutableList<string> RemovesSubtypes = null, ImmutableList<string> RemovesSupertypes = null)
+    ImmutableList<string> RemovesSubtypes = null, ImmutableList<string> RemovesSupertypes = null, ImmutableList<string> Supertypes = null)
 {
     /// <summary>The subtype vocabularies an aspect can name.</summary>
     public static readonly ImmutableHashSet<string> SubtypeVocabularies = ["CreatureType", "LandType", "ArtifactType", "EnchantmentType", "PlaneswalkerType", "PermanentSubtype", "SpellSubtype"];
@@ -610,12 +612,17 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
     {
         var types = ImmutableList.CreateBuilder<string>();
         var subtypes = ImmutableList.CreateBuilder<string>();
+        var supertypes = ImmutableList.CreateBuilder<string>();
         ImmutableList<Color>.Builder colors = null;
         foreach (var aspect in aspects)
             switch (aspect.Vocabulary)
             {
                 case "CardType":
                     types.Add(aspect.Value);
+                    break;
+                // "Becomes snow", "is legendary": a supertype, always in addition to what it is.
+                case "Supertype" when aspect.Value is "Snow" or "Legendary":
+                    supertypes.Add(aspect.Value);
                     break;
                 case "CreatureType" or "LandType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype":
                     subtypes.Add(aspect.Value);
@@ -638,7 +645,8 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
                     return null;
             }
         // Adding a creature type to a creature is always "in addition"; a type word alone ("is an artifact") adds to what it is.
-        return new TypeChange(types.ToImmutable(), subtypes.ToImmutable(), colors?.ToImmutable(), inAddition || types.Count > 0 && subtypes.Count == 0 || subtypes.Count > 0 && subtypes.All(x => !Characteristics.IsLandType(x)) && types.Count == 0);
+        return new TypeChange(types.ToImmutable(), subtypes.ToImmutable(), colors?.ToImmutable(), inAddition || types.Count > 0 && subtypes.Count == 0 || subtypes.Count > 0 && subtypes.All(x => !Characteristics.IsLandType(x)) && types.Count == 0 || types.Count == 0 && subtypes.Count == 0,
+            Supertypes: supertypes.Count > 0 ? supertypes.ToImmutable() : null);
     }
 
     /// <summary>The type change of "becomes a 3/3 red elemental creature [that's still a land]".</summary>

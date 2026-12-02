@@ -40,6 +40,9 @@ public sealed partial class Game
         // Conspire: "when you do, copy it and you may choose new targets for the copy."
         if (spell.WasCastWith("Conspired"))
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Conspire"), new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);
+        // Ripple N: "you may reveal the top N cards of your library. you may cast spells with the same name as this spell from among those cards without paying their mana costs. put the rest on the bottom."
+        if (KeywordAmount(spell.Card, "Ripple") is { } rippled)
+            yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Ripple"), new Optional(new KeywordAction([new KeywordInstance("Ripple", new Fixed(rippled))]), _you)), null, controller);
         // Replicate: "copy it for each time you paid its replicate cost" (the payments are "Replicated", "Replicated2", …).
         if (spell.CastWith?.Count(x => x.StartsWith("Replicated")) is > 0 and var replicated)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Replicate"), new CopySpell(new Self(), new Fixed(replicated), NewTargets: true)), null, controller);

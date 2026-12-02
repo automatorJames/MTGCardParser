@@ -707,7 +707,7 @@ public sealed partial class Game
             // Morph and disguise: cast it face down as a 2/2 creature for {3}, at sorcery speed.
             if (sorcerySpeed && FaceUpKeyword(card) is not null && ManaPayment.CanPay(state, player, ManaCost.Parse("{3}")))
                 actions.Add(new CastSpell(id, 0, Alternative: FaceDownCast));
-            foreach (var (index, alternative) in Alternatives(card))
+            foreach (var (index, alternative) in Alternatives(card).Concat(GrantedAlternatives(obj, player)))
                 if (CanAffordAlternative(obj, player, alternative))
                     actions.Add(new CastSpell(id, 0, Alternative: index));
             actions.AddRange(KeywordCastActions(obj, player));
@@ -735,7 +735,7 @@ public sealed partial class Game
                 // Ninjutsu: once blockers are declared, on your own turn.
                 if (zoned.Ability.Effect is NinjutsuEnter && (state.Step != Step.DeclareBlockers || state.ActivePlayer != player))
                     continue;
-                if (!CanPayCosts(obj, zoned.Ability.Costs, player) || !TargetsAvailable(TargetSlots.Of([zoned.Ability.Effect]).ToList(), player, obj.Id))
+                if (!CanPayCosts(obj, zoned.Ability.Costs, player, zoned.Ability.Effect) || !TargetsAvailable(TargetSlots.Of([zoned.Ability.Effect]).ToList(), player, obj.Id))
                     continue;
                 actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Describe(zoned.Ability.Effect)));
             }
@@ -809,7 +809,7 @@ public sealed partial class Game
                             continue;
                         if (!limits.All(t => TimingAllows(t, obj, player)))
                             continue;
-                        if (!CanPayCosts(obj, activated.Costs, player))
+                        if (!CanPayCosts(obj, activated.Costs, player, activated.Effect))
                             continue;
                         if (!TargetsAvailable(TargetSlots.Of([activated.Effect]).ToList(), player, obj.Id))
                             continue;
@@ -851,18 +851,23 @@ public sealed partial class Game
     }
 
     /// <summary>A modal effect with its modes chosen by <paramref name="player"/>: the chosen modes' effects in sequence; any other effect as it is.</summary>
-    (Effect Effect, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings) ResolveModes(Effect effect, PlayerId player, ManaCost entwine = null, ObjectId? source = null)
+    (Effect Effect, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings) ResolveModes(Effect effect, PlayerId player, ManaCost entwine = null, ObjectId? source = null, ImmutableHashSet<string>.Builder castOptions = null)
     {
         if (effect is not ModalEffect modal)
             return (effect, null);
 
-        var (min, max) = modal.Count switch
+        // "Choose one. If this spell was cast using teamwork, choose both instead.": the way it is being cast is in the options so far.
+        var count = modal.InsteadIf is { } when && (when is WasCastWith { Spell: Self or null, How: var how }
+                ? castOptions?.Contains(how) == true || (source is { } castSource && State.Object(castSource)?.WasCastWith(how) == true)
+                : Conditions.Evaluate(when, EffectContext.Snapshot(State, player, source)) == true)
+            ? modal.InsteadCount : modal.Count;
+        var (min, max) = count switch
         {
-            "One" or "UpToOne" => (modal.Count == "One" ? 1 : 0, 1),
+            "One" or "UpToOne" => (count == "One" ? 1 : 0, 1),
             "Two" or "Both" => (2, 2),
             "Three" => (3, 3),
             "Four" => (4, 4),
-            "OneOrBoth" or "UpToTwo" => (modal.Count == "OneOrBoth" ? 1 : 0, 2),
+            "OneOrBoth" or "UpToTwo" => (count == "OneOrBoth" ? 1 : 0, 2),
             "OneOrMore" => (1, modal.Modes.Count),
             "AnyNumber" or "UpToFour" or "UpToX" or "UpToThatMany" => (0, modal.Modes.Count),
             _ => (1, 1),
@@ -929,7 +934,7 @@ public sealed partial class Game
         return true;
     }
 
-    bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player)
+    bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player, Effect effect = null)
     {
         var traits = Characteristics.Of(State, source);
         foreach (var cost in Flatten(costs))
@@ -944,7 +949,7 @@ public sealed partial class Game
                         return false;
                     break;
                 case PayMana mana:
-                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana), purpose: new ManaPayment.Purpose(Activating: source)))
+                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect), purpose: new ManaPayment.Purpose(Activating: source)))
                         return false;
                     break;
                 case PayLife life:
@@ -982,9 +987,13 @@ public sealed partial class Game
     }
 
     /// <summary>An activated ability's mana cost after "this ability costs {1} less to activate for each …" on its permanent.</summary>
-    ManaCost ActivationCost(GameObject source, PayMana mana)
+    ManaCost ActivationCost(GameObject source, PayMana mana, Effect effect = null)
     {
         var cost = ManaCost.Parse(string.Concat(mana.Symbols.Where(x => !IsEnergy(x))));
+        // "{x}, {t}: draw a card. x is the number of cards in an opponent's hand": x as the ability defines it.
+        if (cost.X > 0 && effect is LetVariable { Name: "X" or "x", Definition: { } definition }
+            && Quantities.Evaluate(definition, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } defined)
+            cost = cost.WithX(Math.Max(0, defined));
         var reduction = 0;
         foreach (var ability in source.Card.Abilities)
             foreach (var (modification, condition, variable) in CostModifications(ability))
@@ -1168,7 +1177,7 @@ public sealed partial class Game
                 case PayMana mana:
                     if (EnergyIn(mana) is > 0 and var energy)
                         Emit(new EnergyChanged(player, -energy));
-                    if (!Pay(player, ActivationCost(obj, mana), purpose: new ManaPayment.Purpose(Activating: obj)))
+                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect), purpose: new ManaPayment.Purpose(Activating: obj)))
                         return;
                     break;
                 case PayLife { Amount: Fixed life }:
@@ -1285,6 +1294,15 @@ public sealed partial class Game
                     continue;
                 }
                 return null;
+            }
+            // "Two target creatures controlled by the same player": the first chosen settles whose the rest must be.
+            if (slot.Count > 1 && candidates.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates } && predicates.Any(p => p is SharedController { Which: "SamePlayer" }))
+            {
+                var first = Decide(new ChooseTargets(player, "Choose a target", candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+                var whose = first.IsObject ? State.Object(first.Object.Value)?.Controller : null;
+                candidates = candidates.Where(c => c.Equals(first) || c.IsObject && State.Object(c.Object.Value)?.Controller == whose).ToImmutableList();
+                max = Math.Min(slot.Count, candidates.Count);
+                min = slot.UpTo ? 0 : Math.Min(1, max);
             }
             var chosen = Decide(new ChooseTargets(player, "Choose a target", candidates, min, max)).Targets?.Where(candidates.Contains).Distinct().Take(max).ToList() ?? [];
             if (chosen.Count < min)
@@ -1426,11 +1444,38 @@ public sealed partial class Game
         {
             // An adventure goes on its adventure in exile, an omen is shuffled into its owner's library, a rebound spell
             // is exiled to be cast again; anything else goes to the graveyard, or to the hand with buyback.
-            if (!FinishSpellHalf(resolved) && !ReboundOnResolve(resolved, item.Controller))
+            if (!FinishSpellHalf(resolved) && !ReboundOnResolve(resolved, item.Controller) && !Encode(resolved, item.Controller))
                 MoveToZone(cardId, resolved.WasCastWith("Buyback") ? Zone.Hand : Zone.Graveyard);
         }
 
         Emit(new Resolved(item.Id));
+    }
+
+    /// <summary>
+    /// Cipher: as the spell resolves, its controller may exile it encoded on a creature they control; whenever that creature deals
+    /// combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost (Triggers.For,
+    /// KeywordActions "Cipher"). True when it was encoded.
+    /// </summary>
+    bool Encode(GameObject spell, PlayerId controller)
+    {
+        if (!spell.Card.Keywords.Contains("Cipher"))
+            return false;
+        var creatures = State.Battlefield.Where(x => x.Controller == controller && Characteristics.Of(State, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        if (creatures.Count == 0 || !Decide(new YesNo(controller, $"Cipher: exile {spell.Card.Name} encoded on a creature you control?")).Yes)
+            return false;
+        var host = Decide(new ChooseTargets(controller, "Cipher: choose the creature to encode it on", creatures, 1, 1)).Targets?.FirstOrDefault(creatures.Contains) ?? creatures[0];
+        MoveToZone(spell.Id, Zone.Exile);
+        if (State.Object(spell.Id) is { Zone: Zone.Exile })
+            Emit(new ChoiceRecorded(spell.Id, "EncodedOn", host.Object.Value.Value.ToString()));
+        return true;
+    }
+
+    /// <summary>A copy of a card, as a token card in <paramref name="controller"/>'s hand (to be cast right away: the state-based actions remove a token anywhere but the battlefield or the stack).</summary>
+    public ObjectId CopyCard(GameObject card, PlayerId controller)
+    {
+        var id = new ObjectId(State.NextObjectId);
+        Emit(new ObjectCreated(new GameObject(id, card.Card with { IsToken = true }, controller, controller, Zone.Hand)));
+        return id;
     }
 
     /// <summary>Rebound: cast from the hand, the spell is exiled as it resolves, and may be cast free at its owner's next upkeep. False for any other spell.</summary>
@@ -1594,7 +1639,9 @@ public sealed partial class Game
                         continue;
                     }
                 }
-                if (obj.Card.IsSaga && obj.Card.FinalChapter is { } final && obj.CountersOf("lore") >= final && !State.Stack.Any(x => x.Source == obj.Id && x.Kind == StackKind.Triggered))
+                // A saga is sacrificed once its last chapter has triggered and left the stack: not while that chapter is on the stack, nor before its lore counters have been read for triggers.
+                if (obj.Card.IsSaga && obj.Card.FinalChapter is { } final && obj.CountersOf("lore") >= final && !State.Stack.Any(x => x.Source == obj.Id && x.Kind == StackKind.Triggered)
+                    && !_pending.Any(x => x.Event is CountersChanged { Kind: "lore", Delta: > 0 } lore && lore.Object == obj.Id))
                 {
                     Sacrifice(obj.Controller, obj.Id);
                     changed = true;
@@ -1692,6 +1739,10 @@ public sealed partial class Game
             var fromEvent = Triggers.For(evt, after, before).ToList();
             triggered.AddRange(fromEvent);
             triggered.AddRange(AdditionalTriggersFor(evt, fromEvent, after));
+            // "Until a player casts a creature spell", "until this card is cast from exile": a lasting effect ends on its event.
+            foreach (var lasting in State.Temporary.Where(x => x.Until is not null).ToList())
+                if ((lasting.WhileSource is { } holder ? after.Object(holder) ?? after.LastKnownOf(holder) : null) is { } source && Triggers.Match(lasting.Until, evt, source, after, before) is { Fires: true })
+                    Emit(new TemporaryEffectEnded(lasting));
         }
         // "Whenever one or more creatures die" triggers once for all that happened together.
         var once = new HashSet<(ObjectId, TriggeredAbility)>();
@@ -1845,7 +1896,13 @@ public sealed partial class Game
             if (obj.Card.IsPlaneswalker && obj.Card.Loyalty is { } loyalty)
                 Emit(new CountersChanged(id, "loyalty", loyalty));
             if (obj.Card.IsSaga)
-                Emit(new CountersChanged(id, "lore", 1));
+            {
+                // Read ahead: "choose a chapter and start with that many lore counters" (the skipped chapters don't trigger: Triggers.For).
+                var chapter = obj.Card.Keywords.Contains("ReadAhead") && obj.Card.FinalChapter is { } final && final > 1
+                    ? Math.Clamp(Decide(new ChooseNumber(State.Object(id)?.Controller ?? obj.Controller, $"Read ahead: choose a chapter of {obj.Card.Name}", 1, final)).Number, 1, final)
+                    : 1;
+                Emit(new CountersChanged(id, "lore", chapter));
+            }
             // A daybound permanent entering starts the day if it's neither day nor night; if it's night, it enters transformed.
             if (obj.Card.Keywords.Contains("Daybound") && !State.Object(id).Transformed)
             {
@@ -2020,6 +2077,8 @@ public sealed partial class Game
         }
         else
         {
+            if (!target.IsObject)
+                return;
             var victim = State.Object(target.Object.Value);
             if (victim is null || victim.Zone != Zone.Battlefield)
                 return;

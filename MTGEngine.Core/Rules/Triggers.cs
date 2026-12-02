@@ -75,6 +75,11 @@ public static class Triggers
                     yield return new PendingTrigger(own, ability, matched.Subject, ownItem.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount);
         }
 
+        // Cipher: "whenever that creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost."
+        if (evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } encoder } && after.Object(encoder) is { Zone: Zone.Battlefield } host)
+            foreach (var encoded in after.Objects.Values.Where(x => x.Zone == Zone.Exile && x.Chosen("EncodedOn") == host.Id.Value.ToString()).ToList())
+                yield return new PendingTrigger(encoded, new TriggeredAbility(new NamedEvent("Cipher"), new Optional(new KeywordAction([new KeywordInstance("Cipher")]), new PlayerSelector(PlayerKind.You))), null, host.Controller);
+
         // Recover {cost}: when a creature is put into your graveyard from the battlefield, you may pay the cost; if you do, this card returns from your graveyard to your hand, otherwise it's exiled.
         if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } buried && before.Object(buried.Object) is { } corpse && Characteristics.Of(before, corpse).IsCreature)
             foreach (var card in after.Player(corpse.Owner).Graveyard.Select(after.Object).Where(x => x is not null && x.Id != buried.Object && x.Card.Keywords.Contains("Recover")).ToList())
@@ -110,8 +115,10 @@ public static class Triggers
         {
             var now = saga.CountersOf("lore");
             var was = now - lore.Delta;
+            // A saga read ahead enters with its chosen chapter's counters; only that chapter triggers.
+            var readAhead = was == 0 && saga.Card.Keywords.Contains("ReadAhead");
             foreach (var chapter in Characteristics.AbilitiesOf(after, saga).OfType<ChapterAbility>())
-                if (chapter.Chapters.Any(n => n > was && n <= now))
+                if (chapter.Chapters.Any(n => readAhead ? n == now : n > was && n <= now))
                     yield return new PendingTrigger(saga, new TriggeredAbility(new NamedEvent("Chapter"), chapter.Effect), null, saga.Controller);
         }
 
@@ -141,7 +148,7 @@ public static class Triggers
     }
 
     /// <summary>Whether a trigger fires, what it's about, and (when that's a player) the object its subject's selector matched ("that land").</summary>
-    sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null);
+    internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null);
 
     internal static bool Victim(TargetRef target, PlayerId criminal, GameState state) =>
         target.IsPlayer ? target.Player != criminal
@@ -241,7 +248,7 @@ public static class Triggers
             _ => false,
         };
 
-    static Matched Match(Event trigger, GameEvent evt, GameObject source, GameState after, GameState before)
+    internal static Matched Match(Event trigger, GameEvent evt, GameObject source, GameState after, GameState before)
     {
         switch (trigger)
         {
@@ -464,6 +471,16 @@ public static class Triggers
 
             case EffectEvent { Effect: Draw draw } when evt is Drew { Card: not null } drew:
                 return new Matched(PlayerIs(draw.Player, drew.Player, source), TargetRef.Of(drew.Player));
+
+            case EffectEvent { Effect: Discard discard } when evt is Discarded thrown:
+            {
+                if (!PlayerIs(discard.Player, thrown.Player, source))
+                    return null;
+                var card = after.Object(thrown.Card) ?? before.Object(thrown.Card);
+                if (card is null || discard.Filter is { } wanted && !Filters.Matches(after, wanted with { Zone = null }, card with { Zone = Zone.Battlefield }, source.Controller, source.Id))
+                    return null;
+                return new Matched(true, TargetRef.Of(thrown.Card));
+            }
 
             case EffectEvent { Effect: Sacrifice sacrifice } when evt is Sacrificed sacrificed:
             {

@@ -17,7 +17,8 @@ public sealed record EffectContext(
     int LastAmount = 0,
     ImmutableList<TargetRef> Affected = null,
     GameState Frozen = null,
-    ImmutableList<TargetRef> Rest = null)
+    ImmutableList<TargetRef> Rest = null,
+    int Excess = 0)
 {
     public GameState State => Frozen ?? Game.State;
 
@@ -416,17 +417,31 @@ public static class Resolver
         return ctx.TriggerSubject is { IsPlayer: true } subject ? [subject.Player.Value] : [];
     }
 
+    /// <summary>The player controlling what a reference points at: a permanent or card (its controller), or a spell or ability on the stack.</summary>
+    static PlayerId? ControllerOf(TargetRef what, EffectContext ctx) =>
+        what.IsObject ? (ctx.State.Object(what.Object.Value) ?? ctx.State.LastKnownOf(what.Object.Value))?.Controller
+        : what.IsAbility ? ctx.State.Stack.FirstOrDefault(x => x.Id == what.Ability.Value)?.Controller
+        : what.IsPlayer ? what.Player : null;
+
     static ImmutableList<TargetRef> Referenced(Reference reference, EffectContext ctx)
     {
         if (reference.Binding is { } binding && ctx.Binds.TryGetValue(binding, out var bound))
             return bound;
         if (reference.Text is "who")
             return ctx.Subject is { } who ? [who] : [];
+        // "If this spell's additional cost was paid": the spell itself.
+        if (reference.Text is "ThisSpell")
+            return ctx.Source is { } thisSpell ? [TargetRef.Of(thisSpell)] : [];
         // "At the beginning of your upkeep, reveal the top card … its mana value": an object word means the objects just acted on, not the player the trigger is about.
         if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is "it" or "its" or "it's" && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } acted)
             return acted;
         if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
+        {
+            // "That player" about a spell or ability the trigger is about ("becomes the target of a spell or ability an opponent controls"): its controller.
+            if (reference.Text is "that player" && !subject.IsPlayer)
+                return ControllerOf(subject, ctx) is { } controller ? [TargetRef.Of(controller)] : [];
             return [subject];
+        }
         // "Target player … permanents they control": a player word with nothing before it is that player.
         if (ctx.Last is null or { Count: 0 } && reference.Text is "they" or "their" or "them" or "that player")
         {
