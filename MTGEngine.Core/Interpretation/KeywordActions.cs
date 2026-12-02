@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
     static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
@@ -349,6 +349,20 @@ public static class KeywordActions
                         if (!game.CastFree(copy, ctx.Controller))
                             game.Emit(new Note($"{encoded.Card.Name}: the copy could not be cast"));
                     }
+                    break;
+                }
+                // Ripple N: the top N cards revealed; each with this spell's name may be cast free, and the rest go to the bottom of the library.
+                case "Ripple":
+                {
+                    if (ctx.Source is not { } rippling || game.State.Object(rippling) is not { } spell)
+                        break;
+                    var top = game.State.Player(ctx.Controller).Library.Take(amount).ToList();
+                    foreach (var id in top)
+                        if (game.State.Object(id) is { Zone: Zone.Library } card && card.Card.Name == spell.Card.Name && game.Decide(new YesNo(ctx.Controller, $"Ripple: cast {card.Card.Name} without paying its mana cost?")).Yes)
+                            game.CastFree(id, ctx.Controller);
+                    foreach (var id in top)
+                        if (game.State.Object(id) is { Zone: Zone.Library })
+                            game.MoveToZone(id, Zone.Library, position: int.MaxValue);
                     break;
                 }
                 // Empower N: N loyalty counters on a Jace planeswalker you control; the Jace token is created first if you control none.

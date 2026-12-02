@@ -124,7 +124,7 @@ public sealed partial class Game
         }
 
         // "You may exile two green cards from your hand rather than pay this spell's mana cost."
-        if (alternative >= 0 && Alternatives(card).FirstOrDefault(a => a.Index == alternative).Alternative is { } chosen)
+        if (alternative >= 0 && Alternatives(card).Concat(GrantedAlternatives(obj, player)).FirstOrDefault(a => a.Index == alternative).Alternative is { } chosen)
         {
             options.Add("Alternative");
             foreach (var part in new[] { chosen.Cost, chosen.Additional }.Where(c => c is not null))
@@ -325,6 +325,23 @@ public sealed partial class Game
     /// <summary>The ways to cast a card "rather than pay this spell's mana cost", with their conditions.</summary>
     static IEnumerable<(int Index, AlternativeCost Alternative)> Alternatives(CardDefinition card) =>
         card.Abilities.OfType<AlternativeCost>().Select((alternative, i) => (i, alternative)).Where(x => x.alternative.Replaces == "ThisSpellsManaCost");
+
+    /// <summary>
+    /// "You may pay {w}{u}{b}{r}{g} rather than pay the mana cost for spells you cast", "… for zombie creature spells you cast": the
+    /// alternatives permanents the caster controls grant to <paramref name="obj"/>, numbered from 1000 (after the card's own).
+    /// </summary>
+    IEnumerable<(int Index, AlternativeCost Alternative)> GrantedAlternatives(GameObject obj, PlayerId player)
+    {
+        var n = 0;
+        foreach (var holder in State.Battlefield.Where(x => x.Controller == player).ToList())
+            foreach (var granted in Characteristics.AbilitiesOf(State, holder).OfType<AlternativeCost>())
+            {
+                var index = 1000 + n++;
+                if (granted is { Replaces: "Mana" or "ItsManaCost", Spells: ObjectSelector { Filter: var spells } }
+                    && Filters.Matches(State, (spells ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player }, holder.Controller, holder.Id))
+                    yield return (index, granted with { Replaces = "ThisSpellsManaCost", Spells = null });
+            }
+    }
 
     /// <summary>Whether <paramref name="player"/> could cast <paramref name="obj"/> now for an alternative cost: its condition holds and its costs can be paid.</summary>
     bool CanAffordAlternative(GameObject obj, PlayerId player, AlternativeCost alternative)

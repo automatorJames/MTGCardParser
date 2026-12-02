@@ -449,7 +449,7 @@ public static class InterpreterSupport
             // A standing rule's qualifiers are read as targets are chosen (Resolver.WardedFrom); a one-shot's aren't.
             CantBeTargeted { ByQualifiers: { Count: > 0 }, Duration: not null } => "CantBeTargeted.ByQualifiers",
             PayCost { Times: not null } => "PayCost.Times",
-            AlternativeCost { Spells: not null } => "AlternativeCost.Spells",
+            AlternativeCost { Spells: not (null or ObjectSelector) } => "AlternativeCost.Spells",
             // "{x}, {t}: draw a card. x is …": the engine still lets the player choose X.
             AmountOfManaSpent { From: not null } => "AmountOfManaSpent.From",
             AssignsDamageAsThoughUnblocked { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageAsThoughUnblocked.Duration[{Describe(duration)}]",
@@ -493,7 +493,7 @@ public static class InterpreterSupport
             ReplacementAbility { Effect: AsEventHappens { When: not ObjectEvent } } => "AsEventHappens.When",
             AsEventHappens { When: ObjectEvent happens } when happens.Events.All(x => x is not ("EntersTheBattlefield" or "EntersOrTransforms" or "Enters" or "Attacks")) => $"AsEventHappens.{happens.Events.FirstOrDefault()}",
             AdditionalCost { Spells: not Self } => "AdditionalCost.Spells",
-            AlternativeCost { Replaces: not "ThisSpellsManaCost" } alternative => $"AlternativeCost.{alternative.Replaces}",
+            AlternativeCost { Replaces: not "ThisSpellsManaCost" } alternative when !(alternative.Replaces is "Mana" or "ItsManaCost" && alternative.Spells is ObjectSelector) => $"AlternativeCost.{alternative.Replaces}",
             Convoke { Spells: not (null or Self) } => "Convoke.Spells",
             ChooseEffect { Kinds: [var kind, ..] } when kind != "Opponent" && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
@@ -613,6 +613,7 @@ public static class InterpreterSupport
         {
             "CardType" or "CreatureType" or "LandType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype" or "ManaColor" => true,
             "TypeDesignation" => aspect.Value is "ChosenType" or "ChosenColor",
+            "Supertype" => aspect.Value is "Snow" or "Legendary",
             "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared",
             nameof(ChosenCharacteristic) => aspect.Value is "ColorOfYourChoice" or "ColorOrColorsOfYourChoice" or "BasicLandTypeOfYourChoice" or "CreatureTypeOfYourChoice",
             _ => false,

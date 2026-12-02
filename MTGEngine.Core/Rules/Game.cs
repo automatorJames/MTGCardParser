@@ -679,7 +679,7 @@ public sealed partial class Game
             // Morph and disguise: cast it face down as a 2/2 creature for {3}, at sorcery speed.
             if (sorcerySpeed && FaceUpKeyword(card) is not null && ManaPayment.CanPay(state, player, ManaCost.Parse("{3}")))
                 actions.Add(new CastSpell(id, 0, Alternative: FaceDownCast));
-            foreach (var (index, alternative) in Alternatives(card))
+            foreach (var (index, alternative) in Alternatives(card).Concat(GrantedAlternatives(obj, player)))
                 if (CanAffordAlternative(obj, player, alternative))
                     actions.Add(new CastSpell(id, 0, Alternative: index));
             actions.AddRange(KeywordCastActions(obj, player));
