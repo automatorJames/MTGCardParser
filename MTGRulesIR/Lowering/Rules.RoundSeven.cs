@@ -192,6 +192,7 @@ public sealed partial class Lowerer
             "{r}" => nameof(G.ManaColor.Red),
             "{g}" => nameof(G.ManaColor.Green),
             "{c}" => nameof(G.ManaColor.Colorless),
+            "{s}" => "Snow",
             _ => OpenSlots.Placeholder,
         };
 }

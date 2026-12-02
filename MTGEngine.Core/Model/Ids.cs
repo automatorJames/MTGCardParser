@@ -168,7 +168,7 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
 }
 
 /// <summary>Mana a player has available: by color, plus colorless.</summary>
-public sealed record ManaPool(ImmutableDictionary<Color, int> Colored, int Colorless = 0)
+public sealed record ManaPool(ImmutableDictionary<Color, int> Colored, int Colorless = 0, int Snow = 0)
 {
     public static readonly ManaPool Empty = new(ImmutableDictionary<Color, int>.Empty);
 

@@ -173,10 +173,12 @@ public static class Quantities
             case Special { Kind: "All" }:
                 return int.MaxValue;
             // "The amount of mana spent to cast this spell".
-            case AmountOfManaSpent { From: null } spentOn when spentOn.Kind is null || Colors.OfName(spentOn.Kind) is not null:
+            case AmountOfManaSpent { From: null } spentOn when spentOn.Kind is null or "Snow" || Colors.OfName(spentOn.Kind) is not null:
             {
                 var paid = Resolver.Objects(spentOn.For ?? new Self(), ctx).Select(ctx.State.Object).Where(x => x?.SpentToCast is not null).ToList();
-                return paid.Count == 0 ? null : spentOn.Kind is { } colorName && Colors.OfName(colorName) is { } color ? paid[0].SpentToCast.Of(color) : paid[0].SpentToCast.Total;
+                return paid.Count == 0 ? null
+                    : spentOn.Kind == "Snow" ? paid[0].SpentToCast.Snow
+                    : spentOn.Kind is { } colorName && Colors.OfName(colorName) is { } color ? paid[0].SpentToCast.Of(color) : paid[0].SpentToCast.Total;
             }
             case Bound bound:
                 return Evaluate(bound.Value, ctx);
@@ -285,7 +287,7 @@ public static class Conditions
                 if (objects.Count == 0)
                     return false;
                 var pool = objects[0].SpentToCast;
-                var amount = spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : 0 : pool.Total;
+                var amount = spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : colorName == "Snow" ? pool.Snow : 0 : pool.Total;
                 return spent.Amount switch
                 {
                     Bound bound when Quantities.Evaluate(bound.Value, ctx) is { } threshold => Filters.Compare(amount, bound.Comparison, threshold),
