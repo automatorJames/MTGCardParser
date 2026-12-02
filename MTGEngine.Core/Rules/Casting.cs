@@ -197,6 +197,7 @@ public sealed partial class Game
         if (!PlanCasualty(card, player, id, ref mana, actions, options))
             return;
         PlanConspire(card, player, actions, options);
+        PlanTeamwork(card, player, options);
 
         List<Effect> effects = [];
         ImmutableDictionary<string, ImmutableList<TargetRef>> bindings = null;
@@ -215,7 +216,7 @@ public sealed partial class Game
                 // Entwine: all the modes for an extra cost, if it can be paid on top of what's due.
                 var entwine = OptionalCosts(card, "Entwine").FirstOrDefault();
                 var entwinable = entwine is not null && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(entwine), null), HasConvoke(card), new ManaPayment.Purpose(Spell: obj)) ? entwine : null;
-                var (resolved, modeBindings) = ResolveModes(specialized, player, entwinable, id);
+                var (resolved, modeBindings) = ResolveModes(specialized, player, entwinable, id, options);
                 effects.Add(resolved);
                 if (modeBindings is not null)
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(modeBindings);
@@ -365,6 +366,25 @@ public sealed partial class Game
             return false;
         mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)).AdjustGeneric(-eaten.Card.ManaCost.ManaValue));
         return true;
+    }
+
+    /// <summary>Teamwork N, decided as the spell is cast: the caster may tap creatures they control with total power N or more (the strongest first), recorded as "Teamwork".</summary>
+    void PlanTeamwork(CardDefinition card, PlayerId player, ImmutableHashSet<string>.Builder options)
+    {
+        if (KeywordAmount(card, "Teamwork") is not { } power)
+            return;
+        var untapped = State.Battlefield.Where(x => x.Controller == player && !x.Tapped && Characteristics.Of(State, x).IsCreature).OrderByDescending(x => Characteristics.Of(State, x).Power).ToList();
+        if (untapped.Sum(x => Characteristics.Of(State, x).Power) < power || !Decide(new YesNo(player, $"Teamwork {power}: tap creatures with total power {power} or more to cast {card.Name} using teamwork?")).Yes)
+            return;
+        var total = 0;
+        foreach (var creature in untapped)
+        {
+            if (total >= power)
+                break;
+            total += Characteristics.Of(State, creature).Power;
+            Emit(new Tapped(creature.Id));
+        }
+        options.Add("Teamwork");
     }
 
     /// <summary>What conspiring taps: two untapped creatures the caster controls that share a color with the spell.</summary>

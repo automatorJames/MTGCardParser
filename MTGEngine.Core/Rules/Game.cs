@@ -823,18 +823,23 @@ public sealed partial class Game
     }
 
     /// <summary>A modal effect with its modes chosen by <paramref name="player"/>: the chosen modes' effects in sequence; any other effect as it is.</summary>
-    (Effect Effect, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings) ResolveModes(Effect effect, PlayerId player, ManaCost entwine = null, ObjectId? source = null)
+    (Effect Effect, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings) ResolveModes(Effect effect, PlayerId player, ManaCost entwine = null, ObjectId? source = null, ImmutableHashSet<string>.Builder castOptions = null)
     {
         if (effect is not ModalEffect modal)
             return (effect, null);
 
-        var (min, max) = modal.Count switch
+        // "Choose one. If this spell was cast using teamwork, choose both instead.": the way it is being cast is in the options so far.
+        var count = modal.InsteadIf is { } when && (when is WasCastWith { Spell: Self or null, How: var how }
+                ? castOptions?.Contains(how) == true || (source is { } castSource && State.Object(castSource)?.WasCastWith(how) == true)
+                : Conditions.Evaluate(when, EffectContext.Snapshot(State, player, source)) == true)
+            ? modal.InsteadCount : modal.Count;
+        var (min, max) = count switch
         {
-            "One" or "UpToOne" => (modal.Count == "One" ? 1 : 0, 1),
+            "One" or "UpToOne" => (count == "One" ? 1 : 0, 1),
             "Two" or "Both" => (2, 2),
             "Three" => (3, 3),
             "Four" => (4, 4),
-            "OneOrBoth" or "UpToTwo" => (modal.Count == "OneOrBoth" ? 1 : 0, 2),
+            "OneOrBoth" or "UpToTwo" => (count == "OneOrBoth" ? 1 : 0, 2),
             "OneOrMore" => (1, modal.Modes.Count),
             "AnyNumber" or "UpToFour" or "UpToX" or "UpToThatMany" => (0, modal.Modes.Count),
             _ => (1, 1),
@@ -1398,11 +1403,38 @@ public sealed partial class Game
         {
             // An adventure goes on its adventure in exile, an omen is shuffled into its owner's library, a rebound spell
             // is exiled to be cast again; anything else goes to the graveyard, or to the hand with buyback.
-            if (!FinishSpellHalf(resolved) && !ReboundOnResolve(resolved, item.Controller))
+            if (!FinishSpellHalf(resolved) && !ReboundOnResolve(resolved, item.Controller) && !Encode(resolved, item.Controller))
                 MoveToZone(cardId, resolved.WasCastWith("Buyback") ? Zone.Hand : Zone.Graveyard);
         }
 
         Emit(new Resolved(item.Id));
+    }
+
+    /// <summary>
+    /// Cipher: as the spell resolves, its controller may exile it encoded on a creature they control; whenever that creature deals
+    /// combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost (Triggers.For,
+    /// KeywordActions "Cipher"). True when it was encoded.
+    /// </summary>
+    bool Encode(GameObject spell, PlayerId controller)
+    {
+        if (!spell.Card.Keywords.Contains("Cipher"))
+            return false;
+        var creatures = State.Battlefield.Where(x => x.Controller == controller && Characteristics.Of(State, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        if (creatures.Count == 0 || !Decide(new YesNo(controller, $"Cipher: exile {spell.Card.Name} encoded on a creature you control?")).Yes)
+            return false;
+        var host = Decide(new ChooseTargets(controller, "Cipher: choose the creature to encode it on", creatures, 1, 1)).Targets?.FirstOrDefault(creatures.Contains) ?? creatures[0];
+        MoveToZone(spell.Id, Zone.Exile);
+        if (State.Object(spell.Id) is { Zone: Zone.Exile })
+            Emit(new ChoiceRecorded(spell.Id, "EncodedOn", host.Object.Value.Value.ToString()));
+        return true;
+    }
+
+    /// <summary>A copy of a card, as a token card in <paramref name="controller"/>'s hand (to be cast right away: the state-based actions remove a token anywhere but the battlefield or the stack).</summary>
+    public ObjectId CopyCard(GameObject card, PlayerId controller)
+    {
+        var id = new ObjectId(State.NextObjectId);
+        Emit(new ObjectCreated(new GameObject(id, card.Card with { IsToken = true }, controller, controller, Zone.Hand)));
+        return id;
     }
 
     /// <summary>Rebound: cast from the hand, the spell is exiled as it resolves, and may be cast free at its owner's next upkeep. False for any other spell.</summary>

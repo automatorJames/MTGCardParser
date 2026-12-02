@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher"];
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
@@ -336,6 +336,17 @@ public static class KeywordActions
                     break;
                 // Exert: it won't untap during its controller's next untap step.
                 // Exploit: the entering creature's controller may sacrifice a creature; the exploiter and what it ate are the event's.
+                // Cipher's trigger: a copy of the encoded card (the source) cast without paying its mana cost.
+                case "Cipher":
+                {
+                    if (ctx.Source is { } encodedId && game.State.Object(encodedId) is { Zone: Zone.Exile } encoded)
+                    {
+                        var copy = game.CopyCard(encoded, ctx.Controller);
+                        if (!game.CastFree(copy, ctx.Controller))
+                            game.Emit(new Note($"{encoded.Card.Name}: the copy could not be cast"));
+                    }
+                    break;
+                }
                 // Support N: a +1/+1 counter on each of up to N other creatures, chosen as it happens.
                 case "Support":
                 {

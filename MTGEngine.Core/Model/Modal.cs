@@ -1,7 +1,7 @@
 namespace MTGEngine.Core;
 
 /// <summary>A modal effect: "choose one —" and its bullet modes, which the lowering gives as a ChooseModes effect followed by Mode abilities on the next lines.</summary>
-public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes) : Effect;
+public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes, Condition InsteadIf = null, string InsteadCount = null) : Effect;
 
 public static class Modal
 {
@@ -25,7 +25,7 @@ public static class Modal
                 }
                 if (bullets.Count > 0)
                 {
-                    yield return new SpellAbility(new ModalEffect("OneOrMore", bullets.ToImmutableList()));
+                    yield return new SpellAbility(new ModalEffect("OneOrMore", WithDistinctBindings(bullets)));
                     i = next - 1;
                 }
                 continue;
@@ -39,6 +39,13 @@ public static class Modal
 
             var modes = new List<Mode>();
             var j = i + 1;
+            // "Choose one. If this spell was cast using teamwork, choose both instead.": the other count, under its condition.
+            (Condition If, string Count)? instead = null;
+            if (j < list.Count && list[j] is SpellAbility { Effect: Conditional { If: var when, Then: Instead { Effect: ChooseModes other }, Else: null } })
+            {
+                instead = (when, other.Count);
+                j++;
+            }
             while (j < list.Count && list[j] is Mode mode)
             {
                 modes.Add(mode);
@@ -52,9 +59,29 @@ public static class Modal
                 continue;
             }
 
-            var modal = new ModalEffect(choose.Count, modes.ToImmutableList());
+            var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes), instead?.If, instead?.Count);
             yield return WithEffect(ability, modal);
         }
+    }
+
+    /// <summary>
+    /// Each bullet numbers its targets from #1 on its own line; modes chosen together must not share names, since a selector
+    /// bound to a name another one has is that same target again (TargetSlots.Of). The second mode on are renamed "#m2.1", ….
+    /// </summary>
+    static ImmutableList<Mode> WithDistinctBindings(List<Mode> modes)
+    {
+        for (var m = 1; m < modes.Count; m++)
+        {
+            var prefix = $"#m{m + 1}.";
+            modes[m] = (Mode)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(modes[m], node => node switch
+            {
+                ObjectSelector { Binding: { } bound } selector => selector with { Binding = prefix + bound },
+                PlayerSelector { Binding: { } bound } selector => selector with { Binding = prefix + bound },
+                Reference { Binding: { } bound } reference => reference with { Binding = prefix + bound },
+                _ => node,
+            });
+        }
+        return modes.ToImmutableList();
     }
 
     static ChooseModes ChooseModesOf(Ability ability) =>
