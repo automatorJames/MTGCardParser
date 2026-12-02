@@ -34,8 +34,11 @@ public sealed partial class Game
     /// <summary>The alternative index that marks casting a card from the graveyard for its mayhem cost, the turn it was discarded.</summary>
     public const int MayhemCast = -29;
 
+    /// <summary>The alternative index that marks casting a card from the graveyard for its harmonize cost (a creature may be tapped to reduce it by its power); the card is exiled as it leaves the stack.</summary>
+    public const int HarmonizeCast = -32;
+
     /// <summary>Keyword costs paid instead of the mana cost that aren't offered from the hand at the usual times (see <see cref="KeywordCast"/>).</summary>
-    static readonly (string Keyword, int Index, string Option)[] _otherZoneCasts = [("Escape", EscapeCast, "Escaped"), ("Sneak", SneakCast, "Sneak"), ("Miracle", MiracleCast, "Miracle"), ("Mayhem", MayhemCast, "Mayhem")];
+    static readonly (string Keyword, int Index, string Option)[] _otherZoneCasts = [("Escape", EscapeCast, "Escaped"), ("Sneak", SneakCast, "Sneak"), ("Miracle", MiracleCast, "Miracle"), ("Mayhem", MayhemCast, "Mayhem"), ("Harmonize", HarmonizeCast, "Harmonized")];
 
     /// <summary>Miracle: the first card a player draws in a turn, if it has miracle, may be cast right away for its miracle cost.</summary>
     void Miracle(ObjectId card, PlayerId player)
@@ -92,9 +95,39 @@ public sealed partial class Game
             yield return new CastSpell(obj.Id, 0, Alternative: RetraceCast);
         if (obj.Card.Keywords.Contains("JumpStart") && CanAffordToCast(obj, player) && AdditionalPayable(_jumpStartCost, player, obj.Id, 0))
             yield return new CastSpell(obj.Id, 0, Alternative: JumpStartCast);
+        // Harmonize: from the graveyard for its harmonize cost, less the power of a creature tapped for it.
+        if (KeywordCost(obj.Card, "Harmonize") is { } harmonize && HarmonizePayable(obj, player, harmonize))
+            yield return new CastSpell(obj.Id, 0, Alternative: HarmonizeCast);
         // Mayhem: from the graveyard for its mayhem cost, if it was discarded this turn.
         if (KeywordCost(obj.Card, "Mayhem") is { } mayhem && State.ThisTurnEventList.OfType<Discarded>().Any(x => x.Card == obj.Id) && AdditionalPayable(mayhem, player, obj.Id, 0) && KeywordCastPayable(obj, player, mayhem))
             yield return new CastSpell(obj.Id, 0, Alternative: MayhemCast);
+    }
+
+    /// <summary>Whether the harmonize cost could be paid with the mana at hand, once reduced by the greatest power among the caster's untapped creatures.</summary>
+    bool HarmonizePayable(GameObject obj, PlayerId player, Cost cost)
+    {
+        if (cost is not PayMana symbols)
+            return false;
+        var harmonize = ManaCost.Parse(string.Concat(symbols.Symbols)).WithX(0);
+        var biggest = State.Battlefield.Where(x => x.Controller == player && !x.Tapped).Select(x => Characteristics.Of(State, x)).Where(x => x.IsCreature).Select(x => x.Power).DefaultIfEmpty(0).Max();
+        return ManaPayment.CanPay(State, player, CostToCast(obj, player, harmonize.AdjustGeneric(-Math.Max(0, biggest)).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj.Card), new ManaPayment.Purpose(Spell: obj));
+    }
+
+    /// <summary>Harmonize, as the spell is cast: the caster may tap a creature they control, and the harmonize cost less that creature's power is what's paid.</summary>
+    bool PlanHarmonize(GameObject obj, PlayerId player, Cost cost, ref ManaCost mana)
+    {
+        if (cost is not PayMana symbols)
+            return false;
+        var harmonize = ManaCost.Parse(string.Concat(symbols.Symbols)).WithX(0);
+        var untapped = State.Battlefield.Where(x => x.Controller == player && !x.Tapped && Characteristics.Of(State, x) is { IsCreature: true, Power: > 0 }).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        if (untapped.Count > 0 && Decide(new YesNo(player, $"Harmonize: tap a creature to reduce the cost of {obj.Card.Name} by its power?")).Yes
+            && Decide(new ChooseTargets(player, "Harmonize: tap a creature", untapped, 1, 1)).Targets?.FirstOrDefault(untapped.Contains) is { } picked && State.Object(picked.Object.Value) is { } tapped)
+        {
+            Tap(tapped.Id);
+            harmonize = harmonize.AdjustGeneric(-Math.Max(0, Characteristics.Of(State, tapped).Power));
+        }
+        mana = mana.Plus(harmonize);
+        return true;
     }
 
     /// <summary>Split second: while a spell with it is on the stack, players can't cast spells or activate abilities other than mana abilities.</summary>

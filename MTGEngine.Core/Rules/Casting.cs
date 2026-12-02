@@ -96,6 +96,11 @@ public sealed partial class Game
                 if (!PlanEmerge(obj, player, keywordCost, ref mana))
                     return;
             }
+            else if (alternative == HarmonizeCast)
+            {
+                if (!PlanHarmonize(obj, player, keywordCost, ref mana))
+                    return;
+            }
             else if (!PlanAdditional(keywordCost, player, id, 0, ref mana, actions, options))
                 return;
         }
@@ -258,7 +263,7 @@ public sealed partial class Game
         options.Add("From" + obj.Zone);
 
         MoveToZone(id, Zone.Stack, player);
-        if ((options.Contains("Flashback") || options.Contains("JumpStart") || options.Contains("Aftermath")) && State.Object(id) is { } onStack)
+        if ((options.Contains("Flashback") || options.Contains("JumpStart") || options.Contains("Aftermath") || options.Contains("Harmonized")) && State.Object(id) is { } onStack)
             Emit(new ZoneReplacementCreated(new ZoneReplacement("LeaveTheStack", [(id, onStack.ZoneChangeCount)], Zone.Exile, null)));
         if (actions.Count > 0)
         {

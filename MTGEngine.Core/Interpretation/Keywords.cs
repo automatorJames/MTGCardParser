@@ -9,7 +9,7 @@ public static class Keywords
         "Flying", "Reach", "Trample", "Vigilance", "Haste", "FirstStrike", "DoubleStrike", "Deathtouch", "Lifelink", "Menace", "Defender",
         "Indestructible", "Hexproof", "Shroud", "Infect", "Fear", "Intimidate", "Shadow", "Horsemanship", "Skulk",
         // Casting.
-        "Flash", "Kicker", "Multikicker", "Bargain", "Exploit", "Ascend", "Soulbond", "Mutate", "Emerge", "Conspire", "Replicate", "Convoke", "Flashback", "Buyback", "Affinity", "Rebound", "Madness", "Suspend", "Foretell",
+        "Flash", "Kicker", "Multikicker", "Bargain", "Exploit", "Ascend", "Soulbond", "Mutate", "Emerge", "Conspire", "Replicate", "Harmonize", "Convoke", "Flashback", "Buyback", "Affinity", "Rebound", "Madness", "Suspend", "Foretell",
         "Evoke", "Dash", "Plot", "Entwine", "Storm", "Delve", "Improvise", "Spree", "Offspring", "Warp", "Awaken", "Bestow", "Overload", "Escape", "Retrace", "SplitSecond", "Casualty", "Cascade", "Dredge", "Sneak", "Surge", "Spectacle", "Mayhem", "Escalate", "Gift", "Blitz", "JumpStart", "Prototype", "Splice", "Miracle",
         // Expanded into abilities (see KeywordAbilities).
         "Equip", "Cycling", "Typecycling", "Unearth", "Craft", "Champion", "Hideaway", "Reconfigure", "BattleCry", "ForMirrodin", "Mobilize", "Enlist", "Afterlife", "Provoke", "Increment", "Training", "Amplify", "Recover", "Devour", "Tribute", "LevelUp", "Crew", "Prowess", "Exalted", "Flanking", "Bushido", "Bloodthirst", "Ward", "Echo", "CumulativeUpkeep", "Vanishing", "Fading", "Soulshift", "Fabricate", "Backup", "StartYourEngines", "Renown", "Sunburst", "Learn", "Ninjutsu",
