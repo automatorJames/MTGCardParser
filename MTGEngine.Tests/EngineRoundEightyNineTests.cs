@@ -60,6 +60,24 @@ public sealed class EngineRoundEightyNineTests
     }
 
     [Fact]
+    public void ADelayedTriggerAboutACardStaysAboutThatCardAtTheUpkeep()
+    {
+        // Grinning Totem: "{2}, {T}, sacrifice this artifact: search target opponent's library for a card and exile it. … until the beginning of your next upkeep,
+        // you may play that card. at the beginning of your next upkeep, if you haven't played it, put it into its owner's graveyard."
+        var game = Started("Island", 3);
+        var totem = Put(game, Cards.Named("Grinning Totem"), 0);
+        game.Take(Assert.Single(game.LegalActions(new PlayerId(0)).OfType<ActivateAbility>(), x => x.Source == totem), new PlayerId(0));
+        game.ResolveStack();
+        var taken = Assert.Single(game.Log.OfType<ZoneMoved>(), x => x.To == Zone.Exile && x.From == Zone.Library).Object;
+        Assert.Equal(new PlayerId(1), game.State.Object(taken).Owner);
+
+        game.PlayTurn(new PlayerId(1));
+        game.PlayTurn(new PlayerId(0));
+        Assert.Equal(Zone.Graveyard, game.State.Object(taken).Zone);
+        Assert.DoesNotContain(game.Log, x => x is EffectSkipped);
+    }
+
+    [Fact]
     public void ImpendingEntersWithTimeCountersAndIsNotACreatureUntilTheyAreGone()
     {
         // Overlord of the Hauntwoods, {3}{G}{G}, impending 4—{1}{G}{G}: "at the beginning of your end step, remove a time counter from it."

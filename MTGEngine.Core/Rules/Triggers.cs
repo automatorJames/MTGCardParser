@@ -143,7 +143,11 @@ public static class Triggers
                 ? Match(when, evt, (after.Object(subject.Object.Value) ?? before.Object(subject.Object.Value) ?? source) with { Controller = delayed.Controller }, after, before)
                 : Match(when, evt, matchSource, after, before);
             if (matched is { Fires: true })
-                yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), matched.Subject ?? delayed.Subject, delayed.Controller, delayed, Amount: matched.Amount);
+            {
+                // "At the beginning of your next upkeep, if you haven't played it, put it into its owner's graveyard": "it" is the card the trigger was set up for, not the player whose upkeep it is.
+                var about = delayed.Subject is { IsObject: true } && matched.Subject is null or { IsPlayer: true } ? delayed.Subject : matched.Subject ?? delayed.Subject;
+                yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), about, delayed.Controller, delayed, Amount: matched.Amount);
+            }
         }
     }
 
