@@ -447,7 +447,7 @@ public static class KeywordActions
         var away = game.Decide(new ChooseTargets(chooser ?? player, toGraveyard ? "Surveil: cards to put into your graveyard" : "Scry: cards to put on the bottom", top.Select(TargetRef.Of).ToImmutableList(), 0, top.Count))
             .Targets?.Where(x => x.IsObject).Select(x => x.Object.Value).Where(top.Contains).Distinct().ToImmutableList() ?? [];
         var kept = top.Where(x => !away.Contains(x)).ToImmutableList();
-        game.Emit(new Scryed(player, kept, away));
+        game.Emit(new Scryed(player, kept, away, toGraveyard));
         foreach (var id in away)
             game.MoveToZone(id, toGraveyard ? Zone.Graveyard : Zone.Library, position: int.MaxValue);
     }

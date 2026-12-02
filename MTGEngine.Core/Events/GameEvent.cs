@@ -142,7 +142,7 @@ public sealed record DungeonCompleted(PlayerId Player) : GameEvent;
 public sealed record DoorUnlocked(ObjectId Room, bool Back, bool Fully, PlayerId Player) : GameEvent;
 /// <summary>A permanent phased out (or back in).</summary>
 public sealed record PhaseChanged(ObjectId Object, bool Out) : GameEvent;
-public sealed record Scryed(PlayerId Player, ImmutableList<ObjectId> Top, ImmutableList<ObjectId> Bottom) : GameEvent;
+public sealed record Scryed(PlayerId Player, ImmutableList<ObjectId> Top, ImmutableList<ObjectId> Bottom, bool Surveil = false) : GameEvent;
 
 /// <summary>Applies an event to a state. The only place state changes; the rules kernel only decides which events happen.</summary>
 public static class Reducer

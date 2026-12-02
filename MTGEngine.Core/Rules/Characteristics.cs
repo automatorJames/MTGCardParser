@@ -105,6 +105,9 @@ public sealed record Characteristics(
         // Cast for its prototype cost, it has the prototype's mana cost, color, power and toughness.
         else if (obj.WasCastWith("Prototyped") && obj.Zone is Zone.Battlefield or Zone.Stack)
             obj = obj with { Card = _prototyped.GetValue(obj.Card, Prototyped) };
+        // Cast for its impending cost, it isn't a creature while it has time counters.
+        if (obj.WasCastWith("Impending") && obj.Zone == Zone.Battlefield && obj.CountersOf("time") > 0 && obj.Card.Types.Contains("Creature"))
+            obj = obj with { Card = obj.Card with { Types = obj.Card.Types.Remove("Creature") } };
         var card = obj.Card;
         var power = card.Power ?? 0;
         var toughness = card.Toughness ?? 0;

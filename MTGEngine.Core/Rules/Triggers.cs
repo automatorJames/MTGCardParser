@@ -39,6 +39,9 @@ public static class Triggers
                 if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits limits && limits.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))
                     && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
                     continue;
+                // "Whenever you cycle another card for the first time each turn".
+                if (ability.Trigger is PlayerEvent { Timing: "FirstTimeEachTurn" } && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
+                    continue;
                 if (ability.Trigger is CombatEncounterEvent encounter)
                 {
                     foreach (var other in Encounters(encounter, evt, source, after))
@@ -143,7 +146,11 @@ public static class Triggers
                 ? Match(when, evt, (after.Object(subject.Object.Value) ?? before.Object(subject.Object.Value) ?? source) with { Controller = delayed.Controller }, after, before)
                 : Match(when, evt, matchSource, after, before);
             if (matched is { Fires: true })
-                yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), matched.Subject ?? delayed.Subject, delayed.Controller, delayed, Amount: matched.Amount);
+            {
+                // "At the beginning of your next upkeep, if you haven't played it, put it into its owner's graveyard": "it" is the card the trigger was set up for, not the player whose upkeep it is.
+                var about = delayed.Subject is { IsObject: true } && matched.Subject is null or { IsPlayer: true } ? delayed.Subject : matched.Subject ?? delayed.Subject;
+                yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), about, delayed.Controller, delayed, Amount: matched.Amount);
+            }
         }
     }
 
@@ -306,6 +313,24 @@ public static class Triggers
             }
 
             // "Whenever you're dealt damage": "that many" is the damage.
+            case PlayerEvent { Event: "PlaysALandOrCastsASpell" } playsOrCasts when evt is LandPlayed landOrCast:
+                return new Matched(PlayerIs(playsOrCasts.Player, landOrCast.Player, source), TargetRef.Of(landOrCast.Land));
+
+            case PlayerEvent { Event: "PlaysALandOrCastsASpell" } castsOrPlays when evt is SpellCast { Item: var castItem }:
+                return new Matched(PlayerIs(castsOrPlays.Player, castItem.Controller, source), castItem.Spell is { } castSpellId ? TargetRef.Of(castSpellId) : TargetRef.Of(castItem.Controller));
+
+            case PlayerEvent { Event: "PlaysALand" } plays when evt is LandPlayed land:
+                return new Matched(PlayerIs(plays.Player, land.Player, source), TargetRef.Of(land.Land));
+
+            case PlayerEvent { Event: "IsDealtNoncombatDamage" } burned when evt is DamageDealt { Target.IsPlayer: true, Combat: false } noncombat:
+                return new Matched(PlayerIs(burned.Player, noncombat.Target.Player.Value, source), noncombat.Target, Amount: noncombat.Amount);
+
+            case PlayerEvent { Event: "Surveils" } surveils when evt is Scryed { Surveil: true } surveilled:
+                return new Matched(PlayerIs(surveils.Player, surveilled.Player, source), TargetRef.Of(surveilled.Player));
+
+            case PlayerEvent { Event: "CyclesAnotherCard" } cyclesAnother when evt is AbilityActivated { Item: { Costs: { } cycleCosts, Source: { } cycledCard } } cycledOther && cycleCosts.Any(x => x is DiscardThis) && cycledCard != source.Id:
+                return new Matched(PlayerIs(cyclesAnother.Player, cycledOther.Item.Controller, source), TargetRef.Of(cycledOther.Item.Controller));
+
             case PlayerEvent { Event: "IsDealtDamage" } hurt when evt is DamageDealt { Target.IsPlayer: true } blow:
                 return new Matched(PlayerIs(hurt.Player, blow.Target.Player.Value, source), blow.Target, Amount: blow.Amount);
 
@@ -572,6 +597,14 @@ public static class Triggers
                     Subject(trigger, turnedUp.Object, source, after, before),
                 "Mutates" when evt is Mutated mutated =>
                     Subject(trigger, mutated.Object, source, after, before),
+                // "Whenever an aura becomes attached to this creature": attached after entering, or entering attached.
+                "BecomesAttached" when evt is Attached { To: { } attachedHost } attachedEvt && (trigger.Other is not Self || attachedHost == source.Id) =>
+                    Subject(trigger, attachedEvt.Attachment, source, after, before) is { Fires: true } m5 ? m5 with { Bound = attachedHost } : null,
+                "BecomesAttached" when evt is ZoneMoved { To: Zone.Battlefield, AttachTo: { } enteringHost } enteringAttached && (trigger.Other is not Self || enteringHost == source.Id) =>
+                    Subject(trigger, enteringAttached.Object, source, after, before) is { Fires: true } m6 ? m6 with { Bound = enteringHost } : null,
+                // "Whenever this equipment becomes unattached from a permanent": what it was attached to is bound.
+                "BecomesUnattached" when evt is Attached { To: null } detached && before.Object(detached.Attachment)?.AttachedTo is { } wasOn =>
+                    Subject(trigger, detached.Attachment, source, after, before) is { Fires: true } m7 ? m7 with { Bound = wasOn } : null,
                 "Transforms" or "EntersOrTransforms" or "TransformsInto" when evt is Transformed transformed =>
                     Subject(trigger, transformed.Object, source, after, before),
                 // "When this creature exploits a creature": the exploit sacrificed something; "that creature" is what was sacrificed.

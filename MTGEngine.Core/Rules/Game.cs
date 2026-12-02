@@ -704,6 +704,9 @@ public sealed partial class Game
                 continue;
             if (CanAffordToCast(obj, player))
                 actions.Add(new CastSpell(id, card.ManaCost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, card.ManaCost, null))) : 0));
+            // "You may cast spells from your hand without paying their mana costs", "you may cast dragon spells without paying their mana costs": a permanent's standing permission.
+            else if (FreeCastGranted(obj, player))
+                actions.Add(new CastSpell(id, 0, Free: true));
             // Morph and disguise: cast it face down as a 2/2 creature for {3}, at sorcery speed.
             if (sorcerySpeed && FaceUpKeyword(card) is not null && ManaPayment.CanPay(state, player, ManaCost.Parse("{3}")))
                 actions.Add(new CastSpell(id, 0, Alternative: FaceDownCast));
@@ -1903,6 +1906,9 @@ public sealed partial class Game
                     : 1;
                 Emit(new CountersChanged(id, "lore", chapter));
             }
+            // Impending N: cast for its impending cost, it enters with N time counters (and isn't a creature while it has any: Characteristics).
+            if (obj.WasCastWith("Impending") && KeywordAmount(obj.Card, "Impending") is { } impending && impending > 0)
+                Emit(new CountersChanged(id, "time", impending));
             // A daybound permanent entering starts the day if it's neither day nor night; if it's night, it enters transformed.
             if (obj.Card.Keywords.Contains("Daybound") && !State.Object(id).Transformed)
             {

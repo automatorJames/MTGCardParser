@@ -125,7 +125,7 @@ public static class InterpreterSupport
 {
     static readonly HashSet<Type> _abilities =
     [
-        typeof(KeywordLine), typeof(SpellAbility), typeof(TriggeredAbility), typeof(ActivatedAbility), typeof(StaticAbility),
+        typeof(KeywordLine), typeof(SpellAbility), typeof(TriggeredAbility), typeof(ActivatedAbility), typeof(StaticAbility), typeof(SameAbility),
         typeof(EffectLine), typeof(EnchantAbility), typeof(LabeledAbility), typeof(FlavorAbility), typeof(ReplacementAbility), typeof(LoyaltyAbility), typeof(ActivationLimits), typeof(Mode),
         typeof(ChapterAbility), typeof(AdditionalCost), typeof(AlternativeCost), typeof(DieResultRow), typeof(LevelRange), typeof(StationThresholdRow), typeof(StatsLine),
     ];
@@ -196,7 +196,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _objectEvents =
     [
-        "EntersTheBattlefield", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "ExploitsACreature", "Mutates", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
+        "EntersTheBattlefield", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
         "IsPutIntoAGraveyard", "LeavesTheBattlefield", "LeavesTheBattlefieldWithoutDying", "IsPutIntoExileFromTheBattlefield", "Attacks", "AttacksOrBlocks",
         "AttacksAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
@@ -256,6 +256,8 @@ public static class InterpreterSupport
             CantBeTargeted { Objects: Self } => true,
             // Looking at hidden cards changes nothing in the game (the engine keeps no secrets from its agents).
             Optional { Effect: LookAt } or LookAt => true,
+            // "You may cast spells from your hand without paying their mana costs": read where casts are offered (Game.FreeCastGranted).
+            Optional { Effect: PlayCard { Free: true, From: null or "Hand", Card: ObjectSelector } } => true,
             // "You may reveal this card from your opening hand. If you do, …": read as the game starts (Game.OpeningHands).
             Optional { Effect: Reveal { What: Self } } => true,
             Conditional { If: OutcomeCondition { Result: "Did" }, Then: Delayed, Else: null } => true,
@@ -390,7 +392,7 @@ public static class InterpreterSupport
             TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" } } => null,
             TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
             Delayed { When: PlayerAction or NamedEvent } delayed => $"Delayed[{delayed.When.GetType().Name}]",
-            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom") => $"PlayerEvent.{playerEvent.Event}",
+            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard") => $"PlayerEvent.{playerEvent.Event}",
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
             Term { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Value) => $"Term[PermanentDesignation.{designation.Value}]",
             Qualifier qualifier when qualifier.Vocabulary != "PermanentDesignation" && !_qualifierVocabularies.Contains(qualifier.Vocabulary ?? "") => $"Qualifier[{qualifier.Vocabulary}]",
@@ -408,7 +410,7 @@ public static class InterpreterSupport
             PayCost { Cost: PayMana mana } when mana.Symbols.Any(x => x.Contains('e', StringComparison.OrdinalIgnoreCase)) && !mana.Symbols.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)) => "PayCost.Energy",
             Controlled { Relation: not ("Control" or "Own") } controlled => $"Controlled.{controlled.Relation}",
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => x != "OutsideTheGame" && !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
-            ZoneRef { Position: not (null or "Top" or "Third" or "Bottom" or "TopOrBottom") } zone => $"ZoneRef.Position.{zone.Position}",
+            ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "Bottom" or "TopOrBottom") } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
             AdditionalTriggers { Event: not ("Entering" or "Dying" or "Attacking") } additional => $"AdditionalTriggers.{additional.Event}",
             HasDesignation { Designation: not "CitysBlessing" } designation => $"HasDesignation.{designation.Designation}",
@@ -448,7 +450,7 @@ public static class InterpreterSupport
             AmountOfManaSpent { Kind: { } spentKind } when Colors.OfName(spentKind) is null => $"AmountOfManaSpent.{spentKind}",
             // A standing rule's qualifiers are read as targets are chosen (Resolver.WardedFrom); a one-shot's aren't.
             CantBeTargeted { ByQualifiers: { Count: > 0 }, Duration: not null } => "CantBeTargeted.ByQualifiers",
-            PayCost { Times: not null } => "PayCost.Times",
+            PayCost { Times: not null } repeated when KeywordAbilities.CostOf(repeated.Cost) is not PayMana => "PayCost.Times",
             AlternativeCost { Spells: not (null or ObjectSelector) } => "AlternativeCost.Spells",
             // "{x}, {t}: draw a card. x is …": the engine still lets the player choose X.
             AmountOfManaSpent { From: not null } => "AmountOfManaSpent.From",
@@ -556,6 +558,8 @@ public static class InterpreterSupport
             GameOutcome { Cant: true, Result: "Win" or "Lose" } => true,
             EntersBattlefield { Objects: ObjectSelector or Union, If: null, With.Count: > 0 } => true,
             CombatRestriction { Duration: null } => true,
+            // "Damage that would be dealt by this creature can't be prevented": read as damage is prevented (Game.IsUnpreventable).
+            DamageCantBePrevented { Duration: null } => true,
             // "The flashback cost is equal to its mana cost": read where a granted flashback is cast (Game.FlashbackCostOf).
             KeywordCostIsManaCost { Keyword: "Flashback" } => true,
             MustCombat { Period: null or "EachCombat" } => true,
@@ -564,6 +568,9 @@ public static class InterpreterSupport
             CantPlay => true,
             CastAsThoughFlash { Extra: null } => true,
             Optional { Effect: CastAsThoughFlash { Extra: null }, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } => true,
+            // "As long as …, you may cast this spell as though it had flash", "you may look at the top card of your library any time", "you may play lands from the top of your library": the permission is the static (CardDefinition.AsStatic).
+            Optional { Effect: CastAsThoughFlash { Extra: null } or LookAt } => true,
+            Optional { Effect: MayPlayFrom permitted } => Game.PlayFromHandled(permitted),
             // Attack and block taxes, paid as attackers or blockers are declared.
             UnlessPaid { Effect: CombatRestriction { Cant: var taxed, If: null, Modifiers: null or { Count: 0 } }, Payment: { Cost: PayMana or ActionCost, Player: null } } when taxed.All(x => x is "Attack" or "Block" or "BeBlocked") => true,
             MayNotUntap => true,
@@ -614,7 +621,7 @@ public static class InterpreterSupport
             "CardType" or "CreatureType" or "LandType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype" or "ManaColor" => true,
             "TypeDesignation" => aspect.Value is "ChosenType" or "ChosenColor",
             "Supertype" => aspect.Value is "Snow" or "Legendary",
-            "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared",
+            "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared" or "Renowned",
             nameof(ChosenCharacteristic) => aspect.Value is "ColorOfYourChoice" or "ColorOrColorsOfYourChoice" or "BasicLandTypeOfYourChoice" or "CreatureTypeOfYourChoice",
             _ => false,
         };

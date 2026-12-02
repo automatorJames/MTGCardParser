@@ -410,6 +410,8 @@ public sealed record CardDefinition(
             // "You may cast creature spells as though they had flash": likewise; "any player may …" keeps its chooser (Game.RestrictionsOn).
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } anyone } => new StaticAbility(anyone),
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash flash } } => new StaticAbility(flash),
+            // "Combat damage that would be dealt by creatures you control can't be prevented": a standing rule (Game.IsUnpreventable).
+            EffectLine { Effect: DamageCantBePrevented { Duration: null } cantPrevent } => new StaticAbility(cantPrevent),
             // "You may have this creature assign its combat damage as though it weren't blocked": always taken (Combat.DealCombatDamage).
             EffectLine { Effect: Optional { Effect: AssignsDamageAsThoughUnblocked { Duration: null } unblocked } } => new StaticAbility(unblocked),
             // "You may cast this spell as though it had flash if you control a faerie": the permission, under its condition (Game.AsThoughFlash).

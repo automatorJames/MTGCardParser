@@ -404,9 +404,9 @@ public static class Conditions
             case IsKind kind:
             {
                 var objects = Resolver.Objects(kind.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
-                // "If it's a land card" about what was revealed, when nothing was: it isn't.
+                // "If it's a land card" about what was revealed, when nothing was, or "if the top card of target player's graveyard is a creature card" with none there: it isn't.
                 if (objects.Count == 0)
-                    return kind.Object is ObjectSelector { Quantifier: Quantifier.Those or Quantifier.Attached } or Reference ? kind.Negated : null;
+                    return kind.Object is ObjectSelector { Quantifier: Quantifier.Those or Quantifier.Attached or Quantifier.Count } or ObjectSelector { Filter.Zone: not null } or Reference ? kind.Negated : null;
                 var holds = objects.All(obj =>
                 {
                     var traits = Characteristics.Of(state, obj);
@@ -468,7 +468,8 @@ public static class Conditions
             case IsInZone inZone:
             {
                 var objects = Resolver.Objects(inZone.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
-                return objects.Count == 0 ? null : Enum.TryParse<Zone>(inZone.Place.Zone, out var zone) && objects.All(x => x.Zone == zone);
+                // "If you haven't played it": a reference to nothing (the card was not found, or is gone) is not in the zone.
+                return objects.Count == 0 ? (inZone.Object is Reference ? false : null) : Enum.TryParse<Zone>(inZone.Place.Zone, out var zone) && objects.All(x => x.Zone == zone);
             }
             case ItsPhase phase:
             {
