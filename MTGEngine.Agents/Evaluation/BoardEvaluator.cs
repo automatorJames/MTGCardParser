@@ -25,10 +25,10 @@ public sealed class BoardEvaluator
     /// <summary>Each term's weights, by name: (for the player's own side, for the opponents' side).</summary>
     public ImmutableDictionary<string, (double Mine, double Theirs)> Weights { get; }
 
-    /// <summary>The score difference that makes a win about 73% likely (one logistic unit): see <see cref="WinProbability"/>. The default, 2.7, is the best fit over random corpus games (evalcheck, 2026-12-01).</summary>
+    /// <summary>The score difference that makes a win about 73% likely (one logistic unit): see <see cref="WinProbability"/>. The default, 5.5, goes with the fitted weights of <see cref="EvaluationTerms.Standard"/> (evalcheck, 2026-12-02).</summary>
     public double Scale { get; }
 
-    public BoardEvaluator(IReadOnlyList<EvaluationTerm> terms, IReadOnlyDictionary<string, (double Mine, double Theirs)> weights = null, double scale = 2.7)
+    public BoardEvaluator(IReadOnlyList<EvaluationTerm> terms, IReadOnlyDictionary<string, (double Mine, double Theirs)> weights = null, double scale = 5.5)
     {
         Terms = terms;
         Weights = terms.ToImmutableDictionary(x => x.Name, x => weights?.GetValueOrDefault(x.Name, (x.Weight, x.Weight)) ?? (x.Weight, x.Weight));

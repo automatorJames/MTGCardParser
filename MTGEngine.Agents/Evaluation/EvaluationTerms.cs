@@ -4,32 +4,33 @@ using MTGRulesIR.Model;
 namespace MTGEngine.Agents.Evaluation;
 
 /// <summary>
-/// The standard evaluation terms, valued in about one card in hand each. The defaults are hand-set starting points, meant
-/// to be tuned (step 5) rather than trusted: what matters now is that each term points the right way and the terms are on
-/// one scale. A term for a new resource or mechanic is one more entry here. Each value is zero where a player stands at
+/// The standard evaluation terms. The weights are fitted (evalcheck, 2026-12-02): logistic regression on who won 2,000
+/// heuristic-agent games of coherent corpus decks, from both players' sides, rescaled so a creature's value weighs 1.
+/// Searching with them beat searching with the earlier hand-set weights (all 1, mana sources 0.6) 182 to 114 over 300
+/// games. Poison and Resources are too rare in those games to fit and keep their hand-set 1. A term for a new resource or mechanic is one more entry here. Each value is zero where a player stands at
 /// the start of a game (no permanents, starting life), so a side's weight scales what that side gained or lost.
 /// </summary>
 public static class EvaluationTerms
 {
     public static IReadOnlyList<EvaluationTerm> Standard { get; } =
     [
-        new("Life", 1, (board, p) => LifeValue(board.State.Player(p).Life) - LifeValue(board.State.StartingLife),
+        new("Life", 1.73, (board, p) => LifeValue(board.State.Player(p).Life) - LifeValue(board.State.StartingLife),
             "Life against the starting life (zero at the start, negative below it), with diminishing returns: about 0.1 card a point at 20, 0.6 at 5. Losing the game is handled apart. Measured from the start so that weighing one side more weighs that side's losses more."),
         new("Poison", 1, (board, p) => -PoisonCost(board.State.Player(p).Poison),
             "Poison counters, worse as they near ten."),
-        new("Hand", 1, (board, p) => HandValue(board.State.Player(p).Hand.Count),
+        new("Hand", 0.77, (board, p) => HandValue(board.State.Player(p).Hand.Count),
             "Cards in hand, the unit of the scale; past seven each counts half (they'll be discarded or sit uncast)."),
-        new("Library", 1, (board, p) => -DeckingCost(board.State.Player(p).Library.Count),
+        new("Library", 2.75, (board, p) => -DeckingCost(board.State.Player(p).Library.Count),
             "Running out of cards to draw: nothing until fewer than five are left."),
-        new("ManaSources", 0.6, (board, p) => ManaValue(board.Permanents(p).Count(x => IsManaSource(x.Object, x.Traits))),
+        new("ManaSources", 1.16, (board, p) => ManaValue(board.Permanents(p).Count(x => IsManaSource(x.Object, x.Traits))),
             "Lands and other permanents that make mana, with diminishing returns past six."),
         new("Creatures", 1, (board, p) => board.Creatures(p).Sum(x => CreatureValue(x.Object, x.Traits)),
             "Each creature by its current power and toughness, its keywords (evasion counting with its power) and its other abilities."),
-        new("Planeswalkers", 1, (board, p) => board.Permanents(p).Where(x => x.Traits.Types.Contains("Planeswalker")).Sum(x => 1 + 0.3 * x.Object.CountersOf("loyalty")),
+        new("Planeswalkers", 0.57, (board, p) => board.Permanents(p).Where(x => x.Traits.Types.Contains("Planeswalker")).Sum(x => 1 + 0.3 * x.Object.CountersOf("loyalty")),
             "Each planeswalker, more with more loyalty."),
-        new("OtherPermanents", 1, (board, p) => board.Permanents(p).Where(x => IsOtherPermanent(x.Traits)).Sum(x => 0.5 + 0.25 * x.Object.Card.ManaCost.ManaValue),
+        new("OtherPermanents", 0.36, (board, p) => board.Permanents(p).Where(x => IsOtherPermanent(x.Traits)).Sum(x => 0.5 + 0.25 * x.Object.Card.ManaCost.ManaValue),
             "Artifacts, enchantments and battles that aren't creatures or lands, by mana value as a stand-in for what they do."),
-        new("Clock", 1, (board, p) => ClockValue(board, p),
+        new("Clock", 3.68, (board, p) => ClockValue(board, p),
             "How soon the player's creatures could kill the opponent if unblocked: two for one turn, one for two, half for four."),
         new("Resources", 1, (board, p) => ResourceValue(board.State.Player(p)),
             "Energy, speed, dungeon progress and the city's blessing."),
