@@ -86,6 +86,8 @@ public static class Quantities
             // "You gain life equal to the life lost this way": what the step before did.
             case AmountThisWay { Kind: "LifeLost" or "DamageDealt" or "DamagePrevented" }:
                 return ctx.LastAmount;
+            case AmountThisWay { Kind: "ExcessDamage" }:
+                return ctx.Excess;
             case TotalOf total:
                 return Resolver.Objects(total.Of, ctx).Select(ctx.State.Object).Where(x => x is not null)
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));

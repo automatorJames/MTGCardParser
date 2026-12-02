@@ -444,7 +444,6 @@ public static class InterpreterSupport
             Remains remains when remains.State is not ("Tapped" or "Untapped" or "OnTheBattlefield" or "Exiled") => $"Remains.{remains.State}",
             GameOutcome { Result: not ("Win" or "Lose") } outcome => $"GameOutcome.{outcome.Result}",
             AmountOfManaSpent { Kind: { } spentKind } when Colors.OfName(spentKind) is null => $"AmountOfManaSpent.{spentKind}",
-            AmountThisWay { Kind: "ExcessDamage" } => "AmountThisWay.ExcessDamage",
             // A standing rule's qualifiers are read as targets are chosen (Resolver.WardedFrom); a one-shot's aren't.
             CantBeTargeted { ByQualifiers: { Count: > 0 }, Duration: not null } => "CantBeTargeted.ByQualifiers",
             PayCost { Times: not null } => "PayCost.Times",

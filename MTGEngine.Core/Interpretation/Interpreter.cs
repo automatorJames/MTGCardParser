@@ -260,6 +260,7 @@ public static class Interpreter
             {
                 var sources = damage.Source is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(damage.Source, ctx);
                 var total = 0;
+                var excess = 0;
                 List<TargetRef> hit = [];
                 // "Each creature deals damage to itself equal to its power", "up to two target creatures each deal damage
                 // equal to their power": each source deals its own, with "its" and "itself" meaning that source.
@@ -309,12 +310,15 @@ public static class Interpreter
                     {
                         if (shares[n] <= 0)
                             continue;
+                        // "Excess damage is dealt to that creature's controller instead": what is dealt beyond what would be lethal.
+                        if (targets[n].IsObject && game.State.Object(targets[n].Object.Value) is { } victim && Characteristics.Of(game.State, victim) is { IsCreature: true } victimTraits)
+                            excess += Math.Max(0, shares[n] - Math.Max(0, victimTraits.Toughness - victim.Damage));
                         game.DealDamage(source, targets[n], shares[n], combat: false);
                         total += shares[n];
                         hit.Add(targets[n]);
                     }
                 }
-                return ctx with { LastAmount = total, Last = hit.Count > 0 ? hit.ToImmutableList() : ctx.Last };
+                return ctx with { LastAmount = total, Excess = excess, Last = hit.Count > 0 ? hit.ToImmutableList() : ctx.Last };
             }
 
             case Draw draw:
@@ -1366,6 +1370,15 @@ public static class Interpreter
                 if (UntilTurn(play.Duration, state, player) is null)
                     return Skipped(game, play, "play duration", ctx);
                 game.GrantPlay(play, cards, player, ctx);
+                return ctx;
+            }
+
+            // "Exile the top x cards of their library face down. You may look at and play those cards …": a permission for the cards named, granted like a play of them.
+            case MayPlayFrom { Among: { } among } from:
+            {
+                var player = from.Player is null ? ctx.Controller : Resolver.Players(from.Player, ctx).FirstOrDefault(ctx.Controller);
+                var cards = Resolver.Objects(among, ctx);
+                game.GrantPlay(new PlayCard(from.Player, among, from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx);
                 return ctx;
             }
 

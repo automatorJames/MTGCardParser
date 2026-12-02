@@ -17,7 +17,8 @@ public sealed record EffectContext(
     int LastAmount = 0,
     ImmutableList<TargetRef> Affected = null,
     GameState Frozen = null,
-    ImmutableList<TargetRef> Rest = null)
+    ImmutableList<TargetRef> Rest = null,
+    int Excess = 0)
 {
     public GameState State => Frozen ?? Game.State;
 

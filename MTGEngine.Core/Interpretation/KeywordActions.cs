@@ -3,7 +3,11 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher"];
+    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower"];
+
+    /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
+    static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
+        Abilities: [new LoyaltyAbility(new Fixed(-1), new KeywordAction([new KeywordInstance("Surveil", new Fixed(1))])), new LoyaltyAbility(new Fixed(-3), new Draw(new PlayerSelector(PlayerKind.You), new Fixed(1)))]);
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
@@ -345,6 +349,17 @@ public static class KeywordActions
                         if (!game.CastFree(copy, ctx.Controller))
                             game.Emit(new Note($"{encoded.Card.Name}: the copy could not be cast"));
                     }
+                    break;
+                }
+                // Empower N: N loyalty counters on a Jace planeswalker you control; the Jace token is created first if you control none.
+                case "Empower":
+                {
+                    var state = game.State;
+                    var jace = state.Battlefield.FirstOrDefault(x => x.Controller == ctx.Controller && x.Card.IsPlaneswalker && Characteristics.Of(state, x).Subtypes.Contains("Jace"))?.Id
+                        ?? game.CreateToken(_jaceToken, ctx.Controller);
+                    if (amount > 0)
+                        game.Emit(new CountersChanged(jace, "loyalty", amount));
+                    ctx = ctx with { Last = [TargetRef.Of(jace)], Affected = [TargetRef.Of(jace)] };
                     break;
                 }
                 // Support N: a +1/+1 counter on each of up to N other creatures, chosen as it happens.
