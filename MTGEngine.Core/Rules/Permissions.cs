@@ -26,7 +26,7 @@ public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnl
 public sealed partial class Game
 {
     /// <summary>"You may play that card this turn": a permission for each card, or for "without paying its mana cost" with no duration, the chance to cast it now.</summary>
-    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx)
+    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false)
     {
         if (play.Free && play.Duration is null)
         {
@@ -43,7 +43,7 @@ public sealed partial class Game
         }
 
         var until = Interpreter.UntilTurn(play.Duration, State, player);
-        var expires = until is null or -1 ? State.Turn : until;
+        int? expires = indefinite ? null : until is null or -1 ? State.Turn : until;
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free)));

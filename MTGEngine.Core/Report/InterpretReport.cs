@@ -180,7 +180,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _predicates =
     [
         typeof(HasKeywords), typeof(HasStats), typeof(CharacteristicBound), typeof(CharacteristicCompared), typeof(HasExtreme), typeof(Distinct), typeof(Related), typeof(ActedOn), typeof(CastFrom), typeof(QualifierChoice), typeof(QualifiedKind), typeof(Compared), typeof(CastDuring),
-        typeof(CastBy), typeof(WithCounters), typeof(Satisfying), typeof(ChosenBy), typeof(OfChosen), typeof(Targeting), typeof(SharesCharacteristic), typeof(Named), typeof(InCombatWith), typeof(RelativeCharacteristic), typeof(WithKeyword),
+        typeof(CastBy), typeof(WithCounters), typeof(Satisfying), typeof(ChosenBy), typeof(OfChosen), typeof(Targeting), typeof(SharesCharacteristic), typeof(SharedController), typeof(Named), typeof(InCombatWith), typeof(RelativeCharacteristic), typeof(WithKeyword),
     ];
 
     static readonly HashSet<Type> _durations =
@@ -414,7 +414,9 @@ public static class InterpreterSupport
             HasDesignation { Designation: not "CitysBlessing" } designation => $"HasDesignation.{designation.Designation}",
             MTGRulesIR.Model.ChoiceMade { Choice: not ("GiftPromised" or "EvidenceCollected" or "TributeNotPaid" or "TributePaid") } made => $"ChoiceMade.{made.Choice}",
             // "Until this leaves the battlefield" is kept as a linked exile; other events aren't watched for.
-            UntilEvent { Event: not ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => "UntilEvent",
+            // Exiling "until" something other than this leaving the battlefield isn't linked to anything yet.
+            Exile { Until: UntilEvent { Event: not ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } } => "Exile.Until",
+            UntilEvent { Event: not (ObjectEvent or SpellCastEvent) } => "UntilEvent",
             PutCounters { Counters.Kind: null, Counters.Count: not (null or Special { Kind: "All" }) } => "PutCounters.Kind",
             ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" or "ThatColor" or "AnyTypeProduced" or "AnyTypeCouldProduce" or "AnyColorCouldProduce") } choice => $"ManaChoice.{choice.Choice}",
             ManaChoice { Choice: "AnyTypeCouldProduce" or "AnyColorCouldProduce", Producer: null } => "ManaChoice.CouldProduce.Producer",
@@ -555,6 +557,8 @@ public static class InterpreterSupport
             GameOutcome { Cant: true, Result: "Win" or "Lose" } => true,
             EntersBattlefield { Objects: ObjectSelector or Union, If: null, With.Count: > 0 } => true,
             CombatRestriction { Duration: null } => true,
+            // "The flashback cost is equal to its mana cost": read where a granted flashback is cast (Game.FlashbackCostOf).
+            KeywordCostIsManaCost { Keyword: "Flashback" } => true,
             MustCombat { Period: null or "EachCombat" } => true,
             CantBeTargeted { Duration: null } => true,
             SetStats => true,

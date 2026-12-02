@@ -148,7 +148,7 @@ public static class Triggers
     }
 
     /// <summary>Whether a trigger fires, what it's about, and (when that's a player) the object its subject's selector matched ("that land").</summary>
-    sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null);
+    internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null);
 
     internal static bool Victim(TargetRef target, PlayerId criminal, GameState state) =>
         target.IsPlayer ? target.Player != criminal
@@ -248,7 +248,7 @@ public static class Triggers
             _ => false,
         };
 
-    static Matched Match(Event trigger, GameEvent evt, GameObject source, GameState after, GameState before)
+    internal static Matched Match(Event trigger, GameEvent evt, GameObject source, GameState after, GameState before)
     {
         switch (trigger)
         {

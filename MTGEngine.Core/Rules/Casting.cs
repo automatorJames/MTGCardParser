@@ -713,7 +713,7 @@ public sealed partial class Game
     {
         switch (effect)
         {
-            case Conditional { If: WasCastWith { Spell: Self, Twice: false } cast } conditional:
+            case Conditional { If: WasCastWith { Spell: Self or Reference { Text: "ThisSpell" }, Twice: false } cast } conditional:
             {
                 var taken = options.Contains(cast.How) != cast.Negated;
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);

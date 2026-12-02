@@ -1374,11 +1374,12 @@ public static class Interpreter
             }
 
             // "Exile the top x cards of their library face down. You may look at and play those cards …": a permission for the cards named, granted like a play of them.
-            case MayPlayFrom { Among: { } among } from:
+            case MayPlayFrom from when from.Among is not null || from.Plays.All(x => x.What is Self):
             {
                 var player = from.Player is null ? ctx.Controller : Resolver.Players(from.Player, ctx).FirstOrDefault(ctx.Controller);
-                var cards = Resolver.Objects(among, ctx);
-                game.GrantPlay(new PlayCard(from.Player, among, from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx);
+                var cards = from.Among is { } among ? Resolver.Objects(among, ctx) : ctx.Source is { } own ? [own] : [];
+                // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
+                game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, indefinite: from.Among is null && from.Duration is null);
                 return ctx;
             }
 
@@ -1856,6 +1857,8 @@ public static class Interpreter
             UntilPhase { Phase.Phase: "Turn", Phase.Next: true } => state.Turn + 1,
             UntilPhase { Phase.Phase: "Untap" or "Upkeep" or "YourNextTurn" } => state.Turn + 1,
             While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => -1,
+            // "Until a player casts a creature spell", "until this card is cast from exile": kept until the event (Hold, Game.PutTriggersOnStack).
+            UntilEvent { Event: ObjectEvent or SpellCastEvent } => -1,
             _ => null,
         };
 
@@ -1979,6 +1982,7 @@ public static class Interpreter
         {
             While lasting => temporary with { UntilEndOfTurn = null, While = lasting.Condition, WhileSource = ctx.Source, WhileController = ctx.Controller },
             UntilThisLeaves when ctx.Source is { } source && ctx.State.Object(source) is { } holder => temporary with { UntilEndOfTurn = null, WhileSource = source, WhileSourceZoneChanges = holder.ZoneChangeCount },
+            UntilEvent { Event: ObjectEvent or SpellCastEvent } ending => temporary with { UntilEndOfTurn = null, Until = ending.Event, WhileSource = ctx.Source, WhileController = ctx.Controller },
             _ => temporary,
         };
     }

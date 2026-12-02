@@ -429,6 +429,9 @@ public static class Resolver
             return bound;
         if (reference.Text is "who")
             return ctx.Subject is { } who ? [who] : [];
+        // "If this spell's additional cost was paid": the spell itself.
+        if (reference.Text is "ThisSpell")
+            return ctx.Source is { } thisSpell ? [TargetRef.Of(thisSpell)] : [];
         // "At the beginning of your upkeep, reveal the top card … its mana value": an object word means the objects just acted on, not the player the trigger is about.
         if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is "it" or "its" or "it's" && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } acted)
             return acted;
