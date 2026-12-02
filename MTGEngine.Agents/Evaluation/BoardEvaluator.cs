@@ -41,6 +41,24 @@ public sealed class BoardEvaluator
     public BoardEvaluator With(IReadOnlyDictionary<string, (double Mine, double Theirs)> weights, double? scale = null) =>
         new(Terms, Weights.SetItems(weights), scale ?? Scale);
 
+    /// <summary>The weights and scale as JSON: <c>{"Scale": 1, "Weights": {"Life": [mine, theirs], …}}</c>.</summary>
+    public string ToJson() =>
+        System.Text.Json.JsonSerializer.Serialize(
+            new WeightsFile(Scale, Weights.OrderBy(x => x.Key, StringComparer.Ordinal).ToDictionary(x => x.Key, x => new[] { x.Value.Mine, x.Value.Theirs })),
+            new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+
+    /// <summary>These terms with the weights and scale read from <see cref="ToJson"/>'s form; terms it doesn't name keep their weights.</summary>
+    public BoardEvaluator WithJson(string json)
+    {
+        var file = System.Text.Json.JsonSerializer.Deserialize<WeightsFile>(json) ?? throw new FormatException("no weights");
+        var unknown = file.Weights.Keys.Where(x => !Weights.ContainsKey(x)).ToList();
+        if (unknown.Count > 0)
+            throw new FormatException($"unknown terms: {string.Join(", ", unknown)}");
+        return With(file.Weights.ToDictionary(x => x.Key, x => (x.Value[0], x.Value[1])), file.Scale);
+    }
+
+    sealed record WeightsFile(double Scale, Dictionary<string, double[]> Weights);
+
     /// <summary>The same weights with only some terms: an ablation, or a simpler evaluator to compare against.</summary>
     public BoardEvaluator Only(Func<EvaluationTerm, bool> keep) => new(Terms.Where(keep).ToList(), Weights, Scale);
 

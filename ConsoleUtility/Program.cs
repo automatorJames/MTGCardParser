@@ -87,9 +87,9 @@ internal class Program
                 LookaheadCommands.Bench(args[1], int.TryParse(args.ElementAtOrDefault(2), out var benchGames) ? benchGames : 20, int.TryParse(args.ElementAtOrDefault(3), out var benchSeed) ? benchSeed : 1);
                 break;
 
-            // evalcheck rules.jsonl [games] [seed]: how well the board evaluation predicts the winners of random corpus games, against simpler evaluators, each term left out, and weights fitted to half the games.
+            // evalcheck rules.jsonl [games=1000] [seed=1] [agent=heuristic] [coherent=1] [out=weights.json]: how well the board evaluation predicts the winners of corpus games, against simpler evaluators, each term left out, and weights fitted to half the games; out saves weights fitted to all of them.
             case "evalcheck":
-                EvaluationCommands.Check(args[1], int.TryParse(args.ElementAtOrDefault(2), out var evalGames) ? evalGames : 1000, int.TryParse(args.ElementAtOrDefault(3), out var evalSeed) ? evalSeed : 1);
+                EvaluationCommands.Check(args[1], args.Skip(2));
                 break;
 
             // arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=48] [horizon=1] [combat=1] [maxturns=40]: agent A against agent B (random, heuristic, search, search-random) over corpus deck pairs, each pair played with decks and seats swapped.

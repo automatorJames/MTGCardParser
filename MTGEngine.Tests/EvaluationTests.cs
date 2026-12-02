@@ -146,4 +146,16 @@ public sealed class EvaluationTests
         Assert.Equal(Eval.Terms.Count * 2, features.Length);
         Assert.Equal(Score(game), Eval.Terms.Select((t, i) => Eval.Weights[t.Name].Mine * features[2 * i] - Eval.Weights[t.Name].Theirs * features[2 * i + 1]).Sum(), 6);
     }
+
+    [Fact]
+    public void SavedWeightsLoadBackTheSame()
+    {
+        var tuned = BoardEvaluator.Default.With(new Dictionary<string, (double, double)> { ["Life"] = (0.31, 0.29), ["Clock"] = (0.67, 0.6) }, scale: 1);
+        var loaded = BoardEvaluator.Default.WithJson(tuned.ToJson());
+
+        Assert.Equal(tuned.Scale, loaded.Scale);
+        foreach (var term in tuned.Terms)
+            Assert.Equal(tuned.Weights[term.Name], loaded.Weights[term.Name]);
+        Assert.Throws<FormatException>(() => BoardEvaluator.Default.WithJson("""{"Scale": 1, "Weights": {"Lief": [1, 1]}}"""));
+    }
 }

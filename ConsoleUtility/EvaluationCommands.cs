@@ -2,43 +2,57 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using MTGEngine.Agents;
 using MTGEngine.Agents.Evaluation;
+using MTGEngine.Agents.Heuristics;
 using MTGEngine.Core;
 
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>evalcheck rules.jsonl [games] [seed]</c>: how well the board evaluation predicts who wins. Plays random games of
-/// corpus decks, takes the position at the start of each player's first main phase, and asks each evaluator whether the
-/// player whose turn it is will win: accuracy, log loss at the best scale, and both by stage of the game. Compares the
-/// standard evaluator with life alone and with each term left out, and with weights fitted to half the games
-/// (logistic regression) and tested on the other half.
+/// <c>evalcheck rules.jsonl [games=1000] [seed=1] [agent=heuristic] [coherent=1] [out=weights.json]</c>: how well the board
+/// evaluation predicts who wins. Plays corpus games between two agents of a kind (<c>random</c> or <c>heuristic</c>), takes
+/// the position at the first decision of each turn (where a rollout's horizon ends), and asks each evaluator, for each
+/// player, whether that player will win: accuracy, log loss at the best scale, and accuracy by stage of the game. Compares
+/// the standard evaluator with life alone and with each term left out, and with weights fitted to half the games
+/// (logistic regression) and tested on the other half. With <c>out</c>, weights fitted to all the games are saved for
+/// <see cref="BoardEvaluator.WithJson"/> (the arena's <c>eval=</c>).
 /// <para>
-/// Random agents play badly, so the games say what a position is worth in random hands, not good ones: read the
-/// comparisons, not the fitted weights, until the games are the bot's own.
+/// Each position is taken from both players' sides, so the fit is symmetric and needs no term for whose turn it is.
+/// The games say what a position is worth when both sides play like the agent: the heuristic agent's games are nearer
+/// the search's own than random ones.
 /// </para>
 /// </summary>
 static class EvaluationCommands
 {
     sealed record Sample(GameState State, PlayerId Player, int Turn, bool Won, int Game);
 
-    /// <summary>Plays as the inner agent, noting the position at each player's first action choice in a first main phase.</summary>
-    sealed class Sampler(IDecisionMaker inner, List<(GameState, PlayerId, int)> samples) : IDecisionMaker
+    /// <summary>Plays as the inner agent; the first of a game's samplers to decide in a turn notes the position.</summary>
+    sealed class Sampler(IDecisionMaker inner, List<(GameState, int)> samples) : IDecisionMaker
     {
-        int _lastTurn = -1;
-
         public DecisionResponse Decide(GameState state, Decision decision)
         {
-            if (decision is ChooseAction && state.Step == Step.Main1 && decision.Player == state.ActivePlayer && state.Turn != _lastTurn)
-            {
-                _lastTurn = state.Turn;
-                samples.Add((state, decision.Player, state.Turn));
-            }
+            lock (samples)
+                if (samples.Count == 0 || samples[^1].Item2 != state.Turn)
+                    samples.Add((state, state.Turn));
             return inner.Decide(state, decision);
         }
     }
 
-    public static void Check(string rulesPath, int games, int seed)
+    public static void Check(string rulesPath, IEnumerable<string> settings)
     {
+        var options = settings.Select(x => x.Split('=', 2)).Where(x => x.Length == 2).ToDictionary(x => x[0], x => x[1]);
+        int Number(string key, int fallback) => int.TryParse(options.GetValueOrDefault(key), out var value) ? value : fallback;
+        var games = Number("games", 1000);
+        var seed = Number("seed", 1);
+        var agent = options.GetValueOrDefault("agent", "heuristic");
+        var coherent = Number("coherent", 1) != 0;
+        IDecisionMaker Make(int agentSeed) =>
+            agent switch
+            {
+                "random" => new RandomAgent(agentSeed),
+                "heuristic" => new HeuristicAgent(agentSeed),
+                _ => throw new ArgumentException($"unknown agent {agent}: random or heuristic"),
+            };
+
         var decks = new CorpusDecks(rulesPath);
         var clock = Stopwatch.StartNew();
         var collected = new ConcurrentBag<Sample>();
@@ -46,11 +60,12 @@ static class EvaluationCommands
         Parallel.For(0, games, g =>
         {
             var gameSeed = seed + g;
-            var noted = new List<(GameState, PlayerId, int)>();
-            var game = Game.Start(decks.For(gameSeed), [new Sampler(new RandomAgent(gameSeed), noted), new Sampler(new RandomAgent(gameSeed + 7919), noted)], gameSeed);
+            var noted = new List<(GameState, int)>();
+            var deck = coherent ? decks.Coherent(gameSeed) : decks.For(gameSeed);
+            var game = Game.Start(deck, [new Sampler(Make(gameSeed), noted), new Sampler(Make(gameSeed + 7919), noted)], gameSeed);
             try
             {
-                game.Run(maxTurns: 30);
+                game.Run(maxTurns: 40);
             }
             catch (Exception)
             {
@@ -59,19 +74,20 @@ static class EvaluationCommands
             if (game.State.Winner is not { } winner)
                 return;
             Interlocked.Increment(ref decided);
-            foreach (var (state, player, turn) in noted)
-                collected.Add(new Sample(state, player, turn, player == winner, g));
+            foreach (var (state, turn) in noted)
+                foreach (var player in state.Players)
+                    collected.Add(new Sample(state, player.Id, turn, player.Id == winner, g));
         });
-        var samples = collected.OrderBy(x => x.Game).ThenBy(x => x.Turn).ToList();
-        Console.WriteLine($"{games:N0} games, {decided:N0} won by someone, {samples.Count:N0} positions; {clock.Elapsed.TotalSeconds:N0} s");
-        Console.WriteLine("Predicting whether the player whose turn it is wins, at the start of their main phase. Log loss of a coin is 0.693.");
+        var samples = collected.OrderBy(x => x.Game).ThenBy(x => x.Turn).ThenBy(x => x.Player.Value).ToList();
+        Console.WriteLine($"{games:N0} games of {agent} agents on {(coherent ? "coherent" : "any-color")} decks, {decided:N0} won by someone, {samples.Count:N0} positions (each from both sides); {clock.Elapsed.TotalSeconds:N0} s");
+        Console.WriteLine("Predicting whether each player wins, at the first decision of each turn. Log loss of a coin is 0.693.");
         Console.WriteLine($"{"evaluator",-26}{"accuracy",10}{"log loss",10}{"scale",7}   accuracy by turn: 1-4 / 5-8 / 9+");
 
         var standard = BoardEvaluator.Default;
-        void Report(string name, Func<Sample, double> score, IReadOnlyList<Sample> over)
+        void Report(string name, Func<Sample, double> score, IReadOnlyList<Sample> over, bool fixedScale = false)
         {
             var scored = over.Select(x => (Score: score(x), x.Won, x.Turn)).ToList();
-            var (logLoss, scale) = BestScale(scored.Select(x => (x.Score, x.Won)).ToList());
+            var (logLoss, scale) = fixedScale ? (scored.Average(x => LogLoss(x.Score, x.Won)), 1.0) : BestScale(scored.Select(x => (x.Score, x.Won)).ToList());
             string Accuracy(Func<int, bool> turns)
             {
                 var some = scored.Where(x => turns(x.Turn)).ToList();
@@ -93,18 +109,33 @@ static class EvaluationCommands
         var train = samples.Where(x => x.Game % 2 == 0).ToList();
         var test = samples.Where(x => x.Game % 2 == 1).ToList();
         var fitted = Fit(train.Select(x => (standard.Features(x.State, x.Player), x.Won)).ToList(), standard.Terms.Count);
+        var fittedEvaluator = Evaluator(standard, fitted.Weights);
         Console.WriteLine($"Held out (odd games, {test.Count:N0} positions):");
         Report("standard", x => standard.Score(x.State, x.Player), test);
-        Report("fitted on even games", x => Dot(fitted.Weights, standard.Features(x.State, x.Player)) + fitted.Bias, test);
-        // The fitted score is in logistic units; dividing by the creatures weight puts it on the standard's scale where
-        // creatures weigh 1 (cards in hand would be the natural unit, but random agents' hands are mostly cards they can't
-        // cast, so that weight is near zero and noisy).
-        var creatures = standard.Terms.ToList().FindIndex(t => t.Name == "Creatures");
-        var unit = fitted.Weights[2 * creatures];
-        Console.WriteLine($"Fitted weights (mine, theirs), scaled so that creatures (mine) weigh as in the standard; bias {fitted.Bias:F2} for having the turn:");
-        for (var i = 0; i < standard.Terms.Count; i++)
-            Console.WriteLine($"  {standard.Terms[i].Name,-16} {fitted.Weights[2 * i] / unit * standard.Weights["Creatures"].Mine,7:F2} {-fitted.Weights[2 * i + 1] / unit * standard.Weights["Creatures"].Mine,7:F2}   (standard {standard.Weights[standard.Terms[i].Name].Mine:F2})");
+        Report("fitted on even games", x => fittedEvaluator.Score(x.State, x.Player), test, fixedScale: true);
+
+        // The fit on all the games, in logistic units (scale 1), and on the standard's scale where creatures (mine) weigh as they do there.
+        var all = Fit(samples.Select(x => (standard.Features(x.State, x.Player), x.Won)).ToList(), standard.Terms.Count);
+        var final = Evaluator(standard, all.Weights);
+        var unit = final.Weights["Creatures"].Mine / standard.Weights["Creatures"].Mine;
+        Console.WriteLine($"Fitted on all games (bias {all.Bias:F3}, near 0 as positions are taken from both sides); logistic units, then rescaled so creatures (mine) weigh {standard.Weights["Creatures"].Mine:F2}:");
+        Console.WriteLine($"  {"term",-16}{"mine",8}{"theirs",8}   {"mine",8}{"theirs",8}   standard");
+        foreach (var term in standard.Terms)
+        {
+            var (mine, theirs) = final.Weights[term.Name];
+            Console.WriteLine($"  {term.Name,-16}{mine,8:F3}{theirs,8:F3}   {mine / unit,8:F2}{theirs / unit,8:F2}   {standard.Weights[term.Name].Mine:F2}");
+        }
+        Console.WriteLine($"  The standard weights at their best scale correspond to a scale of {1 / unit:F2} for the rescaled ones.");
+        if (options.GetValueOrDefault("out") is { } path)
+        {
+            File.WriteAllText(path, final.ToJson());
+            Console.WriteLine($"Saved to {path}.");
+        }
     }
+
+    /// <summary>The standard terms with fitted weights (features in pairs: the player's, the opponents'), in logistic units.</summary>
+    static BoardEvaluator Evaluator(BoardEvaluator basis, double[] weights) =>
+        basis.With(basis.Terms.Select((term, i) => (term.Name, Weights: (weights[2 * i], -weights[2 * i + 1]))).ToDictionary(x => x.Name, x => x.Weights), scale: 1);
 
     static double Dot(double[] weights, double[] features) => weights.Zip(features, (w, f) => w * f).Sum();
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MTGEngine.Agents;
+using MTGEngine.Agents.Evaluation;
 using MTGEngine.Agents.Heuristics;
 using MTGEngine.Agents.Search;
 using MTGEngine.Core;
@@ -16,6 +17,9 @@ namespace ConsoleUtility;
 /// <item><c>search</c>: <see cref="SearchAgent"/> with heuristic rollouts and a heuristic fallback.</item>
 /// <item><c>search-random</c>: <see cref="SearchAgent"/> with random rollouts and a random fallback.</item>
 /// </list>
+/// An agent can carry settings of its own, overriding the arena-wide ones: <c>search,eval=fit.json,rollouts=96,horizon=2</c>
+/// (<c>eval</c>: weights saved by evalcheck; <c>targets</c>, <c>candidates</c>, <c>combat</c>; <c>extra</c>: the heuristic
+/// agent's chance of attacking with a creature its plan leaves out).
 /// Decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
 /// <c>maxturns</c> is drawn; the score counts a draw as half a win. <c>parallel</c> games are played at once: each is seeded
 /// on its own, so the results are those of playing them one by one.
@@ -33,17 +37,40 @@ static class ArenaCommands
         var maxTurns = Number("maxturns", 40);
         var search = new SearchOptions(Rollouts: Number("rollouts", 48), Horizon: Number("horizon", 1), Combat: Number("combat", 1) != 0);
 
-        IDecisionMaker Make(string kind, int agentSeed) =>
-            kind switch
+        var evaluators = new Dictionary<string, BoardEvaluator>();
+        IDecisionMaker Make(string spec, int agentSeed)
+        {
+            // kind[,setting=value...]: settings override the arena-wide ones for this agent alone.
+            var parts = spec.Split(',');
+            var own = parts.Skip(1).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x.ElementAtOrDefault(1) ?? "");
+            double Real(string key, double fallback) => own.TryGetValue(key, out var v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : fallback;
+            int Whole(string key, int fallback) => own.TryGetValue(key, out var v) ? int.Parse(v) : fallback;
+            var heuristic = (int s) => new HeuristicAgent(s, extraAttackerChance: Real("extra", 0.1));
+            var options = search with
+            {
+                Seed = agentSeed,
+                Rollouts = Whole("rollouts", search.Rollouts),
+                Horizon = Whole("horizon", search.Horizon),
+                Combat = Whole("combat", search.Combat ? 1 : 0) != 0,
+                TargetOptions = Whole("targets", search.TargetOptions),
+                MaxCandidates = Whole("candidates", search.MaxCandidates),
+                Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
+            };
+            return parts[0] switch
             {
                 "random" => new RandomAgent(agentSeed),
-                "heuristic" => new HeuristicAgent(agentSeed),
-                // heuristic:x attacks with each creature its sensible plan leaves out with chance x.
-                _ when kind.StartsWith("heuristic:") => new HeuristicAgent(agentSeed, extraAttackerChance: double.Parse(kind[10..], System.Globalization.CultureInfo.InvariantCulture)),
-                "search" => new SearchAgent(new HeuristicAgent(agentSeed), search with { Seed = agentSeed, RolloutPolicy = s => new HeuristicAgent(s) }),
-                "search-random" => new SearchAgent(new RandomAgent(agentSeed), search with { Seed = agentSeed }),
-                _ => throw new ArgumentException($"unknown agent {kind}: random, heuristic, search or search-random"),
+                "heuristic" => heuristic(agentSeed),
+                "search" => new SearchAgent(heuristic(agentSeed), options with { RolloutPolicy = s => heuristic(s) }),
+                "search-random" => new SearchAgent(new RandomAgent(agentSeed), options),
+                _ => throw new ArgumentException($"unknown agent {parts[0]}: random, heuristic, search or search-random"),
             };
+        }
+
+        BoardEvaluator Evaluator(string path)
+        {
+            lock (evaluators)
+                return evaluators.TryGetValue(path, out var known) ? known : evaluators[path] = BoardEvaluator.Default.WithJson(File.ReadAllText(path));
+        }
 
         var decks = new CorpusDecks(rulesPath);
         var coherent = Number("coherent", 1) != 0;
