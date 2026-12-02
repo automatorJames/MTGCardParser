@@ -10,7 +10,11 @@ copies on, and scores where they end with the board evaluation (`EVALUATION.md`)
 1. **Candidates.** At each `ChooseAction`, the distinct actions offered: two copies of the same card in hand, or the
    same ability on two copies of a permanent, are one candidate. There are at most `MaxCandidates` (10), keeping
    passing, a land and the costliest spells and abilities. A decision with one candidate isn't searched.
-2. **Combat plans.** At the last action choice before a declaration, passing is replaced by passing with each of a
+2. **Target plans.** A spell or ability that targets becomes one candidate for each of its `TargetOptions` (3) likeliest
+   targets, ranked by `HeuristicAgent.Rank`. Its target prompt is found by starting the action on a copy of the game and
+   stopping there. The chosen target is carried out when the prompt comes, in rollouts and in the real game. Modes and
+   X are still the fallback's.
+3. **Combat plans.** At the last action choice before a declaration, passing is replaced by passing with each of a
    few combat plans (`CombatPlans.cs`):
    - On its own turn, in the beginning of combat step, these are attack plans: none, all, those safe from the blockers,
      the evasive ones, and every subset of up to three attackers.
@@ -19,16 +23,39 @@ copies on, and scores where they end with the board evaluation (`EVALUATION.md`)
 
    A game can't be copied mid-combat, so the winning plan is remembered and used when the declaration comes, cut down
    to what's legal.
-3. **Rollouts.** For each candidate and rollout:
+4. **Rollouts.** For each candidate and rollout:
    - copy the game and deal the hidden cards again;
-   - carry out the candidate (its action, then its attack or block);
-   - play on through the end of the next turn (`Horizon` 1), with `RandomAgent` playing both sides;
+   - carry out the candidate (its action and target, then its attack or block);
+   - play on through the end of the next turn (`Horizon` 1), with the `RolloutPolicy` playing both sides;
    - score the result as a chance of winning.
-4. **Budget.** `Rollouts` (48 by default) is spent by successive halving: each round gives the remaining candidates an
+
+   The arena's `search` uses `HeuristicAgent` as the rollout policy and as the fallback. `SearchOptions` alone defaults
+   to `RandomAgent`.
+5. **Budget.** `Rollouts` (48 by default) is spent by successive halving: each round gives the remaining candidates an
    equal share, then drops the worse half, until two are left and the better is chosen. Rollout `j` uses the same redeal
    and seeds for every candidate (common random numbers), so they're compared on the same luck. Rollouts run in
    parallel, and a game with a search agent replays from its seed.
-5. **Everything else** (targets, modes, attacks and blocks with no plan, yes/no) goes to the fallback agent.
+6. **Everything else** (modes, X, attacks and blocks with no plan, yes/no, costs) goes to the fallback agent.
+
+## The heuristic agent
+
+`MTGEngine.Agents/Heuristics/HeuristicAgent.cs` plays by rules of thumb. It is fast enough to play both sides of
+rollouts, and it is the search's fallback.
+
+- **Actions.** On its own main phase, it plays a land and then its costliest castable spell. At other times it casts
+  an instant now and then, and activates abilities other than mana abilities now and then, at most four times a turn
+  each.
+- **Targets.** They go where the effect wants them. Target prompts carry their source and the target's selector
+  (`ChooseTargets.Source`, `ChooseTargets.Slot`), and `TargetIntent` finds the effect a target is for. It judges
+  whether the effect harms the target (damage with its amount, destroy, exile, tap, -N/-N, -1/-1 counters, bounce,
+  counter, gain control) or helps it (+N/+N, +1/+1 counters, untap, regenerate, grant an ability).
+  - Harm goes at the opponent's most valuable target: damage at a creature it kills, at the player when that's lethal,
+    and at the player rather than a creature it can't kill.
+  - Help goes on its own most valuable creature.
+- **Losses.** It discards and sacrifices its least valuable cards.
+- **Combat.** It attacks with everything when that's lethal through the blockers, and otherwise with the attackers
+  that are safe (`CombatPlans.SensibleAttack`). It blocks when the block survives or trades up, and chump-blocks only
+  against a lethal attack (`CombatPlans.Sensible`).
 
 ## Checks
 
@@ -38,65 +65,99 @@ copies on, and scores where they end with the board evaluation (`EVALUATION.md`)
   candidate.
 - With the opponent at 4 life behind a 5/5 and three 2/2s on its side, it attacks with all three and wins. The test
   fails with combat plans off: the random agent's attacks miss the lethal one.
+- With the opponent at 3 life behind a bear and a giant, it casts Lightning Bolt at the opponent and wins. The test
+  fails with target planning off (`TargetOptions: 1`): the fallback there never gets to aim, so the search doesn't cast
+  the Bolt at all.
 - A game with a search agent replays from its seed.
 
-`ConsoleUtility arena <rules.jsonl> [pairs] [seed] [rollouts] [horizon] [combat 1|0]` plays the search agent against
-`RandomAgent` over corpus deck pairs. Each pair is played twice, so each agent plays each deck once and each seat once.
-The search agent's fallback is a `RandomAgent` too, so the difference is the search alone.
+`MTGEngine.Tests/HeuristicTests.cs`:
 
-## Results (2026-12-01)
+- What a target is for is read from the card: Bolt harms for 3, Terror harms, Giant Growth helps.
+- Bolt kills the bear rather than chipping the giant, and goes at the opponent when that wins.
+- Terror takes the opponent's giant, and Giant Growth goes on the agent's own creature.
 
-Fifty corpus deck pairs (100 games, seed 100), 64 rollouts a decision, horizon 1, Release build, against
-`RandomAgent`:
+The arena command is:
+
+```
+ConsoleUtility arena <rules.jsonl> [a=search] [b=random] [pairs=20] [seed=1] [rollouts=48] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=4]
+```
+
+It plays agent A against agent B. The agents are `random`, `heuristic`, `search` (heuristic rollouts and fallback) and
+`search-random` (random rollouts and fallback). Each deck pair is played twice, so each agent plays each deck once and
+each seat once. A game still going at `maxturns` is a draw, and the score counts it as half a win. `parallel` games
+are played at once; each is seeded on its own, so the results are the same as playing them one by one.
+
+**Decks.** The decks are coherent (`CorpusDecks.Coherent`): two colors, castable spells of mana value 1 to 6,
+14 creatures, 9 other spells and 17 basic lands. The first arena's decks drew spells of any color, so most couldn't be
+cast and the games measured luck:
+- With those decks, the heuristic agent scored only 50–55% against random at every attack aggression tried.
+- With coherent decks, it scores 69%.
+
+## Results
+
+### 2026-12-02: coherent decks, play to turn 40
+
+Fifty deck pairs (100 games) for each search row, and 100 pairs (200 games) for the heuristic row. All use seed 100,
+48 rollouts a decision and horizon 1, on a Release build:
+
+| A against B | Won | Lost | Drawn | Score (95% interval of decided games) | Time a searched decision |
+|---|---|---|---|---|---|
+| heuristic against random | 138 | 61 | 1 | 69.3% (62.6% to 75.3%) | |
+| search against random | 75 | 25 | 0 | 75.0% (65.7% to 82.5%) | 363 ms |
+| search against heuristic, before target plans and the speed-up | 68 | 31 | 1 | 68.5% (59.0% to 77.0%) | 1,240 ms |
+| search against heuristic | 70 | 29 | 1 | 70.5% (61.1% to 78.8%) | 574 ms |
+
+- **The search plays clearly better than the heuristic agent.** It wins about 70% against the same decks and seats.
+  - Target plans add little measurable on top of that: two points, well within the interval.
+- **Against random, the search scores only a little more than the heuristic agent does** (75% against 69%). Random
+  decks and random draws still decide about a quarter of these games whatever the play: mana screw, or a deck that
+  is weak on the day.
+  - Search against heuristic is the more telling comparison: the opponent plays sensibly, so better play shows.
+- **Speed.** About 70 decisions a game are searched, at 0.4 to 0.6 s each, with four games sharing the 32 threads.
+  Against a human the bot would think a fraction of a second at each.
+
+### Speed
+
+A profile of an arena run showed `Characteristics.StaticEffects` at 35% of the work, and much of the rest waiting on the
+garbage collector. Every object's characteristics rebuilt the list of static effects on the battlefield. It is now
+worked out once per game state, like characteristics (`ActiveStatics` too).
+
+The effect, measured with an arena running alongside:
+
+| Measure | Before | After |
+|---|---|---|
+| Turn of a plain random game | 47.8 ms | 22.8 ms |
+| Rollout through two turns | 116 ms | 44 ms |
+| Rollouts a second, one thread | 9 | 23 |
+| Rollouts a second, 32 threads | 54 | 128 |
+
+The engine tests run in 19 s instead of 35 s.
+
+What's left is spread out: listing legal actions about 7%, restrictions about 3%, triggers about 2%. Within one decision,
+parallel scaling is still limited by the successive-halving rounds: the first round has about 20 rollouts, and each
+round waits for its slowest rollout. The arena makes up for that by playing games side by side (`parallel`).
+
+### 2026-12-01: first arena, any-color decks, turn 25, random rollouts
+
+Fifty corpus deck pairs (100 games, seed 100), 64 rollouts a decision, horizon 1, against `RandomAgent`:
 
 | Search | Won | Lost | Drawn at turn 25 | Win rate of decided games (95% interval) | Time a searched decision |
 |---|---|---|---|---|---|
 | actions only | 34 | 29 | 37 | 54.0% (41.8% to 65.7%) | 308 ms |
 | actions and combat plans | 39 | 22 | 39 | 63.9% (51.4% to 74.8%) | 385 ms |
 
-- Choosing what to cast alone barely moves the result while attacks and blocks are random. With combat plans, the
-  agent wins clearly more often than it loses.
-- The two intervals still overlap, so more games are needed to measure the gap well.
-- About 30 to 40 decisions a game are searched, so a game against a human would have the bot think for about 0.3 to
-  0.4 s at each of those.
+These games mostly measured deck luck (see Decks above), and a third of them were drawn.
 
 ## What limits it now, roughly in order
 
-1. **The rollout policy is `RandomAgent` for both sides.** Every rollout plays out with random attacks, blocks and
-   targets, so the lookahead sees a noisy future, and the opponent is modelled as a random player. A fast heuristic
-   rollout agent (sensible attacks and blocks, targets by the evaluation) is the biggest lever. The search agent with
-   rollouts of 1 or 2 could even play rollouts for itself, at a cost.
-2. **Targets, modes and X are still the fallback's.** They're decided mid-casting, where the game can't be copied. They
-   could be planned like combat (choose "cast Bolt at that creature" as a candidate and carry it out when the target
-   prompt comes), or scored one ply by evaluating the obvious outcome.
-3. **Draws.** A third of games reach the 25-turn limit, so a third of the games say nothing. The arena should play
-   longer games, or score a draw as half.
-4. **Measurement.** 100 games gives intervals about ±12 points. Comparing variants well needs several hundred games
-   each, which means faster rollouts (`LOOKAHEAD.md`: engine speed, parallel scaling).
-5. **The evaluation's weights** are hand-set (`EVALUATION.md`). Tuning them on the search agent's own games is step 5.
-
-## Work in progress (2026-12-01, second session)
-
-- **Target prompts now carry their source and the target's selector** (`ChooseTargets.Source`, `ChooseTargets.Slot`;
-  `Game.ChooseTargetsFor` fills them). `Heuristics/TargetIntent.cs` uses them to find the effect the target is for and
-  judges whether it harms the target (damage with its amount, destroy, exile, tap, -N/-N, bounce, counter) or helps it.
-- **`Heuristics/HeuristicAgent.cs`:** a fast rule-of-thumb agent.
-  - Plays a land, then its costliest castable spell.
-  - Aims harm at the opponent's best target (damage at a creature it kills, or at a player it kills) and help at its own.
-  - Discards and sacrifices its least valuable cards.
-  - Attacks safely, or all-out when that's lethal (`CombatPlans.SensibleAttack`), and blocks well, chumping only against
-    lethal (`CombatPlans.Sensible`).
-  - Checked by `HeuristicTests`: Bolt kills the bear rather than chipping the giant, and goes face when that's lethal;
-    Terror takes the giant; Giant Growth pumps its own creature.
-- **Arena:** `arena rules.jsonl a=… b=… pairs= seed= rollouts= horizon= combat= maxturns=40 coherent=1`, with agents
-  `random`, `heuristic`, `search` (heuristic rollouts and fallback) and `search-random`. Draws count half in the score.
-- **Coherent decks (`CorpusDecks.Coherent`):** two colors, castable spells of mana value 1 to 6, 14 creatures, 9 other
-  spells and 17 lands. The old decks drew spells of any color, so most couldn't be cast, and the games measured luck:
-  - With the old decks, the heuristic agent scored only 50–55% against random at every attack aggression tried.
-  - With coherent decks (200 games), it won 138, lost 61 and drew 1: 69.3%, 95% interval 62.6% to 75.3%.
-  - The search results above used the old decks and should be measured again.
-
-Still to do:
-- Measure `search` (heuristic rollouts) against `heuristic` and `random` on coherent decks.
-- Plan targets in the search, like combat.
-- Profile rollouts and their parallel scaling.
+1. **Measurement.** 100 games gives intervals of about ±9 points, so small improvements, such as target plans, don't
+   show. Comparing variants well needs several hundred games each; at the current speed that's about an hour per
+   variant in the arena.
+2. **The evaluation's weights** are hand-set (`EVALUATION.md`). The fit on random games suggested the clock is
+   underweighted about 8×. Tuning them on the search's own games is step 5, the tuning harness.
+3. **Horizon and budget.** Horizon 1 sees to the end of the next turn. Longer horizons, or more rollouts, cost time
+   linearly. Whether they pay is a tuning question for step 5.
+4. **Modes, X and costs** are still the fallback's. They could be planned the way targets are, through a probe that
+   stops at the prompt.
+5. **The heuristic agent** is simple: it doesn't hold back removal for a better target, or bluff, or play around
+   tricks. A better rollout policy improves the search directly.
