@@ -85,7 +85,7 @@ public static class KeywordAbilities
     }
 
     /// <summary>The keyword actions a spell's keyword line does as it resolves ("scry 1.").</summary>
-    public static readonly ImmutableHashSet<string> Actions = ["Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt", "Learn", "Clash", "Incubate", "Earthbend", "Support", "Amass", "Empower"];
+    public static readonly ImmutableHashSet<string> Actions = ["Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt", "Learn", "Clash", "Incubate", "Earthbend", "Support", "Amass", "Empower", "Venture"];
 
     /// <summary>The abilities each keyword line stands for, after the line; a spell's keyword actions as part of the spell.</summary>
     public static IEnumerable<Ability> Expand(IEnumerable<Ability> abilities, bool spell)
@@ -598,5 +598,8 @@ public static class KeywordAbilities
                 yield return "ProtectionFrom" + CardDefinition.Normalize(part.Replace("from ", ""));
         if (name == "Toxic" && keyword.Amount is Fixed { Value: var poison })
             yield return $"Toxic:{poison}";
+        // "Legendary landwalk", "nonbasic landwalk": the kind of land in the name, as "islandwalk" has it.
+        if (name == "Landwalk" && keyword.Parameter is { Length: > 0 } landKind)
+            yield return CardDefinition.Normalize(landKind) + "walk";
     }
 }

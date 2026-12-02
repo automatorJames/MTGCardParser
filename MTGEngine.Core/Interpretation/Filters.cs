@@ -150,7 +150,7 @@ public static class Filters
         };
 
     /// <summary>The designations the engine tracks: equipped, enchanted, face down, monstrous, modified.</summary>
-    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Enchanted", "FaceDown", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained", "Renowned"];
+    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Enchanted", "FaceDown", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained", "Renowned", "Suspected"];
 
     public static bool Designated(GameState state, GameObject obj, string designation)
     {
@@ -166,6 +166,7 @@ public static class Filters
             "Saddled" => state is not null && obj.Chosen("SaddledTurn") == state.Turn.ToString(),
             "Prepared" => Game.IsPrepared(obj),
             "Renowned" => obj.CountersOf("renowned") > 0 || obj.Chosen("Renowned") == "true",
+            "Suspected" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Suspected") == true && x.ActiveIn(state)),
             "Monstrous" => obj.CountersOf("monstrous") > 0,
             "Modified" => obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous")) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
             _ => false,
@@ -195,6 +196,7 @@ public static class Filters
             "SpellStatus" => qualifier.Quality == "Kicked" && obj.WasCastWith("Kicked"),
             "SpellTurnScope" => true,
             "TapState" => qualifier.Quality == "Tapped" ? obj.Tapped : !obj.Tapped,
+            "CardState" => qualifier.Quality switch { "FaceDown" => obj.FaceDown, "FaceUp" => !obj.FaceDown, "Foretold" => obj.Chosen("ForetoldTurn") is not null, _ => false },
             "CombatState" => qualifier.Quality switch
             {
                 "Attacking" => obj.Attacking,
@@ -409,6 +411,8 @@ public static class Filters
             case CastBy { Relation: "Control" } cast when ctx is not null:
                 return Resolver.Players(cast.Player, ctx).Contains(obj.Controller);
             // "Spells you cast this turn cost {1} less": the effect's own duration is the turn, so "this turn" adds nothing.
+            case CastBy { Relation: "Cast", From: { } castFrom, During: null } castFromZone:
+                return obj.Zone == Zone.Stack && obj.WasCastWith("From" + castFrom) && (ctx is not null ? Resolver.Players(castFromZone.Player, ctx) : Resolver.Players(state, castFromZone.Player, you, source)).Contains(obj.Controller);
             case CastBy { Relation: "Cast", From: null, During: null } cast:
                 return obj.Zone == Zone.Stack && (ctx is not null ? Resolver.Players(cast.Player, ctx) : Resolver.Players(state, cast.Player, you, source)).Contains(obj.Controller);
             // "Creatures with no counters on them".
@@ -477,6 +481,8 @@ public static class Filters
                 }) != shares.Negated;
             }
             // "Creatures of the creature type of your choice": chosen as the effect is read, once per effect.
+            case OfChosen { Characteristic: "OfTheColorOfYourChoice" } when ctx?.Game is { } chooser:
+                return chooser.ProcessChoice("Color", ctx) is { } chosenColorName && Colors.OfName(chosenColorName) is { } chosenColor && traits.Colors.Contains(chosenColor);
             case OfChosen { Characteristic: "OfTheCreatureTypeOfYourChoice" } when ctx?.Game is { } game:
                 return game.ProcessChoice("CreatureType", ctx) is { } type && traits.Subtypes.Contains(type);
             // "Creatures that aren't of the chosen type": the predicate negated.

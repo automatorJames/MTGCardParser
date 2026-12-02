@@ -43,7 +43,8 @@ public static class Quantities
                 var kind = counters.Filter.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "CounterKind")?.Quality;
                 var on = counters.Filter.With?.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.On)?.To;
                 var holders = on is null ? ctx.State.Battlefield.Select(x => x.Id).ToImmutableList() : Resolver.Objects(on, ctx);
-                return holders.Select(ctx.State.Object).Where(x => x is not null)
+                // "The number of +1/+1 counters on this creature" as it dies: as it last was on the battlefield.
+                return holders.Select(id => ctx.State.Object(id) is { Zone: Zone.Battlefield } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)).Where(x => x is not null)
                     .Sum(x => kind is null ? x.CounterMap.Where(c => c.Key != "deathtouch-damage" && c.Key != "regeneration-shield").Sum(c => c.Value) : x.CountersOf(kind));
             }
             // "The number of creatures in your party": up to one each of cleric, rogue, warrior and wizard.
@@ -150,6 +151,8 @@ public static class Quantities
                 return ctx.Source is { } kickedSpell ? ctx.State.Object(kickedSpell)?.CastWith?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "ThatMany" or "ThatMuch" }:
                 return ctx.LastAmount;
+            case Special { Kind: "HighestAmongPlayers" }:
+                return ctx.State.PlayersInGame.Max(p => ctx.State.Player(p).Life);
             case Special { Kind: "TheDifference" }:
                 return ctx.Game?.LastDifference;
             case Special { Kind: "TwiceThatMany" }:
@@ -173,10 +176,12 @@ public static class Quantities
             case Special { Kind: "All" }:
                 return int.MaxValue;
             // "The amount of mana spent to cast this spell".
-            case AmountOfManaSpent { From: null } spentOn when spentOn.Kind is null || Colors.OfName(spentOn.Kind) is not null:
+            case AmountOfManaSpent { From: null } spentOn when spentOn.Kind is null or "Snow" || Colors.OfName(spentOn.Kind) is not null:
             {
                 var paid = Resolver.Objects(spentOn.For ?? new Self(), ctx).Select(ctx.State.Object).Where(x => x?.SpentToCast is not null).ToList();
-                return paid.Count == 0 ? null : spentOn.Kind is { } colorName && Colors.OfName(colorName) is { } color ? paid[0].SpentToCast.Of(color) : paid[0].SpentToCast.Total;
+                return paid.Count == 0 ? null
+                    : spentOn.Kind == "Snow" ? paid[0].SpentToCast.Snow
+                    : spentOn.Kind is { } colorName && Colors.OfName(colorName) is { } color ? paid[0].SpentToCast.Of(color) : paid[0].SpentToCast.Total;
             }
             case Bound bound:
                 return Evaluate(bound.Value, ctx);
@@ -285,7 +290,7 @@ public static class Conditions
                 if (objects.Count == 0)
                     return false;
                 var pool = objects[0].SpentToCast;
-                var amount = spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : 0 : pool.Total;
+                var amount = spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : colorName == "Snow" ? pool.Snow : 0 : pool.Total;
                 return spent.Amount switch
                 {
                     Bound bound when Quantities.Evaluate(bound.Value, ctx) is { } threshold => Filters.Compare(amount, bound.Comparison, threshold),
@@ -523,6 +528,8 @@ public static class Conditions
             // "If the gift was promised", "if tribute wasn't paid", "if evidence was collected": choices made as the spell was cast or the permanent entered.
             case MTGRulesIR.Model.ChoiceMade { Choice: "RevealedCard" }:
                 return ctx.Source is { } revealedFor && state.Object(revealedFor)?.WasCastWith("RevealedCard") == true;
+            case MTGRulesIR.Model.ChoiceMade { Choice: "GiftNotPromised" }:
+                return ctx.Source is { } ungifted && state.Object(ungifted)?.WasCastWith("GiftPromised") != true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" }:
                 return ctx.Source is { } gifted && state.Object(gifted)?.WasCastWith("GiftPromised") == true;
             case MTGRulesIR.Model.ChoiceMade { Choice: "EvidenceCollected" }:
@@ -593,7 +600,7 @@ public static class Conditions
             "EndOfCombat" or "EndOfCombatStep" or "CombatEnd" => Step.EndCombat,
             "NextEndStep" or "TheNextEndStep" => Step.End,
             "Untap" => Step.Untap,
-            "Cleanup" => Step.Cleanup,
+            "Cleanup" or "CleanupStep" => Step.Cleanup,
             "MainPhase" or "PrecombatMainPhase" or "FirstMainPhase" => Step.Main1,
             "PostcombatMainPhase" or "SecondMainPhase" => Step.Main2,
             _ => null,

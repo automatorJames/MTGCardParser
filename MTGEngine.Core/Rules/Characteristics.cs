@@ -668,6 +668,9 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
                     colors ??= ImmutableList.CreateBuilder<Color>();
                     colors.Add(chosenColor);
                     break;
+                case "TypeDesignation" when aspect.Value == "EveryBasicLandType":
+                    subtypes.AddRange(["Plains", "Island", "Swamp", "Mountain", "Forest"]);
+                    break;
                 case "TypeDesignation" when aspect.Value is "ChosenType" or "ChosenColor":
                     return new TypeChange(InAddition: true);
                 default:

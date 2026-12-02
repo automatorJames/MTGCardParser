@@ -90,8 +90,9 @@ public sealed partial class Lowerer
                 G.EnergyAmount energy => EnergyCostOf(energy, ctx),
                 var other => CostOf(Lower(other, ctx) is Quantity amount ? new PayLife(amount) : Lower(other, ctx), other, ctx),
             }, ctx.Subject));
+        // "It explores, then it explores again": the "again" is the same action once more, already its own step.
         Rule<G.PerformsKeywordAction>((g, ctx) =>
-            new KeywordAction([new KeywordInstance(g.Action.ToString(), g.Amount is { } amount ? QuantityOf(amount) : null)], g.Again ? [new Term("Again", nameof(G.PerformsKeywordAction))] : null));
+            new KeywordAction([new KeywordInstance(g.Action.ToString(), g.Amount is { } amount ? QuantityOf(amount) : null)]));
         Rule<G.GainControl>((g, ctx) => new GainControl(Actor(ctx), LowerAs<Selector>(g.Permanent, ctx), DurationOf(Lower(g.Duration, ctx))));
         Rule<G.ManaSpendingRestriction>((g, ctx) =>
             LowerAll(g.Uses, ctx).Select(x => x as Playable).ToList() is var uses && uses.All(x => x is not null)

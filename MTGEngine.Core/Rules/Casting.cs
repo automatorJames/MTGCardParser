@@ -610,7 +610,7 @@ public sealed partial class Game
     /// <summary>The action costs the engine can pay: what <see cref="ActionPayable"/> knows how to judge.</summary>
     public static readonly ImmutableHashSet<Type> PayableActions =
     [
-        typeof(Optional), typeof(PayCost), typeof(ChoiceOf), typeof(Sequence), typeof(Sacrifice), typeof(Discard), typeof(Exile), typeof(Reveal), typeof(Tap),
+        typeof(Optional), typeof(PayCost), typeof(ChoiceOf), typeof(Sequence), typeof(Sacrifice), typeof(Discard), typeof(Exile), typeof(Reveal), typeof(Tap), typeof(Attach),
         typeof(Untap), typeof(ChangeZone), typeof(PutCounters), typeof(RemoveCounters), typeof(Mill), typeof(ChooseEffect), typeof(CollectEvidence), typeof(Exert),
     ];
 
@@ -630,6 +630,9 @@ public sealed partial class Game
         {
                     case Optional:
                         return true;
+                    // "Unattach {this}": something is attached to pay with.
+                    case Attach { To: null }:
+                        return self is not null && (self.AttachedTo is not null || State.Battlefield.Any(x => x.AttachedTo == self.Id && x.Card.IsEquipment));
                     case PayCost pay:
                         return AdditionalPayable(pay.Cost, player, spell, x);
                     case ChoiceOf choice:
@@ -739,9 +742,9 @@ public sealed partial class Game
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
             }
             // "If the gift was promised, instead …", "if evidence was collected, instead …": known as the spell is cast, so only one version's targets are asked for.
-            case Conditional { If: MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" or "EvidenceCollected" or "RevealedCard" } made } conditional:
+            case Conditional { If: MTGRulesIR.Model.ChoiceMade { Choice: "GiftPromised" or "GiftNotPromised" or "EvidenceCollected" or "RevealedCard" } made } conditional:
             {
-                var taken = options.Contains(made.Choice);
+                var taken = made.Choice == "GiftNotPromised" ? !options.Contains("GiftPromised") : options.Contains(made.Choice);
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
             }
             case Conditional conditional:

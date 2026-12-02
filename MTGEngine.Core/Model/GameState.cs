@@ -188,6 +188,7 @@ public sealed record GameState(
     int ConsecutivePasses = 0,
     bool CombatDamageDealt = false,
     ImmutableList<ObjectId> AttackedThisTurn = null,
+    ImmutableList<ImmutableList<ObjectId>> Bands = null,
     ImmutableList<ObjectId> DiedThisTurn = null,
     ImmutableDictionary<string, int> ActivationsThisTurn = null,
     ImmutableList<DelayedTrigger> Delayed = null,
@@ -213,6 +214,9 @@ public sealed record GameState(
     string DayNight = null,
     int StartingLife = 20)
 {
+    /// <summary>Banding: the bands attacking this combat (creatures with banding and up to one without, attacking together).</summary>
+    public ImmutableList<ImmutableList<ObjectId>> BandList => Bands ?? ImmutableList<ImmutableList<ObjectId>>.Empty;
+
     /// <summary>Blocks required this turn: "target creature blocks this creature this turn if able", "must be blocked this turn if able".</summary>
     public ImmutableList<BlockRequirement> BlockRequirementList => (BlockRequirements ?? ImmutableList<BlockRequirement>.Empty).Where(x => x.Turn == Turn).ToImmutableList();
 

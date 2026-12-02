@@ -441,7 +441,7 @@ public static class Resolver
         if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
         {
             // "That player" about a spell or ability the trigger is about ("becomes the target of a spell or ability an opponent controls"): its controller.
-            if (reference.Text is "that player" && !subject.IsPlayer)
+            if (reference.Text is "that player" or "they" or "their" && !subject.IsPlayer)
                 return ControllerOf(subject, ctx) is { } controller ? [TargetRef.Of(controller)] : [];
             return [subject];
         }
@@ -454,6 +454,10 @@ public static class Resolver
                 return ctx.State.OpponentsOf(ctx.Controller).Select(TargetRef.Of).ToImmutableList();
             return that.Select(TargetRef.Of).ToImmutableList();
         }
+        // "Exile that creature instead if its controller has three or more poison counters": an object word nothing bound, in a spell with one object targeted, is that target.
+        if (ctx.Last is null or { Count: 0 } && reference.Text is not ("they" or "their" or "them" or "that player")
+            && ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Distinct().ToList() is { Count: 1 } onlyTarget)
+            return onlyTarget.ToImmutableList();
         return ctx.Last ?? [];
     }
 }

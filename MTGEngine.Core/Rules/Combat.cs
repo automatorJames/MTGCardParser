@@ -41,6 +41,22 @@ public sealed partial class Game
         _attackersThisCombat = true;
         Emit(new AttackersDeclared(active, attackers));
         AsTheyAttack(attackers, active);
+        FormBand(attackers);
+    }
+
+    /// <summary>
+    /// Banding: the attackers with banding attack as one band, with up to one attacker without it (the strongest, whose damage
+    /// the band then shields); the band is blocked as a group and its controller assigns the blockers' damage among it.
+    /// </summary>
+    void FormBand(ImmutableList<ObjectId> attackers)
+    {
+        var banding = attackers.Where(id => State.Object(id) is { } attacker && Characteristics.Of(State, attacker).HasKeyword("Banding")).ToList();
+        if (banding.Count == 0 || attackers.Count < 2)
+            return;
+        var other = attackers.Where(id => !banding.Contains(id)).Select(State.Object).Where(x => x is not null).OrderByDescending(x => Characteristics.Of(State, x).Power).FirstOrDefault();
+        var members = other is null ? banding : [.. banding, other.Id];
+        if (members.Count >= 2)
+            Emit(new BandFormed(members.ToImmutableList()));
     }
 
     /// <summary>"You may exert this creature as it attacks": asked for each attacker with such a line, as the attack is declared; its "when you do" is a trigger (Triggers.For).</summary>
@@ -151,6 +167,13 @@ public sealed partial class Game
         // "Can't block … unless you pay {1}", "can't be blocked unless defending player pays {3} for each creature blocking it".
         chosen = AfterBlockTaxes(chosen, defender);
 
+        // Banding: a creature blocking any member of a band blocks all of them.
+        foreach (var band in State.BandList)
+            foreach (var blocker in chosen.Where(x => band.Contains(x.Attacker)).Select(x => x.Blocker).Distinct().ToList())
+                foreach (var member in band)
+                    if (!chosen.Contains((blocker, member)) && State.Object(member) is { Attacking: true })
+                        chosen.Add((blocker, member));
+
         // Declared even when nothing blocks: "whenever this creature attacks and isn't blocked" triggers then.
         Emit(new BlockersDeclared(defender, chosen.ToImmutableList()));
     }
@@ -229,7 +252,9 @@ public sealed partial class Game
         // Landwalk: unblockable while the defending player controls a land of the type.
         foreach (var keyword in attackerTraits.Keywords)
             if (Keywords.Landwalk(keyword) is { } landType && !attackerTraits.Cant("Landwalk")
-                && State.Battlefield.Any(x => x.Controller == blocker.Controller && Characteristics.Of(State, x).Subtypes.Contains(landType)))
+                && State.Battlefield.Any(x => x.Controller == blocker.Controller && Characteristics.Of(State, x) is var land && (land.Subtypes.Contains(landType)
+                    // "Legendary landwalk", "nonbasic landwalk": a land of the supertype, or a land without the basic one.
+                    || land.Types.Contains("Land") && (land.Supertypes.Contains(landType) || landType == "Nonbasic" && !land.Supertypes.Contains("Basic")))))
                 return false;
         // "Can block only creatures with flying."
         foreach (var rule in blockerTraits.Rules.Where(r => r.Cant == "BlockOnly"))
@@ -361,6 +386,13 @@ public sealed partial class Game
             var attacked = blocker.BlockingAll.Select(state.Object).Where(x => x is { Attacking: true }).ToList();
             if (CombatDamageOf(traits) <= 0 || attacked.Count == 0)
                 continue;
+            // Banding: the attacking player assigns a blocker's damage among the band it blocks; here all of it to the member they choose.
+            if (attacked.Count > 1 && state.BandList.FirstOrDefault(b => attacked.Any(a => b.Contains(a.Id))) is { } band)
+            {
+                var members = attacked.Where(a => band.Contains(a.Id)).Select(a => TargetRef.Of(a.Id)).ToImmutableList();
+                var picked = Decide(new ChooseTargets(attacked[0].Controller, $"Banding: the band member {blocker.Card.Name} deals its combat damage to", members, 1, 1)).Targets?.FirstOrDefault(members.Contains) ?? members[0];
+                attacked = attacked.Where(a => a.Id == picked.Object.Value).ToList();
+            }
             // A creature blocking several attackers divides its damage among them in order, lethal to each before the next.
             var remaining = CombatDamageOf(traits);
             foreach (var attacker in attacked)

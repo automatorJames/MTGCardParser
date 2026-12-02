@@ -296,7 +296,10 @@ public static class Interpreter
                             }
                         continue;
                     }
-                    var amount = Quantities.Evaluate(portion.Amount, own);
+                    // "An amount of damage of your choice": chosen now, up to the chooser's life total.
+                    var amount = portion.Amount is Special { Kind: "AnyNumber" }
+                        ? game.Decide(new ChooseNumber(ctx.Controller, "Choose an amount of damage", 0, Math.Max(0, game.State.Player(ctx.Controller).Life))).Number
+                        : Quantities.Evaluate(portion.Amount, own);
                     if (amount is null)
                     {
                         game.Skip(portion.Amount, "amount not evaluable");
@@ -599,6 +602,23 @@ public static class Interpreter
 
             // "Double the number of +1/+1 counters on it": as many again of that kind (each kind, for "each kind of counter").
             // Each target gets one counter, and what's left goes one at a time around them again.
+            case DistributeCounters { Targeted: false, Among: ObjectSelector pool } spread:
+            {
+                var total = Quantities.Evaluate(spread.Counters.Count, ctx) ?? 0;
+                var candidates = Resolver.Objects(pool with { Quantifier = Quantifier.All, Count = null }, ctx).Where(id => state.Object(id) is { Zone: Zone.Battlefield }).Select(TargetRef.Of).ToImmutableList();
+                if (candidates.Count == 0 || total <= 0 || spread.Counters.Kind is not { } spreadKind)
+                    return ctx;
+                var picked = game.Decide(new ChooseTargets(ctx.Controller, "Distribute counters among", candidates, 1, candidates.Count)).Targets?.Where(candidates.Contains).Distinct().Select(x => x.Object.Value).ToList() ?? [];
+                if (picked.Count == 0)
+                    picked = [candidates[0].Object.Value];
+                var share = picked.ToDictionary(x => x, _ => 0);
+                for (var i = 0; i < total; i++)
+                    share[picked[i % picked.Count]]++;
+                foreach (var (id, count) in share.Where(x => x.Value > 0))
+                    game.Emit(new CountersChanged(id, spreadKind, count));
+                return ctx with { Affected = share.Where(x => x.Value > 0).Select(x => TargetRef.Of(x.Key)).ToImmutableList(), LastAmount = total };
+            }
+
             case DistributeCounters { Targeted: true, Among: ObjectSelector among } distribute:
             {
                 var total = Quantities.Evaluate(distribute.Counters.Count, ctx) ?? 0;
@@ -783,6 +803,10 @@ public static class Interpreter
 
             case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Saddled" }], Negated: false } saddled:
                 return Execute(new BecomeSaddled(saddled.Objects), ctx);
+
+            // "It becomes suspected": the suspect action.
+            case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Suspected" }], Negated: false } suspected:
+                return Execute(new KeywordAction([new KeywordInstance("Suspect")], Objects: suspected.Objects ?? new Self()), ctx);
 
             // "It becomes renowned": recorded on the permanent (Filters.Designated).
             case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Renowned" }], Negated: false } renowned:
@@ -1076,6 +1100,22 @@ public static class Interpreter
                 var bTraits = Characteristics.Of(state, b);
                 game.DealDamage(a.Id, TargetRef.Of(b.Id), aTraits.Power, combat: false);
                 game.DealDamage(b.Id, TargetRef.Of(a.Id), bTraits.Power, combat: false);
+                return ctx;
+            }
+
+            // "Unattach {this}" as a cost on the creature it equips: the equipment attached to it comes off (or the object itself, if it is what is attached).
+            case Attach { To: null } unattach:
+            {
+                foreach (var id in unattach.Attachment is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(unattach.Attachment, ctx))
+                {
+                    var obj = game.State.Object(id);
+                    if (obj is null)
+                        continue;
+                    if (obj.AttachedTo is not null)
+                        game.Emit(new Attached(id, null));
+                    else if (game.State.Battlefield.FirstOrDefault(x => x.AttachedTo == id && x.Card.IsEquipment) is { } equipment)
+                        game.Emit(new Attached(equipment.Id, null));
+                }
                 return ctx;
             }
 
@@ -1387,10 +1427,12 @@ public static class Interpreter
             }
 
             // "Exile the top x cards of their library face down. You may look at and play those cards …": a permission for the cards named, granted like a play of them.
-            case MayPlayFrom from when from.Among is not null || from.Plays.All(x => x.What is Self):
+            case MayPlayFrom from when from.Among is not null || from.Plays.All(x => x.What is Self) || from.From is { Zone: nameof(Zone.Graveyard) or nameof(Zone.Exile) } && from.Plays.All(x => x.What is ObjectSelector):
             {
                 var player = from.Player is null ? ctx.Controller : Resolver.Players(from.Player, ctx).FirstOrDefault(ctx.Controller);
-                var cards = from.Among is { } among ? Resolver.Objects(among, ctx) : ctx.Source is { } own ? [own] : [];
+                var cards = from.Among is { } among ? Resolver.Objects(among, ctx)
+                    : from.Plays.All(x => x.What is Self) ? (ctx.Source is { } own ? [own] : [])
+                    : PlayableFrom(from, player, ctx);
                 // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
                 game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, indefinite: from.Among is null && from.Duration is null);
                 return ctx;
@@ -1421,7 +1463,7 @@ public static class Interpreter
             case MustCombat must:
             {
                 var objects = must.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(must.Objects, ctx);
-                var until = must.Period is "ThisTurn" ? state.Turn : (int?)null;
+                var until = must.Period is "ThisTurn" or "ThisCombat" ? state.Turn : (int?)null;
                 foreach (var id in objects)
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until, Restrictions: must.Actions.Select(x => "Must" + x).ToImmutableList()), effect, ctx)));
                 return ctx;
@@ -1673,7 +1715,14 @@ public static class Interpreter
             case Delayed delayed:
             {
                 var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } || delayed.When is PhaseEvent { At.Next: false } ? state.Turn : (int?)null;
-                var subject = ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
+                // What the trigger is about: what its effect names by a binding, else what was just affected, else what set it off.
+                // "Exile up to one target creature. return that card at the beginning of the next end step" with nothing exiled sets up nothing.
+                var named = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.Effect).OfType<Reference>().Select(r => r.Binding).Where(b => b is not null).Distinct().ToList();
+                var bound = named.Select(b => ctx.Binds.TryGetValue(b, out var found) ? found : null).FirstOrDefault(x => x is { Count: > 0 });
+                var acted = (ctx.Affected ?? ctx.Last)?.Where(x => x.IsObject).ToImmutableList();
+                if (named.Count > 0 && bound is null && acted is null or { Count: 0 })
+                    return ctx;
+                var subject = bound?.FirstOrDefault() ?? acted?.FirstOrDefault() ?? ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
                 game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, delayed.Effect, ctx.Controller, ctx.Source, subject, expires)));
                 return ctx;
             }
@@ -2014,6 +2063,19 @@ public static class Interpreter
             UntilEvent { Event: ObjectEvent or SpellCastEvent } ending => temporary with { UntilEndOfTurn = null, Until = ending.Event, WhileSource = ctx.Source, WhileController = ctx.Controller },
             _ => temporary,
         };
+    }
+
+    /// <summary>"You may play lands and cast spells from your graveyard": the cards in that zone a play of the permission could take, lands as permanents and the rest as spells.</summary>
+    static ImmutableList<ObjectId> PlayableFrom(MayPlayFrom from, PlayerId player, EffectContext ctx)
+    {
+        if (!Enum.TryParse<Zone>(from.From?.Zone, out var zone))
+            return [];
+        var state = ctx.State;
+        var owners = from.From.Owner is null ? [player] : Resolver.Players(from.From.Owner, ctx);
+        return owners.SelectMany(owner => state.InZone(zone, owner))
+            .Where(card => from.Plays.Any(play => play.What is ObjectSelector { Filter: var wanted }
+                && Filters.Matches(state, (wanted ?? new ObjectFilter()) with { Zone = null }, card with { Zone = play.Verb == "Play" ? Zone.Battlefield : Zone.Stack, Controller = player }, ctx.Controller, ctx.Source, ctx: ctx)))
+            .Select(x => x.Id).ToImmutableList();
     }
 
     /// <summary>The ability whose effect is resolving now ("this ability"): the top stack item's, by its index among its source's abilities.</summary>

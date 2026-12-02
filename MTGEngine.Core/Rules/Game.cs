@@ -1348,7 +1348,9 @@ public sealed partial class Game
         // What was spent, by color, comes out of the restricted mana that may pay for this first, then the rest of the pool.
         var spent = Colors.All.ToDictionary(c => c, c => usable.Of(c) - remaining.Of(c));
         var spentColorless = usable.Colorless - remaining.Colorless;
-        _lastSpent = new ManaPool(spent.Where(x => x.Value > 0).ToImmutableDictionary(), spentColorless);
+        // "The amount of {s} spent to cast this spell": the mana the snow sources tapped for it made, as far as it was spent.
+        var snowSpent = Math.Min(plan.Where(x => x.Source.Snow && !x.Source.Delve).Sum(x => x.Source.Amount), spent.Values.Sum() + spentColorless);
+        _lastSpent = new ManaPool(spent.Where(x => x.Value > 0).ToImmutableDictionary(), spentColorless, snowSpent);
         var restricted = ImmutableList.CreateBuilder<RestrictedMana>();
         foreach (var mana in State.Player(player).RestrictedList)
         {
@@ -1580,6 +1582,10 @@ public sealed partial class Game
         Emit(new ChoiceRecorded(spell.Id, "MergedWith", host.Id.Value.ToString()));
         Emit(new Mutated(host.Id, spell.Id));
     }
+
+    /// <summary>"Enter as a copy of any creature, except … it has '…'": the copy as it enters followed only by abilities it is given.</summary>
+    public static bool EntersAsCopyThenGains(Effect effect) =>
+        effect is Sequence { Steps: [BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } }, _, ..] } copying && copying.Steps.Skip(1).All(x => x is GrantAbility);
 
     /// <summary>Ascend on a permanent: its controller gets the city's blessing for the rest of the game once they control ten or more permanents.</summary>
     bool Ascend()
@@ -1956,6 +1962,12 @@ public sealed partial class Game
                         return;
                     if (enters.States?.Contains("Tapped") == true)
                         tapped = true;
+                    // "Enters tapped and attacking": tapped, and attacking in the combat under way (Interpreter EnterAttacking).
+                    if (enters.States?.Contains("TappedAndAttacking") == true)
+                    {
+                        tapped = true;
+                        onEntry.Add(new EnterAttacking());
+                    }
                     // "Enters prepared": the designation is recorded once it's on the battlefield.
                     if (enters.States?.Contains("Prepared") == true)
                         onEntry.Add(new BecomesAspect(new Self(), [new Term("Prepared", "PermanentDesignation")], Verb: "Becomes"));
@@ -1978,7 +1990,7 @@ public sealed partial class Game
         }
         // "You may have this creature enter as a copy of any creature on the battlefield."
         foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
-            if (line.Effect is BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } })
+            if (line.Effect is BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } } || EntersAsCopyThenGains(line.Effect))
                 onEntry.Add(line.Effect);
         // "This creature enters with x +1/+1 counters on it, where x is …": the counters, with x known.
         foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
