@@ -32,6 +32,7 @@ public sealed record CardDefinition(
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
         var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(WithoutCastingReminders(line))).Select(Unwrap))
+            .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             // On an instant or sorcery, "at the beginning of your next end step, you lose the game" is a delayed trigger the spell sets up.
             .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later ? new SpellAbility(new Delayed(later.Trigger, later.Effect)) : x)
@@ -245,6 +246,33 @@ public sealed record CardDefinition(
     /// <summary>Whether the line's text puts the keyword's reminder right after it ("incubate 1. (create an incubator …)"), so what follows it is reminder.</summary>
     static bool ReminderFollows(string text, KeywordLine line) =>
         line.Keywords.Any(k => System.Text.RegularExpressions.Regex.IsMatch(text ?? "", $@"\b{System.Text.RegularExpressions.Regex.Escape(k.Keyword.ToLowerInvariant())}\b[^.(]*\.?\s*\(", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+
+    /// <summary>
+    /// "When you sacrifice this aura, search your library for up to two basic land cards, put them onto the battlefield tapped, then
+    /// shuffle", "whenever you attack, draw a card, then discard a card": the lowering gives a permanent's "when …, X, then Y" as a
+    /// sequence whose first step is the delayed "when …, X" and whose rest is Y; on a permanent it is one triggered ability doing
+    /// X and then Y. A search followed by "put them (it) onto the battlefield" places what it found, and a "then shuffle" after
+    /// that is the search's own shuffle.
+    /// </summary>
+    public static Ability FoldDelayedTrigger(Ability ability)
+    {
+        if (ability is not EffectLine { Effect: Sequence { Steps: { Count: > 1 } steps } } || steps[0] is not Delayed { When: { } when, Effect: { } first })
+            return ability;
+        var folded = new List<Effect> { first };
+        folded.AddRange(steps.Skip(1));
+        for (var i = 0; i + 1 < folded.Count; i++)
+        {
+            var search = folded[i] switch { SearchLibrary found => found, Optional { Effect: SearchLibrary found } => found, _ => null };
+            if (search is null || search.Placement is not null || folded[i + 1] is not ChangeZone { Objects: Self or Reference or ObjectSelector { Quantifier: Quantifier.Those }, To.Zone: not "Hand" } placed)
+                continue;
+            var placing = search with { Placement = placed with { Objects = new ObjectSelector(Quantifier.Those, new ObjectFilter()) } };
+            folded[i] = folded[i] is Optional optional ? optional with { Effect = placing } : placing;
+            folded.RemoveAt(i + 1);
+            if (i + 1 < folded.Count && folded[i + 1] is Shuffle)
+                folded.RemoveAt(i + 1);
+        }
+        return new TriggeredAbility(when, folded.Count == 1 ? folded[0] : new Sequence(folded));
+    }
 
     /// <summary>An ability word or flavor word only labels the ability it introduces; the engine acts on the ability.</summary>
     public static Ability Unwrap(Ability ability) =>

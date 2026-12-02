@@ -37,7 +37,8 @@ public sealed class InterpretReport
                 _linesClosed++;
 
             // The engine drops a handled or casting keyword's reminder text, so its lowering doesn't need running.
-            var unsupported = CardDefinition.WithoutCastingReminders(line).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line)).Distinct().ToList();
+            var permanent = face.Types?.Contains("Instant") != true && face.Types?.Contains("Sorcery") != true;
+            var unsupported = CardDefinition.WithoutCastingReminders(line).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : x).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line)).Distinct().ToList();
             if (line.EngineClosed && unsupported.Count == 0)
             {
                 _linesExecutable++;
@@ -225,6 +226,9 @@ public static class InterpreterSupport
         if (card.Types?.Contains("Instant") == true || card.Types?.Contains("Sorcery") == true)
             yield break;
         if (line.Abilities is not [var first, ..] || CardDefinition.Unwrap(first) is not EffectLine effectLine)
+            yield break;
+        // "When you sacrifice this aura, search …, then shuffle": a triggered ability (CardDefinition.FoldDelayedTrigger).
+        if (CardDefinition.FoldDelayedTrigger(effectLine) is TriggeredAbility)
             yield break;
         var parts = CardDefinition.AsStatics(effectLine).ToList();
         if (parts.All(x => x is StaticAbility || x is ReplacementAbility { Effect: EntersBattlefield }))
