@@ -9,11 +9,14 @@ copies on, and scores where they end with the board evaluation (`EVALUATION.md`)
 
 1. **Candidates.** At each `ChooseAction`, the distinct actions offered: two copies of the same card in hand, or the
    same ability on two copies of a permanent, are one candidate. There are at most `MaxCandidates` (10), keeping
-   passing, a land and the costliest spells and abilities. A decision with one candidate isn't searched.
+   passing, a land and the costliest spells and abilities. With `Prune` (on), mana abilities on their own aren't
+   candidates (costs tap for mana as they're paid), and neither is passing while a land can be played (a land's worth
+   shows only past the horizon). A decision with one candidate isn't searched.
 2. **Target plans.** A spell or ability that targets becomes one candidate for each of its `TargetOptions` (3) likeliest
    targets, ranked by `HeuristicAgent.Rank`. Its target prompt is found by starting the action on a copy of the game and
-   stopping there. The chosen target is carried out when the prompt comes, in rollouts and in the real game. Modes and
-   X are still the fallback's.
+   stopping there. The chosen target is carried out when the prompt comes, in rollouts and in the real game. A modal
+   spell becomes one candidate per mode (up to four), each with its own likeliest targets, found the same way. X is
+   still the fallback's.
 3. **Combat plans.** At the last action choice before a declaration, passing is replaced by passing with each of a
    few combat plans (`CombatPlans.cs`):
    - On its own turn, in the beginning of combat step, these are attack plans: none, all, those safe from the blockers,
@@ -35,16 +38,39 @@ copies on, and scores where they end with the board evaluation (`EVALUATION.md`)
    equal share, then drops the worse half, until two are left and the better is chosen. Rollout `j` uses the same redeal
    and seeds for every candidate (common random numbers), so they're compared on the same luck. Rollouts run in
    parallel, and a game with a search agent replays from its seed.
-6. **Everything else** (modes, X, attacks and blocks with no plan, yes/no, costs) goes to the fallback agent.
+6. **The prior.** When the fallback's own choice scores within `PriorMargin` (0.02) of the winner, the fallback's
+   choice is played. Rollouts can't tell such candidates apart, and the fallback's rules of thumb (draw at the end of
+   the opponent's turn, keep removal for an attack) usually can.
+7. **Everything else** (X, attacks and blocks with no plan, yes/no, costs) goes to the fallback agent.
+
+`ConsoleUtility searchtrace rules.jsonl [decks=premodern] [seed=1]` plays one game of the search against the heuristic
+agent and prints every searched decision with its candidates, rollouts and win chances, for reading what it does.
+
+### The tree search
+
+`TreeSearchAgent.cs` is information-set Monte Carlo tree search (Cowling, Powley and Whitehouse 2012). Each decision
+grows a tree over redealt copies: action choices, targets, attack and block plans, modes, yes-or-no questions and
+numbers are its levels (the opponent's too, unless `OpponentLevels` is off). An iteration walks down by UCB, adds one
+move, then rolls out with the heuristic. After the move played, the tree's line is followed through the decisions that
+can't be copied. At the same budget of 48 it loses to the flat search (43% and 39% on Premodern, see
+`BOT-ROADMAP.md`): it spends iterations growing deeper levels, where the flat search compares root moves on the same
+luck. It stays as the arena's `tree` agent for larger budgets.
 
 ## The heuristic agent
 
 `MTGEngine.Agents/Heuristics/HeuristicAgent.cs` plays by rules of thumb. It is fast enough to play both sides of
 rollouts, and it is the search's fallback.
 
-- **Actions.** On its own main phase, it plays a land and then its costliest castable spell. At other times it casts
-  an instant now and then, and activates abilities other than mana abilities now and then, at most four times a turn
-  each.
+- **Mulligans.** With mulligans on (`Game.Start(mulligans: true)`, the arena's default), it keeps a seven with two to
+  five lands and an early spell, and bottoms extra lands, then its costliest spells (`Mulligans.cs`).
+- **Actions.** On its own main phase, it plays the land that adds the most colours its hand needs, then casts by role
+  (`CardRoles.cs`): permanents and sorcery-speed spells on its own main phase, removal there when the opponent has a
+  creature or during the opponent's attack, sweepers only when behind, counterspells at an opponent's spell, tricks
+  once blocks are known, instant card draw at the end of the opponent's turn.
+- **Abilities** get roles the same way: searches (fetch lands) at once, cycling at the end of the opponent's turn,
+  removal like removal spells, pumps in combat. Other abilities are used at a 0.08 chance, at most four times a turn
+  each; random use at 0.25 was costing games.
+- **Yes or no:** always yes (kicker, "you may", paying for an unless).
 - **Targets.** They go where the effect wants them. Target prompts carry their source and the target's selector
   (`ChooseTargets.Source`, `ChooseTargets.Slot`), and `TargetIntent` finds the effect a target is for. It judges
   whether the effect harms the target (damage with its amount, destroy, exile, tap, -N/-N, -1/-1 counters, bounce,
@@ -152,12 +178,12 @@ These games mostly measured deck luck (see Decks above), and a third of them wer
 
 1. **Measurement.** 100 games gives intervals of about ±9 points, so small improvements, such as target plans, don't
    show. Comparing variants well needs several hundred games each; at the current speed that's about an hour per
-   variant in the arena.
+   variant in the arena. The arena's `stop=1` ends a run once the deck pairs settle it at 99%.
 2. **The evaluation's weights** are hand-set (`EVALUATION.md`). The fit on random games suggested the clock is
    underweighted about 8×. Tuning them on the search's own games is step 5, the tuning harness.
 3. **Horizon and budget.** Horizon 1 sees to the end of the next turn. Longer horizons, or more rollouts, cost time
    linearly. Whether they pay is a tuning question for step 5.
-4. **Modes, X and costs** are still the fallback's. They could be planned the way targets are, through a probe that
-   stops at the prompt.
+4. **X and costs** are still the fallback's (modes are planned). They could be planned the same way, through a probe
+   that stops at the prompt.
 5. **The heuristic agent** is simple: it doesn't hold back removal for a better target, or bluff, or play around
    tricks. A better rollout policy improves the search directly.
