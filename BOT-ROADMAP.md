@@ -42,6 +42,7 @@ written. "Pairs" counts the deck pairs one agent won both games of.
 | Heuristic: creature lands animated to attack (nothing can block and kill it) or to block (survives or kills), preferred over basics from three lands; an ability's cost paid from its own source last | 51.6% over 2,000 games, pairs 79–58; Landstill +8.8 points, UR Control +10.6 | adopted |
 | Evaluation term: spare lands in hand (beyond the first) | fitted +0.06 (coherent) and +0.33 (Premodern) on top of Hand | rejected: a land in hand isn't worth less than a spell in heuristic games; Gush's cost is tempo past the horizon |
 | Search with pruning (no lone mana abilities, no passing with a land to play) and the prior (heuristic's choice within 0.02) vs neither | 47.0% over 300 games, pairs 11–19 | worse: both off by default; each to be tried alone |
+| Search with pruning alone vs neither (key stops on) | 37.8% over 98 games, pairs 2–14 (stopped at 99%) | worse, from a bug it exposed: payment didn't tap pain lands for their colors, so pruning lone mana abilities left those colors unusable; payment now taps them (with their damage), pruning to be measured again |
 | Search with 96 rollouts vs 48 | 50.0% over 300 games, pairs 11–11, twice the time | no gain: more rollouts per second won't make the bot stronger at horizon 1; 24 against 48 next |
 | Search only at key stops (stack, own main phases and combat, opponent's combat and end step) vs every stop | 51.3% over 300 games, pairs 12–8; a third fewer searched decisions, a quarter less time a game | adopted as the default |
 
