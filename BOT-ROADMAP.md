@@ -57,6 +57,7 @@ written. "Pairs" counts the deck pairs one agent won both games of.
 | Search with 16 rollouts vs 24 | 47.5% over 300 games (decided 41.9%–53.1%), pairs 10–19; 20 minutes on the whole pool, this machine included | a little weaker, not settled: 24 stays; 16 (two-thirds of the rollouts) sits between 12 (clearly weaker) and 24 as a lever for easier levels |
 | Search whose rollouts cast an unclassified instant at a 0.1 chance vs 0.25 | 51.0% over 300 games (decided 45.4%–56.6%), pairs 17–14; 12.5 minutes on the whole pool | even: 0.25 kept |
 | Search whose rollouts never attack with creatures the plan leaves out (extra 0 vs 0.1) | 49.2% over 300 games (decided 43.5%–54.8%), pairs 13–15; about 15 minutes on the whole pool | even: 0.1 kept. The search's settings are tuned out: every single-setting change since 24 rollouts has played even |
+| Tree search at 96 iterations vs the flat search at 24 rollouts | 43.2% (decided 36.9%–49.5%), pairs 8–23, stopped early at 99% after 234 games; 18 minutes on the whole pool | worse even with four times the budget: the tree stays an experiment, not a path forward |
 | Search with 12 rollouts vs 24 | 44.0% over 224 games, pairs 5–18 (stopped at 99%); 17 minutes on two workers alone | worse: 24 is about the least that keeps full strength; fewer is a lever for easier levels (item 18) |
 | Search with 20 candidates vs 10 | 48.8% over 300 games, pairs 13–16 | no gain: 10 kept |
 | Search guessing the opponent's deck (net decks weighted by the cards seen) vs knowing their list | 49.7% over 300 games, pairs 9–10 | as strong, and fair: the default; knowing the list is now the cheat (`read=0`) |
@@ -171,7 +172,7 @@ improvements will be worth 2 to 5 points, so measurement comes first.
     - **What:** make sure holding a trick or removal for the opponent's turn, or for combat, is a real candidate. Test
       with scenarios: Giant Growth in response to a block, and a counterspell on the opponent's big spell.
     - **Cost:** small to check; medium if the candidate set needs work.
-15. **A real tree instead of flat rollouts.** *(Tried: `TreeSearchAgent`; it loses to the flat search at 48 iterations, see the results log.)*
+15. **A real tree instead of flat rollouts.** *(Tried: `TreeSearchAgent`; it loses to the flat search at 48 iterations, and at 96 against the flat search's 24 rollouts (43.2%), see the results log.)*
     - **What:** move to information-set Monte Carlo tree search (ISMCTS).
     - **Why:** the flat search chooses only the current action and plays everything after it heuristically. A tree
       reuses rollouts across the next few decisions and learns the opponent's best replies. This is the usual

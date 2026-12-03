@@ -166,9 +166,11 @@ plans, modes, yes-or-no questions, and numbers, including the opponent's choices
 iteration walks down the tree by UCB, adds one move, and then plays a rollout with the heuristic agent. After a move
 is played, the tree's line is followed through the decisions that can't be copied.
 
-At the same budget of 48, it loses to the flat search (43% and 39% on Premodern; see `BOT-ROADMAP.md`). It spends
-its iterations growing deeper levels, while the flat search compares the moves available now on the same luck. It
-remains available as the arena's `tree` agent, for experiments at larger budgets.
+At the same budget of 48, it loses to the flat search (43% and 39% on Premodern; see `BOT-ROADMAP.md`). Even with
+four times the budget, 96 iterations against the flat search's 24 rollouts, it still loses: 43.2% over 234 games,
+stopped early once the result was settled at 99%. It spends its iterations growing deeper levels, while the flat
+search compares the moves available now on the same luck. It remains available as the arena's `tree` agent, but it is
+no longer a path forward.
 
 ## The heuristic agent
 
