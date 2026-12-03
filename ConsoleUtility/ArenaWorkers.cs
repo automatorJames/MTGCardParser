@@ -101,6 +101,10 @@ static class ArenaWorkers
             return Task.CompletedTask;
         }
         var keys = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(keysFile)) ?? [];
+        // This machine plays its share through its own threads.
+        keys.Remove(Environment.MachineName);
+        foreach (var machine in keys.Keys.Order())
+            Console.Error.WriteLine($"Worker: {machine}");
         var bundle = new Lazy<(string Hash, string Zip)>(() => Bundle(rulesPath, a, b), LazyThreadSafetyMode.ExecutionAndPublication);
         // The settings again, for the worker: its rules file is the bundle's, and it plays the games it's given.
         var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "stop" or "games" or "verbose")).ToList();
