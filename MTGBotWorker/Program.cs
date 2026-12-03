@@ -15,6 +15,18 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     // A Windows service starts in System32: settings are read from beside the exe.
     ContentRootPath = AppContext.BaseDirectory,
 });
+// The defaults are built into the exe, so an update (which replaces only the exe) brings any change to them. An
+// appsettings.json beside it, left by an earlier install, is ignored; machine settings (key, port) are in settings.json.
+var shipped = builder.Configuration.Sources.OfType<Microsoft.Extensions.Configuration.Json.JsonConfigurationSource>().FirstOrDefault(x => x.Path == "appsettings.json");
+if (shipped is not null)
+{
+    var at = builder.Configuration.Sources.IndexOf(shipped);
+    builder.Configuration.Sources.RemoveAt(at);
+    builder.Configuration.Sources.Insert(at, new Microsoft.Extensions.Configuration.Json.JsonStreamConfigurationSource
+    {
+        Stream = typeof(WorkerSettings).Assembly.GetManifestResourceStream("MTGBotWorker.appsettings.json")!,
+    });
+}
 builder.Configuration.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "settings.json"), optional: true, reloadOnChange: false);
 builder.Configuration.AddCommandLine(args);
 builder.Host.UseWindowsService(o => o.ServiceName = "MTGBotWorker");
@@ -34,7 +46,7 @@ var app = builder.Build();
 var log = app.Logger;
 var jobs = new ConcurrentDictionary<string, Job>();
 var version = Version();
-log.LogInformation("MTG bot worker {Version}: {Slots} slot(s), data in {DataDir}{Auth}", version, settings.Slots, dataDir,
+log.LogInformation("MTG bot worker {Version}: {Jobs} job(s) at once, data in {DataDir}{Auth}", version, settings.Jobs, dataDir,
     string.IsNullOrWhiteSpace(settings.ApiKey) ? ", no API key (anyone who can reach it can run anything as it)" : "");
 
 app.Use(async (context, next) =>
@@ -68,7 +80,7 @@ app.MapGet("/api/health", () => Results.Json(new
     version,
     machine = Environment.MachineName,
     cores = Environment.ProcessorCount,
-    slots = settings.Slots,
+    slots = settings.Jobs,
     running = jobs.Values.Count(x => x.State == "running"),
     started = Process.GetCurrentProcess().StartTime.ToUniversalTime(),
     bundles = Directory.GetDirectories(bundlesDir).Length,
@@ -117,7 +129,7 @@ app.MapPost("/api/jobs", (JobRequest job) =>
         return Results.BadRequest(new { error = $"No {job.Exe} in the bundle." });
     lock (jobs)
     {
-        if (jobs.Values.Count(x => x.State == "running") >= settings.Slots)
+        if (jobs.Values.Count(x => x.State == "running") >= settings.Jobs)
             return Results.Conflict(new { error = "Busy: every slot is running a job." });
         var id = Guid.NewGuid().ToString("N")[..12];
         var started = Job.Start(id, exe, root, job, Path.Combine(jobsDir, id + ".out"), settings.BelowNormalPriority, log);
@@ -241,8 +253,11 @@ sealed class WorkerSettings
 {
     public string ApiKey { get; set; } = "";
     public string DataDir { get; set; } = "";
-    /// <summary>Jobs run at once. An arena runs two on each machine (two lanes, each playing half its games), so one lane's batch tail doesn't leave cores idle.</summary>
-    public int Slots { get; set; } = 2;
+    /// <summary>
+    /// Jobs run at once. An arena runs two on each machine (two lanes, each playing half its games), so one lane's batch
+    /// tail doesn't leave cores idle. (Installs before this wrote "Slots": 1 into settings.json; that name is now ignored.)
+    /// </summary>
+    public int Jobs { get; set; } = 2;
     /// <summary>Run jobs below normal priority, so the machine stays usable for whatever else it does.</summary>
     public bool BelowNormalPriority { get; set; } = true;
     public int KeepBundlesDays { get; set; } = 7;

@@ -192,7 +192,7 @@ static class ArenaWorkers
             (box as IDisposable)?.Dispose();
     }
 
-    /// <summary>Jobs a box runs at once for an arena (a worker needs as many slots: MTGBotWorker's Slots setting).</summary>
+    /// <summary>Jobs a box runs at once for an arena (a worker needs to take as many: MTGBotWorker's Jobs setting).</summary>
     const int Lanes = 2;
 
     /// <summary>A machine that plays batches of games, each in a process (a job) it can be asked about and can stop.</summary>

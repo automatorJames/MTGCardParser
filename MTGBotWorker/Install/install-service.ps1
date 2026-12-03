@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Installs the MTG bot worker as a Windows service. Needed once: after that, deploy-worker.ps1 pushes new worker builds,
     and bot code goes with each job.
@@ -12,8 +12,8 @@
       restart it), running as LocalService;
     - opens the worker's port to the local subnet only, starts it and checks it answers.
 
-    Jobs run below normal priority, so the machine stays usable; -NormalPriority turns that off. -Slots is how many jobs
-    run at once (1 by default: an arena job plays several games in parallel itself).
+    Jobs run below normal priority, so the machine stays usable; -NormalPriority turns that off. -Jobs is how many jobs
+    run at once (2 by default: an arena runs two on each machine, each playing half its games).
 
 .EXAMPLE
     .\install-service.ps1
@@ -21,7 +21,7 @@
 #>
 param(
     [string]$InstallDir = 'C:\MTGBotWorker',
-    [int]$Slots = 1,
+    [int]$Jobs = 2,
     [switch]$NormalPriority
 )
 $ErrorActionPreference = 'Stop'
@@ -65,7 +65,7 @@ if ((Resolve-Path $source).Path.TrimEnd('\') -ine (Resolve-Path $InstallDir).Pat
 if (-not (Test-Path $settings)) { throw "No settings.json in the package. Make it with deploy-worker.ps1 -Package." }
 $config = Get-Content $settings -Raw | ConvertFrom-Json
 if (-not $config.Worker) { $config | Add-Member Worker ([pscustomobject]@{}) }
-$config.Worker | Add-Member Slots $Slots -Force
+$config.Worker | Add-Member Jobs $Jobs -Force
 $config.Worker | Add-Member BelowNormalPriority (-not $NormalPriority) -Force
 $config | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $settings
 $port = ([Uri]($config.Urls -replace '0\.0\.0\.0', 'localhost')).Port
