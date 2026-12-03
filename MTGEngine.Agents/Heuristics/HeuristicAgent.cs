@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -78,6 +78,22 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (abilities.Count > 0 && _rng.NextDouble() < abilityChance)
             return Activate(state, options, abilities[_rng.Next(abilities.Count)]);
         return DecisionResponse.Pass;
+    }
+
+    /// <summary>
+    /// Whether the spell returns cards from graveyards to the battlefield without targeting them ("each player puts a
+    /// creature card from their graveyard onto the battlefield") and its caster's graveyard has no card of the kind.
+    /// </summary>
+    static bool NothingToReanimate(GameState state, PlayerId me, CardDefinition card)
+    {
+        var returns = card.Abilities.OfType<SpellAbility>().SelectMany(x => MTGRulesIR.Lowering.NodeWalker.Nodes(x)).OfType<ChangeZone>()
+            .Where(x => x.To?.Zone == "Battlefield" && x.Objects is ObjectSelector { Quantifier: not Quantifier.Target, Filter.Zone.Zone: "Graveyard" })
+            .Select(x => ((ObjectSelector)x.Objects).Filter.Qualifiers?.Where(q => q.Vocabulary == "CardType" && !q.Negated).Select(q => q.Quality).ToList() ?? [])
+            .ToList();
+        if (returns.Count == 0)
+            return false;
+        var graveyard = state.Player(me).Graveyard.Select(state.Object).Where(x => x is not null).ToList();
+        return !returns.Any(types => graveyard.Any(x => types.All(t => x.Card.Types.Contains(t))));
     }
 
     /// <summary>
@@ -200,7 +216,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// </summary>
     int? Spell(GameState state, PlayerId me, ImmutableList<LegalAction> options, bool myTurn, bool mainPhase)
     {
-        var spells = Enumerable.Range(0, options.Count).Where(i => options[i] is CastSpell).Select(i => (Index: i, Card: CardOf(state, options[i]))).Where(x => x.Card is not null).ToList();
+        var spells = Enumerable.Range(0, options.Count).Where(i => options[i] is CastSpell).Select(i => (Index: i, Card: CardOf(state, options[i])))
+            .Where(x => x.Card is not null && !(skipEmptyReanimation && NothingToReanimate(state, me, x.Card))).ToList();
         if (spells.Count == 0)
             return null;
         int? Best(Func<(int Index, CardDefinition Card), bool> keep) =>

@@ -32,7 +32,7 @@ static class TraceCommands
             }
             decks = [Pick("deck", decks[0]), Pick("against", decks[1])];
         }
-        var search = new SearchAgent(new HeuristicAgent(seed), new SearchOptions(Seed: seed, RolloutPolicy: s => new HeuristicAgent(s), KeyStops: Number("keystops", 1) != 0));
+        var search = new SearchAgent(new HeuristicAgent(seed), new SearchOptions(Rollouts: Number("rollouts", 48), Seed: seed, RolloutPolicy: s => new HeuristicAgent(s), Prune: Number("prune", 0) != 0, KeyStops: Number("keystops", 1) != 0));
         var traced = new Tracer(search);
         var game = Game.Start(decks, [traced, new HeuristicAgent(seed + 1)], seed);
         Console.WriteLine($"search ({decks[0].PlayerName}) against heuristic ({decks[1].PlayerName})");

@@ -220,4 +220,30 @@ public sealed class HeuristicTests
         Assert.Contains(RampGame(source, creatures, cost, ramp: true).State.Battlefield, x => x.Card.Name == "Big");
         Assert.DoesNotContain(RampGame(source, creatures, cost, ramp: false).State.Battlefield, x => x.Card.Name == "Big");
     }
+
+    /// <summary>Two Swamps in play and Exhume in hand, with a Giant in my graveyard or not; my turn played by the heuristic agent.</summary>
+    static Game ExhumeGame(bool giantInGraveyard)
+    {
+        var giant = Cards.Vanilla("Giant", "{4}{B}", 5, 5);
+        var game = GameExtensions.Started(Cards.DeckOf("A", (Cards.Named("Exhume"), 1), (giant, 1), (Cards.Basic("Swamp"), 18)), Cards.DeckOf("B", (Cards.Basic("Island"), 20)),
+            new HeuristicAgent(1, abilityChance: 0), new PassiveAgent());
+        foreach (var card in game.State.Player(Me).Hand.ToList())
+            game.MoveToZone(card, Zone.Library);
+        void Put(string name, Zone zone) =>
+            game.MoveToZone(game.State.Player(Me).Library.Select(game.State.Object).First(x => x.Card.Name == name).Id, zone, Me);
+        Put("Swamp", Zone.Battlefield);
+        Put("Swamp", Zone.Battlefield);
+        Put("Exhume", Zone.Hand);
+        if (giantInGraveyard)
+            Put("Giant", Zone.Graveyard);
+        game.Run(maxTurns: 1);
+        return game;
+    }
+
+    [Fact]
+    public void ExhumeIsCastOnlyWithACreatureToReturn()
+    {
+        Assert.NotNull(ExhumeGame(giantInGraveyard: false).Find("Exhume", Zone.Hand));
+        Assert.NotNull(ExhumeGame(giantInGraveyard: true).Find("Giant", Zone.Battlefield));
+    }
 }

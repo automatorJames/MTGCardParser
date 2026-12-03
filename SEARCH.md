@@ -85,6 +85,9 @@ rollouts, and it is the search's fallback.
   mana "for each" (Gaea's Cradle, Priest of Titania). On its own main phase, when a spell in hand isn't castable but
   could be with their mana too, the heuristic activates one, tap-only ones first (`ramp`). Pain lands' colours are
   tapped by payment itself, with their damage.
+- **Nothing to return:** a spell that puts cards from graveyards onto the battlefield without targeting them (Exhume)
+  isn't cast when its caster's graveyard has no card of the kind (`reanimate`). A trace showed the rollouts casting
+  Lotus Petal and Exhume for nothing, which made playing a land look two cards worse than passing.
 - **Abilities** get roles the same way: searches (fetch lands) at once, cycling at the end of the opponent's turn,
   removal like removal spells, pumps in combat. Other abilities are used at a 0.08 chance, at most four times a turn
   each; random use at 0.25 was costing games.
