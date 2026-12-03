@@ -23,8 +23,12 @@ Copy that folder to the machine and run `install-service.ps1` from it in an elev
 
 Jobs run below normal priority unless `-NormalPriority` is given.
 
-New worker builds go out with `deploy-worker.ps1 -ComputerName OMEN`, without `-Package`. Bot code needs no redeploy:
-it goes with each job.
+Worker updates go out on their own. When the MTGBotWorker project's sources have changed, the next arena (`workers=1`)
+or `ConsoleUtility workers` publishes the worker again into `%LocalAppData%\MTGBotWorker\current`. The arena then
+pushes that build to each worker running another one, once the worker is idle: an update kills its jobs, which may be
+another arena's. `ConsoleUtility workers` shows each worker's build, cores and jobs, and `workers update=1` updates the
+idle ones straight away. `deploy-worker.ps1 -ComputerName OMEN`, without `-Package`, still pushes a build by hand. Bot
+code needs no redeploy: it goes with each job.
 
 ## Use
 

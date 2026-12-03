@@ -112,6 +112,11 @@ internal class Program
                 ArenaCommands.Run(args[1], args.Skip(2));
                 break;
 
+            // workers [update=1]: the bot workers' builds and jobs (MTGBotWorker); update=1 puts the idle ones on the current build.
+            case "workers":
+                ArenaWorkers.Status(args.Skip(1));
+                break;
+
             // castcheck rules.jsonl [out.txt]: each executable card cast from the hand of a full board; what the engine offers to cast but then doesn't.
             case "castcheck":
                 CastCheck.Run(args[1], args.ElementAtOrDefault(2));

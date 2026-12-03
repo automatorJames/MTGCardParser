@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -17,6 +18,11 @@ namespace ConsoleUtility;
 /// machine's threads, runs them as <c>arena ... games=…</c> in the bundle, and reports each game as it finishes, so
 /// <c>stop=1</c> sees every machine's games. A worker that fails or stops answering has its batch put back for the
 /// others.
+/// </para>
+/// <para>
+/// The workers are kept on the current worker build: when the MTGBotWorker project's sources have changed, the arena
+/// publishes it again (into <c>%LocalAppData%\MTGBotWorker\current</c>), and pushes that build to each worker running
+/// another, once the worker is idle (an update kills its jobs, which may be another arena's).
 /// </para>
 /// </summary>
 static class ArenaWorkers
@@ -135,17 +141,28 @@ static class ArenaWorkers
         }
     }
 
-    public static Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, GameQueue queue, Action<GameResult> record, CancellationToken stop)
+    static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGBotWorker");
+
+    /// <summary>The workers in the keys file (<c>1</c>: the usual one) by machine name, less this machine.</summary>
+    static Dictionary<string, string> Keys(string spec)
     {
-        var keysFile = spec == "1" ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGBotWorker", "keys.json") : spec;
+        var keysFile = spec == "1" ? Path.Combine(Home, "keys.json") : spec;
         if (!File.Exists(keysFile))
         {
             Console.Error.WriteLine($"No workers: {keysFile} doesn't exist (MTGBotWorker\\deploy-worker.ps1 -Package makes it).");
-            return Task.CompletedTask;
+            return [];
         }
         var keys = new Dictionary<string, string>(JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(keysFile)) ?? [], StringComparer.OrdinalIgnoreCase);
         // This machine plays its share through its own threads.
         keys.Remove(Environment.MachineName);
+        return keys;
+    }
+
+    public static Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, GameQueue queue, Action<GameResult> record, CancellationToken stop)
+    {
+        var keys = Keys(spec);
+        if (keys.Count == 0)
+            return Task.CompletedTask;
         foreach (var machine in keys.Keys.Order())
             Console.Error.WriteLine($"Worker: {machine}");
         var bundle = new Lazy<(string Hash, string Zip)>(() => Bundle(rulesPath, a, b), LazyThreadSafetyMode.ExecutionAndPublication);
@@ -159,6 +176,7 @@ static class ArenaWorkers
         using var http = new HttpClient { BaseAddress = new Uri($"http://{machine}:{Port}/"), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
         var failures = 0;
+        var updateTurnedDown = false;
         while (!stop.IsCancellationRequested && !queue.AllDone && failures < 3)
         {
             int cores;
@@ -168,6 +186,12 @@ static class ArenaWorkers
                 health.EnsureSuccessStatusCode();
                 var answer = await health.Content.ReadFromJsonAsync<JsonElement>(stop);
                 cores = answer.GetProperty("cores").GetInt32();
+                if (!updateTurnedDown && Current.Value is { } current && answer.GetProperty("version").GetString() is var version && version != current.Version
+                    && answer.GetProperty("running").GetInt32() == 0)
+                {
+                    updateTurnedDown = !await Update(http, machine, version, current, stop);
+                    continue;
+                }
                 var (hash, zip) = bundle.Value;
                 using var has = await http.GetAsync($"api/bundles/{hash}", stop);
                 if (has.StatusCode == System.Net.HttpStatusCode.NotFound)
@@ -265,6 +289,153 @@ static class ArenaWorkers
         }
         if (failures >= 3)
             Console.Error.WriteLine($"{machine}: given up on after three failures in a row.");
+    }
+
+    /// <summary>
+    /// <c>workers [keys=1] [update=1]</c>: each worker's build, cores and jobs; with <c>update=1</c>, the idle ones running
+    /// another build than the current one (published again first if its sources changed) are updated.
+    /// </summary>
+    public static void Status(IEnumerable<string> settings)
+    {
+        var options = settings.Select(x => x.Split('=', 2)).Where(x => x.Length == 2).ToDictionary(x => x[0], x => x[1]);
+        var update = options.GetValueOrDefault("update") == "1";
+        var current = Current.Value;
+        Console.WriteLine(current is { } build ? $"Current worker build: {build.Version}" : "No current worker build (no MTGBotWorker project here, and none published before).");
+        Task.WaitAll(Keys(options.GetValueOrDefault("keys", "1")).OrderBy(x => x.Key).Select(async x =>
+        {
+            using var http = new HttpClient { BaseAddress = new Uri($"http://{x.Key}:{Port}/"), Timeout = TimeSpan.FromMinutes(5) };
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", x.Value);
+            try
+            {
+                var answer = await http.GetFromJsonAsync<JsonElement>("api/health");
+                var version = answer.GetProperty("version").GetString();
+                var running = answer.GetProperty("running").GetInt32();
+                var stale = current is { } c && version != c.Version;
+                Console.WriteLine($"{x.Key}: build {version}{(stale ? " (not current)" : "")}, {answer.GetProperty("cores").GetInt32()} cores, {running} job(s) running, {answer.GetProperty("bundles").GetInt32()} bundle(s)");
+                if (update && stale)
+                    if (running > 0)
+                        Console.WriteLine($"{x.Key}: busy, not updated (an update would kill its jobs)");
+                    else
+                        await Update(http, x.Key, version, current.Value, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"{x.Key}: not available ({ex.Message})");
+            }
+        }).ToArray());
+    }
+
+    /// <summary>The worker build every worker should run, published again first if the MTGBotWorker project's sources changed; null with neither.</summary>
+    static readonly Lazy<(string Version, string Exe)?> Current = new(CurrentBuild, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    static (string Version, string Exe)? CurrentBuild()
+    {
+        var folder = Path.Combine(Home, "current");
+        var exe = Path.Combine(folder, "MTGBotWorker.exe");
+        try
+        {
+            if (Project() is { } project && SourceHash(project) is var source && (!File.Exists(exe) || ReadStamp(folder) != source))
+                Publish(project, folder, source);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Publishing the worker failed ({ex.Message}); keeping the build there was.");
+        }
+        if (!File.Exists(exe))
+            return null;
+        using var file = File.OpenRead(exe);
+        // The worker's version is the same: the start of its exe's hash.
+        return (Convert.ToHexStringLower(SHA256.HashData(file))[..12], exe);
+    }
+
+    static string ReadStamp(string folder) => File.Exists(Path.Combine(folder, "source.txt")) ? File.ReadAllText(Path.Combine(folder, "source.txt")).Trim() : null;
+
+    /// <summary>The MTGBotWorker project folder, above the current folder (the arena runs from the repository).</summary>
+    static string Project()
+    {
+        for (var dir = new DirectoryInfo(Directory.GetCurrentDirectory()); dir is not null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "MTGBotWorker", "MTGBotWorker.csproj")))
+                return Path.Combine(dir.FullName, "MTGBotWorker");
+        return null;
+    }
+
+    /// <summary>The hash of what goes into the worker exe: its code, project and settings files.</summary>
+    static string SourceHash(string project)
+    {
+        var files = Directory.EnumerateFiles(project, "*", SearchOption.AllDirectories)
+            .Select(x => Path.GetRelativePath(project, x).Replace('\\', '/'))
+            .Where(x => !x.Split('/')[0].Equals("bin", StringComparison.OrdinalIgnoreCase) && !x.Split('/')[0].Equals("obj", StringComparison.OrdinalIgnoreCase)
+                && !x.StartsWith("Properties/", StringComparison.OrdinalIgnoreCase) && Path.GetExtension(x) is ".cs" or ".csproj" or ".json")
+            .Order(StringComparer.Ordinal);
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var file in files)
+        {
+            sha.AppendData(Encoding.UTF8.GetBytes(file + "\n"));
+            // Line endings don't change the build.
+            sha.AppendData(Encoding.UTF8.GetBytes(File.ReadAllText(Path.Combine(project, file)).Replace("\r\n", "\n")));
+        }
+        return Convert.ToHexStringLower(sha.GetHashAndReset())[..32];
+    }
+
+    /// <summary>As publish-worker.ps1 does: one self-contained exe, whose bytes change only when its code does.</summary>
+    static void Publish(string project, string folder, string source)
+    {
+        Console.Error.WriteLine("The worker's sources have changed: publishing it...");
+        var temp = Path.Combine(Path.GetTempPath(), "mtgworker-" + Guid.NewGuid().ToString("N"));
+        var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var arg in new[] { "publish", Path.Combine(project, "MTGBotWorker.csproj"), "-c", "Release", "-r", "win-x64", "--self-contained",
+            "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:IncludeSourceRevisionInInformationalVersion=false", "-o", temp })
+            start.ArgumentList.Add(arg);
+        using var process = Process.Start(start)!;
+        var errors = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        try
+        {
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"dotnet publish exited with {process.ExitCode}: {string.Join(" ", (output + errors.Result).Split('\n').Where(x => x.Contains("error")).Take(3))}");
+            Directory.CreateDirectory(folder);
+            var exe = Path.Combine(folder, "MTGBotWorker.exe");
+            File.Copy(Path.Combine(temp, "MTGBotWorker.exe"), exe + ".tmp", overwrite: true);
+            File.Move(exe + ".tmp", exe, overwrite: true);
+            File.WriteAllText(Path.Combine(folder, "source.txt"), source);
+        }
+        finally
+        {
+            try { Directory.Delete(temp, recursive: true); }
+            catch (IOException) { }
+        }
+    }
+
+    /// <summary>Pushes the current build to a worker and waits for it to come back on it; false if it turned it down or didn't.</summary>
+    static async Task<bool> Update(HttpClient http, string machine, string from, (string Version, string Exe) current, CancellationToken stop)
+    {
+        Console.Error.WriteLine($"{machine}: updating the worker from {from ?? "an unknown build"} to {current.Version}...");
+        await using (var file = File.OpenRead(current.Exe))
+        {
+            using var response = await http.PostAsync("api/admin/update", new StreamContent(file), stop);
+            if (!response.IsSuccessStatusCode)
+            {
+                Console.Error.WriteLine($"{machine}: turned the update down ({(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(stop)}); using it as it is.");
+                return false;
+            }
+        }
+        // It restarts on the new build within seconds (the service's recovery starts it again).
+        for (var tries = 0; tries < 45 && !stop.IsCancellationRequested; tries++)
+        {
+            await Delay(TimeSpan.FromSeconds(2), stop);
+            try
+            {
+                if ((await http.GetFromJsonAsync<JsonElement>("api/health", stop)).GetProperty("version").GetString() == current.Version)
+                {
+                    Console.Error.WriteLine($"{machine}: now runs {current.Version}.");
+                    return true;
+                }
+            }
+            catch (Exception) when (!stop.IsCancellationRequested) { }
+        }
+        Console.Error.WriteLine($"{machine}: didn't come back on {current.Version} within 90 s (Event Viewer > Application, MTGBotWorker, on {machine} says why).");
+        return false;
     }
 
     static async Task Delay(TimeSpan time, CancellationToken stop)
