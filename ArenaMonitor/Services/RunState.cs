@@ -42,8 +42,8 @@ public sealed class RunState
     public JsonObject? Stopped { get; private set; }
     /// <summary>evalcheck: games finished, and decided (won by someone).</summary>
     public (int Done, int Decided) Progress { get; private set; }
-    /// <summary>evalcheck: when each game finished (all on the run's machine: a fit plays only there).</summary>
-    public ImmutableList<DateTime> FitGames { get; private set; } = [];
+    /// <summary>evalcheck: when each game finished, and where (a fit spread over the pool names the box; one played alone, its own machine).</summary>
+    public ImmutableList<(DateTime At, string Machine)> FitGames { get; private set; } = [];
     public DateTime LastEvent { get; private set; }
 
     long _offset;
@@ -100,7 +100,7 @@ public sealed class RunState
         }
     }
 
-    void Apply(string line, ImmutableList<GameRecord>.Builder games, ImmutableList<WorkerNote>.Builder notes, ImmutableList<DateTime>.Builder fit)
+    void Apply(string line, ImmutableList<GameRecord>.Builder games, ImmutableList<WorkerNote>.Builder notes, ImmutableList<(DateTime At, string Machine)>.Builder fit)
     {
         JsonObject e;
         try
@@ -129,7 +129,7 @@ public sealed class RunState
                 break;
             case "progress":
                 Progress = (I("done"), I("decided"));
-                fit.Add(at);
+                fit.Add((at, S("machine") is { Length: > 0 } box ? box : Machine));
                 break;
             case "stopped":
                 Stopped = e;

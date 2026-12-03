@@ -9,7 +9,7 @@ using MTGEngine.Core;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>evalcheck rules.jsonl [games=1000] [seed=1] [agent=heuristic] [coherent=1] [decks=premodern] [parallel=N] [out=weights.json]</c>: how well the board
+/// <c>evalcheck rules.jsonl [games=1000] [seed=1] [agent=heuristic] [coherent=1] [decks=premodern] [parallel=N] [workers=1] [out=weights.json]</c>: how well the board
 /// evaluation predicts who wins. Plays corpus games between two agents of a kind (<c>random</c>, <c>heuristic</c>, or <c>search</c>
 /// with the default options: slow, so set <c>parallel</c> to a few games at once, each searching in parallel), takes
 /// the position at the first decision of each turn (where a rollout's horizon ends), and asks each evaluator, for each
@@ -22,10 +22,26 @@ namespace ConsoleUtility;
 /// The games say what a position is worth when both sides play like the agent: the heuristic agent's games are nearer
 /// the search's own than random ones.
 /// </para>
+/// <para>
+/// With <c>workers=1</c>, the games are played on the arena's pool (<see cref="ArenaWorkers"/>): this machine and every
+/// bot worker take batches from one queue, play them as <c>evalcheck … play=0-7,12</c>, and print each game's positions
+/// (<see cref="Position"/>: features, role, outcome), which are analysed here once all are in. The games are seeded on
+/// their own, so the result is the same wherever they're played.
+/// </para>
 /// </summary>
 static class EvaluationCommands
 {
-    sealed record Sample(GameState State, PlayerId Player, int Turn, bool Won, int Game);
+    /// <summary>
+    /// A position from one player's side, as the analysis needs it: the evaluation's features, the matchup role, and the
+    /// game's outcome there if it's over. Everything the evaluators score is worked out from these, so positions can be
+    /// played anywhere and sent back (a box in the pool prints them, ArenaWorkers).
+    /// </summary>
+    sealed record Position(int Game, int Turn, int Player, bool Won, double[] Features, double Role, double? Outcome);
+
+    /// <summary>One game's part: whether it threw, whether someone won, and the positions (none unless someone won).</summary>
+    sealed record FitGame(int Game, bool Threw, bool Decided, List<Position> Positions);
+
+    static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
 
     /// <summary>Plays as the inner agent; the first of a game's samplers to decide in a turn notes the position. A searching agent is handed the game.</summary>
     sealed class Sampler(IDecisionMaker inner, List<(GameState, int)> samples) : IGameDecisionMaker
@@ -52,6 +68,7 @@ static class EvaluationCommands
 
     public static void Check(string rulesPath, IEnumerable<string> settings)
     {
+        settings = settings.ToList();
         var options = settings.Select(x => x.Split('=', 2)).Where(x => x.Length == 2).ToDictionary(x => x[0], x => x[1]);
         int Number(string key, int fallback) => int.TryParse(options.GetValueOrDefault(key), out var value) ? value : fallback;
         var games = Number("games", 1000);
@@ -69,46 +86,94 @@ static class EvaluationCommands
 
         var format = options.GetValueOrDefault("decks");
         var decks = ArenaCommands.DeckPairs(rulesPath, format, coherent, seed, games);
-        var clock = Stopwatch.StartNew();
-        RunLog.Start("evalcheck", new { games, seed, agent, decks = format ?? (coherent ? "coherent corpus decks" : "any-color corpus decks"), parallel = Number("parallel", -1), @out = options.GetValueOrDefault("out"), settings = options });
-        var collected = new ConcurrentBag<Sample>();
-        var decided = 0;
-        var finished = 0;
-        Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = Number("parallel", -1) }, g =>
+        var standard = BoardEvaluator.Default;
+
+        FitGame PlayOne(int g)
         {
             var gameSeed = seed + g;
             var noted = new List<(GameState, int)>();
-            var deck = decks[g];
-            var game = Game.Start(deck, [new Sampler(Make(gameSeed), noted), new Sampler(Make(gameSeed + 7919), noted)], gameSeed, mulligans: Number("mulligans", 1) != 0);
+            var game = Game.Start(decks[g], [new Sampler(Make(gameSeed), noted), new Sampler(Make(gameSeed + 7919), noted)], gameSeed, mulligans: Number("mulligans", 1) != 0);
             try
             {
                 game.Run(maxTurns: 40);
             }
             catch (Exception)
             {
-                return;
-            }
-            finally
-            {
-                // Progress on stderr: search games take hours.
-                if (Interlocked.Increment(ref finished) is var done && done % 50 == 0)
-                    Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] {done} of {games} games");
-                RunLog.Current?.Event("progress", new { done, games, decided });
+                return new FitGame(g, true, false, []);
             }
             if (game.State.Winner is not { } winner)
-                return;
-            Interlocked.Increment(ref decided);
+                return new FitGame(g, false, false, []);
+            var positions = new List<Position>();
             foreach (var (state, turn) in noted)
                 foreach (var player in state.Players)
-                    collected.Add(new Sample(state, player.Id, turn, player.Id == winner, g));
-        });
-        var samples = collected.OrderBy(x => x.Game).ThenBy(x => x.Turn).ThenBy(x => x.Player.Value).ToList();
+                    positions.Add(new Position(g, turn, player.Id.Value, player.Id == winner, standard.Features(state, player.Id),
+                        Matchup.Role(state, player.Id), BoardEvaluator.Outcome(state, player.Id)));
+            return new FitGame(g, false, true, positions);
+        }
+
+        // play=0-7,12: a box's share of a fit spread over the pool (ArenaWorkers): those games' positions, a line each.
+        if (options.TryGetValue("play", out var only))
+        {
+            Parallel.ForEach(ArenaWorkers.ParseGames(only).Where(g => g >= 0 && g < games).ToList(), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Number("parallel", 4)) },
+                g => Console.WriteLine("FIT " + System.Text.Json.JsonSerializer.Serialize(PlayOne(g), Json)));
+            return;
+        }
+
+        var clock = Stopwatch.StartNew();
+        var spread = options.GetValueOrDefault("workers", "0") is not ("0" or "");
+        // Games at once here: in the pool, half the cores, as for an arena; alone, as many as the machine takes.
+        var here = Number("parallel", spread ? Math.Max(1, Environment.ProcessorCount / 2) : -1);
+        RunLog.Start("evalcheck", new { games, seed, agent, decks = format ?? (coherent ? "coherent corpus decks" : "any-color corpus decks"), parallel = here, workers = options.GetValueOrDefault("workers", "0"), @out = options.GetValueOrDefault("out"), settings = options });
+        var collected = new ConcurrentDictionary<int, FitGame>();
+        var decided = 0;
+        var finished = 0;
+        // The first result for a game counts (in the pool, a slow game may be played twice).
+        bool Record(FitGame result, string machine)
+        {
+            if (!collected.TryAdd(result.Game, result))
+                return false;
+            if (result.Decided)
+                Interlocked.Increment(ref decided);
+            // Progress on stderr: search games take hours.
+            if (Interlocked.Increment(ref finished) is var done && done % 50 == 0)
+                Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] {done} of {games} games");
+            RunLog.Current?.Event("progress", new { done, games, decided, game = result.Game, machine });
+            return true;
+        }
+
+        if (!spread)
+            Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = here }, g => Record(PlayOne(g), Environment.MachineName));
+        else
+        {
+            // workers=1: this machine and every bot worker play batches from one queue (parallel=0 leaves this one out).
+            var queue = new ArenaWorkers.GameQueue(games);
+            var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "out" or "rolesout" or "play" or "verbose")).ToList();
+            ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("evalcheck", "play", passed, [agent], (line, machine) =>
+            {
+                if (!line.StartsWith("FIT ") || System.Text.Json.JsonSerializer.Deserialize<FitGame>(line[4..], Json) is not { } result)
+                    return null;
+                if (queue.Finish(result.Game))
+                    Record(result, machine);
+                return result.Game;
+            }), Math.Max(0, here), queue, CancellationToken.None).Wait();
+            // Every box gave up: the rest are played here.
+            Parallel.For(0, games, g =>
+            {
+                if (!collected.ContainsKey(g) && queue.Finish(g))
+                    Record(PlayOne(g), Environment.MachineName);
+            });
+        }
+        var samples = collected.Values.SelectMany(x => x.Positions).OrderBy(x => x.Game).ThenBy(x => x.Turn).ThenBy(x => x.Player).ToList();
         Console.WriteLine($"{games:N0} games of {agent} agents on {format ?? (coherent ? "coherent" : "any-color")} decks, {decided:N0} won by someone, {samples.Count:N0} positions (each from both sides); {clock.Elapsed.TotalSeconds:N0} s");
         Console.WriteLine("Predicting whether each player wins, at the first decision of each turn. Log loss of a coin is 0.693.");
         Console.WriteLine($"{"evaluator",-26}{"accuracy",10}{"log loss",10}{"scale",7}   accuracy by turn: 1-4 / 5-8 / 9+");
 
-        var standard = BoardEvaluator.Default;
-        void Report(string name, Func<Sample, double> score, IReadOnlyList<Sample> over, bool fixedScale = false)
+        // An evaluator's score from a position's features: as BoardEvaluator.Score, a weighted sum over its terms (none of
+        // these has role weights), or the outcome once the game is over.
+        var index = standard.Terms.Select((term, i) => (term.Name, i)).ToDictionary(x => x.Name, x => x.i);
+        double Score(BoardEvaluator evaluator, Position x) => x.Outcome ?? evaluator.Terms.Sum(term =>
+            evaluator.Weights[term.Name].Mine * x.Features[2 * index[term.Name]] - evaluator.Weights[term.Name].Theirs * x.Features[2 * index[term.Name] + 1]);
+        void Report(string name, Func<Position, double> score, IReadOnlyList<Position> over, bool fixedScale = false)
         {
             var scored = over.Select(x => (Score: score(x), x.Won, x.Turn)).ToList();
             var (logLoss, scale) = fixedScale ? (scored.Average(x => LogLoss(x.Score, x.Won)), 1.0) : BestScale(scored.Select(x => (x.Score, x.Won)).ToList());
@@ -120,34 +185,29 @@ static class EvaluationCommands
             Console.WriteLine($"{name,-26}{Accuracy(_ => true),10}{logLoss,10:F3}{scale,7:F1}   {Accuracy(t => t <= 4)} / {Accuracy(t => t is > 4 and <= 8)} / {Accuracy(t => t > 8)}");
         }
 
-        Report("standard", x => standard.Score(x.State, x.Player), samples);
-        Report("life only", x => standard.Only(t => t.Name == "Life").Score(x.State, x.Player), samples);
-        Report("cards in hand only", x => standard.Only(t => t.Name == "Hand").Score(x.State, x.Player), samples);
+        Report("standard", x => Score(standard, x), samples);
+        Report("life only", x => Score(standard.Only(t => t.Name == "Life"), x), samples);
+        Report("cards in hand only", x => Score(standard.Only(t => t.Name == "Hand"), x), samples);
         foreach (var term in standard.Terms)
         {
             var without = standard.Only(t => t != term);
-            Report($"without {term.Name}", x => without.Score(x.State, x.Player), samples);
+            Report($"without {term.Name}", x => Score(without, x), samples);
         }
 
         // Weights fitted on the even games, tested with the standard ones on the odd games.
         var train = samples.Where(x => x.Game % 2 == 0).ToList();
         var test = samples.Where(x => x.Game % 2 == 1).ToList();
-        var fitted = Fit(train.Select(x => (standard.Features(x.State, x.Player), x.Won)).ToList(), standard.Terms.Count);
+        var fitted = Fit(train.Select(x => (x.Features, x.Won)).ToList(), standard.Terms.Count);
         var fittedEvaluator = Evaluator(standard, fitted.Weights);
         Console.WriteLine($"Held out (odd games, {test.Count:N0} positions):");
-        Report("standard", x => standard.Score(x.State, x.Player), test);
-        Report("fitted on even games", x => fittedEvaluator.Score(x.State, x.Player), test, fixedScale: true);
+        Report("standard", x => Score(standard, x), test);
+        Report("fitted on even games", x => Score(fittedEvaluator, x), test, fixedScale: true);
 
         // The same fit with each feature also times the player's role in the matchup (Matchup.Role: +1 beatdown, -1 control).
-        double[] WithRole(Sample x)
-        {
-            var features = standard.Features(x.State, x.Player);
-            var role = Matchup.Role(x.State, x.Player);
-            return [.. features, .. features.Select(f => f * role)];
-        }
+        double[] WithRole(Position x) => [.. x.Features, .. x.Features.Select(f => f * x.Role)];
         var roles = Fit(train.Select(x => (WithRole(x), x.Won)).ToList(), standard.Terms.Count * 2);
         Report("fitted with roles", x => Dot(roles.Weights, WithRole(x)) + roles.Bias, test, fixedScale: true);
-        var roleSpread = samples.Select(x => Matchup.Role(x.State, x.Player)).ToList();
+        var roleSpread = samples.Select(x => x.Role).ToList();
         Console.WriteLine($"  roles: {roleSpread.Count(x => x >= 0.99) / (double)roleSpread.Count:P0} whole beatdown, {roleSpread.Count(x => x <= -0.99) / (double)roleSpread.Count:P0} whole control, {roleSpread.Count(x => Math.Abs(x) < 0.01) / (double)roleSpread.Count:P0} mirror");
         var allRoles = Fit(samples.Select(x => (WithRole(x), x.Won)).ToList(), standard.Terms.Count * 2);
         Console.WriteLine($"  {"term",-16}{"mine",8}{"theirs",8}   {"beatdown mine",14}{"theirs",8}   (role weights, logistic units: added for the beatdown, taken away for the control)");
@@ -155,7 +215,7 @@ static class EvaluationCommands
             Console.WriteLine($"  {standard.Terms[i].Name,-16}{allRoles.Weights[2 * i],8:F3}{-allRoles.Weights[2 * i + 1],8:F3}   {allRoles.Weights[2 * standard.Terms.Count + 2 * i],14:F3}{-allRoles.Weights[2 * standard.Terms.Count + 2 * i + 1],8:F3}");
 
         // The fit on all the games, in logistic units (scale 1), and on the standard's scale where creatures (mine) weigh as they do there.
-        var all = Fit(samples.Select(x => (standard.Features(x.State, x.Player), x.Won)).ToList(), standard.Terms.Count);
+        var all = Fit(samples.Select(x => (x.Features, x.Won)).ToList(), standard.Terms.Count);
         var final = Evaluator(standard, all.Weights);
         var unit = final.Weights["Creatures"].Mine / standard.Weights["Creatures"].Mine;
         Console.WriteLine($"Fitted on all games (bias {all.Bias:F3}, near 0 as positions are taken from both sides); logistic units, then rescaled so creatures (mine) weigh {standard.Weights["Creatures"].Mine:F2}:");

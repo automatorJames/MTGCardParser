@@ -131,7 +131,7 @@ public sealed class BoardEvaluator
     }
 
     /// <summary>±<see cref="Win"/> once the game is decided for the player (lost, or every opponent lost); null while it's still going (a game ended at its turn limit is judged on the board).</summary>
-    static double? Outcome(GameState state, PlayerId player)
+    public static double? Outcome(GameState state, PlayerId player)
     {
         if (state.Player(player).Lost || state.Over && state.Winner is { } winner && winner != player)
             return -Win;

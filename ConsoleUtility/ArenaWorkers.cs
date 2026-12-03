@@ -174,20 +174,39 @@ static class ArenaWorkers
     /// a process of its own, reports each game as it finishes, and has its process stopped when its games all finish
     /// elsewhere first or the run stops.
     /// </summary>
-    public static async Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, int here, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
+    public static Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, int here, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
     {
         // The settings again, for a box: it plays the games it's given, as many at once as it's told.
         var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "stop" or "games" or "verbose")).ToList();
+        return Run(spec, rulesPath, new Work("arena", "games", passed, [a, b], (line, machine) =>
+        {
+            if (!line.StartsWith("GAME ") || JsonSerializer.Deserialize<GameResult>(line[5..], Json) is not { } result)
+                return null;
+            record(result, machine);
+            return result.Game;
+        }), here, queue, stop);
+    }
+
+    /// <summary>
+    /// What the boxes play: ConsoleUtility's <paramref name="Command"/> with <paramref name="Settings"/> and the batch as
+    /// <c><paramref name="BatchKey"/>=0-7,12</c>. <paramref name="OnLine"/> reads each line a batch prints, with the box's
+    /// machine, and returns the game it finished, if it's a game's result. <paramref name="Agents"/> name any files the
+    /// boxes need (an <c>eval=</c> file).
+    /// </summary>
+    public sealed record Work(string Command, string BatchKey, IReadOnlyList<string> Settings, IReadOnlyList<string> Agents, Func<string, string, int?> OnLine);
+
+    public static async Task Run(string spec, string rulesPath, Work work, int here, GameQueue queue, CancellationToken stop)
+    {
         var boxes = new List<Box>();
         if (here > 0)
-            boxes.Add(new LocalBox(rulesPath, passed, here));
+            boxes.Add(new LocalBox(rulesPath, work, here));
         var keys = spec is "0" or "" ? [] : Keys(spec);
-        var bundle = new Lazy<(string Hash, string Zip)>(() => Bundle(rulesPath, a, b), LazyThreadSafetyMode.ExecutionAndPublication);
-        boxes.AddRange(keys.OrderBy(x => x.Key).Select(x => new RemoteBox(x.Key, x.Value, bundle, passed)));
+        var bundle = new Lazy<(string Hash, string Zip)>(() => Bundle(rulesPath, work.Agents), LazyThreadSafetyMode.ExecutionAndPublication);
+        boxes.AddRange(keys.OrderBy(x => x.Key).Select(x => new RemoteBox(x.Key, x.Value, bundle, work)));
         foreach (var box in boxes)
             Note(box.Machine, "listed", box is LocalBox ? "this machine" : "in keys.json");
         // Two lanes a box, each playing half its games: while one waits on its batch's slowest game, the other keeps the cores busy.
-        await Task.WhenAll(boxes.SelectMany(box => Enumerable.Range(0, Lanes).Select(_ => Task.Run(() => Play(box, queue, record, stop)))));
+        await Task.WhenAll(boxes.SelectMany(box => Enumerable.Range(0, Lanes).Select(_ => Task.Run(() => Play(box, queue, work.OnLine, stop)))));
         foreach (var box in boxes)
             (box as IDisposable)?.Dispose();
     }
@@ -217,15 +236,15 @@ static class ArenaWorkers
     {
         readonly HttpClient _http;
         readonly Lazy<(string Hash, string Zip)> _bundle;
-        readonly List<string> _settings;
+        readonly Work _work;
         readonly SemaphoreSlim _preparing = new(1, 1);
         bool _joined, _updateTurnedDown;
 
-        public RemoteBox(string machine, string key, Lazy<(string Hash, string Zip)> bundle, List<string> settings) : base(machine)
+        public RemoteBox(string machine, string key, Lazy<(string Hash, string Zip)> bundle, Work work) : base(machine)
         {
             _http = new HttpClient { BaseAddress = new Uri($"http://{machine}:{Port}/"), Timeout = TimeSpan.FromMinutes(5) };
             _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
-            (_bundle, _settings) = (bundle, settings);
+            (_bundle, _work) = (bundle, work);
         }
 
         public override async Task<int?> Prepare(GameQueue queue, CancellationToken stop)
@@ -272,7 +291,7 @@ static class ArenaWorkers
             {
                 bundle = _bundle.Value.Hash,
                 exe = "app/ConsoleUtility.exe",
-                args = new[] { "arena", "rules.jsonl" }.Concat(_settings).Concat([$"games={FormatGames(games)}", $"parallel={parallel}"]).ToArray(),
+                args = new[] { _work.Command, "rules.jsonl" }.Concat(_work.Settings).Concat([$"{_work.BatchKey}={FormatGames(games)}", $"parallel={parallel}"]).ToArray(),
                 env = Environment.GetEnvironmentVariable("DOTNET_GCgen0size") is { } gen0 ? new Dictionary<string, string> { ["DOTNET_GCgen0size"] = gen0 } : null,
             }, stop);
             if (post.StatusCode == System.Net.HttpStatusCode.Conflict)
@@ -303,7 +322,7 @@ static class ArenaWorkers
     }
 
     /// <summary>This machine, as one more box: a batch is this build's <c>arena … games=…</c> in a child process, as on a worker.</summary>
-    sealed class LocalBox(string rulesPath, List<string> settings, int parallel) : Box(Environment.MachineName)
+    sealed class LocalBox(string rulesPath, Work work, int parallel) : Box(Environment.MachineName)
     {
         sealed class Job(Process process)
         {
@@ -327,7 +346,7 @@ static class ArenaWorkers
         public override Task<string> Start(IReadOnlyList<int> games, int parallel, CancellationToken stop)
         {
             var start = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-            foreach (var arg in new[] { "arena", rulesPath }.Concat(settings).Concat([$"games={FormatGames(games)}", $"parallel={parallel}"]))
+            foreach (var arg in new[] { work.Command, rulesPath }.Concat(work.Settings).Concat([$"{work.BatchKey}={FormatGames(games)}", $"parallel={parallel}"]))
                 start.ArgumentList.Add(arg);
             var process = new Process { StartInfo = start, EnableRaisingEvents = true };
             var job = new Job(process);
@@ -392,7 +411,7 @@ static class ArenaWorkers
     }
 
     /// <summary>A lane of a box's part in the run: batches from the queue until every game is done, the run stops, or it fails three times running. It plays half the box's games at once.</summary>
-    static async Task Play(Box box, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
+    static async Task Play(Box box, GameQueue queue, Func<string, string, int?> onLine, CancellationToken stop)
     {
         var machine = box.Machine;
         var failures = 0;
@@ -444,8 +463,8 @@ static class ArenaWorkers
                     var (state, output, after, error) = await box.Poll(job, next, stop);
                     next = after;
                     foreach (var line in output.Split('\n'))
-                        if (line.StartsWith("GAME ") && JsonSerializer.Deserialize<GameResult>(line[5..], Json) is { } result && done.Add(result.Game))
-                            record(result, machine);
+                        if (onLine(line.TrimEnd('\r'), machine) is { } game)
+                            done.Add(game);
                     var running = state == "running";
                     if (running && batch.All(queue.IsDone))
                     {
@@ -651,7 +670,7 @@ static class ArenaWorkers
     /// The bundle: this build (app/), the rules (rules.jsonl), the decks (decks/) and the evaluation weights the agents name
     /// (at their relative paths), zipped once into the temp folder and named by the hash of what's in it.
     /// </summary>
-    static (string Hash, string Zip) Bundle(string rulesPath, string a, string b)
+    static (string Hash, string Zip) Bundle(string rulesPath, IEnumerable<string> agents)
     {
         var files = new List<(string Entry, string Path)>();
         var app = AppContext.BaseDirectory;
@@ -661,7 +680,7 @@ static class ArenaWorkers
         if (Directory.Exists("decks"))
             foreach (var path in Directory.EnumerateFiles("decks", "*", SearchOption.AllDirectories))
                 files.Add((Path.GetRelativePath(".", path).Replace('\\', '/'), path));
-        foreach (var spec in new[] { a, b })
+        foreach (var spec in agents)
             foreach (var setting in spec.Split(',').Skip(1).Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && x[0] == "eval"))
                 if (!Path.IsPathRooted(setting[1]) && File.Exists(setting[1]))
                     files.Add((setting[1].Replace('\\', '/'), setting[1]));

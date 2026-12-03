@@ -14,8 +14,8 @@
     var hourAgo = DateTime.UtcNow.AddHours(-1);
     var games = runs.Where(x => x.Kind == "arena").SelectMany(x => x.Games).ToList();
     var lastHour = games.Where(g => g.At > hourAgo).ToList();
-    // Fit games (evalcheck) are all played on the machine that runs the fit.
-    var fits = runs.Where(x => x.Kind == "evalcheck").SelectMany(x => x.FitGames.Select(at => (x.Machine, At: at))).ToList();
+    // Fit games (evalcheck's self-play), on the box that played each.
+    var fits = runs.Where(x => x.Kind == "evalcheck").SelectMany(x => x.FitGames).ToList();
     var names = boxes.Select(x => x.Name).Concat(games.Select(g => g.Machine)).Concat(fits.Select(f => f.Machine))
         .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     bool On(string machine, string name) => machine.Equals(name, StringComparison.OrdinalIgnoreCase);
@@ -101,8 +101,8 @@ else
     <div class="subtle" style="margin-top: 6px">
         Arena games each box finished first, from the runs recorded under the training home. A game played twice (a box
         helping with another's slow last games) counts for the box that finished it first. Fit games are evalcheck's
-        self-play games for fitting the board evaluation; they're played on the machine that runs the fit, and only fits
-        started since runs began recording themselves are counted.
+        self-play games for fitting the board evaluation, on the box that played each; only fits started since runs began
+        recording themselves are counted.
     </div>
 </div>
 
