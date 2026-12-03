@@ -8,7 +8,7 @@ using MTGEngine.Core;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=24] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=4]</c>:
+/// <c>arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=24] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=cores/4] [workers=0]</c>:
 /// agent A against agent B over random corpus deck pairs. Each pair is played twice, each agent taking each deck once
 /// and each seat once, so neither a better deck nor going first favours either side. Agents:
 /// <list type="bullet">
@@ -24,8 +24,11 @@ namespace ConsoleUtility;
 /// With <c>decks=premodern</c> (a folder under <c>decks/</c>), each pair is two playable tournament decks of different
 /// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
 /// <c>maxturns</c> is drawn; the score counts a draw as half a win. With <c>stop=1</c> the arena stops starting games once
-/// the deck pairs say which agent is better at 99% (pairs finished early are a little more likely to be quick games). <c>parallel</c> games are played at once: each is seeded
-/// on its own, so the results are those of playing them one by one.
+/// the deck pairs say which agent is better at 99% (pairs finished early are a little more likely to be quick games). <c>parallel</c> games are played at once on this
+/// machine (a quarter of its cores by default: a game's rollouts use the rest). With <c>workers=1</c>, this machine and
+/// each bot worker are boxes in one pool, taking batches from the same queue (see <see cref="ArenaWorkers"/>;
+/// <c>parallel=0</c> leaves this machine out). Each game is seeded on its own, so the results are those of playing them
+/// one by one, wherever they're played.
 /// </summary>
 static class ArenaCommands
 {
@@ -227,33 +230,32 @@ static class ArenaCommands
             maxTurns,
             decks = Text("decks", Number("coherent", 1) != 0 ? "coherent corpus decks" : "any-color corpus decks"),
             stopEarly,
-            parallel = Number("parallel", 4),
+            parallel = Number("parallel", Math.Max(1, Environment.ProcessorCount / 4)),
             workers = Text("workers", "0"),
             settings = options,
             deckPairs = deckPairs.Select(x => new[] { x[0].PlayerName, x[1].PlayerName }),
         });
-        var remote = Text("workers", "0") is "0" or ""
-            ? Task.CompletedTask
-            : ArenaWorkers.Run(Text("workers", "1"), rulesPath, settings, a, b, queue, Record, stop.Token);
+        // This machine plays a quarter of its cores' worth of games at once, as each worker does (a game's own rollouts use the rest).
+        var here = Number("parallel", Math.Max(1, Environment.ProcessorCount / 4));
         void PlayHere(int threads) => Parallel.For(0, threads, _ =>
         {
-            // Once the queue is empty, a worker's failed batch may still come back to it: wait for the workers to finish.
-            while (!stop.IsCancellationRequested)
-                if (queue.TryTake(out var g))
-                {
-                    Record(Play(g), Environment.MachineName);
-                    queue.Release([g]);
-                }
-                else if (remote.IsCompleted)
-                    break;
-                else
-                    Thread.Sleep(1000);
+            while (!stop.IsCancellationRequested && queue.TryTake(out var g))
+            {
+                Record(Play(g), Environment.MachineName);
+                queue.Release([g]);
+            }
         });
-        // parallel=0 leaves the games to the workers while this machine does something else, unless they all give up.
-        PlayHere(Number("parallel", 4));
-        remote.Wait();
-        if (!queue.AllDone && !stop.IsCancellationRequested)
-            PlayHere(Math.Max(1, Environment.ProcessorCount / 4));
+        if (Text("workers", "0") is "0" or "")
+            PlayHere(here);
+        else
+        {
+            // workers=1: this machine is one more box, like each worker: it takes batches from the same queue and plays
+            // them in a process of its own, which is stopped if another box finishes them first. parallel=0 leaves it out.
+            ArenaWorkers.Run(Text("workers", "1"), rulesPath, settings, a, b, here, queue, Record, stop.Token).Wait();
+            // Every box gave up: the rest are played here.
+            if (!queue.AllDone && !stop.IsCancellationRequested)
+                PlayHere(Math.Max(1, here));
+        }
 
         int wins = 0, losses = 0, draws = 0, failed = 0, sweeps = 0, swept = 0, splits = 0;
         // A's points by the deck it played: game 2p has A on deck 0 of pair p, game 2p + 1 on deck 1.

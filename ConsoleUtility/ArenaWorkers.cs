@@ -9,15 +9,17 @@ using System.Text.Json;
 namespace ConsoleUtility;
 
 /// <summary>
-/// Plays an arena's games on the bot workers (<c>MTGBotWorker</c>, a Windows service on other machines) as well as this
-/// machine. The workers are the machines in <c>%LocalAppData%\MTGBotWorker\keys.json</c> (<c>workers=1</c>, which
-/// deploy-worker.ps1 -Package fills) or in another file of the same shape (<c>workers=path</c>): machine name to API key.
+/// Plays an arena's games on a pool of boxes: this machine, and the bot workers (<c>MTGBotWorker</c>, a Windows service
+/// on other machines). The workers are the machines in <c>%LocalAppData%\MTGBotWorker\keys.json</c> (<c>workers=1</c>,
+/// which deploy-worker.ps1 -Package fills) or in another file of the same shape (<c>workers=path</c>): machine name to API
+/// key.
 /// <para>
-/// This build of ConsoleUtility, the rules file, the decks and any evaluation weights the agents read go to each worker
-/// once as a bundle named by its content's hash. Each worker then takes batches of games from the same queue as this
-/// machine's threads, runs them as <c>arena ... games=…</c> in the bundle, and reports each game as it finishes, so
-/// <c>stop=1</c> sees every machine's games. A worker that fails or stops answering has its batch put back for the
-/// others.
+/// Every box is treated alike. Each takes batches of games from one queue (twice as many as it plays at once: a quarter
+/// of its cores, or <c>parallel</c> here), plays a batch as <c>arena … games=…</c> in a process of its own, and reports
+/// each game as it finishes, so <c>stop=1</c> sees every machine's games. A box that fails or stops answering has its
+/// batch put back for the others; once every game has started, an idle box also plays one still running elsewhere, and
+/// the first result counts. On a worker, the process runs in a bundle: this build of ConsoleUtility, the rules file, the
+/// decks and any evaluation weights the agents read, sent once and named by its content's hash. Here, it's this build.
 /// </para>
 /// <para>
 /// The workers are kept on the current worker build: when the MTGBotWorker project's sources have changed, the arena
@@ -153,60 +155,230 @@ static class ArenaWorkers
             return [];
         }
         var keys = new Dictionary<string, string>(JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(keysFile)) ?? [], StringComparer.OrdinalIgnoreCase);
-        // This machine plays its share through its own threads.
+        // This machine is a box of its own (LocalBox), not a worker.
         keys.Remove(Environment.MachineName);
         return keys;
     }
 
-    public static Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
+    /// <summary>
+    /// Plays the queue's games on every box: this machine (<paramref name="here"/> games at once, 0 for none) and each
+    /// worker in the keys file. They're alike: each takes batches from the queue, plays them as <c>arena … games=…</c> in
+    /// a process of its own, reports each game as it finishes, and has its process stopped when its games all finish
+    /// elsewhere first or the run stops.
+    /// </summary>
+    public static Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, int here, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
     {
-        var keys = Keys(spec);
-        if (keys.Count == 0)
-            return Task.CompletedTask;
-        foreach (var machine in keys.Keys.Order())
-            Note(machine, "listed", "in keys.json");
-        var bundle = new Lazy<(string Hash, string Zip)>(() => Bundle(rulesPath, a, b), LazyThreadSafetyMode.ExecutionAndPublication);
-        // The settings again, for the worker: its rules file is the bundle's, and it plays the games it's given.
+        // The settings again, for a box: it plays the games it's given, as many at once as it's told.
         var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "stop" or "games" or "verbose")).ToList();
-        return Task.WhenAll(keys.Select(x => Task.Run(() => Worker(x.Key, x.Value, bundle, passed, queue, record, stop))));
+        var boxes = new List<Box>();
+        if (here > 0)
+            boxes.Add(new LocalBox(rulesPath, passed, here));
+        var keys = spec is "0" or "" ? [] : Keys(spec);
+        var bundle = new Lazy<(string Hash, string Zip)>(() => Bundle(rulesPath, a, b), LazyThreadSafetyMode.ExecutionAndPublication);
+        boxes.AddRange(keys.OrderBy(x => x.Key).Select(x => new RemoteBox(x.Key, x.Value, bundle, passed)));
+        foreach (var box in boxes)
+            Note(box.Machine, "listed", box is LocalBox ? "this machine" : "in keys.json");
+        return Task.WhenAll(boxes.Select(box => Task.Run(() => Play(box, queue, record, stop))));
     }
 
-    static async Task Worker(string machine, string key, Lazy<(string Hash, string Zip)> bundle, List<string> settings, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
+    /// <summary>A machine that plays batches of games, each in a process (a job) it can be asked about and can stop.</summary>
+    abstract class Box(string machine)
     {
-        using var http = new HttpClient { BaseAddress = new Uri($"http://{machine}:{Port}/"), Timeout = TimeSpan.FromMinutes(5) };
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        public string Machine => machine;
+
+        /// <summary>Gets ready for a batch (says it has joined, the first time) and says how many games it plays at once; null to ask again straight away (it was just updated). Throws if it isn't available.</summary>
+        public abstract Task<int?> Prepare(GameQueue queue, CancellationToken stop);
+
+        /// <summary>Starts playing the games; null if it's busy with someone else's job.</summary>
+        public abstract Task<string> Start(IReadOnlyList<int> games, int parallel, CancellationToken stop);
+
+        /// <summary>The job's state, and its output from character <paramref name="from"/> in whole lines.</summary>
+        public abstract Task<(string State, string Output, long Next, string Error)> Poll(string job, long from, CancellationToken stop);
+
+        public abstract Task Stop(string job);
+    }
+
+    /// <summary>A worker: the MTGBotWorker service on another machine, which plays a batch in its copy of the bundle.</summary>
+    sealed class RemoteBox : Box, IDisposable
+    {
+        readonly HttpClient _http;
+        readonly Lazy<(string Hash, string Zip)> _bundle;
+        readonly List<string> _settings;
+        bool _joined, _updateTurnedDown;
+
+        public RemoteBox(string machine, string key, Lazy<(string Hash, string Zip)> bundle, List<string> settings) : base(machine)
+        {
+            _http = new HttpClient { BaseAddress = new Uri($"http://{machine}:{Port}/"), Timeout = TimeSpan.FromMinutes(5) };
+            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
+            (_bundle, _settings) = (bundle, settings);
+        }
+
+        public override async Task<int?> Prepare(GameQueue queue, CancellationToken stop)
+        {
+            using var health = await _http.GetAsync("api/health", stop);
+            health.EnsureSuccessStatusCode();
+            var answer = await health.Content.ReadFromJsonAsync<JsonElement>(stop);
+            var cores = answer.GetProperty("cores").GetInt32();
+            var version = answer.GetProperty("version").GetString();
+            if (!_joined)
+            {
+                _joined = true;
+                RunLog.Current?.Event("worker", new { machine = Machine, kind = "joined", text = $"{cores} cores, build {version}", cores, version, parallel = Math.Max(1, cores / 4) });
+            }
+            if (!_updateTurnedDown && Current.Value is { } current && version != current.Version && answer.GetProperty("running").GetInt32() == 0)
+            {
+                _updateTurnedDown = !await Update(_http, Machine, version, current, stop);
+                return null;
+            }
+            var (hash, zip) = _bundle.Value;
+            using var has = await _http.GetAsync($"api/bundles/{hash}", stop);
+            if (has.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                Note(Machine, "bundle", $"sending bundle {hash}...");
+                await using var file = File.OpenRead(zip);
+                using var put = await _http.PutAsync($"api/bundles/{hash}", new StreamContent(file), stop);
+                put.EnsureSuccessStatusCode();
+            }
+            // A game's own rollouts run in parallel too: a quarter of the cores in games keeps them all busy.
+            return Math.Max(1, cores / 4);
+        }
+
+        public override async Task<string> Start(IReadOnlyList<int> games, int parallel, CancellationToken stop)
+        {
+            using var post = await _http.PostAsJsonAsync("api/jobs", new
+            {
+                bundle = _bundle.Value.Hash,
+                exe = "app/ConsoleUtility.exe",
+                args = new[] { "arena", "rules.jsonl" }.Concat(_settings).Concat([$"games={FormatGames(games)}", $"parallel={parallel}"]).ToArray(),
+                env = Environment.GetEnvironmentVariable("DOTNET_GCgen0size") is { } gen0 ? new Dictionary<string, string> { ["DOTNET_GCgen0size"] = gen0 } : null,
+            }, stop);
+            if (post.StatusCode == System.Net.HttpStatusCode.Conflict)
+                return null;
+            post.EnsureSuccessStatusCode();
+            return (await post.Content.ReadFromJsonAsync<JsonElement>(stop)).GetProperty("id").GetString();
+        }
+
+        public override async Task<(string State, string Output, long Next, string Error)> Poll(string job, long from, CancellationToken stop)
+        {
+            using var poll = await _http.GetAsync($"api/jobs/{job}?from={from}", stop);
+            poll.EnsureSuccessStatusCode();
+            var state = await poll.Content.ReadFromJsonAsync<JsonElement>(stop);
+            return (state.GetProperty("state").GetString(), state.GetProperty("output").GetString(), state.GetProperty("next").GetInt64(), state.GetProperty("error").GetString());
+        }
+
+        public override async Task Stop(string job)
+        {
+            try { using var _ = await _http.DeleteAsync($"api/jobs/{job}"); }
+            catch (Exception) { }
+        }
+
+        public void Dispose() => _http.Dispose();
+    }
+
+    /// <summary>This machine, as one more box: a batch is this build's <c>arena … games=…</c> in a child process, as on a worker.</summary>
+    sealed class LocalBox(string rulesPath, List<string> settings, int parallel) : Box(Environment.MachineName)
+    {
+        sealed class Job(Process process)
+        {
+            public Process Process => process;
+            public readonly StringBuilder Output = new();
+            public readonly Queue<string> Errors = new();
+        }
+
+        readonly Dictionary<string, Job> _jobs = [];
+        bool _joined;
+
+        public override Task<int?> Prepare(GameQueue queue, CancellationToken stop)
+        {
+            if (!_joined)
+            {
+                _joined = true;
+                RunLog.Current?.Event("worker", new { machine = Machine, kind = "joined", text = $"{Environment.ProcessorCount} cores, this machine", cores = Environment.ProcessorCount, version = (string)null, parallel });
+            }
+            return Task.FromResult<int?>(parallel);
+        }
+
+        public override Task<string> Start(IReadOnlyList<int> games, int parallel, CancellationToken stop)
+        {
+            var start = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+            foreach (var arg in new[] { "arena", rulesPath }.Concat(settings).Concat([$"games={FormatGames(games)}", $"parallel={parallel}"]))
+                start.ArgumentList.Add(arg);
+            var process = new Process { StartInfo = start, EnableRaisingEvents = true };
+            var job = new Job(process);
+            process.OutputDataReceived += (_, e) =>
+            {
+                if (e.Data is not null)
+                    lock (job.Output)
+                        job.Output.Append(e.Data).Append('\n');
+            };
+            process.ErrorDataReceived += (_, e) =>
+            {
+                if (e.Data is null)
+                    return;
+                lock (job.Errors)
+                {
+                    job.Errors.Enqueue(e.Data);
+                    if (job.Errors.Count > 20)
+                        job.Errors.Dequeue();
+                }
+            };
+            process.Start();
+            // As on the workers: below normal, so the machine stays usable.
+            try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
+            catch (Exception) { }
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            var id = $"local-{process.Id}";
+            lock (_jobs)
+                _jobs[id] = job;
+            return Task.FromResult(id);
+        }
+
+        public override Task<(string State, string Output, long Next, string Error)> Poll(string job, long from, CancellationToken stop)
+        {
+            Job running;
+            lock (_jobs)
+                running = _jobs[job];
+            // Exited first, then the output: what it printed before exiting is all there.
+            var exited = running.Process.HasExited && running.Process.WaitForExit(5000);
+            string output;
+            lock (running.Output)
+                output = running.Output.ToString((int)from, running.Output.Length - (int)from);
+            string error;
+            lock (running.Errors)
+                error = string.Join("\n", running.Errors);
+            var state = !exited ? "running" : running.Process.ExitCode == 0 ? "done" : "failed";
+            if (exited)
+                lock (_jobs)
+                    _jobs.Remove(job);
+            return Task.FromResult((state, output, from + output.Length, error));
+        }
+
+        public override Task Stop(string job)
+        {
+            Job running;
+            lock (_jobs)
+                if (!_jobs.Remove(job, out running))
+                    return Task.CompletedTask;
+            try { running.Process.Kill(entireProcessTree: true); }
+            catch (Exception) { }
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>A box's part in the run: batches from the queue until every game is done, the run stops, or it fails three times running.</summary>
+    static async Task Play(Box box, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
+    {
+        var machine = box.Machine;
         var failures = 0;
-        var updateTurnedDown = false;
-        var joined = false;
         while (!stop.IsCancellationRequested && !queue.AllDone && failures < 3)
         {
-            int cores;
+            int parallel;
             try
             {
-                using var health = await http.GetAsync("api/health", stop);
-                health.EnsureSuccessStatusCode();
-                var answer = await health.Content.ReadFromJsonAsync<JsonElement>(stop);
-                cores = answer.GetProperty("cores").GetInt32();
-                if (!joined)
-                {
-                    joined = true;
-                    RunLog.Current?.Event("worker", new { machine, kind = "joined", text = $"{cores} cores, build {answer.GetProperty("version").GetString()}", cores, version = answer.GetProperty("version").GetString() });
-                }
-                if (!updateTurnedDown && Current.Value is { } current && answer.GetProperty("version").GetString() is var version && version != current.Version
-                    && answer.GetProperty("running").GetInt32() == 0)
-                {
-                    updateTurnedDown = !await Update(http, machine, version, current, stop);
+                if (await box.Prepare(queue, stop) is not { } ready)
                     continue;
-                }
-                var (hash, zip) = bundle.Value;
-                using var has = await http.GetAsync($"api/bundles/{hash}", stop);
-                if (has.StatusCode == System.Net.HttpStatusCode.NotFound)
-                {
-                    Note(machine, "bundle", $"sending bundle {hash}...");
-                    await using var file = File.OpenRead(zip);
-                    using var put = await http.PutAsync($"api/bundles/{hash}", new StreamContent(file), stop);
-                    put.EnsureSuccessStatusCode();
-                }
+                parallel = ready;
             }
             catch (Exception ex) when (!stop.IsCancellationRequested)
             {
@@ -216,8 +388,6 @@ static class ArenaWorkers
                 continue;
             }
 
-            // A game's own rollouts run in parallel too: a quarter of the cores in games keeps them all busy, as here.
-            var parallel = Math.Max(1, cores / 4);
             var batch = queue.TakeBatch(parallel * 2, out var again);
             if (batch.Count == 0)
             {
@@ -232,37 +402,26 @@ static class ArenaWorkers
             var overtaken = false;
             try
             {
-                using var post = await http.PostAsJsonAsync("api/jobs", new
-                {
-                    bundle = bundle.Value.Hash,
-                    exe = "app/ConsoleUtility.exe",
-                    args = new[] { "arena", "rules.jsonl" }.Concat(settings).Concat([$"games={FormatGames(batch)}", $"parallel={parallel}"]).ToArray(),
-                    env = Environment.GetEnvironmentVariable("DOTNET_GCgen0size") is { } gen0 ? new Dictionary<string, string> { ["DOTNET_GCgen0size"] = gen0 } : null,
-                }, stop);
-                if (post.StatusCode == System.Net.HttpStatusCode.Conflict)
+                job = await box.Start(batch, parallel, stop);
+                if (job is null)
                 {
                     // Busy with someone else's job: wait for it (the batch goes back in below).
                     await Delay(TimeSpan.FromMinutes(1), queue, stop);
                     continue;
                 }
-                post.EnsureSuccessStatusCode();
-                job = (await post.Content.ReadFromJsonAsync<JsonElement>(stop)).GetProperty("id").GetString();
                 RunLog.Current?.Event("worker", new { machine, kind = "batch", text = $"job {job}: games {FormatGames(batch)}, {parallel} at once", job, games = batch, parallel, again });
                 long next = 0;
-                var quiet = DateTime.UtcNow;
                 while (true)
                 {
                     await Delay(TimeSpan.FromSeconds(3), stop);
                     if (stop.IsCancellationRequested)
                         break;
-                    using var poll = await http.GetAsync($"api/jobs/{job}?from={next}", stop);
-                    poll.EnsureSuccessStatusCode();
-                    var state = await poll.Content.ReadFromJsonAsync<JsonElement>(stop);
-                    next = state.GetProperty("next").GetInt64();
-                    foreach (var line in state.GetProperty("output").GetString().Split('\n'))
+                    var (state, output, after, error) = await box.Poll(job, next, stop);
+                    next = after;
+                    foreach (var line in output.Split('\n'))
                         if (line.StartsWith("GAME ") && JsonSerializer.Deserialize<GameResult>(line[5..], Json) is { } result && done.Add(result.Game))
                             record(result, machine);
-                    var running = state.GetProperty("state").GetString() == "running";
+                    var running = state == "running";
                     if (running && batch.All(queue.IsDone))
                     {
                         // Its games were all finished elsewhere first.
@@ -272,7 +431,7 @@ static class ArenaWorkers
                     if (!running)
                     {
                         if (done.Count < batch.Count)
-                            Note(machine, "failed", $"job {job} {state.GetProperty("state").GetString()} with {batch.Count - done.Count} games unplayed: {state.GetProperty("error").GetString()}");
+                            Note(machine, "failed", $"job {job} {state} with {batch.Count - done.Count} games unplayed: {error}");
                         break;
                     }
                 }
@@ -287,16 +446,14 @@ static class ArenaWorkers
             finally
             {
                 if ((stop.IsCancellationRequested || overtaken) && job is not null)
-                {
-                    try { using var _ = await http.DeleteAsync($"api/jobs/{job}"); }
-                    catch (Exception) { }
-                }
+                    await box.Stop(job);
                 if (!stop.IsCancellationRequested)
                     queue.Release(batch);
             }
         }
         if (failures >= 3)
             Note(machine, "gave-up", "given up on after three failures in a row.");
+        (box as IDisposable)?.Dispose();
     }
 
     /// <summary>

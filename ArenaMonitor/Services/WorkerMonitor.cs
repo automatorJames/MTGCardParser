@@ -12,15 +12,19 @@ public sealed record WorkerJob(string Id, string State, DateTime Started, DateTi
     public string? Arg(string name) => Args.FirstOrDefault(x => x.StartsWith(name + "=", StringComparison.Ordinal))?[(name.Length + 1)..];
 }
 
-/// <summary>What a worker said when last asked, or why it didn't answer.</summary>
+/// <summary>
+/// A box in the pool: what a worker said when last asked (or why it didn't answer), or this machine, from its runs.
+/// AtOnce is how many games it plays at once.
+/// </summary>
 public sealed record MachineStatus(string Name, bool Reachable, string? Error, string? Version, int Cores, int Slots, int Running, int Bundles,
-    DateTime? Started, ImmutableList<WorkerJob> Jobs, DateTime Checked, DateTime? LastSeen);
+    DateTime? Started, ImmutableList<WorkerJob> Jobs, DateTime Checked, DateTime? LastSeen, bool Local = false, int AtOnce = 0);
 
 /// <summary>
-/// Asks every worker in keys.json how it is every five seconds (its build, cores, jobs), so pages show the latest without
-/// waiting. The file is read each time, so a newly installed machine shows up on its own.
+/// Every box in the pool, every five seconds: this machine (the arena's own box, read from its runs) and each worker in
+/// keys.json (asked for its build, cores and jobs). The file is read each time, so a newly installed machine shows up on
+/// its own.
 /// </summary>
-public sealed class WorkerMonitor(MonitorPaths paths, ILogger<WorkerMonitor> log) : BackgroundService
+public sealed class WorkerMonitor(MonitorPaths paths, RunStore runs, ILogger<WorkerMonitor> log) : BackgroundService
 {
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(4) };
@@ -62,7 +66,7 @@ public sealed class WorkerMonitor(MonitorPaths paths, ILogger<WorkerMonitor> log
             {
                 var keys = ReadKeys();
                 var checks = await Task.WhenAll(keys.Select(x => Check(x.Key, x.Value, stop)));
-                Machines = checks.ToImmutableDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
+                Machines = checks.Append(Here()).ToImmutableDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
                 Changed?.Invoke();
             }
             catch (Exception ex) when (!stop.IsCancellationRequested)
@@ -72,6 +76,23 @@ public sealed class WorkerMonitor(MonitorPaths paths, ILogger<WorkerMonitor> log
             try { await Task.Delay(TimeSpan.FromSeconds(5), stop); }
             catch (OperationCanceledException) { }
         }
+    }
+
+    /// <summary>
+    /// This machine as a box: its jobs are the batches its runs record for it; it's playing while one of them is, or while a
+    /// run without workers plays here in-process.
+    /// </summary>
+    MachineStatus Here()
+    {
+        var me = Environment.MachineName;
+        var recent = runs.All().Where(x => x.Machine.Equals(me, StringComparison.OrdinalIgnoreCase)).Take(30).ToList();
+        var going = recent.Where(x => x.Status == RunStatus.Running).ToList();
+        var jobs = recent.SelectMany(x => x.JobsOn(me)).OrderByDescending(x => x.Started).Take(25).ToImmutableList();
+        var inProcess = going.Count(x => x.Kind == "arena" && x.Text("workers") is "0" or null && x.Text("parallel") != "0");
+        var parallel = going.Select(x => int.TryParse(x.Text("parallel"), out var p) ? p : 0).FirstOrDefault(p => p > 0);
+        return new MachineStatus(me, true, null, null, Environment.ProcessorCount, 1, jobs.Count(x => x.State == "running") + inProcess, 0,
+            null, jobs, DateTime.UtcNow, DateTime.UtcNow,
+            Local: true, AtOnce: parallel > 0 ? parallel : Math.Max(1, Environment.ProcessorCount / 4));
     }
 
     Dictionary<string, string> ReadKeys()
@@ -108,7 +129,7 @@ public sealed class WorkerMonitor(MonitorPaths paths, ILogger<WorkerMonitor> log
             int Number(string name) => health.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
             return new MachineStatus(machine, true, null, health.GetProperty("version").GetString(), Number("cores"), Number("slots"), Number("running"), Number("bundles"),
                 health.TryGetProperty("started", out var started) && started.ValueKind == JsonValueKind.String ? started.GetDateTime() : null,
-                list, DateTime.UtcNow, DateTime.UtcNow);
+                list, DateTime.UtcNow, DateTime.UtcNow, AtOnce: Math.Max(1, Number("cores") / 4));
         }
         catch (Exception ex) when (!stop.IsCancellationRequested)
         {

@@ -1,7 +1,8 @@
-@* A worker: whether it answers, what it's running and for which run, its cores and build. *@
+@* A box in the pool: whether it answers, what it's playing and for which run, its cores and build. This machine is one
+   of them; it plays its batches with its own build rather than a worker service's copy. *@
 <div class="card">
     <div class="spread">
-        <a href="machines#@Machine.Name"><strong>@Machine.Name</strong></a>
+        <span><a href="machines#@Machine.Name"><strong>@Machine.Name</strong></a>@if (Machine.Local) {<span class="tag" style="margin-left: 6px" title="Starts the runs and hands out the games; plays its share like any other box">coordinator</span>}</span>
         @if (!Machine.Reachable)
         {
             <StatusChip Css="critical" Text="Not answering" Title="@Machine.Error" />
@@ -18,10 +19,18 @@
     @if (Machine.Reachable)
     {
         <div class="subtle" style="margin-top: 6px">
-            @Machine.Cores cores · @(Machine.Cores / 4 is var p && p > 0 ? p : 1) games at once · build <span class="mono">@Machine.Version</span>
-            @if (Current is not null && Machine.Version != Current)
+            @Machine.Cores cores · @Machine.AtOnce games at once ·
+            @if (Machine.Local)
             {
-                <span class="tag" title="The next arena updates it once it's idle">update pending</span>
+                <span>plays with the arena's own build</span>
+            }
+            else
+            {
+                <span>build <span class="mono">@Machine.Version</span></span>
+                @if (Current is not null && Machine.Version != Current)
+                {
+                    <span class="tag" title="The next arena updates it once it's idle">update pending</span>
+                }
             }
         </div>
         @foreach (var job in Machine.Jobs.Where(x => x.State == "running"))
@@ -36,7 +45,7 @@
                 {
                     <span>@job.Arg("a") against @job.Arg("b")</span>
                 }
-                <div class="subtle">games @job.Arg("games") · @Fmt.Duration(DateTime.UtcNow - job.Started) so far</div>
+                <div class="subtle">games @Games(job.Arg("games")) · @Fmt.Duration(DateTime.UtcNow - job.Started) so far</div>
             </div>
         }
     }
@@ -52,4 +61,8 @@
     [Parameter] public IReadOnlyList<RunState> Runs { get; set; } = [];
 
     RunState? RunOf(WorkerJob job) => Runs.FirstOrDefault(r => r.Notes.Any(n => n.Job == job.Id));
+
+    /// <summary>Game numbers as the pages show them, from 1: a job's "0-7,12" is games 1-8 and 13.</summary>
+    static string Games(string? games) => string.Join(",", (games ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+        .Select(part => string.Join("-", part.Split('-').Select(x => int.TryParse(x, out var g) ? (g + 1).ToString() : x))));
 }

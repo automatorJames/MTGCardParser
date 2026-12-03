@@ -8,20 +8,29 @@
 @{
     var runs = Store.All();
     var running = runs.Where(x => x.Status == RunStatus.Running).ToList();
-    var machines = Workers.Machines.Values.OrderBy(x => x.Name).ToList();
-    var answering = machines.Where(x => x.Reachable).ToList();
+    // The pool: this machine first, then the workers.
+    var boxes = Workers.Machines.Values.OrderBy(x => x.Local ? 0 : 1).ThenBy(x => x.Name).ToList();
+    var answering = boxes.Where(x => x.Reachable).ToList();
     var hourAgo = DateTime.UtcNow.AddHours(-1);
-    var lastHour = runs.Where(x => x.LastEvent > hourAgo).Sum(x => x.Kind == "arena" ? x.Games.Count(g => g.At > hourAgo) : 0);
+    var games = runs.Where(x => x.Kind == "arena").SelectMany(x => x.Games).ToList();
+    var lastHour = games.Where(g => g.At > hourAgo).ToList();
+    var names = boxes.Select(x => x.Name).Concat(games.Select(g => g.Machine)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    var contribution = names.Select(name => (
+            Name: name,
+            Box: boxes.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)),
+            All: games.Count(g => g.Machine.Equals(name, StringComparison.OrdinalIgnoreCase)),
+            Hour: lastHour.Count(g => g.Machine.Equals(name, StringComparison.OrdinalIgnoreCase))))
+        .OrderByDescending(x => x.Hour).ThenByDescending(x => x.All).ToList();
 }
 
 <h1>Overview</h1>
-<div class="subtle">Bot-training runs and the machines playing them, as they happen. Refreshes every two seconds.</div>
+<div class="subtle">Bot-training runs and the boxes playing them, as they happen. Refreshes every two seconds.</div>
 
 <div class="grid tiles" style="margin-top: 16px">
     <div class="card tile"><div class="label">Runs going</div><div class="value">@running.Count</div><div class="note">@runs.Count recorded in all</div></div>
-    <div class="card tile"><div class="label">Workers answering</div><div class="value">@answering.Count of @machines.Count</div><div class="note">@answering.Count(x => x.Running > 0) playing now</div></div>
-    <div class="card tile"><div class="label">Cores in the farm</div><div class="value">@(answering.Sum(x => x.Cores) + Environment.ProcessorCount)</div><div class="note">@Environment.ProcessorCount here, @answering.Sum(x => x.Cores) on workers</div></div>
-    <div class="card tile"><div class="label">Arena games in the last hour</div><div class="value">@Fmt.Number(lastHour)</div><div class="note">every machine</div></div>
+    <div class="card tile"><div class="label">Boxes answering</div><div class="value">@answering.Count of @boxes.Count</div><div class="note">@answering.Count(x => x.Running > 0) playing now</div></div>
+    <div class="card tile"><div class="label">Cores in the pool</div><div class="value">@answering.Sum(x => x.Cores)</div><div class="note">@answering.Sum(x => x.AtOnce) games at once</div></div>
+    <div class="card tile"><div class="label">Arena games in the last hour</div><div class="value">@Fmt.Number(lastHour.Count)</div><div class="note">@Fmt.Number(games.Count) recorded in all</div></div>
 </div>
 
 <h2>Going now</h2>
@@ -39,28 +48,47 @@ else
     </div>
 }
 
-<h2>Machines</h2>
+<h2>The pool</h2>
 <div class="grid cards">
-    <div class="card">
-        <div class="spread">
-            <strong>@Environment.MachineName</strong>
-            <StatusChip Css="@(running.Any(x => x.Machine == Environment.MachineName) ? "running" : "neutral")" Text="@(running.Any(x => x.Machine == Environment.MachineName) ? "Coordinating" : "Idle")" />
-        </div>
-        <div class="subtle" style="margin-top: 6px">@Environment.ProcessorCount cores · this machine: starts runs, plays its own share, hands batches to the workers</div>
-        @foreach (var run in running.Where(x => x.Machine == Environment.MachineName))
-        {
-            <div style="margin-top: 6px"><a href="@($"runs/{run.Id}")"><RunTitle Run="run" /></a></div>
-        }
-    </div>
-    @foreach (var machine in machines)
+    @foreach (var box in boxes)
     {
-        <MachineCard Machine="machine" Current="@Workers.CurrentBuild" Runs="running" />
+        <MachineCard Machine="box" Current="@Workers.CurrentBuild" Runs="running" />
     }
 </div>
-@if (machines.Count == 0)
-{
-    <div class="empty">No workers in keys.json yet (MTGBotWorker\deploy-worker.ps1 -Package adds one).</div>
-}
+
+<h2>What each box has played</h2>
+<div class="card">
+    <table class="data">
+        <thead>
+            <tr>
+                <th>Box</th><th class="num">Cores</th>
+                <th class="num">Last hour</th><th class="num">Share</th><th style="width: 22%"></th>
+                <th class="num">All recorded</th><th class="num">Share</th><th style="width: 22%"></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var c in contribution)
+            {
+                var hourShare = lastHour.Count == 0 ? 0 : c.Hour / (double)lastHour.Count;
+                var allShare = games.Count == 0 ? 0 : c.All / (double)games.Count;
+                <tr>
+                    <td>@c.Name@if (c.Box is { Local: true }) {<span class="tag" style="margin-left: 6px">coordinator</span>}@if (c.Box is null) {<span class="tag" style="margin-left: 6px">no longer in keys.json</span>}</td>
+                    <td class="num">@(c.Box is { Reachable: true } b ? b.Cores.ToString() : "")</td>
+                    <td class="num">@Fmt.Number(c.Hour)</td>
+                    <td class="num">@Fmt.Percent(hourShare, 0)</td>
+                    <td><div class="meter" title="@Fmt.Percent(hourShare)"><div style="width: @Fmt.Percent(hourShare)"></div></div></td>
+                    <td class="num">@Fmt.Number(c.All)</td>
+                    <td class="num">@Fmt.Percent(allShare, 0)</td>
+                    <td><div class="meter" title="@Fmt.Percent(allShare)"><div style="width: @Fmt.Percent(allShare)"></div></div></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="subtle" style="margin-top: 6px">
+        Arena games each box finished first, from the runs recorded under the training home. A game played twice (a box
+        helping with another's slow last games) counts for the box that finished it first.
+    </div>
+</div>
 
 <h2>Recent runs</h2>
 <div class="card">

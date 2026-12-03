@@ -36,7 +36,7 @@ code needs no redeploy: it goes with each job.
 ConsoleUtility arena rules.jsonl a=search,prune=1 b=search decks=premodern pairs=150 stop=1 parallel=8 workers=1
 ```
 
-`workers=1` uses every machine in `keys.json`; `workers=path.json` uses a file of the same shape. `parallel=0` leaves the games to the workers while this machine does something else (it plays the rest itself if they all give up). Games are handed out
+`workers=1` uses every machine in `keys.json`; `workers=path.json` uses a file of the same shape. This machine is one more box in the pool: it takes batches from the same queue and plays each in a child process, as a worker does (`parallel` games at once, a quarter of its cores by default); `parallel=0` leaves it out (it plays the rest itself if every box gives up). Games are handed out
 in order, to this machine's threads and to the workers' batches alike. Each worker reports a game as it finishes, so
 `stop=1` sees every machine's games. If a worker fails or stops answering, its unplayed games go back to the queue.
 Each game is seeded on its own, so a game plays the same on any machine. Lines on stderr mark games played elsewhere

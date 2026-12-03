@@ -158,5 +158,35 @@ public sealed class RunState
         }
     }
 
+    /// <summary>
+    /// The batches a box played for this run, as jobs: from its batch events, ended by its batch-done event (or killed,
+    /// if the run ended first). This machine's box has no worker API to ask, so its jobs are read from here.
+    /// </summary>
+    public IEnumerable<WorkerJob> JobsOn(string machine)
+    {
+        var notes = Notes;
+        foreach (var batch in notes.Where(x => x.Kind == "batch" && x.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase) && x.Job is not null))
+        {
+            var done = notes.FirstOrDefault(x => x.Kind == "batch-done" && x.Job == batch.Job);
+            var state = done is not null ? (done.Text.Contains("elsewhere first") ? "killed" : "done")
+                : Status == RunStatus.Running ? "running" : "killed";
+            var parallel = System.Text.RegularExpressions.Regex.Match(batch.Text, @"(\d+) at once") is { Success: true } m ? m.Groups[1].Value : "";
+            yield return new WorkerJob(batch.Job!, state, batch.At, done?.At, null, null,
+                [$"a={A}", $"b={B}", $"games={Ranges(batch.Games)}", $"parallel={parallel}"]);
+        }
+    }
+
+    /// <summary>Game numbers as runs of ranges, as the arena writes them: 0-7,12.</summary>
+    static string Ranges(IEnumerable<int> games)
+    {
+        var parts = new List<string>();
+        foreach (var g in games.Order())
+            if (parts.Count > 0 && parts[^1].Split('-') is var last && int.Parse(last[^1]) == g - 1)
+                parts[^1] = $"{last[0]}-{g}";
+            else
+                parts.Add(g.ToString());
+        return string.Join(",", parts);
+    }
+
     public TimeSpan Elapsed => (End?["at"]?.GetValue<DateTime>() ?? (Status == RunStatus.Running ? DateTime.UtcNow : LastEvent)) - Started;
 }

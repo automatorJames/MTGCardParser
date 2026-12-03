@@ -7,14 +7,14 @@
 <PageTitle>Machines · Arena monitor</PageTitle>
 
 @{
-    var machines = Workers.Machines.Values.OrderBy(x => x.Name).ToList();
+    var machines = Workers.Machines.Values.OrderBy(x => x.Local ? 0 : 1).ThenBy(x => x.Name).ToList();
     var runs = Store.All();
     var current = Workers.CurrentBuild;
 }
 
 <h1>Machines</h1>
 <div class="subtle">
-    The workers in <span class="mono">@Paths.Keys</span>, asked every five seconds. Each runs the MTGBotWorker service:
+    The pool: this machine, which starts the runs and plays its share like any other box, and the workers in <span class="mono">@Paths.Keys</span>, asked every five seconds. Each runs the MTGBotWorker service:
     it takes batches of games from an arena, plays them in a copy of the coordinator's build, and reports each game as it
     finishes. The worker build every machine should run is <span class="mono">@(current ?? "not published yet")</span>; an
     arena updates a machine on another build once it's idle.
@@ -23,26 +23,19 @@
 <table class="data" style="margin-top: 16px">
     <thead><tr><th>Machine</th><th>State</th><th class="num">Cores</th><th class="num">Games at once</th><th>Build</th><th class="num">Bundles</th><th>Service up</th><th>Checked</th></tr></thead>
     <tbody>
-        <tr>
-            <td><strong>@Environment.MachineName</strong> <span class="tag">coordinator</span></td>
-            <td><StatusChip Css="neutral" Text="This machine" /></td>
-            <td class="num">@Environment.ProcessorCount</td>
-            <td class="num subtle">set by each run</td>
-            <td></td><td></td><td></td><td></td>
-        </tr>
         @foreach (var m in machines)
         {
             <tr>
-                <td><strong>@m.Name</strong></td>
+                <td><strong>@m.Name</strong>@if (m.Local) {<span class="tag" style="margin-left: 6px">coordinator</span>}</td>
                 <td>
                     @if (!m.Reachable) { <StatusChip Css="critical" Text="Not answering" Title="@m.Error" /> }
                     else if (m.Running > 0) { <StatusChip Css="running" Text="Playing" /> }
                     else { <StatusChip Css="neutral" Text="Idle" /> }
                 </td>
                 <td class="num">@(m.Reachable ? m.Cores : "")</td>
-                <td class="num">@(m.Reachable ? Math.Max(1, m.Cores / 4) : "")</td>
-                <td class="mono">@m.Version @if (m.Reachable && current is not null && m.Version != current) {<span class="tag">update pending</span>}</td>
-                <td class="num">@(m.Reachable ? m.Bundles : "")</td>
+                <td class="num">@(m.Reachable ? m.AtOnce : "")</td>
+                <td class="mono">@(m.Local ? "the arena's own" : m.Version) @if (m.Reachable && !m.Local && current is not null && m.Version != current) {<span class="tag">update pending</span>}</td>
+                <td class="num">@(m.Reachable && !m.Local ? m.Bundles : "")</td>
                 <td class="subtle">@(m.Started is { } s ? Fmt.Ago(s) : "")</td>
                 <td class="subtle">@(m.Reachable ? "now" : m.LastSeen is { } seen ? $"last answered {Fmt.Ago(seen)}" : m.Error)</td>
             </tr>
@@ -59,7 +52,7 @@
     }
     else if (m.Jobs.Count == 0)
     {
-        <div class="empty">No jobs since the service last started.</div>
+        <div class="empty">@(m.Local ? "No batches in its recent runs." : "No jobs since the service last started.")</div>
     }
     else
     {

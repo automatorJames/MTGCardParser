@@ -5,19 +5,6 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
-    @* The theme chosen with the toggle, before anything paints; otherwise the system's. *@
-    <script>
-        (function () { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); })();
-        window.arenaTheme = {
-            toggle: function () {
-                var dark = document.documentElement.getAttribute('data-theme') === 'dark'
-                    || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-                var next = dark ? 'light' : 'dark';
-                document.documentElement.setAttribute('data-theme', next);
-                localStorage.setItem('theme', next);
-            }
-        };
-    </script>
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["ArenaMonitor.styles.css"]" />
