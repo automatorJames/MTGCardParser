@@ -70,6 +70,7 @@ app.MapGet("/api/health", () => Results.Json(new
     cores = Environment.ProcessorCount,
     slots = settings.Slots,
     running = jobs.Values.Count(x => x.State == "running"),
+    started = Process.GetCurrentProcess().StartTime.ToUniversalTime(),
     bundles = Directory.GetDirectories(bundlesDir).Length,
 }));
 
@@ -126,6 +127,18 @@ app.MapPost("/api/jobs", (JobRequest job) =>
         return Results.Json(new { id }, statusCode: 202);
     }
 });
+
+// Every job this worker knows (finished ones are forgotten after a day), latest first: what it's doing, for the monitor.
+app.MapGet("/api/jobs", () => Results.Json(jobs.Values.OrderByDescending(x => x.Started).Select(x => new
+{
+    id = x.Id,
+    state = x.State,
+    started = x.Started,
+    finished = x.Finished == DateTime.MaxValue ? (DateTime?)null : x.Finished,
+    exitCode = x.ExitCode,
+    bundle = x.Bundle,
+    args = x.Args,
+})));
 
 // The job's state and its output from a character offset, so a coordinator can read results as they come.
 app.MapGet("/api/jobs/{id}", (string id, long? from) =>
@@ -261,6 +274,9 @@ sealed class Job
     public string State { get; private set; } = "running";
     public int? ExitCode { get; private set; }
     public DateTime Finished { get; private set; } = DateTime.MaxValue;
+    public DateTime Started { get; } = DateTime.UtcNow;
+    public string? Bundle { get; private set; }
+    public IReadOnlyList<string> Args { get; private set; } = [];
 
     public static Job Start(string id, string exe, string root, JobRequest request, string outputPath, bool belowNormal, ILogger log)
     {
@@ -277,7 +293,7 @@ sealed class Job
         foreach (var (key, value) in request.Env ?? [])
             info.Environment[key] = value;
         var process = new Process { StartInfo = info, EnableRaisingEvents = true };
-        var job = new Job(id, root, outputPath, process);
+        var job = new Job(id, root, outputPath, process) { Bundle = request.Bundle, Args = request.Args };
         var output = new StreamWriter(new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { AutoFlush = true };
         process.OutputDataReceived += (_, e) =>
         {

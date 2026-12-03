@@ -70,6 +70,7 @@ static class EvaluationCommands
         var format = options.GetValueOrDefault("decks");
         var decks = ArenaCommands.DeckPairs(rulesPath, format, coherent, seed, games);
         var clock = Stopwatch.StartNew();
+        RunLog.Start("evalcheck", new { games, seed, agent, decks = format ?? (coherent ? "coherent corpus decks" : "any-color corpus decks"), parallel = Number("parallel", -1), @out = options.GetValueOrDefault("out"), settings = options });
         var collected = new ConcurrentBag<Sample>();
         var decided = 0;
         var finished = 0;
@@ -92,6 +93,7 @@ static class EvaluationCommands
                 // Progress on stderr: search games take hours.
                 if (Interlocked.Increment(ref finished) is var done && done % 50 == 0)
                     Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] {done} of {games} games");
+                RunLog.Current?.Event("progress", new { done, games, decided });
             }
             if (game.State.Winner is not { } winner)
                 return;
@@ -179,6 +181,7 @@ static class EvaluationCommands
             File.WriteAllText(rolesPath, withRoles.ToJson());
             Console.WriteLine($"Role fit saved to {rolesPath}.");
         }
+        RunLog.Current?.Event("end", new { minutes = Math.Round(clock.Elapsed.TotalMinutes, 1), decided, positions = samples.Count });
     }
 
     /// <summary>The standard terms with fitted weights (features in pairs: the player's, the opponents'), in logistic units.</summary>

@@ -158,25 +158,26 @@ static class ArenaWorkers
         return keys;
     }
 
-    public static Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, GameQueue queue, Action<GameResult> record, CancellationToken stop)
+    public static Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
     {
         var keys = Keys(spec);
         if (keys.Count == 0)
             return Task.CompletedTask;
         foreach (var machine in keys.Keys.Order())
-            Console.Error.WriteLine($"Worker: {machine}");
+            Note(machine, "listed", "in keys.json");
         var bundle = new Lazy<(string Hash, string Zip)>(() => Bundle(rulesPath, a, b), LazyThreadSafetyMode.ExecutionAndPublication);
         // The settings again, for the worker: its rules file is the bundle's, and it plays the games it's given.
         var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "stop" or "games" or "verbose")).ToList();
         return Task.WhenAll(keys.Select(x => Task.Run(() => Worker(x.Key, x.Value, bundle, passed, queue, record, stop))));
     }
 
-    static async Task Worker(string machine, string key, Lazy<(string Hash, string Zip)> bundle, List<string> settings, GameQueue queue, Action<GameResult> record, CancellationToken stop)
+    static async Task Worker(string machine, string key, Lazy<(string Hash, string Zip)> bundle, List<string> settings, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
     {
         using var http = new HttpClient { BaseAddress = new Uri($"http://{machine}:{Port}/"), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
         var failures = 0;
         var updateTurnedDown = false;
+        var joined = false;
         while (!stop.IsCancellationRequested && !queue.AllDone && failures < 3)
         {
             int cores;
@@ -186,6 +187,11 @@ static class ArenaWorkers
                 health.EnsureSuccessStatusCode();
                 var answer = await health.Content.ReadFromJsonAsync<JsonElement>(stop);
                 cores = answer.GetProperty("cores").GetInt32();
+                if (!joined)
+                {
+                    joined = true;
+                    RunLog.Current?.Event("worker", new { machine, kind = "joined", text = $"{cores} cores, build {answer.GetProperty("version").GetString()}", cores, version = answer.GetProperty("version").GetString() });
+                }
                 if (!updateTurnedDown && Current.Value is { } current && answer.GetProperty("version").GetString() is var version && version != current.Version
                     && answer.GetProperty("running").GetInt32() == 0)
                 {
@@ -196,7 +202,7 @@ static class ArenaWorkers
                 using var has = await http.GetAsync($"api/bundles/{hash}", stop);
                 if (has.StatusCode == System.Net.HttpStatusCode.NotFound)
                 {
-                    Console.Error.WriteLine($"{machine}: sending bundle {hash}...");
+                    Note(machine, "bundle", $"sending bundle {hash}...");
                     await using var file = File.OpenRead(zip);
                     using var put = await http.PutAsync($"api/bundles/{hash}", new StreamContent(file), stop);
                     put.EnsureSuccessStatusCode();
@@ -204,7 +210,7 @@ static class ArenaWorkers
             }
             catch (Exception ex) when (!stop.IsCancellationRequested)
             {
-                Console.Error.WriteLine($"{machine}: not available ({ex.Message}); trying again in two minutes.");
+                Note(machine, "unavailable", $"not available ({ex.Message}); trying again in two minutes.");
                 failures++;
                 await Delay(TimeSpan.FromMinutes(2), queue, stop);
                 continue;
@@ -220,7 +226,7 @@ static class ArenaWorkers
                 continue;
             }
             if (again)
-                Console.Error.WriteLine($"{machine}: playing {FormatGames(batch)} too, as they're taking a while elsewhere.");
+                Note(machine, "again", $"playing {FormatGames(batch)} too, as they're taking a while elsewhere.");
             var done = new HashSet<int>();
             string job = null;
             var overtaken = false;
@@ -241,6 +247,7 @@ static class ArenaWorkers
                 }
                 post.EnsureSuccessStatusCode();
                 job = (await post.Content.ReadFromJsonAsync<JsonElement>(stop)).GetProperty("id").GetString();
+                RunLog.Current?.Event("worker", new { machine, kind = "batch", text = $"job {job}: games {FormatGames(batch)}, {parallel} at once", job, games = batch, parallel, again });
                 long next = 0;
                 var quiet = DateTime.UtcNow;
                 while (true)
@@ -254,7 +261,7 @@ static class ArenaWorkers
                     next = state.GetProperty("next").GetInt64();
                     foreach (var line in state.GetProperty("output").GetString().Split('\n'))
                         if (line.StartsWith("GAME ") && JsonSerializer.Deserialize<GameResult>(line[5..], Json) is { } result && done.Add(result.Game))
-                            record(result);
+                            record(result, machine);
                     var running = state.GetProperty("state").GetString() == "running";
                     if (running && batch.All(queue.IsDone))
                     {
@@ -265,15 +272,16 @@ static class ArenaWorkers
                     if (!running)
                     {
                         if (done.Count < batch.Count)
-                            Console.Error.WriteLine($"{machine}: job {job} {state.GetProperty("state").GetString()} with {batch.Count - done.Count} games unplayed: {state.GetProperty("error").GetString()}");
+                            Note(machine, "failed", $"job {job} {state.GetProperty("state").GetString()} with {batch.Count - done.Count} games unplayed: {state.GetProperty("error").GetString()}");
                         break;
                     }
                 }
                 failures = overtaken || done.Count == batch.Count ? 0 : failures + 1;
+                RunLog.Current?.Event("worker", new { machine, kind = "batch-done", text = $"job {job}: {done.Count} of {batch.Count} played{(overtaken ? ", the rest finished elsewhere first" : "")}", job, played = done.ToList(), overtaken });
             }
             catch (Exception ex) when (!stop.IsCancellationRequested)
             {
-                Console.Error.WriteLine($"{machine}: {ex.Message}");
+                Note(machine, "error", ex.Message);
                 failures++;
             }
             finally
@@ -288,7 +296,7 @@ static class ArenaWorkers
             }
         }
         if (failures >= 3)
-            Console.Error.WriteLine($"{machine}: given up on after three failures in a row.");
+            Note(machine, "gave-up", "given up on after three failures in a row.");
     }
 
     /// <summary>
@@ -410,13 +418,13 @@ static class ArenaWorkers
     /// <summary>Pushes the current build to a worker and waits for it to come back on it; false if it turned it down or didn't.</summary>
     static async Task<bool> Update(HttpClient http, string machine, string from, (string Version, string Exe) current, CancellationToken stop)
     {
-        Console.Error.WriteLine($"{machine}: updating the worker from {from ?? "an unknown build"} to {current.Version}...");
+        Note(machine, "updating", $"updating the worker from {from ?? "an unknown build"} to {current.Version}...");
         await using (var file = File.OpenRead(current.Exe))
         {
             using var response = await http.PostAsync("api/admin/update", new StreamContent(file), stop);
             if (!response.IsSuccessStatusCode)
             {
-                Console.Error.WriteLine($"{machine}: turned the update down ({(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(stop)}); using it as it is.");
+                Note(machine, "update-refused", $"turned the update down ({(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(stop)}); using it as it is.");
                 return false;
             }
         }
@@ -428,13 +436,13 @@ static class ArenaWorkers
             {
                 if ((await http.GetFromJsonAsync<JsonElement>("api/health", stop)).GetProperty("version").GetString() == current.Version)
                 {
-                    Console.Error.WriteLine($"{machine}: now runs {current.Version}.");
+                    Note(machine, "updated", $"now runs {current.Version}.");
                     return true;
                 }
             }
             catch (Exception) when (!stop.IsCancellationRequested) { }
         }
-        Console.Error.WriteLine($"{machine}: didn't come back on {current.Version} within 90 s (Event Viewer > Application, MTGBotWorker, on {machine} says why).");
+        Note(machine, "update-failed", $"didn't come back on {current.Version} within 90 s (Event Viewer > Application, MTGBotWorker, on {machine} says why).");
         return false;
     }
 
@@ -442,6 +450,13 @@ static class ArenaWorkers
     {
         try { await Task.Delay(time, stop); }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>A line on stderr about a worker, and the same as a <c>worker</c> event in the run's record (<see cref="RunLog"/>).</summary>
+    static void Note(string machine, string kind, string text)
+    {
+        Console.Error.WriteLine($"{machine}: {text}");
+        RunLog.Current?.Event("worker", new { machine, kind, text });
     }
 
     /// <summary>A wait that ends early once every game is done, so a machine that isn't answering doesn't hold up the end.</summary>

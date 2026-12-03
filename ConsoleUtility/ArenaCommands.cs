@@ -47,17 +47,23 @@ static class ArenaCommands
             && NetDecks.Load(rulesPath, "decks").Where(x => x.Format == format && x.Playable).Select(x => x.Deck).ToList() is { Count: > 0 } lists
                 ? new DeckModel(lists)
                 : null);
-        IDecisionMaker Make(string spec, int agentSeed)
+        var arenaGiven = new[] { "rollouts", "horizon", "combat" }.Where(options.ContainsKey).ToList();
+        // kind[,setting=value...]: settings override the arena-wide ones for this agent alone. Shown is what the agent
+        // plays with, defaults included, for the run's record (RunLog).
+        (Func<int, IDecisionMaker> Create, Dictionary<string, object> Shown) Configure(string spec)
         {
-            // kind[,setting=value...]: settings override the arena-wide ones for this agent alone.
             var parts = spec.Split(',');
+            var kind = parts[0];
             var own = parts.Skip(1).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x.ElementAtOrDefault(1) ?? "");
             double Real(string key, double fallback) => own.TryGetValue(key, out var v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : fallback;
             int Whole(string key, int fallback) => own.TryGetValue(key, out var v) ? int.Parse(v) : fallback;
-            var heuristic = (int s) => new HeuristicAgent(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), castByRole: Whole("roles", 1) != 0, yesChance: Real("yes", 1), chooseLands: Whole("lands", 1) != 0, abilitiesByRole: Whole("abilityroles", 1) != 0, mulligan: Whole("mulligan", 1) != 0, fetchLands: Whole("fetch", 1) != 0, animateLands: Whole("animate", 1) != 0, ramp: Whole("ramp", 1) != 0, skipEmptyReanimation: Whole("reanimate", 1) != 0);
-            var options = search with
+            var (instants, abilities, extra, yes) = (Real("instants", 0.25), Real("abilities", 0.08), Real("extra", 0.1), Real("yes", 1));
+            var (roles, lands, abilityRoles, mulligan) = (Whole("roles", 1) != 0, Whole("lands", 1) != 0, Whole("abilityroles", 1) != 0, Whole("mulligan", 1) != 0);
+            var (fetch, animate, ramp, reanimate) = (Whole("fetch", 1) != 0, Whole("animate", 1) != 0, Whole("ramp", 1) != 0, Whole("reanimate", 1) != 0);
+            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate);
+            var searching = kind is "search" or "search-random" or "tree";
+            var options = !searching ? null : search with
             {
-                Seed = agentSeed,
                 Rollouts = Whole("rollouts", search.Rollouts),
                 Horizon = Whole("horizon", search.Horizon),
                 Combat = Whole("combat", search.Combat ? 1 : 0) != 0,
@@ -70,19 +76,47 @@ static class ArenaCommands
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
             };
-            return parts[0] switch
+            var (iterations, explore, opponentLevels) = (Whole("iterations", options?.Rollouts ?? 0), Real("explore", 0.5), Whole("opplevels", 1) != 0);
+            Func<int, IDecisionMaker> create = kind switch
             {
-                "random" => new RandomAgent(agentSeed),
-                "heuristic" => heuristic(agentSeed),
-                "search" => new SearchAgent(heuristic(agentSeed), options with { RolloutPolicy = s => heuristic(s) }),
-                "search-random" => new SearchAgent(new RandomAgent(agentSeed), options),
-                "tree" => new TreeSearchAgent(heuristic(agentSeed), new TreeSearchOptions(
-                    Iterations: Whole("iterations", options.Rollouts), Horizon: options.Horizon, Exploration: Real("explore", 0.5), OpponentLevels: Whole("opplevels", 1) != 0,
-                    TargetOptions: options.TargetOptions, MaxCandidates: options.MaxCandidates, Seed: agentSeed, Evaluator: options.Evaluator,
-                    RolloutPolicy: s => heuristic(s))),
-                _ => throw new ArgumentException($"unknown agent {parts[0]}: random, heuristic, search or search-random"),
+                "random" => s => new RandomAgent(s),
+                "heuristic" => s => Heuristic(s),
+                "search" => s => new SearchAgent(Heuristic(s), options with { Seed = s, RolloutPolicy = Heuristic }),
+                "search-random" => s => new SearchAgent(new RandomAgent(s), options with { Seed = s }),
+                "tree" => s => new TreeSearchAgent(Heuristic(s), new TreeSearchOptions(
+                    Iterations: iterations, Horizon: options.Horizon, Exploration: explore, OpponentLevels: opponentLevels,
+                    TargetOptions: options.TargetOptions, MaxCandidates: options.MaxCandidates, Seed: s, Evaluator: options.Evaluator,
+                    RolloutPolicy: Heuristic)),
+                _ => throw new ArgumentException($"unknown agent {kind}: random, heuristic, search, search-random or tree"),
             };
+            var shown = new Dictionary<string, object> { ["kind"] = kind };
+            if (searching)
+            {
+                if (kind == "tree")
+                    (shown["iterations"], shown["explore"], shown["opplevels"]) = (iterations, explore, opponentLevels);
+                else
+                    shown["rollouts"] = options.Rollouts;
+                shown["horizon"] = options.Horizon;
+                shown["candidates"] = options.MaxCandidates;
+                shown["targets"] = options.TargetOptions;
+                shown["combat"] = options.Combat;
+                if (kind != "tree")
+                    (shown["prune"], shown["prior"], shown["keystops"]) = (options.Prune, options.PriorMargin, options.KeyStops);
+                shown["eval"] = own.GetValueOrDefault("eval") ?? "standard";
+                shown["read"] = options.Decks is null ? "knows the opponent's list (cheat)" : "guesses the opponent's deck";
+                shown["threads"] = options.Parallelism?.ToString() ?? "all cores";
+            }
+            if (kind is "heuristic" or "search" or "tree")
+            {
+                (shown["instants"], shown["abilities"], shown["extra"], shown["yes"]) = (instants, abilities, extra, yes);
+                (shown["roles"], shown["lands"], shown["abilityroles"], shown["mulligan"]) = (roles, lands, abilityRoles, mulligan);
+                (shown["fetch"], shown["animate"], shown["ramp"], shown["reanimate"]) = (fetch, animate, ramp, reanimate);
+            }
+            // Which were set rather than left at their defaults: this agent's own, or the arena's for every agent.
+            shown["given"] = own.Keys.Concat(searching ? arenaGiven : []).Distinct().ToList();
+            return (create, shown);
         }
+        IDecisionMaker Make(string spec, int agentSeed) => Configure(spec).Create(agentSeed);
 
         BoardEvaluator Evaluator(string path)
         {
@@ -112,6 +146,7 @@ static class ArenaCommands
             IDecisionMaker[] agents = aFirst ? [agentA, agentB] : [agentB, agentA];
             var seatA = new PlayerId(aFirst ? 0 : 1);
             var game = Game.Start(deckPairs[g / 2], agents, pairSeed, mulligans: Number("mulligans", 1) != 0);
+            var wall = Stopwatch.StartNew();
             string outcome, error = null;
             try
             {
@@ -134,10 +169,10 @@ static class ArenaCommands
                 stats.Rollouts += searched.Rollouts;
                 stats.FailedRollouts += searched.FailedRollouts;
             }
-            return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error);
+            return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error, Math.Round(wall.Elapsed.TotalSeconds, 1));
         }
 
-        void Record(GameResult result, string where)
+        void Record(GameResult result, string machine)
         {
             var g = result.Game;
             // A game played twice (a straggler's copy, ArenaWorkers) counts once.
@@ -147,7 +182,9 @@ static class ArenaCommands
                 errors.Add(result.Error);
             played[g] = (result.Outcome, result.Turn, new SearchStats { Searched = result.Searched, Seconds = result.Seconds, Rollouts = result.Rollouts, FailedRollouts = result.FailedRollouts });
             // Progress on stderr: a game still running long after the rest is a loop to look at, and results so far survive a stopped run.
+            var where = machine == Environment.MachineName ? "" : $" on {machine}";
             Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] game {g + 1} ({deckPairs[g / 2][g % 2].PlayerName} for A, {(g % 2 == 0 ? "first" : "second")}){where}: {result.Outcome} on turn {result.Turn}");
+            RunLog.Current?.Event("game", new { result.Game, result.Outcome, result.Turn, result.Searched, result.Seconds, result.Rollouts, result.FailedRollouts, result.Error, result.Wall, machine, deck = deckPairs[g / 2][g % 2].PlayerName, opponentDeck = deckPairs[g / 2][1 - g % 2].PlayerName, first = g % 2 == 0 });
             if (stopEarly)
                 lock (played)
                 {
@@ -163,6 +200,7 @@ static class ArenaCommands
                     if (sweptOf >= 10 && (low99 > 0.5 || high99 < 0.5) && !stop.IsCancellationRequested)
                     {
                         stoppedAt = sweptOf;
+                        RunLog.Current?.Event("stopped", new { pairs = sweptOf, sweptByA = sweptBy, low99, high99 });
                         stop.Cancel();
                     }
                 }
@@ -177,16 +215,33 @@ static class ArenaCommands
             return;
         }
 
+        RunLog.Start("arena", new
+        {
+            rules = Path.GetFullPath(rulesPath),
+            a,
+            b,
+            agents = new { a = Configure(a).Shown, b = Configure(b).Shown },
+            pairs,
+            games = pairs * 2,
+            seed,
+            maxTurns,
+            decks = Text("decks", Number("coherent", 1) != 0 ? "coherent corpus decks" : "any-color corpus decks"),
+            stopEarly,
+            parallel = Number("parallel", 4),
+            workers = Text("workers", "0"),
+            settings = options,
+            deckPairs = deckPairs.Select(x => new[] { x[0].PlayerName, x[1].PlayerName }),
+        });
         var remote = Text("workers", "0") is "0" or ""
             ? Task.CompletedTask
-            : ArenaWorkers.Run(Text("workers", "1"), rulesPath, settings, a, b, queue, result => Record(result, " remotely"), stop.Token);
+            : ArenaWorkers.Run(Text("workers", "1"), rulesPath, settings, a, b, queue, Record, stop.Token);
         void PlayHere(int threads) => Parallel.For(0, threads, _ =>
         {
             // Once the queue is empty, a worker's failed batch may still come back to it: wait for the workers to finish.
             while (!stop.IsCancellationRequested)
                 if (queue.TryTake(out var g))
                 {
-                    Record(Play(g), "");
+                    Record(Play(g), Environment.MachineName);
                     queue.Release([g]);
                 }
                 else if (remote.IsCompleted)
@@ -242,24 +297,31 @@ static class ArenaCommands
             Console.WriteLine(line);
         }
 
+        var summary = new List<string>();
+        void Say(string line)
+        {
+            Console.WriteLine(line);
+            summary.Add(line);
+        }
         var games = wins + losses + draws;
         var decided = wins + losses;
         var (low, high) = Wilson(wins, decided);
-        Console.WriteLine($"A = {a} against B = {b}{(a.StartsWith("search") || b.StartsWith("search") ? $" (rollouts {search.Rollouts}, horizon {search.Horizon}, combat plans {(search.Combat ? "on" : "off")})" : "")}, {pairs * 2} games to turn {maxTurns}:");
+        Say($"A = {a} against B = {b}{(a.StartsWith("search") || b.StartsWith("search") ? $" (rollouts {search.Rollouts}, horizon {search.Horizon}, combat plans {(search.Combat ? "on" : "off")})" : "")}, {pairs * 2} games to turn {maxTurns}:");
         if (unfinished > 0)
-            Console.WriteLine($"  Stopped early: {stoppedAt} pairs one side took settled it at 99%; {unfinished} pairs not played or not finished.");
-        Console.WriteLine($"  A won {wins}, lost {losses}, drew {draws}; {failed} threw.");
+            Say($"  Stopped early: {stoppedAt} pairs one side took settled it at 99%; {unfinished} pairs not played or not finished.");
+        Say($"  A won {wins}, lost {losses}, drew {draws}; {failed} threw.");
         // A pair is both agents playing both decks: winning both is an edge the decks didn't give; a split is the decks deciding.
         var (pairLow, pairHigh) = Wilson(sweeps, sweeps + swept);
-        Console.WriteLine($"  Deck pairs: A won both {sweeps}, B won both {swept}, split {splits}; A took {(sweeps + swept == 0 ? 0 : sweeps / (double)(sweeps + swept)):P1} of the pairs one side took (95% interval {pairLow:P1} to {pairHigh:P1}).");
-        Console.WriteLine($"  Score {(games == 0 ? 0 : (wins + draws / 2.0) / games):P1} (draws half); decided games won {(decided == 0 ? 0 : wins / (double)decided):P1} (95% interval {low:P1} to {high:P1}).");
+        Say($"  Deck pairs: A won both {sweeps}, B won both {swept}, split {splits}; A took {(sweeps + swept == 0 ? 0 : sweeps / (double)(sweeps + swept)):P1} of the pairs one side took (95% interval {pairLow:P1} to {pairHigh:P1}).");
+        Say($"  Score {(games == 0 ? 0 : (wins + draws / 2.0) / games):P1} (draws half); decided games won {(decided == 0 ? 0 : wins / (double)decided):P1} (95% interval {low:P1} to {high:P1}).");
         if (total.Searched > 0)
-            Console.WriteLine($"  {total.Searched:N0} searched decisions, {total.Seconds / total.Searched * 1000:N0} ms each; {total.Rollouts:N0} rollouts, {total.FailedRollouts:N0} failed.");
+            Say($"  {total.Searched:N0} searched decisions, {total.Seconds / total.Searched * 1000:N0} ms each; {total.Rollouts:N0} rollouts, {total.FailedRollouts:N0} failed.");
         if (byDeck.Count <= 60)
-            Console.WriteLine("  A's score by the deck A played: " + string.Join("; ", byDeck.OrderByDescending(x => x.Value.Points / x.Value.Games).Select(x => $"{x.Key} {x.Value.Points / x.Value.Games:P0} of {x.Value.Games}")));
+            Say("  A's score by the deck A played: " + string.Join("; ", byDeck.OrderByDescending(x => x.Value.Points / x.Value.Games).Select(x => $"{x.Key} {x.Value.Points / x.Value.Games:P0} of {x.Value.Games}")));
         foreach (var error in errors.GroupBy(x => x).OrderByDescending(x => x.Count()))
-            Console.WriteLine($"  threw {error.Count()}×: {error.Key}");
-        Console.WriteLine($"  {clock.Elapsed.TotalMinutes:N1} min");
+            Say($"  threw {error.Count()}×: {error.Key}");
+        Say($"  {clock.Elapsed.TotalMinutes:N1} min");
+        RunLog.Current?.Event("end", new { summary, minutes = Math.Round(clock.Elapsed.TotalMinutes, 1), wins, losses, draws, failed, sweeps, swept, splits, stoppedEarly = unfinished > 0 });
     }
 
     /// <summary>
@@ -299,4 +361,4 @@ static class ArenaCommands
 }
 
 /// <summary>One arena game's result, as a worker reports it.</summary>
-sealed record GameResult(int Game, string Outcome, int Turn, int Searched, double Seconds, int Rollouts, int FailedRollouts, string Error);
+sealed record GameResult(int Game, string Outcome, int Turn, int Searched, double Seconds, int Rollouts, int FailedRollouts, string Error, double Wall = 0);
