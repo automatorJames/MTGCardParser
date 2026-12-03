@@ -36,7 +36,10 @@ ConsoleUtility arena rules.jsonl a=search,prune=1 b=search decks=premodern pairs
 in order, to this machine's threads and to the workers' batches alike. Each worker reports a game as it finishes, so
 `stop=1` sees every machine's games. If a worker fails or stops answering, its unplayed games go back to the queue.
 Each game is seeded on its own, so a game plays the same on any machine. Lines on stderr mark games played elsewhere
-with "remotely".
+with "remotely". Once every game has started, a worker with nothing to do plays a game still running elsewhere as well
+(one extra copy at most, longest-running first); the first result counts and the other copy is stopped, so a slow
+machine doesn't hold up the end of a run. A machine that doesn't answer is tried again every two minutes, without
+holding up the end either.
 
 ## Protocol
 

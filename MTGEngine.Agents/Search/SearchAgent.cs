@@ -20,7 +20,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Decks">Guess each opponent's deck from these lists and the cards seen (<see cref="DeckModel"/>) when dealing their unseen cards; null deals their actual cards, as if their decklist were known.</param>
 /// <param name="KeyStops">Search only at the priority stops where acting can matter (<see cref="SearchAgent.KeyStop"/>) and leave the rest to the fallback: rollouts can't tell acting at those from acting at the next stop, and they cost a full search each.</param>
 public sealed record SearchOptions(
-    int Rollouts = 48,
+    int Rollouts = 24,
     int Horizon = 1,
     int MaxCandidates = 10,
     int? Parallelism = null,
@@ -369,7 +369,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         return _evaluator.WinProbability(copy.State, me);
     }
 
-    int Seed(int decision, int rollout) => HashCode.Combine(_options.Seed, decision, rollout);
+    int Seed(int decision, int rollout) => Seeds.Combine(_options.Seed, decision, rollout);
 
     internal static ImmutableList<(ObjectId, ObjectId)> Legal(ImmutableList<(ObjectId Blocker, ObjectId Attacker)> plan, ChooseBlockers blockers)
     {

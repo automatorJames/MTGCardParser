@@ -38,8 +38,9 @@ static class ArenaWorkers
         }
     }
 
-    static string FormatGames(IReadOnlyList<int> games)
+    static string FormatGames(IEnumerable<int> unordered)
     {
+        var games = unordered.Order().ToList();
         var parts = new List<string>();
         for (var i = 0; i < games.Count;)
         {
@@ -54,41 +55,83 @@ static class ArenaWorkers
 
     public static string Line(GameResult result) => "GAME " + JsonSerializer.Serialize(result, Json);
 
-    /// <summary>The games not yet started, lowest first; a failed batch's games go back in.</summary>
+    /// <summary>
+    /// The games not yet started, lowest first, and those being played. A game's first result is the one that counts. Once
+    /// none are left to start, a worker with nothing to do plays a game already being played elsewhere (one copy more at
+    /// most, the longest-running first), so a slow machine's last batch doesn't hold up the end of the run.
+    /// </summary>
     public sealed class GameQueue(int games)
     {
         readonly SortedSet<int> _left = [.. Enumerable.Range(0, games)];
+        readonly Dictionary<int, int> _copies = [];
+        readonly Dictionary<int, long> _started = [];
+        readonly HashSet<int> _done = [];
+
+        void Start(int game)
+        {
+            _copies[game] = _copies.GetValueOrDefault(game) + 1;
+            _started.TryAdd(game, Environment.TickCount64);
+        }
 
         public bool TryTake(out int game)
         {
             lock (_left)
             {
                 game = _left.Count > 0 ? _left.Min : -1;
-                return game >= 0 && _left.Remove(game);
+                if (game < 0 || !_left.Remove(game))
+                    return false;
+                Start(game);
+                return true;
             }
         }
 
-        public List<int> TakeBatch(int most)
+        /// <summary>Up to <paramref name="most"/> games not yet started, or else games being played elsewhere.</summary>
+        public List<int> TakeBatch(int most, out bool again)
         {
             lock (_left)
             {
-                var batch = _left.Take(most).ToList();
+                again = _left.Count == 0;
+                var batch = !again
+                    ? _left.Take(most).ToList()
+                    : _copies.Where(x => x.Value == 1 && !_done.Contains(x.Key)).Select(x => x.Key).OrderBy(g => _started[g]).Take(most).ToList();
                 foreach (var g in batch)
+                {
                     _left.Remove(g);
+                    Start(g);
+                }
                 return batch;
             }
         }
 
-        public void Return(IEnumerable<int> games)
+        /// <summary>Whether this is the game's first result, the one that counts.</summary>
+        public bool Finish(int game)
+        {
+            lock (_left)
+                return _done.Add(game);
+        }
+
+        public bool IsDone(int game)
+        {
+            lock (_left)
+                return _done.Contains(game);
+        }
+
+        /// <summary>These copies stopped: a game with no result and no other copy goes back in.</summary>
+        public void Release(IEnumerable<int> games)
         {
             lock (_left)
                 foreach (var g in games)
-                    _left.Add(g);
+                    if ((_copies[g] -= 1) == 0)
+                    {
+                        _copies.Remove(g);
+                        if (!_done.Contains(g))
+                            _left.Add(g);
+                    }
         }
 
-        public bool Empty
+        public bool AllDone
         {
-            get { lock (_left) return _left.Count == 0; }
+            get { lock (_left) return _done.Count == games; }
         }
     }
 
@@ -100,7 +143,7 @@ static class ArenaWorkers
             Console.Error.WriteLine($"No workers: {keysFile} doesn't exist (MTGBotWorker\\deploy-worker.ps1 -Package makes it).");
             return Task.CompletedTask;
         }
-        var keys = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(keysFile)) ?? [];
+        var keys = new Dictionary<string, string>(JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(keysFile)) ?? [], StringComparer.OrdinalIgnoreCase);
         // This machine plays its share through its own threads.
         keys.Remove(Environment.MachineName);
         foreach (var machine in keys.Keys.Order())
@@ -116,7 +159,7 @@ static class ArenaWorkers
         using var http = new HttpClient { BaseAddress = new Uri($"http://{machine}:{Port}/"), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
         var failures = 0;
-        while (!stop.IsCancellationRequested && !queue.Empty && failures < 3)
+        while (!stop.IsCancellationRequested && !queue.AllDone && failures < 3)
         {
             int cores;
             try
@@ -139,17 +182,24 @@ static class ArenaWorkers
             {
                 Console.Error.WriteLine($"{machine}: not available ({ex.Message}); trying again in two minutes.");
                 failures++;
-                await Delay(TimeSpan.FromMinutes(2), stop);
+                await Delay(TimeSpan.FromMinutes(2), queue, stop);
                 continue;
             }
 
             // A game's own rollouts run in parallel too: a quarter of the cores in games keeps them all busy, as here.
             var parallel = Math.Max(1, cores / 4);
-            var batch = queue.TakeBatch(parallel * 2);
+            var batch = queue.TakeBatch(parallel * 2, out var again);
             if (batch.Count == 0)
-                break;
+            {
+                // Every game is started and has a second copy: one may yet fail and come back.
+                await Delay(TimeSpan.FromSeconds(10), queue, stop);
+                continue;
+            }
+            if (again)
+                Console.Error.WriteLine($"{machine}: playing {FormatGames(batch)} too, as they're taking a while elsewhere.");
             var done = new HashSet<int>();
             string job = null;
+            var overtaken = false;
             try
             {
                 using var post = await http.PostAsJsonAsync("api/jobs", new
@@ -161,9 +211,8 @@ static class ArenaWorkers
                 }, stop);
                 if (post.StatusCode == System.Net.HttpStatusCode.Conflict)
                 {
-                    // Busy with someone else's job: wait for it.
-                    queue.Return(batch);
-                    await Delay(TimeSpan.FromMinutes(1), stop);
+                    // Busy with someone else's job: wait for it (the batch goes back in below).
+                    await Delay(TimeSpan.FromMinutes(1), queue, stop);
                     continue;
                 }
                 post.EnsureSuccessStatusCode();
@@ -183,6 +232,12 @@ static class ArenaWorkers
                         if (line.StartsWith("GAME ") && JsonSerializer.Deserialize<GameResult>(line[5..], Json) is { } result && done.Add(result.Game))
                             record(result);
                     var running = state.GetProperty("state").GetString() == "running";
+                    if (running && batch.All(queue.IsDone))
+                    {
+                        // Its games were all finished elsewhere first.
+                        overtaken = true;
+                        break;
+                    }
                     if (!running)
                     {
                         if (done.Count < batch.Count)
@@ -190,7 +245,7 @@ static class ArenaWorkers
                         break;
                     }
                 }
-                failures = done.Count == batch.Count ? 0 : failures + 1;
+                failures = overtaken || done.Count == batch.Count ? 0 : failures + 1;
             }
             catch (Exception ex) when (!stop.IsCancellationRequested)
             {
@@ -199,13 +254,13 @@ static class ArenaWorkers
             }
             finally
             {
-                if (stop.IsCancellationRequested && job is not null)
+                if ((stop.IsCancellationRequested || overtaken) && job is not null)
                 {
                     try { using var _ = await http.DeleteAsync($"api/jobs/{job}"); }
                     catch (Exception) { }
                 }
-                else
-                    queue.Return(batch.Where(g => !done.Contains(g)));
+                if (!stop.IsCancellationRequested)
+                    queue.Release(batch);
             }
         }
         if (failures >= 3)
@@ -216,6 +271,13 @@ static class ArenaWorkers
     {
         try { await Task.Delay(time, stop); }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>A wait that ends early once every game is done, so a machine that isn't answering doesn't hold up the end.</summary>
+    static async Task Delay(TimeSpan time, GameQueue queue, CancellationToken stop)
+    {
+        for (var end = DateTime.UtcNow + time; DateTime.UtcNow < end && !queue.AllDone && !stop.IsCancellationRequested;)
+            await Delay(TimeSpan.FromSeconds(1), stop);
     }
 
     /// <summary>

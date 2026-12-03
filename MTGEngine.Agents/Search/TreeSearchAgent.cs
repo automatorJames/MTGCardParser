@@ -105,7 +105,7 @@ public sealed class TreeSearchAgent(IDecisionMaker fallback, TreeSearchOptions o
         var parallelism = Math.Clamp(Math.Min(_options.Parallelism ?? Environment.ProcessorCount, _options.Iterations / 8), 1, int.MaxValue);
         void One(int i)
         {
-            if (!Iterate(game, root, me, through, HashCode.Combine(_options.Seed, decisionNumber, i)))
+            if (!Iterate(game, root, me, through, Seeds.Combine(_options.Seed, decisionNumber, i)))
                 Interlocked.Increment(ref failed);
         }
         if (parallelism == 1)
