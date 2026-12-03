@@ -1,0 +1,72 @@
+# Duel GUI: design and plan
+
+A browser duel screen for playing the engine by hand: pick a net deck for yourself and one for a bot, play a game or a best-of-three match, and keep every game's log for replay and training. MTGO's duel screen is the reference for layout and interaction, not a target to clone. The duel is built as a self-contained client module so the larger browser game (the Shandalar-style RPG) can mount it when a battle starts.
+
+## Decisions (2026-12-03)
+
+| Question | Decision |
+| --- | --- |
+| Stack | ASP.NET Core (net10) server holds the authoritative game; React + TypeScript + Vite client over SignalR. Not Blazor: the engine is allocation-heavy and the bots search on many cores, which WASM can't match, and server-side hidden information is what multiplayer needs anyway. |
+| Card drawing | Our own CSS frame around Scryfall art crops on the board and in hand (live characteristics, current Oracle text); the full card scan in the hover/zoom preview. |
+| Art | One printing per card: the original printing (first paper, non-promo, non-digital), both faces of two-faced cards. Art crop + large JPG (672×936). Kept outside git in a configurable folder (default `%LocalAppData%/MTGDuel/assets`). |
+| Priority | MTGO-style stops on the phase bar (yours and the opponent's turn), sensible defaults, F2/F4/F6-like hotkeys; priority without a stop is passed for you. |
+| Mana | Auto-pay, plus clicking mana sources to float mana first (the payment spends the pool). |
+| Bots | Every agent selectable with its main settings; fair play only (no cheat switches in v1). |
+| v1 scope | Mulligans, replay viewer, best-of-three with sideboarding, chess clocks. |
+| Logs | One JSONL per game: replay core (seed, decks, agents, engine commit, every decision answer) plus each decision's observation (what the deciding seat could see), its legal options, the choice and the time taken, and the event stream. |
+| Diagnostics | Skipped-effect flags, a reveal-all debug toggle, a bot reasoning panel, a game log panel. |
+| Decks | Net decks whose every card runs (as the arena uses), grouped by format and archetype, plus pasting a decklist checked the same way. |
+| Layout | MTGO's structure, refined: left rail (avatar, life, clock, zone counts, prompt, preview), opponent's battlefield above yours, phase bar, hand at the bottom; rows for lands / creatures / other, stacked identical lands, target and combat arrows, a stack panel, hover zoom. |
+| Networking | Seats and per-seat views from day one (two tabs could play each other); no accounts or lobbies yet. |
+| Embedding | The duel UI is a package-like module (`DuelView` + a transport interface); the RPG will be a separate app on the same server that mounts it. |
+
+## Art and card data
+
+Source: Scryfall. Its API wants a `User-Agent` and `Accept` header; bulk files are listed at `https://api.scryfall.com/bulk-data` (`default_cards` is every English printing, ~80 MB). Images come from `cards.scryfall.io`; we download politely (a handful of requests at a time, resumable, skipping files we already have).
+
+Policy note: Wizards' Fan Content Policy covers *published* fan content and excludes using its IP in other games, even free ones. This tool is private (not published or distributed), which is the basis for using the art here; anything we ever ship publicly would need the art question revisited. Scryfall's guidelines ask that the artist be credited and images not be paywalled; the zoom preview shows the artist.
+
+`tools/sync_card_art.py <rules.jsonl> [vanilla.jsonl] [--root DIR]`:
+1. Reads the corpus's card names (the engine's rules file plus the vanilla cards).
+2. Downloads `default_cards`, groups printings by Oracle id and picks each card's original printing: earliest `released_at` among paper, non-promo, non-digital printings, skipping funny/token/memorabilia set types; falls back to any printing with images.
+3. Downloads `art_crop` and `large` for each face to `art/<scryfall-id>[-b].jpg` and `scans/<scryfall-id>[-b].jpg`.
+4. Writes `catalog.json`: card name → set, collector number, artist, and per face: name, mana cost, type line, Oracle text, power, toughness, loyalty, colors, art and scan paths. Also downloads the mana/symbol SVGs (`/symbology`).
+
+The client draws text from the catalog (current Oracle text) and live values (P/T, types, counters, tapped, damage) from the game view; the engine's rules come from `rules.jsonl` as always.
+
+## Server: `MTGDuel.Server`
+
+References MTGEngine.Core and MTGEngine.Agents; changes to the engine stay additive (another agent works on Game/GameState for the bots).
+
+- **Settings**: rules file (default `forge-study/lower-r15/rules.jsonl`), decks folder, assets root, logs folder (`%LocalAppData%/MTGDuel/games`).
+- **DeckCatalog**: the net-deck loader (same runnable test as ConsoleUtility's `NetDecks`, duplicated for now so the server doesn't depend on ConsoleUtility; fold together later), deck parsing for pasted lists.
+- **Session / Match**: a match of one or three games between two seats, each seat a human connection or a bot. Each game runs on its own thread (the engine is synchronous); the match handles play/draw, sideboarding between games and the score.
+- **HumanSeat : IDecisionMaker**: `Decide` applies the seat's stops (passing a `ChooseAction` when no stop applies and nothing new is on the stack), otherwise publishes the decision to the seat's connections and blocks until an answer comes back (or the clock runs out, or the player concedes).
+- **BotSeat**: wraps an agent, reports thinking time to the clock, and collects whatever reasoning the agent exposes for the reasoning panel (an optional `IExplains` interface the agents can implement over time).
+- **ViewProjector**: `GameState` → `SeatView` for one seat: players (life, poison, counters, zone sizes, mana pool, clock), visible objects (characteristics from `Characteristics.Of`: name, P/T, types, counters, damage, tapped, attached, attacking/blocking, face-down), the stack, turn/step/priority, combat. Hidden objects stay ids only. The reveal-all debug toggle sends the full view.
+- **Decision DTOs**: each `Decision` becomes a seat-facing prompt with a sequence number; `ChooseAction`'s options are grouped by object so a click on a card maps to its actions.
+- **GameLogWriter**: JSONL as described above; `GameEvent`s serialize with a type discriminator, cards by name.
+- **Hub** (`/hubs/duel`): create a match, join a seat, answer a decision, set stops, concede, toggle debug; the server pushes views, decisions, log lines and results. HTTP endpoints serve deck lists, the catalog, art, and saved logs.
+
+## Client: `MTGDuel.Client`
+
+React + TypeScript + Vite; the built files are served by the server (dev: the Vite dev server proxies to it).
+
+- `src/duel/`: the module the RPG will reuse. `DuelView` takes a `DuelTransport` (SignalR implementation; a replay implementation feeds recorded views). Holds the board, card component, prompts, stops, arrows, stack, log and clocks.
+- `src/app/`: the shell: match setup (deck pickers, agent and settings, clocks, best-of), the replay browser and viewer.
+- Card component: frame colour by colour/type, name and mana cost, art crop, type line, text box (symbols as SVGs, reminder text italic, font shrinks to fit), P/T or loyalty box (marked when modified), counters, damage, tapped rotation, summoning sickness, skipped-effect badge.
+- Interaction: click a card for its single action, or choose from a menu when it has several; targeting mode highlights candidates and confirms at min..max; attackers and blockers by click (blocker then attacker), with arrows; yes/no, choose-one and number prompts in the left rail's prompt box; hotkeys for pass and pass-until.
+
+## Replay
+
+A log replays two ways: run the engine again with the recorded answers (exact, needs a compatible engine), or step through the stored observations (always works, shows one seat's view). The viewer steps forwards and back by decision or by event batch.
+
+## Milestones
+
+1. Plan (this file); art sync tool and catalog (runs in the background).
+2. Server skeleton: settings, deck catalog, a game with a human seat and a bot, view projection, hub, log writer.
+3. Client skeleton: setup screen, duel layout, card component, every decision kind, stops and hotkeys.
+4. Mulligans, clocks, game log panel, skipped-effect flags, reveal-all.
+5. Replay viewer.
+6. Best-of-three and sideboarding.
+7. Bot reasoning panel; arrows and animation polish.
