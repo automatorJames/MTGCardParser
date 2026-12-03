@@ -1161,6 +1161,8 @@ public static class Interpreter
             case LookAt look:
             {
                 var seen = Resolver.Objects(look.What, ctx).Select(TargetRef.Of).ToImmutableList();
+                if (seen.Count > 0)
+                    game.Emit(new Revealed(seen.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), ctx.Controller));
                 return seen.Count == 0 ? ctx : ctx with { Last = seen, Affected = seen };
             }
 
@@ -1170,12 +1172,16 @@ public static class Interpreter
                 List<TargetRef> all = [];
                 foreach (var player in revealers)
                     all.AddRange(Resolver.Objects(reveal.What, ctx with { Last = [TargetRef.Of(player)] }).Select(TargetRef.Of));
+                if (all.Count > 0)
+                    game.Emit(new Revealed(all.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
                 return all.Count == 0 ? ctx : ctx with { Last = all.ToImmutableList(), Affected = all.ToImmutableList() };
             }
 
             case Reveal reveal:
             {
                 var shown = Resolver.Objects(reveal.What, ctx).Select(TargetRef.Of).ToImmutableList();
+                if (shown.Count > 0)
+                    game.Emit(new Revealed(shown.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
                 return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown };
             }
 
@@ -1188,6 +1194,7 @@ public static class Interpreter
                     foreach (var id in game.State.Player(player).Library.ToList())
                     {
                         revealed.Add(TargetRef.Of(id));
+                        game.Emit(new Revealed([id]));
                         if (until.Verb == "Exile")
                             game.MoveToZone(id, Zone.Exile);
                         if (game.State.Object(id) is { } card && Resolver.PoolMatches(wanted.Filter ?? new ObjectFilter(), card, ctx))

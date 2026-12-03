@@ -31,6 +31,8 @@ public sealed record PoolEmptied(PlayerId Player) : GameEvent;
 public sealed record LandPlayed(PlayerId Player, ObjectId Land) : GameEvent;
 public sealed record SpellCast(StackItem Item) : GameEvent;
 public sealed record AbilityActivated(StackItem Item) : GameEvent;
+/// <summary>Hidden cards were shown: to <paramref name="To"/> only ("look at"), or to every player.</summary>
+public sealed record Revealed(ImmutableList<ObjectId> Objects, PlayerId? To = null) : GameEvent;
 /// <summary>A mana ability was activated (it doesn't use the stack): counted for "activate only once each turn".</summary>
 public sealed record ManaAbilityActivated(ObjectId Source, int AbilityIndex) : GameEvent;
 public sealed record Triggered(StackItem Item) : GameEvent;
@@ -257,6 +259,11 @@ public static class Reducer
                     CastWith = entering && moved.From == Zone.Stack ? obj.CastWith : null,
                     SpentToCast = entering && moved.From == Zone.Stack ? obj.SpentToCast : null,
                     Choices = null,
+                    // A card that goes to a hand or library from where everyone saw it is known to everyone; one moving between
+                    // hidden zones stays known to whoever knew it; anywhere else every player sees it.
+                    KnownTo = moved.To is Zone.Hand or Zone.Library
+                        ? moved.From is Zone.Hand or Zone.Library ? obj.KnownTo : [.. state.PlayerIds]
+                        : null,
                 });
                 // Attachments to something that left come off.
                 foreach (var attached in next.Objects.Values.Where(x => x.AttachedTo == obj.Id))
@@ -278,7 +285,32 @@ public static class Reducer
             }
 
             case LibraryShuffled shuffled:
-                return state.WithPlayer(state.Player(shuffled.Player) with { Library = shuffled.Order });
+            {
+                // Where a known card is in a library isn't known once it's shuffled.
+                var next = state.WithPlayer(state.Player(shuffled.Player) with { Library = shuffled.Order });
+                foreach (var id in shuffled.Order)
+                    if (next.Object(id) is { KnownTo: not null } known)
+                        next = next.WithObject(known with { KnownTo = null });
+                return next;
+            }
+
+            case Scryed scryed:
+            {
+                var next = state;
+                foreach (var id in scryed.Top.Concat(scryed.Bottom))
+                    if (next.Object(id) is { } seen)
+                        next = next.WithObject(seen with { KnownTo = (seen.KnownTo ?? []).Add(scryed.Player) });
+                return next;
+            }
+
+            case Revealed revealed:
+            {
+                var next = state;
+                foreach (var id in revealed.Objects)
+                    if (next.Object(id) is { Zone: Zone.Hand or Zone.Library } shown)
+                        next = next.WithObject(shown with { KnownTo = revealed.To is { } to ? (shown.KnownTo ?? []).Add(to) : [.. state.PlayerIds] });
+                return next;
+            }
 
             case Drew drew:
             {

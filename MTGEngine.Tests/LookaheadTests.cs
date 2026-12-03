@@ -1,5 +1,6 @@
 using MTGEngine.Agents;
 using MTGEngine.Agents.Lookahead;
+using MTGEngine.Agents.Heuristics;
 
 namespace MTGEngine.Tests;
 
@@ -231,5 +232,60 @@ public sealed class LookaheadTests
         Assert.Equal(state.Player(opponent).Hand, redealt.Player(opponent).Hand);
         // Nothing public moved.
         Assert.All(state.Objects.Values.Where(x => x.Zone is not (Zone.Hand or Zone.Library)), x => Assert.Same(x, redealt.Object(x.Id)));
+    }
+
+    [Fact]
+    public void ACardTheViewerHasSeenStaysWhereItIsWhenRedealt()
+    {
+        var viewer = new PlayerId(0);
+        var opponent = new PlayerId(1);
+        var bear = Cards.Vanilla("Bear", "{1}{G}", 2, 2);
+        var game = GameExtensions.Started(
+            Cards.DeckOf("A", (Cards.Basic("Swamp"), 20)),
+            Cards.DeckOf("B", (bear, 1), (Cards.Named("Giant Growth"), 3), (Cards.Basic("Forest"), 16)),
+            new PassiveAgent(), new PassiveAgent());
+        var hand = game.State.Player(opponent).Hand;
+        Assert.All(hand, id => Assert.False(game.State.Object(id).IsKnownTo(viewer)));
+        Assert.All(hand, id => Assert.True(game.State.Object(id).IsKnownTo(opponent)));
+
+        // The opponent's hand is revealed, so it's known to the viewer; their library isn't.
+        game.Emit(new Revealed(hand));
+        Assert.All(game.State.Player(opponent).Hand, id => Assert.True(game.State.Object(id).IsKnownTo(viewer)));
+        Assert.All(game.State.Player(opponent).Library, id => Assert.False(game.State.Object(id).IsKnownTo(viewer)));
+        for (var seed = 0; seed < 5; seed++)
+        {
+            var redealt = HiddenInformation.Redeal(game.State, viewer, new Random(seed));
+            Assert.All(hand, id => Assert.Same(game.State.Object(id), redealt.Object(id)));
+        }
+
+        // A creature returned to its owner's hand from play is known to everyone; shuffled into a library, it isn't.
+        var creature = game.State.Player(opponent).Hand.Concat(game.State.Player(opponent).Library).First(id => game.State.Object(id).Card.Name == "Bear");
+        game.MoveToZone(creature, Zone.Battlefield, opponent);
+        game.MoveToZone(creature, Zone.Hand, opponent);
+        Assert.True(game.State.Object(creature).IsKnownTo(viewer));
+        game.MoveToZone(creature, Zone.Library, opponent);
+        Assert.True(game.State.Object(creature).IsKnownTo(viewer));
+        game.Emit(new LibraryShuffled(opponent, game.State.Player(opponent).Library.Reverse().ToImmutableList()));
+        Assert.False(game.State.Object(creature).IsKnownTo(viewer));
+    }
+
+    [Fact]
+    public void DuressRevealsTheOpponentsHand()
+    {
+        var viewer = new PlayerId(0);
+        var opponent = new PlayerId(1);
+        var game = GameExtensions.Started(
+            Cards.DeckOf("A", (Cards.Named("Duress"), 1), (Cards.Basic("Swamp"), 19)),
+            Cards.DeckOf("B", (Cards.Named("Giant Growth"), 4), (Cards.Basic("Forest"), 16)),
+            new HeuristicAgent(1, abilityChance: 0), new PassiveAgent());
+        foreach (var card in game.State.Player(viewer).Hand.ToList())
+            game.MoveToZone(card, Zone.Library);
+        game.MoveToZone(game.State.Player(viewer).Library.First(id => game.State.Object(id).Card.Name == "Duress"), Zone.Hand, viewer);
+        game.MoveToZone(game.State.Player(viewer).Library.First(id => game.State.Object(id).Card.Name == "Swamp"), Zone.Battlefield, viewer);
+        game.Run(maxTurns: 1);
+
+        Assert.Contains(game.State.Player(viewer).Graveyard, id => game.State.Object(id).Card.Name == "Duress");
+        Assert.NotEmpty(game.State.Player(opponent).Hand);
+        Assert.All(game.State.Player(opponent).Hand, id => Assert.True(game.State.Object(id).IsKnownTo(viewer)));
     }
 }

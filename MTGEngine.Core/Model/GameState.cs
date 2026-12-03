@@ -26,8 +26,12 @@ public sealed record GameObject(
     CardDefinition FrontFace = null,
     PlayerId? AttachedToPlayer = null,
     ImmutableList<ObjectId> AlsoBlocking = null,
-    ObjectId? PairedWith = null)
+    ObjectId? PairedWith = null,
+    ImmutableHashSet<PlayerId> KnownTo = null)
 {
+    /// <summary>Whether <paramref name="player"/> knows what this card is while it's in a hidden zone: it was revealed or looked at, or it went to a hand or library from a public zone. The owner always knows their own hand.</summary>
+    public bool IsKnownTo(PlayerId player) => KnownTo?.Contains(player) == true || Zone == Zone.Hand && Owner == player;
+
     /// <summary>How the object was cast, while it's the spell or the permanent that spell became: "Kicked", "AdditionalCost", an alternative cost's name.</summary>
     public bool WasCastWith(string how) => CastWith?.Contains(how) == true;
 

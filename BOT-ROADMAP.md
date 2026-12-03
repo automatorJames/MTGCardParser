@@ -130,7 +130,7 @@ improvements will be worth 2 to 5 points, so measurement comes first.
       the opponent's exact decklist, which it shouldn't, and learns nothing from what they do. A card revealed from
       their hand is forgotten at the next redeal.
     - **What, in four parts:**
-      1. **What's been seen.** Track, for each player, the hidden cards they know: revealed, looked at (Duress), bounced
+      1. **What's been seen.** *(Done: `GameObject.KnownTo`, kept in place by `HiddenInformation.Redeal`.)* Track, for each player, the hidden cards they know: revealed, looked at (Duress), bounced
          to hand, put on top by scry. A redeal keeps those where they are.
       2. **Which deck it is.** Start from the net decks (`decks/premodern`) as a prior over archetypes. Weight each
          list by how likely it is to have produced the cards seen so far, and draw a list from that weighting for each
