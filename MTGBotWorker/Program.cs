@@ -241,8 +241,8 @@ sealed class WorkerSettings
 {
     public string ApiKey { get; set; } = "";
     public string DataDir { get; set; } = "";
-    /// <summary>Jobs run at once. An arena job plays several games in parallel itself, so one is usually right.</summary>
-    public int Slots { get; set; } = 1;
+    /// <summary>Jobs run at once. An arena runs two on each machine (two lanes, each playing half its games), so one lane's batch tail doesn't leave cores idle.</summary>
+    public int Slots { get; set; } = 2;
     /// <summary>Run jobs below normal priority, so the machine stays usable for whatever else it does.</summary>
     public bool BelowNormalPriority { get; set; } = true;
     public int KeepBundlesDays { get; set; } = 7;

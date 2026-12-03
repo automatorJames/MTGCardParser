@@ -92,7 +92,7 @@ public sealed class WorkerMonitor(MonitorPaths paths, RunStore runs, ILogger<Wor
         var parallel = going.Select(x => int.TryParse(x.Text("parallel"), out var p) ? p : 0).FirstOrDefault(p => p > 0);
         return new MachineStatus(me, true, null, null, Environment.ProcessorCount, 1, jobs.Count(x => x.State == "running") + inProcess, 0,
             null, jobs, DateTime.UtcNow, DateTime.UtcNow,
-            Local: true, AtOnce: parallel > 0 ? parallel : Math.Max(1, Environment.ProcessorCount / 4));
+            Local: true, AtOnce: parallel > 0 ? parallel : Math.Max(1, Environment.ProcessorCount / 2));
     }
 
     Dictionary<string, string> ReadKeys()
@@ -129,7 +129,7 @@ public sealed class WorkerMonitor(MonitorPaths paths, RunStore runs, ILogger<Wor
             int Number(string name) => health.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
             return new MachineStatus(machine, true, null, health.GetProperty("version").GetString(), Number("cores"), Number("slots"), Number("running"), Number("bundles"),
                 health.TryGetProperty("started", out var started) && started.ValueKind == JsonValueKind.String ? started.GetDateTime() : null,
-                list, DateTime.UtcNow, DateTime.UtcNow, AtOnce: Math.Max(1, Number("cores") / 4));
+                list, DateTime.UtcNow, DateTime.UtcNow, AtOnce: Math.Max(1, Number("cores") / 2));
         }
         catch (Exception ex) when (!stop.IsCancellationRequested)
         {

@@ -14,8 +14,8 @@ namespace ConsoleUtility;
 /// which deploy-worker.ps1 -Package fills) or in another file of the same shape (<c>workers=path</c>): machine name to API
 /// key.
 /// <para>
-/// Every box is treated alike. Each takes batches of games from one queue (twice as many as it plays at once: a quarter
-/// of its cores, or <c>parallel</c> here), plays a batch as <c>arena … games=…</c> in a process of its own, and reports
+/// Every box is treated alike. Each takes batches of games from one queue (twice as many as it plays at once: half
+/// its cores, or <c>parallel</c> here), plays a batch as <c>arena … games=…</c> in a process of its own, and reports
 /// each game as it finishes, so <c>stop=1</c> sees every machine's games. A box that fails or stops answering has its
 /// batch put back for the others; once every game has started, an idle box also plays one still running elsewhere, and
 /// the first result counts. On a worker, the process runs in a bundle: this build of ConsoleUtility, the rules file, the
@@ -73,12 +73,15 @@ static class ArenaWorkers
         readonly SortedSet<int> _left = [.. Enumerable.Range(0, games)];
         readonly Dictionary<int, int> _copies = [];
         readonly Dictionary<int, long> _started = [];
+        readonly Dictionary<int, string> _playedOn = [];
         readonly HashSet<int> _done = [];
 
-        void Start(int game)
+        void Start(int game, string machine = null)
         {
             _copies[game] = _copies.GetValueOrDefault(game) + 1;
             _started.TryAdd(game, Environment.TickCount64);
+            if (machine is not null)
+                _playedOn.TryAdd(game, machine);
         }
 
         public bool TryTake(out int game)
@@ -93,19 +96,23 @@ static class ArenaWorkers
             }
         }
 
-        /// <summary>Up to <paramref name="most"/> games not yet started, or else games being played elsewhere.</summary>
-        public List<int> TakeBatch(int most, out bool again)
+        /// <summary>
+        /// Up to <paramref name="most"/> games not yet started, or else games being played on another machine (a second copy
+        /// on the same machine, in its other lane, would be no quicker).
+        /// </summary>
+        public List<int> TakeBatch(int most, string machine, out bool again)
         {
             lock (_left)
             {
                 again = _left.Count == 0;
                 var batch = !again
                     ? _left.Take(most).ToList()
-                    : _copies.Where(x => x.Value == 1 && !_done.Contains(x.Key)).Select(x => x.Key).OrderBy(g => _started[g]).Take(most).ToList();
+                    : _copies.Where(x => x.Value == 1 && !_done.Contains(x.Key) && _playedOn.GetValueOrDefault(x.Key) != machine)
+                        .Select(x => x.Key).OrderBy(g => _started[g]).Take(most).ToList();
                 foreach (var g in batch)
                 {
                     _left.Remove(g);
-                    Start(g);
+                    Start(g, machine);
                 }
                 return batch;
             }
@@ -132,6 +139,7 @@ static class ArenaWorkers
                     if ((_copies[g] -= 1) == 0)
                     {
                         _copies.Remove(g);
+                        _playedOn.Remove(g);
                         if (!_done.Contains(g))
                             _left.Add(g);
                     }
@@ -166,7 +174,7 @@ static class ArenaWorkers
     /// a process of its own, reports each game as it finishes, and has its process stopped when its games all finish
     /// elsewhere first or the run stops.
     /// </summary>
-    public static Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, int here, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
+    public static async Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, int here, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
     {
         // The settings again, for a box: it plays the games it's given, as many at once as it's told.
         var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "stop" or "games" or "verbose")).ToList();
@@ -178,8 +186,14 @@ static class ArenaWorkers
         boxes.AddRange(keys.OrderBy(x => x.Key).Select(x => new RemoteBox(x.Key, x.Value, bundle, passed)));
         foreach (var box in boxes)
             Note(box.Machine, "listed", box is LocalBox ? "this machine" : "in keys.json");
-        return Task.WhenAll(boxes.Select(box => Task.Run(() => Play(box, queue, record, stop))));
+        // Two lanes a box, each playing half its games: while one waits on its batch's slowest game, the other keeps the cores busy.
+        await Task.WhenAll(boxes.SelectMany(box => Enumerable.Range(0, Lanes).Select(_ => Task.Run(() => Play(box, queue, record, stop)))));
+        foreach (var box in boxes)
+            (box as IDisposable)?.Dispose();
     }
+
+    /// <summary>Jobs a box runs at once for an arena (a worker needs as many slots: MTGBotWorker's Slots setting).</summary>
+    const int Lanes = 2;
 
     /// <summary>A machine that plays batches of games, each in a process (a job) it can be asked about and can stop.</summary>
     abstract class Box(string machine)
@@ -204,6 +218,7 @@ static class ArenaWorkers
         readonly HttpClient _http;
         readonly Lazy<(string Hash, string Zip)> _bundle;
         readonly List<string> _settings;
+        readonly SemaphoreSlim _preparing = new(1, 1);
         bool _joined, _updateTurnedDown;
 
         public RemoteBox(string machine, string key, Lazy<(string Hash, string Zip)> bundle, List<string> settings) : base(machine)
@@ -215,6 +230,14 @@ static class ArenaWorkers
 
         public override async Task<int?> Prepare(GameQueue queue, CancellationToken stop)
         {
+            // One lane at a time: an update or a bundle is done once, and the other lane sees it done.
+            await _preparing.WaitAsync(stop);
+            try { return await PrepareOnce(stop); }
+            finally { _preparing.Release(); }
+        }
+
+        async Task<int?> PrepareOnce(CancellationToken stop)
+        {
             using var health = await _http.GetAsync("api/health", stop);
             health.EnsureSuccessStatusCode();
             var answer = await health.Content.ReadFromJsonAsync<JsonElement>(stop);
@@ -223,7 +246,7 @@ static class ArenaWorkers
             if (!_joined)
             {
                 _joined = true;
-                RunLog.Current?.Event("worker", new { machine = Machine, kind = "joined", text = $"{cores} cores, build {version}", cores, version, parallel = Math.Max(1, cores / 4) });
+                RunLog.Current?.Event("worker", new { machine = Machine, kind = "joined", text = $"{cores} cores, build {version}", cores, version, parallel = Math.Max(1, cores / 2) });
             }
             if (!_updateTurnedDown && Current.Value is { } current && version != current.Version && answer.GetProperty("running").GetInt32() == 0)
             {
@@ -239,8 +262,8 @@ static class ArenaWorkers
                 using var put = await _http.PutAsync($"api/bundles/{hash}", new StreamContent(file), stop);
                 put.EnsureSuccessStatusCode();
             }
-            // A game's own rollouts run in parallel too: a quarter of the cores in games keeps them all busy.
-            return Math.Max(1, cores / 4);
+            // A game averages about a core, its rollouts' bursts using more: half the cores in games keeps them busy.
+            return Math.Max(1, cores / 2);
         }
 
         public override async Task<string> Start(IReadOnlyList<int> games, int parallel, CancellationToken stop)
@@ -272,7 +295,11 @@ static class ArenaWorkers
             catch (Exception) { }
         }
 
-        public void Dispose() => _http.Dispose();
+        public void Dispose()
+        {
+            _http.Dispose();
+            _preparing.Dispose();
+        }
     }
 
     /// <summary>This machine, as one more box: a batch is this build's <c>arena … games=…</c> in a child process, as on a worker.</summary>
@@ -286,13 +313,12 @@ static class ArenaWorkers
         }
 
         readonly Dictionary<string, Job> _jobs = [];
-        bool _joined;
+        int _joined;
 
         public override Task<int?> Prepare(GameQueue queue, CancellationToken stop)
         {
-            if (!_joined)
+            if (Interlocked.Exchange(ref _joined, 1) == 0)
             {
-                _joined = true;
                 RunLog.Current?.Event("worker", new { machine = Machine, kind = "joined", text = $"{Environment.ProcessorCount} cores, this machine", cores = Environment.ProcessorCount, version = (string)null, parallel });
             }
             return Task.FromResult<int?>(parallel);
@@ -366,7 +392,7 @@ static class ArenaWorkers
         }
     }
 
-    /// <summary>A box's part in the run: batches from the queue until every game is done, the run stops, or it fails three times running.</summary>
+    /// <summary>A lane of a box's part in the run: batches from the queue until every game is done, the run stops, or it fails three times running. It plays half the box's games at once.</summary>
     static async Task Play(Box box, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
     {
         var machine = box.Machine;
@@ -378,7 +404,7 @@ static class ArenaWorkers
             {
                 if (await box.Prepare(queue, stop) is not { } ready)
                     continue;
-                parallel = ready;
+                parallel = Math.Max(1, (ready + Lanes - 1) / Lanes);
             }
             catch (Exception ex) when (!stop.IsCancellationRequested)
             {
@@ -388,7 +414,7 @@ static class ArenaWorkers
                 continue;
             }
 
-            var batch = queue.TakeBatch(parallel * 2, out var again);
+            var batch = queue.TakeBatch(parallel * 2, machine, out var again);
             if (batch.Count == 0)
             {
                 // Every game is started and has a second copy: one may yet fail and come back.
@@ -453,7 +479,6 @@ static class ArenaWorkers
         }
         if (failures >= 3)
             Note(machine, "gave-up", "given up on after three failures in a row.");
-        (box as IDisposable)?.Dispose();
     }
 
     /// <summary>

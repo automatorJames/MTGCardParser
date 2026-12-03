@@ -25,7 +25,7 @@ namespace ConsoleUtility;
 /// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
 /// <c>maxturns</c> is drawn; the score counts a draw as half a win. With <c>stop=1</c> the arena stops starting games once
 /// the deck pairs say which agent is better at 99% (pairs finished early are a little more likely to be quick games). <c>parallel</c> games are played at once on this
-/// machine (a quarter of its cores by default: a game's rollouts use the rest). With <c>workers=1</c>, this machine and
+/// machine (half its cores by default: a game averages about a core, its rollouts' bursts use the rest). With <c>workers=1</c>, this machine and
 /// each bot worker are boxes in one pool, taking batches from the same queue (see <see cref="ArenaWorkers"/>;
 /// <c>parallel=0</c> leaves this machine out). Each game is seeded on its own, so the results are those of playing them
 /// one by one, wherever they're played.
@@ -230,13 +230,14 @@ static class ArenaCommands
             maxTurns,
             decks = Text("decks", Number("coherent", 1) != 0 ? "coherent corpus decks" : "any-color corpus decks"),
             stopEarly,
-            parallel = Number("parallel", Math.Max(1, Environment.ProcessorCount / 4)),
+            parallel = Number("parallel", Math.Max(1, Environment.ProcessorCount / 2)),
             workers = Text("workers", "0"),
             settings = options,
             deckPairs = deckPairs.Select(x => new[] { x[0].PlayerName, x[1].PlayerName }),
         });
-        // This machine plays a quarter of its cores' worth of games at once, as each worker does (a game's own rollouts use the rest).
-        var here = Number("parallel", Math.Max(1, Environment.ProcessorCount / 4));
+        // This machine plays half its cores' worth of games at once, as each worker does: a game averages about a core (a quarter left
+        // most of a machine idle once Windows stopped confining the arena to efficiency cores; see FullSpeed).
+        var here = Number("parallel", Math.Max(1, Environment.ProcessorCount / 2));
         void PlayHere(int threads) => Parallel.For(0, threads, _ =>
         {
             while (!stop.IsCancellationRequested && queue.TryTake(out var g))

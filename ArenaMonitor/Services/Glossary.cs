@@ -54,7 +54,7 @@ public static class Glossary
         new("decks", "Arena", "coherent", "premodern: two playable tournament decks of different archetypes from decks/premodern. Otherwise random two-colour castable corpus decks."),
         new("maxturns", "Arena", "40", "A game still going at this turn is a draw (half a win)."),
         new("stop", "Arena", "off", "Stop starting games once the deck pairs one side took both games of settle who's better at 99% (at least ten such pairs)."),
-        new("parallel", "Arena", "cores/4", "Games this machine plays at once (a game's rollouts use the other cores). With workers, 0 leaves this machine out of the pool."),
+        new("parallel", "Arena", "cores/2", "Games this machine plays at once (a game averages about a core; its rollouts' bursts use the rest). With workers, 0 leaves this machine out of the pool."),
         new("workers", "Arena", "off", "1: play on a pool of boxes, this machine and every machine in keys.json running the MTGBotWorker service, each taking batches from one queue and playing them in a process of its own."),
     ];
 

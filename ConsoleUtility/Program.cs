@@ -11,6 +11,8 @@ internal class Program
 
     static void Main(string[] args)
     {
+        // Training runs for hours in the background: keep Windows from confining it to efficiency cores.
+        FullSpeed.Request();
         switch (args.FirstOrDefault())
         {
             case "score":
