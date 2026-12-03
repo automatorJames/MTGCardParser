@@ -3,13 +3,15 @@ using System.Diagnostics;
 using MTGEngine.Agents;
 using MTGEngine.Agents.Evaluation;
 using MTGEngine.Agents.Heuristics;
+using MTGEngine.Agents.Search;
 using MTGEngine.Core;
 
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>evalcheck rules.jsonl [games=1000] [seed=1] [agent=heuristic] [coherent=1] [decks=premodern] [out=weights.json]</c>: how well the board
-/// evaluation predicts who wins. Plays corpus games between two agents of a kind (<c>random</c> or <c>heuristic</c>), takes
+/// <c>evalcheck rules.jsonl [games=1000] [seed=1] [agent=heuristic] [coherent=1] [decks=premodern] [parallel=N] [out=weights.json]</c>: how well the board
+/// evaluation predicts who wins. Plays corpus games between two agents of a kind (<c>random</c>, <c>heuristic</c>, or <c>search</c>
+/// with the default options: slow, so set <c>parallel</c> to a few games at once, each searching in parallel), takes
 /// the position at the first decision of each turn (where a rollout's horizon ends), and asks each evaluator, for each
 /// player, whether that player will win: accuracy, log loss at the best scale, and accuracy by stage of the game. Compares
 /// the standard evaluator with life alone and with each term left out, and with weights fitted to half the games
@@ -25,15 +27,26 @@ static class EvaluationCommands
 {
     sealed record Sample(GameState State, PlayerId Player, int Turn, bool Won, int Game);
 
-    /// <summary>Plays as the inner agent; the first of a game's samplers to decide in a turn notes the position.</summary>
-    sealed class Sampler(IDecisionMaker inner, List<(GameState, int)> samples) : IDecisionMaker
+    /// <summary>Plays as the inner agent; the first of a game's samplers to decide in a turn notes the position. A searching agent is handed the game.</summary>
+    sealed class Sampler(IDecisionMaker inner, List<(GameState, int)> samples) : IGameDecisionMaker
     {
-        public DecisionResponse Decide(GameState state, Decision decision)
+        void Note(GameState state)
         {
             lock (samples)
                 if (samples.Count == 0 || samples[^1].Item2 != state.Turn)
                     samples.Add((state, state.Turn));
+        }
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            Note(state);
             return inner.Decide(state, decision);
+        }
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            Note(game.State);
+            return inner is IGameDecisionMaker searching ? searching.Decide(game, decision) : inner.Decide(game.State, decision);
         }
     }
 
@@ -50,7 +63,8 @@ static class EvaluationCommands
             {
                 "random" => new RandomAgent(agentSeed),
                 "heuristic" => new HeuristicAgent(agentSeed),
-                _ => throw new ArgumentException($"unknown agent {agent}: random or heuristic"),
+                "search" => new SearchAgent(new HeuristicAgent(agentSeed), new SearchOptions(Seed: agentSeed, RolloutPolicy: s => new HeuristicAgent(s))),
+                _ => throw new ArgumentException($"unknown agent {agent}: random, heuristic or search"),
             };
 
         var format = options.GetValueOrDefault("decks");
@@ -58,7 +72,7 @@ static class EvaluationCommands
         var clock = Stopwatch.StartNew();
         var collected = new ConcurrentBag<Sample>();
         var decided = 0;
-        Parallel.For(0, games, g =>
+        Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = Number("parallel", -1) }, g =>
         {
             var gameSeed = seed + g;
             var noted = new List<(GameState, int)>();
