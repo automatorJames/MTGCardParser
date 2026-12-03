@@ -1,0 +1,23 @@
+@page "/docs/{Slug}"
+@inject Docs Notes
+
+@{
+    var doc = Docs.Pages.FirstOrDefault(x => x.Slug == Slug);
+    var html = Notes.Html(Slug);
+}
+<PageTitle>@(doc.Title ?? "Notes") · Arena monitor</PageTitle>
+
+@if (html is null)
+{
+    <h1>@(doc.Title ?? "Not found")</h1>
+    <div class="empty">The repository's @(doc.File ?? "page") wasn't found. Set Monitor:Repository in appsettings.json to the checkout.</div>
+}
+else
+{
+    <div class="subtle">From <span class="mono">@doc.File</span> in the repository, as it is now.</div>
+    <div class="doc">@((MarkupString)html)</div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+}

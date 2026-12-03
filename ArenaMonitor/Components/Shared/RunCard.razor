@@ -1,0 +1,50 @@
+@* A running run at a glance: what, how far, how it stands, how fast. *@
+<a class="card runcard" href="@($"runs/{Run.Id}")">
+    <div class="spread">
+        <RunTitle Run="Run" />
+        <StatusChip Css="@Fmt.Status(Run.Status).Css" Text="@Fmt.Status(Run.Status).Text" />
+    </div>
+    @if (Run.Kind == "arena")
+    {
+        var stats = new ArenaStats(Run);
+        <div class="row" style="margin: 10px 0 6px">
+            <div style="flex: 1"><div class="meter"><div style="width: @Fmt.Percent(stats.Total == 0 ? 0 : stats.Games / (double)stats.Total)"></div></div></div>
+            <span class="subtle">@stats.Games of @stats.Total games</span>
+        </div>
+        <div class="row">
+            <span>A scores <strong>@Fmt.Percent(stats.Score)</strong></span>
+            <span class="subtle">decided won @Fmt.Percent(stats.WonOfDecided) (95%: @Fmt.Percent(stats.Interval95.Low, 0)–@Fmt.Percent(stats.Interval95.High, 0))</span>
+        </div>
+        <div class="row subtle" style="margin-top: 4px">
+            <span>pairs @stats.SweptByA–@stats.SweptByB@(stats.Settled ? ", settled" : "")</span>
+            <span>@stats.RecentRate.ToString("F1") games/min</span>
+            @if (Run.Status == RunStatus.Running && stats.RecentRate > 0 && stats.Total > stats.Games)
+            {
+                <span>@(Run.Setup["stopEarly"]?.GetValue<bool>() == true ? "at most " : "")@Fmt.Duration(TimeSpan.FromMinutes((stats.Total - stats.Games) / stats.RecentRate)) left</span>
+            }
+            <span>@string.Join(", ", stats.ByMachine.Select(x => x.Machine))</span>
+        </div>
+    }
+    else if (Run.Kind == "evalcheck")
+    {
+        var (done, decided) = Run.Progress;
+        var rate = Run.Elapsed.TotalMinutes > 0 ? done / Run.Elapsed.TotalMinutes : 0;
+        <div class="row" style="margin: 10px 0 6px">
+            <div style="flex: 1"><div class="meter"><div style="width: @Fmt.Percent(Run.TotalGames == 0 ? 0 : done / (double)Run.TotalGames)"></div></div></div>
+            <span class="subtle">@done of @Run.TotalGames games</span>
+        </div>
+        <div class="row subtle">
+            <span>@decided won by someone</span>
+            <span>@rate.ToString("F1") games/min</span>
+            @if (Run.Status == RunStatus.Running && rate > 0)
+            {
+                <span>@Fmt.Duration(TimeSpan.FromMinutes((Run.TotalGames - done) / rate)) left</span>
+            }
+        </div>
+    }
+    <div class="subtle" style="margin-top: 4px">Started @Fmt.Local(Run.Started) on @Run.Machine · @Fmt.Duration(Run.Elapsed)</div>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public RunState Run { get; set; } = null!;
+}

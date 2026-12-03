@@ -1,0 +1,25 @@
+@page "/runs"
+@inherits LivePage
+@inject RunStore Store
+
+<PageTitle>Runs · Arena monitor</PageTitle>
+
+@{
+    var runs = Store.All().Where(x => _kind == "" || x.Kind == _kind).ToList();
+}
+
+<h1>Runs</h1>
+<div class="subtle">Every arena and evaluation fit recorded under the training home, latest first.</div>
+<div class="row" style="margin: 14px 0">
+    <span class="subtle">Show</span>
+    <select @bind="_kind">
+        <option value="">everything</option>
+        <option value="arena">arenas</option>
+        <option value="evalcheck">evaluation fits</option>
+    </select>
+</div>
+<div class="card"><RunTable Runs="runs" /></div>
+
+@code {
+    string _kind = "";
+}

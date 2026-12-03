@@ -1,0 +1,165 @@
+/* Tokens: the reference palette (light and dark chosen separately, not flipped). Text always wears text inks; marks
+   carry the series and status colours. */
+:root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --surface-2: #f3f3f3;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --series-1: #257de0;
+    --series-1-wash: rgba(37, 125, 224, 0.12);
+    --series-1-track: #cce3fd;
+    --good: #0aac23;
+    --warning: #fbb315;
+    --serious: #f18a59;
+    --critical: #dc3c3d;
+    --neutral: #9c9c9c;
+    --link: #1b64be;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+        color-scheme: dark;
+        --page: #0b0b0b;
+        --surface-1: #191919;
+        --surface-2: #222222;
+        --text-primary: #efefef;
+        --text-secondary: #9c9c9c;
+        --grid: #303030;
+        --axis: #474747;
+        --border: rgba(255, 255, 255, 0.10);
+        --series-1: #338ced;
+        --series-1-wash: rgba(51, 140, 237, 0.16);
+        --series-1-track: #1757ac;
+        --neutral: #6b6b6b;
+        --link: #84b9f3;
+    }
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --surface-2: #222222;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --series-1: #338ced;
+    --series-1-wash: rgba(51, 140, 237, 0.16);
+    --series-1-track: #1757ac;
+    --neutral: #6b6b6b;
+    --link: #84b9f3;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+h1:focus { outline: none; }
+h2 { font-size: 16px; font-weight: 600; margin: 28px 0 10px; }
+h3 { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
+.subtle { color: var(--text-secondary); }
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+
+/* Shell */
+.shell { display: flex; min-height: 100vh; }
+.sidebar {
+    width: 200px; flex: none; padding: 18px 12px; background: var(--surface-1);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px;
+    position: sticky; top: 0; height: 100vh;
+}
+.sidebar .brand { font-weight: 600; font-size: 15px; padding: 0 8px 14px; }
+.sidebar a { color: var(--text-primary); padding: 6px 8px; border-radius: 6px; }
+.sidebar a:hover { background: var(--surface-2); text-decoration: none; }
+.sidebar a.active { background: var(--surface-2); font-weight: 600; }
+.sidebar .nav-group { color: var(--text-secondary); font-size: 12px; padding: 16px 8px 4px; }
+.theme-toggle {
+    margin-top: auto; background: none; border: 1px solid var(--border); color: var(--text-secondary);
+    border-radius: 6px; padding: 6px 8px; cursor: pointer; font: inherit;
+}
+.content { flex: 1; padding: 24px 32px 48px; max-width: 1400px; min-width: 0; }
+
+/* Cards and tiles */
+.card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+}
+.grid { display: grid; gap: 12px; }
+.tiles { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.cards { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.two { grid-template-columns: 1fr 1fr; }
+@media (max-width: 1000px) { .two { grid-template-columns: 1fr; } }
+.tile .label { color: var(--text-secondary); font-size: 12.5px; }
+.tile .value { font-size: 24px; font-weight: 600; margin-top: 2px; }
+.tile .note { color: var(--text-secondary); font-size: 12.5px; margin-top: 2px; }
+.hero .value { font-size: 48px; line-height: 1.05; }
+
+/* Status chip: an icon and a label, never colour alone */
+.chip {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-primary);
+    padding: 1px 8px 1px 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1);
+    white-space: nowrap;
+}
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.chip.good .dot { background: var(--good); }
+.chip.warning .dot { background: var(--warning); }
+.chip.serious .dot { background: var(--serious); }
+.chip.critical .dot { background: var(--critical); }
+.chip.neutral .dot { background: var(--neutral); }
+.chip.running .dot { background: var(--good); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .chip.running .dot { animation: none; } }
+
+/* Meter: fill on a lighter track of the same hue */
+.meter { height: 8px; border-radius: 999px; background: var(--series-1-track); overflow: hidden; }
+.meter > div { height: 100%; background: var(--series-1); border-radius: 999px; }
+
+/* Tables */
+table.data { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.data th {
+    text-align: left; font-weight: 500; color: var(--text-secondary); padding: 6px 10px;
+    border-bottom: 1px solid var(--axis); white-space: nowrap;
+}
+table.data td { padding: 6px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.data tr.clickable { cursor: pointer; }
+table.data tr.clickable:hover td { background: var(--surface-2); }
+table.data .given { font-weight: 600; }
+.scroll { max-height: 480px; overflow: auto; }
+
+/* Docs (rendered Markdown) */
+.doc { max-width: 980px; }
+.doc table { border-collapse: collapse; font-size: 13px; margin: 12px 0; }
+.doc th { text-align: left; font-weight: 500; color: var(--text-secondary); border-bottom: 1px solid var(--axis); padding: 6px 10px; }
+.doc td { border-bottom: 1px solid var(--grid); padding: 6px 10px; vertical-align: top; }
+.doc code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
+.doc pre { background: var(--surface-2); padding: 10px 12px; border-radius: 8px; overflow: auto; }
+.doc pre code { background: none; padding: 0; }
+
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.spread { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.empty { color: var(--text-secondary); padding: 12px 0; }
+.tag { font-size: 11.5px; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; }
+
+#blazor-error-ui {
+    background: lightyellow; color: #191919; bottom: 0; box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    display: none; left: 0; padding: 0.6rem 1.25rem 0.7rem 1.25rem; position: fixed; width: 100%; z-index: 1000;
+}
+#blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: 0.75rem; top: 0.5rem; }
+.blazor-error-boundary { background: #b32121; padding: 1rem; color: white; }
+.blazor-error-boundary::after { content: "An error has occurred."; }

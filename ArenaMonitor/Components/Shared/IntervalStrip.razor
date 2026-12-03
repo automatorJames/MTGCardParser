@@ -1,0 +1,25 @@
+@* A share on a 0-100% scale: its interval as a band, the point as a dot, and the 50% line that says "no better than the other". *@
+<svg class="strip" viewBox="0 0 @F(W) @F(H)" width="100%" style="display: block; max-height: 64px" role="img" aria-label="@Aria">
+    @foreach (var tick in new[] { 0, 0.25, 0.5, 0.75, 1 })
+    {
+        <g>
+            <line x1="@F(X(tick))" x2="@F(X(tick))" y1="10" y2="26" stroke="var(--grid)" stroke-width="1" />
+            <text x="@F(X(tick))" y="40" text-anchor="middle" font-size="11" fill="var(--text-secondary)">@((tick * 100).ToString("F0"))%</text>
+        </g>
+    }
+    <line x1="@F(X(0.5))" x2="@F(X(0.5))" y1="6" y2="30" stroke="var(--axis)" stroke-width="1.5" />
+    <rect x="@F(X(Low))" y="13" width="@F(Math.Max(2, X(High) - X(Low)))" height="10" rx="4" fill="var(--series-1-wash)" />
+    <line x1="@F(X(Low))" x2="@F(X(High))" y1="18" y2="18" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round" />
+    <circle cx="@F(X(Point))" cy="18" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" />
+</svg>
+
+@code {
+    [Parameter] public double Point { get; set; }
+    [Parameter] public double Low { get; set; }
+    [Parameter] public double High { get; set; }
+    [Parameter] public string Aria { get; set; } = "";
+
+    const double W = 600, H = 44, Pad = 14;
+    static double X(double share) => Pad + Math.Clamp(share, 0, 1) * (W - 2 * Pad);
+    static string F(double x) => x.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}

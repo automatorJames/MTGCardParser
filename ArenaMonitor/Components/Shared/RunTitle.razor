@@ -1,0 +1,19 @@
+@* What a run is, in a line: "search, rollouts=12  against  search", or an evaluation fit. *@
+@if (Run.Kind == "arena")
+{
+    var (aKind, aSettings) = Fmt.Agent(Run.A);
+    var (bKind, bSettings) = Fmt.Agent(Run.B);
+    <span><strong>@aKind</strong><span class="subtle">@(aSettings.Length > 0 ? $" ({aSettings})" : "")@(" against ")</span><strong>@bKind</strong><span class="subtle">@(bSettings.Length > 0 ? $" ({bSettings})" : "")</span></span>
+}
+else if (Run.Kind == "evalcheck")
+{
+    <span><strong>Evaluation fit</strong> <span class="subtle">on @Run.Text("agent") self-play, @Run.Text("decks")</span></span>
+}
+else
+{
+    <span><strong>@Run.Kind</strong></span>
+}
+
+@code {
+    [Parameter, EditorRequired] public RunState Run { get; set; } = null!;
+}

@@ -1,0 +1,37 @@
+@page "/settings"
+
+<PageTitle>Settings explained · Arena monitor</PageTitle>
+
+<h1>Settings explained</h1>
+<div class="subtle">
+    What an arena's agents and settings mean. An arena is <span class="mono">ConsoleUtility arena rules.jsonl a=… b=… [setting=value…]</span>;
+    an agent can carry its own settings, as in <span class="mono">a=search,rollouts=12,prior=0.05</span>, overriding the arena's for that agent alone.
+</div>
+
+@foreach (var (title, entries) in new[] { ("Agents", Glossary.Agents), ("The arena", Glossary.Arena), ("Agent settings", Glossary.Settings) })
+{
+    <h2>@title</h2>
+    <div class="card">
+        <table class="data">
+            <thead><tr><th>Name</th>@if (title != "Agents") {<th>For</th><th>Default</th>}<th>What it does</th></tr></thead>
+            <tbody>
+                @foreach (var e in entries)
+                {
+                    <tr>
+                        <td class="mono" style="white-space: nowrap">@e.Name</td>
+                        @if (title != "Agents") {<td class="subtle">@e.Group</td><td style="white-space: nowrap">@e.Default</td>}
+                        <td>@e.Meaning</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<h2>Fair play and cheats</h2>
+<div class="card">
+    The bot is meant to play fair first: it knows the card pool, the format's net decks, its own deck, and what it has seen
+    of the opponent's cards, and nothing else. Knowing the opponent's decklist (<span class="mono">read=0</span>) is a cheat
+    kept for deliberately hard opponents. When the search deals the opponent's unseen cards in a rollout, cards it has seen
+    (revealed, looked at, returned to hand) stay where it saw them.
+</div>

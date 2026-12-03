@@ -1,0 +1,55 @@
+@* A worker: whether it answers, what it's running and for which run, its cores and build. *@
+<div class="card">
+    <div class="spread">
+        <a href="machines#@Machine.Name"><strong>@Machine.Name</strong></a>
+        @if (!Machine.Reachable)
+        {
+            <StatusChip Css="critical" Text="Not answering" Title="@Machine.Error" />
+        }
+        else if (Machine.Running > 0)
+        {
+            <StatusChip Css="running" Text="Playing" />
+        }
+        else
+        {
+            <StatusChip Css="neutral" Text="Idle" />
+        }
+    </div>
+    @if (Machine.Reachable)
+    {
+        <div class="subtle" style="margin-top: 6px">
+            @Machine.Cores cores · @(Machine.Cores / 4 is var p && p > 0 ? p : 1) games at once · build <span class="mono">@Machine.Version</span>
+            @if (Current is not null && Machine.Version != Current)
+            {
+                <span class="tag" title="The next arena updates it once it's idle">update pending</span>
+            }
+        </div>
+        @foreach (var job in Machine.Jobs.Where(x => x.State == "running"))
+        {
+            var run = RunOf(job);
+            <div style="margin-top: 6px">
+                @if (run is not null)
+                {
+                    <a href="@($"runs/{run.Id}")"><RunTitle Run="run" /></a>
+                }
+                else
+                {
+                    <span>@job.Arg("a") against @job.Arg("b")</span>
+                }
+                <div class="subtle">games @job.Arg("games") · @Fmt.Duration(DateTime.UtcNow - job.Started) so far</div>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="subtle" style="margin-top: 6px">@Machine.Error@(Machine.LastSeen is { } seen ? $"; last answered {Fmt.Ago(seen)}" : "")</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MachineStatus Machine { get; set; } = null!;
+    [Parameter] public string? Current { get; set; }
+    [Parameter] public IReadOnlyList<RunState> Runs { get; set; } = [];
+
+    RunState? RunOf(WorkerJob job) => Runs.FirstOrDefault(r => r.Notes.Any(n => n.Job == job.Id));
+}

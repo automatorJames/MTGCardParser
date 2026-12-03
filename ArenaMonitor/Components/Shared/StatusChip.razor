@@ -1,0 +1,8 @@
+@* A state as a dot and a label: the colour is never the only cue. *@
+<span class="chip @Css" title="@Title"><span class="dot"></span>@Text</span>
+
+@code {
+    [Parameter] public string Css { get; set; } = "neutral";
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public string? Title { get; set; }
+}

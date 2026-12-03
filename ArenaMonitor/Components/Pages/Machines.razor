@@ -1,0 +1,98 @@
+@page "/machines"
+@inherits LivePage
+@inject WorkerMonitor Workers
+@inject RunStore Store
+@inject MonitorPaths Paths
+
+<PageTitle>Machines · Arena monitor</PageTitle>
+
+@{
+    var machines = Workers.Machines.Values.OrderBy(x => x.Name).ToList();
+    var runs = Store.All();
+    var current = Workers.CurrentBuild;
+}
+
+<h1>Machines</h1>
+<div class="subtle">
+    The workers in <span class="mono">@Paths.Keys</span>, asked every five seconds. Each runs the MTGBotWorker service:
+    it takes batches of games from an arena, plays them in a copy of the coordinator's build, and reports each game as it
+    finishes. The worker build every machine should run is <span class="mono">@(current ?? "not published yet")</span>; an
+    arena updates a machine on another build once it's idle.
+</div>
+
+<table class="data" style="margin-top: 16px">
+    <thead><tr><th>Machine</th><th>State</th><th class="num">Cores</th><th class="num">Games at once</th><th>Build</th><th class="num">Bundles</th><th>Service up</th><th>Checked</th></tr></thead>
+    <tbody>
+        <tr>
+            <td><strong>@Environment.MachineName</strong> <span class="tag">coordinator</span></td>
+            <td><StatusChip Css="neutral" Text="This machine" /></td>
+            <td class="num">@Environment.ProcessorCount</td>
+            <td class="num subtle">set by each run</td>
+            <td></td><td></td><td></td><td></td>
+        </tr>
+        @foreach (var m in machines)
+        {
+            <tr>
+                <td><strong>@m.Name</strong></td>
+                <td>
+                    @if (!m.Reachable) { <StatusChip Css="critical" Text="Not answering" Title="@m.Error" /> }
+                    else if (m.Running > 0) { <StatusChip Css="running" Text="Playing" /> }
+                    else { <StatusChip Css="neutral" Text="Idle" /> }
+                </td>
+                <td class="num">@(m.Reachable ? m.Cores : "")</td>
+                <td class="num">@(m.Reachable ? Math.Max(1, m.Cores / 4) : "")</td>
+                <td class="mono">@m.Version @if (m.Reachable && current is not null && m.Version != current) {<span class="tag">update pending</span>}</td>
+                <td class="num">@(m.Reachable ? m.Bundles : "")</td>
+                <td class="subtle">@(m.Started is { } s ? Fmt.Ago(s) : "")</td>
+                <td class="subtle">@(m.Reachable ? "now" : m.LastSeen is { } seen ? $"last answered {Fmt.Ago(seen)}" : m.Error)</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@foreach (var m in machines)
+{
+    <h2 id="@m.Name">@m.Name</h2>
+    @if (!m.Reachable)
+    {
+        <div class="empty">Not answering: @m.Error. A laptop asleep or off the network looks like this; the arena hands its games to the others.</div>
+    }
+    else if (m.Jobs.Count == 0)
+    {
+        <div class="empty">No jobs since the service last started.</div>
+    }
+    else
+    {
+        <div class="card">
+            <table class="data">
+                <thead><tr><th>Job</th><th>State</th><th>Started</th><th class="num">Took</th><th>Run</th><th>Games</th><th class="num">At once</th></tr></thead>
+                <tbody>
+                    @foreach (var job in m.Jobs.Take(25))
+                    {
+                        var run = runs.FirstOrDefault(r => r.Notes.Any(n => n.Job == job.Id));
+                        <tr>
+                            <td class="mono">@job.Id</td>
+                            <td>
+                                @switch (job.State)
+                                {
+                                    case "running": <StatusChip Css="running" Text="Running" /> break;
+                                    case "done": <StatusChip Css="neutral" Text="Done" /> break;
+                                    case "killed": <StatusChip Css="warning" Text="Stopped" Title="Its games finished elsewhere first, the run stopped, or an update" /> break;
+                                    default: <StatusChip Css="critical" Text="@($"Failed ({job.ExitCode})")" /> break;
+                                }
+                            </td>
+                            <td class="subtle">@Fmt.Local(job.Started)</td>
+                            <td class="num">@Fmt.Duration((job.Finished ?? DateTime.UtcNow) - job.Started)</td>
+                            <td>
+                                @if (run is not null) { <a href="@($"runs/{run.Id}")"><RunTitle Run="run" /></a> }
+                                else { <span class="subtle">@job.Arg("a") against @job.Arg("b")</span> }
+                            </td>
+                            <td class="mono">@job.Arg("games")</td>
+                            <td class="num">@job.Arg("parallel")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}

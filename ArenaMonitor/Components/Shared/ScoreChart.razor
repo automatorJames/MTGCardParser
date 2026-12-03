@@ -1,0 +1,113 @@
+@using System.Globalization
+@* A's share of the decided games after each one finished, with its 95% interval: where the run started, and how the
+   interval closed in on the answer. One series, so no legend: the heading names it. *@
+@if (Points.Count == 0)
+{
+    <div class="empty">No decided games yet.</div>
+}
+else
+{
+    <svg viewBox="0 0 @F(W) @F(H)" width="100%" role="img" aria-label="A's share of decided games over the run, now @Fmt.Percent(Points[^1].Share)">
+        @foreach (var tick in YTicks())
+        {
+            <g>
+            <line x1="@F(Left)" x2="@F(W - Right)" y1="@F(Y(tick))" y2="@F(Y(tick))" stroke="var(--grid)" stroke-width="1" />
+            <text x="@F(Left - 6)" y="@F(Y(tick) + 4)" text-anchor="end" font-size="11" fill="var(--text-secondary)" style="font-variant-numeric: tabular-nums">@Fmt.Percent(tick, 0)</text>
+            </g>
+        }
+        <g>
+            @foreach (var tick in XTicks())
+            {
+                <g><text x="@F(X(tick))" y="@F(H - 8)" text-anchor="middle" font-size="11" fill="var(--text-secondary)" style="font-variant-numeric: tabular-nums">@tick</text></g>
+            }
+        </g>
+        <line x1="@F(Left)" x2="@F(W - Right)" y1="@F(H - Bottom)" y2="@F(H - Bottom)" stroke="var(--axis)" stroke-width="1" />
+        <clipPath id="plot-@_id"><rect x="@F(Left)" y="@F(Top)" width="@F(W - Left - Right)" height="@F(H - Top - Bottom)" /></clipPath>
+        <g clip-path="url(#plot-@_id)">
+            <path d="@Band()" fill="var(--series-1-wash)" />
+            @if (Y(0.5) is var half && half >= Top && half <= H - Bottom)
+            {
+                <line x1="@F(Left)" x2="@F(W - Right)" y1="@F(half)" y2="@F(half)" stroke="var(--axis)" stroke-width="1.5" />
+            }
+            <path d="@Line()" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+        </g>
+        @if (Y(0.5) is var mid && mid >= Top && mid <= H - Bottom)
+        {
+            <g><text x="@F(W - Right + 6)" y="@F(mid + 4)" font-size="11" fill="var(--text-secondary)">even</text></g>
+        }
+        @{ var last = Points[^1]; }
+        <circle cx="@F(X(last.Decided))" cy="@F(Y(last.Share))" r="4" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" />
+        <text x="@F(X(last.Decided) + 8)" y="@F(Y(last.Share) - 8)" font-size="12" font-weight="600" fill="var(--text-primary)">@Fmt.Percent(last.Share)</text>
+
+        @if (_hover is int h && h < Points.Count)
+        {
+            var p = Points[h];
+            var x = X(p.Decided);
+            var right = x < (Left + W - Right) / 2;
+            var boxX = right ? x + 10 : x - 10 - BoxW;
+            <line x1="@F(x)" x2="@F(x)" y1="@F(Top)" y2="@F(H - Bottom)" stroke="var(--axis)" stroke-width="1" />
+            <circle cx="@F(x)" cy="@F(Y(p.Share))" r="4" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" />
+            <g style="pointer-events: none">
+                <rect x="@F(boxX)" y="@F(Top + 4)" width="@F(BoxW)" height="64" rx="6" fill="var(--surface-1)" stroke="var(--border)" />
+                <text x="@F(boxX + 10)" y="@F(Top + 22)" font-size="12" fill="var(--text-primary)"><tspan font-weight="600">@Fmt.Percent(p.Share)</tspan> won after @p.Decided decided</text>
+                <text x="@F(boxX + 10)" y="@F(Top + 39)" font-size="11.5" fill="var(--text-secondary)">95% interval @Fmt.Percent(p.Low) to @Fmt.Percent(p.High)</text>
+                <text x="@F(boxX + 10)" y="@F(Top + 56)" font-size="11.5" fill="var(--text-secondary)">Game @(p.Game.Game + 1): A @p.Game.Outcome with @p.Game.Deck@(p.Game.Machine is { Length: > 0 } m ? $", on {m}" : "")</text>
+            </g>
+        }
+        @* Hit strips: each point owns the span to halfway to its neighbours, so the nearest game is found without aiming. *@
+        @for (var i = 0; i < Points.Count; i++)
+        {
+            var index = i;
+            var from = i == 0 ? Left : (X(Points[i - 1].Decided) + X(Points[i].Decided)) / 2;
+            var to = i == Points.Count - 1 ? W - Right : (X(Points[i].Decided) + X(Points[i + 1].Decided)) / 2;
+            <rect x="@F(from)" y="@F(Top)" width="@F(Math.Max(0.5, to - from))" height="@F(H - Top - Bottom)" fill="transparent"
+                  @onmouseover="() => _hover = index" @onmouseout="() => _hover = null" />
+        }
+    </svg>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<(int Decided, double Share, double Low, double High, GameRecord Game)> Points { get; set; } = [];
+
+    const double W = 1000, H = 280, Left = 44, Right = 44, Top = 12, Bottom = 28, BoxW = 300;
+    readonly string _id = Guid.NewGuid().ToString("N")[..8];
+    int? _hover;
+    double _yMin, _yMax;
+
+    protected override void OnParametersSet()
+    {
+        // The scale fits the interval once there are ten decided games: before that it spans most of 0-100% and would flatten the rest.
+        var settled = Points.Where(x => x.Decided >= 10).ToList();
+        var (low, high) = settled.Count == 0 ? (0.0, 1.0) : (Math.Min(0.5, settled.Min(x => x.Low)), Math.Max(0.5, settled.Max(x => x.High)));
+        _yMin = Math.Max(0, Math.Floor((low - 0.02) * 20) / 20);
+        _yMax = Math.Min(1, Math.Ceiling((high + 0.02) * 20) / 20);
+    }
+
+    double X(double decided) => Left + (Points.Count == 0 ? 0 : (decided - 1) / Math.Max(1, Points[^1].Decided - 1)) * (W - Left - Right);
+    double Y(double share) => Top + (1 - (share - _yMin) / Math.Max(0.01, _yMax - _yMin)) * (H - Top - Bottom);
+
+    IEnumerable<double> YTicks()
+    {
+        var step = _yMax - _yMin > 0.5 ? 0.25 : _yMax - _yMin > 0.2 ? 0.1 : 0.05;
+        for (var t = Math.Ceiling(_yMin / step - 1e-9) * step; t <= _yMax + 1e-9; t += step)
+            yield return t;
+    }
+
+    IEnumerable<int> XTicks()
+    {
+        var last = Points[^1].Decided;
+        var step = new[] { 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000 }.First(s => last / s <= 8);
+        yield return 1;
+        for (var t = step; t <= last; t += step)
+            if (X(t) - X(1) > 24)
+                yield return t;
+    }
+
+    string Line() => "M" + string.Join(" L", Points.Select(p => $"{F(X(p.Decided))},{F(Y(p.Share))}"));
+
+    string Band() =>
+        "M" + string.Join(" L", Points.Select(p => $"{F(X(p.Decided))},{F(Y(p.High))}"))
+        + " L" + string.Join(" L", Points.AsEnumerable().Reverse().Select(p => $"{F(X(p.Decided))},{F(Y(p.Low))}")) + " Z";
+
+    static string F(double x) => x.ToString("0.#", CultureInfo.InvariantCulture);
+}

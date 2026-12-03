@@ -1,0 +1,72 @@
+@page "/"
+@inherits LivePage
+@inject RunStore Store
+@inject WorkerMonitor Workers
+
+<PageTitle>Arena monitor</PageTitle>
+
+@{
+    var runs = Store.All();
+    var running = runs.Where(x => x.Status == RunStatus.Running).ToList();
+    var machines = Workers.Machines.Values.OrderBy(x => x.Name).ToList();
+    var answering = machines.Where(x => x.Reachable).ToList();
+    var hourAgo = DateTime.UtcNow.AddHours(-1);
+    var lastHour = runs.Where(x => x.LastEvent > hourAgo).Sum(x => x.Kind == "arena" ? x.Games.Count(g => g.At > hourAgo) : 0);
+}
+
+<h1>Overview</h1>
+<div class="subtle">Bot-training runs and the machines playing them, as they happen. Refreshes every two seconds.</div>
+
+<div class="grid tiles" style="margin-top: 16px">
+    <div class="card tile"><div class="label">Runs going</div><div class="value">@running.Count</div><div class="note">@runs.Count recorded in all</div></div>
+    <div class="card tile"><div class="label">Workers answering</div><div class="value">@answering.Count of @machines.Count</div><div class="note">@answering.Count(x => x.Running > 0) playing now</div></div>
+    <div class="card tile"><div class="label">Cores in the farm</div><div class="value">@(answering.Sum(x => x.Cores) + Environment.ProcessorCount)</div><div class="note">@Environment.ProcessorCount here, @answering.Sum(x => x.Cores) on workers</div></div>
+    <div class="card tile"><div class="label">Arena games in the last hour</div><div class="value">@Fmt.Number(lastHour)</div><div class="note">every machine</div></div>
+</div>
+
+<h2>Going now</h2>
+@if (running.Count == 0)
+{
+    <div class="empty">Nothing running.</div>
+}
+else
+{
+    <div class="grid two">
+        @foreach (var run in running)
+        {
+            <RunCard Run="run" />
+        }
+    </div>
+}
+
+<h2>Machines</h2>
+<div class="grid cards">
+    <div class="card">
+        <div class="spread">
+            <strong>@Environment.MachineName</strong>
+            <StatusChip Css="@(running.Any(x => x.Machine == Environment.MachineName) ? "running" : "neutral")" Text="@(running.Any(x => x.Machine == Environment.MachineName) ? "Coordinating" : "Idle")" />
+        </div>
+        <div class="subtle" style="margin-top: 6px">@Environment.ProcessorCount cores · this machine: starts runs, plays its own share, hands batches to the workers</div>
+        @foreach (var run in running.Where(x => x.Machine == Environment.MachineName))
+        {
+            <div style="margin-top: 6px"><a href="@($"runs/{run.Id}")"><RunTitle Run="run" /></a></div>
+        }
+    </div>
+    @foreach (var machine in machines)
+    {
+        <MachineCard Machine="machine" Current="@Workers.CurrentBuild" Runs="running" />
+    }
+</div>
+@if (machines.Count == 0)
+{
+    <div class="empty">No workers in keys.json yet (MTGBotWorker\deploy-worker.ps1 -Package adds one).</div>
+}
+
+<h2>Recent runs</h2>
+<div class="card">
+    <RunTable Runs="@runs.Take(12).ToList()" />
+    @if (runs.Count > 12)
+    {
+        <div style="margin-top: 8px"><a href="runs">All @runs.Count runs</a></div>
+    }
+</div>

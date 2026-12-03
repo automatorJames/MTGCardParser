@@ -1,0 +1,2 @@
+.runcard { display: block; color: var(--text-primary); }
+.runcard:hover { text-decoration: none; border-color: var(--axis); }

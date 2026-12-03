@@ -1,0 +1,26 @@
+@inherits LayoutComponentBase
+
+<div class="shell">
+    <nav class="sidebar">
+        <div class="brand">Arena monitor</div>
+        <NavLink href="" Match="NavLinkMatch.All">Overview</NavLink>
+        <NavLink href="runs">Runs</NavLink>
+        <NavLink href="machines">Machines</NavLink>
+        <NavLink href="settings">Settings explained</NavLink>
+        <div class="nav-group">Notes</div>
+        @foreach (var doc in ArenaMonitor.Services.Docs.Pages)
+        {
+            <NavLink href="@($"docs/{doc.Slug}")">@doc.Title</NavLink>
+        }
+        <button class="theme-toggle" onclick="arenaTheme.toggle()">Light / dark</button>
+    </nav>
+    <main class="content">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>

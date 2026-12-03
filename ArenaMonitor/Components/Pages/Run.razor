@@ -1,0 +1,338 @@
+@page "/runs/{Id}"
+@using System.Text.Json.Nodes
+@inherits LivePage
+@inject RunStore Store
+
+@{
+    var run = Store.Get(Id);
+}
+
+@if (run is null)
+{
+    <PageTitle>Run not found · Arena monitor</PageTitle>
+    <h1>Run not found</h1>
+    <div class="empty">No run @Id under the training home. <a href="runs">All runs</a></div>
+    return;
+}
+
+@{
+    var status = Fmt.Status(run.Status);
+}
+<PageTitle>@(run.Kind == "arena" ? $"{run.A} vs {run.B}" : run.Kind) · Arena monitor</PageTitle>
+
+<div class="spread">
+    <h1><RunTitle Run="run" /></h1>
+    <StatusChip Css="@status.Css" Text="@status.Text" />
+</div>
+<div class="subtle">
+    Started @Fmt.Local(run.Started) on @run.Machine · @Fmt.Duration(run.Elapsed)@(run.Status == RunStatus.Running ? " so far" : "")
+    @if (run.Text("commit") is { } commit) { <span> · commit <span class="mono">@commit</span></span> }
+    · <span class="mono">@run.Id</span>
+</div>
+
+@if (run.Kind == "arena")
+{
+    var stats = new ArenaStats(run);
+    var stopEarly = run.Setup["stopEarly"]?.GetValue<bool>() == true;
+
+    <div class="grid tiles" style="margin-top: 16px">
+        <div class="card tile hero">
+            <div class="label">A's score (draws half)</div>
+            <div class="value">@Fmt.Percent(stats.Score)</div>
+            <div class="note">won @stats.Wins, lost @stats.Losses, drew @stats.Draws@(stats.Threw > 0 ? $", {stats.Threw} threw" : "")</div>
+        </div>
+        <div class="card tile">
+            <div class="label">Games</div>
+            <div class="value">@stats.Games <span class="subtle" style="font-size: 15px; font-weight: 400">of @stats.Total</span></div>
+            <div class="meter" style="margin-top: 8px"><div style="width: @Fmt.Percent(stats.Total == 0 ? 0 : stats.Games / (double)stats.Total)"></div></div>
+            <div class="note">
+                @stats.RecentRate.ToString("F1") a minute lately
+                @if (run.Status == RunStatus.Running && stats.RecentRate > 0 && stats.Total > stats.Games)
+                {
+                    <span>· @(stopEarly ? "at most " : "")@Fmt.Duration(TimeSpan.FromMinutes((stats.Total - stats.Games) / stats.RecentRate)) left</span>
+                }
+            </div>
+        </div>
+        <div class="card tile">
+            <div class="label">Searched decisions</div>
+            <div class="value">@Fmt.Number(stats.Searched)</div>
+            <div class="note">@(stats.Searched == 0 ? "no search agent" : $"{stats.SearchSeconds / stats.Searched * 1000:N0} ms each; {stats.Rollouts:N0} rollouts")</div>
+        </div>
+    </div>
+
+    <div class="grid two" style="margin-top: 12px">
+        <div class="card">
+            <div class="spread"><strong>Decided games A won</strong><span>@Fmt.Percent(stats.WonOfDecided) <span class="subtle">of @(stats.Wins + stats.Losses)</span></span></div>
+            <IntervalStrip Point="stats.WonOfDecided" Low="stats.Interval95.Low" High="stats.Interval95.High" Aria="@($"A won {Fmt.Percent(stats.WonOfDecided)} of decided games, 95% interval {Fmt.Percent(stats.Interval95.Low)} to {Fmt.Percent(stats.Interval95.High)}")" />
+            <div class="subtle">95% interval @Fmt.Percent(stats.Interval95.Low) to @Fmt.Percent(stats.Interval95.High). Clear of 50% means one agent is better.</div>
+        </div>
+        <div class="card">
+            <div class="spread">
+                <strong>Deck pairs one side took both games of</strong>
+                <span>A @stats.SweptByA, B @stats.SweptByB <span class="subtle">· split @stats.Splits</span></span>
+            </div>
+            <IntervalStrip Point="stats.PairShare" Low="stats.PairInterval99.Low" High="stats.PairInterval99.High" Aria="@($"A took {Fmt.Percent(stats.PairShare)} of the pairs one side took, 99% interval {Fmt.Percent(stats.PairInterval99.Low)} to {Fmt.Percent(stats.PairInterval99.High)}")" />
+            <div class="subtle">
+                99% interval @Fmt.Percent(stats.PairInterval99.Low) to @Fmt.Percent(stats.PairInterval99.High).
+                @if (stats.Settled)
+                {
+                    <span><strong>Settled</strong>: @(stats.PairInterval99.Low > 0.5 ? "A" : "B") is better at 99%.@(stopEarly ? " The early stop ends the run here." : "")</span>
+                }
+                else
+                {
+                    <span>@(stopEarly ? "The early stop" : "An early stop (stop=1)") ends the run once at least ten such pairs put this interval clear of 50%.</span>
+                }
+            </div>
+        </div>
+    </div>
+
+    <h2>How it went</h2>
+    <div class="card">
+        <div class="spread"><strong>A's share of decided games, as they finished</strong><span class="subtle">band: 95% interval · line at 50%: even</span></div>
+        <ScoreChart Points="ArenaStats.Trajectory(run)" />
+    </div>
+
+    <h2>Configuration</h2>
+    <div class="grid two">
+        <div class="card">
+            <h3 style="margin-top: 0">The agents</h3>
+            @{
+                var a = run.Setup["agents"]?["a"] as JsonObject;
+                var b = run.Setup["agents"]?["b"] as JsonObject;
+                var givenA = Given(a);
+                var givenB = Given(b);
+                var keys = (a?.Select(x => x.Key) ?? []).Concat(b?.Select(x => x.Key) ?? []).Where(k => k is not ("kind" or "given")).Distinct().ToList();
+            }
+            @{
+                // What the run is about first: settings given for it or that differ between the agents; the rest are the defaults, the same for both.
+                var notable = keys.Where(k => givenA.Contains(k) || givenB.Contains(k) || Value(a, k) != Value(b, k)).ToList();
+                var rest = keys.Except(notable).ToList();
+            }
+            <table class="data">
+                <thead><tr><th>Setting</th><th>A</th><th>B</th><th>What it does</th></tr></thead>
+                <tbody>
+                    <tr><td>agent</td><td class="given">@Value(a, "kind")</td><td class="given">@Value(b, "kind")</td><td class="subtle">@Glossary.Find(Value(a, "kind"))?.Meaning</td></tr>
+                    @foreach (var key in notable)
+                    {
+                        <tr>
+                            <td>@key@(Value(a, key) != Value(b, key) ? " ≠" : "")</td>
+                            <td class="@(givenA.Contains(key) ? "given" : "")">@Value(a, key)</td>
+                            <td class="@(givenB.Contains(key) ? "given" : "")">@Value(b, key)</td>
+                            <td class="subtle">@Glossary.Find(key)?.Meaning</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="subtle" style="margin-top: 6px">Bold: set for this run rather than left at the default. ≠: the agents differ.</div>
+            @if (rest.Count > 0)
+            {
+                <details style="margin-top: 10px">
+                    <summary class="subtle" style="cursor: pointer">@rest.Count more, at their defaults and the same for both</summary>
+                    <table class="data">
+                        <tbody>
+                            @foreach (var key in rest)
+                            {
+                                <tr><td>@key</td><td>@Value(a, key)</td><td class="subtle">@Glossary.Find(key)?.Meaning</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </details>
+            }
+        </div>
+        <div class="card">
+            <h3 style="margin-top: 0">The arena</h3>
+            <table class="data">
+                <tbody>
+                    @foreach (var key in new[] { "pairs", "seed", "decks", "maxTurns", "stopEarly", "parallel", "workers" })
+                    {
+                        <tr><td>@key</td><td>@(run.Text(key) switch { "true" => "on", "false" => "off", var v => v })</td><td class="subtle">@Glossary.Find(key switch { "maxTurns" => "maxturns", "stopEarly" => "stop", _ => key })?.Meaning</td></tr>
+                    }
+                    <tr><td>rules</td><td colspan="2" class="mono">@run.Text("rules")</td></tr>
+                    <tr><td>command</td><td colspan="2" class="mono">@string.Join(" ", (run.Setup["commandLine"] as JsonArray ?? []).Select(x => x?.ToString()))</td></tr>
+                    <tr><td>folder</td><td colspan="2" class="mono">@run.Folder</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="grid two">
+        <div>
+            <h2>Where the games were played</h2>
+            <div class="card">
+                <table class="data">
+                    <thead><tr><th>Machine</th><th class="num">Games</th><th style="width: 30%">Share</th><th class="num">Mean game</th><th>Now</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in stats.ByMachine)
+                        {
+                            var flight = InFlight(run, m.Machine);
+                            <tr>
+                                <td>@m.Machine@(m.Machine == run.Machine ? " (here)" : "")</td>
+                                <td class="num">@m.Games</td>
+                                <td><div class="meter" title="@Fmt.Percent(m.Share)"><div style="width: @Fmt.Percent(m.Share)"></div></div></td>
+                                <td class="num">@Fmt.Duration(TimeSpan.FromSeconds(m.MeanWall))</td>
+                                <td class="subtle">@(flight is { } f ? $"games {f}" : "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <div class="subtle" style="margin-top: 6px">Mean game: wall time a game took on that machine, with its other games running beside it.</div>
+            </div>
+        </div>
+        <div>
+            <h2>By the deck A played</h2>
+            <div class="card scroll">
+                <table class="data">
+                    <thead><tr><th>Deck</th><th class="num">A's score</th><th class="num">Games</th><th style="width: 30%"></th></tr></thead>
+                    <tbody>
+                        @foreach (var d in stats.ByDeck)
+                        {
+                            <tr>
+                                <td>@d.Deck</td>
+                                <td class="num">@Fmt.Percent(d.Points / d.Games, 0)</td>
+                                <td class="num">@d.Games</td>
+                                <td><div class="meter"><div style="width: @Fmt.Percent(d.Points / d.Games)"></div></div></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="subtle" style="margin-top: 6px">Each deck is played by both agents equally, so a deck's score here says how A did with it against how B did.</div>
+        </div>
+    </div>
+
+    @if (stats.Errors.Count > 0)
+    {
+        <h2>Games that threw</h2>
+        <div class="card">
+            <table class="data">
+                <thead><tr><th class="num">Times</th><th>Error</th></tr></thead>
+                <tbody>@foreach (var e in stats.Errors) { <tr><td class="num">@e.Count</td><td class="mono">@e.Error</td></tr> }</tbody>
+            </table>
+        </div>
+    }
+
+    <h2>What happened</h2>
+    <div class="card scroll">
+        @if (run.Notes.Count == 0 && run.Stopped is null && run.End is null)
+        {
+            <div class="empty">Only this machine's games so far: no workers, stops or end.</div>
+        }
+        else
+        {
+            <table class="data">
+                <thead><tr><th class="num">At</th><th>Machine</th><th>What</th></tr></thead>
+                <tbody>
+                    @if (run.End is { } end)
+                    {
+                        <tr><td class="num">@Minutes(end)</td><td></td><td><strong>Ended</strong></td></tr>
+                    }
+                    @if (run.Stopped is { } stopped)
+                    {
+                        <tr><td class="num">@Minutes(stopped)</td><td></td><td><strong>Settled</strong> on @stopped["pairs"] pairs one side took: no more games started</td></tr>
+                    }
+                    @foreach (var note in run.Notes.Reverse())
+                    {
+                        <tr><td class="num">@((note.T / 60).ToString("F1")) min</td><td>@note.Machine</td><td>@note.Text</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+
+    <h2>Games</h2>
+    <div class="card scroll">
+        <table class="data">
+            <thead><tr><th class="num">Game</th><th>A's deck</th><th>B's deck</th><th>A went</th><th>A</th><th class="num">Turn</th><th>Where</th><th class="num">Took</th><th class="num">Searched</th><th class="num">Finished</th></tr></thead>
+            <tbody>
+                @foreach (var g in run.Games.Reverse())
+                {
+                    <tr>
+                        <td class="num">@(g.Game + 1)</td>
+                        <td>@g.Deck</td>
+                        <td>@g.OpponentDeck</td>
+                        <td>@(g.First ? "first" : "second")</td>
+                        <td>@g.Outcome</td>
+                        <td class="num">@g.Turn</td>
+                        <td>@g.Machine</td>
+                        <td class="num">@Fmt.Duration(TimeSpan.FromSeconds(g.Wall))</td>
+                        <td class="num">@g.Searched</td>
+                        <td class="num">@((g.T / 60).ToString("F1")) min</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (run.End?["summary"] is JsonArray summary)
+    {
+        <h2>The arena's own summary</h2>
+        <pre class="card mono" style="white-space: pre-wrap">@string.Join("\n", summary.Select(x => x?.ToString()))</pre>
+    }
+}
+else if (run.Kind == "evalcheck")
+{
+    var (done, decided) = run.Progress;
+    var rate = run.Elapsed.TotalMinutes > 0 ? done / run.Elapsed.TotalMinutes : 0;
+    <div class="grid tiles" style="margin-top: 16px">
+        <div class="card tile hero">
+            <div class="label">Games played</div>
+            <div class="value">@done <span class="subtle" style="font-size: 15px; font-weight: 400">of @run.TotalGames</span></div>
+            <div class="meter" style="margin-top: 8px"><div style="width: @Fmt.Percent(run.TotalGames == 0 ? 0 : done / (double)run.TotalGames)"></div></div>
+        </div>
+        <div class="card tile"><div class="label">Won by someone</div><div class="value">@decided</div><div class="note">the rest drew at turn 40 or threw: no position from them counts</div></div>
+        <div class="card tile">
+            <div class="label">Speed</div><div class="value">@rate.ToString("F1")</div>
+            <div class="note">games a minute@(run.Status == RunStatus.Running && rate > 0 ? $" · {Fmt.Duration(TimeSpan.FromMinutes((run.TotalGames - done) / rate))} left" : "")</div>
+        </div>
+    </div>
+    <h2>What it does</h2>
+    <div class="card">
+        Plays @run.TotalGames games between two @run.Text("agent") agents and notes the board at the first decision of each turn,
+        from both sides. Then it fits the board evaluation's weights to predict who won from those positions (logistic
+        regression), tests them on games it didn't fit, and saves the fit@(run.Text("out") is { } o ? $" to {o}" : "").
+        The search scores the end of each rollout with that evaluation, so weights fitted to the bot's own games should
+        judge its positions better. An arena with <span class="mono">eval=</span> then says whether they play better.
+    </div>
+    <h2>Configuration</h2>
+    <div class="card">
+        <table class="data">
+            <tbody>
+                @foreach (var key in new[] { "games", "seed", "agent", "decks", "parallel", "out" })
+                {
+                    <tr><td>@key</td><td>@run.Text(key)</td></tr>
+                }
+                <tr><td>command</td><td class="mono">@string.Join(" ", (run.Setup["commandLine"] as JsonArray ?? []).Select(x => x?.ToString()))</td></tr>
+                <tr><td>folder</td><td class="mono">@run.Folder</td></tr>
+            </tbody>
+        </table>
+    </div>
+    @if (run.End is { } end)
+    {
+        <h2>Done</h2>
+        <div class="card">@end["positions"] positions from @end["decided"] decided games, in @end["minutes"] minutes.</div>
+    }
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    static string Value(JsonObject? agent, string key) => agent?[key] switch
+    {
+        null => "",
+        JsonValue v when v.TryGetValue<bool>(out var flag) => flag ? "on" : "off",
+        var node => node.ToString(),
+    };
+
+    static HashSet<string> Given(JsonObject? agent) => (agent?["given"] as JsonArray ?? []).Select(x => x?.ToString() ?? "").ToHashSet();
+
+    static string Minutes(JsonObject e) => ((e["t"]?.GetValue<double>() ?? 0) / 60).ToString("F1") + " min";
+
+    /// <summary>The games a worker is playing for this run now: its last batch, if nothing has ended it since.</summary>
+    static string? InFlight(RunState run, string machine)
+    {
+        if (run.Status != RunStatus.Running)
+            return null;
+        var last = run.Notes.LastOrDefault(x => x.Machine == machine && x.Kind is "batch" or "batch-done" or "failed" or "error" or "unavailable" or "gave-up");
+        return last is { Kind: "batch" } ? string.Join(",", last.Games.Select(g => g + 1)) : null;
+    }
+}
