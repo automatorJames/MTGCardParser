@@ -55,6 +55,7 @@ written. "Pairs" counts the deck pairs one agent won both games of.
 | Search trying the 5 likeliest targets of a targeting spell vs 3 | 49.3% over 300 games (decided 43.7%–55.0%), pairs 15–18; 23 minutes on four workers | no gain: 3 kept |
 | Search comparing at most 6 candidates vs 10 | 50.7% over 300 games (decided 45.0%–56.3%), pairs 17–15; 21 minutes on four workers | even, and no faster (312 ms a decision either way: the 24 rollouts are the cost, not the candidates): 10 kept |
 | Search with 16 rollouts vs 24 | 47.5% over 300 games (decided 41.9%–53.1%), pairs 10–19; 20 minutes on the whole pool, this machine included | a little weaker, not settled: 24 stays; 16 (two-thirds of the rollouts) sits between 12 (clearly weaker) and 24 as a lever for easier levels |
+| Search whose rollouts cast an unclassified instant at a 0.1 chance vs 0.25 | 51.0% over 300 games (decided 45.4%–56.6%), pairs 17–14; 12.5 minutes on the whole pool | even: 0.25 kept |
 | Search with 12 rollouts vs 24 | 44.0% over 224 games, pairs 5–18 (stopped at 99%); 17 minutes on two workers alone | worse: 24 is about the least that keeps full strength; fewer is a lever for easier levels (item 18) |
 | Search with 20 candidates vs 10 | 48.8% over 300 games, pairs 13–16 | no gain: 10 kept |
 | Search guessing the opponent's deck (net decks weighted by the cards seen) vs knowing their list | 49.7% over 300 games, pairs 9–10 | as strong, and fair: the default; knowing the list is now the cheat (`read=0`) |
