@@ -180,7 +180,7 @@ static class ArenaCommands
         var remote = Text("workers", "0") is "0" or ""
             ? Task.CompletedTask
             : ArenaWorkers.Run(Text("workers", "1"), rulesPath, settings, a, b, queue, result => Record(result, " remotely"), stop.Token);
-        Parallel.For(0, Math.Max(1, Number("parallel", 4)), _ =>
+        void PlayHere(int threads) => Parallel.For(0, threads, _ =>
         {
             // Once the queue is empty, a worker's failed batch may still come back to it: wait for the workers to finish.
             while (!stop.IsCancellationRequested)
@@ -194,7 +194,11 @@ static class ArenaCommands
                 else
                     Thread.Sleep(1000);
         });
+        // parallel=0 leaves the games to the workers while this machine does something else, unless they all give up.
+        PlayHere(Number("parallel", 4));
         remote.Wait();
+        if (!queue.AllDone && !stop.IsCancellationRequested)
+            PlayHere(Math.Max(1, Environment.ProcessorCount / 4));
 
         int wins = 0, losses = 0, draws = 0, failed = 0, sweeps = 0, swept = 0, splits = 0;
         // A's points by the deck it played: game 2p has A on deck 0 of pair p, game 2p + 1 on deck 1.
