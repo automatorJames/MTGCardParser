@@ -62,11 +62,13 @@ user's priorities, in their words and since:
     Wilson interval. Sweeps are the number to trust; splits are the decks deciding.
   - `stop=1` stops once the sweeps settle it at 99%.
   - `verbose=1` prints stack tops for games that threw.
+  - `workers=1` also plays games on the bot workers: the `MTGBotWorker` service on other machines (`MTGBotWorker/README.md`).
+    Each finished game goes to stderr; "remotely" marks a worker's.
   - **Agent specs:** `heuristic`, `search`, `tree`, `random`, `search-random`, each with options after commas:
     - search: `rollouts=`, `horizon=`, `targets=`, `candidates=`, `combat=`, `prune=0/1`, `prior=0.02`,
       `eval=weights.json`;
     - tree: `iterations=`, `explore=`, `opplevels=0/1`;
-    - search also: `keystops=0/1`;
+    - search also: `keystops=0/1`, `read=1` (guess the opponent's deck from the net decks instead of knowing it);
     - heuristic: `instants=`, `abilities=`, `extra=`, `roles=`, `yes=`, `lands=`, `abilityroles=`, `mulligan=`, `fetch=`, `animate=`, `ramp=`, `reanimate=`.
   - **Speed:** heuristic-vs-heuristic runs about 1,000 games in 3–5 minutes. Search-vs-search runs 200 games in
     1.5–4 hours.

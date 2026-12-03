@@ -98,7 +98,9 @@ static class ArenaCommands
         // taken): a clear result needs far fewer pairs than a close one. The stricter interval pays for looking often.
         var stopEarly = Number("stop", 0) != 0;
         var stoppedAt = 0;
-        Parallel.For(0, pairs * 2, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Number("parallel", 4)) }, (g, loop) =>
+        using var stop = new CancellationTokenSource();
+
+        GameResult Play(int g)
         {
             var pairSeed = seed + g / 2;
             var aFirst = g % 2 == 0;
@@ -107,7 +109,7 @@ static class ArenaCommands
             IDecisionMaker[] agents = aFirst ? [agentA, agentB] : [agentB, agentA];
             var seatA = new PlayerId(aFirst ? 0 : 1);
             var game = Game.Start(deckPairs[g / 2], agents, pairSeed, mulligans: Number("mulligans", 1) != 0);
-            string outcome;
+            string outcome, error = null;
             try
             {
                 game.Run(maxTurns);
@@ -117,7 +119,7 @@ static class ArenaCommands
             {
                 outcome = $"threw ({ex.GetType().Name})";
                 // The type and the message's first two clauses (for a runaway turn, what was activated most): enough to find the bug, no game log.
-                errors.Add($"{ex.GetType().Name}: {string.Join(";", ex.Message.Split((char)10)[0].Split(';').Take(2))}");
+                error = $"{ex.GetType().Name}: {string.Join(";", ex.Message.Split((char)10)[0].Split(';').Take(2))}";
                 if (Number("verbose", 0) != 0)
                     Console.WriteLine($"game {g}: {ex.Message}{(char)10}{string.Join((char)10, (ex.StackTrace ?? "").Split((char)10).Take(6))}");
             }
@@ -129,9 +131,17 @@ static class ArenaCommands
                 stats.Rollouts += searched.Rollouts;
                 stats.FailedRollouts += searched.FailedRollouts;
             }
-            played[g] = (outcome, game.State.Turn, stats);
+            return new GameResult(g, outcome, game.State.Turn, stats.Searched, stats.Seconds, stats.Rollouts, stats.FailedRollouts, error);
+        }
+
+        void Record(GameResult result, string where)
+        {
+            var g = result.Game;
+            if (result.Error is not null)
+                errors.Add(result.Error);
+            played[g] = (result.Outcome, result.Turn, new SearchStats { Searched = result.Searched, Seconds = result.Seconds, Rollouts = result.Rollouts, FailedRollouts = result.FailedRollouts });
             // Progress on stderr: a game still running long after the rest is a loop to look at, and results so far survive a stopped run.
-            Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] game {g + 1} ({deckPairs[g / 2][g % 2].PlayerName} for A, {(aFirst ? "first" : "second")}): {outcome} on turn {game.State.Turn}");
+            Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] game {g + 1} ({deckPairs[g / 2][g % 2].PlayerName} for A, {(g % 2 == 0 ? "first" : "second")}){where}: {result.Outcome} on turn {result.Turn}");
             if (stopEarly)
                 lock (played)
                 {
@@ -144,13 +154,40 @@ static class ArenaCommands
                             else if (won == 0) sweptOf++;
                         }
                     var (low99, high99) = Wilson(sweptBy, sweptOf, 2.576);
-                    if (sweptOf >= 10 && (low99 > 0.5 || high99 < 0.5) && !loop.IsStopped)
+                    if (sweptOf >= 10 && (low99 > 0.5 || high99 < 0.5) && !stop.IsCancellationRequested)
                     {
                         stoppedAt = sweptOf;
-                        loop.Stop();
+                        stop.Cancel();
                     }
                 }
+        }
+
+        // games=0-7,12: a worker's share (ArenaWorkers): play only those, one result line each, and no summary.
+        if (options.TryGetValue("games", out var only))
+        {
+            var chosen = ArenaWorkers.ParseGames(only).Where(g => g >= 0 && g < pairs * 2).ToList();
+            Parallel.ForEach(chosen, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Number("parallel", 4)) },
+                g => Console.WriteLine(ArenaWorkers.Line(Play(g))));
+            return;
+        }
+
+        // Games are handed out in order, to this machine's threads and (workers=1) to the bot workers' batches alike.
+        var queue = new ArenaWorkers.GameQueue(pairs * 2);
+        var remote = Text("workers", "0") is "0" or ""
+            ? Task.CompletedTask
+            : ArenaWorkers.Run(Text("workers", "1"), rulesPath, settings, a, b, queue, result => Record(result, " remotely"), stop.Token);
+        Parallel.For(0, Math.Max(1, Number("parallel", 4)), _ =>
+        {
+            // Once the queue is empty, a worker's failed batch may still come back to it: wait for the workers to finish.
+            while (!stop.IsCancellationRequested)
+                if (queue.TryTake(out var g))
+                    Record(Play(g), "");
+                else if (remote.IsCompleted)
+                    break;
+                else
+                    Thread.Sleep(1000);
         });
+        remote.Wait();
 
         int wins = 0, losses = 0, draws = 0, failed = 0, sweeps = 0, swept = 0, splits = 0;
         // A's points by the deck it played: game 2p has A on deck 0 of pair p, game 2p + 1 on deck 1.
@@ -249,3 +286,6 @@ static class ArenaCommands
         return (centre - half, centre + half);
     }
 }
+
+/// <summary>One arena game's result, as a worker reports it.</summary>
+sealed record GameResult(int Game, string Outcome, int Turn, int Searched, double Seconds, int Rollouts, int FailedRollouts, string Error);

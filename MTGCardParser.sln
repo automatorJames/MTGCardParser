@@ -33,6 +33,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MTGEngine.Agents", "MTGEngi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MTGEngine.Tests", "MTGEngine.Tests\MTGEngine.Tests.csproj", "{DD828380-304D-42B0-8D65-85A2068A9556}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MTGBotWorker", "MTGBotWorker\MTGBotWorker.csproj", "{FEE432B9-5065-4A00-B971-38E324827B11}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -175,6 +177,18 @@ Global
 		{DD828380-304D-42B0-8D65-85A2068A9556}.Release|x64.Build.0 = Release|Any CPU
 		{DD828380-304D-42B0-8D65-85A2068A9556}.Release|x86.ActiveCfg = Release|Any CPU
 		{DD828380-304D-42B0-8D65-85A2068A9556}.Release|x86.Build.0 = Release|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Debug|x64.Build.0 = Debug|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Debug|x86.Build.0 = Debug|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Release|x64.ActiveCfg = Release|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Release|x64.Build.0 = Release|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Release|x86.ActiveCfg = Release|Any CPU
+		{FEE432B9-5065-4A00-B971-38E324827B11}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
