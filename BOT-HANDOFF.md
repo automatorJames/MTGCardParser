@@ -110,9 +110,11 @@ The candidates are:
 - mode plans (each mode, with its targets);
 - combat plans (from `CombatPlans`).
 
-Two newer behaviours, both off by default since together they lost to neither (47.0% over 300 games, pairs 11–19):
-- **Prune:** no mana abilities on their own, and no passing while a land can be played.
-- **PriorMargin:** take the heuristic's choice when it's within this much of the best (0.02 was tried).
+Two newer behaviours, which together lost to neither (47.0% over 300 games, pairs 11–19), measured alone since:
+- **Prune** (off by default): no mana abilities on their own, and no passing while a land can be played. Alone, it lost
+  from the pain land payment bug; it's being measured again.
+- **PriorMargin** (0.02 by default): take the heuristic's choice when it's within this much of the best. Alone, it beat
+  no prior 53.7% over 272 games, pairs 18–8.
 
 ### `Search/TreeSearchAgent.cs`: tree search
 

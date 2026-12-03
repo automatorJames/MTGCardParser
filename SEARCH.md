@@ -9,7 +9,7 @@ copies on, and scores where they end with the board evaluation (`EVALUATION.md`)
 
 1. **Candidates.** At each `ChooseAction`, the distinct actions offered: two copies of the same card in hand, or the
    same ability on two copies of a permanent, are one candidate. There are at most `MaxCandidates` (10), keeping
-   passing, a land and the costliest spells and abilities. With `Prune` (off by default: with the prior, it lost to neither, 47% over 300 games), mana abilities on their own aren't
+   passing, a land and the costliest spells and abilities. With `Prune` (off by default: with the prior, it lost to neither, 47% over 300 games; alone, it's being measured again), mana abilities on their own aren't
    candidates (costs tap for mana as they're paid), and neither is passing while a land can be played (a land's worth
    shows only past the horizon). A decision with one candidate isn't searched.
 2. **Target plans.** A spell or ability that targets becomes one candidate for each of its `TargetOptions` (3) likeliest
@@ -38,7 +38,7 @@ copies on, and scores where they end with the board evaluation (`EVALUATION.md`)
    equal share, then drops the worse half, until two are left and the better is chosen. Rollout `j` uses the same redeal
    and seeds for every candidate (common random numbers), so they're compared on the same luck. Rollouts run in
    parallel, and a game with a search agent replays from its seed.
-6. **The prior.** When the fallback's own choice scores within `PriorMargin` (0 by default, so off; 0.02 was tried) of the winner, the fallback's
+6. **The prior.** When the fallback's own choice scores within `PriorMargin` (0.02 by default; 0 turns it off. Alone, it beat no prior 53.7% over 272 games, pairs 18–8) of the winner, the fallback's
    choice is played. Rollouts can't tell such candidates apart, and the fallback's rules of thumb (draw at the end of
    the opponent's turn, keep removal for an attack) usually can.
 7. **Everything else** (X, attacks and blocks with no plan, yes/no, costs) goes to the fallback agent.

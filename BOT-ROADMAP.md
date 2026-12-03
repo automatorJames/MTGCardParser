@@ -47,6 +47,7 @@ written. "Pairs" counts the deck pairs one agent won both games of.
 | Heuristic: activate a mana source payment doesn't tap (Lotus Petal, Gaea's Cradle, Priest of Titania) when that makes a spell in hand castable | 51.4% over 2,000 games, pairs 96–69; Elves +12.7 points, Survival +8.0 | adopted |
 | Heuristic: no Exhume-like spell with nothing of its own to return | 50.4% over 2,000 games, pairs 85–78; Reanimator +8.0 points | kept: correct play |
 | Search only at key stops (stack, own main phases and combat, opponent's combat and end step) vs every stop | 51.3% over 300 games, pairs 12–8; a third fewer searched decisions, a quarter less time a game | adopted as the default |
+| Search with the prior alone (heuristic's choice within 0.02) vs none | 53.7% over 272 games, pairs 18–8 (stopped at 99%); White Weenie the only deck worse | adopted as the default |
 
 ## Phase 1: measure well
 
