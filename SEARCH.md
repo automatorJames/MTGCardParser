@@ -1,211 +1,310 @@
-# The searching agent
+# How the search works
 
-Steps 3 and 4 of the bot work: an agent that chooses by looking ahead. It copies the game (`LOOKAHEAD.md`), plays the
-copies on, and scores where they end with the board evaluation (`EVALUATION.md`).
+The searching bot picks a move by trying each sensible option in copies of the game, playing those copies forward a
+short way, and keeping the option that leaves it best placed. This page explains how it does that, the simpler
+rules-of-thumb bot it leans on, how both are tested, and what has been measured.
 
-## How it decides
+> [!NOTE]
+> **Related notes:** `LOOKAHEAD.md` covers how a game is copied, `EVALUATION.md` how a board is scored, and
+> `BOT-ROADMAP.md` the plan and every arena result since the ones below.
 
-`MTGEngine.Agents/Search/SearchAgent.cs` is an `IGameDecisionMaker`.
+## At a glance
 
-1. **Candidates.** At each `ChooseAction`, the distinct actions offered: two copies of the same card in hand, or the
-   same ability on two copies of a permanent, are one candidate. There are at most `MaxCandidates` (10), keeping
-   passing, a land and the costliest spells and abilities. With `Prune` (off by default: with the prior, it lost to neither, 47% over 300 games; alone, it's being measured again), mana abilities on their own aren't
-   candidates (costs tap for mana as they're paid), and neither is passing while a land can be played (a land's worth
-   shows only past the horizon). A decision with one candidate isn't searched.
-2. **Target plans.** A spell or ability that targets becomes one candidate for each of its `TargetOptions` (3) likeliest
-   targets, ranked by `HeuristicAgent.Rank`. Its target prompt is found by starting the action on a copy of the game and
-   stopping there. The chosen target is carried out when the prompt comes, in rollouts and in the real game. A modal
-   spell becomes one candidate per mode (up to four), each with its own likeliest targets, found the same way. X is
-   still the fallback's.
-3. **Combat plans.** At the last action choice before a declaration, passing is replaced by passing with each of a
-   few combat plans (`CombatPlans.cs`):
-   - On its own turn, in the beginning of combat step, these are attack plans: none, all, those safe from the blockers,
-     the evasive ones, and every subset of up to three attackers.
-   - In the declare attackers step of an opponent's turn, these are block plans: none, blocks that survive or trade up,
-     a block that kills each attacker it can, and chump blocks when the attack would be lethal.
+These are the search's settings, with their defaults. In an arena, each can be changed per agent, as in
+`a=search,rollouts=16`.
 
-   A game can't be copied mid-combat, so the winning plan is remembered and used when the declaration comes, cut down
-   to what's legal.
-4. **Rollouts.** For each candidate and rollout:
-   - copy the game and deal the hidden cards again;
-   - carry out the candidate (its action and target, then its attack or block);
-   - play on through the end of the next turn (`Horizon` 1), with the `RolloutPolicy` playing both sides;
-   - score the result as a chance of winning.
+| Setting | Default | What it controls |
+|---|---|---|
+| `candidates` | 10 | The most options compared at one decision |
+| `targets` | 3 | How many of a targeting spell's likeliest targets are tried |
+| `combat` | on | Whether whole attack and block plans are compared |
+| `rollouts` | 24 | Copies of the game played forward for one decision |
+| `horizon` | 1 | Turns played past the current one before the board is scored |
+| `prior` | 0.02 | How close the heuristic's own pick must score to be preferred |
+| `keystops` | on | Whether the search runs only where acting can matter |
+| `prune` | off | Whether options that are never better are left out |
+| `read` | on | Whether the opponent's unseen cards are guessed (on) or known (off, a cheat) |
 
-   The arena's `search` uses `HeuristicAgent` as the rollout policy and as the fallback. `SearchOptions` alone defaults
-   to `RandomAgent`.
-5. **Budget.** `Rollouts` (24 by default: 48 and 96 played no better at horizon 1) is spent by successive halving: each round gives the remaining candidates an
-   equal share, then drops the worse half, until two are left and the better is chosen. Rollout `j` uses the same redeal
-   and seeds for every candidate (common random numbers), so they're compared on the same luck. Rollouts run in
-   parallel, and a game with a search agent replays from its seed, on any machine (`Seeds.Combine`: `HashCode.Combine`
-   is seeded at random for each process, so seeds made with it differed every run).
-6. **The prior.** When the fallback's own choice scores within `PriorMargin` (0.02 by default; 0 turns it off. Alone, it beat no prior 53.7% over 272 games, pairs 18–8) of the winner, the fallback's
-   choice is played. Rollouts can't tell such candidates apart, and the fallback's rules of thumb (draw at the end of
-   the opponent's turn, keep removal for an attack) usually can.
-7. **Everything else** (X, attacks and blocks with no plan, yes/no, costs) goes to the fallback agent.
+## How a decision is made
 
-`ConsoleUtility searchtrace rules.jsonl [decks=premodern] [seed=1] [deck=psychatog] [against=goblins] [keystops=1]`
-plays one game of the search against the heuristic agent and prints every searched decision with its candidates,
-rollouts and win chances, and once a turn the searcher's hand and both boards, for reading what it does. `deck=` and
-`against=` choose the archetypes (any part of the name).
+The search lives in `MTGEngine.Agents/Search/SearchAgent.cs`. Each time the bot may act, it works through the steps
+below.
 
-With `KeyStops` (on by default; `keystops=0` in the arena turns it off), the search runs only at the priority stops
-where acting can matter (`SearchAgent.KeyStop`): anything on the stack; its own main phases and combat up to blockers;
-an opponent's start of combat, attack and end step. The rest (upkeeps, draw steps, combat damage, end of combat, an
-opponent's main phases with the stack empty, its own end step) go to the fallback. Rollouts can't tell acting there from
-acting at the next stop, yet each cost a full search, and they're where the search cast card draw on its own upkeep.
-Against the full search it scored 51.3% over 300 games (pairs 12–8), with a third fewer searched decisions and a
-quarter less time a game.
+### 1. Decide whether to search at all
 
-### The tree search
+The search runs only at the moments where acting can matter, its **key stops**:
 
-`TreeSearchAgent.cs` is information-set Monte Carlo tree search (Cowling, Powley and Whitehouse 2012). Each decision
-grows a tree over redealt copies: action choices, targets, attack and block plans, modes, yes-or-no questions and
-numbers are its levels (the opponent's too, unless `OpponentLevels` is off). An iteration walks down by UCB, adds one
-move, then rolls out with the heuristic. After the move played, the tree's line is followed through the decisions that
-can't be copied. At the same budget of 48 it loses to the flat search (43% and 39% on Premodern, see
-`BOT-ROADMAP.md`): it spends iterations growing deeper levels, where the flat search compares root moves on the same
-luck. It stays as the arena's `tree` agent for larger budgets.
+- whenever anything is on the stack;
+- in its own main phases, and in its own combat up to the declaration of blockers;
+- at the opponent's beginning of combat, declare-attackers step, and end step.
+
+Everywhere else, the heuristic agent decides on its own. That covers upkeeps, draw steps, combat damage, the end of
+combat, the opponent's main phases with an empty stack, and the bot's own end step. Rollouts can't tell acting at
+those moments from acting at the next stop, yet each would cost a full search. It was at such moments that the search
+used to cast card draw during its own upkeep.
+
+A decision with only one candidate isn't searched either.
+
+> [!TIP]
+> Key stops scored 51.3% against searching everywhere (300 games), with a third fewer searched decisions and a
+> quarter less time a game. `keystops=0` turns them off.
+
+### 2. List the candidates
+
+A **candidate** is one option the bot might take. The list starts from the actions the rules allow, with duplicates
+merged: two copies of the same card in hand, or the same ability on two copies of a permanent, are one candidate.
+
+When there are more than 10, the search keeps:
+
+1. passing (doing nothing for now);
+2. playing a land, if one can be played;
+3. the most expensive spells and abilities, until there are 10.
+
+**Pruning** (off by default) leaves out two more kinds of option: activating a mana ability on its own, since paying a
+cost taps for mana anyway, and passing while a land could be played, since a land's value only shows beyond the
+horizon. It measured slightly worse twice (47% alongside the prior, 48.0% on its own), so it stays off.
+
+### 3. Split targeting spells by target, and modal spells by mode
+
+A spell or ability that targets becomes several candidates, one for each of its three likeliest targets, as ranked by
+`HeuristicAgent.Rank`. To find out what it can target, the search starts casting it on a copy of the game and stops
+at the target prompt. When that prompt comes up for real, in a rollout or in the actual game, the planned target is
+chosen.
+
+A modal spell becomes one candidate per mode (up to four), each with its own likeliest targets, found the same way.
+
+The value of X is not planned yet: the heuristic agent still chooses it.
+
+### 4. Compare whole combat plans
+
+At the last choice before attackers or blockers are declared, the search replaces "pass" with "pass, then follow this
+combat plan", once for each plan (`CombatPlans.cs`).
+
+**Attack plans**, at the beginning of combat on its own turn:
+
+- no attack;
+- attack with everything;
+- attack only with the creatures that are safe from the opponent's blockers;
+- attack only with the evasive creatures;
+- every group of up to three attackers.
+
+**Block plans**, in the declare-attackers step of the opponent's turn:
+
+- no blocks;
+- the blocks that survive or trade up;
+- a block that kills each attacker that can be killed;
+- chump blocks, when the attack would otherwise be lethal.
+
+A game can't be copied in the middle of combat, so the winning plan is remembered and carried out when the
+declaration comes, trimmed to whatever is still legal by then.
+
+### 5. Play rollouts
+
+A **rollout** tests one candidate in one copy of the game:
+
+1. Copy the game, and deal again the cards the bot can't see: its own library, and the opponent's hand and library.
+2. Carry out the candidate: its action and target, then its attack or block plan.
+3. Play on to the end of the next turn (a horizon of 1), with the heuristic agent playing both sides.
+4. Score the resulting board as a chance of winning, using the board evaluation (`EVALUATION.md`).
+
+**Dealing the opponent's unseen cards.** By default, the bot guesses which deck the opponent is playing. It weighs each
+of the format's known decklists by how likely that list was to produce the cards seen so far, and deals from those.
+That is fair play: a human could do the same. Setting `read=0` deals from the opponent's actual deck instead, which is
+cheating, and is kept only for experiments.
+
+### 6. Spend the rollouts where they matter
+
+Each decision gets 24 rollouts, shared out by **successive halving**. Each round gives every remaining candidate an
+equal share of rollouts, then drops the worse half. When two candidates are left, the better one wins.
+
+Two details keep the comparison fair and repeatable:
+
+- **Same luck for everyone.** Rollout number *j* uses the same redeal and the same random seed for every candidate, so
+  candidates are compared on the same draws ("common random numbers").
+- **Repeatable games.** Seeds are derived with `Seeds.Combine`, so a game replays identically from its seed on any
+  machine. (.NET's `HashCode.Combine`, used before, is randomized for each process, so seeds made with it changed from
+  run to run.)
+
+Rollouts run in parallel.
+
+> [!TIP]
+> 48 and 96 rollouts played no better than 24. 12 played clearly worse (44.0%).
+
+### 7. Prefer the heuristic's own pick in a near tie
+
+If the heuristic agent's own choice scores within 0.02 of the winner, the bot plays the heuristic's choice instead.
+Rollouts can't reliably separate options that close, and the rules of thumb often can, such as drawing cards at the
+end of the opponent's turn or saving removal for an attacker.
+
+> [!TIP]
+> This **prior** scored 53.7% against no prior (272 games). Margins of 0.01 and 0.05 played no better than 0.02.
+> `prior=0` turns it off.
+
+### 8. Leave the rest to the heuristic agent
+
+Choices the search doesn't plan go to the heuristic agent: the value of X, attacks and blocks without a plan,
+yes-or-no questions, and how costs are paid.
+
+In the arena, `search` uses the heuristic agent both for rollouts and for these choices. On its own, `SearchOptions`
+defaults to the random agent for both.
+
+## Watching it think
+
+```
+ConsoleUtility searchtrace rules.jsonl [decks=premodern] [seed=1] [deck=psychatog] [against=goblins] [keystops=1]
+```
+
+This plays one game of the search against the heuristic agent and prints every searched decision: its candidates,
+their rollouts, and their chances of winning. Once a turn, it also prints the searcher's hand and both boards. `deck=`
+and `against=` choose the two archetypes by any part of their names.
+
+## The tree search, an alternative
+
+`TreeSearchAgent.cs` is an information-set Monte Carlo tree search (Cowling, Powley, and Whitehouse, 2012). For each
+decision, it grows a tree over redealt copies of the game. Its levels are action choices, targets, attack and block
+plans, modes, yes-or-no questions, and numbers, including the opponent's choices unless `OpponentLevels` is off. Each
+iteration walks down the tree by UCB, adds one move, and then plays a rollout with the heuristic agent. After a move
+is played, the tree's line is followed through the decisions that can't be copied.
+
+At the same budget of 48, it loses to the flat search (43% and 39% on Premodern; see `BOT-ROADMAP.md`). It spends
+its iterations growing deeper levels, while the flat search compares the moves available now on the same luck. It
+remains available as the arena's `tree` agent, for experiments at larger budgets.
 
 ## The heuristic agent
 
-`MTGEngine.Agents/Heuristics/HeuristicAgent.cs` plays by rules of thumb. It is fast enough to play both sides of
-rollouts, and it is the search's fallback.
+`MTGEngine.Agents/Heuristics/HeuristicAgent.cs` plays by rules of thumb. It is fast enough to play both sides of every
+rollout, and it makes the choices the search leaves to it.
 
-- **Mulligans.** With mulligans on (`Game.Start(mulligans: true)`, the arena's default), it keeps a seven with two to
-  five lands and an early spell, and bottoms extra lands, then its costliest spells (`Mulligans.cs`).
-- **Actions.** On its own main phase, it plays the land that adds the most colours its hand needs (a fetch land counting
-  the colours it can find, and fetching the one that adds a needed colour), then casts by role
-  (`CardRoles.cs`): permanents and sorcery-speed spells on its own main phase, removal there when the opponent has a
-  creature or during the opponent's attack, sweepers only when behind, counterspells at an opponent's spell, tricks
-  once blocks are known, instant card draw at the end of the opponent's turn.
-- **Creature lands** (`Role.Animate`) are made creatures at the start of its own combat when no untapped creature of
-  the opponent's could block one and kill it, and in the opponent's attack when there's an attacker one could block and
-  survive or kill. From three lands in play, a creature land is played over a basic of the same colours.
-- **Mana sources payment doesn't tap by itself:** those that sacrifice themselves (Lotus Petal) and those that make
-  mana "for each" (Gaea's Cradle, Priest of Titania). On its own main phase, when a spell in hand isn't castable but
-  could be with their mana too, the heuristic activates one, tap-only ones first (`ramp`). Pain lands' colours are
-  tapped by payment itself, with their damage.
-- **Nothing to return:** a spell that puts cards from graveyards onto the battlefield without targeting them (Exhume)
-  isn't cast when its caster's graveyard has no card of the kind (`reanimate`). A trace showed the rollouts casting
-  Lotus Petal and Exhume for nothing, which made playing a land look two cards worse than passing.
-- **Abilities** get roles the same way: searches (fetch lands) at once, cycling at the end of the opponent's turn,
-  removal like removal spells, pumps in combat. Other abilities are used at a 0.08 chance, at most four times a turn
-  each; random use at 0.25 was costing games.
-- **Yes or no:** always yes (kicker, "you may", paying for an unless).
-- **Targets.** They go where the effect wants them. Target prompts carry their source and the target's selector
-  (`ChooseTargets.Source`, `ChooseTargets.Slot`), and `TargetIntent` finds the effect a target is for. It judges
-  whether the effect harms the target (damage with its amount, destroy, exile, tap, -N/-N, -1/-1 counters, bounce,
-  counter, gain control) or helps it (+N/+N, +1/+1 counters, untap, regenerate, grant an ability).
-  - Harm goes at the opponent's most valuable target: damage at a creature it kills, at the player when that's lethal,
-    and at the player rather than a creature it can't kill.
-  - Help goes on its own most valuable creature.
-- **Losses.** It discards and sacrifices its least valuable cards.
-- **Combat.** It attacks with everything when that's lethal through the blockers, and otherwise with the attackers
-  that are safe (`CombatPlans.SensibleAttack`). It blocks when the block survives or trades up, and chump-blocks only
-  against a lethal attack (`CombatPlans.Sensible`).
+| Situation | What it does |
+|---|---|
+| **Mulligans** | Keeps a seven-card hand with two to five lands and an early spell. When it mulligans, it puts extra lands on the bottom first, then its most expensive spells (`Mulligans.cs`). Mulligans are on in the arena (`Game.Start(mulligans: true)`). |
+| **Lands** | On its own main phase, plays the land that adds the most colors its hand needs. A fetch land counts the colors it can find, and fetches one that adds a needed color. From three lands in play on, it prefers a creature land to a basic of the same colors. |
+| **Casting spells** | Casts each card according to its role (`CardRoles.cs`): permanents and sorcery-speed spells in its own main phase; removal there when the opponent has a creature, or during the opponent's attack; sweepers only when behind on creatures; counterspells when the opponent casts a spell; combat tricks once blocks are known; and instant-speed card draw at the end of the opponent's turn. |
+| **Creature lands** | Turns them into creatures at the start of its own combat when none of the opponent's untapped creatures could block one and kill it. During the opponent's attack, it does so when one could block an attacker and survive or kill it. |
+| **Extra mana** | Some mana sources aren't tapped by paying a cost automatically: those that sacrifice themselves (Lotus Petal), and those that make mana "for each" of something (Gaea's Cradle, Priest of Titania). In its own main phase, when a spell in hand could be cast only with their mana, it activates one, tap-only sources first. Pain lands are tapped by paying a cost like any land, and deal their damage then. |
+| **Graveyard spells** | Doesn't cast a spell that returns cards from graveyards without targeting them (Exhume) when its own graveyard has nothing of the right kind. A trace showed rollouts casting Lotus Petal and Exhume for nothing, which made playing a land look two cards worse than passing. |
+| **Activated abilities** | Uses them by role, as with spells: searches (fetch lands) at once, cycling at the end of the opponent's turn, removal like removal spells, and pumps in combat. Any other ability is used with a chance of 0.08, at most four times a turn each; a chance of 0.25 was costing games. |
+| **Yes or no** | Always answers yes: to kicker, to "you may", and to paying for an "unless". |
+| **Targets** | Aims each effect where it does the most good (see below). |
+| **Losing cards** | Discards and sacrifices its least valuable cards. |
+| **Combat** | Attacks with everything when that is lethal through the opponent's blockers, and otherwise with the attackers that are safe (`CombatPlans.SensibleAttack`). Blocks when the blocker survives or trades up, and chump-blocks only against a lethal attack (`CombatPlans.Sensible`). |
 
-## Checks
+**How it aims.** Every target prompt carries the spell or ability it comes from and the part of the card that does
+the targeting (`ChooseTargets.Source`, `ChooseTargets.Slot`). From these, `TargetIntent` works out what the effect does
+to its target:
 
-`MTGEngine.Tests/SearchTests.cs`:
+- **Harm:** damage (and how much), destroy, exile, tap, -N/-N, -1/-1 counters, return to hand, counter, or gain
+  control. Harm goes at the opponent's most valuable target. Damage goes at a creature it kills, at the player when
+  that is lethal, and at the player rather than at a creature it can't kill.
+- **Help:** +N/+N, +1/+1 counters, untap, regenerate, or grant an ability. Help goes on its own most valuable creature.
 
-- With mana for one of a 4/4 and a 1/1, it casts the 4/4. The test fails when the search is inverted to pick the worst
-  candidate.
-- With the opponent at 4 life behind a 5/5 and three 2/2s on its side, it attacks with all three and wins. The test
-  fails with combat plans off: the random agent's attacks miss the lethal one.
-- With the opponent at 3 life behind a bear and a giant, it casts Lightning Bolt at the opponent and wins. The test
-  fails with target planning off (`TargetOptions: 1`): the fallback there never gets to aim, so the search doesn't cast
-  the Bolt at all.
-- A game with a search agent replays from its seed.
+## Tests
 
-`MTGEngine.Tests/HeuristicTests.cs`:
+`MTGEngine.Tests/SearchTests.cs` checks that the search:
 
-- What a target is for is read from the card: Bolt harms for 3, Terror harms, Giant Growth helps.
-- Bolt kills the bear rather than chipping the giant, and goes at the opponent when that wins.
-- Terror takes the opponent's giant, and Giant Growth goes on the agent's own creature.
+- casts the 4/4 rather than the 1/1 when it can afford only one. This fails if the search is inverted to pick the
+  worst candidate.
+- attacks with all three 2/2s for the win when the opponent is at 4 life behind a 5/5. This fails with combat plans
+  off: the random agent's attacks miss the lethal one.
+- casts Lightning Bolt at the opponent for the win when they're at 3 life behind a bear and a giant. This fails with
+  target planning off (`TargetOptions: 1`): the fallback never gets to aim, so the search doesn't cast the Bolt at all.
+- replays a game identically from its seed.
 
-The arena command is:
+`MTGEngine.Tests/HeuristicTests.cs` checks that the heuristic agent:
+
+- reads what a target is for from the card: Bolt harms for 3, Terror harms, and Giant Growth helps;
+- kills the bear with Bolt rather than chipping the giant, and aims at the opponent when that wins;
+- takes the opponent's giant with Terror, and puts Giant Growth on its own creature.
+
+## Running an arena
 
 ```
-ConsoleUtility arena <rules.jsonl> [a=search] [b=random] [pairs=20] [seed=1] [rollouts=24] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=4]
+ConsoleUtility arena <rules.jsonl> [a=search] [b=random] [decks=premodern] [pairs=20] [seed=1] [stop=1] [workers=1] [parallel=cores/2] [maxturns=40]
 ```
 
-It plays agent A against agent B. The agents are `random`, `heuristic`, `search` (heuristic rollouts and fallback) and
-`search-random` (random rollouts and fallback). Each deck pair is played twice, so each agent plays each deck once and
-each seat once. A game still going at `maxturns` is a draw, and the score counts it as half a win. `parallel` games
-are played at once; each is seeded on its own, so the results are the same as playing them one by one.
+An arena plays agent A against agent B. The agents are `random`, `heuristic`, `search` (with heuristic rollouts and
+fallback), `search-random` (with random ones), and `tree`.
 
-**Decks.** The decks are coherent (`CorpusDecks.Coherent`): two colors, castable spells of mana value 1 to 6,
-14 creatures, 9 other spells and 17 basic lands. The first arena's decks drew spells of any color, so most couldn't be
-cast and the games measured luck:
-- With those decks, the heuristic agent scored only 50–55% against random at every attack aggression tried.
-- With coherent decks, it scores 69%.
+- **Fair pairings.** Each pair of decks is played twice, so each agent plays each deck once and each seat once.
+- **Draws.** A game still going at turn `maxturns` is a draw, and counts as half a win.
+- **Early stop.** With `stop=1`, the arena stops once the deck pairs that one side won both games of settle which agent
+  is better, at 99% confidence.
+- **Many machines.** With `workers=1`, this machine and every bot worker in `keys.json` share the games
+  (`MTGBotWorker/README.md`). Each game is seeded on its own, so the results are the same wherever, and in whatever
+  order, the games are played.
 
-## Results
+**Decks.** `decks=premodern` pairs two playable tournament decks of different archetypes. Without it, the arena builds
+coherent decks from the card corpus (`CorpusDecks.Coherent`): two colors, castable spells of mana value 1 to 6, 14
+creatures, 9 other spells, and 17 basic lands. The very first arena drew spells of any color, so most couldn't be cast
+and the games measured luck. With those decks, the heuristic agent scored only 50–55% against random at every attack
+aggression tried. With coherent decks, it scores 69%.
 
-### 2026-12-02: coherent decks, play to turn 40
+## Early results
 
-Fifty deck pairs (100 games) for each search row, and 100 pairs (200 games) for the heuristic row. All use seed 100,
-48 rollouts a decision and horizon 1, on a Release build:
+Later results, on Premodern decks, are in `BOT-ROADMAP.md`.
 
-| A against B | Won | Lost | Drawn | Score (95% interval of decided games) | Time a searched decision |
-|---|---|---|---|---|---|
+### December 2, 2026: coherent decks, played to turn 40
+
+Each search row is 50 deck pairs (100 games); the heuristic row is 100 pairs (200 games). All use seed 100, 48
+rollouts a decision, and a horizon of 1, on a Release build.
+
+| A against B | Won | Lost | Drawn | Score (95% interval of decided games) | Time per searched decision |
+|---|---:|---:|---:|---|---:|
 | heuristic against random | 138 | 61 | 1 | 69.3% (62.6% to 75.3%) | |
 | search against random | 75 | 25 | 0 | 75.0% (65.7% to 82.5%) | 363 ms |
 | search against heuristic, before target plans and the speed-up | 68 | 31 | 1 | 68.5% (59.0% to 77.0%) | 1,240 ms |
 | search against heuristic | 70 | 29 | 1 | 70.5% (61.1% to 78.8%) | 574 ms |
 
-- **The search plays clearly better than the heuristic agent.** It wins about 70% against the same decks and seats.
-  - Target plans add little measurable on top of that: two points, well within the interval.
-- **Against random, the search scores only a little more than the heuristic agent does** (75% against 69%). Random
-  decks and random draws still decide about a quarter of these games whatever the play: mana screw, or a deck that
-  is weak on the day.
-  - Search against heuristic is the more telling comparison: the opponent plays sensibly, so better play shows.
-- **Speed.** About 70 decisions a game are searched, at 0.4 to 0.6 s each, with four games sharing the 32 threads.
-  Against a human the bot would think a fraction of a second at each.
+- **The search plays clearly better than the heuristic agent,** winning about 70% with the same decks and seats.
+  Target plans added two points on top of that, well within the margin of error.
+- **Against random, the search scores only a little more than the heuristic agent** (75% against 69%). Random decks
+  and draws still decide about a quarter of these games however well either side plays, through mana screw or a deck
+  that's weak on the day. Search against heuristic is the more telling comparison: the opponent plays sensibly, so
+  better play shows.
+- **Speed.** About 70 decisions a game were searched, at 0.4 to 0.6 seconds each, with four games sharing 32 threads.
+  Against a human, the bot would think for a fraction of a second at each.
 
-### Speed
+### Making it faster
 
-A profile of an arena run showed `Characteristics.StaticEffects` at 35% of the work, and much of the rest waiting on the
-garbage collector. Every object's characteristics rebuilt the list of static effects on the battlefield. It is now
-worked out once per game state, like characteristics (`ActiveStatics` too).
+A profile of an arena run showed `Characteristics.StaticEffects` taking 35% of the work, and much of the rest waiting
+on the garbage collector. Every object's characteristics rebuilt the list of static effects on the battlefield. That
+list is now worked out once per game state, like characteristics (and `ActiveStatics` too).
 
-The effect, measured with an arena running alongside:
-
-| Measure | Before | After |
-|---|---|---|
-| Turn of a plain random game | 47.8 ms | 22.8 ms |
-| Rollout through two turns | 116 ms | 44 ms |
+| Measure, with an arena running alongside | Before | After |
+|---|---:|---:|
+| One turn of a plain random game | 47.8 ms | 22.8 ms |
+| A rollout through two turns | 116 ms | 44 ms |
 | Rollouts a second, one thread | 9 | 23 |
 | Rollouts a second, 32 threads | 54 | 128 |
 
-The engine tests run in 19 s instead of 35 s.
+The engine tests now run in 19 seconds instead of 35.
 
-What's left is spread out: listing legal actions about 7%, restrictions about 3%, triggers about 2%. Within one decision,
-parallel scaling is still limited by the successive-halving rounds: the first round has about 20 rollouts, and each
-round waits for its slowest rollout. The arena makes up for that by playing games side by side (`parallel`).
+What's left is spread out: listing legal actions takes about 7%, restrictions about 3%, and triggers about 2%. Within
+one decision, parallel speed-up is limited by the rounds of successive halving: the first round has about 20 rollouts,
+and each round waits for its slowest one. The arena makes up for that by playing many games side by side.
 
-### 2026-12-01: first arena, any-color decks, turn 25, random rollouts
+### December 1, 2026: the first arena
 
-Fifty corpus deck pairs (100 games, seed 100), 64 rollouts a decision, horizon 1, against `RandomAgent`:
+Fifty corpus deck pairs (100 games, seed 100) with any-color decks, played to turn 25, with 64 random rollouts a
+decision and a horizon of 1, against the random agent:
 
-| Search | Won | Lost | Drawn at turn 25 | Win rate of decided games (95% interval) | Time a searched decision |
-|---|---|---|---|---|---|
+| Search | Won | Lost | Drawn at turn 25 | Win rate of decided games (95% interval) | Time per searched decision |
+|---|---:|---:|---:|---|---:|
 | actions only | 34 | 29 | 37 | 54.0% (41.8% to 65.7%) | 308 ms |
 | actions and combat plans | 39 | 22 | 39 | 63.9% (51.4% to 74.8%) | 385 ms |
 
-These games mostly measured deck luck (see Decks above), and a third of them were drawn.
+These games mostly measured deck luck (see **Decks** above), and a third of them were drawn.
 
-## What limits it now, roughly in order
+## What limits it now
 
-1. **Measurement.** 100 games gives intervals of about ±9 points, so small improvements, such as target plans, don't
-   show. Comparing variants well needs several hundred games each; at the current speed that's about an hour per
-   variant in the arena. The arena's `stop=1` ends a run once the deck pairs settle it at 99%.
-2. **The evaluation's weights** are hand-set (`EVALUATION.md`). The fit on random games suggested the clock is
-   underweighted about 8×. Tuning them on the search's own games is step 5, the tuning harness.
-3. **Horizon and budget.** Horizon 1 sees to the end of the next turn. Longer horizons, or more rollouts, cost time
-   linearly. Whether they pay is a tuning question for step 5.
-4. **X and costs** are still the fallback's (modes are planned). They could be planned the same way, through a probe
-   that stops at the prompt.
-5. **The heuristic agent** is simple: it doesn't hold back removal for a better target, or bluff, or play around
-   tricks. A better rollout policy improves the search directly.
+1. **The board evaluation's weights are set by hand** (`EVALUATION.md`). An earlier fit on random games suggested
+   that the clock (how fast each side is killing the other) is underweighted about eightfold. A fit on the search's own
+   games is under way, to be tested in the arena.
+2. **The value of X and how costs are paid** are still left to the heuristic agent. Modes are planned; these could be
+   planned the same way, by stopping a copy of the game at the prompt.
+3. **The heuristic agent is simple.** It doesn't hold back removal for a better target, bluff, or play around combat
+   tricks. Since it plays every rollout, a better heuristic directly improves the search.
+
+Settled since this list was first written: **measurement** (arenas now play 300 games across all the machines in
+about 20 minutes, and stop early once the result is clear) and **horizon and budget** (a horizon of 1 and 24 rollouts
+play as well as anything longer or larger).
