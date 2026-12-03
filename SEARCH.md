@@ -34,10 +34,11 @@ copies on, and scores where they end with the board evaluation (`EVALUATION.md`)
 
    The arena's `search` uses `HeuristicAgent` as the rollout policy and as the fallback. `SearchOptions` alone defaults
    to `RandomAgent`.
-5. **Budget.** `Rollouts` (48 by default) is spent by successive halving: each round gives the remaining candidates an
+5. **Budget.** `Rollouts` (24 by default: 48 and 96 played no better at horizon 1) is spent by successive halving: each round gives the remaining candidates an
    equal share, then drops the worse half, until two are left and the better is chosen. Rollout `j` uses the same redeal
    and seeds for every candidate (common random numbers), so they're compared on the same luck. Rollouts run in
-   parallel, and a game with a search agent replays from its seed.
+   parallel, and a game with a search agent replays from its seed, on any machine (`Seeds.Combine`: `HashCode.Combine`
+   is seeded at random for each process, so seeds made with it differed every run).
 6. **The prior.** When the fallback's own choice scores within `PriorMargin` (0.02 by default; 0 turns it off. Alone, it beat no prior 53.7% over 272 games, pairs 18–8) of the winner, the fallback's
    choice is played. Rollouts can't tell such candidates apart, and the fallback's rules of thumb (draw at the end of
    the opponent's turn, keep removal for an attack) usually can.
@@ -126,7 +127,7 @@ rollouts, and it is the search's fallback.
 The arena command is:
 
 ```
-ConsoleUtility arena <rules.jsonl> [a=search] [b=random] [pairs=20] [seed=1] [rollouts=48] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=4]
+ConsoleUtility arena <rules.jsonl> [a=search] [b=random] [pairs=20] [seed=1] [rollouts=24] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=4]
 ```
 
 It plays agent A against agent B. The agents are `random`, `heuristic`, `search` (heuristic rollouts and fallback) and

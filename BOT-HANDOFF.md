@@ -68,7 +68,7 @@ user's priorities, in their words and since:
     - search: `rollouts=`, `horizon=`, `targets=`, `candidates=`, `combat=`, `prune=0/1`, `prior=0.02`,
       `eval=weights.json`;
     - tree: `iterations=`, `explore=`, `opplevels=0/1`;
-    - search also: `keystops=0/1`, `read=1` (guess the opponent's deck from the net decks instead of knowing it);
+    - search also: `keystops=0/1`, `read=0` (know the opponent's decklist, a cheat; by default the search guesses their deck from the net decks and the cards it has seen), `threads=` (rollouts at once);
     - heuristic: `instants=`, `abilities=`, `extra=`, `roles=`, `yes=`, `lands=`, `abilityroles=`, `mulligan=`, `fetch=`, `animate=`, `ramp=`, `reanimate=`.
   - **Speed:** heuristic-vs-heuristic runs about 1,000 games in 3–5 minutes. Search-vs-search runs 200 games in
     1.5–4 hours.
@@ -100,7 +100,7 @@ The agents are in `MTGEngine.Agents`:
 
 ### `Search/SearchAgent.cs`: the main bot
 
-A flat Monte Carlo search: successive halving over 48 rollouts, with common random numbers. Each rollout:
+A flat Monte Carlo search: successive halving over 24 rollouts, with common random numbers. Each rollout:
 1. redeals hidden cards (`HiddenInformation.Redeal`);
 2. carries out the candidate;
 3. plays to the end of the next turn with the heuristic on both sides;
@@ -156,10 +156,9 @@ alive (`dotnet-counters ps`); its output goes to `/tmp/prem-roles.txt`. The othe
    Both files come from the same 3,000 heuristic games. The role fit predicts better (log loss 0.489 against 0.499).
    Adopt the role weights only if the arena agrees. To make them the default, the role weights must be put into
    `BoardEvaluator.Default`/`EvaluationTerms` in standard units. The files are in logistic units at scale 1.
-2. **Pruning plus prior.** Run `a=search b=search,prune=0,prior=0`. Both are on by default but not yet confirmed. If
-   they lose, set the defaults back.
-3. **Rollout budget.** Run `a=search,rollouts=96 b=search`. This decides whether speed work pays: if 96 clearly beats
-   48, more rollouts per second is worth engine optimisation.
+2. **Pruning and the prior.** *(Done.)* Measured alone: the prior is on by default (53.7%), pruning is off (48.0%).
+3. **Rollout budget.** *(Done.)* 24, 48 and 96 rollouts play alike at horizon 1, so 24 is the default. Speed work pays
+   in arena time and in play, not in strength.
 4. **GC speed-up.**
    - **Measured:** `DOTNET_GCgen0size=0x8000000` as an environment variable made heuristic arenas about 1.65× faster
      (84 s against 138 s for 300 games), with peak memory 376 MB. The profile showed `PollGC` at 27% of samples.

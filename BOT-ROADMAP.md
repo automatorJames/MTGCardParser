@@ -48,6 +48,10 @@ written. "Pairs" counts the deck pairs one agent won both games of.
 | Heuristic: no Exhume-like spell with nothing of its own to return | 50.4% over 2,000 games, pairs 85–78; Reanimator +8.0 points | kept: correct play |
 | Search only at key stops (stack, own main phases and combat, opponent's combat and end step) vs every stop | 51.3% over 300 games, pairs 12–8; a third fewer searched decisions, a quarter less time a game | adopted as the default |
 | Search with the prior alone (heuristic's choice within 0.02) vs none | 53.7% over 272 games, pairs 18–8 (stopped at 99%); White Weenie the only deck worse | adopted as the default |
+| Search with pruning alone vs none (prior on, pain lands fixed) | 48.0% over 300 games, pairs 10–17 | worse: off |
+| Search with 24 rollouts vs 48 | 50.0% over 300 games, pairs 9–8, half the rollouts | adopted as the default: 24, 48 and 96 play alike at horizon 1 |
+| Search with 20 candidates vs 10 | 48.8% over 300 games, pairs 13–16 | no gain: 10 kept |
+| Search guessing the opponent's deck (net decks weighted by the cards seen) vs knowing their list | 49.7% over 300 games, pairs 9–10 | as strong, and fair: the default; knowing the list is now the cheat (`read=0`) |
 
 ## Phase 1: measure well
 
@@ -132,7 +136,7 @@ improvements will be worth 2 to 5 points, so measurement comes first.
     - **What, in four parts:**
       1. **What's been seen.** *(Done: `GameObject.KnownTo`, kept in place by `HiddenInformation.Redeal`.)* Track, for each player, the hidden cards they know: revealed, looked at (Duress), bounced
          to hand, put on top by scry. A redeal keeps those where they are.
-      2. **Which deck it is.** Start from the net decks (`decks/premodern`) as a prior over archetypes. Weight each
+      2. **Which deck it is.** *(Done: `DeckModel`, the arena's default; it plays as well as knowing the list.)* Start from the net decks (`decks/premodern`) as a prior over archetypes. Weight each
          list by how likely it is to have produced the cards seen so far, and draw a list from that weighting for each
          rollout. Cards seen that no list has get a small allowance, so a changed list or a home brew still fits. With
          nothing seen, it's the field, weighted by how often each archetype appears. The corpus of card definitions is

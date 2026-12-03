@@ -8,7 +8,7 @@ using MTGEngine.Core;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=48] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=4]</c>:
+/// <c>arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=24] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=4]</c>:
 /// agent A against agent B over random corpus deck pairs. Each pair is played twice, each agent taking each deck once
 /// and each seat once, so neither a better deck nor going first favours either side. Agents:
 /// <list type="bullet">
@@ -19,7 +19,7 @@ namespace ConsoleUtility;
 /// <item><c>tree</c>: <see cref="TreeSearchAgent"/> with heuristic rollouts and fallback (<c>iterations</c>, <c>explore</c>; the rollout budget by default).</item>
 /// </list>
 /// An agent can carry settings of its own, overriding the arena-wide ones: <c>search,eval=fit.json,rollouts=96,horizon=2</c>
-/// (<c>eval</c>: weights saved by evalcheck; <c>targets</c>, <c>candidates</c>, <c>combat</c>, <c>prune</c>, <c>prior</c>, <c>keystops</c>; <c>fetch=0</c>: the heuristic agent ignores what a fetch land finds; <c>animate=0</c>: it animates creature lands only at random; <c>ramp=0</c>: it never activates a mana ability payment doesn't use (Lotus Petal, Gaea's Cradle); <c>reanimate=0</c>: it casts Exhume with nothing to return; <c>read=1</c>: the search guesses the opponent's deck from the format's playable lists and the cards it has seen, rather than knowing it; <c>extra</c>: the heuristic
+/// (<c>eval</c>: weights saved by evalcheck; <c>targets</c>, <c>candidates</c>, <c>combat</c>, <c>prune</c>, <c>prior</c>, <c>keystops</c>; <c>fetch=0</c>: the heuristic agent ignores what a fetch land finds; <c>animate=0</c>: it animates creature lands only at random; <c>ramp=0</c>: it never activates a mana ability payment doesn't use (Lotus Petal, Gaea's Cradle); <c>reanimate=0</c>: it casts Exhume with nothing to return; <c>read=0</c>: the search knows the opponent's decklist, a cheat (by default it guesses their deck from the format's playable lists and the cards it has seen; with no lists for the format, it knows it); <c>threads</c>: how many of a search's rollouts run at once (all the cores by default); <c>extra</c>: the heuristic
 /// agent's chance of attacking with a creature its plan leaves out).
 /// With <c>decks=premodern</c> (a folder under <c>decks/</c>), each pair is two playable tournament decks of different
 /// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
@@ -38,15 +38,15 @@ static class ArenaCommands
         var pairs = Number("pairs", 20);
         var seed = Number("seed", 1);
         var maxTurns = Number("maxturns", 40);
-        var search = new SearchOptions(Rollouts: Number("rollouts", 48), Horizon: Number("horizon", 1), Combat: Number("combat", 1) != 0);
+        var search = new SearchOptions(Rollouts: Number("rollouts", 24), Horizon: Number("horizon", 1), Combat: Number("combat", 1) != 0);
 
         var evaluators = new Dictionary<string, BoardEvaluator>();
-        DeckModel deckModel = null;
-        DeckModel Decks()
-        {
-            lock (evaluators)
-                return deckModel ??= new DeckModel(NetDecks.Load(rulesPath, "decks").Where(x => x.Format == Text("decks", "") && x.Playable).Select(x => x.Deck).ToList());
-        }
+        // The decks a search guesses the opponent's from: the format's playable lists (none: it knows the opponent's).
+        var deckModel = new Lazy<DeckModel>(() =>
+            Text("decks", "") is { Length: > 0 } format && Directory.Exists("decks")
+            && NetDecks.Load(rulesPath, "decks").Where(x => x.Format == format && x.Playable).Select(x => x.Deck).ToList() is { Count: > 0 } lists
+                ? new DeckModel(lists)
+                : null);
         IDecisionMaker Make(string spec, int agentSeed)
         {
             // kind[,setting=value...]: settings override the arena-wide ones for this agent alone.
@@ -67,7 +67,8 @@ static class ArenaCommands
                 PriorMargin = Real("prior", search.PriorMargin),
                 KeyStops = Whole("keystops", search.KeyStops ? 1 : 0) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
-                Decks = Whole("read", 0) != 0 ? Decks() : null,
+                Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
+                Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
             };
             return parts[0] switch
             {
@@ -99,6 +100,8 @@ static class ArenaCommands
         var stopEarly = Number("stop", 0) != 0;
         var stoppedAt = 0;
         using var stop = new CancellationTokenSource();
+        // Games are handed out in order, to this machine's threads and (workers=1) to the bot workers' batches alike.
+        var queue = new ArenaWorkers.GameQueue(pairs * 2);
 
         GameResult Play(int g)
         {
@@ -137,6 +140,9 @@ static class ArenaCommands
         void Record(GameResult result, string where)
         {
             var g = result.Game;
+            // A game played twice (a straggler's copy, ArenaWorkers) counts once.
+            if (!queue.Finish(g))
+                return;
             if (result.Error is not null)
                 errors.Add(result.Error);
             played[g] = (result.Outcome, result.Turn, new SearchStats { Searched = result.Searched, Seconds = result.Seconds, Rollouts = result.Rollouts, FailedRollouts = result.FailedRollouts });
@@ -171,8 +177,6 @@ static class ArenaCommands
             return;
         }
 
-        // Games are handed out in order, to this machine's threads and (workers=1) to the bot workers' batches alike.
-        var queue = new ArenaWorkers.GameQueue(pairs * 2);
         var remote = Text("workers", "0") is "0" or ""
             ? Task.CompletedTask
             : ArenaWorkers.Run(Text("workers", "1"), rulesPath, settings, a, b, queue, result => Record(result, " remotely"), stop.Token);
@@ -181,7 +185,10 @@ static class ArenaCommands
             // Once the queue is empty, a worker's failed batch may still come back to it: wait for the workers to finish.
             while (!stop.IsCancellationRequested)
                 if (queue.TryTake(out var g))
+                {
                     Record(Play(g), "");
+                    queue.Release([g]);
+                }
                 else if (remote.IsCompleted)
                     break;
                 else
