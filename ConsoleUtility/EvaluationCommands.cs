@@ -72,6 +72,7 @@ static class EvaluationCommands
         var clock = Stopwatch.StartNew();
         var collected = new ConcurrentBag<Sample>();
         var decided = 0;
+        var finished = 0;
         Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = Number("parallel", -1) }, g =>
         {
             var gameSeed = seed + g;
@@ -85,6 +86,12 @@ static class EvaluationCommands
             catch (Exception)
             {
                 return;
+            }
+            finally
+            {
+                // Progress on stderr: search games take hours.
+                if (Interlocked.Increment(ref finished) is var done && done % 50 == 0)
+                    Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] {done} of {games} games");
             }
             if (game.State.Winner is not { } winner)
                 return;

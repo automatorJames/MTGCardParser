@@ -50,6 +50,7 @@ written. "Pairs" counts the deck pairs one agent won both games of.
 | Search with the prior alone (heuristic's choice within 0.02) vs none | 53.7% over 272 games, pairs 18–8 (stopped at 99%); White Weenie the only deck worse | adopted as the default |
 | Search with pruning alone vs none (prior on, pain lands fixed) | 48.0% over 300 games, pairs 10–17 | worse: off |
 | Search with 24 rollouts vs 48 | 50.0% over 300 games, pairs 9–8, half the rollouts | adopted as the default: 24, 48 and 96 play alike at horizon 1 |
+| Search with 12 rollouts vs 24 | 44.0% over 224 games, pairs 5–18 (stopped at 99%); 17 minutes on two workers alone | worse: 24 is about the least that keeps full strength; fewer is a lever for easier levels (item 18) |
 | Search with 20 candidates vs 10 | 48.8% over 300 games, pairs 13–16 | no gain: 10 kept |
 | Search guessing the opponent's deck (net decks weighted by the cards seen) vs knowing their list | 49.7% over 300 games, pairs 9–10 | as strong, and fair: the default; knowing the list is now the cheat (`read=0`) |
 
@@ -120,7 +121,7 @@ improvements will be worth 2 to 5 points, so measurement comes first.
       than a rollout count, so the bot thinks about one second regardless of hardware.
     - **Why:** the same thinking time gives better decisions.
     - **Cost:** small to medium.
-11. **Tune horizon and budget.**
+11. **Tune horizon and budget.** *(Done: horizon 1 beats 2; 24 rollouts plays as well as 48 and 96, 12 loses; 24 is the default.)*
     - **What:** test horizon 2 against 1, and 96 rollouts against 48, in the arena.
     - **Why:** each is a simple setting, and either may be worth several points.
     - **Cost:** runs only.
@@ -196,6 +197,7 @@ agent's.
 18. **Difficulty levels.**
     - **What:** set by rollout budget, horizon, and deliberate mistakes (sometimes pick the second-best candidate).
       Easy is the heuristic agent, hard is the full search.
+      Measured so far: 12 rollouts scores 44% against 24, so the budget alone gives a step between them.
     - **How to tell:** check with the arena that each level beats the one below by a clear margin.
     - **Cost:** small.
 19. **Personalities.**
