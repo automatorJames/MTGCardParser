@@ -42,6 +42,8 @@ public sealed class RunState
     public JsonObject? Stopped { get; private set; }
     /// <summary>evalcheck: games finished, and decided (won by someone).</summary>
     public (int Done, int Decided) Progress { get; private set; }
+    /// <summary>evalcheck: when each game finished (all on the run's machine: a fit plays only there).</summary>
+    public ImmutableList<DateTime> FitGames { get; private set; } = [];
     public DateTime LastEvent { get; private set; }
 
     long _offset;
@@ -85,9 +87,10 @@ public sealed class RunState
                     return;
                 var games = Games.ToBuilder();
                 var notes = Notes.ToBuilder();
+                var fit = FitGames.ToBuilder();
                 foreach (var line in Encoding.UTF8.GetString(bytes, 0, end + 1).Split('\n', StringSplitOptions.RemoveEmptyEntries))
-                    Apply(line, games, notes);
-                (Games, Notes) = (games.ToImmutable(), notes.ToImmutable());
+                    Apply(line, games, notes, fit);
+                (Games, Notes, FitGames) = (games.ToImmutable(), notes.ToImmutable(), fit.ToImmutable());
                 _offset += end + 1;
             }
             catch (IOException)
@@ -97,7 +100,7 @@ public sealed class RunState
         }
     }
 
-    void Apply(string line, ImmutableList<GameRecord>.Builder games, ImmutableList<WorkerNote>.Builder notes)
+    void Apply(string line, ImmutableList<GameRecord>.Builder games, ImmutableList<WorkerNote>.Builder notes, ImmutableList<DateTime>.Builder fit)
     {
         JsonObject e;
         try
@@ -126,6 +129,7 @@ public sealed class RunState
                 break;
             case "progress":
                 Progress = (I("done"), I("decided"));
+                fit.Add(at);
                 break;
             case "stopped":
                 Stopped = e;

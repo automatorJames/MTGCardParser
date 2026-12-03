@@ -14,12 +14,18 @@
     var hourAgo = DateTime.UtcNow.AddHours(-1);
     var games = runs.Where(x => x.Kind == "arena").SelectMany(x => x.Games).ToList();
     var lastHour = games.Where(g => g.At > hourAgo).ToList();
-    var names = boxes.Select(x => x.Name).Concat(games.Select(g => g.Machine)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    // Fit games (evalcheck) are all played on the machine that runs the fit.
+    var fits = runs.Where(x => x.Kind == "evalcheck").SelectMany(x => x.FitGames.Select(at => (x.Machine, At: at))).ToList();
+    var names = boxes.Select(x => x.Name).Concat(games.Select(g => g.Machine)).Concat(fits.Select(f => f.Machine))
+        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    bool On(string machine, string name) => machine.Equals(name, StringComparison.OrdinalIgnoreCase);
     var contribution = names.Select(name => (
             Name: name,
-            Box: boxes.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)),
-            All: games.Count(g => g.Machine.Equals(name, StringComparison.OrdinalIgnoreCase)),
-            Hour: lastHour.Count(g => g.Machine.Equals(name, StringComparison.OrdinalIgnoreCase))))
+            Box: boxes.FirstOrDefault(x => On(x.Name, name)),
+            All: games.Count(g => On(g.Machine, name)),
+            Hour: lastHour.Count(g => On(g.Machine, name)),
+            FitAll: fits.Count(f => On(f.Machine, name)),
+            FitHour: fits.Count(f => On(f.Machine, name) && f.At > hourAgo)))
         .OrderByDescending(x => x.Hour).ThenByDescending(x => x.All).ToList();
 }
 
@@ -61,9 +67,15 @@ else
     <table class="data">
         <thead>
             <tr>
+                <th></th><th></th>
+                <th colspan="6" style="text-align: center">Arena games</th>
+                <th colspan="2" style="text-align: center">Fit games</th>
+            </tr>
+            <tr>
                 <th>Box</th><th class="num">Cores</th>
-                <th class="num">Last hour</th><th class="num">Share</th><th style="width: 22%"></th>
-                <th class="num">All recorded</th><th class="num">Share</th><th style="width: 22%"></th>
+                <th class="num">Last hour</th><th class="num">Share</th><th style="width: 17%"></th>
+                <th class="num">All recorded</th><th class="num">Share</th><th style="width: 17%"></th>
+                <th class="num">Last hour</th><th class="num">All recorded</th>
             </tr>
         </thead>
         <tbody>
@@ -80,13 +92,17 @@ else
                     <td class="num">@Fmt.Number(c.All)</td>
                     <td class="num">@Fmt.Percent(allShare, 0)</td>
                     <td><div class="meter" title="@Fmt.Percent(allShare)"><div style="width: @Fmt.Percent(allShare)"></div></div></td>
+                    <td class="num">@(c.FitAll > 0 ? Fmt.Number(c.FitHour) : "")</td>
+                    <td class="num">@(c.FitAll > 0 ? Fmt.Number(c.FitAll) : "")</td>
                 </tr>
             }
         </tbody>
     </table>
     <div class="subtle" style="margin-top: 6px">
         Arena games each box finished first, from the runs recorded under the training home. A game played twice (a box
-        helping with another's slow last games) counts for the box that finished it first.
+        helping with another's slow last games) counts for the box that finished it first. Fit games are evalcheck's
+        self-play games for fitting the board evaluation; they're played on the machine that runs the fit, and only fits
+        started since runs began recording themselves are counted.
     </div>
 </div>
 

@@ -33,6 +33,13 @@
                 }
             }
         </div>
+        @foreach (var fit in Runs.Where(r => r.Kind == "evalcheck" && r.Machine.Equals(Machine.Name, StringComparison.OrdinalIgnoreCase)))
+        {
+            <div style="margin-top: 6px">
+                <a href="@($"runs/{fit.Id}")">Fitting the board evaluation</a>
+                <div class="subtle">@Fmt.Number(fit.Progress.Done) of @Fmt.Number(fit.TotalGames) games · @Fmt.Duration(fit.Elapsed) so far</div>
+            </div>
+        }
         @foreach (var job in Machine.Jobs.Where(x => x.State == "running"))
         {
             var run = RunOf(job);

@@ -88,7 +88,8 @@ public sealed class WorkerMonitor(MonitorPaths paths, RunStore runs, ILogger<Wor
         var recent = runs.All().Where(x => x.Machine.Equals(me, StringComparison.OrdinalIgnoreCase)).Take(30).ToList();
         var going = recent.Where(x => x.Status == RunStatus.Running).ToList();
         var jobs = recent.SelectMany(x => x.JobsOn(me)).OrderByDescending(x => x.Started).Take(25).ToImmutableList();
-        var inProcess = going.Count(x => x.Kind == "arena" && x.Text("workers") is "0" or null && x.Text("parallel") != "0");
+        // A fit, or an arena without workers, plays here in-process.
+        var inProcess = going.Count(x => x.Kind == "evalcheck" || x.Kind == "arena" && x.Text("workers") is "0" or null && x.Text("parallel") != "0");
         var parallel = going.Select(x => int.TryParse(x.Text("parallel"), out var p) ? p : 0).FirstOrDefault(p => p > 0);
         return new MachineStatus(me, true, null, null, Environment.ProcessorCount, 1, jobs.Count(x => x.State == "running") + inProcess, 0,
             null, jobs, DateTime.UtcNow, DateTime.UtcNow,
