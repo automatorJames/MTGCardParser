@@ -31,7 +31,7 @@ public sealed record SearchOptions(
     double PriorMargin = 0.02,
     BoardEvaluator Evaluator = null,
     Func<int, IDecisionMaker> RolloutPolicy = null,
-    bool KeyStops = false);
+    bool KeyStops = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats

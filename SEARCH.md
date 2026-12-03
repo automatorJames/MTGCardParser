@@ -48,11 +48,13 @@ plays one game of the search against the heuristic agent and prints every search
 rollouts and win chances, and once a turn the searcher's hand and both boards, for reading what it does. `deck=` and
 `against=` choose the archetypes (any part of the name).
 
-With `KeyStops` (`keystops=1` in the arena; off by default until measured), the search runs only at the priority stops
+With `KeyStops` (on by default; `keystops=0` in the arena turns it off), the search runs only at the priority stops
 where acting can matter (`SearchAgent.KeyStop`): anything on the stack; its own main phases and combat up to blockers;
 an opponent's start of combat, attack and end step. The rest (upkeeps, draw steps, combat damage, end of combat, an
 opponent's main phases with the stack empty, its own end step) go to the fallback. Rollouts can't tell acting there from
 acting at the next stop, yet each cost a full search, and they're where the search cast card draw on its own upkeep.
+Against the full search it scored 51.3% over 300 games (pairs 12–8), with a third fewer searched decisions and a
+quarter less time a game.
 
 ### The tree search
 

@@ -41,6 +41,7 @@ written. "Pairs" counts the deck pairs one agent won both games of.
 | Heuristic: a fetch land counts the colours it can find (land choice, and which land it fetches) vs not | 50.2% over 2,000 games, pairs 69–69 | neutral, kept: correct play, and the search's prior defers to the heuristic's land choice |
 | Heuristic: creature lands animated to attack (nothing can block and kill it) or to block (survives or kills), preferred over basics from three lands; an ability's cost paid from its own source last | 51.6% over 2,000 games, pairs 79–58; Landstill +8.8 points, UR Control +10.6 | adopted |
 | Evaluation term: spare lands in hand (beyond the first) | fitted +0.06 (coherent) and +0.33 (Premodern) on top of Hand | rejected: a land in hand isn't worth less than a spell in heuristic games; Gush's cost is tempo past the horizon |
+| Search only at key stops (stack, own main phases and combat, opponent's combat and end step) vs every stop | 51.3% over 300 games, pairs 12–8; a third fewer searched decisions, a quarter less time a game | adopted as the default |
 
 ## Phase 1: measure well
 

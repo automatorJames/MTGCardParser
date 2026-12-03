@@ -70,7 +70,7 @@ user's priorities, in their words and since:
     - heuristic: `instants=`, `abilities=`, `extra=`, `roles=`, `yes=`, `lands=`, `abilityroles=`, `mulligan=`, `fetch=`, `animate=`.
   - **Speed:** heuristic-vs-heuristic runs about 1,000 games in 3–5 minutes. Search-vs-search runs 200 games in
     1.5–4 hours.
-- **searchtrace:** `searchtrace rules.jsonl seed=5 [decks=premodern] [maxturns=40] [deck=landstill] [against=goblins] [keystops=1]` plays one search-vs-heuristic
+- **searchtrace:** `searchtrace rules.jsonl seed=5 [decks=premodern] [maxturns=40] [deck=landstill] [against=goblins] [keystops=0]` plays one search-vs-heuristic
   game and prints every searched decision with its candidates. `TRACE_ALL=1` also prints the options offered on the
   opponent's turns.
 - **evalcheck:**
