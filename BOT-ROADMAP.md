@@ -52,6 +52,7 @@ written. "Pairs" counts the deck pairs one agent won both games of.
 | Search with 24 rollouts vs 48 | 50.0% over 300 games, pairs 9–8, half the rollouts | adopted as the default: 24, 48 and 96 play alike at horizon 1 |
 | Search with the prior's margin at 0.05 vs 0.02 | 48.8% over 300 games, pairs 12–16; 26 minutes on two workers alone | no gain: 0.02 kept |
 | Search with the prior's margin at 0.01 vs 0.02 | 50.7% over 300 games (decided 45.0%–56.3%), pairs 15–14; 20 minutes on four workers | even either side of 0.02: 0.02 kept, and the margin is done |
+| Search trying the 5 likeliest targets of a targeting spell vs 3 | 49.3% over 300 games (decided 43.7%–55.0%), pairs 15–18; 23 minutes on four workers | no gain: 3 kept |
 | Search with 12 rollouts vs 24 | 44.0% over 224 games, pairs 5–18 (stopped at 99%); 17 minutes on two workers alone | worse: 24 is about the least that keeps full strength; fewer is a lever for easier levels (item 18) |
 | Search with 20 candidates vs 10 | 48.8% over 300 games, pairs 13–16 | no gain: 10 kept |
 | Search guessing the opponent's deck (net decks weighted by the cards seen) vs knowing their list | 49.7% over 300 games, pairs 9–10 | as strong, and fair: the default; knowing the list is now the cheat (`read=0`) |
