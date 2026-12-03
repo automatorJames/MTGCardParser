@@ -93,10 +93,10 @@ public sealed class SearchTests
     }
 
     [Fact]
-    public void WithALandToPlayNeitherPassingNorAManaAbilityIsACandidate()
+    public void PrunedWithALandToPlayNeitherPassingNorAManaAbilityIsACandidate()
     {
         // Two different lands in hand (so there's a search) and a forest in play whose mana ability is offered.
-        var search = new SearchAgent(new PassiveAgent(), new SearchOptions(Rollouts: 8, Seed: 2));
+        var search = new SearchAgent(new PassiveAgent(), new SearchOptions(Rollouts: 8, Seed: 2, Prune: true));
         var game = GameExtensions.Started(
             Cards.DeckOf("A", (Cards.Basic("Forest"), 10), (Cards.Basic("Mountain"), 10)),
             Cards.DeckOf("B", (Cards.Basic("Forest"), 20)), search, new PassiveAgent());

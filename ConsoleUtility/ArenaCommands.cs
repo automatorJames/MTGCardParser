@@ -57,7 +57,7 @@ static class ArenaCommands
                 Combat = Whole("combat", search.Combat ? 1 : 0) != 0,
                 TargetOptions = Whole("targets", search.TargetOptions),
                 MaxCandidates = Whole("candidates", search.MaxCandidates),
-                Prune = Whole("prune", 1) != 0,
+                Prune = Whole("prune", search.Prune ? 1 : 0) != 0,
                 PriorMargin = Real("prior", search.PriorMargin),
                 KeyStops = Whole("keystops", search.KeyStops ? 1 : 0) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,

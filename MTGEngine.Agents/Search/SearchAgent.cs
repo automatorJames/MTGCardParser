@@ -27,8 +27,8 @@ public sealed record SearchOptions(
     bool Redeal = true,
     bool Combat = true,
     int TargetOptions = 3,
-    bool Prune = true,
-    double PriorMargin = 0.02,
+    bool Prune = false,
+    double PriorMargin = 0,
     BoardEvaluator Evaluator = null,
     Func<int, IDecisionMaker> RolloutPolicy = null,
     bool KeyStops = true);
