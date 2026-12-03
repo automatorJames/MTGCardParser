@@ -299,9 +299,9 @@ These games mostly measured deck luck (see **Decks** above), and a third of them
 
 ## What limits it now
 
-1. **The board evaluation's weights are set by hand** (`EVALUATION.md`). An earlier fit on random games suggested
-   that the clock (how fast each side is killing the other) is underweighted about eightfold. A fit on the search's own
-   games is under way, to be tested in the arena.
+1. **The board evaluation sees too little** (`EVALUATION.md`). Its weights are not the problem: weights fitted on
+   1,200 of the search's own games predicted the winner barely better than the hand-set ones (71.7% against 70.9%)
+   and played no better (48.0%). Gains now need new things for it to count, not new weights for the old ones.
 2. **The value of X and how costs are paid** are still left to the heuristic agent. Modes are planned; these could be
    planned the same way, by stopping a copy of the game at the prompt.
 3. **The heuristic agent is simple.** It doesn't hold back removal for a better target, bluff, or play around combat
