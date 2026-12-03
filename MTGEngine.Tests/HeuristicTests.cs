@@ -188,4 +188,36 @@ public sealed class HeuristicTests
         Assert.True(FactoryGame(animateLands: true).State.Player(Them).Life < 20);
         Assert.Equal(20, FactoryGame(animateLands: false).State.Player(Them).Life);
     }
+
+    /// <summary>A Forest and the named mana source in play, a creature in hand that needs both; my turn played by the heuristic agent.</summary>
+    static Game RampGame(string source, string[] creatures, int creatureCost, bool ramp)
+    {
+        var bear = Cards.Vanilla("Bear", "{1}{G}", 2, 2);
+        var big = Cards.Vanilla("Big", $"{{{creatureCost - 1}}}{{G}}", 4, 4);
+        var game = GameExtensions.Started(Cards.DeckOf("A", (Cards.Named(source), 1), (bear, 3), (big, 1), (Cards.Basic("Forest"), 15)), Cards.DeckOf("B", (Cards.Basic("Island"), 20)),
+            new HeuristicAgent(1, abilityChance: 0, ramp: ramp), new PassiveAgent());
+        foreach (var card in game.State.Player(Me).Hand.ToList())
+            game.MoveToZone(card, Zone.Library);
+        void Put(string name, Zone zone) =>
+            game.MoveToZone(game.State.Player(Me).Library.Select(game.State.Object).First(x => x.Card.Name == name).Id, zone, Me);
+        Put(source, Zone.Battlefield);
+        Put("Forest", Zone.Battlefield);
+        foreach (var name in creatures)
+            Put(name, Zone.Battlefield);
+        Put("Big", Zone.Hand);
+        // No land to play this turn: the creature is cast with the source's mana or not at all.
+        foreach (var forest in game.State.Player(Me).Library.Where(id => game.State.Object(id).Card.IsLand).ToList())
+            game.MoveToZone(forest, Zone.Exile);
+        game.Run(maxTurns: 1);
+        return game;
+    }
+
+    [Theory]
+    [InlineData("Lotus Petal", new string[0], 2)]
+    [InlineData("Gaea's Cradle", new[] { "Bear", "Bear" }, 3)]
+    public void AManaSourcePaymentDoesntUseIsActivatedForASpellInHand(string source, string[] creatures, int cost)
+    {
+        Assert.Contains(RampGame(source, creatures, cost, ramp: true).State.Battlefield, x => x.Card.Name == "Big");
+        Assert.DoesNotContain(RampGame(source, creatures, cost, ramp: false).State.Battlefield, x => x.Card.Name == "Big");
+    }
 }

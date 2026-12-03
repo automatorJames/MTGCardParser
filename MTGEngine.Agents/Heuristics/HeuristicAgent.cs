@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -54,6 +54,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
 
         if (castByRole && Spell(state, me, options, myTurn, mainPhase) is { } spell)
             return DecisionResponse.Choose(spell);
+        if (ramp && mainPhase && Ramp(state, me, options) is { } mana)
+            return Activate(state, options, mana);
         if (!castByRole)
         {
             // The first version: the costliest spell on its own main phase, any castable spell now and then otherwise.
@@ -76,6 +78,49 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (abilities.Count > 0 && _rng.NextDouble() < abilityChance)
             return Activate(state, options, abilities[_rng.Next(abilities.Count)]);
         return DecisionResponse.Pass;
+    }
+
+    /// <summary>
+    /// A mana ability that payment doesn't tap by itself (Gaea's Cradle, Priest of Titania, Lotus Petal), to activate on
+    /// its own main phase when a spell in hand that isn't castable now could be with its mana too: those that only tap
+    /// first, then those that sacrifice their permanent.
+    /// </summary>
+    static int? Ramp(GameState state, PlayerId me, ImmutableList<LegalAction> options)
+    {
+        var ramps = Enumerable.Range(0, options.Count)
+            .Select(i => (Index: i, Ability: options[i] is ActivateAbility a ? Ability(state, a) as ActivatedAbility : null))
+            .Where(x => x.Ability is not null)
+            .Select(x => (x.Index, Extra: ExtraMana(state, me, x.Ability), Sacrifices: x.Ability.Costs.Any(c => c is ActionCost)))
+            .Where(x => x.Extra > 0)
+            .ToList();
+        if (ramps.Count == 0)
+            return null;
+        var castable = options.OfType<CastSpell>().Select(x => x.Card).ToHashSet();
+        var have = ManaPayment.Sources(state, me).Sum(x => x.Amount) + state.Player(me).Pool.Total;
+        var most = have + ramps.Sum(x => x.Extra);
+        var wanted = state.Player(me).Hand.Where(id => !castable.Contains(id)).Select(state.Object)
+            .Any(x => x is not null && !x.Card.IsLand && !x.Card.IsInstant && x.Card.ManaCost.ManaValue > have && x.Card.ManaCost.ManaValue <= most);
+        return wanted ? ramps.OrderBy(x => x.Sacrifices).ThenByDescending(x => x.Extra).First().Index : null;
+    }
+
+    /// <summary>The mana a mana ability payment doesn't use would make (0 for others, and for those with costs beyond tapping or sacrificing itself): for "for each", the creatures its controller has, as a guess.</summary>
+    static int ExtraMana(GameState state, PlayerId me, ActivatedAbility ability)
+    {
+        if (ManaPayment.PaysAutomatically(ability) || !ability.Costs.All(c => c is TapSelf or ActionCost { Action: Sacrifice { Objects: Self } }))
+            return 0;
+        var creatures = state.Battlefield.Count(x => x.Controller == me && Characteristics.Of(state, x).IsCreature);
+        // "Add {g} for each creature you control."
+        if (ability.Effect is ForEachOf { Effect: AddMana })
+            return creatures;
+        if ((ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect) is not AddMana add || add.Options.Count == 0)
+            return 0;
+        return add.Options.Max(o => o switch
+        {
+            ManaAmount { Count: null } mana => mana.Symbols.Count(),
+            ManaAmount => creatures,
+            ManaChoice => 1,
+            _ => 0,
+        });
     }
 
     DecisionResponse Activate(GameState state, ImmutableList<LegalAction> options, int pick)

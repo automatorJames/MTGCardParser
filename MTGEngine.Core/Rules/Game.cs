@@ -839,8 +839,9 @@ public sealed partial class Game
                 {
                     case ActivatedAbility activated when obj.Controller == player
                         || limits.Any(t => t.Kind == "AnyPlayer") && !Flatten(activated.Costs).Any(c => c is TapSelf or UntapSelf or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: Self } }):
-                        // Mana abilities that only tap are used as payment needs them; others ("{1}: add {r}", "sacrifice this: add {c}") are activated for the pool.
-                        if (activated.Effect is AddMana && activated.Costs.All(x => x is TapSelf))
+                        // Mana abilities that only tap are used as payment needs them; others ("{1}: add {r}", "sacrifice this: add {c}",
+                        // "add {g} for each elf", which payment doesn't count) are activated for the pool.
+                        if (activated.Effect is AddMana && ManaPayment.PaysAutomatically(activated))
                             continue;
                         if (sorceryOnly && !sorcerySpeed)
                             continue;
@@ -1303,8 +1304,8 @@ public sealed partial class Game
         // What the costs took, for "the sacrificed creature's power", "the discarded card's mana value".
         bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(costBindings).SetItem("#cost", paid.ToImmutableList());
 
-        // A mana ability doesn't use the stack; "spend this mana only to …" after it restricts what it made.
-        if (effect is AddMana or LetVariable { Effect: AddMana })
+        // A mana ability doesn't use the stack ("add {g} for each elf" is one too); "spend this mana only to …" after it restricts what it made.
+        if (effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana })
         {
             Interpreter.Execute(effect, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Bindings: bindings.ToDictionary()));
             var abilities = Characteristics.AbilitiesOf(State, State.Object(source) ?? obj);
