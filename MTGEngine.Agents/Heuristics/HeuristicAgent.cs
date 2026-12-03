@@ -80,6 +80,18 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         return DecisionResponse.Pass;
     }
 
+    /// <summary>Whether the spell is one to cast on its own main phase, by its role.</summary>
+    bool CastsOnMainPhase(GameState state, PlayerId me, CardDefinition card) =>
+        !(skipEmptyReanimation && NothingToReanimate(state, me, card)) && CardRoles.Of(card) switch
+        {
+            Role.Permanent => !card.IsInstant,
+            Role.Removal => TheyHaveCreatures(state, me),
+            Role.Sweeper => Behind(state, me),
+            Role.Counter or Role.Trick => false,
+            Role.CardFlow => !card.IsInstant,
+            _ => true,
+        };
+
     /// <summary>
     /// Whether the spell returns cards from graveyards to the battlefield without targeting them ("each player puts a
     /// creature card from their graveyard onto the battlefield") and its caster's graveyard has no card of the kind.
@@ -101,7 +113,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// its own main phase when a spell in hand that isn't castable now could be with its mana too: those that only tap
     /// first, then those that sacrifice their permanent.
     /// </summary>
-    static int? Ramp(GameState state, PlayerId me, ImmutableList<LegalAction> options)
+    int? Ramp(GameState state, PlayerId me, ImmutableList<LegalAction> options)
     {
         var ramps = Enumerable.Range(0, options.Count)
             .Select(i => (Index: i, Ability: options[i] is ActivateAbility a ? Ability(state, a) as ActivatedAbility : null))
@@ -115,7 +127,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var have = ManaPayment.Sources(state, me).Sum(x => x.Amount) + state.Player(me).Pool.Total;
         var most = have + ramps.Sum(x => x.Extra);
         var wanted = state.Player(me).Hand.Where(id => !castable.Contains(id)).Select(state.Object)
-            .Any(x => x is not null && !x.Card.IsLand && !x.Card.IsInstant && x.Card.ManaCost.ManaValue > have && x.Card.ManaCost.ManaValue <= most);
+            .Any(x => x is not null && !x.Card.IsLand && x.Card.ManaCost.ManaValue > have && x.Card.ManaCost.ManaValue <= most && CastsOnMainPhase(state, me, x.Card));
         return wanted ? ramps.OrderBy(x => x.Sacrifices).ThenByDescending(x => x.Extra).First().Index : null;
     }
 
@@ -227,15 +239,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return Best(x => CardRoles.Of(x.Card) == Role.Counter);
 
         if (mainPhase)
-            return Best(x => CardRoles.Of(x.Card) switch
-            {
-                Role.Permanent => !x.Card.IsInstant,
-                Role.Removal => TheyHaveCreatures(state, me),
-                Role.Sweeper => Behind(state, me),
-                Role.Counter or Role.Trick => false,
-                Role.CardFlow => !x.Card.IsInstant,
-                _ => true,
-            });
+            return Best(x => CastsOnMainPhase(state, me, x.Card));
 
         if (!state.StackIsEmpty)
             return _rng.NextDouble() < instantChance / 4 ? Best(x => CardRoles.Of(x.Card) is not (Role.Counter or Role.Sweeper)) : null;
