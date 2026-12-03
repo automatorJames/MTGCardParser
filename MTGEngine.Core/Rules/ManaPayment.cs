@@ -2,7 +2,7 @@ namespace MTGEngine.Core;
 
 /// <summary>
 /// Paying mana costs from the pool and from untapped mana sources: basic lands by their type, and permanents with a
-/// "{T}: add …" ability. Finds an assignment of sources to the cost's symbols (colored first, then hybrid, then
+/// "{T}: add …" ability (also one that hurts its controller as well, a pain land's). Finds an assignment of sources to the cost's symbols (colored first, then hybrid, then
 /// generic) and taps them. Mana abilities don't use the stack.
 /// </summary>
 public static class ManaPayment
@@ -39,8 +39,36 @@ public static class ManaPayment
         return pool;
     }
 
-    /// <summary>A permanent that can be tapped for mana now, with the colors it could make (null entry = colorless).</summary>
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false);
+    /// <summary>
+    /// A permanent that can be tapped for mana now, with the colors it could make (null entry = colorless). Colors made by
+    /// an ability that also hurts its controller ("{T}: add {u} or {b}. this land deals 1 damage to you") come after the
+    /// others, so the painless ones are used where they'll do, and <see cref="Riders"/> holds what else each does.
+    /// </summary>
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default)
+    {
+        /// <summary>What else tapping this for <paramref name="color"/> does, or null when it only makes mana.</summary>
+        public IReadOnlyList<Effect> RiderFor(Color? color) => Riders.IsDefault ? null : Riders.FirstOrDefault(x => x.Color == color).Rider;
+    }
+
+    /// <summary>Whether payment taps for this ability's mana as a cost needs it, so activating it alone only floats mana: it only taps, and only adds mana of set kinds (perhaps hurting its controller too).</summary>
+    public static bool PaysAutomatically(ActivatedAbility ability)
+    {
+        if (!ability.Costs.All(x => x is TapSelf))
+            return false;
+        var effect = ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect;
+        if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(IsPain))
+            effect = first;
+        return effect is AddMana add && add.Options.All(x => x is ManaAmount { Count: null } or ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" });
+    }
+
+    /// <summary>An effect a mana ability may have besides the mana for payment to use it: harm to its own controller alone, done as it's tapped.</summary>
+    static bool IsPain(Effect effect) =>
+        effect switch
+        {
+            DealDamage damage => damage.Portions.All(x => x.To is PlayerSelector { Kind: PlayerKind.You }),
+            LoseLife lose => lose.Player is PlayerSelector { Kind: PlayerKind.You },
+            _ => false,
+        };
 
     public static ImmutableList<Source> Sources(GameState state, PlayerId player, bool convoke = false, Purpose purpose = null)
     {
@@ -55,6 +83,7 @@ public static class ManaPayment
                 continue;
 
             List<Color?> options = [];
+            List<(Color?, IReadOnlyList<Effect>)> painful = [];
             var amount = 1;
 
             foreach (var subtype in traits.Subtypes)
@@ -68,8 +97,13 @@ public static class ManaPayment
                 if (!ability.Costs.All(x => x is TapSelf))
                     continue;
                 // "Add x mana in any combination of colors, where x is …": the mana, read as one.
-                if ((ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect) is not AddMana add)
+                var effect = ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect;
+                IReadOnlyList<Effect> rider = null;
+                if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(IsPain))
+                    (effect, rider) = (first, steps.Skip(1).ToList());
+                if (effect is not AddMana add)
                     continue;
+                List<Color?> made = rider is null ? options : [];
                 // "Spend this mana only to …" follows the mana ability it restricts.
                 if (index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is StaticAbility { Effect: ManaRestriction restriction } && !Allows(restriction, purpose, state, obj))
                     continue;
@@ -83,23 +117,30 @@ public static class ManaPayment
                             {
                                 amount = Math.Max(amount, colors.Count);
                                 foreach (var c in colors.Where(c => colors.Count == 1))
-                                    options.Add(c.Color);
+                                    made.Add(c.Color);
                                 if (colors.Count > 1 && colors.Select(x => x.Color).Distinct().Count() == 1)
-                                    options.Add(colors[0].Color);
+                                    made.Add(colors[0].Color);
                             }
                             break;
                         }
                         case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" }:
-                            options.AddRange(Colors.All.Select(x => (Color?)x));
+                            made.AddRange(Colors.All.Select(x => (Color?)x));
                             break;
                         case ManaChoice { Choice: "TheChosenColor" } when Colors.OfName(obj.Chosen("Color")) is { } chosen:
-                            options.Add(chosen);
+                            made.Add(chosen);
                             break;
                     }
+                if (rider is not null)
+                    painful.AddRange(made.Select(c => (c, rider)));
             }
 
+            // Painful colors only where no painless ability makes them, after the painless ones.
+            var painless = options.ToHashSet();
+            var riders = painful.Where(x => !painless.Contains(x.Item1)).DistinctBy(x => x.Item1).ToImmutableArray();
+            options.AddRange(riders.Select(x => x.Item1));
+
             if (options.Count > 0)
-                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow")));
+                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default));
         }
 
         // Convoke: each untapped creature (summoning sick or not) can pay for {1} or one mana of its color.

@@ -424,8 +424,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var landToPlay = _options.Prune && options.Any(x => x is PlayLand);
         for (var i = 0; i < options.Count; i++)
         {
-            // Mana abilities on their own only float mana that empties: costs tap for mana as they're paid.
-            if (_options.Prune && options[i] is ActivateAbility ability && HeuristicAgent.IsManaAbility(state, ability))
+            // Mana abilities on their own only float mana that empties: costs tap for mana as they're paid. Not those payment
+            // doesn't use (sacrifice this, {1}: add, mana by a count), whose mana is had only by activating them.
+            if (_options.Prune && options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
                 continue;
             if (landToPlay && options[i] is PassPriority)
                 continue;
@@ -441,6 +442,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             .OrderBy(i => i)
             .ToList();
     }
+
+    internal static bool PaidAutomatically(GameState state, ActivateAbility action) =>
+        state.Object(action.Source) is { } source && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(action.Index) is MTGRulesIR.Model.ActivatedAbility ability && ManaPayment.PaysAutomatically(ability);
 
     internal static string Key(GameState state, LegalAction action) =>
         action switch

@@ -1,3 +1,5 @@
+using MTGEngine.Agents.Heuristics;
+
 namespace MTGEngine.Tests;
 
 public sealed class ManaTests
@@ -42,5 +44,34 @@ public sealed class ManaTests
         Assert.True(ManaPayment.CanPay(game.State, you, ManaCost.Parse("{R}{G}{G}")));
         Assert.False(ManaPayment.CanPay(game.State, you, ManaCost.Parse("{R}{R}")));
         Assert.Equal(3, ManaPayment.MaxX(game.State, you, ManaCost.Parse("{X}")));
+    }
+
+    [Fact]
+    public void APainLandPaysForItsColorsAndHurtsOnlyForThem()
+    {
+        var you = new PlayerId(0);
+        var rat = Cards.Vanilla("Rat", "{1}{B}", 2, 1);
+        var game = GameExtensions.Started(
+            Cards.DeckOf("A", (Cards.Named("Underground River"), 1), (Cards.Named("City of Brass"), 1), (rat, 1), (Cards.Basic("Island"), 17)),
+            Cards.DeckOf("B", (Cards.Basic("Plains"), 20)),
+            new HeuristicAgent(1, abilityChance: 0), new PassiveAgent());
+        void Put(string name, Zone zone) =>
+            game.MoveToZone(game.State.Player(you).Hand.Concat(game.State.Player(you).Library).Select(game.State.Object).First(x => x.Card.Name == name).Id, zone, you);
+        foreach (var card in game.P0().Hand.ToList())
+            game.MoveToZone(card, Zone.Library);
+        Put("Underground River", Zone.Battlefield);
+        Put("Island", Zone.Battlefield);
+
+        // Black only from the river's painful ability; generic from its painless one.
+        Assert.True(ManaPayment.CanPay(game.State, you, ManaCost.Parse("{1}{B}")));
+        Assert.False(ManaPayment.CanPay(game.State, you, ManaCost.Parse("{B}{B}")));
+        var plan = ManaPayment.Plan(game.State, you, ManaCost.Parse("{2}"));
+        Assert.All(plan, x => Assert.Null(x.Source.RiderFor(x.Color)));
+
+        Put("Rat", Zone.Hand);
+        game.Run(maxTurns: 1);
+
+        Assert.Contains(game.State.Battlefield, x => x.Card.Name == "Rat");
+        Assert.Equal(19, game.State.Player(you).Life);
     }
 }

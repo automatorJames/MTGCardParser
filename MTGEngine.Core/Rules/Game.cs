@@ -1380,6 +1380,10 @@ public sealed partial class Game
             Emit(new Tapped(source.Id));
             Emit(new TappedForMana(source.Id, player));
             Emit(new ManaAdded(player, color, source.Amount));
+            // "This land deals 1 damage to you": what else the ability that made this color does.
+            if (source.RiderFor(color) is { } rider)
+                foreach (var step in rider)
+                    Interpreter.Execute(step, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
         }
 
         var usable = ManaPayment.Usable(State, player, purpose);
