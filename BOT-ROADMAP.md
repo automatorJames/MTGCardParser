@@ -125,12 +125,36 @@ improvements will be worth 2 to 5 points, so measurement comes first.
       a probe that stops at the prompt and one candidate per likely answer. "Cast Fireball for X = 5 at the
       opponent" becomes one candidate.
     - **Cost:** medium.
-13. **Better guesses about hidden cards.**
-    - **What:** each rollout now redeals the opponent's hand at random from the cards unseen. Weight the guess by
-      what the opponent did: a player who didn't play a land probably has none, and a player who left mana open
-      probably holds an instant. Bias toward the cards the deck is known to contain (in Shandalar, the opponent's
-      deck is known by colour).
-    - **Cost:** medium.
+13. **Reading the opponent: what they're playing and what they hold.** *(Next after the current arenas.)*
+    - **Now:** each rollout shuffles the opponent's hand and library together and deals them again. So the search knows
+      the opponent's exact decklist, which it shouldn't, and learns nothing from what they do. A card revealed from
+      their hand is forgotten at the next redeal.
+    - **What, in four parts:**
+      1. **What's been seen.** Track, for each player, the hidden cards they know: revealed, looked at (Duress), bounced
+         to hand, put on top by scry. A redeal keeps those where they are.
+      2. **Which deck it is.** Start from the net decks (`decks/premodern`) as a prior over archetypes. Weight each
+         list by how likely it is to have produced the cards seen so far, and draw a list from that weighting for each
+         rollout. Cards seen that no list has get a small allowance, so a changed list or a home brew still fits. With
+         nothing seen, it's the field, weighted by how often each archetype appears. The corpus of card definitions is
+         already known in full.
+      3. **What they hold, from what they did.** Weight each dealt hand by how likely the opponent was to act as they
+         did with it, using the heuristic agent as the model of the opponent (softened, so no hand is ruled out). A
+         player who didn't play a land probably has none. A player who passed with UU open and didn't use it at the
+         end of our turn probably holds a counterspell or an instant. This is importance sampling over the redeals:
+         deal many hands, weight them, and draw the rollouts' hands from the weighted set.
+      4. **Playing around it.** This mostly comes from the search once the guesses are right. Rollouts where the
+         opponent holds Counterspell punish casting the key spell into UU. Rollouts without one reward it. The search
+         weighs the two, and baiting with a lesser spell is already a candidate. The heuristic needs to counter the
+         right spells for this to work, since it plays the opponent in rollouts.
+    - **How to measure:** the arena can't show what the decklist cheat is worth, since both sides have it. So run the
+      honest version (parts 1 and 2) against the cheating one, then inference (part 3) against the honest version. Add
+      scenario tests: holding back the best spell into UU open from a deck that has shown counterspells, and not from
+      one that hasn't.
+    - **Published work:** determinization with inference (Cowling, Powley and Whitehouse on ISMCTS for Magic and
+      Hearthstone; particle-filter belief tracking in poker and Hearthstone bots). Deck prediction from seen cards is
+      a standard Hearthstone bot component.
+    - **Cost:** parts 1 and 2 medium; part 3 medium to large (it costs time per decision, so it's limited to the last
+      turn or two of the opponent's actions).
 14. **Instant-speed play.**
     - **What:** make sure holding a trick or removal for the opponent's turn, or for combat, is a real candidate. Test
       with scenarios: Giant Growth in response to a block, and a counterspell on the opponent's big spell.
