@@ -66,6 +66,9 @@ written. "Pairs" counts the deck pairs one agent won both games of.
 | Search whose rollouts use other abilities at a 0.02 chance vs 0.08 (abilities) | 49.5% over 300 games (decided 43.9%–55.1%), pairs 10–12 | too close to call: 0.08 kept |
 | Search answering yes to optional choices half the time vs always (yes 0.5) | 50.5% over 300 games (decided 44.8%–56.2%), pairs 15–16 | too close to call: always yes kept |
 | Search never animating creature lands except at random (animate 0) | 48.7% over 300 games (decided 43.0%–54.3%), pairs 9–13 | too close to call: animating stays |
+| Search whose fetch lands don't count the colours they can find (fetch 0) | 50.8% over 300 games (decided 45.2%–56.5%), pairs 12–10 | too close to call: kept |
+| Search not activating extra mana sources (Lotus Petal, Gaea's Cradle) to make a spell castable (ramp 0) | 49.3% over 300 games (decided 43.7%–55.0%), pairs 12–14 | too close to call: kept |
+| Search casting Exhume-like spells with nothing of its own to return (reanimate 0) | 50.3% over 300 games (decided 44.7%–56.0%), pairs 13–12 | too close to call: kept |
 | Search with 12 rollouts vs 24 | 44.0% over 224 games, pairs 5–18 (stopped at 99%); 17 minutes on two workers alone | worse: 24 is about the least that keeps full strength; fewer is a lever for easier levels (item 18) |
 | Search with 20 candidates vs 10 | 48.8% over 300 games, pairs 13–16 | no gain: 10 kept |
 | Search guessing the opponent's deck (net decks weighted by the cards seen) vs knowing their list | 49.7% over 300 games, pairs 9–10 | as strong, and fair: the default; knowing the list is now the cheat (`read=0`) |
