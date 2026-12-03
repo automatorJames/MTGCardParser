@@ -19,7 +19,7 @@ namespace ConsoleUtility;
 /// <item><c>tree</c>: <see cref="TreeSearchAgent"/> with heuristic rollouts and fallback (<c>iterations</c>, <c>explore</c>; the rollout budget by default).</item>
 /// </list>
 /// An agent can carry settings of its own, overriding the arena-wide ones: <c>search,eval=fit.json,rollouts=96,horizon=2</c>
-/// (<c>eval</c>: weights saved by evalcheck; <c>targets</c>, <c>candidates</c>, <c>combat</c>, <c>prune</c>, <c>prior</c>, <c>keystops</c>; <c>fetch=0</c>: the heuristic agent ignores what a fetch land finds; <c>animate=0</c>: it animates creature lands only at random; <c>ramp=0</c>: it never activates a mana ability payment doesn't use (Lotus Petal, Gaea's Cradle); <c>reanimate=0</c>: it casts Exhume with nothing to return; <c>extra</c>: the heuristic
+/// (<c>eval</c>: weights saved by evalcheck; <c>targets</c>, <c>candidates</c>, <c>combat</c>, <c>prune</c>, <c>prior</c>, <c>keystops</c>; <c>fetch=0</c>: the heuristic agent ignores what a fetch land finds; <c>animate=0</c>: it animates creature lands only at random; <c>ramp=0</c>: it never activates a mana ability payment doesn't use (Lotus Petal, Gaea's Cradle); <c>reanimate=0</c>: it casts Exhume with nothing to return; <c>read=1</c>: the search guesses the opponent's deck from the format's playable lists and the cards it has seen, rather than knowing it; <c>extra</c>: the heuristic
 /// agent's chance of attacking with a creature its plan leaves out).
 /// With <c>decks=premodern</c> (a folder under <c>decks/</c>), each pair is two playable tournament decks of different
 /// archetypes. Otherwise decks are two-color and castable (<see cref="CorpusDecks.Coherent"/>) unless <c>coherent=0</c>. A game still going at
@@ -41,6 +41,12 @@ static class ArenaCommands
         var search = new SearchOptions(Rollouts: Number("rollouts", 48), Horizon: Number("horizon", 1), Combat: Number("combat", 1) != 0);
 
         var evaluators = new Dictionary<string, BoardEvaluator>();
+        DeckModel deckModel = null;
+        DeckModel Decks()
+        {
+            lock (evaluators)
+                return deckModel ??= new DeckModel(NetDecks.Load(rulesPath, "decks").Where(x => x.Format == Text("decks", "") && x.Playable).Select(x => x.Deck).ToList());
+        }
         IDecisionMaker Make(string spec, int agentSeed)
         {
             // kind[,setting=value...]: settings override the arena-wide ones for this agent alone.
@@ -61,6 +67,7 @@ static class ArenaCommands
                 PriorMargin = Real("prior", search.PriorMargin),
                 KeyStops = Whole("keystops", search.KeyStops ? 1 : 0) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
+                Decks = Whole("read", 0) != 0 ? Decks() : null,
             };
             return parts[0] switch
             {

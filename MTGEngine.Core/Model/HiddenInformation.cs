@@ -8,13 +8,17 @@ namespace MTGEngine.Core;
 /// The cards change places, not the objects: each hidden object keeps its id, zone and position and takes another
 /// hidden card's definition, so the state's bookkeeping stays whole. A card the viewer knows (<see cref="GameObject.IsKnownTo"/>:
 /// revealed, looked at, scried, or returned to a hand from play) stays where it is. Not yet modelled: face-down permanents
-/// and face-down exiled cards, which keep their actual identities; and the viewer knows which cards make up each
-/// opponent's deck, as it would from its decklist.
+/// and face-down exiled cards, which keep their actual identities.
+/// <para>
+/// Without <c>deal</c>, an opponent's unseen cards are their actual cards in another order: the viewer knows their
+/// decklist. With it, <c>deal(opponent, count, rng)</c> gives the cards for the opponent's unseen slots, from a guess at
+/// their deck.
+/// </para>
 /// </para>
 /// </summary>
 public static class HiddenInformation
 {
-    public static GameState Redeal(GameState state, PlayerId viewer, Random rng)
+    public static GameState Redeal(GameState state, PlayerId viewer, Random rng, Func<PlayerId, int, Random, IReadOnlyList<CardDefinition>> deal = null)
     {
         var objects = state.Objects.ToBuilder();
         foreach (var player in state.Players)
@@ -22,7 +26,9 @@ public static class HiddenInformation
             var hidden = (player.Id == viewer ? player.Library : player.Hand.AddRange(player.Library))
                 .Where(id => objects.TryGetValue(id, out var obj) && !obj.IsKnownTo(viewer))
                 .ToList();
-            var cards = hidden.Select(id => objects[id]).Select(x => (x.Card, x.OriginalCard, x.FrontFace)).ToList();
+            var cards = deal is not null && player.Id != viewer && deal(player.Id, hidden.Count, rng) is { } guessed && guessed.Count == hidden.Count
+                ? guessed.Select(x => (Card: x, OriginalCard: (CardDefinition)null, FrontFace: (CardDefinition)null)).ToList()
+                : hidden.Select(id => objects[id]).Select(x => (x.Card, x.OriginalCard, x.FrontFace)).ToList();
             // Fisher-Yates.
             for (var i = cards.Count - 1; i > 0; i--)
             {

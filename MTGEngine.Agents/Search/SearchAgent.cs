@@ -17,6 +17,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Prune">Leave out candidates that are never better: mana abilities on their own, and passing when a land can be played.</param>
 /// <param name="PriorMargin">When the fallback agent's own choice scores within this much of the best candidate, it's played instead: rollouts can't tell such candidates apart, and the fallback's rules of thumb (draw at the end of the opponent's turn, keep removal for an attack) usually can. 0 turns it off.</param>
 /// <param name="RolloutPolicy">The agent playing both sides in rollouts, by seed (default: <see cref="RandomAgent"/>).</param>
+/// <param name="Decks">Guess each opponent's deck from these lists and the cards seen (<see cref="DeckModel"/>) when dealing their unseen cards; null deals their actual cards, as if their decklist were known.</param>
 /// <param name="KeyStops">Search only at the priority stops where acting can matter (<see cref="SearchAgent.KeyStop"/>) and leave the rest to the fallback: rollouts can't tell acting at those from acting at the next stop, and they cost a full search each.</param>
 public sealed record SearchOptions(
     int Rollouts = 48,
@@ -31,7 +32,8 @@ public sealed record SearchOptions(
     double PriorMargin = 0.02,
     BoardEvaluator Evaluator = null,
     Func<int, IDecisionMaker> RolloutPolicy = null,
-    bool KeyStops = true);
+    bool KeyStops = true,
+    DeckModel Decks = null);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -348,7 +350,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <summary>One rollout: a copy of the game with the hidden cards dealt again, the plan carried out, played on and scored as a chance of winning; null if the copy failed.</summary>
     double? Rollout(Game game, PlayerId me, Plan plan, int seed, int through)
     {
-        var state = _options.Redeal ? HiddenInformation.Redeal(game.State, me, new Random(seed)) : null;
+        var decks = _options.Decks;
+        var state = _options.Redeal
+            ? HiddenInformation.Redeal(game.State, me, new Random(seed), decks is null ? null : (opponent, count, rng) => decks.Deal(game.State, me, opponent, count, rng))
+            : null;
         var agents = game.State.Players
             .Select(p => p.Id == me ? new Forced(plan, game.State.Turn, _policy(seed ^ 0x5bd1e995)) : _policy(seed + 7919 * (p.Id.Value + 1)))
             .ToList();
