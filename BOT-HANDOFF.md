@@ -67,7 +67,7 @@ user's priorities, in their words and since:
       `eval=weights.json`;
     - tree: `iterations=`, `explore=`, `opplevels=0/1`;
     - search also: `keystops=0/1`;
-    - heuristic: `instants=`, `abilities=`, `extra=`, `roles=`, `yes=`, `lands=`, `abilityroles=`, `mulligan=`, `fetch=`, `animate=`.
+    - heuristic: `instants=`, `abilities=`, `extra=`, `roles=`, `yes=`, `lands=`, `abilityroles=`, `mulligan=`, `fetch=`, `animate=`, `ramp=`.
   - **Speed:** heuristic-vs-heuristic runs about 1,000 games in 3–5 minutes. Search-vs-search runs 200 games in
     1.5–4 hours.
 - **searchtrace:** `searchtrace rules.jsonl seed=5 [decks=premodern] [maxturns=40] [deck=landstill] [against=goblins] [keystops=0]` plays one search-vs-heuristic

@@ -44,6 +44,7 @@ written. "Pairs" counts the deck pairs one agent won both games of.
 | Search with pruning (no lone mana abilities, no passing with a land to play) and the prior (heuristic's choice within 0.02) vs neither | 47.0% over 300 games, pairs 11–19 | worse: both off by default; each to be tried alone |
 | Search with pruning alone vs neither (key stops on) | 37.8% over 98 games, pairs 2–14 (stopped at 99%) | worse, from a bug it exposed: payment didn't tap pain lands for their colors, so pruning lone mana abilities left those colors unusable; payment now taps them (with their damage), pruning to be measured again |
 | Search with 96 rollouts vs 48 | 50.0% over 300 games, pairs 11–11, twice the time | no gain: more rollouts per second won't make the bot stronger at horizon 1; 24 against 48 next |
+| Heuristic: activate a mana source payment doesn't tap (Lotus Petal, Gaea's Cradle, Priest of Titania) when that makes a spell in hand castable | 51.4% over 2,000 games, pairs 96–69; Elves +12.7 points, Survival +8.0 | adopted |
 | Search only at key stops (stack, own main phases and combat, opponent's combat and end step) vs every stop | 51.3% over 300 games, pairs 12–8; a third fewer searched decisions, a quarter less time a game | adopted as the default |
 
 ## Phase 1: measure well
