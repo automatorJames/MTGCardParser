@@ -1307,6 +1307,7 @@ public sealed partial class Game
         // A mana ability doesn't use the stack ("add {g} for each elf" is one too); "spend this mana only to …" after it restricts what it made.
         if (effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana })
         {
+            Emit(new ManaAbilityActivated(source, index));
             Interpreter.Execute(effect, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Bindings: bindings.ToDictionary()));
             var abilities = Characteristics.AbilitiesOf(State, State.Object(source) ?? obj);
             if (index + 1 < abilities.Count && abilities[index + 1] is StaticAbility { Effect: ManaRestriction restriction })

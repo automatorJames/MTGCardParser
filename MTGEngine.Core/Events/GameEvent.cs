@@ -31,6 +31,8 @@ public sealed record PoolEmptied(PlayerId Player) : GameEvent;
 public sealed record LandPlayed(PlayerId Player, ObjectId Land) : GameEvent;
 public sealed record SpellCast(StackItem Item) : GameEvent;
 public sealed record AbilityActivated(StackItem Item) : GameEvent;
+/// <summary>A mana ability was activated (it doesn't use the stack): counted for "activate only once each turn".</summary>
+public sealed record ManaAbilityActivated(ObjectId Source, int AbilityIndex) : GameEvent;
 public sealed record Triggered(StackItem Item) : GameEvent;
 public sealed record ResolutionBegan(int StackId) : GameEvent;
 public sealed record Resolved(int StackId) : GameEvent;
@@ -383,6 +385,12 @@ public static class Reducer
                     ConsecutivePasses = 0,
                     ActivationsThisTurn = state.Activations.SetItem(key, state.Activations.GetValueOrDefault(key) + 1),
                 };
+            }
+
+            case ManaAbilityActivated mana:
+            {
+                var key = $"{mana.Source}:{mana.AbilityIndex}";
+                return state with { ActivationsThisTurn = state.Activations.SetItem(key, state.Activations.GetValueOrDefault(key) + 1) };
             }
 
             case SpellCopied copied:

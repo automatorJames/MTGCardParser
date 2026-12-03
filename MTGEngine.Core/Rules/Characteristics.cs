@@ -38,6 +38,14 @@ public sealed record Characteristics(
 
     public static bool IsLandType(string subtype) => _landTypes.Contains(subtype);
 
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int Power, int Toughness)?> _statCounters = new();
+
+    /// <summary>What a counter of this kind adds to power and toughness ("+1/+1", "-0/-1", "+2/+0"), or null for other kinds.</summary>
+    public static (int Power, int Toughness)? StatCounter(string kind) => _statCounters.GetOrAdd(kind, static k =>
+        System.Text.RegularExpressions.Regex.Match(k, @"^([+-]\d+)/([+-]\d+)$") is { Success: true } m
+            ? (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value))
+            : null);
+
     /// <summary>
     /// The allowance a "can … as though" grants, as a restriction word the combat rules read: attacking despite
     /// defender or as though it had haste, blocking creatures with shadow. Being blockable as though a creature didn't
@@ -224,8 +232,13 @@ public sealed record Characteristics(
             }
         }
 
-        power += obj.CountersOf("+1/+1") - obj.CountersOf("-1/-1");
-        toughness += obj.CountersOf("+1/+1") - obj.CountersOf("-1/-1");
+        // Every +X/+Y counter counts, not only +1/+1 and -1/-1: Wall of Roots' -0/-1, a +1/+0 or a +0/+2.
+        foreach (var (kind, count) in obj.CounterMap)
+            if (StatCounter(kind) is var (dp, dt))
+            {
+                power += dp * count;
+                toughness += dt * count;
+            }
 
         foreach (var effect in temporary)
         {

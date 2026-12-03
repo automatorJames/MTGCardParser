@@ -74,4 +74,24 @@ public sealed class ManaTests
         Assert.Contains(game.State.Battlefield, x => x.Card.Name == "Rat");
         Assert.Equal(19, game.State.Player(you).Life);
     }
+
+    /// <summary>A search agent once activated Wall of Roots 10,000 times in a turn: the -0/-1 counter didn't lower its toughness, and "activate only once each turn" didn't count a mana ability.</summary>
+    [Fact]
+    public void WallOfRootsIsActivatedOnceEachTurnAndItsCounterLowersToughness()
+    {
+        var you = new PlayerId(0);
+        var game = GameExtensions.Started(
+            Cards.DeckOf("A", (Cards.Named("Wall of Roots"), 1), (Cards.Basic("Forest"), 19)),
+            Cards.DeckOf("B", (Cards.Basic("Plains"), 20)),
+            new PassiveAgent(), new PassiveAgent());
+        var wall = game.State.Player(you).Hand.Concat(game.State.Player(you).Library).First(id => game.State.Object(id).Card.Name == "Wall of Roots");
+        game.MoveToZone(wall, Zone.Battlefield, you);
+
+        var activate = Assert.Single(game.LegalActions(you).OfType<ActivateAbility>(), x => x.Source == wall);
+        game.Take(activate, you);
+
+        Assert.Equal(4, Characteristics.Of(game.State, game.State.Object(wall)).Toughness);
+        Assert.Equal(1, game.State.Player(you).Pool.Of(Color.Green));
+        Assert.DoesNotContain(game.LegalActions(you).OfType<ActivateAbility>(), x => x.Source == wall);
+    }
 }

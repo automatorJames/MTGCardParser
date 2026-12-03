@@ -123,6 +123,8 @@ static class ArenaCommands
                 stats.FailedRollouts += searched.FailedRollouts;
             }
             played[g] = (outcome, game.State.Turn, stats);
+            // Progress on stderr: a game still running long after the rest is a loop to look at, and results so far survive a stopped run.
+            Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] game {g + 1} ({deckPairs[g / 2][g % 2].PlayerName} for A, {(aFirst ? "first" : "second")}): {outcome} on turn {game.State.Turn}");
             if (stopEarly)
                 lock (played)
                 {
