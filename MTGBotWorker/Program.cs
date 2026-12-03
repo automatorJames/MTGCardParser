@@ -132,7 +132,7 @@ app.MapPost("/api/jobs", (JobRequest job) =>
         if (jobs.Values.Count(x => x.State == "running") >= settings.Jobs)
             return Results.Conflict(new { error = "Busy: every slot is running a job." });
         var id = Guid.NewGuid().ToString("N")[..12];
-        var started = Job.Start(id, exe, root, job, Path.Combine(jobsDir, id + ".out"), settings.BelowNormalPriority, log);
+        var started = Job.Start(id, exe, root, job, Path.Combine(jobsDir, id + ".out"), settings.LowPriority, log);
         jobs[id] = started;
         File.WriteAllText(Path.Combine(root, ".used"), DateTime.UtcNow.ToString("O"));
         log.LogInformation("Job {Id}: {Exe} {Args}", id, job.Exe, string.Join(' ', job.Args));
@@ -258,8 +258,13 @@ sealed class WorkerSettings
     /// tail doesn't leave cores idle. (Installs before this wrote "Slots": 1 into settings.json; that name is now ignored.)
     /// </summary>
     public int Jobs { get; set; } = 2;
-    /// <summary>Run jobs below normal priority, so the machine stays usable for whatever else it does.</summary>
-    public bool BelowNormalPriority { get; set; } = true;
+    /// <summary>
+    /// Run jobs below normal priority. Off by default: on Windows 11, a below-normal process is scheduled as background
+    /// work, and on a CPU with performance and efficiency cores it got about a quarter of the cores a normal one did
+    /// (3.4 against 12.1). Normal priority still yields to whatever is in the foreground. (Installs before this wrote
+    /// "BelowNormalPriority": true into settings.json; that name is now ignored.)
+    /// </summary>
+    public bool LowPriority { get; set; }
     public int KeepBundlesDays { get; set; } = 7;
 }
 

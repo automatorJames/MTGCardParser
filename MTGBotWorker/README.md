@@ -21,7 +21,7 @@ Copy that folder to the machine and run `install-service.ps1` from it in an elev
 - opens TCP 8677 to the local subnet;
 - checks the worker answers.
 
-Jobs run below normal priority unless `-NormalPriority` is given.
+Jobs run at normal priority: below normal, Windows 11 treats them as background work and gives them a fraction of the cores. `-LowPriority` runs them below normal anyway.
 
 Worker updates go out on their own. When the MTGBotWorker project's sources have changed, the next arena (`workers=1`)
 or `ConsoleUtility workers` publishes the worker again into `%LocalAppData%\MTGBotWorker\current`. The arena then

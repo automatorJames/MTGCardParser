@@ -12,17 +12,18 @@
       restart it), running as LocalService;
     - opens the worker's port to the local subnet only, starts it and checks it answers.
 
-    Jobs run below normal priority, so the machine stays usable; -NormalPriority turns that off. -Jobs is how many jobs
+    Jobs run at normal priority (below normal, Windows treats them as background work and gives them a fraction of the
+    cores); -LowPriority runs them below normal anyway. -Jobs is how many jobs
     run at once (2 by default: an arena runs two on each machine, each playing half its games).
 
 .EXAMPLE
     .\install-service.ps1
-    .\install-service.ps1 -InstallDir D:\MTGBotWorker -NormalPriority
+    .\install-service.ps1 -InstallDir D:\MTGBotWorker -LowPriority
 #>
 param(
     [string]$InstallDir = 'C:\MTGBotWorker',
     [int]$Jobs = 2,
-    [switch]$NormalPriority
+    [switch]$LowPriority
 )
 $ErrorActionPreference = 'Stop'
 $name = 'MTGBotWorker'
@@ -66,7 +67,7 @@ if (-not (Test-Path $settings)) { throw "No settings.json in the package. Make i
 $config = Get-Content $settings -Raw | ConvertFrom-Json
 if (-not $config.Worker) { $config | Add-Member Worker ([pscustomobject]@{}) }
 $config.Worker | Add-Member Jobs $Jobs -Force
-$config.Worker | Add-Member BelowNormalPriority (-not $NormalPriority) -Force
+$config.Worker | Add-Member LowPriority ([bool]$LowPriority) -Force
 $config | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $settings
 $port = ([Uri]($config.Urls -replace '0\.0\.0\.0', 'localhost')).Port
 # The service replaces its own exe when updated, and keeps bundles and job output in data\.

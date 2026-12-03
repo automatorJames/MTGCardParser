@@ -348,10 +348,9 @@ static class ArenaWorkers
                         job.Errors.Dequeue();
                 }
             };
+            // Normal priority, as on the workers: below normal, Windows 11 schedules a process as background work and gave
+            // it about a quarter of the cores (3.4 against 12.1 on this i9).
             process.Start();
-            // As on the workers: below normal, so the machine stays usable.
-            try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
-            catch (Exception) { }
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             var id = $"local-{process.Id}";
