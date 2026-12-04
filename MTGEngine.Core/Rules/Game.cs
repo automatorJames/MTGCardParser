@@ -880,6 +880,9 @@ public sealed partial class Game
                     {
                         if (!sorcerySpeed || state.Activations.Keys.Any(k => k.StartsWith($"{obj.Id}:")))
                             continue;
+                        // "Players can't activate planeswalkers' loyalty abilities."
+                        if (Barred(player, "ActivateLoyaltyAbilities"))
+                            continue;
                         var change = (loyalty.Change as Fixed)?.Value ?? 0;
                         if (obj.CountersOf("loyalty") + change < 0)
                             continue;
@@ -1014,11 +1017,11 @@ public sealed partial class Game
                         return false;
                     break;
                 case PayLife life:
-                    if (life.Amount is not Fixed amount || State.Player(player).Life < amount.Value)
+                    if (life.Amount is not Fixed amount || State.Player(player).Life < amount.Value || CantPayLife(player))
                         return false;
                     break;
                 case ActionCost { Action: Sacrifice sacrifice }:
-                    if (sacrifice.Objects is Self ? source.Zone != Zone.Battlefield : !SacrificeCandidates(sacrifice, player, source.Id).Any())
+                    if (sacrifice.Objects is Self ? source.Zone != Zone.Battlefield || CantSacrificeAsCost(player, source) : !SacrificeCandidates(sacrifice, player, source.Id).Any())
                         return false;
                     break;
                 case ActionCost { Action: Discard discard }:
@@ -1030,7 +1033,8 @@ public sealed partial class Game
                         return false;
                     break;
                 case DiscardThis:
-                    if (source.Zone != Zone.Hand)
+                    // "Players can't cycle cards."
+                    if (source.Zone != Zone.Hand || Barred(player, "CycleCards"))
                         return false;
                     break;
                 case TapCreaturesWithPower crew:
@@ -1155,7 +1159,7 @@ public sealed partial class Game
     {
         var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
         if (sacrifice.Objects is ObjectSelector selector)
-            return State.Battlefield.Where(x => x.Controller == player && Filters.Matches(State, selector.Filter, x, player, source, selector.Other ? source : null, ctx: ctx));
+            return State.Battlefield.Where(x => x.Controller == player && Filters.Matches(State, selector.Filter, x, player, source, selector.Other ? source : null, ctx: ctx) && !CantSacrificeAsCost(player, x));
         return [];
     }
 
@@ -1303,7 +1307,7 @@ public sealed partial class Game
                     break;
                 case ActionCost { Action: var action }:
                 {
-                    var costCtx = Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+                    var costCtx = AsCost(() => Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))));
                     paid.AddRange(costCtx.Affected ?? costCtx.Last ?? []);
                     // "Untap a tapped land an opponent controls: add one mana of any type that land could produce": the cost's own names carry over.
                     foreach (var (name, bound) in costCtx.Binds)
@@ -1784,6 +1788,14 @@ public sealed partial class Game
                 var ctx = new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                 if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)
                     continue;
+                // "If a triggered ability of a legendary creature you control triggers, that ability triggers an additional time": whatever set it off.
+                if (more.Event is null && more.Cause is null)
+                {
+                    foreach (var trigger in fromEvent)
+                        if (trigger.Delayed is null && trigger.Source.Zone == Zone.Battlefield && TriggersAgainFor(more.Source, trigger.Source, holder, after, ctx))
+                            yield return trigger;
+                    continue;
+                }
                 // The objects whose entering, dying or attacking this event is.
                 ImmutableList<ObjectId> causes = (more.Event, evt) switch
                 {
@@ -1809,6 +1821,17 @@ public sealed partial class Game
                 }
             }
     }
+
+    /// <summary>Whether <paramref name="source"/> is a permanent whose triggered abilities <paramref name="holder"/> makes trigger again: "another creature you control of the chosen type", "equipped creature".</summary>
+    static bool TriggersAgainFor(Selector whose, GameObject source, GameObject holder, GameState state, EffectContext ctx) =>
+        whose switch
+        {
+            null => source.Controller == holder.Controller,
+            Self => source.Id == holder.Id,
+            ObjectSelector { Quantifier: Quantifier.Attached } => holder.AttachedTo == source.Id,
+            ObjectSelector selector => (!selector.Other || source.Id != holder.Id) && Filters.Matches(state, selector.Filter with { Zone = null }, source, holder.Controller, holder.Id, ctx: ctx),
+            _ => false,
+        };
 
     bool PutTriggersOnStack()
     {
@@ -2073,6 +2096,10 @@ public sealed partial class Game
         foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
             if (line.Effect is BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } } || EntersAsCopyThenGains(line.Effect))
                 onEntry.Add(line.Effect);
+        // "If it's neither day nor night, it becomes day as this creature enters."
+        foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
+            if (line.Effect is Conditional { If: MTGRulesIR.Model.DayNight, Then: MTGRulesIR.Model.SetDayNight, Else: null })
+                onEntry.Add(line.Effect);
         // "This creature enters with x +1/+1 counters on it, where x is …": the counters, with x known.
         foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
             if (line.Effect is LetVariable { Effect: EntersBattlefield { Objects: null or Self, If: null, With: { Count: > 0 } counters } } let)
@@ -2108,6 +2135,9 @@ public sealed partial class Game
     {
         for (var i = 0; i < count; i++)
         {
+            // "Players can't draw cards", "each opponent can't draw more than one card each turn".
+            if (CantDraw(player))
+                continue;
             if (!_replacingDraw && ReplaceDraw(player))
                 continue;
             if (Dredged(player))
@@ -2129,7 +2159,7 @@ public sealed partial class Game
     /// <summary>Whether <paramref name="player"/> can't gain life: "players can't gain life" on a permanent, or a one-shot ban that hasn't run out.</summary>
     public bool CantGainLife(PlayerId player)
     {
-        if (State.LifeGainBanList.Any(x => x.Players.Contains(player)))
+        if (State.LifeGainBanList.Any(x => x.Action is null && x.Players.Contains(player)))
             return true;
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
             if (effect is CantGainLife { Duration: null, RestOfGame: false } ban && Resolver.Players(State, ban.Player, source.Controller, source.Id).Contains(player))

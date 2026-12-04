@@ -28,12 +28,21 @@ public sealed partial class Game
 
     static Effect Unwrapped(Effect effect) => effect is Instead instead ? instead.Effect : effect;
 
+    /// <summary>The counters put instead, and what else the replacement does then ("instead you get one poison counter and you can't get additional poison counters this turn").</summary>
+    static (PutCounters Put, IEnumerable<Effect> Then) PutInstead(Effect instead) =>
+        Unwrapped(instead) switch
+        {
+            PutCounters put => (put, []),
+            Sequence { Steps: { Count: > 0 } steps } when Unwrapped(steps[0]) is PutCounters put => (put, steps.Skip(1)),
+            _ => (null, []),
+        };
+
     /// <summary>Whether a replacement is one the engine applies from the battlefield as life is gained, counters are put or tokens are created.</summary>
     public static bool IsStandingReplacement(Replacement replacement) =>
         replacement is { Duration: null, NextTime: false, Would: WouldHappen { While: null } would } && (would.What, Unwrapped(replacement.Instead)) switch
         {
             (GainLife { Player: null or PlayerSelector or Reference }, GainLife or LoseLife or MTGRulesIR.Model.Draw) => would.Subject is null or PlayerSelector,
-            (PutCounters { Counters: not null } put, PutCounters { Counters.Count: not null }) => CountersGoOn(would, put) is not null,
+            (PutCounters { Counters: not null } put, _) => PutInstead(replacement.Instead).Put is { Counters.Count: not null } && CountersGoOn(would, put) is not null,
             (CreateTokens { Token: TokenSpec }, CreateTokens { Token: ThoseTokens, Count: not null }) => would.Subject is null or PlayerSelector,
             _ => false,
         };
@@ -126,11 +135,14 @@ public sealed partial class Game
         };
         if (kind is null || IsMarkerCounter(kind))
             return evt;
+        // "You can't get poison counters", "players can't get counters".
+        if (evt is PoisonChanged { Player: var poisoning } && (Barred(poisoning, "GetPoisonCounters") || Barred(poisoning, "GetCounters")) || evt is EnergyChanged { Player: var charging } && Barred(charging, "GetCounters"))
+            return null;
         var onObject = evt is CountersChanged { Object: var id } ? State.Object(id) : null;
         if (evt is CountersChanged && onObject is not { Zone: Zone.Battlefield })
             return evt;
         var before = amount;
-        foreach (var (replacement, would, holder) in Standing<PutCounters>().OrderBy(x => Multiplies(((PutCounters)Unwrapped(x.Replacement.Instead)).Counters.Count)).ToList())
+        foreach (var (replacement, would, holder) in Standing<PutCounters>().OrderBy(x => Multiplies(PutInstead(x.Replacement.Instead).Put.Counters.Count)).ToList())
         {
             var what = (PutCounters)would.What;
             if (what.Counters.Kind is { } named && !string.Equals(named, kind, StringComparison.OrdinalIgnoreCase))
@@ -146,7 +158,11 @@ public sealed partial class Game
             if (!covered)
                 continue;
             var subject = onObject is not null ? TargetRef.Of(onObject.Id) : TargetRef.Of(holder.Controller);
-            amount = Quantities.Evaluate(((PutCounters)Unwrapped(replacement.Instead)).Counters.Count, StandingContext(holder, amount, subject)) ?? amount;
+            var (instead, then) = PutInstead(replacement.Instead);
+            var ctx = StandingContext(holder, amount, subject);
+            amount = Quantities.Evaluate(instead.Counters.Count, ctx) ?? amount;
+            foreach (var step in then)
+                ctx = Interpreter.Execute(step, ctx);
             if (amount <= 0)
                 return null;
         }

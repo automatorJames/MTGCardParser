@@ -693,6 +693,15 @@ public static class Interpreter
                 return ctx with { Affected = [TargetRef.Of(first.Id), TargetRef.Of(second.Id)] };
             }
 
+            // "Players can't search libraries this turn", "you can't get additional poison counters this turn": held for the turn (Game.Barred).
+            case PlayerCant { Duration: not null } cant when Game.BarredActions.Contains(cant.Action) && UntilTurn(cant.Duration, state, ctx.Controller) is { } barredUntil:
+            {
+                var barred = Resolver.Players(cant.Player ?? new PlayerSelector(PlayerKind.You), ctx);
+                if (barred.Count > 0)
+                    game.Emit(new LifeGainBanned(new LifeGainBan(barred, barredUntil == -1 ? null : barredUntil, cant.Action)));
+                return ctx;
+            }
+
             case CantGainLife cantGain when cantGain.Duration is not null || cantGain.RestOfGame:
             {
                 var banned = Resolver.Players(cantGain.Player, ctx);
@@ -1593,6 +1602,21 @@ public static class Interpreter
                             }
                             break;
                         }
+                        // "Unless that creature's controller has this deal 5 damage to them", "unless a player has this creature deal 4 damage to them".
+                        case ActionCost { Action: DealDamage { Portions: [{ To: null or Reference } portion] } }:
+                        {
+                            var damage = Quantities.Evaluate(portion.Amount, ctx) ?? 0;
+                            // "A player": each in turn may; the one whose effect it is has no reason to.
+                            var askable = unless.Payment.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer } ? state.TurnOrderFrom(state.ActivePlayer).Where(x => x != ctx.Controller && !state.Player(x).Lost).ToList() : [who];
+                            foreach (var taker in askable)
+                                if (game.Decide(new YesNo(taker, $"Have it deal {damage} damage to you to prevent: {Describe(unless.Effect)}?")).Yes)
+                                {
+                                    game.DealDamage(ctx.Source, TargetRef.Of(taker), damage, combat: false);
+                                    paid = true;
+                                    break;
+                                }
+                            break;
+                        }
                         case ActionCost { Action: var action }:
                             if (game.ActionPayable(action, who, ctx.Source, ctx.X) && game.Decide(new YesNo(who, $"{Describe(action)} to prevent: {Describe(unless.Effect)}?")).Yes)
                             {
@@ -1745,11 +1769,13 @@ public static class Interpreter
                 game.SearchedThisWay = false;
                 if (search.Optional && !game.Decide(new YesNo(ctx.Controller, "Search your library?")).Yes)
                     return ctx;
-                game.SearchedThisWay = true;
-                foreach (var searcher in searchers)
+                // "Players can't search libraries": nothing is looked for or found; whatever follows the search (a shuffle) still happens.
+                var searching = searchers.Where(x => !game.Barred(x, "SearchLibraries")).ToImmutableList();
+                game.SearchedThisWay = searching.Count > 0;
+                foreach (var searcher in searching)
                     game.Emit(new LibrarySearched(searcher));
                 List<TargetRef> found = [];
-                foreach (var searcher in searchers)
+                foreach (var searcher in searching)
                     foreach (var wanted in search.Wanted ?? [])
                     {
                         if (wanted is not ObjectSelector selector)
@@ -1987,6 +2013,8 @@ public static class Interpreter
             var count = objects.Quantifier == Quantifier.Any ? 1 : anyNumber ? int.MaxValue : Quantities.Evaluate(objects.Count, ctx) ?? 1;
             var candidates = Resolver.Candidates(objects.Filter, ctx)
                 .Where(obj => (!mustControl || obj.Controller == player) && Filters.Matches(ctx.State, objects.Filter, obj, ctx.Controller, ctx.Source, objects.Other ? ctx.Source : null, ctx: ctx))
+                // "Players can't sacrifice creatures to cast spells or activate abilities": not among what a cost may take.
+                .Where(obj => !(mustControl && ctx.Game is { PayingCosts: true } paying && paying.CantSacrificeAsCost(player, obj)))
                 .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
             if (candidates.Count == 0)
                 return [];

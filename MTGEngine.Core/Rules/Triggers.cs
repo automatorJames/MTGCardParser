@@ -268,6 +268,10 @@ public static class Triggers
                 && before.Player(castSpell.Controller).ManaSpentOnSpellsThisTurn < expended && after.Player(castSpell.Controller).ManaSpentOnSpellsThisTurn >= expended:
                 return new Matched(true, TargetRef.Of(castSpell.Controller));
 
+            // "Whenever day becomes night or night becomes day": not the first day or night of the game.
+            case NamedEvent { Kind: "DayNightChanged" } when evt is DayNightChanged && before.DayNight is not null && before.DayNight != after.DayNight:
+                return new Matched(true);
+
             // "When the last ore counter is removed from this aura": a removal that leaves none of that kind.
             case NamedEvent { Kind: "LastCounterRemoved" } when evt is CountersChanged { Delta: < 0 } removed && removed.Object == source.Id
                 && (before.Object(source.Id)?.CountersOf(removed.Kind) ?? 0) > 0 && (after.Object(source.Id)?.CountersOf(removed.Kind) ?? 0) == 0:

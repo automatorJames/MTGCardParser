@@ -143,7 +143,7 @@ public static class InterpreterSupport
         typeof(ChooseEffect), typeof(BecomesAspect), typeof(PreventDamage), typeof(DamageCantBePrevented), typeof(CantGainLife), typeof(AdditionalPhase), typeof(RedirectDamage), typeof(CostModification),
         typeof(PlayCard), typeof(CantBeRegenerated), typeof(CantBeTargeted), typeof(MustCombat), typeof(SetStats), typeof(Replacement),
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
-        typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
+        typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(PlayerCant), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
         typeof(GainClassLevel), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
@@ -247,6 +247,8 @@ public static class InterpreterSupport
         var read = effectLine.Effect switch
         {
             Conditional { Then: EntersBattlefield, Else: null } => true,
+            // "If it's neither day nor night, it becomes day as this creature enters": done as it enters (Game.EntryReplacements).
+            Conditional { If: MTGRulesIR.Model.DayNight, Then: SetDayNight, Else: null } => true,
             LetVariable { Effect: EntersBattlefield { Objects: null or Self, If: null, With.Count: > 0 } } => true,
             // "This spell costs {x} less to cast, where x is …": read where the spell's cost is (Game.CostToCast).
             CostModification { Spells: Self } or LetVariable { Effect: CostModification { Spells: Self } } => true,
@@ -328,7 +330,10 @@ public static class InterpreterSupport
                 replaced.Add(handComparison);
             else if (node is CompareControl { ComparedTo: { } controlComparison })
                 replaced.Add(controlComparison);
-        // A permanent's own standing replacement (life gained, counters put, tokens created, its entry price) is read where the event happens (Game.Standing, Game.PaysEntryPrice).
+        // "Unless its controller has this deal 5 damage to them": the damage is the payment (Interpreter UnlessPaid).
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is UnlessPaid { Payment: { Cost: ActionCost { Action: DealDamage { Portions: [{ To: null or Reference }] } } } taken })
+                replaced.Add(taken);
         var standing = (root is Ability ability ? CardDefinition.Unwrap(ability) : null) switch
         {
             ReplacementAbility { Effect: Replacement stated } => stated,
@@ -344,6 +349,10 @@ public static class InterpreterSupport
             if (standing.Would is WouldHappen { What: { } what })
                 replaced.Add(what);
             replaced.Add(standing.Instead is Instead { Effect: { } inner } ? inner : standing.Instead);
+            if (standing.Instead is Sequence { Steps: [Instead { Effect: { } first }, ..] })
+                replaced.Add(first);
+            else if (standing.Instead is Sequence { Steps: [{ } bare, ..] })
+                replaced.Add(bare);
         }
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (!replaced.Contains(node) && Problem(node) is { } problem)
@@ -402,7 +411,7 @@ public static class InterpreterSupport
             ObjectEvent { By: not null } byEvent when byEvent.Events.Any(x => x is not ("BecomesTarget" or "Discarded")) || !Triggers.TargetedByKinds.Contains(byEvent.By) => "ObjectEvent.By",
             PhaseEvent phase when Conditions.StepOf(phase.At.Phase) is null => $"PhaseEvent.{phase.At.Phase}",
             TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" } } => null,
-            TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
+            TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor" or "DayNightChanged") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
             Delayed { When: PlayerAction or NamedEvent } delayed => $"Delayed[{delayed.When.GetType().Name}]",
             PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard") => $"PlayerEvent.{playerEvent.Event}",
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
@@ -424,7 +433,9 @@ public static class InterpreterSupport
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => x != "OutsideTheGame" && !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
             ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "Bottom" or "TopOrBottom") } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
-            AdditionalTriggers { Event: not ("Entering" or "Dying" or "Attacking") } additional => $"AdditionalTriggers.{additional.Event}",
+            AdditionalTriggers { Event: not (null or "Entering" or "Dying" or "Attacking") } or AdditionalTriggers { Event: null, Cause: not null } => $"AdditionalTriggers.{((AdditionalTriggers)node).Event}",
+            PlayerCant cant when !Game.BarredActions.Contains(cant.Action) => $"PlayerCant.{cant.Action}",
+            PlayerCant { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } barredFor => $"PlayerCant.Duration[{Describe(barredFor.Duration)}]",
             HasDesignation { Designation: not "CitysBlessing" } designation => $"HasDesignation.{designation.Designation}",
             MTGRulesIR.Model.ChoiceMade { Choice: not ("GiftPromised" or "GiftNotPromised" or "EvidenceCollected" or "TributeNotPaid" or "TributePaid" or "RevealedCard") } made => $"ChoiceMade.{made.Choice}",
             // "Until this leaves the battlefield" is kept as a linked exile; other events aren't watched for.
@@ -477,7 +488,7 @@ public static class InterpreterSupport
             TriggeredAbility { If: { } condition } when Problem(condition) is { } problem => problem,
             KeywordAction action when action.Actions.Any(x => !KeywordActions.Supported.Contains(x.Keyword)) => $"KeywordAction.{action.Actions.First(x => !KeywordActions.Supported.Contains(x.Keyword)).Keyword}",
             KeywordAction { Other: { Count: > 0 } } => "KeywordAction.Other",
-            UnlessPaid { Payment.Cost: ActionCost { Action: var unlessAction } } when !Game.PayableActions.Contains(unlessAction.GetType()) => $"UnlessPaid[ActionCost.{unlessAction.GetType().Name}]",
+            UnlessPaid { Payment.Cost: ActionCost { Action: var unlessAction } } when !Game.PayableActions.Contains(unlessAction.GetType()) && unlessAction is not DealDamage { Portions: [{ To: null or Reference }] } => $"UnlessPaid[ActionCost.{unlessAction.GetType().Name}]",
             UnlessPaid { Payment.Cost: not (PayMana or PayLife or ActionCost or CostChoice) } unless when KeywordAbilities.CostOf(unless.Payment.Cost) is not (PayMana or PayLife or ActionCost) => $"UnlessPaid[{unless.Payment.Cost?.GetType().Name}]",
             UnlessPaid { Payment.Cost: CostChoice { Options: var unlessChoices } } when unlessChoices.Any(c => KeywordAbilities.CostOf(c) is not (PayMana or PayLife or ActionCost or CompoundCost)) => "UnlessPaid[CostChoice.Option]",
             UnlessPaid { Payment.PerEach: not null, Payment.Cost: not PayMana } => "UnlessPaid.PerEach",
@@ -609,6 +620,10 @@ public static class InterpreterSupport
             BeginGameOnBattlefield => true,
             // Panharmonicon: read as triggers go on the stack (Game.AdditionalTriggersFor).
             AdditionalTriggers { Event: "Entering" or "Dying" or "Attacking", Cause: null or ObjectSelector, Source: null or ObjectSelector } => true,
+            // "If a triggered ability of another elemental you control triggers, it triggers an additional time."
+            AdditionalTriggers { Event: null, Cause: null, Source: null or Self or ObjectSelector } => true,
+            // "Players can't cycle cards": read where the action happens (Game.Barred).
+            PlayerCant { Duration: null } cant => Game.BarredActions.Contains(cant.Action),
             RedirectDamage { Duration: null, Amount: Special { Kind: "All" } or Fixed, To: Self or ObjectSelector { Quantifier: Quantifier.Attached } or PlayerSelector { Kind: PlayerKind.You } } => true,
             CantGainLife { Duration: null, RestOfGame: false } => true,
             MayPlayFrom from => Game.PlayFromHandled(from),

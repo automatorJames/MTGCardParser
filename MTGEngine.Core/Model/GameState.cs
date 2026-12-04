@@ -103,7 +103,7 @@ public sealed record PlayRestriction(PlayerId Player, string Verb, Selector What
 public sealed record UnpreventableDamage(Selector Source, ObjectId? Holder, PlayerId Controller, bool CombatOnly, int? ExpiresAfterTurn);
 
 /// <summary>Players who can't gain life, from a one-shot effect: "players can't gain life this turn", "that player can't gain life for the rest of the game".</summary>
-public sealed record LifeGainBan(ImmutableList<PlayerId> Players, int? ExpiresAfterTurn);
+public sealed record LifeGainBan(ImmutableList<PlayerId> Players, int? ExpiresAfterTurn, string Action = null);
 
 /// <summary>A card a permanent exiled, for "cards exiled with this artifact".</summary>
 /// <summary>On turn <see cref="Turn"/>, <see cref="Blocker"/> blocks <see cref="Attacker"/> if able; with no blocker, something blocks it if able.</summary>

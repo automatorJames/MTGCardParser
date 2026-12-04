@@ -281,7 +281,8 @@ public sealed partial class Game
             List<TargetRef> paid = [];
             foreach (var action in actions)
             {
-                ctx = Interpreter.Execute(action, ctx);
+                var before = ctx;
+                ctx = AsCost(() => Interpreter.Execute(action, before));
                 if (ctx.Affected is { Count: > 0 } affected)
                 {
                     paid.AddRange(affected);
@@ -602,7 +603,7 @@ public sealed partial class Game
             case PayMana symbols:
                 return ManaPayment.CanPay(State, player, ManaCost.Parse(string.Concat(symbols.Symbols)));
             case PayLife life:
-                return State.Player(player).Life >= (Quantities.Evaluate(life.Amount, ctx) ?? 0);
+                return State.Player(player).Life >= (Quantities.Evaluate(life.Amount, ctx) ?? 0) && !CantPayLife(player);
             case CompoundCost compound:
                 return compound.Parts.All(p => AdditionalPayable(p, player, spell, x));
             case CostChoice choice:
@@ -647,7 +648,7 @@ public sealed partial class Game
                     case Sequence sequence:
                         return sequence.Steps.All(s => ActionPayable(s, player, source, x));
                     case Sacrifice { Objects: ObjectSelector objects }:
-                        return Matching(objects, o => o.Controller == player && o.Zone == Zone.Battlefield) >= Wanted(objects);
+                        return Matching(objects, o => o.Controller == player && o.Zone == Zone.Battlefield && !CantSacrificeAsCost(player, o)) >= Wanted(objects);
                     case Discard discard:
                         return State.Player(player).Hand.Count(h => h != spell && (discard.Filter is null || State.Object(h) is { } card && Resolver.PoolMatches(discard.Filter, card, ctx)))
                             >= (discard.Count is Special { Kind: "All" } ? 0 : Count(discard.Count));
