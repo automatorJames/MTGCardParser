@@ -230,6 +230,10 @@ the score by a point or less. What's left is bigger:
    checked against the 37 lists; mini-arenas per profile with the paired replay (`deck=`); tune a few settings and weights
    per profile; confirm on held-out decks (more fetched lists, random corpus decks) so it isn't four lists memorized.
    Per-deck splits in today's results are mostly a dozen games each: test a per-deck effect with its own paired arena.
+   *Started 2026-12-04:* `DeckProfile.Of(cards)` (MTGEngine.Agents/Heuristics) counts what a deck's cards do and names its
+   kind: Aggro, Midrange, Control, Reanimator, Combo, Ramp. `profilecheck rules.jsonl` prints it for every premodern list:
+   all 14 archetypes land where a player would put them (Madness/Threshold splits Aggro/Midrange; Survival reads as Ramp
+   from its mana creatures). Next: the profile as features of the learned evaluation, and per-kind settings.
 6. **The fixed-opponent ladder.** *(Started 2026-12-04: `bot-ladder.json`, the `ladder` command.)*
 
 ## Published work used

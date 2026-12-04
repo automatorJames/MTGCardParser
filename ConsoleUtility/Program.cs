@@ -114,6 +114,11 @@ internal class Program
                 ArenaCommands.Run(args[1], args.Skip(2));
                 break;
 
+            // profilecheck rules.jsonl [decks=premodern]: each tournament deck's profile (what its cards do, and the kind of deck that makes it) beside its archetype.
+            case "profilecheck":
+                ProfileCommands.Check(args[1], args.Skip(2));
+                break;
+
             // ladder rules.jsonl [file=bot-ladder.json] [a=search] [only=NAME]: the bot against the fixed opponents of bot-ladder.json, each result appended to bot-ladder-results.jsonl.
             case "ladder":
                 LadderCommands.Run(args[1], args.Skip(2));
