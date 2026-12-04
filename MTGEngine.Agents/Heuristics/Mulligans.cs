@@ -9,8 +9,12 @@ namespace MTGEngine.Agents.Heuristics;
 /// </summary>
 public static class Mulligans
 {
-    /// <summary>Whether to keep the player's hand, asked with <see cref="Game.KeepPrompt"/> (which says the mulligans taken).</summary>
-    public static bool Keep(GameState state, YesNo question)
+    /// <summary>
+    /// Whether to keep the player's hand, asked with <see cref="Game.KeepPrompt"/> (which says the mulligans taken). With
+    /// <paramref name="colors"/>, the early spell has to be one the hand's lands can pay the colours of (a fetch land
+    /// counting the basic types it finds): two Islands and only green spells is a mulligan.
+    /// </summary>
+    public static bool Keep(GameState state, YesNo question, bool colors = false)
     {
         var hand = state.Player(question.Player).Hand.Select(state.Object).Where(x => x is not null).ToList();
         var taken = Taken(question.Prompt);
@@ -19,7 +23,11 @@ public static class Mulligans
             return true;
         var lands = hand.Count(x => x.Card.IsLand);
         // Lands beyond what the kept hand can hold go to the bottom, so count them as they'll be.
-        var cheap = hand.Count(x => !x.Card.IsLand && x.Card.ManaCost.ManaValue <= Math.Max(2, lands));
+        var have = new HashSet<Color>();
+        foreach (var land in hand.Where(x => x.Card.IsLand))
+            have.UnionWith(HeuristicAgent.LandColors(land.Card).Colors.Concat(HeuristicAgent.FetchColors(land.Card)));
+        bool Payable(ManaCost cost) => !colors || cost.Colored.Keys.All(have.Contains) && cost.Hybrid.All(h => h.Any(have.Contains));
+        var cheap = hand.Count(x => !x.Card.IsLand && x.Card.ManaCost.ManaValue <= Math.Max(2, lands) && Payable(x.Card.ManaCost));
         // Seven cards are seen either way (London): with a mulligan taken, an extra land can go to the bottom.
         return lands is >= 2 and <= 5 && (kept < 7 || cheap > 0);
     }
