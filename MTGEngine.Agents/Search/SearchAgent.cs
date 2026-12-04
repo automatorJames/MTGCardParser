@@ -19,6 +19,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="RolloutPolicy">The agent playing both sides in rollouts, by seed (default: <see cref="RandomAgent"/>).</param>
 /// <param name="Decks">Guess each opponent's deck from these lists and the cards seen (<see cref="DeckModel"/>) when dealing their unseen cards; null deals their actual cards, as if their decklist were known.</param>
 /// <param name="KeyStops">Search only at the priority stops where acting can matter (<see cref="SearchAgent.KeyStop"/>) and leave the rest to the fallback: rollouts can't tell acting at those from acting at the next stop, and they cost a full search each.</param>
+/// <param name="PastSkips">When a rollout reaches its horizon with a "skip your next turn" still waiting (Meditate), play one more turn, so the skipped turn's cost is seen and not only the cards drawn.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
     int Horizon = 1,
@@ -33,7 +34,8 @@ public sealed record SearchOptions(
     BoardEvaluator Evaluator = null,
     Func<int, IDecisionMaker> RolloutPolicy = null,
     bool KeyStops = true,
-    DeckModel Decks = null);
+    DeckModel Decks = null,
+    bool PastSkips = false);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -360,7 +362,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var copy = game.Copy(agents, seed: seed, state: state);
         try
         {
-            copy.Continue(maxTurns: int.MaxValue, throughTurn: through);
+            copy.Continue(maxTurns: int.MaxValue, throughTurn: through, pastSkips: _options.PastSkips);
         }
         catch (Exception)
         {

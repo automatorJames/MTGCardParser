@@ -261,13 +261,22 @@ public sealed partial class Game
 
     public void Run(int maxTurns = 100) => RunTurns(maxTurns, null);
 
-    /// <summary>Plays turns until the game ends or reaches <paramref name="maxTurns"/>; with <paramref name="throughTurn"/>, stops quietly (the game not ended) once that turn is over.</summary>
-    void RunTurns(int maxTurns, int? throughTurn)
+    /// <summary>
+    /// Plays turns until the game ends or reaches <paramref name="maxTurns"/>; with <paramref name="throughTurn"/>, stops
+    /// quietly (the game not ended) once that turn is over, or with <paramref name="pastSkips"/>, while a "skip your next
+    /// turn" is still waiting to be applied, one turn later (once), so the skip's cost is played out.
+    /// </summary>
+    void RunTurns(int maxTurns, int? throughTurn, bool pastSkips = false)
     {
         while (!State.Over)
         {
             if (State.Turn >= throughTurn)
-                return;
+            {
+                if (!pastSkips || !TurnsToSkip.Values.Any(x => x > 0))
+                    return;
+                pastSkips = false;
+                throughTurn++;
+            }
             if (State.Turn >= maxTurns)
             {
                 Emit(new GameEnded(null, "turn limit"));

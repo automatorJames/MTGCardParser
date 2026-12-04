@@ -65,9 +65,10 @@ public sealed partial class Game
     /// <summary>
     /// Plays a copy on from where it was copied: the player choosing is asked again, and the game goes on until it ends,
     /// reaches <paramref name="maxTurns"/> (ending it, as <see cref="Run"/> does) or, with <paramref name="throughTurn"/>,
-    /// until that turn is over (the game left as it stands, not ended). Only a copy continues, and only once.
+    /// until that turn is over (the game left as it stands, not ended); with <paramref name="pastSkips"/>, a turn further
+    /// when a player's "skip your next turn" is still waiting then. Only a copy continues, and only once.
     /// </summary>
-    public void Continue(int maxTurns = 100, int? throughTurn = null)
+    public void Continue(int maxTurns = 100, int? throughTurn = null, bool pastSkips = false)
     {
         var point = _priorityPoint ?? throw new InvalidOperationException("Only a copy made while a player was choosing an action continues, and only once.");
         _priorityPoint = null;
@@ -76,7 +77,7 @@ public sealed partial class Game
         Priority(point);
         if (_turnSteps is not null)
             PlaySteps(_stepIndex + 1);
-        RunTurns(maxTurns, throughTurn);
+        RunTurns(maxTurns, throughTurn, pastSkips);
     }
 
     static readonly FieldInfo[] _fields = typeof(Game).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
