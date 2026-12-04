@@ -5,7 +5,7 @@ using MTGEngine.Core;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>searchtrace rules.jsonl [decks=premodern] [seed=1] [maxturns=40] [deck=landstill] [against=goblins] [keystops=1] [names=0] [discard=0] [scaling=1] [mulligans=0]</c>: one game of the search agent against the
+/// <c>searchtrace rules.jsonl [decks=premodern] [seed=1] [maxturns=40] [deck=landstill] [against=goblins] [keystops=1] [names=0] [discard=0] [scaling=0] [mulligans=0]</c>: one game of the search agent against the
 /// heuristic agent on a deck pair, printing each searched decision: the turn, step, life totals, and the candidates with
 /// their rollouts and win chances, best first. For reading what the search spends its time on and where it goes wrong.
 /// </summary>
@@ -32,7 +32,7 @@ static class TraceCommands
             }
             decks = [Pick("deck", decks[0]), Pick("against", decks[1])];
         }
-        var (names, discard, scaling) = (Number("names", 1) != 0, Number("discard", 1) != 0, Number("scaling", 0) != 0);
+        var (names, discard, scaling) = (Number("names", 1) != 0, Number("discard", 1) != 0, Number("scaling", 1) != 0);
         var search = new SearchAgent(new HeuristicAgent(seed, nameCards: names, discardOutlets: discard, scalingLands: scaling), new SearchOptions(Rollouts: Number("rollouts", 24), Seed: seed, RolloutPolicy: s => new HeuristicAgent(s, nameCards: names, discardOutlets: discard, scalingLands: scaling), Prune: Number("prune", 0) != 0, KeyStops: Number("keystops", 1) != 0, PastSkips: Number("skips", 0) != 0, HoldTricks: Number("holdtricks", 0) != 0, KeepPrior: Number("keepprior", 0) != 0));
         var traced = new Tracer(search);
         // Mulligans on, as in the arena (mulligans=0 deals the seven as they come).
