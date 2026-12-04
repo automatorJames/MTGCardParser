@@ -77,6 +77,7 @@ static class ArenaCommands
                 PriorMargin = Real("prior", search.PriorMargin),
                 KeyStops = Whole("keystops", search.KeyStops ? 1 : 0) != 0,
                 PastSkips = Whole("skips", search.PastSkips ? 1 : 0) != 0,
+                HoldTricks = Whole("holdtricks", search.HoldTricks ? 1 : 0) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
@@ -106,7 +107,7 @@ static class ArenaCommands
                 shown["targets"] = options.TargetOptions;
                 shown["combat"] = options.Combat;
                 if (kind != "tree")
-                    (shown["prune"], shown["prior"], shown["keystops"], shown["skips"]) = (options.Prune, options.PriorMargin, options.KeyStops, options.PastSkips);
+                    (shown["prune"], shown["prior"], shown["keystops"], shown["skips"], shown["holdtricks"]) = (options.Prune, options.PriorMargin, options.KeyStops, options.PastSkips, options.HoldTricks);
                 shown["eval"] = own.GetValueOrDefault("eval") ?? "standard";
                 shown["read"] = options.Decks is null ? "knows the opponent's list (cheat)" : "guesses the opponent's deck";
                 shown["threads"] = options.Parallelism?.ToString() ?? "all cores";

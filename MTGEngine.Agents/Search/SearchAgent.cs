@@ -19,6 +19,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="RolloutPolicy">The agent playing both sides in rollouts, by seed (default: <see cref="RandomAgent"/>).</param>
 /// <param name="Decks">Guess each opponent's deck from these lists and the cards seen (<see cref="DeckModel"/>) when dealing their unseen cards; null deals their actual cards, as if their decklist were known.</param>
 /// <param name="KeyStops">Search only at the priority stops where acting can matter (<see cref="SearchAgent.KeyStop"/>) and leave the rest to the fallback: rollouts can't tell acting at those from acting at the next stop, and they cost a full search each.</param>
+/// <param name="HoldTricks">Combat tricks (a pump until end of turn, a spell or an ability) aren't candidates with the stack empty outside the declare-blockers step, unless the fallback would choose one itself: after blocks the same pump is never worse, and rollouts too noisy to tell a pump from passing let the search pump again and again (Psychatog discarding its hand in its main phase).</param>
 /// <param name="PastSkips">When a rollout reaches its horizon with a "skip your next turn" still waiting (Meditate), play one more turn, so the skipped turn's cost is seen and not only the cards drawn.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -35,7 +36,8 @@ public sealed record SearchOptions(
     Func<int, IDecisionMaker> RolloutPolicy = null,
     bool KeyStops = true,
     DeckModel Decks = null,
-    bool PastSkips = false);
+    bool PastSkips = false,
+    bool HoldTricks = false);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -144,6 +146,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         Stats.Decisions++;
         if (_options.KeyStops && !KeyStop(state, action.Player))
             return fallback.Decide(state, decision);
+        _preferred = _options.HoldTricks ? fallback.Decide(state, decision).Index : null;
         var plans = Plans(game, action);
         if (plans.Count == 1)
             return DecisionResponse.Choose(plans[0].Action);
@@ -422,8 +425,12 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// same ability of two copies of a permanent, are one), at most <see cref="SearchOptions.MaxCandidates"/>, keeping
     /// passing, a land, and the costliest spells and abilities.
     /// </summary>
+    /// <summary>With <see cref="SearchOptions.HoldTricks"/>, the fallback's own choice at this decision, kept as a candidate even if it's a trick.</summary>
+    int? _preferred;
+
     List<int> Candidates(GameState state, ImmutableList<LegalAction> options)
     {
+        var holdTricks = _options.HoldTricks && state.StackIsEmpty && state.Step != Step.DeclareBlockers;
         var seen = new HashSet<string>();
         var distinct = new List<int>();
         // Playing a land on its own main phase is all but always right, and its worth shows only past the horizon, where
@@ -437,6 +444,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 continue;
             if (landToPlay && options[i] is PassPriority)
                 continue;
+            if (holdTricks && i != _preferred && IsTrick(state, options[i]))
+                continue;
             if (seen.Add(Key(state, options[i])))
                 distinct.Add(i);
         }
@@ -449,6 +458,16 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             .OrderBy(i => i)
             .ToList();
     }
+
+    /// <summary>Whether the action is a combat trick: a spell or an activated ability whose role is <see cref="Role.Trick"/>.</summary>
+    static bool IsTrick(GameState state, LegalAction action) =>
+        action switch
+        {
+            CastSpell cast => state.Object(cast.Card) is { } card && CardRoles.Of(card.Card) == Role.Trick,
+            ActivateAbility a => state.Object(a.Source) is { } source && Characteristics.AbilitiesOf(state, source) is var abilities
+                && a.Index >= 0 && a.Index < abilities.Count && CardRoles.OfAbility(abilities[a.Index]) == Role.Trick,
+            _ => false,
+        };
 
     internal static bool PaidAutomatically(GameState state, ActivateAbility action) =>
         state.Object(action.Source) is { } source && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(action.Index) is MTGRulesIR.Model.ActivatedAbility ability && ManaPayment.PaysAutomatically(ability);

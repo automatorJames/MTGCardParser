@@ -28,6 +28,7 @@ public static class Glossary
         new("prior", "Search", "0.02", "When the heuristic agent's own choice scores within this much of the best candidate, play it instead: rollouts can't tell such candidates apart, and its rules of thumb usually can. 0 turns it off. Worth 53.7% against none; 0.05 was no better."),
         new("keystops", "Search", "on", "Search only where acting can matter: the stack, its own main phases and combat, the opponent's combat and end step. Elsewhere the heuristic agent decides."),
         new("skips", "Search", "off", "Rollouts that end with a 'skip your next turn' still waiting (Meditate) play one more turn, so the skipped turn's cost is seen."),
+        new("holdtricks", "Search", "off", "Combat tricks aren't tried with the stack empty outside the declare-blockers step (unless the heuristic would cast one): after blocks a pump is never worse, and noisy rollouts let the search pump over and over."),
         new("eval", "Search", "standard", "The board evaluation that scores a rollout's end: the hand-set weights, or a JSON file of weights fitted by evalcheck."),
         new("read", "Search", "guesses", "How the search deals the opponent's unseen cards. By default it guesses their deck from the format's net decks, weighted by how likely each list was to produce the cards seen so far (fair). read=0 deals from their actual deck: knowing the decklist, a cheat."),
         new("threads", "Search", "all cores", "How many of one search's rollouts run at once."),
