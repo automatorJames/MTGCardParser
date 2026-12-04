@@ -1,0 +1,8 @@
+{
+  "Scale": 5.5,
+  "Weights": {
+    "Life": [1.73, 1.73], "Poison": [1, 1], "Hand": [0.77, 0.77], "Library": [2.75, 2.75], "ManaSources": [1.16, 1.16],
+    "Creatures": [1, 1], "Planeswalkers": [0.57, 0.57], "OtherPermanents": [0.36, 0.36], "Clock": [3.68, 3.68],
+    "Resources": [1, 1], "LandsInHand": [0, 0]
+  }
+}

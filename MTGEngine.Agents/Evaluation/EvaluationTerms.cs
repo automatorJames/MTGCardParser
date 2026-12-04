@@ -34,8 +34,8 @@ public static class EvaluationTerms
             "How soon the player's creatures could kill the opponent if unblocked: two for one turn, one for two, half for four."),
         new("Resources", 1, (board, p) => ResourceValue(board.State.Player(p)),
             "Energy, speed, dungeon progress and the city's blessing."),
-        new("LandsInHand", 0, (board, p) => ExtraLands(board.State, p),
-            "Land cards in hand once four lands are in play: a flooded hand counts less than one of spells (Hand counts every card alike). Off (0) unless a weights file sets it."),
+        new("LandsInHand", -0.8, (board, p) => ExtraLands(board.State, p),
+            "Land cards in hand once four lands are in play: a flooded hand counts less than one of spells (Hand counts every card alike). At −0.8 (a land card past the fourth in play worth about 0.77 − 0.8, nothing): searching with it beat the search without 58 changed games to 45 over two paired seeds (2026-12-04)."),
     ];
 
     /// <summary>10·(1 − e^(−life/8)): a point of life is worth more the less there is.</summary>

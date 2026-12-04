@@ -682,8 +682,9 @@ static class ArenaWorkers
                 files.Add((Path.GetRelativePath(".", path).Replace('\\', '/'), path));
         foreach (var spec in agents)
             foreach (var setting in spec.Split(',').Skip(1).Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && x[0] == "eval"))
-                if (!Path.IsPathRooted(setting[1]) && File.Exists(setting[1]))
-                    files.Add((setting[1].Replace('\\', '/'), setting[1]));
+                if (File.Exists(setting[1]))
+                    // A full path can't be the same on another box: it goes in evals/ by its name, where ArenaCommands looks when the path isn't there.
+                    files.Add((Path.IsPathRooted(setting[1]) ? "evals/" + Path.GetFileName(setting[1]) : setting[1].Replace('\\', '/'), setting[1]));
         files = files.DistinctBy(x => x.Entry).OrderBy(x => x.Entry, StringComparer.Ordinal).ToList();
 
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

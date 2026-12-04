@@ -79,6 +79,9 @@ user's priorities, in their words and since:
     games that use it.
   - **Speed:** heuristic-vs-heuristic runs about 1,000 games in 3–5 minutes. With `workers=1` (the pool), search-vs-search runs 600 games in about 20–30 minutes; alone on one machine, 200 games in
     1.5–4 hours.
+- **eval= files and the pool:** until 2026-12-04 a full path (`eval=/tmp/x.json`) wasn't shipped to the boxes: they
+  failed and every game ran on FRACTAL alone (twice as slow, the pool idle). Full paths now ship as `evals/<name>`; still
+  check a run's log shows games `on` several boxes.
 - **ladder:** `ladder rules.jsonl [a=search] [only=NAME]` plays the bot against the fixed opponents in `bot-ladder.json`,
   one arena per rung, and appends each result (with the commit) to `bot-ladder-results.jsonl`, printing each rung beside
   its last result. A rung pins every setting of a past version, so it plays the same way after defaults change: the

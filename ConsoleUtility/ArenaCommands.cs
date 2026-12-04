@@ -129,7 +129,7 @@ static class ArenaCommands
         BoardEvaluator Evaluator(string path)
         {
             lock (evaluators)
-                return evaluators.TryGetValue(path, out var known) ? known : evaluators[path] = BoardEvaluator.Default.WithJson(File.ReadAllText(path));
+                return evaluators.TryGetValue(path, out var known) ? known : evaluators[path] = BoardEvaluator.Default.WithJson(File.ReadAllText(File.Exists(path) || !Path.IsPathRooted(path) ? path : Path.Combine("evals", Path.GetFileName(path))));
         }
 
         var deckPairs = DeckPairs(rulesPath, options.GetValueOrDefault("decks"), Number("coherent", 1) != 0, seed, pairs, options.GetValueOrDefault("deck"));

@@ -1,5 +1,5 @@
 {
-  "about": "Fixed opponents for measuring the bot over time (ConsoleUtility ladder). Each rung pins every setting of a past version explicitly, so it keeps playing the same way when defaults change; add a rung for a new version, never edit an old one. Each rung's deck pairs and seed stay fixed, so its scores compare across commits (engine and card fixes still move them a little). Results: bot-ladder-results.jsonl.",
+  "about": "Fixed opponents for measuring the bot over time (ConsoleUtility ladder). Each rung pins every setting of a past version explicitly (search rungs pin their evaluation weights with an eval= file beside this one), so it keeps playing the same way when defaults change; add a rung for a new version, never edit an old one. Each rung's deck pairs and seed stay fixed, so its scores compare across commits (engine and card fixes still move them a little). Results: bot-ladder-results.jsonl.",
   "rungs": [
     {
       "name": "heuristic, Dec 3",
@@ -11,7 +11,7 @@
     },
     {
       "name": "search, 12 rollouts, Dec 3",
-      "spec": "search,rollouts=12,horizon=1,combat=1,targets=3,candidates=10,prune=0,prior=0.02,keystops=1,skips=0,holdtricks=0,keepprior=0,read=1,instants=0.25,abilities=0.08,extra=0.1,yes=1,removalworth=0,roles=1,lands=1,abilityroles=1,mulligan=1,fetch=1,animate=1,ramp=1,reanimate=1,tricks=0,names=0,discard=0,scaling=0,mullcolors=0,curve=0",
+      "spec": "search,eval=bot-ladder-eval-dec3.json,rollouts=12,horizon=1,combat=1,targets=3,candidates=10,prune=0,prior=0.02,keystops=1,skips=0,holdtricks=0,keepprior=0,read=1,instants=0.25,abilities=0.08,extra=0.1,yes=1,removalworth=0,roles=1,lands=1,abilityroles=1,mulligan=1,fetch=1,animate=1,ramp=1,reanimate=1,tricks=0,names=0,discard=0,scaling=0,mullcolors=0,curve=0",
       "seed": 711,
       "pairs": 300,
       "added": "2026-12-04",
@@ -19,7 +19,7 @@
     },
     {
       "name": "search, Dec 3",
-      "spec": "search,rollouts=24,horizon=1,combat=1,targets=3,candidates=10,prune=0,prior=0.02,keystops=1,skips=0,holdtricks=0,keepprior=0,read=1,instants=0.25,abilities=0.08,extra=0.1,yes=1,removalworth=0,roles=1,lands=1,abilityroles=1,mulligan=1,fetch=1,animate=1,ramp=1,reanimate=1,tricks=0,names=0,discard=0,scaling=0,mullcolors=0,curve=0",
+      "spec": "search,eval=bot-ladder-eval-dec3.json,rollouts=24,horizon=1,combat=1,targets=3,candidates=10,prune=0,prior=0.02,keystops=1,skips=0,holdtricks=0,keepprior=0,read=1,instants=0.25,abilities=0.08,extra=0.1,yes=1,removalworth=0,roles=1,lands=1,abilityroles=1,mulligan=1,fetch=1,animate=1,ramp=1,reanimate=1,tricks=0,names=0,discard=0,scaling=0,mullcolors=0,curve=0",
       "seed": 721,
       "pairs": 300,
       "added": "2026-12-04",
