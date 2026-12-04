@@ -5,7 +5,7 @@ using MTGEngine.Core;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>searchtrace rules.jsonl [decks=premodern] [seed=1] [maxturns=40] [deck=landstill] [against=goblins] [keystops=1] [names=0] [discard=1] [mulligans=0]</c>: one game of the search agent against the
+/// <c>searchtrace rules.jsonl [decks=premodern] [seed=1] [maxturns=40] [deck=landstill] [against=goblins] [keystops=1] [names=0] [discard=1] [scaling=1] [mulligans=0]</c>: one game of the search agent against the
 /// heuristic agent on a deck pair, printing each searched decision: the turn, step, life totals, and the candidates with
 /// their rollouts and win chances, best first. For reading what the search spends its time on and where it goes wrong.
 /// </summary>
@@ -32,8 +32,8 @@ static class TraceCommands
             }
             decks = [Pick("deck", decks[0]), Pick("against", decks[1])];
         }
-        var (names, discard) = (Number("names", 1) != 0, Number("discard", 0) != 0);
-        var search = new SearchAgent(new HeuristicAgent(seed, nameCards: names, discardOutlets: discard), new SearchOptions(Rollouts: Number("rollouts", 24), Seed: seed, RolloutPolicy: s => new HeuristicAgent(s, nameCards: names, discardOutlets: discard), Prune: Number("prune", 0) != 0, KeyStops: Number("keystops", 1) != 0, PastSkips: Number("skips", 0) != 0, HoldTricks: Number("holdtricks", 0) != 0));
+        var (names, discard, scaling) = (Number("names", 1) != 0, Number("discard", 0) != 0, Number("scaling", 0) != 0);
+        var search = new SearchAgent(new HeuristicAgent(seed, nameCards: names, discardOutlets: discard, scalingLands: scaling), new SearchOptions(Rollouts: Number("rollouts", 24), Seed: seed, RolloutPolicy: s => new HeuristicAgent(s, nameCards: names, discardOutlets: discard, scalingLands: scaling), Prune: Number("prune", 0) != 0, KeyStops: Number("keystops", 1) != 0, PastSkips: Number("skips", 0) != 0, HoldTricks: Number("holdtricks", 0) != 0, KeepPrior: Number("keepprior", 0) != 0));
         var traced = new Tracer(search);
         // Mulligans on, as in the arena (mulligans=0 deals the seven as they come).
         var game = Game.Start(decks, [traced, new HeuristicAgent(seed + 1)], seed, mulligans: Number("mulligans", 1) != 0);
@@ -57,7 +57,7 @@ static class TraceCommands
 
         public DecisionResponse Decide(Game game, Decision decision)
         {
-            var searched = inner.Stats.Searched;
+            var (searched, priors) = (inner.Stats.Searched, inner.Stats.PriorChoices);
             if (game.State.Turn != shownTurn)
             {
                 // Once a turn, the searcher's hand and both boards (tapped permanents starred), to read the decisions against.
@@ -75,7 +75,8 @@ static class TraceCommands
             {
                 var s = game.State;
                 Console.WriteLine($"T{s.Turn} {s.Step} {(s.ActivePlayer == decision.Player ? "mine" : "theirs")} life {s.Player(decision.Player).Life}-{s.Players.First(p => p.Id != decision.Player).Life} stack {s.Stack.Count}: "
-                    + string.Join(" | ", inner.LastSearch.Select(x => $"{x.Plan} {x.WinChance:F2}/{x.Rollouts}")));
+                    + string.Join(" | ", inner.LastSearch.Select(x => $"{x.Plan} {x.WinChance:F2}/{x.Rollouts}"))
+                    + (inner.Stats.PriorChoices > priors ? " => the fallback's choice" : ""));
             }
             return response;
         }

@@ -29,6 +29,7 @@ public static class Glossary
         new("keystops", "Search", "on", "Search only where acting can matter: the stack, its own main phases and combat, the opponent's combat and end step. Elsewhere the heuristic agent decides."),
         new("skips", "Search", "off", "Rollouts that end with a 'skip your next turn' still waiting (Meditate) play one more turn, so the skipped turn's cost is seen."),
         new("holdtricks", "Search", "off", "Combat tricks aren't tried with the stack empty outside the declare-blockers step (unless the heuristic would cast one): after blocks a pump is never worse, and noisy rollouts let the search pump over and over."),
+        new("keepprior", "Search", "off", "The heuristic's own choice is never dropped in the halving rounds: it lasts to the final round, measured as well as the best, to be weighed by prior; and it goes first among equal scores."),
         new("eval", "Search", "standard", "The board evaluation that scores a rollout's end: the hand-set weights, or a JSON file of weights fitted by evalcheck."),
         new("read", "Search", "guesses", "How the search deals the opponent's unseen cards. By default it guesses their deck from the format's net decks, weighted by how likely each list was to produce the cards seen so far (fair). read=0 deals from their actual deck: knowing the decklist, a cheat."),
         new("threads", "Search", "all cores", "How many of one search's rollouts run at once."),
@@ -51,6 +52,7 @@ public static class Glossary
         new("tricks", "Heuristic", "off", "Combat tricks on defence too: a blocker gets a pump half the time, as an attacker does, and a pump in combat goes on a creature that is fighting (blocking, or attacking and blocked) rather than the most valuable one."),
         new("names", "Heuristic", "on", "Name cards sensibly (Cabal Therapy, Meddling Mage): at its own hand the big creature it wants in the graveyard; at an opponent's a card it knows or has seen of theirs. Off: at random."),
         new("discard", "Heuristic", "off", "A reanimator holding a reanimation spell and a creature it can't cast soon uses a discard-cost ability (Putrid Imp) on its main phase, so the creature goes to the graveyard."),
+        new("scaling", "Heuristic", "off", "A land whose mana counts permanents (Gaea's Cradle: one green for each creature) counts as making none while its controller has fewer than two of them, so a basic is played first."),
     ];
 
     public static readonly IReadOnlyList<Entry> Arena =

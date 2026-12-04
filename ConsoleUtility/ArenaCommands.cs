@@ -63,8 +63,8 @@ static class ArenaCommands
             var (instants, abilities, extra, yes, worth) = (Real("instants", 0.25), Real("abilities", 0.08), Real("extra", 0.1), Real("yes", 1), Real("removalworth", 0));
             var (roles, lands, abilityRoles, mulligan) = (Whole("roles", 1) != 0, Whole("lands", 1) != 0, Whole("abilityroles", 1) != 0, Whole("mulligan", 1) != 0);
             var (fetch, animate, ramp, reanimate, tricks) = (Whole("fetch", 1) != 0, Whole("animate", 1) != 0, Whole("ramp", 1) != 0, Whole("reanimate", 1) != 0, Whole("tricks", 0) != 0);
-            var (names, discard) = (Whole("names", 1) != 0, Whole("discard", 0) != 0);
-            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard);
+            var (names, discard, scaling) = (Whole("names", 1) != 0, Whole("discard", 0) != 0, Whole("scaling", 0) != 0);
+            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard, scalingLands: scaling);
             var searching = kind is "search" or "search-random" or "tree";
             var options = !searching ? null : search with
             {
@@ -78,6 +78,7 @@ static class ArenaCommands
                 KeyStops = Whole("keystops", search.KeyStops ? 1 : 0) != 0,
                 PastSkips = Whole("skips", search.PastSkips ? 1 : 0) != 0,
                 HoldTricks = Whole("holdtricks", search.HoldTricks ? 1 : 0) != 0,
+                KeepPrior = Whole("keepprior", search.KeepPrior ? 1 : 0) != 0,
                 Evaluator = own.TryGetValue("eval", out var path) ? Evaluator(path) : null,
                 Decks = Whole("read", 1) != 0 ? deckModel.Value : null,
                 Parallelism = own.TryGetValue("threads", out var threads) ? int.Parse(threads) : search.Parallelism,
@@ -107,7 +108,7 @@ static class ArenaCommands
                 shown["targets"] = options.TargetOptions;
                 shown["combat"] = options.Combat;
                 if (kind != "tree")
-                    (shown["prune"], shown["prior"], shown["keystops"], shown["skips"], shown["holdtricks"]) = (options.Prune, options.PriorMargin, options.KeyStops, options.PastSkips, options.HoldTricks);
+                    (shown["prune"], shown["prior"], shown["keystops"], shown["skips"], shown["holdtricks"], shown["keepprior"]) = (options.Prune, options.PriorMargin, options.KeyStops, options.PastSkips, options.HoldTricks, options.KeepPrior);
                 shown["eval"] = own.GetValueOrDefault("eval") ?? "standard";
                 shown["read"] = options.Decks is null ? "knows the opponent's list (cheat)" : "guesses the opponent's deck";
                 shown["threads"] = options.Parallelism?.ToString() ?? "all cores";
@@ -116,7 +117,7 @@ static class ArenaCommands
             {
                 (shown["instants"], shown["abilities"], shown["extra"], shown["yes"]) = (instants, abilities, extra, yes);
                 (shown["roles"], shown["lands"], shown["abilityroles"], shown["mulligan"]) = (roles, lands, abilityRoles, mulligan);
-                (shown["fetch"], shown["animate"], shown["ramp"], shown["reanimate"], shown["removalworth"], shown["tricks"], shown["names"], shown["discard"]) = (fetch, animate, ramp, reanimate, worth, tricks, names, discard);
+                (shown["fetch"], shown["animate"], shown["ramp"], shown["reanimate"], shown["removalworth"], shown["tricks"], shown["names"], shown["discard"], shown["scaling"]) = (fetch, animate, ramp, reanimate, worth, tricks, names, discard, scaling);
             }
             // Which were set rather than left at their defaults: this agent's own, or the arena's for every agent.
             shown["given"] = own.Keys.Concat(searching ? arenaGiven : []).Distinct().ToList();

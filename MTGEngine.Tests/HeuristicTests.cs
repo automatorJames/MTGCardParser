@@ -246,4 +246,28 @@ public sealed class HeuristicTests
         Assert.NotNull(ExhumeGame(giantInGraveyard: false).Find("Exhume", Zone.Hand));
         Assert.NotNull(ExhumeGame(giantInGraveyard: true).Find("Giant", Zone.Battlefield));
     }
+
+    /// <summary>Gaea's Cradle and a Forest in hand, a Bear to cast, no creatures in play: which land the heuristic plays on its turn.</summary>
+    static string LandPlayed(bool scaling)
+    {
+        var bear = Cards.Vanilla("Bear", "{1}{G}", 2, 2);
+        var game = GameExtensions.Started(Cards.DeckOf("A", (Cards.Named("Gaea's Cradle"), 1), (bear, 4), (Cards.Basic("Forest"), 15)), Cards.DeckOf("B", (Cards.Basic("Island"), 20)),
+            new HeuristicAgent(1, abilityChance: 0, scalingLands: scaling), new PassiveAgent());
+        foreach (var card in game.State.Player(Me).Hand.ToList())
+            game.MoveToZone(card, Zone.Library);
+        void Put(string name) =>
+            game.MoveToZone(game.State.Player(Me).Library.Select(game.State.Object).First(x => x.Card.Name == name).Id, Zone.Hand, Me);
+        Put("Gaea's Cradle");
+        Put("Forest");
+        Put("Bear");
+        game.Run(maxTurns: 1);
+        return game.State.Battlefield.Single(x => x.Controller == Me && x.Card.IsLand).Card.Name;
+    }
+
+    [Fact]
+    public void ALandWhoseManaCountsCreaturesWaitsForThem()
+    {
+        Assert.Equal("Forest", LandPlayed(scaling: true));
+        Assert.NotNull(HeuristicAgent.ScalesWith(Cards.Named("Gaea's Cradle")));
+    }
 }

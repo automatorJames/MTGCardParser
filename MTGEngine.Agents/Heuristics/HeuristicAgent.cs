@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = false) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = false, bool scalingLands = false) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -318,7 +318,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// </summary>
     int BestLand(GameState state, PlayerId me, IReadOnlyList<LegalAction> options)
     {
-        var score = LandScorer(state, me, fetchLands, animateLands);
+        var score = LandScorer(state, me, fetchLands, animateLands, scalingLands);
         var best = -1;
         var bestScore = double.MinValue;
         for (var i = 0; i < options.Count; i++)
@@ -336,8 +336,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// each colour the hand needs at all, and 0.5 if it makes mana itself. With <paramref name="fetches"/>, a fetch land
     /// counts the colours of the basic land types it can find. With <paramref name="creatureLands"/>, a creature land
     /// gets 1 more once three lands are in play: a threat that costs no card, worth more than the untapped mana by then.
+    /// With <paramref name="scaling"/>, a land whose mana counts permanents (Gaea's Cradle: one for each creature) counts
+    /// as making none while the player controls fewer than two of them, so a basic is played first.
     /// </summary>
-    static Func<CardDefinition, double> LandScorer(GameState state, PlayerId me, bool fetches, bool creatureLands)
+    static Func<CardDefinition, double> LandScorer(GameState state, PlayerId me, bool fetches, bool creatureLands, bool scaling = false)
     {
         var plenty = creatureLands && state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand) >= 3;
         IEnumerable<Color> ColorsOf(CardDefinition land) => fetches ? LandColors(land).Colors.Concat(FetchColors(land)) : LandColors(land).Colors;
@@ -355,6 +357,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                 have.UnionWith(ColorsOf(obj.Card));
         return land =>
         {
+            if (scaling && ScalesWith(land) is { } types
+                && state.Battlefield.Count(x => x.Controller == me && Characteristics.Of(state, x).Types.Any(types.Contains)) < 2)
+                return 0;
             var colors = ColorsOf(land).Distinct().ToList();
             return 4 * colors.Count(x => needed.Contains(x) && !have.Contains(x)) + colors.Count(needed.Contains) + (LandColors(land).MakesMana ? 0.5 : 0)
                 + (plenty && land.Abilities.Any(a => CardRoles.Animation(a) is not null) ? 1 : 0);
@@ -391,6 +396,18 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         });
         return (known.Item1, known.Item2);
     }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, Tuple<string[]>> _scales = new();
+
+    /// <summary>
+    /// For a land whose mana is one for each permanent of some card types the player controls (Gaea's Cradle, Serra's
+    /// Sanctum), those types; null for any other.
+    /// </summary>
+    public static string[] ScalesWith(CardDefinition card) => _scales.GetValue(card, c => Tuple.Create(
+        c.Abilities.SelectMany(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a)).OfType<ForEachOf>()
+            .Where(x => x.Effect is AddMana && x.Count is CountOf { Of: ObjectSelector { Filter.Kinds: { Count: > 0 } kinds } })
+            .Select(x => ((ObjectSelector)((CountOf)x.Count).Of).Filter.Kinds.Where(k => k.Vocabulary == "CardType").Select(k => k.Value).ToArray())
+            .FirstOrDefault(x => x.Length > 0))).Item1;
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, Color[]> _fetchColors = new();
 

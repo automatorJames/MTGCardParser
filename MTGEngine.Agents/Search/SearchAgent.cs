@@ -20,6 +20,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="Decks">Guess each opponent's deck from these lists and the cards seen (<see cref="DeckModel"/>) when dealing their unseen cards; null deals their actual cards, as if their decklist were known.</param>
 /// <param name="KeyStops">Search only at the priority stops where acting can matter (<see cref="SearchAgent.KeyStop"/>) and leave the rest to the fallback: rollouts can't tell acting at those from acting at the next stop, and they cost a full search each.</param>
 /// <param name="HoldTricks">Combat tricks (a pump until end of turn, a spell or an ability) aren't candidates with the stack empty outside the declare-blockers step, unless the fallback would choose one itself: after blocks the same pump is never worse, and rollouts too noisy to tell a pump from passing let the search pump again and again (Psychatog discarding its hand in its main phase).</param>
+/// <param name="KeepPrior">The fallback's own choice is never halved away: it lasts to the final round, measured on as many rollouts as the best, to be weighed by <paramref name="PriorMargin"/> (which looks only at the final round), and it goes first among equal scores. Early in a game rollouts often can't tell candidates apart, and the first round's few rollouts dropped the fallback's choice on noise (a fetch land on turn one, losing to Gaea's Cradle played with no creatures).</param>
 /// <param name="PastSkips">When a rollout reaches its horizon with a "skip your next turn" still waiting (Meditate), play one more turn, so the skipped turn's cost is seen and not only the cards drawn.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -37,7 +38,8 @@ public sealed record SearchOptions(
     bool KeyStops = true,
     DeckModel Decks = null,
     bool PastSkips = false,
-    bool HoldTricks = false);
+    bool HoldTricks = false,
+    bool KeepPrior = false);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -146,7 +148,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         Stats.Decisions++;
         if (_options.KeyStops && !KeyStop(state, action.Player))
             return fallback.Decide(state, decision);
-        _preferred = _options.HoldTricks ? fallback.Decide(state, decision).Index : null;
+        _preferred = _options.HoldTricks || _options.KeepPrior ? fallback.Decide(state, decision).Index : null;
         var plans = Plans(game, action);
         if (plans.Count == 1)
             return DecisionResponse.Choose(plans[0].Action);
@@ -337,18 +339,23 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             next += each;
             double Mean(int c) => counts[c] == 0 ? -1 : total[c] / counts[c];
             // Best first; ties go to the earlier candidate (the engine lists passing first).
-            remaining = [.. remaining.OrderByDescending(Mean).ThenBy(c => c)];
+            int Prior(int c) => _options.KeepPrior && plans[c].Action == _preferred && plans[c].Attackers is null && plans[c].Blocks is null ? 0 : 1;
+            remaining = [.. remaining.OrderByDescending(Mean).ThenBy(Prior).ThenBy(c => c)];
             // Two left were just compared on the same rollouts: the better is the choice. More are halved (rounding up), so
             // k candidates take ⌈log2 k⌉ rounds, as the share per round assumed.
-            if (remaining.Count <= 2 || counts.Sum() >= _options.Rollouts * 2)
+            // The fallback's choice, kept, makes a third.
+            if (remaining.Count <= 2 || remaining.Count == 3 && Prior(remaining[2]) == 0 || counts.Sum() >= _options.Rollouts * 2)
             {
-                LastSearch = Enumerable.Range(0, plans.Count).OrderByDescending(Mean).ThenBy(c => c)
+                LastSearch = Enumerable.Range(0, plans.Count).OrderByDescending(Mean).ThenBy(Prior).ThenBy(c => c)
                     .Select(c => (plans[c].Describe(game.State, actions), counts[c], Mean(c))).ToList();
                 // Only candidates that lasted to the final round were measured as well as the winner.
                 _means = remaining.Select(c => (plans[c], Mean(c))).ToList();
                 return plans[remaining[0]];
             }
-            remaining = remaining.Take((remaining.Count + 1) / 2).ToList();
+            var halved = remaining.Take((remaining.Count + 1) / 2).ToList();
+            if (remaining.FindIndex(c => Prior(c) == 0) is var prior and >= 0 && !halved.Contains(remaining[prior]))
+                halved.Add(remaining[prior]);
+            remaining = halved;
         }
     }
 
