@@ -322,6 +322,11 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is NoMaximumHandSize { Duration: RestOfGame forever })
                 replaced.Add(forever);
+        // "Until your next turn, you may play those cards", "you may cast that card for as long as it remains exiled": a permission an effect gives as it resolves (Game.GrantPlay).
+        if (root is not Ability wrapped || CardDefinition.Unwrap(wrapped) is not (StaticAbility or EffectLine))
+            foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+                if (node is MayPlayFrom granted && Game.PlayFromGranted(granted))
+                    replaced.Add(granted);
         // "Whenever a player activates an ability that isn't a mana ability", "a loyalty ability": the ability's kind is read by the trigger.
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is PlayerAction { Action: "Activate", What: ObjectSelector { Filter.Qualifiers: { } kinds } })

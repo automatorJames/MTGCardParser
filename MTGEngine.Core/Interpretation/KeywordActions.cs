@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
+    public static readonly HashSet<string> Supported = ["Airbend", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
     static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
@@ -17,6 +17,9 @@ public static class KeywordActions
 
     /// <summary>Earthbend's target, which the keyword names without a selector of its own: "target land you control".</summary>
     public static readonly ObjectSelector EarthbendTarget = new(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Land", "CardType")], Controller: new Controlled(new PlayerSelector(PlayerKind.You))));
+
+    /// <summary>What an airbent card's owner may cast it for from exile.</summary>
+    static readonly ManaCost _airbendCost = ManaCost.Parse("{2}");
 
     /// <summary>What an earthbent land does when it dies or is exiled: returns to the battlefield tapped.</summary>
     static readonly TriggeredAbility _earthbentReturn = new(new ObjectEvent(new Self(), ["Dies", "IsPutIntoExileFromTheBattlefield"]),
@@ -42,6 +45,24 @@ public static class KeywordActions
                 case "Scry":
                     Scry(game, ctx.Controller, amount, toGraveyard: false);
                     break;
+                // Airbend: exile it; while it's exiled, its owner may cast it for {2} rather than its mana cost.
+                case "Airbend" when action.Objects is { } airbent:
+                {
+                    List<TargetRef> gone = [];
+                    foreach (var id in Resolver.ForEffect(airbent, ctx))
+                    {
+                        if (game.State.Object(id) is not { Zone: Zone.Battlefield })
+                            continue;
+                        game.MoveToZone(id, Zone.Exile);
+                        if (game.State.Object(id) is not { Zone: Zone.Exile } exiled)
+                            continue;
+                        gone.Add(TargetRef.Of(id));
+                        if (!exiled.IsToken && !exiled.Card.IsLand)
+                            game.Emit(new PermissionGranted(new PlayPermission(id, exiled.Owner, exiled.ZoneChangeCount, null, false, Cost: _airbendCost)));
+                    }
+                    ctx = ctx with { Last = gone.ToImmutableList(), Affected = gone.ToImmutableList() };
+                    break;
+                }
                 // "Venture into the dungeon": the first room or the next, chosen; one dungeon is modelled (Game.Venture).
                 case "Venture":
                     game.Venture(ctx.Controller, ctx);

@@ -80,6 +80,22 @@ public sealed partial class Game
             // "You may play lands and cast spells from among cards exiled with this creature."
             || from.From is null && ExiledWithThis(from.Among) && from.Plays.All(x => x.What is ObjectSelector));
 
+    /// <summary>
+    /// Whether an effect's "you may play …" is one the engine grants as it resolves (Game.GrantPlay): yours, for the cards
+    /// the effect names ("those cards", "that card"), for a time the engine keeps ("this turn", "until your next turn",
+    /// "for as long as it remains exiled").
+    /// </summary>
+    public static bool PlayFromGranted(MayPlayFrom from) =>
+        from is { Player: null or PlayerSelector { Kind: PlayerKind.You }, Using: null, Plays.Count: > 0 }
+        // "Without paying their mana costs" with no end stated is an offer to cast now, not a standing permission.
+        && !(from.Free && from.Duration is null)
+        && (from.Among is Reference or ObjectSelector { Quantifier: Quantifier.Those }
+            ? from.Plays.All(x => x.What is Self or Reference or ObjectSelector)
+            : from.Among is null && from.Plays.All(x => x.What is Reference))
+        && from.From?.Zone is null or nameof(Zone.Exile) or nameof(Zone.Graveyard)
+        && from.Duration is null or ThisTurn or While { Condition: IsInZone } or UntilPhase { Phase.Phase: "EndOfTurn" } or UntilPhase { Phase: { Phase: "Turn", Next: true } }
+            or UntilPhase { Phase: { Phase: "Turn", Part: "End", Whose: PlayerSelector { Kind: PlayerKind.You } } };
+
     /// <summary>Whether a selector means the cards exiled with the permanent itself.</summary>
     static bool ExiledWithThis(Selector among) =>
         among is ObjectSelector { Filter.With: { } with } && with.Any(x => x is Related { Relation: Relation.ExiledWith, To: Self });
@@ -101,7 +117,7 @@ public sealed partial class Game
     }
 
     /// <summary>Whether a play permission's verb and selector allow <paramref name="player"/> playing <paramref name="card"/>: "play" lands or spells, "cast" spells only.</summary>
-    bool PlayableBy(Playable play, GameObject card, PlayerId player, ObjectId source)
+    public bool PlayableBy(Playable play, GameObject card, PlayerId player, ObjectId source)
     {
         if (play.Verb == "Cast" && card.Card.IsLand)
             return false;

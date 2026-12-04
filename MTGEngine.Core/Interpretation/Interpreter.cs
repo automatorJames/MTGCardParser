@@ -1470,14 +1470,21 @@ public static class Interpreter
             }
 
             // "Exile the top x cards of their library face down. You may look at and play those cards …": a permission for the cards named, granted like a play of them.
-            case MayPlayFrom from when from.Among is not null || from.Plays.All(x => x.What is Self) || from.From is { Zone: nameof(Zone.Graveyard) or nameof(Zone.Exile) } && from.Plays.All(x => x.What is ObjectSelector):
+            case MayPlayFrom from when from.Among is not null || from.Plays.All(x => x.What is Self) || from.Plays.All(x => x.What is Reference) || from.From is { Zone: nameof(Zone.Graveyard) or nameof(Zone.Exile) } && from.Plays.All(x => x.What is ObjectSelector):
             {
                 var player = from.Player is null ? ctx.Controller : Resolver.Players(from.Player, ctx).FirstOrDefault(ctx.Controller);
                 var cards = from.Among is { } among ? Resolver.Objects(among, ctx)
                     : from.Plays.All(x => x.What is Self) ? (ctx.Source is { } own ? [own] : [])
+                    // "You may cast that card for as long as it remains exiled."
+                    : from.Plays.All(x => x.What is Reference) ? from.Plays.SelectMany(x => Resolver.Objects(x.What, ctx)).Distinct().ToImmutableList()
                     : PlayableFrom(from, player, ctx);
+                // "You may cast spells from among those cards": no lands to cast, and only the kinds a qualified selector names.
+                if (from.Among is not null)
+                    cards = cards.Where(id => game.State.Object(id) is { } card && from.Plays.Any(p =>
+                        !(p.Verb == "Cast" && card.Card.IsLand)
+                        && (p.What is not ObjectSelector { Filter: { } named } || named.Qualifiers is null && named.With is null || game.PlayableBy(p, card, player, ctx.Source ?? id)))).ToImmutableList();
                 // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
-                game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, indefinite: from.Among is null && from.Duration is null);
+                game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, indefinite: from.Among is null && from.Duration is null || from.Duration is While);
                 return ctx;
             }
 
