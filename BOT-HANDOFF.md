@@ -88,6 +88,13 @@ user's priorities, in their words and since:
   held-out games and saves the model; `a=search,eval=model.json` plays with it (`LearnedModel`, checked against this
   build's feature names: retrain after changing `PositionFeatures` or the terms). Log loss partly measures which deck is
   stronger, which can't change a decision: the paired arena is the test.
+- **Paired arenas in one command (2026-12-04):** `arena … a=CANDIDATE b=search against=search stop=1` plays the control
+  (`a=search` on the same games) first, or reuses it from `%LocalAppData%\MTGBotWorker\controls` (keyed by the build,
+  rules, decks and settings), then the candidate, stopping once the games whose outcome changed decide at 99%. It prints
+  the paired result and the changed games by A's deck (what paircmp.py did). `against=file.txt` compares with a run's output.
+- **Search-value labels:** `evalcheck … agent=search every=1 dump=` notes every searched decision with the search's value
+  (`SearchAgent.LastValue`), about six times the positions per game; `evaltrain … target=value|mix|outcome` trains on it
+  (tested on who won either way, beside the search's own value). Keep old dumps: evaltrain takes several files.
 - **ladder:** `ladder rules.jsonl [a=search] [only=NAME]` plays the bot against the fixed opponents in `bot-ladder.json`,
   one arena per rung, and appends each result (with the commit) to `bot-ladder-results.jsonl`, printing each rung beside
   its last result. A rung pins every setting of a past version, so it plays the same way after defaults change: the
