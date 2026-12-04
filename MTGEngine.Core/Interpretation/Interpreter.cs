@@ -545,6 +545,7 @@ public static class Interpreter
                             foreach (var exception in copy.Exceptions ?? [])
                                 Execute(exception, ctx with { Source = token, Last = [TargetRef.Of(token)] });
                             copies.Add(TargetRef.Of(token));
+                            copies.AddRange(game.ExtraTokens.Select(TargetRef.Of));
                         }
                     return ctx with { Affected = copies.ToImmutableList(), Last = copies.ToImmutableList() };
                 }
@@ -565,7 +566,11 @@ public static class Interpreter
                 }
                 List<TargetRef> made = [];
                 for (var i = 0; i < count; i++)
+                {
                     made.Add(TargetRef.Of(game.CreateToken(spec, ctx.Controller)));
+                    // "Twice that many of those tokens are created instead": the further ones are among what was created.
+                    made.AddRange(game.ExtraTokens.Select(TargetRef.Of));
+                }
                 return ctx with { Affected = made.ToImmutableList(), Last = made.ToImmutableList() };
             }
 
@@ -1643,7 +1648,7 @@ public static class Interpreter
                 return ctx with { Affected = exiled.ToImmutableList() };
             }
 
-            case MustBeBlocked must when must.Duration is ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }:
+            case MustBeBlocked must when must.Duration is null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }:
             {
                 foreach (var attacker in must.Objects is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(must.Objects, ctx))
                     game.Emit(new BlockRequired(new BlockRequirement(null, attacker, state.Turn)));

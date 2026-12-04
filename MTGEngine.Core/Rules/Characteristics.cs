@@ -484,6 +484,7 @@ public sealed record Characteristics(
             ExtraLandPlays { EachTurn: true, Duration: null } => [effect],
             DoesntUntap { If: null } => [effect],
             MustBlock { Duration: null } => [effect],
+            MustBeBlocked { Duration: null } => [effect],
             AssignsDamageByToughness { Duration: null } => [effect],
             AssignsDamageAsThoughUnblocked { Duration: null } => [effect],
             GainAbilitiesOf { Duration: null } => [effect],
@@ -522,6 +523,7 @@ public sealed record Characteristics(
             DoesntUntap doesnt => doesnt.Objects ?? new Self(),
             // And blocking requirements (Game.DeclareBlockers).
             MustBlock must => must.Blockers ?? new Self(),
+            MustBeBlocked lure => lure.Objects ?? new Self(),
             AssignsDamageByToughness doran => doran.Objects ?? new Self(),
             AssignsDamageAsThoughUnblocked unblocked => unblocked.Objects ?? new Self(),
             GainAbilitiesOf gained => gained.Objects ?? new Self(),

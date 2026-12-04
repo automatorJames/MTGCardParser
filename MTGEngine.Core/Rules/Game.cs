@@ -209,6 +209,13 @@ public sealed partial class Game
 
     public void Emit(GameEvent evt)
     {
+        // "If one or more +1/+1 counters would be put on a creature you control, that many plus one are put on it instead."
+        if (evt is CountersChanged { Delta: > 0 } or PoisonChanged { Delta: > 0 } or EnergyChanged { Delta: > 0 })
+        {
+            evt = CountersInstead(evt);
+            if (evt is null)
+                return;
+        }
         var before = State;
         State = Reducer.Apply(State, evt);
         _log.Add(evt);
@@ -1027,7 +1034,7 @@ public sealed partial class Game
                         return false;
                     break;
                 case TapCreaturesWithPower crew:
-                    if (CrewCandidates(source, player).Sum(x => Characteristics.Of(State, x).Power) < crew.Power)
+                    if (CrewCandidates(source, player).Sum(x => CrewPower(x, crew)) < crew.Power)
                         return false;
                     break;
                 case ActionCost { Action: var action }:
@@ -1100,6 +1107,17 @@ public sealed partial class Game
     /// <summary>The untapped creatures besides the vehicle that could crew it.</summary>
     IEnumerable<GameObject> CrewCandidates(GameObject vehicle, PlayerId player) =>
         State.Battlefield.Where(x => x.Controller == player && x.Id != vehicle.Id && !x.Tapped && Characteristics.Of(State, x).IsCreature);
+
+    /// <summary>A creature's power as it crews or saddles: its power, and more where it "crews vehicles as though its power were 2 greater".</summary>
+    int CrewPower(GameObject creature, TapCreaturesWithPower cost)
+    {
+        var power = Characteristics.Of(State, creature).Power;
+        foreach (var ability in Characteristics.AbilitiesOf(State, creature))
+            if (ability is StaticAbility { Effect: CrewsAsThoughPowerGreater { Objects: null or Self } greater, While: null }
+                && (greater.Action == "SaddlesAndCrews" || greater.Action == (cost.Saddle ? "Saddles" : "Crews")))
+                power += Quantities.Evaluate(greater.Amount, EffectContext.Snapshot(State, creature.Controller, creature.Id)) ?? 0;
+        return power;
+    }
 
     /// <summary>The alternative index that marks casting with flashback.</summary>
     const int Flashback = -2;
@@ -1300,11 +1318,11 @@ public sealed partial class Game
                 {
                     // Tap the strongest first until the total is enough.
                     var total = 0;
-                    foreach (var creature in CrewCandidates(obj, player).OrderByDescending(x => Characteristics.Of(State, x).Power).ToList())
+                    foreach (var creature in CrewCandidates(obj, player).OrderByDescending(x => CrewPower(x, crew)).ToList())
                     {
                         if (total >= crew.Power)
                             break;
-                        total += Characteristics.Of(State, creature).Power;
+                        total += CrewPower(creature, crew);
                         Emit(new Tapped(creature.Id));
                     }
                     break;
@@ -1665,6 +1683,7 @@ public sealed partial class Game
         {
             var changed = PhaseInWhenSourcesLeave();
             UpdateControl();
+            RevealStandingCards();
             StartEngines();
             if (Ascend())
                 changed = true;
@@ -1928,6 +1947,12 @@ public sealed partial class Game
         var obj = State.Object(id);
         if (obj is null)
             return;
+        // "If this land would enter, sacrifice a forest instead. If you do, put this land onto the battlefield. If you don't, put it into its owner's graveyard."
+        if (zone == Zone.Battlefield && obj.Zone != Zone.Battlefield && !PaysEntryPrice(obj, controller ?? obj.Controller))
+        {
+            MoveToZone(id, Zone.Graveyard);
+            return;
+        }
         var redirect = RedirectWith(obj, zone, countered: false);
         zone = redirect.Zone;
         if (redirect.Position >= 0 && position < 0)
@@ -2118,6 +2143,9 @@ public sealed partial class Game
             return;
         if (delta > 0 && CantGainLife(player))
             return;
+        // "If you would gain life, you gain twice that much life instead", "draw that many cards instead".
+        if (delta > 0 && (delta = LifeGainInstead(player, delta, reason)) <= 0)
+            return;
         Emit(new LifeChanged(player, delta, reason));
     }
 
@@ -2238,6 +2266,7 @@ public sealed partial class Game
         var id = new ObjectId(State.NextObjectId);
         Emit(new ObjectCreated(new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Battlefield, EnteredThisTurn: true)));
         Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller));
+        CreateExtraTokens(id, controller, () => CreateCopyToken(original, controller));
         return id;
     }
 
@@ -2253,6 +2282,7 @@ public sealed partial class Game
         // "Create a tapped and attacking 1/1 red Warrior token": it enters the combat already under way.
         if (spec.Attacking)
             Emit(new EnteredAttacking(id));
+        CreateExtraTokens(id, controller, () => CreateToken(spec, controller));
         return id;
     }
 

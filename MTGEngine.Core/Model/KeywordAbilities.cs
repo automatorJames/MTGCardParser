@@ -49,7 +49,7 @@ public sealed record CollectEvidence(int Total) : Effect;
 public sealed record DiscardThis : Cost;
 
 /// <summary>Tapping untapped creatures you control with total power N or more (crew).</summary>
-public sealed record TapCreaturesWithPower(int Power) : Cost;
+public sealed record TapCreaturesWithPower(int Power, bool Saddle = false) : Cost;
 
 /// <summary>
 /// What keywords stand for, as IR the engine already runs: equip is an activated ability, prowess a trigger,
@@ -471,7 +471,7 @@ public static class KeywordAbilities
                 break;
             // Saddle N: tap other untapped creatures you control with total power N or more: it becomes saddled until end of turn, as a sorcery.
             case "Saddle":
-                yield return new ActivatedAbility([new TapCreaturesWithPower(amount)], new BecomeSaddled());
+                yield return new ActivatedAbility([new TapCreaturesWithPower(amount, Saddle: true)], new BecomeSaddled());
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 break;
             // Station: tap another creature you control: charge counters equal to its power on this permanent, as a sorcery.

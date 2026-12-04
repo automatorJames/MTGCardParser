@@ -1,0 +1,283 @@
+using System.Runtime.CompilerServices;
+
+namespace MTGEngine.Core;
+
+/// <summary>
+/// Replacement effects a permanent states that stand while it's on the battlefield and change what happens as it
+/// happens: "if you would gain life, you gain twice that much life instead", "if one or more +1/+1 counters would be
+/// put on a creature you control, that many plus one are put on it instead", "if one or more tokens would be created
+/// under your control, twice that many of those tokens are created instead", and a permanent's own "if this land would
+/// enter, sacrifice a forest instead. If you do, put this land onto the battlefield. If you don't, put it into its
+/// owner's graveyard."
+/// </summary>
+public sealed partial class Game
+{
+    static readonly ConditionalWeakTable<CardDefinition, Replacement[]> _standingByCard = new();
+
+    /// <summary>The standing replacements a card states, found once per definition.</summary>
+    static Replacement[] StandingOf(CardDefinition card) =>
+        _standingByCard.GetValue(card, static stated => stated.Abilities.Select(StandingIn).Where(x => x is not null).ToArray());
+
+    static Replacement StandingIn(Ability ability) =>
+        ability switch
+        {
+            ReplacementAbility { Effect: Replacement replacement } when IsStandingReplacement(replacement) => replacement,
+            StaticAbility { Effect: Replacement replacement, While: null } when IsStandingReplacement(replacement) => replacement,
+            _ => null,
+        };
+
+    static Effect Unwrapped(Effect effect) => effect is Instead instead ? instead.Effect : effect;
+
+    /// <summary>Whether a replacement is one the engine applies from the battlefield as life is gained, counters are put or tokens are created.</summary>
+    public static bool IsStandingReplacement(Replacement replacement) =>
+        replacement is { Duration: null, NextTime: false, Would: WouldHappen { While: null } would } && (would.What, Unwrapped(replacement.Instead)) switch
+        {
+            (GainLife { Player: null or PlayerSelector or Reference }, GainLife or LoseLife or MTGRulesIR.Model.Draw) => would.Subject is null or PlayerSelector,
+            (PutCounters { Counters: not null } put, PutCounters { Counters.Count: not null }) => CountersGoOn(would, put) is not null,
+            (CreateTokens { Token: TokenSpec }, CreateTokens { Token: ThoseTokens, Count: not null }) => would.Subject is null or PlayerSelector,
+            _ => false,
+        };
+
+    /// <summary>What the counters of a "would be put on" are put on: the permanents or players the event names, or its subject where the event refers back to it.</summary>
+    static Selector CountersGoOn(WouldHappen would, PutCounters put) =>
+        put.Objects switch
+        {
+            ObjectSelector or Self or PlayerSelector => put.Objects,
+            null or Reference when would.Subject is ObjectSelector or Self or PlayerSelector => would.Subject,
+            null when would.Subject is null => new Self(),
+            _ => null,
+        };
+
+    /// <summary>The standing replacements on the battlefield for one kind of event, each with the permanent stating it.</summary>
+    IEnumerable<(Replacement Replacement, WouldHappen Would, GameObject Holder)> Standing<T>() where T : Effect
+    {
+        foreach (var holder in State.Battlefield)
+        {
+            var stated = StandingOf(holder.Card);
+            if (stated.Length == 0 || holder.FaceDown)
+                continue;
+            foreach (var replacement in stated)
+                if (replacement.Would is WouldHappen { What: T } would && !State.Temporary.Any(x => x.Target == holder.Id && x.LosesAbilities))
+                    yield return (replacement, would, holder);
+        }
+    }
+
+    EffectContext StandingContext(GameObject holder, int amount, TargetRef about) =>
+        new(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), LastAmount: amount, Last: [about]);
+
+    /// <summary>A replacement that adds comes before one that multiplies: whoever is affected orders them, and that order gives the most.</summary>
+    static int Multiplies(Quantity amount) => amount is Product or Adjusted { Factor: not null } ? 1 : 0;
+
+    bool _replacingLife;
+
+    /// <summary>
+    /// The life <paramref name="player"/> gains once the standing replacements have applied: more ("twice that much",
+    /// "that much plus 1"), none ("gains no life instead"), or none with something else done instead ("draw that many
+    /// cards instead", "that player loses that much life instead").
+    /// </summary>
+    int LifeGainInstead(PlayerId player, int amount, string reason)
+    {
+        if (_replacingLife)
+            return amount;
+        var standing = Standing<GainLife>()
+            .Where(x => Resolver.Players(State, x.Would.Subject as PlayerSelector ?? ((GainLife)x.Would.What).Player as PlayerSelector ?? new PlayerSelector(PlayerKind.You), x.Holder.Controller, x.Holder.Id).Contains(player))
+            // "If a spell or ability would cause its controller to gain life": not what lifelink gains.
+            .Where(x => ((GainLife)x.Would.What).Player is not Reference || reason != "lifelink")
+            .OrderBy(x => Unwrapped(x.Replacement.Instead) is GainLife gain ? Multiplies(gain.Amount) : 2)
+            .ToList();
+        foreach (var (replacement, _, holder) in standing)
+        {
+            var ctx = StandingContext(holder, amount, TargetRef.Of(player));
+            switch (Unwrapped(replacement.Instead))
+            {
+                case GainLife gain:
+                    amount = Math.Max(0, Quantities.Evaluate(gain.Amount, ctx) ?? amount);
+                    if (amount == 0)
+                        return 0;
+                    break;
+                case LoseLife lose:
+                    ChangeLife(player, -(Quantities.Evaluate(lose.Amount, ctx) ?? amount), "lose");
+                    return 0;
+                case var other:
+                    _replacingLife = true;
+                    try { Interpreter.Execute(other, ctx); }
+                    finally { _replacingLife = false; }
+                    return 0;
+            }
+        }
+        return amount;
+    }
+
+    /// <summary>Counter kinds the engine keeps as marks of its own; no card puts them, so nothing replaces them.</summary>
+    static bool IsMarkerCounter(string kind) => kind is "class-level" or "monstrous" or "renowned" or "regeneration-shield" or "deathtouch-damage" or "echo-paid";
+
+    /// <summary>
+    /// Counters about to be put on a permanent or given to a player, after the standing replacements: the event with
+    /// its amount changed, or null when none are put after all.
+    /// </summary>
+    GameEvent CountersInstead(GameEvent evt)
+    {
+        var (kind, amount) = evt switch
+        {
+            CountersChanged put => (put.Kind, put.Delta),
+            PoisonChanged poison => ("poison", poison.Delta),
+            EnergyChanged energy => ("energy", energy.Delta),
+            _ => (null, 0),
+        };
+        if (kind is null || IsMarkerCounter(kind))
+            return evt;
+        var onObject = evt is CountersChanged { Object: var id } ? State.Object(id) : null;
+        if (evt is CountersChanged && onObject is not { Zone: Zone.Battlefield })
+            return evt;
+        var before = amount;
+        foreach (var (replacement, would, holder) in Standing<PutCounters>().OrderBy(x => Multiplies(((PutCounters)Unwrapped(x.Replacement.Instead)).Counters.Count)).ToList())
+        {
+            var what = (PutCounters)would.What;
+            if (what.Counters.Kind is { } named && !string.Equals(named, kind, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var on = CountersGoOn(would, what);
+            var covered = evt switch
+            {
+                CountersChanged => on is not PlayerSelector && Characteristics.Covers(State, on, holder, onObject),
+                PoisonChanged { Player: var poisoned } => on is PlayerSelector players && Resolver.Players(State, players, holder.Controller, holder.Id).Contains(poisoned),
+                EnergyChanged { Player: var charged } => on is PlayerSelector players && Resolver.Players(State, players, holder.Controller, holder.Id).Contains(charged),
+                _ => false,
+            };
+            if (!covered)
+                continue;
+            var subject = onObject is not null ? TargetRef.Of(onObject.Id) : TargetRef.Of(holder.Controller);
+            amount = Quantities.Evaluate(((PutCounters)Unwrapped(replacement.Instead)).Counters.Count, StandingContext(holder, amount, subject)) ?? amount;
+            if (amount <= 0)
+                return null;
+        }
+        if (amount == before)
+            return evt;
+        return evt switch
+        {
+            CountersChanged put => put with { Delta = amount },
+            PoisonChanged poison => poison with { Delta = amount },
+            EnergyChanged energy => energy with { Delta = amount },
+            _ => evt,
+        };
+    }
+
+    bool _multiplyingTokens;
+
+    /// <summary>The tokens the last <see cref="CreateToken"/> or <see cref="CreateCopyToken"/> made beyond the one it returned ("twice that many of those tokens are created instead").</summary>
+    public ImmutableList<ObjectId> ExtraTokens { get; private set; } = [];
+
+    /// <summary>How many of <paramref name="token"/> are created for each one an effect would create under <paramref name="controller"/>'s control.</summary>
+    int TokensInstead(PlayerId controller, CardDefinition token)
+    {
+        var each = 1;
+        foreach (var (replacement, would, holder) in Standing<CreateTokens>())
+        {
+            if (!Resolver.Players(State, would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id).Contains(controller))
+                continue;
+            // "If one or more creature tokens would be created": only tokens of that type.
+            if (((CreateTokens)would.What).Token is TokenSpec { Types: { Count: > 0 } types } && !types.All(token.Types.Contains))
+                continue;
+            each = Math.Max(each, Quantities.Evaluate(((CreateTokens)Unwrapped(replacement.Instead)).Count, StandingContext(holder, each, TargetRef.Of(controller))) ?? each);
+        }
+        return each;
+    }
+
+    /// <summary>Makes the further tokens a standing replacement calls for after <paramref name="first"/> was created, each by <paramref name="another"/>.</summary>
+    void CreateExtraTokens(ObjectId first, PlayerId controller, Func<ObjectId> another)
+    {
+        if (_multiplyingTokens)
+            return;
+        ExtraTokens = [];
+        if (State.Object(first) is not { } made)
+            return;
+        var each = TokensInstead(controller, made.Card);
+        if (each <= 1)
+            return;
+        _multiplyingTokens = true;
+        try
+        {
+            var extra = ImmutableList.CreateBuilder<ObjectId>();
+            for (var i = 1; i < each; i++)
+                extra.Add(another());
+            ExtraTokens = extra.ToImmutable();
+        }
+        finally
+        {
+            _multiplyingTokens = false;
+        }
+    }
+
+    /// <summary>
+    /// What a permanent asks for in place of entering: the first step of "if this land would enter, sacrifice a forest
+    /// instead. If you do, put this land onto the battlefield. If you don't, put it into its owner's graveyard."
+    /// </summary>
+    public static Effect EntryPrice(Effect effect) =>
+        effect is Replacement
+        {
+            Duration: null,
+            NextTime: false,
+            Would: WouldHappen { Subject: null or Self, What: EntersBattlefield { Objects: null or Self, If: null }, While: null },
+            Instead: Sequence
+            {
+                Steps:
+                [
+                    var price,
+                    Conditional { If: OutcomeCondition { Result: "Did" }, Then: ChangeZone { Objects: Self, To.Zone: nameof(Zone.Battlefield) }, Else: null },
+                    Conditional { If: OutcomeCondition { Result: "DidNot" }, Then: ChangeZone { Objects: Self or Reference, To.Zone: nameof(Zone.Graveyard) }, Else: null },
+                ],
+            },
+        } && price is Instead { Effect: MTGRulesIR.Model.Sacrifice or MTGRulesIR.Model.Discard } or Optional { Effect: Instead { Effect: MTGRulesIR.Model.Sacrifice or MTGRulesIR.Model.Discard } }
+            ? price
+            : null;
+
+    /// <summary>
+    /// Whether <paramref name="obj"/> enters once its entry price was asked of <paramref name="player"/>: true with none
+    /// to pay or when it was paid, false when it wasn't and the card goes to its owner's graveyard instead.
+    /// </summary>
+    bool PaysEntryPrice(GameObject obj, PlayerId player)
+    {
+        if (obj.Card.Abilities.OfType<ReplacementAbility>().Select(x => EntryPrice(x.Effect)).FirstOrDefault(x => x is not null) is not { } price)
+            return true;
+        var ctx = new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+        if (price is Optional)
+        {
+            Interpreter.Execute(price, ctx);
+            return LastOptionalTaken;
+        }
+        var paying = Unwrapped(price);
+        // "Sacrifice two untapped lands": both or neither.
+        if (paying is MTGRulesIR.Model.Sacrifice { Objects: ObjectSelector wanted })
+        {
+            var needed = wanted.Quantifier == Quantifier.Count ? Quantities.Evaluate(wanted.Count, ctx) ?? 1 : 1;
+            if (State.Battlefield.Count(x => x.Controller == player && Filters.Matches(State, wanted.Filter, x, player, obj.Id)) < needed)
+                return false;
+            return (Interpreter.Execute(paying, ctx).Affected?.Count ?? 0) >= needed;
+        }
+        var before = Log.Count;
+        Interpreter.Execute(paying, ctx);
+        return Log.Count > before;
+    }
+
+    /// <summary>
+    /// "Play with the top card of your library revealed", "players play with their hands revealed": the cards those
+    /// rules show are known to every player for as long as they are where the rule shows them.
+    /// </summary>
+    void RevealStandingCards()
+    {
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State))
+        {
+            if (effect is not (PlayWithTopCardRevealed or PlayWithHandRevealed))
+                continue;
+            var selector = (effect is PlayWithTopCardRevealed top ? top.Player : ((PlayWithHandRevealed)effect).Player) as PlayerSelector ?? new PlayerSelector(PlayerKind.You);
+            foreach (var player in Resolver.Players(State, selector, source.Controller, source.Id))
+            {
+                var shown = effect is PlayWithTopCardRevealed
+                    ? State.Player(player).Library.Take(1)
+                    : State.Player(player).Hand;
+                var unseen = shown.Where(id => State.Object(id) is { } card && State.PlayerIds.Any(viewer => !card.IsKnownTo(viewer))).ToImmutableList();
+                if (unseen.Count > 0)
+                    Emit(new Revealed(unseen));
+            }
+        }
+    }
+}

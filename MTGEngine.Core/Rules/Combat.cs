@@ -125,6 +125,10 @@ public sealed partial class Game
                     foreach (var attacker in targets)
                         required.Add((blocker.Id, attacker));
             }
+            // "This creature must be blocked if able": a standing requirement on the attackers it covers.
+            else if (effect is MustBeBlocked { Duration: null })
+                foreach (var attacker in attackers.Where(x => Characteristics.Covers(State, objects, source, x)))
+                    required.Add((null, attacker.Id));
         foreach (var (mustBlock, attacker) in required)
         {
             if (mustBlock is { } blocker)

@@ -143,7 +143,7 @@ public static class InterpreterSupport
         typeof(ChooseEffect), typeof(BecomesAspect), typeof(PreventDamage), typeof(DamageCantBePrevented), typeof(CantGainLife), typeof(AdditionalPhase), typeof(RedirectDamage), typeof(CostModification),
         typeof(PlayCard), typeof(CantBeRegenerated), typeof(CantBeTargeted), typeof(MustCombat), typeof(SetStats), typeof(Replacement),
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
-        typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
+        typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
         typeof(GainClassLevel), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
@@ -328,16 +328,27 @@ public static class InterpreterSupport
                 replaced.Add(handComparison);
             else if (node is CompareControl { ComparedTo: { } controlComparison })
                 replaced.Add(controlComparison);
-        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
-            if (!replaced.Contains(node) && Problem(node) is { } problem)
-                yield return problem;
-        // A damage modifier with a threshold ("if a source would deal 4 or more damage …") is read from permanents' abilities, not set up by effects.
+        // A permanent's own standing replacement (life gained, counters put, tokens created, its entry price) is read where the event happens (Game.Standing, Game.PaysEntryPrice).
         var standing = (root is Ability ability ? CardDefinition.Unwrap(ability) : null) switch
         {
             ReplacementAbility { Effect: Replacement stated } => stated,
             StaticAbility { Effect: Replacement stated } => stated,
             _ => null,
         };
+        // A permanent's own standing replacement (life gained, counters put, tokens created, its entry price) is read where the event happens (Game.Standing, Game.PaysEntryPrice).
+        if (standing is not null && (root is not StaticAbility { While: not null } && Game.IsStandingReplacement(standing) || Game.EntryPrice(standing) is not null))
+        {
+            replaced.Add(standing);
+            replaced.Add(standing.Would);
+            // "One or more counters", "that many plus one of each of those kinds of counters": the kind is the counters' own.
+            if (standing.Would is WouldHappen { What: { } what })
+                replaced.Add(what);
+            replaced.Add(standing.Instead is Instead { Effect: { } inner } ? inner : standing.Instead);
+        }
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (!replaced.Contains(node) && Problem(node) is { } problem)
+                yield return problem;
+        // A damage modifier with a threshold ("if a source would deal 4 or more damage …") is read from permanents' abilities, not set up by effects.
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is Replacement modifier && !ReferenceEquals(modifier, standing) && Game.DamageReplacement(modifier) is null && Game.ZoneReplacementOf(modifier) is null && Game.DamageModifier(modifier) is { Threshold: not null })
                 yield return "Replacement.DamageModifier.Temporary";
@@ -523,7 +534,7 @@ public static class InterpreterSupport
             WasCastWith cast when !_castOptions.Contains(cast.How) => $"WasCastWith.{cast.How}",
             Targets { Spell: not (Self or Reference { Text: "it" }) } => "Targets.Spell",
             MustBlock { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBlock.Duration",
-            MustBeBlocked { Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBeBlocked.Duration",
+            MustBeBlocked { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBeBlocked.Duration",
             LabeledAbility { Word: "MaxSpeed", Ability: not (StaticAbility or TriggeredAbility or ActivatedAbility or EffectLine) } => "LabeledAbility.MaxSpeed",
             KeywordCost keywordCost when !KeywordAbilities.CostHandled(keywordCost) => "KeywordCost",
             CastBy cast when cast.Relation is not ("Control" or "Cast") || cast.Relation == "Cast" && (cast.From is not (null or "Graveyard" or "Exile" or "Hand" or "Library") || cast.During is not null) => $"CastBy.{cast.Relation}{(cast.ThisTurn ? ".ThisTurn" : "")}{(cast.From is not null ? ".From" : "")}",
@@ -586,6 +597,11 @@ public static class InterpreterSupport
             // Read with the ability before it, or as a condition on the static (CardDefinition.LastingUntaps).
             DoesntUntap { If: Did { Effect: Remains { Objects: Self, State: "Tapped" or "OnTheBattlefield" } } or Controls { Objects: Self } or HasCountersCondition } => true,
             MustBlock { Duration: null } => true,
+            MustBeBlocked { Duration: null } => true,
+            // "This creature crews vehicles as though its power were 2 greater": read as a crew or saddle cost is paid (Game.CrewPower).
+            CrewsAsThoughPowerGreater { Objects: null or Self, Action: "Crews" or "Saddles" or "SaddlesAndCrews" } => true,
+            // "Play with the top card of your library revealed": the card is known to every player (Game.RevealStandingCards).
+            PlayWithTopCardRevealed { Player: null or PlayerSelector } => true,
             BecomesAspect { Duration: null } => true,
             Animate { Duration: null, Transforms: false } => true,
             PreventDamage { Duration: null, Amount: Special { Kind: "All" } or Fixed } => true,
@@ -596,7 +612,7 @@ public static class InterpreterSupport
             RedirectDamage { Duration: null, Amount: Special { Kind: "All" } or Fixed, To: Self or ObjectSelector { Quantifier: Quantifier.Attached } or PlayerSelector { Kind: PlayerKind.You } } => true,
             CantGainLife { Duration: null, RestOfGame: false } => true,
             MayPlayFrom from => Game.PlayFromHandled(from),
-            Replacement replacement => Game.DamageModifier(replacement) is not null || Game.DamageReplacement(replacement) is not null || Game.IsDrawReplacement(replacement),
+            Replacement replacement => Game.DamageModifier(replacement) is not null || Game.DamageReplacement(replacement) is not null || Game.IsDrawReplacement(replacement) || Game.IsStandingReplacement(replacement),
             CostModification { Spells: Self or ObjectSelector or Union, Action: null or "Cast" } => true,
             CostModification { Spells: ObjectSelector { Filter.With: [Related { Relation: Relation.AbilityOf }] }, Action: "Activate" } => true,
             CostModification { Spells: SelfAbility, Action: "Activate" } => true,
