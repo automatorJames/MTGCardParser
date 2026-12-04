@@ -4,6 +4,10 @@
         <RunTitle Run="Run" />
         <StatusChip Css="@Fmt.Status(Run.Status).Css" Text="@Fmt.Status(Run.Status).Text" />
     </div>
+    @if (Run.Why is { } why)
+    {
+        <div class="why">@why</div>
+    }
     @if (Run.Kind == "arena")
     {
         var stats = new ArenaStats(Run);

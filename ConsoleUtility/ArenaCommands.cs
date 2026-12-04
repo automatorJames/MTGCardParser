@@ -8,7 +8,7 @@ using MTGEngine.Core;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=24] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=cores/4] [workers=0]</c>:
+/// <c>arena rules.jsonl [a=search] [b=random] [pairs=20] [seed=1] [rollouts=24] [horizon=1] [combat=1] [maxturns=40] [coherent=1] [parallel=cores/4] [workers=0] [why="what the run is meant to show"]</c>:
 /// agent A against agent B over random corpus deck pairs. Each pair is played twice, each agent taking each deck once
 /// and each seat once, so neither a better deck nor going first favours either side. Agents:
 /// <list type="bullet">
@@ -224,6 +224,8 @@ static class ArenaCommands
 
         RunLog.Start("arena", new
         {
+            // What the run is meant to show, for the monitor: why="control for the LandsInHand pairs".
+            why = Text("why", null),
             rules = Path.GetFullPath(rulesPath),
             a,
             b,

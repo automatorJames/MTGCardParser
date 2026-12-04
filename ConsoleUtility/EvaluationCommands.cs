@@ -123,7 +123,7 @@ static class EvaluationCommands
         var spread = options.GetValueOrDefault("workers", "0") is not ("0" or "");
         // Games at once here: in the pool, half the cores, as for an arena; alone, as many as the machine takes.
         var here = Number("parallel", spread ? Math.Max(1, Environment.ProcessorCount / 2) : -1);
-        RunLog.Start("evalcheck", new { games, seed, agent, decks = format ?? (coherent ? "coherent corpus decks" : "any-color corpus decks"), parallel = here, workers = options.GetValueOrDefault("workers", "0"), @out = options.GetValueOrDefault("out"), settings = options });
+        RunLog.Start("evalcheck", new { why = options.GetValueOrDefault("why"), games, seed, agent, decks = format ?? (coherent ? "coherent corpus decks" : "any-color corpus decks"), parallel = here, workers = options.GetValueOrDefault("workers", "0"), @out = options.GetValueOrDefault("out"), settings = options });
         var collected = new ConcurrentDictionary<int, FitGame>();
         var decided = 0;
         var finished = 0;

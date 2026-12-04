@@ -1,2 +1,3 @@
 .runcard { display: block; color: var(--text-primary); }
 .runcard:hover { text-decoration: none; border-color: var(--axis); }
+.why { margin-top: 6px; color: var(--text-secondary); }

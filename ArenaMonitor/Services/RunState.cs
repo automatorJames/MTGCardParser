@@ -36,6 +36,14 @@ public sealed class RunState
     public string B => Text("b") ?? "";
     public int TotalGames => Setup["games"]?.GetValue<int>() ?? 0;
 
+    /// <summary>
+    /// Why the run was started: what it's meant to show. A <c>why.txt</c> in the run's folder (written any time, so a run
+    /// already going or finished can be given one) wins over the <c>why=</c> setting it started with.
+    /// </summary>
+    public string? Why => _whyNote ?? Text("why");
+    string? _whyNote;
+    DateTime _whyWritten;
+
     public ImmutableList<GameRecord> Games { get; private set; } = [];
     public ImmutableList<WorkerNote> Notes { get; private set; } = [];
     public JsonObject? End { get; private set; }
@@ -66,9 +74,10 @@ public sealed class RunState
         }
     }
 
-    /// <summary>Reads the events written since the last read.</summary>
+    /// <summary>Reads the events written since the last read, and the why.txt note if it changed.</summary>
     public void Refresh()
     {
+        RefreshWhy();
         var path = Path.Combine(Folder, "events.jsonl");
         lock (_lock)
         {
@@ -97,6 +106,22 @@ public sealed class RunState
             {
                 // Being written or moved: next time.
             }
+        }
+    }
+
+    void RefreshWhy()
+    {
+        try
+        {
+            var note = new FileInfo(Path.Combine(Folder, "why.txt"));
+            if (!note.Exists)
+                (_whyNote, _whyWritten) = (null, default);
+            else if (note.LastWriteTimeUtc != _whyWritten)
+                (_whyNote, _whyWritten) = (File.ReadAllText(note.FullName).Trim() is { Length: > 0 } text ? text : null, note.LastWriteTimeUtc);
+        }
+        catch (IOException)
+        {
+            // Being written: next time.
         }
     }
 

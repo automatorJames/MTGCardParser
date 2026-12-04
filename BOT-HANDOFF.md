@@ -73,6 +73,8 @@ user's priorities, in their words and since:
     - heuristic: `instants=`, `abilities=`, `extra=`, `roles=`, `yes=`, `lands=`, `abilityroles=`, `mulligan=`, `fetch=`, `animate=`, `ramp=`, `reanimate=`,
       `names=` (on), `discard=` (on), `scaling=` (on), `removalworth=`, `tricks=`, `mullcolors=`, `curve=` (off). Each switch's meaning is in
       ArenaMonitor's glossary (`ArenaMonitor/Services/Glossary.cs`).
+  - `why="..."` records what the run is meant to show; ArenaMonitor shows it on the run's card and in the runs table. A
+    `why.txt` in the run's folder (`%LocalAppData%\MTGBotWorkeruns\<id>`) sets or replaces it any time.
   - `deck=ARCHETYPE` makes every pair's first deck that archetype (`deck=reanimator`): a fix for one deck is measured on
     games that use it.
   - **Speed:** heuristic-vs-heuristic runs about 1,000 games in 3–5 minutes. With `workers=1` (the pool), search-vs-search runs 600 games in about 20–30 minutes; alone on one machine, 200 games in

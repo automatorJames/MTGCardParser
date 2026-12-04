@@ -7,7 +7,7 @@ else
 {
     <table class="data">
         <thead>
-            <tr><th>Started</th><th>Run</th><th>Status</th><th class="num">Games</th><th class="num">A's score</th><th>95% interval (decided)</th><th class="num">Pairs</th><th class="num">Took</th><th>Where</th></tr>
+            <tr><th>Started</th><th>Run</th><th>Status</th><th class="num">Games</th><th class="num">A's score</th><th>95% interval (decided)</th><th class="num">Pairs</th><th class="num">Took</th><th>Why</th></tr>
         </thead>
         <tbody>
             @foreach (var run in Runs)
@@ -25,14 +25,14 @@ else
                         <td class="subtle">@Fmt.Percent(stats.Interval95.Low) – @Fmt.Percent(stats.Interval95.High)</td>
                         <td class="num">@stats.SweptByA–@stats.SweptByB</td>
                         <td class="num">@Fmt.Duration(run.Elapsed)</td>
-                        <td class="subtle">@string.Join(", ", stats.ByMachine.Select(x => x.Machine))</td>
+                        <td class="subtle why">@run.Why</td>
                     }
                     else
                     {
                         <td class="num">@run.Progress.Done / @run.TotalGames</td>
                         <td></td><td></td><td></td>
                         <td class="num">@Fmt.Duration(run.Elapsed)</td>
-                        <td class="subtle">@run.Machine</td>
+                        <td class="subtle why">@run.Why</td>
                     }
                 </tr>
             }
