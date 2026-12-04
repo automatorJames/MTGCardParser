@@ -190,6 +190,7 @@ rollout, and it makes the choices the search leaves to it.
 | **Targets** | Aims each effect where it does the most good (see below). |
 | **Losing cards** | Discards and sacrifices its least valuable cards. |
 | **Naming cards** | For "choose a card name" (Cabal Therapy, Meddling Mage): at its own hand, the big creature it can't cast soon, for Reanimator to return; at an opponent's, a card it knows is there, else the card of theirs it has seen most. Over three paired tests this changed 61 outcomes, 40 for the better. |
+| **Discard outlets** | A reanimator holding a reanimation spell and a creature it can't cast soon uses a discard-cost ability (Putrid Imp) on its own main phase, putting the creature in the graveyard; read as a combat trick, it was used only in combat. The heuristic playing Reanimator went from 29% to 38%; with the search, four paired tests were even (48 outcomes better, 44 worse). |
 | **Combat** | Attacks with everything when that is lethal through the opponent's blockers, and otherwise with the attackers that are safe (`CombatPlans.SensibleAttack`). Blocks when the blocker survives or trades up, and chump-blocks only against a lethal attack (`CombatPlans.Sensible`). |
 
 **How it aims.** Every target prompt carries the spell or ability it comes from and the part of the card that does

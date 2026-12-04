@@ -51,7 +51,7 @@ public static class Glossary
         new("removalworth", "Heuristic", "0", "Hold removal until the opponent has a creature it would kill worth at least this much by the evaluation (a 1/1 0.9, a 2/2 1.4, a 3/3 1.9); 0 spends it on any creature."),
         new("tricks", "Heuristic", "off", "Combat tricks on defence too: a blocker gets a pump half the time, as an attacker does, and a pump in combat goes on a creature that is fighting (blocking, or attacking and blocked) rather than the most valuable one."),
         new("names", "Heuristic", "on", "Name cards sensibly (Cabal Therapy, Meddling Mage): at its own hand the big creature it wants in the graveyard; at an opponent's a card it knows or has seen of theirs. Off: at random."),
-        new("discard", "Heuristic", "off", "A reanimator holding a reanimation spell and a creature it can't cast soon uses a discard-cost ability (Putrid Imp) on its main phase, so the creature goes to the graveyard."),
+        new("discard", "Heuristic", "on", "A reanimator holding a reanimation spell and a creature it can't cast soon uses a discard-cost ability (Putrid Imp) on its main phase, so the creature goes to the graveyard."),
         new("scaling", "Heuristic", "off", "A land whose mana counts permanents (Gaea's Cradle: one green for each creature) counts as making none while its controller has fewer than two of them, so a basic is played first."),
     ];
 
