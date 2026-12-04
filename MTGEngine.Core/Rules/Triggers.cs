@@ -657,6 +657,9 @@ public static class Triggers
                     AnySubject(trigger, after.Battlefield.Where(x => x.Attacking && !declared.Blocks.Any(b => b.Attacker == x.Id)).Select(x => x.Id).ToList(), source, after),
                 "BecomesMonstrous" when evt is CountersChanged { Kind: "monstrous", Delta: > 0 } monstrous =>
                     Subject(trigger, monstrous.Object, source, after, before),
+                // "Whenever this creature crews a vehicle, that vehicle …": the vehicle is what the ability is about.
+                "CrewsAVehicle" when evt is Crewed { Saddle: false } crewed =>
+                    Subject(trigger, crewed.Creature, source, after, before) is { Fires: true } ? new Matched(true, TargetRef.Of(crewed.Vehicle)) : null,
                 "BecomesTapped" when evt is Tapped tapped => Subject(trigger, tapped.Object, source, after, before),
                 "BecomesUntapped" when evt is Untapped untapped => Subject(trigger, untapped.Object, source, after, before),
                 "DealsCombatDamageToAPlayer" or "DealsCombatDamageToAPlayerOrPlaneswalker" or "DealsCombatDamageToAPlayerOrBattle" or "DealsCombatDamageToAnOpponent" or "DealsCombatDamageToYou"

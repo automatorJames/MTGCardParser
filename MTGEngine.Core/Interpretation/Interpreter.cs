@@ -2012,6 +2012,8 @@ public static class Interpreter
             UntilPhase { Phase: { Phase: "Turn", Part: "End", Whose: PlayerSelector { Kind: PlayerKind.You } } } => NextTurnOf(state, you ?? state.ActivePlayer),
             ThisTurn => state.Turn,
             UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" } => state.Turn,
+            // "Until end of combat": this turn at the latest; an effect held as a lasting one ends with the combat (Hold).
+            UntilPhase { Phase.Phase: "EndOfCombatStep" } => state.Turn,
             UntilPhase { Phase.Phase: "Turn", Phase.Next: true } => state.Turn + 1,
             UntilPhase { Phase.Phase: "Untap" or "Upkeep" or "YourNextTurn" } => state.Turn + 1,
             While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => -1,
@@ -2143,6 +2145,8 @@ public static class Interpreter
             While lasting => temporary with { UntilEndOfTurn = null, While = lasting.Condition, WhileSource = ctx.Source, WhileController = ctx.Controller },
             UntilThisLeaves when ctx.Source is { } source && ctx.State.Object(source) is { } holder => temporary with { UntilEndOfTurn = null, WhileSource = source, WhileSourceZoneChanges = holder.ZoneChangeCount },
             UntilEvent { Event: ObjectEvent or SpellCastEvent } ending => temporary with { UntilEndOfTurn = null, Until = ending.Event, WhileSource = ctx.Source, WhileController = ctx.Controller },
+            // "Until end of combat": in force while the turn is in its combat steps, and gone with the turn.
+            UntilPhase { Phase.Phase: "EndOfCombatStep" } => temporary with { While = new DuringCombat(), WhileSource = ctx.Source, WhileController = ctx.Controller },
             _ => temporary,
         };
     }

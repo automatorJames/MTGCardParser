@@ -476,6 +476,8 @@ public static class Conditions
                 // "If you haven't played it": a reference to nothing (the card was not found, or is gone) is not in the zone.
                 return objects.Count == 0 ? (inZone.Object is Reference ? false : null) : Enum.TryParse<Zone>(inZone.Place.Zone, out var zone) && objects.All(x => x.Zone == zone);
             }
+            case DuringCombat:
+                return Game.IsCombatStep(state.Step);
             case ItsPhase phase:
             {
                 var whose = Resolver.Players(phase.Phase.Whose, ctx);

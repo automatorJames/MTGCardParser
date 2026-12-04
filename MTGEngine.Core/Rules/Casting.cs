@@ -304,6 +304,10 @@ public sealed partial class Game
         var mana = permission?.Cost ?? obj.Card.ManaCost.WithX(0);
         if (permission?.AnyMana == true)
             mana = AsGeneric(mana);
+        // "You may cast this spell as though it had flash if you pay {2} more": due at a time it couldn't be cast otherwise (Cast adds it too).
+        var card = obj.Card;
+        if (PaidFlashExtra(card) is { } flashExtra && !SorceryTimingNow(player) && !(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)))
+            mana = mana.Plus(ManaCost.Parse(string.Concat(flashExtra.Symbols)));
         return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), PossibleTargets(obj, player)), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0));
     }

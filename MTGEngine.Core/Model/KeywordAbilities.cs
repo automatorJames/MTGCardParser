@@ -22,6 +22,9 @@ public sealed record SourceTapped : Condition;
 public sealed record NinjutsuEnter : Effect;
 
 /// <summary>Haunt: the card, in a graveyard, is exiled haunting the target creature; its "when the creature it haunts dies" then works from exile (see Triggers).</summary>
+/// <summary>While the turn is in its combat steps: what "until end of combat" lasts for.</summary>
+public sealed record DuringCombat : Condition;
+
 public sealed record HauntCreature(Selector Target) : Effect
 {
     /// <summary>"Exile it haunting target creature."</summary>

@@ -346,7 +346,7 @@ public sealed partial class Game
         _turnSteps = null;
     }
 
-    static bool IsCombatStep(Step step) => step is Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers or Step.CombatDamage or Step.EndCombat;
+    internal static bool IsCombatStep(Step step) => step is Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers or Step.CombatDamage or Step.EndCombat;
 
     /// <summary>
     /// "After this phase, there is an additional combat phase", "after this main phase, there is an additional combat phase
@@ -1059,7 +1059,7 @@ public sealed partial class Game
                         return false;
                     break;
                 case TapCreaturesWithPower crew:
-                    if (CrewCandidates(source, player).Sum(x => CrewPower(x, crew)) < crew.Power)
+                    if (CrewCandidates(source, player, crew.Saddle).Sum(x => CrewPower(x, crew)) < crew.Power)
                         return false;
                     break;
                 case ActionCost { Action: var action }:
@@ -1225,8 +1225,10 @@ public sealed partial class Game
     }
 
     /// <summary>The untapped creatures besides the vehicle that could crew it.</summary>
-    IEnumerable<GameObject> CrewCandidates(GameObject vehicle, PlayerId player) =>
-        State.Battlefield.Where(x => x.Controller == player && x.Id != vehicle.Id && !x.Tapped && Characteristics.Of(State, x).IsCreature);
+    IEnumerable<GameObject> CrewCandidates(GameObject vehicle, PlayerId player, bool saddle = false) =>
+        State.Battlefield.Where(x => x.Controller == player && x.Id != vehicle.Id && !x.Tapped && Characteristics.Of(State, x) is { IsCreature: true } traits
+            // "Enchanted creature can't attack, block, or crew vehicles."
+            && (saddle || !traits.Cant("CrewVehicles")));
 
     /// <summary>A creature's power as it crews or saddles: its power, and more where it "crews vehicles as though its power were 2 greater".</summary>
     int CrewPower(GameObject creature, TapCreaturesWithPower cost)
@@ -1254,7 +1256,13 @@ public sealed partial class Game
 
     /// <summary>"You may cast this spell as though it had flash if you pay {2} more to cast it": the extra, if the card says so.</summary>
     static PayMana PaidFlashExtra(CardDefinition card) =>
-        card.Abilities.Select(a => a is SpellAbility { Effect: Optional { Effect: CastAsThoughFlash { Spells: null or Self, Extra: { } extra } } } ? extra : null).FirstOrDefault(x => x is not null);
+        card.Abilities.Select(a => a switch
+        {
+            SpellAbility { Effect: Optional { Effect: CastAsThoughFlash { Spells: null or Self, Extra: { } extra } } } => extra,
+            // On a permanent card the line is a static of the card's own (CardDefinition.AsStatic).
+            StaticAbility { Effect: CastAsThoughFlash { Spells: null or Self, Extra: { } extra }, While: null } => extra,
+            _ => null,
+        }).FirstOrDefault(x => x is not null);
 
     /// <summary>Whether <paramref name="player"/> could cast a sorcery now: their main phase, with the stack empty.</summary>
     bool SorceryTimingNow(PlayerId player) => player == State.ActivePlayer && State.IsMainPhase && State.StackIsEmpty;
@@ -1440,12 +1448,13 @@ public sealed partial class Game
                 {
                     // Tap the strongest first until the total is enough.
                     var total = 0;
-                    foreach (var creature in CrewCandidates(obj, player).OrderByDescending(x => CrewPower(x, crew)).ToList())
+                    foreach (var creature in CrewCandidates(obj, player, crew.Saddle).OrderByDescending(x => CrewPower(x, crew)).ToList())
                     {
                         if (total >= crew.Power)
                             break;
                         total += CrewPower(creature, crew);
                         Emit(new Tapped(creature.Id));
+                        Emit(new Crewed(creature.Id, obj.Id, crew.Saddle));
                     }
                     break;
                 }
