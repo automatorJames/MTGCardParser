@@ -46,6 +46,18 @@ public sealed class BoardEvaluator
 
     public static BoardEvaluator Default { get; } = new(EvaluationTerms.Standard);
 
+    /// <summary>A learned model scoring positions in place of the weighted terms (<see cref="WithLearned"/>), or null.</summary>
+    public LearnedModel Learned { get; private init; }
+
+    /// <summary>These terms scored by a learned model: its log-odds times <see cref="Scale"/>, so <see cref="WinProbability"/> is the model's. The model's features must be these terms' and <see cref="PositionFeatures"/>.</summary>
+    public BoardEvaluator WithLearned(LearnedModel model)
+    {
+        var expected = Terms.SelectMany(x => new[] { $"{x.Name}.mine", $"{x.Name}.theirs" }).Concat(PositionFeatures.Names).ToList();
+        if (!model.Names.SequenceEqual(expected))
+            throw new FormatException($"the model's features ({model.Names.Count}) aren't this build's ({expected.Count}): first difference at {model.Names.Zip(expected).TakeWhile(x => x.First == x.Second).Count()}");
+        return new(Terms, Weights, Scale, RoleWeights) { Learned = model };
+    }
+
     /// <summary>The same terms with some weights changed.</summary>
     public BoardEvaluator With(IReadOnlyDictionary<string, (double Mine, double Theirs)> weights, double? scale = null,
         IReadOnlyDictionary<string, (double Mine, double Theirs)> roleWeights = null) =>
@@ -61,6 +73,8 @@ public sealed class BoardEvaluator
     /// <summary>These terms with the weights and scale read from <see cref="ToJson"/>'s form; terms it doesn't name keep their weights.</summary>
     public BoardEvaluator WithJson(string json)
     {
+        if (LearnedModel.IsModel(json))
+            return WithLearned(LearnedModel.FromJson(json));
         var file = System.Text.Json.JsonSerializer.Deserialize<WeightsFile>(json) ?? throw new FormatException("no weights");
         var unknown = file.Weights.Keys.Concat(file.Roles?.Keys ?? Enumerable.Empty<string>()).Where(x => !Weights.ContainsKey(x)).Distinct().ToList();
         if (unknown.Count > 0)
@@ -79,6 +93,8 @@ public sealed class BoardEvaluator
     {
         if (Outcome(state, player) is { } final)
             return final;
+        if (Learned is not null)
+            return Scale * Learned.Logit([.. Features(state, player), .. PositionFeatures.Of(state, player)]);
         var board = new BoardView(state);
         var opponents = board.Opponents(player);
         var score = 0.0;

@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>evaltrain positions.jsonl [more.jsonl ...] [hidden=32] [epochs=80] [seed=1] [out=model.json]</c>: whether a learned
+/// <c>evaltrain positions.jsonl [more.jsonl ...] [hidden=32] [epochs=80] [seed=1] [out=model.json] [linear=1]</c>: whether a learned
 /// evaluation predicts who wins better than the standard one. Reads positions saved by <c>evalcheck … dump=</c> (the
 /// standard terms' features and <see cref="MTGEngine.Agents.Evaluation.PositionFeatures"/>), splits them by game (a
 /// quarter held out for testing, a quarter for choosing when to stop training), and compares on the held-out games:
@@ -79,8 +79,10 @@ static class EvalTrainCommands
 
         if (options.GetValueOrDefault("out") is { } path)
         {
-            File.WriteAllText(path, network.ToJson(names));
-            Console.WriteLine($"Network saved to {path}.");
+            // linear=1 saves the logistic fit on every feature instead of the network.
+            var chosen = Number("linear", 0) != 0 ? linear : network;
+            File.WriteAllText(path, chosen.ToJson(names));
+            Console.WriteLine($"{(chosen == linear ? "Logistic fit" : "Network")} saved to {path}.");
         }
     }
 
