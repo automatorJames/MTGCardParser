@@ -69,11 +69,18 @@ user's priorities, in their words and since:
       `eval=weights.json`;
     - tree: `iterations=`, `explore=`, `opplevels=0/1`;
     - search also: `keystops=0/1`, `read=0` (know the opponent's decklist, a cheat; by default the search guesses their deck from the net decks and the cards it has seen), `threads=` (rollouts at once);
-    - heuristic: `instants=`, `abilities=`, `extra=`, `roles=`, `yes=`, `lands=`, `abilityroles=`, `mulligan=`, `fetch=`, `animate=`, `ramp=`, `reanimate=`.
-  - **Speed:** heuristic-vs-heuristic runs about 1,000 games in 3–5 minutes. Search-vs-search runs 200 games in
+    - search also: `skips=0/1`, `holdtricks=0/1`, `keepprior=0/1` (all measured and left off);
+    - heuristic: `instants=`, `abilities=`, `extra=`, `roles=`, `yes=`, `lands=`, `abilityroles=`, `mulligan=`, `fetch=`, `animate=`, `ramp=`, `reanimate=`,
+      `names=` (on), `discard=` (on), `scaling=` (on), `removalworth=`, `tricks=`, `mullcolors=`, `curve=` (off). Each switch's meaning is in
+      ArenaMonitor's glossary (`ArenaMonitor/Services/Glossary.cs`).
+  - `deck=ARCHETYPE` makes every pair's first deck that archetype (`deck=reanimator`): a fix for one deck is measured on
+    games that use it.
+  - **Speed:** heuristic-vs-heuristic runs about 1,000 games in 3–5 minutes. With `workers=1` (the pool), search-vs-search runs 600 games in about 20–30 minutes; alone on one machine, 200 games in
     1.5–4 hours.
-- **searchtrace:** `searchtrace rules.jsonl seed=5 [decks=premodern] [maxturns=40] [deck=landstill] [against=goblins] [keystops=0]` plays one search-vs-heuristic
-  game and prints every searched decision with its candidates. `TRACE_ALL=1` also prints the options offered on the
+- **searchtrace:** `searchtrace rules.jsonl seed=5 [decks=premodern] [maxturns=40] [deck=Landstill] [against=goblins] [keystops=0] [mulligans=0]` plays one search-vs-heuristic
+  game and prints every searched decision with its candidates (win chance/rollouts), marking a move played as the
+  fallback's choice (`PriorMargin`). `deck=` matches the archetype's name, not the folder (`deck=Zombie Infestation`).
+  It mulligans as the arena does, and takes the same switches as the arena (`names=0`, `discard=0`, `holdtricks=1`, ...). `TRACE_ALL=1` also prints the options offered on the
   opponent's turns.
 - **evalcheck:**
   ```
@@ -126,8 +133,9 @@ ISMCTS. It loses to the flat search at 48 iterations, and is kept for experiment
 
 It is the rollout policy and the fallback for decisions the search doesn't make. It:
 - casts spells and uses abilities by role (`CardRoles`: Counter, Sweeper, Removal, Trick, CardFlow, Permanent, Other);
-- chooses lands by the colours its hand needs;
+- chooses lands by the colours its hand needs; a land whose mana counts permanents (Gaea's Cradle) waits for them;
 - mulligans by land count (`Mulligans.cs`);
+- names cards sensibly (Cabal Therapy, Meddling Mage), and as a reanimator discards its fatty to an outlet (Putrid Imp);
 - aims targets by intent (`TargetIntent`);
 - attacks and blocks sensibly.
 
@@ -145,30 +153,19 @@ player from +1 (beatdown, the lower curve) to −1 (control).
 
 ## Experiments in flight or unfinished
 
-When the session ended, every arena below was running from `/tmp` builds. Only the role-weights arena may still be
-alive (`dotnet-counters ps`); its output goes to `/tmp/prem-roles.txt`. The others died and need rerunning, with
-`stop=1` to save time.
+**How to measure a change: the paired replay.** Run the same arena twice with one setting changed and the same
+`seed=` (`a=search,SWITCH=1 b=search` against `a=search b=search`), then compare game by game: only the games where
+the setting changed something differ, and their outcome changes (better or worse) take a sign test. This sees a point
+where a plain arena needs thousands of games. A script for it: compare the `pair N (...)` lines of the two outputs
+(won 1, drew 0.5, lost 0; z = (|better − n/2| − 0.5)/√(n/4)). Results go in `BOT-ROADMAP.md`'s results log.
 
-1. **Role weights.** Run:
-   ```
-   arena a=search,eval=.dev/tuning/prem-roles.json b=search,eval=.dev/tuning/prem-plain.json pairs=150 seed=8 stop=1
-   ```
-   Both files come from the same 3,000 heuristic games. The role fit predicts better (log loss 0.489 against 0.499).
-   Adopt the role weights only if the arena agrees. To make them the default, the role weights must be put into
-   `BoardEvaluator.Default`/`EvaluationTerms` in standard units. The files are in logistic units at scale 1.
-2. **Pruning and the prior.** *(Done.)* Measured alone: the prior is on by default (53.7%), pruning is off (48.0%).
-3. **Rollout budget.** *(Done.)* 24, 48 and 96 rollouts play alike at horizon 1, so 24 is the default. Speed work pays
-   in arena time and in play, not in strength.
-4. **GC speed-up.**
-   - **Measured:** `DOTNET_GCgen0size=0x8000000` as an environment variable made heuristic arenas about 1.65× faster
-     (84 s against 138 s for 300 games), with peak memory 376 MB. The profile showed `PollGC` at 27% of samples.
-     `ConsoleUtility.csproj` already sets `ServerGarbageCollection`.
-   - **Not confirmed:** setting it in the runtime config, either as `System.GC.Gen0Size` or as a bare `GCgen0size`
-     `RuntimeHostConfigurationOption`. Measurements were too noisy with other arenas running, so the csproj change was
-     reverted. Measure it cleanly with nothing else running, comparing the environment variable, each config form and
-     none, interleaved and repeated.
-   - **Fallback:** if neither config form works, set the environment variable in the arena's launch scripts, or use
-     `AppContext`/`GCSettings` alternatives. The same setting would help the test project and the shipped game.
+At the end of the 2026-12-04 session, queued on `/tmp` builds (outputs `/tmp/prem-NAME.txt`):
+- a sweep of the rollout policy's randomness for the search, every run on seed 581 against the control `prem-rbase`:
+  `instants=0.05` and `0.5` (`prem-rinst05`, `prem-rinst50`), `abilities=0.02` and `0.2` (`prem-rabil02`, `prem-rabil20`),
+  `extra=0.02` and `0.3` (`prem-rextra02`, `prem-rextra30`). A winner needs confirming on a new seed.
+
+Older notes (role weights, GC setting) are in the git history of this file. The GC setting is applied in every launch:
+`DOTNET_GCgen0size=0x8000000` in the environment.
 
 ## Results so far
 
@@ -185,38 +182,39 @@ The full log is in `BOT-ROADMAP.md`. In short:
 | Premodern-fitted weights | 50.5% | neutral |
 | Always-yes, land choice, extra attackers, removal and counter thresholds, mulligan rules | each 49.7–50.7% | neutral |
 
-The per-deck scores show the bots play aggro well (Goblins 80–90%) and control and combo badly:
-- Landstill 4–24%;
-- Psychatog 0–11%;
-- Mono Blue Storm 0–10%;
-- Reanimator about 30–40%.
+Since then (2026-12-03 and 12-04, paired replays unless noted):
+
+| Change | Result | Verdict |
+|---|---|---|
+| Search vs heuristic, 1,200 games (reference) | 68.5%, then 69.1% after the changes below | |
+| Card naming (`names`) | 40 outcomes better, 21 worse (p 0.02) | adopted |
+| Reanimator's discard outlet (`discard`) | heuristic playing Reanimator 29% → 38%; search 48–44 | adopted |
+| Gaea's Cradle waits for creatures (`scaling`) | heuristic 92–77; search even | adopted |
+| Mulligans (land count) vs keeping everything | 103–92 over 3,000 games | kept, worth about a point |
+| Fitted evaluation weights | 48.0% | rejected |
+| Rollouts past a skipped turn (`skips`) | 4–18 (scored unfairly) | rejected |
+| Holding pumps for blocks (`holdtricks`) | 62–61 | no effect |
+| Never halving away the fallback's choice (`keepprior`) | 96–87 | no effect |
+| Pruning passes with a land in hand (`prune`) | 33–42 | rejected |
+| Colours in mulligans (`mullcolors`), curve casting (`curve`) | 4 and 15 games changed; 150–152 | no effect |
+
+The search's edge by deck (the new reference): Storm +14 (15% against 1%) and Reanimator +23 (48% against 25%) are
+the weakest; Madness, Elves, Survival, The Rock and BW Control +47 to +52. Control decks score 42–56% with the
+search, aggro 80–98%.
 
 ## Suggested next steps, in order
 
-1. Finish the four experiments above. Adopt the winners, update the results log in `BOT-ROADMAP.md`, commit and merge.
-2. **Speed**, if the 96-rollout run wins. Lock in the GC setting, then profile:
-   - `Game.LegalActions` is about 25% inclusive in heuristic games;
-   - `RestrictionsOn` is about 10%;
-   - `StateBasedActions` is about 7%;
-   - `ToArray` and `ToList` churn adds more.
-3. **Control and combo play.** Read `searchtrace` games with Landstill and Psychatog to find the systematic mistakes.
-   The earlier trace showed card draw cast on its own upkeep, Standstill held for many turns, and Wrath cast too late.
-   Candidate fixes:
-   - archetype-aware evaluation (the role weights);
-   - instant-speed timing in the prior;
-   - better guesses about hidden cards (roadmap item 13).
-4. **Fit the evaluation on search self-play** (roadmap item 6). `evalcheck` only plays heuristic or random agents; a
-   search agent option is needed, and the games are expensive.
-5. **More playable decks.** This is engine work for the other agent. The most-wanted cards are:
-   - Cursed Scroll (9 decks missing only it, 18 in all);
-   - Flash of Insight (5, 13);
-   - Meddling Mage (5, 10);
-   - Sneaky Snacker (4, 24);
-   - Mox Diamond, Sylvan Library, Oath of Druids, Lorien Revealed.
-
-   Pauper is mostly blocked by recent cards, with 5 of 134 decks playable.
-6. **The tree search at larger budgets**, or with root parallelism and common random numbers, if per-decision time
-   grows from speed-ups.
+Single rules of thumb are exhausted in self-play: most fixes found by reading traces are right by the rules but move
+the score by a point or less. What's left is bigger:
+1. **Read more traces** (`searchtrace`), one deck at a time, for mistakes worth several games: so far naming
+   (Reanimator) and the discard outlet were the finds that paid. Traces read: Reanimator, Storm, Zombie Infestation,
+   Psychatog, Landstill, Survival, Madness, Elves.
+2. **Storm**: its kill (Helm and Medallion, a chain of cantrips, Brain Freeze) is beyond a one-turn horizon. It needs a
+   combo plan: count the spells it can chain this turn and go off when the storm count mills the library.
+3. **Reading the opponent** (roadmap item 13, part 3): weight the redeals by how likely the opponent's actions were.
+4. **The evaluation** sees too little: fitting weights didn't help; new terms (cards in hand by role, mana open,
+   graveyard for reanimators and threshold) might.
+5. **The fixed-opponent ladder** (frozen opponents as a yardstick), proposed to the user, not yet agreed.
 
 ## Published work used
 
