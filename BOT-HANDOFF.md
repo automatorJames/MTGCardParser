@@ -1,6 +1,6 @@
 # Bot work: handoff for the next session
 
-State as of 2026-12-02. This covers the computer opponent (`MTGEngine.Agents`, the arena in `ConsoleUtility`). The
+State as of 2026-12-04, evening. This covers the computer opponent (`MTGEngine.Agents`, the arena in `ConsoleUtility`). The
 engine and card-lowering work has its own handoff, `HANDOFF.md`. Read `BOT-ROADMAP.md` (the plan and a results log
 of every A/B) and `SEARCH.md` (how the agents work) next.
 
@@ -15,19 +15,23 @@ user's priorities, in their words and since:
 
 ## Where the work happens
 
-- **Repo:** `C:\Users\James\source\repos\MTGCardParser`, which is the `master` checkout. Another agent works on master
-  there (the engine rounds), so bot work is done on the branch `bot-tuning` in the worktree
-  `C:\Users\James\source\repos\MTGCardParser-bots`.
-- **Landing a change:** commit on `bot-tuning`, push, then fast-forward master:
+- **Repo:** `C:\Users\James\source\repos\MTGCardParser` is the main checkout. The user keeps it on `master` and runs
+  ArenaMonitor from it (port 5290, Release). **Never merge, check out or edit there.** Bot work is on the branch
+  `bot-tuning` in the worktree `C:\Users\James\source\repos\MTGCardParser-bots`.
+- **Landing a change:** commit on `bot-tuning` in the worktree, then push it and fast-forward the remote master:
   ```
-  cd ../MTGCardParser && git merge --ff-only bot-tuning && git push origin master
+  git push -q origin bot-tuning && git push -q origin bot-tuning:master
   ```
-  If master has moved, merge it into `bot-tuning` first, fix the conflicts, then fast-forward.
-- **State now:** both are at `54978734`, and the tree is clean.
+  (`git fetch . bot-tuning:master` is refused while the main checkout has master checked out.) The main checkout's local
+  master then lags origin until the user pulls; tell them. If origin/master has moved (the engine agent), merge
+  `origin/master` into `bot-tuning` first.
+- **State now:** `bot-tuning` and origin/master are at the commit that adds this text; the worktree is clean apart from
+  the untracked folders below and DocumentAnalysisInterface's `.js` files (line endings only: never commit them).
 - **Commit rules:**
   - Don't hard-wrap commit messages.
   - Stage only the paths you touched, never `git add -A`.
-  - `.codex/`, `.agents/` and `.dev/` stay untracked. `.dev/tuning/` holds fitted weight files.
+  - `.codex/`, `.agents/`, `.dev/`, `MTGBotWorker/Properties/` and `MTGDuel.Server/` stay untracked. `.dev/tuning/` holds fitted weight files.
+  - Never leave anything staged.
 - **Editing files:** PowerShell `Get-Content`/`Set-Content` corrupts non-ASCII, so edit with the Edit tool or Python.
   Write Python patch scripts to a file with the Write tool rather than through bash heredocs: long heredocs with
   quotes broke once.
@@ -166,7 +170,13 @@ It is the rollout policy and the fallback for decisions the search doesn't make.
 ### `Evaluation/`: board evaluation
 
 `BoardEvaluator` holds the fitted logistic weights (scale 5.5) and optional role weights. `Matchup.Role` scores a
-player from +1 (beatdown, the lower curve) to −1 (control).
+player from +1 (beatdown, the lower curve) to −1 (control). `LandsInHand` (−0.8) is the newest term.
+
+The learned evaluation (2026-12-04): `PositionFeatures` (hand by role, mana, creatures, graveyards, the turn, and both
+decks' `DeckProfile`, the opponent's from cards seen only) beside the standard terms' features; `LearnedModel` scores
+with a model trained by `evaltrain`, used through `eval=model.json` (`BoardEvaluator.WithLearned`). A model is tied to
+the feature list it was trained on: changing `PositionFeatures` or the terms means retraining (loading checks the names).
+The first models are in `bot-models/` (see "Experiments in flight").
 
 ### Engine additions made for the bots
 
@@ -177,16 +187,43 @@ player from +1 (beatdown, the lower curve) to −1 (control).
 
 ## Experiments in flight or unfinished
 
-**How to measure a change: the paired replay.** Run the same arena twice with one setting changed and the same
-`seed=` (`a=search,SWITCH=1 b=search` against `a=search b=search`), then compare game by game: only the games where
-the setting changed something differ, and their outcome changes (better or worse) take a sign test. This sees a point
-where a plain arena needs thousands of games. A script for it: compare the `pair N (...)` lines of the two outputs
-(won 1, drew 0.5, lost 0; z = (|better − n/2| − 0.5)/√(n/4)). Results go in `BOT-ROADMAP.md`'s results log.
+**How to measure a change: a paired arena.** The same games (`seed=`, decks, seats) played with and without the change;
+only the games whose outcome changed count, in a sign test. One command does it:
+```
+arena rules.jsonl a=search,CHANGE b=search against=search stop=1 decks=premodern workers=1 pairs=300 seed=S why="..."
+```
+`against=search` plays the control (`a=search`) first, or reuses it from `%LocalAppData%\MTGBotWorker\controls`
+(cached per build, rules, decks and settings: a new build plays it again), then the candidate, and prints
+`Against the control: … N changed outcome, B better and W worse (sign test p = …)` and the changed games by A's deck.
+`stop=1` stops once the changed games decide at 99%; a near-neutral change still plays every game. Results go in
+`BOT-ROADMAP.md`'s results log. (`/tmp/paircmp.py` did the comparison by hand before; `against=file.txt` replaces it.)
 
-At the end of the 2026-12-04 session, queued on `/tmp` builds (outputs `/tmp/prem-NAME.txt`):
-- a sweep of the rollout policy's randomness for the search, every run on seed 581 against the control `prem-rbase`:
-  `instants=0.05` and `0.5` (`prem-rinst05`, `prem-rinst50`), `abilities=0.02` and `0.2` (`prem-rabil02`, `prem-rabil20`),
-  `extra=0.02` and `0.3` (`prem-rextra02`, `prem-rextra30`). A winner needs confirming on a new seed.
+**The learned evaluation, where it stands (2026-12-04, 15:45):**
+- First model: `bot-models/learned1-network.json` (one hidden layer of 32, trained in 16 s on 84,322 positions of 2,400
+  search self-play games, labelled by who won; `bot-models/learned1-evaltrain.txt` is its training report). Its data is
+  `%LocalAppData%\MTGBotWorker\data\pos-search1.jsonl`. Searching with it beat today's search on seed 811: **65 changed
+  games better, 43 worse (p = 0.04)**, 50.2% against 47.0%. Not adopted: it needs the confirmation below.
+- `bot-models/learned1-linear.json`: the same data by logistic regression on every feature; its arena
+  (`/tmp/prem-learned1lin.txt`, seed 811, against the cached control) was running at the end of the session.
+- **Still running at the end of the session** (untracked bash queues; they finish on their own; don't restart them):
+  - `queue27` (`/tmp/queue27.sh`, build `/tmp/cu-labels`): after `prem-learned1lin`, a 1,200-game dump with the search's
+    own values (`every=1`, `/tmp/pos-search2.jsonl`, `/tmp/evaldump-search2.txt`), three models trained on it
+    (`target=value`, `mix`, `outcome`: `/tmp/model-s2-*.json`, reports `/tmp/evaltrain-s2-*.txt`), and arenas for the
+    value and mix models (`/tmp/prem-learned2v.txt`, `/tmp/prem-learned2m.txt`, seed 811, cached control). Compare the
+    s2 reports with s1's: if 1,200 games with search values train as well as 2,400 with outcomes, data costs halve.
+  - Two strays the user was asked to stop (queue25: a duplicate 2,400-game dump of seed 4001 without values; queue26: a
+    duplicate seed 811 control `prem-lbase`, 47.0%, then arenas writing the same `/tmp/prem-learned1*.txt` files as
+    queue27). If they weren't stopped, `/tmp/prem-learned1lin.txt` may hold the stray's output instead: trust only a file
+    with an `Against the control` line, and check its log for `Control: … (cached)`.
+  - `queue28` (confirmation of learned1 on seed 911, then the ladder with it) was **cancelled** before it started
+    (`/tmp/q28.cancel`), to stop at a natural point. It is the first thing to run next (see the next steps).
+- **Queue scripts: cancel with a flag, never TaskStop.** TaskStop (and Claude Code's low-memory reaps) end only the
+  tracked wrapper; the script keeps running untracked. A queue that may need changing checks `[ -f /tmp/qNN.cancel ] &&
+  exit` before each step. Killing processes or deleting worker jobs is blocked for the agent: ask the user (give them
+  `Stop-Process -Id …` with Windows PIDs: `ps -W` maps bash PIDs).
+- **Untested idea:** the standard evaluation is best calibrated on search games at a scale of 4.0, not 5.5
+  (evalcheck on the 2,400 search games). The scale changes how rollouts average, so it may be worth a paired arena
+  (an `eval=` weights file with `"Scale": 4`).
 
 Older notes (role weights, GC setting) are in the git history of this file. The GC setting is applied in every launch:
 `DOTNET_GCgen0size=0x8000000` in the environment.
@@ -221,6 +258,9 @@ Since then (2026-12-03 and 12-04, paired replays unless noted):
 | Never halving away the fallback's choice (`keepprior`) | 96–87 | no effect |
 | Pruning passes with a land in hand (`prune`) | 33–42 | rejected |
 | Colours in mulligans (`mullcolors`), curve casting (`curve`) | 4 and 15 games changed; 150–152 | no effect |
+| Lands in hand past the fourth land (`LandsInHand` −0.8) | 58–45 over two seeds | adopted |
+| Overnight progress: today's search against the Dec 3 one | about 51% over 1,800 games (progress check and ladder) | the plateau |
+| Learned evaluation (`bot-models/learned1-network.json`) | 65–43 changed games (p 0.04), seed 811 | to confirm |
 
 The search's edge by deck (the new reference): Storm +14 (15% against 1%) and Reanimator +23 (48% against 25%) are
 the weakest; Madness, Elves, Survival, The Rock and BW Control +47 to +52. Control decks score 42–56% with the
@@ -228,29 +268,31 @@ search, aggro 80–98%.
 
 ## Suggested next steps, in order
 
-Single rules of thumb are exhausted in self-play: most fixes found by reading traces are right by the rules but move
-the score by a point or less. What's left is bigger:
-1. **Read more traces** (`searchtrace`), one deck at a time, for mistakes worth several games: so far naming
-   (Reanimator) and the discard outlet were the finds that paid. Traces read: Reanimator, Storm, Zombie Infestation,
+The user chose plan C on 2026-12-04: deck profiles first (done), then a learned evaluation (built, first result good),
+with the fixed-opponent ladder as the yardstick (done). Single rules of thumb had plateaued: most fixes moved the score
+a point or less.
+1. **Confirm the learned evaluation.** Read queue27's outputs (above) and record them. Then, on a build of the current
+   commit, run learned1 on a new seed and the ladder with it:
+   ```
+   arena rules.jsonl a=search,eval=bot-models/learned1-network.json b=search against=search stop=1 decks=premodern workers=1 pairs=300 seed=911 why="..."
+   ladder rules.jsonl a=search,eval=bot-models/learned1-network.json results=/tmp/ladder-learned1.jsonl
+   ```
+   (`/tmp/queue28.sh` holds both.) If it holds up, adopt: make the default evaluator load a committed model (a design
+   choice: a file in the repo the agent reads at start, with the standard terms as fallback), add a ladder rung for the
+   adopted version, and record the ladder in `bot-ladder-results.jsonl`.
+2. **Better models, cheaper:** compare the s2 models (search-value labels) with s1; pool dumps (`evaltrain` takes several
+   files); try a bigger network or more data. Training takes seconds; data takes the pool about 75 minutes per 2,400
+   games. Retrain whenever `PositionFeatures` changes.
+3. **Faster iterations, still open** (levers the user agreed to; 1 and 2 are done): a futility rule for `stop=1` (stop
+   when the remaining games can't reach significance: most tests are near-neutral), then profiling the engine (rollouts
+   dominate everything: about 400 ms a searched decision).
+4. **Deck profiles beyond features:** per-kind settings and evaluation, tested with `deck=` mini-arenas and confirmed on
+   held-out decks. The learned model already sees both profiles.
+5. **Read more traces** (`searchtrace`), one deck at a time. Traces read so far: Reanimator, Storm, Zombie Infestation,
    Psychatog, Landstill, Survival, Madness, Elves.
-2. **Storm**: its kill (Helm and Medallion, a chain of cantrips, Brain Freeze) is beyond a one-turn horizon. It needs a
-   combo plan: count the spells it can chain this turn and go off when the storm count mills the library.
-3. **Reading the opponent** (roadmap item 13, part 3): weight the redeals by how likely the opponent's actions were.
-4. **The evaluation** sees too little: fitting weights didn't help; new terms (cards in hand by role, mana open,
-   graveyard for reanimators and threshold) might.
-5. **Tuning by deck profile** (the user's idea, 2026-12-04): fixes pay off deck by deck (the discard outlet and naming for
-   Reanimator, Cradle for Elves and Survival), so tune settings and evaluation weights per kind of deck. To work for any deck
-   the game deals, the profile comes from the cards, not the deck's name: counter, removal and sweeper density, curve,
-   reanimation plus fatties, cost reducers and storm, graveyard use, mana creatures (`CardRoles`, `Matchup.Role` are a
-   start; role-conditioned evaluation weights already predicted better, untried in the arena). Steps: a profile function
-   checked against the 37 lists; mini-arenas per profile with the paired replay (`deck=`); tune a few settings and weights
-   per profile; confirm on held-out decks (more fetched lists, random corpus decks) so it isn't four lists memorized.
-   Per-deck splits in today's results are mostly a dozen games each: test a per-deck effect with its own paired arena.
-   *Started 2026-12-04:* `DeckProfile.Of(cards)` (MTGEngine.Agents/Heuristics) counts what a deck's cards do and names its
-   kind: Aggro, Midrange, Control, Reanimator, Combo, Ramp. `profilecheck rules.jsonl` prints it for every premodern list:
-   all 14 archetypes land where a player would put them (Madness/Threshold splits Aggro/Midrange; Survival reads as Ramp
-   from its mana creatures). Next: the profile as features of the learned evaluation, and per-kind settings.
-6. **The fixed-opponent ladder.** *(Started 2026-12-04: `bot-ladder.json`, the `ladder` command.)*
+6. **Storm** needs a combo plan: its kill (Helm and Medallion, a chain of cantrips, Brain Freeze) is beyond a one-turn
+   horizon.
+7. **Reading the opponent** (roadmap item 13, part 3): weight the redeals by how likely the opponent's actions were.
 
 ## Published work used
 

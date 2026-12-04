@@ -1,0 +1,27 @@
+84,322 positions from 2,371 games; 67 features; training on 42,870, stopping on 20,720, testing on 20,732.
+model                               log loss  accuracy   accuracy by turn: 1-4 / 5-8 / 9+
+logistic, standard features           0.5235     72.3%   58.1% / 70.4% / 81.4%
+logistic, every feature               0.4663     77.2%   69.1% / 75.8% / 82.6%
+network (32 hidden), every feature    0.4586     77.5%   69.7% / 76.2% / 82.6%
+Largest weights in the logistic fit on every feature (per standard deviation):
+  Life.theirs                     -0.676
+  Life.mine                        0.652
+  kind.Combo.mine                 -0.393
+  creatures.mine                   0.338
+  profile.creatures.mine           0.334
+  ManaSources.mine                 0.313
+  Clock.theirs                    -0.306
+  Clock.mine                       0.297
+  creatures.theirs                -0.290
+  profile.creatures.theirs        -0.279
+  lands.theirs                    -0.278
+  active                           0.273
+  lands.mine                       0.266
+  power.theirs                    -0.262
+  ManaSources.theirs              -0.261
+  Creatures.mine                   0.255
+  Creatures.theirs                -0.236
+  hand.castable                    0.223
+  power.mine                       0.218
+  biggest.theirs                  -0.203
+Network saved to C:/Users/James/AppData/Local/Temp/model-s1.json.
