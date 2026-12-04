@@ -140,6 +140,37 @@ public sealed class EngineRoundOneHundredTwoTests
     }
 
     [Fact]
+    public void APowerUpAbilityIsActivatedOnceAndCostsLessTheTurnItsCreatureEnters()
+    {
+        // Brave Brawler ({1}{w}): "power-up — {4}{w}: put two +1/+1 counters on this creature. (activate each power-up ability only once. reduce the cost by its mana cost if it entered this turn.)"
+        var game = Started(land: "Plains", lands: 3);
+        var brawler = Put(game, Cards.Named("Brave Brawler"), 0);
+        Activate(game, P0, brawler);
+        Assert.Equal(2, game.State.Object(brawler).CountersOf("+1/+1"));
+        Assert.Equal(3, game.BattlefieldOf(0).Count(x => x.Tapped));
+        foreach (var land in game.BattlefieldOf(0).Where(x => x.Tapped).ToList())
+            game.Emit(new Untapped(land.Id));
+        Assert.False(Offers(game, P0, brawler));
+
+        // A turn later it costs all of {4}{w}.
+        var later = Started(land: "Plains", lands: 4);
+        var waited = Put(later, Cards.Named("Brave Brawler"), 0);
+        later.Emit(new TurnBegan(later.State.Turn + 2, P0));
+        later.Emit(new StepBegan(Step.Main1, P0));
+        Assert.False(Offers(later, P0, waited));
+        Put(later, Cards.Basic("Plains"), 0);
+        Assert.True(Offers(later, P0, waited));
+
+        // Hulk, Gamma Goliath: "power-up abilities of other creatures you control cost {3} less to activate."
+        Put(later, Cards.Named("Hulk, Gamma Goliath"), 0);
+        Activate(later, P0, waited);
+        Assert.Equal(2, later.BattlefieldOf(0).Count(x => x.Tapped));
+        var report = new InterpretReport();
+        report.Add(Cards.Rules("Hulk, Gamma Goliath"));
+        Assert.Empty(report.Blocked);
+    }
+
+    [Fact]
     public void GloryIsActivatedOnlyFromTheGraveyard()
     {
         // "{2}{w}: choose a color. creatures you control gain protection from the chosen color until end of turn. activate only if this card is in your graveyard."

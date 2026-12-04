@@ -163,7 +163,7 @@ public sealed partial class Game
     {
         switch (timing.Kind)
         {
-            case nameof(TimingKind.SorcerySpeed) or nameof(TimingKind.InstantSpeed) or nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once) or "AnyPlayer" or "TimesEachTurn" or "Exhaust":
+            case nameof(TimingKind.SorcerySpeed) or nameof(TimingKind.InstantSpeed) or nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once) or "AnyPlayer" or "TimesEachTurn" or "Exhaust" or "PowerUp":
                 return true;
             case "If":
                 return Conditions.Evaluate(timing.If, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true;

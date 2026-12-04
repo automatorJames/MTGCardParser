@@ -875,8 +875,8 @@ public sealed partial class Game
                             continue;
                         if (timesEachTurn is { } most && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") >= most)
                             continue;
-                        // An exhaust ability: only once, for as long as the permanent stays.
-                        if (limits.Any(t => t.Kind == "Exhaust") && obj.Chosen($"Exhausted:{index}") is not null)
+                        // An exhaust or power-up ability: only once, for as long as the permanent stays.
+                        if (limits.Any(t => t.Kind is "Exhaust" or "PowerUp") && obj.Chosen($"Exhausted:{index}") is not null)
                             continue;
                         if (!limits.All(t => TimingAllows(t, obj, player)))
                             continue;
@@ -1130,8 +1130,27 @@ public sealed partial class Game
                     reduction += modification.Change == "Less" ? amount : -amount;
                 }
         }
-        return cost.AdjustGeneric(-reduction);
+        cost = cost.AdjustGeneric(-reduction);
+        // A power-up ability: "reduce the cost by its mana cost if it entered this turn" - colour for colour, and what
+        // the cost has no colour for comes off its generic mana.
+        if (effect is not null && AbilityIs(_powerUp, source, effect) && State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == source.Id && x.To == Zone.Battlefield))
+        {
+            var printed = source.Card.ManaCost;
+            var generic = printed.Generic + printed.Colorless + printed.Hybrid.Count + printed.Snow;
+            var colored = cost.Colored.ToBuilder();
+            foreach (var (color, amount) in printed.Colored)
+            {
+                var taken = Math.Min(amount, colored.GetValueOrDefault(color));
+                if (taken > 0)
+                    colored[color] -= taken;
+                generic += amount - taken;
+            }
+            cost = (cost with { Colored = colored.Where(x => x.Value > 0).ToImmutableDictionary() }).AdjustGeneric(-generic);
+        }
+        return cost;
     }
+
+    static readonly Qualifier _powerUp = new("PowerUp", Vocabulary: "AbilityWord");
 
     /// <summary>
     /// Whether "… abilities … cost {2} less to activate" names its abilities in a way the engine reads: whose they are
@@ -1147,6 +1166,7 @@ public sealed partial class Game
             { Vocabulary: "AbilityCategory", Quality: "Activated" or "Loyalty", Negated: false } => true,
             { Vocabulary: "AbilityCategory" or "AbilityKindWord", Quality: "Mana", Negated: true } => true,
             { Vocabulary: "Keyword", Quality: "Equip" or "Cycling" or "Ninjutsu" or "Boast" or "Exhaust", Negated: false } => true,
+            { Vocabulary: "AbilityWord", Quality: "PowerUp", Negated: false } => true,
             _ => false,
         })
         && (filter.With ?? []).All(x => x is Related { Relation: Relation.AbilityOf } or Targeting { Target: Self or ObjectSelector });
@@ -1172,7 +1192,7 @@ public sealed partial class Game
             "Cycling" => Flatten(ability.Costs).Any(x => x is DiscardThis { Cycling: true }),
             "Equip" => effect is Attach { Attachment: Self } && Characteristics.Of(State, source).Subtypes.Contains("Equipment"),
             "Ninjutsu" => effect is NinjutsuEnter,
-            "Boast" or "Exhaust" => at + 1 < abilities.Count && abilities[at + 1] is ActivationLimits limits && limits.Timings.Any(x => x.Kind == kind.Quality),
+            "Boast" or "Exhaust" or "PowerUp" => at + 1 < abilities.Count && abilities[at + 1] is ActivationLimits limits && limits.Timings.Any(x => x.Kind == kind.Quality),
             _ => false,
         };
     }
@@ -1437,7 +1457,7 @@ public sealed partial class Game
         }
 
         var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, 0, Description: $"{obj.Card.Name}: {Interpreter.Describe(effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts);
-        if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind == "Exhaust"))
+        if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
             Emit(new ChoiceRecorded(source, $"Exhausted:{index}", "1"));
         Emit(new AbilityActivated(item));
     }

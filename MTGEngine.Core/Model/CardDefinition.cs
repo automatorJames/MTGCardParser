@@ -314,8 +314,8 @@ public sealed record CardDefinition(
     /// "exile this card from your graveyard: …", "{b}: return this card from your graveyard to the battlefield",
     /// "forecast — {1}{u}, reveal this card from your hand: …" work from the hand or the graveyard and nowhere else (a
     /// <see cref="ZoneAbility"/>). The limits a label carries without saying so join the ability's own: a boast ability
-    /// only if its creature attacked this turn and only once each turn, an exhaust ability only once, a forecast ability
-    /// only during its owner's upkeep and only once each turn.
+    /// only if its creature attacked this turn and only once each turn, an exhaust or power-up ability only once, a
+    /// forecast ability only during its owner's upkeep and only once each turn.
     /// </summary>
     static IEnumerable<Ability> InItsZone(LineRules line, IEnumerable<Ability> abilities)
     {
@@ -331,6 +331,8 @@ public sealed record CardDefinition(
             {
                 "boast" => [new Timing("Boast"), new Timing(nameof(TimingKind.OnceEachTurn))],
                 "exhaust" => [new Timing("Exhaust")],
+                // "Activate each power-up ability only once. Reduce the cost by its mana cost if it entered this turn" (Game.ActivationCost).
+                "powerup" or "power-up" => [new Timing("PowerUp")],
                 "forecast" => [new Timing(nameof(TimingKind.During), new PhaseRef("Upkeep", Whose: new PlayerSelector(PlayerKind.You))), new Timing(nameof(TimingKind.OnceEachTurn))],
                 _ => [],
             };
