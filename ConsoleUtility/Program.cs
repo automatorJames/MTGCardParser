@@ -119,6 +119,11 @@ internal class Program
                 ProfileCommands.Check(args[1], args.Skip(2));
                 break;
 
+            // evaltrain positions.jsonl [more.jsonl ...] [hidden=32] [out=model.json]: a learned evaluation (logistic, and a small network on PositionFeatures) against the standard features, on positions saved by evalcheck dump=.
+            case "evaltrain":
+                EvalTrainCommands.Run(args.Skip(1));
+                break;
+
             // ladder rules.jsonl [file=bot-ladder.json] [a=search] [only=NAME]: the bot against the fixed opponents of bot-ladder.json, each result appended to bot-ladder-results.jsonl.
             case "ladder":
                 LadderCommands.Run(args[1], args.Skip(2));

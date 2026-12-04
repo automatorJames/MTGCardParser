@@ -36,7 +36,7 @@ static class EvaluationCommands
     /// game's outcome there if it's over. Everything the evaluators score is worked out from these, so positions can be
     /// played anywhere and sent back (a box in the pool prints them, ArenaWorkers).
     /// </summary>
-    sealed record Position(int Game, int Turn, int Player, bool Won, double[] Features, double Role, double? Outcome);
+    sealed record Position(int Game, int Turn, int Player, bool Won, double[] Features, double Role, double? Outcome, double[] Rich = null);
 
     /// <summary>One game's part: whether it threw, whether someone won, and the positions (none unless someone won).</summary>
     sealed record FitGame(int Game, bool Threw, bool Decided, List<Position> Positions);
@@ -87,6 +87,8 @@ static class EvaluationCommands
         var format = options.GetValueOrDefault("decks");
         var decks = ArenaCommands.DeckPairs(rulesPath, format, coherent, seed, games);
         var standard = BoardEvaluator.Default;
+        // dump=positions.jsonl: every position with the standard features and PositionFeatures, for evaltrain.
+        var dump = options.ContainsKey("dump");
 
         FitGame PlayOne(int g)
         {
@@ -107,7 +109,7 @@ static class EvaluationCommands
             foreach (var (state, turn) in noted)
                 foreach (var player in state.Players)
                     positions.Add(new Position(g, turn, player.Id.Value, player.Id == winner, standard.Features(state, player.Id),
-                        Matchup.Role(state, player.Id), BoardEvaluator.Outcome(state, player.Id)));
+                        Matchup.Role(state, player.Id), BoardEvaluator.Outcome(state, player.Id), dump ? PositionFeatures.Of(state, player.Id) : null));
             return new FitGame(g, false, true, positions);
         }
 
@@ -147,7 +149,7 @@ static class EvaluationCommands
         {
             // workers=1: this machine and every bot worker play batches from one queue (parallel=0 leaves this one out).
             var queue = new ArenaWorkers.GameQueue(games);
-            var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "out" or "rolesout" or "play" or "verbose")).ToList();
+            var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "out" or "rolesout" or "play" or "verbose" or "why")).ToList();
             ArenaWorkers.Run(options["workers"], rulesPath, new ArenaWorkers.Work("evalcheck", "play", passed, [agent], (line, machine) =>
             {
                 if (!line.StartsWith("FIT ") || System.Text.Json.JsonSerializer.Deserialize<FitGame>(line[4..], Json) is not { } result)
@@ -226,6 +228,14 @@ static class EvaluationCommands
             Console.WriteLine($"  {term.Name,-16}{mine,8:F3}{theirs,8:F3}   {mine / unit,8:F2}{theirs / unit,8:F2}   {standard.Weights[term.Name].Mine:F2}");
         }
         Console.WriteLine($"  The standard weights at their best scale correspond to a scale of {1 / unit:F2} for the rescaled ones.");
+        if (options.GetValueOrDefault("dump") is { } dumpPath)
+        {
+            using var writer = new StreamWriter(dumpPath);
+            writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { terms = standard.Terms.Select(x => x.Name), rich = PositionFeatures.Names, agent, games, seed }, Json));
+            foreach (var x in samples.Where(x => x.Outcome is null && x.Rich is not null))
+                writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { x.Game, x.Turn, x.Player, x.Won, x.Features, x.Rich }, Json));
+            Console.WriteLine($"Positions saved to {dumpPath}.");
+        }
         if (options.GetValueOrDefault("out") is { } path)
         {
             File.WriteAllText(path, final.ToJson());
