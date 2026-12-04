@@ -111,6 +111,14 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
         output.WriteLine($"replayed {replay.Answers.Count} answers to turn {replayed.State.Turn}");
         Assert.Equal((int)replay.End["turns"], replayed.State.Turn);
         Assert.Equal((int?)replay.End["winner"], replayed.State.Winner?.Value);
+
+        // The replay viewer's frames, from the human's seat: hidden cards stay hidden unless revealed.
+        var frames = ReplayFrames.Build(game.LogPath, corpus.Catalog, 0, reveal: false);
+        output.WriteLine($"{frames.Count} replay frames");
+        Assert.True(frames.Count > 10);
+        Assert.Equal("game over", frames[^1].Description);
+        Assert.Contains(frames, f => f.View.Objects.Any(o => o.Zone == "Hand" && o.Owner != f.View.Viewer && o.Hidden));
+        Assert.DoesNotContain(ReplayFrames.Build(game.LogPath, corpus.Catalog, 0, reveal: true), f => f.View.Objects.Any(o => o.Hidden && o.Zone == "Hand"));
     }
 
     [Fact]

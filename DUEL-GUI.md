@@ -57,6 +57,13 @@ React + TypeScript + Vite; the built files are served by the server (dev: the Vi
 - Card component: frame colour by colour/type, name and mana cost, art crop, type line, text box (symbols as SVGs, reminder text italic, font shrinks to fit), P/T or loyalty box (marked when modified), counters, damage, tapped rotation, summoning sickness, skipped-effect badge.
 - Interaction: click a card for its single action, or choose from a menu when it has several; targeting mode highlights candidates and confirms at min..max; attackers and blockers by click (blocker then attacker), with arrows; yes/no, choose-one and number prompts in the left rail's prompt box; hotkeys for pass and pass-until.
 
+## Running it
+
+- Server: `dotnet run --project MTGDuel.Server` serves http://localhost:5380 (5280 is taken by ChessTrainer on this machine). It loads the rules file and the net decks at startup and serves the built client from `wwwroot` (gitignored).
+- Client: `npm install` then `npm run build` in `MTGDuel.Client` builds into the server's `wwwroot`. For development, `npm run dev` serves on http://localhost:5381 with hot reload and proxies `/api`, `/assets` and `/hubs` to the server.
+- Art: `python tools/sync_card_art.py <rules.jsonl> decks/vanilla.jsonl` fills `%LocalAppData%/MTGDuel/assets`; it resumes where it left off.
+- Driving the page from a script: `node MTGDuel.Client/scripts/cdp.mjs goto|eval|click|key|shot ...` against a Chrome started with `--remote-debugging-port=9333` (headless works), for checks and screenshots without a person at the browser.
+
 ## Replay
 
 A log replays two ways: run the engine again with the recorded answers (exact, needs a compatible engine), or step through the stored observations (always works, shows one seat's view). The viewer steps forwards and back by decision or by event batch.

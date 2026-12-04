@@ -303,7 +303,7 @@ public sealed class Match
                 _ => false,
             };
             foreach (var human in humans)
-                if (LogFormatter.Format(i, e, state, PlayerOf(human.Index), human.RevealAll) is { } line)
+                if (LogFormatter.Format(i, e, state, PlayerOf(human.Index), human.RevealAll, i > 0 ? log[i - 1] : null) is { } line)
                     newLines[human.Index].Add(line);
         }
         _published = log.Count;

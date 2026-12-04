@@ -1,0 +1,54 @@
+:root {
+  --bg: #16181c;
+  --panel: #1f2329;
+  --panel-2: #262b33;
+  --line: #39404b;
+  --text: #e4e7eb;
+  --muted: #9aa3ad;
+  --accent: #e0a030;
+  --accent-2: #4aa3ff;
+  --good: #49c26b;
+  --bad: #e05050;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+button {
+  font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px;
+  padding: 4px 10px; cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: #8a5a12; border-color: var(--accent); }
+button.on { border-color: var(--accent); color: var(--accent); }
+button.link { background: none; border: none; color: var(--accent-2); padding: 0; }
+button.big { font-size: 18px; padding: 8px 24px; }
+input, select, textarea { font: inherit; color: var(--text); background: #111317; border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; }
+.hint { color: var(--muted); font-size: 12px; }
+.error-text { color: var(--bad); white-space: pre-wrap; font-size: 12px; max-height: 240px; overflow: auto; }
+
+/* Setup */
+.setup { padding: 16px 24px; height: 100%; overflow: auto; }
+.setup h1 { margin: 0 0 12px; font-weight: 500; }
+.setup h2 { margin: 0 0 8px; font-size: 16px; font-weight: 500; }
+.setup-columns { display: grid; grid-template-columns: 1fr 1fr 300px 270px; gap: 16px; align-items: start; }
+.setup-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.setup-panel label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.setup-panel label.sub { padding-left: 12px; font-size: 12px; color: var(--muted); }
+.setup-panel label.sub input { width: 80px; }
+.setup-panel select[size] { width: 100%; }
+.setup-panel textarea { width: 100%; font-family: Consolas, monospace; font-size: 12px; }
+.setup-preview { position: sticky; top: 16px; }
+.tabs { display: flex; gap: 4px; }
+.deck-list { max-height: 340px; overflow: auto; font-size: 13px; }
+.deck-line { padding: 1px 4px; border-radius: 3px; cursor: default; }
+.deck-line:hover { background: var(--panel-2); }
+.replay-list { border-collapse: collapse; margin-top: 12px; }
+.replay-list td, .replay-list th { padding: 4px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+.replay-list tbody tr { cursor: pointer; }
+.replay-list tbody tr:hover { background: var(--panel-2); }

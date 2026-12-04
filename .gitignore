@@ -365,3 +365,6 @@ FodyWeavers.xsd
 
 # Large card data dump (download locally, do not commit)
 AllPrintings.json
+
+# The duel client is built into the server (npm run build in MTGDuel.Client).
+MTGDuel.Server/wwwroot/

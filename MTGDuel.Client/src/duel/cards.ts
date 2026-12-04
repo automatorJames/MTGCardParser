@@ -1,0 +1,69 @@
+import { useSyncExternalStore } from 'react'
+import type { CardEntry, CardFace } from './types'
+
+// The card catalog, fetched by name as cards come into view and kept for the page's life. A name the server
+// doesn't know (a token, a card missing from the art sync) is remembered as null so it isn't asked for again.
+
+const entries = new Map<string, CardEntry | null>()
+const listeners = new Set<() => void>()
+const wanted = new Set<string>()
+let timer: number | undefined
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+async function flush() {
+  timer = undefined
+  const names = [...wanted]
+  wanted.clear()
+  for (let i = 0; i < names.length; i += 60) {
+    const batch = names.slice(i, i + 60)
+    try {
+      const query = batch.map((x) => `name=${encodeURIComponent(x)}`).join('&')
+      const found: Record<string, CardEntry> = await (await fetch(`/api/cards?${query}`)).json()
+      for (const name of batch) entries.set(name, found[name] ?? null)
+    } catch {
+      for (const name of batch) entries.delete(name)
+    }
+  }
+  listeners.forEach((x) => x())
+}
+
+/** Asks for cards ahead of showing them (a decklist, a hand). */
+export function prefetchCards(names: Iterable<string>) {
+  for (const name of names) {
+    if (!name || entries.has(name)) continue
+    wanted.add(name)
+  }
+  if (wanted.size > 0 && timer === undefined) timer = window.setTimeout(flush, 20)
+}
+
+/** A card's catalog entry: undefined while it's being fetched, null when there is none. */
+export function useCard(name: string | undefined | null): CardEntry | null | undefined {
+  const entry = useSyncExternalStore(subscribe, () => (name ? entries.get(name) : null))
+  if (name && entry === undefined) prefetchCards([name])
+  return entry
+}
+
+/** The face a name refers to: the one with that name, else the front. */
+export function faceOf(entry: CardEntry | null | undefined, name?: string | null, back?: boolean): CardFace | undefined {
+  if (!entry) return undefined
+  if (name) {
+    const named = entry.faces.find((x) => x.name === name)
+    if (named) return named
+  }
+  return back ? entry.faces[1] ?? entry.faces[0] : entry.faces[0]
+}
+
+/** A face's art: its own, or the card's front art when the faces share one image (split, adventure, flip cards). */
+export function artOf(entry: CardEntry | null | undefined, face: CardFace | undefined): string | undefined {
+  const art = face?.art ?? entry?.faces[0]?.art
+  return art ? `/assets/${art}` : undefined
+}
+
+export function scanOf(entry: CardEntry | null | undefined, face: CardFace | undefined): string | undefined {
+  const scan = face?.scan ?? entry?.faces[0]?.scan
+  return scan ? `/assets/${scan}` : undefined
+}

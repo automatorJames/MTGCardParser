@@ -1,0 +1,77 @@
+import * as signalR from '@microsoft/signalr'
+import type { DeckEntry, LogLine, MatchStatus, PassMode, PromptAnswer, PromptView, SeatView, StopSettings } from './types'
+
+/** What the duel screen hears from a game. */
+export interface DuelEvents {
+  view(view: SeatView): void
+  prompt(prompt: PromptView | null): void
+  log(lines: LogLine[]): void
+  status(status: MatchStatus): void
+  stops(stops: StopSettings): void
+}
+
+/**
+ * How the duel screen talks to a game: the live server over SignalR, or a recorded game being replayed. The screen
+ * only knows this interface, so the larger game can mount it with whatever transport it has.
+ */
+export interface DuelTransport {
+  /** Starts delivering events; returns a function that stops. */
+  connect(events: DuelEvents): Promise<() => void>
+  readonly interactive: boolean
+  answer(answer: PromptAnswer): Promise<void>
+  setStops(stops: StopSettings): Promise<void>
+  setPassMode(mode: PassMode): Promise<void>
+  concede(): Promise<void>
+  setRevealAll(on: boolean): Promise<void>
+  submitDeck(main: DeckEntry[], side: DeckEntry[]): Promise<string | null>
+  leave(): Promise<void>
+}
+
+/** The live server: one hub connection, joined to one seat of one match. */
+export class SignalRTransport implements DuelTransport {
+  readonly interactive = true
+  private connection: signalR.HubConnection
+  private matchId: string
+  private seat: number
+
+  constructor(connection: signalR.HubConnection, matchId: string, seat: number) {
+    this.connection = connection
+    this.matchId = matchId
+    this.seat = seat
+  }
+
+  async connect(events: DuelEvents) {
+    const names = ['view', 'prompt', 'log', 'status', 'stops'] as const
+    for (const name of names) this.connection.on(name, events[name] as (...args: unknown[]) => void)
+    const rejoin = () => this.connection.invoke('JoinSeat', this.matchId, this.seat)
+    this.connection.onreconnected(rejoin)
+    await rejoin()
+    return () => {
+      for (const name of names) this.connection.off(name)
+    }
+  }
+
+  answer(answer: PromptAnswer) { return this.connection.invoke('Answer', this.matchId, this.seat, answer) }
+  setStops(stops: StopSettings) { return this.connection.invoke('SetStops', this.matchId, this.seat, stops) }
+  setPassMode(mode: PassMode) { return this.connection.invoke('SetPassMode', this.matchId, this.seat, mode) }
+  concede() { return this.connection.invoke('Concede', this.matchId, this.seat) }
+  setRevealAll(on: boolean) { return this.connection.invoke('SetRevealAll', this.matchId, this.seat, on) }
+  submitDeck(main: DeckEntry[], side: DeckEntry[]) { return this.connection.invoke<string | null>('SubmitDeck', this.matchId, this.seat, main, side) }
+  leave() { return this.connection.invoke('LeaveMatch', this.matchId) }
+}
+
+let shared: Promise<signalR.HubConnection> | null = null
+
+/** The page's one connection to the duel hub, started on first use and reconnecting on its own. */
+export function hubConnection(): Promise<signalR.HubConnection> {
+  shared ??= (async () => {
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl('/hubs/duel')
+      .withAutomaticReconnect()
+      .configureLogging(signalR.LogLevel.Warning)
+      .build()
+    await connection.start()
+    return connection
+  })()
+  return shared
+}

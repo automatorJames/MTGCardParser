@@ -54,6 +54,18 @@ app.MapPost("/api/decks/check", (DeckText body, DeckCatalog decks) => decks.Pars
 app.MapGet("/api/bots", () => BotFactory.Kinds);
 app.MapGet("/api/cards", (string[] name, CardCatalog cards) => cards.Lookup(name));
 app.MapGet("/api/matches", (MatchRegistry matches) => matches.All.Select(x => x.Status()).ToList());
+// A match started over HTTP (by a script, or by the larger game when a battle begins); clients then join its seats on the hub.
+app.MapPost("/api/matches", (MTGDuel.Server.Play.MatchSetup setup, MatchRegistry matches) =>
+{
+    try
+    {
+        return Results.Ok(new { id = matches.Create(setup).Id });
+    }
+    catch (Microsoft.AspNetCore.SignalR.HubException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
 app.MapGet("/api/logs", () => Directory.Exists(settings.LogsFolder)
     ? Directory.EnumerateFiles(settings.LogsFolder, "*.jsonl").Select(x => new FileInfo(x)).OrderByDescending(x => x.LastWriteTimeUtc)
         .Select(x => new { x.Name, x.Length, Modified = x.LastWriteTimeUtc }).ToList()
@@ -62,6 +74,20 @@ app.MapGet("/api/logs/{name}", (string name) =>
     name.IndexOfAny(['/', '\\']) < 0 && name.EndsWith(".jsonl") && File.Exists(Path.Combine(settings.LogsFolder, name))
         ? Results.File(Path.Combine(settings.LogsFolder, name), "application/x-ndjson")
         : Results.NotFound());
+app.MapGet("/api/replays/{name}", (string name, int? seat, bool? reveal, DeckCatalog decks) =>
+{
+    var path = Path.Combine(settings.LogsFolder, name);
+    if (name.IndexOfAny(['/', '\\']) >= 0 || !name.EndsWith(".jsonl") || !File.Exists(path))
+        return Results.NotFound();
+    try
+    {
+        return Results.Ok(MTGDuel.Server.Logs.ReplayFrames.Build(path, decks, seat ?? 0, reveal ?? false));
+    }
+    catch (Exception ex) when (ex is InvalidDataException or MTGDuel.Server.Logs.GameReplay.Diverged)
+    {
+        return Results.Problem(ex.Message, statusCode: 422);
+    }
+});
 app.MapGet("/api/info", (CardCatalog cards, EngineInfo engine) => new { engine.Commit, settings.RulesPath, settings.AssetsRoot, settings.LogsFolder, Cards = cards.Count });
 app.MapFallbackToFile("index.html");
 

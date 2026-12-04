@@ -1,0 +1,230 @@
+import { createContext, useContext } from 'react'
+import { createStore, useStore, type StoreApi } from 'zustand'
+import type { DuelTransport } from './transport'
+import type {
+  ActionOption, BlockOption, LogLine, MatchStatus, ObjectView, PassMode, PlayerView, PromptView, SeatView, StopSettings, Step, TargetView,
+} from './types'
+
+/** What the screen is doing apart from the game: what's selected for the prompt, what's hovered, what's open. */
+export interface UiState {
+  /** Targets picked so far (targets and bottom prompts). */
+  selected: TargetView[]
+  /** Creatures declared as attackers so far. */
+  attackers: number[]
+  /** Blocks declared so far, and the blocker picked waiting for its attacker. */
+  blocks: BlockOption[]
+  blocker: number | null
+  /** A card's actions to choose from, when it has more than one. */
+  menu: { object: number; x: number; y: number } | null
+  /** The card under the pointer (an object), or a card by name (from the log, a decklist). */
+  hover: { object?: number; cardName?: string } | null
+  /** A zone opened for browsing. */
+  zone: { player: number; zone: 'Graveyard' | 'Exile' | 'Library' } | null
+  showLog: boolean
+}
+
+export interface DuelState {
+  view: SeatView | null
+  prompt: PromptView | null
+  log: LogLine[]
+  status: MatchStatus | null
+  stops: StopSettings | null
+  passMode: PassMode
+  /** The turn the pass mode was set on: it lasts until the turn changes, as on the server. */
+  passTurn: number
+  ui: UiState
+  error: string | null
+}
+
+const freshUi = (ui?: UiState): UiState => ({
+  selected: [], attackers: [], blocks: [], blocker: null, menu: null,
+  hover: ui?.hover ?? null, zone: ui?.zone ?? null, showLog: ui?.showLog ?? true,
+})
+
+/**
+ * One duel screen's state and what the player can do in it. Created per screen (so a page can hold more than one)
+ * and reached through {@link DuelContext}.
+ */
+export function createDuelStore(transport: DuelTransport) {
+  const store = createStore<DuelState>(() => ({
+    view: null, prompt: null, log: [], status: null, stops: null, passMode: 'None', passTurn: 0, ui: freshUi(), error: null,
+  }))
+  const set = store.setState
+  const get = store.getState
+  const ui = (patch: Partial<UiState>) => set((s) => ({ ui: { ...s.ui, ...patch } }))
+
+  const act = async (work: () => Promise<unknown>) => {
+    try {
+      await work()
+    } catch (e) {
+      set({ error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  const answer = (patch: Omit<Parameters<DuelTransport['answer']>[0], 'seq'>) => {
+    const prompt = get().prompt
+    if (!prompt || !transport.interactive) return
+    set({ prompt: null, ui: freshUi(get().ui) })
+    void act(() => transport.answer({ seq: prompt.seq, ...patch }))
+  }
+
+  const actions = {
+    transport,
+    connect: () => transport.connect({
+      view: (view) => set((s) => ({ view, passMode: s.passMode !== 'None' && view.turn !== s.passTurn ? 'None' : s.passMode })),
+      prompt: (prompt) => set({ prompt, ui: freshUi(get().ui) }),
+      log: (lines) => set((s) => ({ log: mergeLog(s.log, lines) })),
+      status: (status) => set({ status }),
+      stops: (stops) => set({ stops }),
+    }),
+
+    hover: (hover: UiState['hover']) => ui({ hover }),
+    openZone: (zone: UiState['zone']) => ui({ zone }),
+    toggleLog: () => ui({ showLog: !get().ui.showLog }),
+    closeMenu: () => ui({ menu: null }),
+    clearError: () => set({ error: null }),
+
+    /** Priority: one of the listed actions. */
+    choose: (option: ActionOption) => answer({ index: option.index }),
+    pass: () => {
+      const pass = get().prompt?.actions?.find((x) => x.kind === 'pass')
+      if (pass) answer({ index: pass.index })
+    },
+    /** F4 / F6: pass now and keep passing until the next turn (F4 still stops for the opponent's spells). */
+    passUntil: (mode: PassMode) => {
+      set({ passMode: mode, passTurn: get().view?.turn ?? 0 })
+      void act(() => transport.setPassMode(mode))
+      actions.pass()
+    },
+
+    /** A click on an object, read by what the prompt is asking. */
+    clickObject: (object: ObjectView, at?: { x: number; y: number }) => {
+      const { prompt, ui: current } = get()
+      if (!prompt) return
+      switch (prompt.kind) {
+        case 'action': {
+          const options = (prompt.actions ?? []).filter((x) => x.object === object.id)
+          if (options.length === 1) actions.choose(options[0])
+          else if (options.length > 1) ui({ menu: { object: object.id, x: at?.x ?? 200, y: at?.y ?? 200 } })
+          break
+        }
+        case 'targets':
+        case 'bottom':
+          actions.toggleTarget({ object: object.id })
+          break
+        case 'attackers':
+          if (prompt.attackers?.includes(object.id))
+            ui({ attackers: toggle(current.attackers, object.id) })
+          break
+        case 'blockers': {
+          const legal = prompt.blocks ?? []
+          if (legal.some((x) => x.blocker === object.id)) {
+            // A blocker already assigned is taken back; otherwise it waits for an attacker.
+            const assigned = current.blocks.filter((x) => x.blocker === object.id)
+            if (assigned.length > 0) ui({ blocks: current.blocks.filter((x) => x.blocker !== object.id), blocker: null })
+            else ui({ blocker: current.blocker === object.id ? null : object.id })
+          } else if (current.blocker !== null && legal.some((x) => x.blocker === current.blocker && x.attacker === object.id)) {
+            ui({ blocks: [...current.blocks, { blocker: current.blocker, attacker: object.id }], blocker: null })
+          }
+          break
+        }
+      }
+    },
+
+    clickPlayer: (player: PlayerView) => {
+      const prompt = get().prompt
+      if (prompt?.kind === 'targets') actions.toggleTarget({ player: player.id })
+    },
+
+    toggleTarget: (target: TargetView) => {
+      const { prompt, ui: current } = get()
+      if (!prompt?.candidates?.some((x) => sameTarget(x, target))) return
+      const selected = current.selected.some((x) => sameTarget(x, target))
+        ? current.selected.filter((x) => !sameTarget(x, target))
+        : [...current.selected, target]
+      // A single target is answered as soon as it's picked.
+      if (prompt.max === 1 && prompt.min === 1 && selected.length === 1) answer({ targets: selected })
+      else if (selected.length <= prompt.max) ui({ selected })
+    },
+
+    /** Done: the prompt's selection as it stands. */
+    submit: () => {
+      const { prompt, ui: current } = get()
+      if (!prompt) return
+      switch (prompt.kind) {
+        case 'targets':
+        case 'bottom':
+          if (current.selected.length >= prompt.min && current.selected.length <= prompt.max) answer({ targets: current.selected })
+          break
+        case 'attackers':
+          answer({ objects: current.attackers })
+          break
+        case 'blockers':
+          answer({ blocks: current.blocks })
+          break
+        case 'action':
+          actions.pass()
+          break
+      }
+    },
+    attackWithAll: () => {
+      const prompt = get().prompt
+      if (prompt?.kind === 'attackers') ui({ attackers: [...(prompt.attackers ?? [])] })
+    },
+    yes: (yes: boolean) => answer({ yes }),
+    chooseIndex: (index: number) => answer({ index }),
+    chooseNumber: (number: number) => answer({ number }),
+
+    toggleStop: (step: Step, mine: boolean) => {
+      const stops = get().stops
+      if (!stops) return
+      const key = mine ? 'myTurn' : 'theirTurn'
+      const next = { ...stops, [key]: stops[key].includes(step) ? stops[key].filter((x) => x !== step) : [...stops[key], step] }
+      set({ stops: next })
+      void act(() => transport.setStops(next))
+    },
+    setStopOptions: (patch: Partial<StopSettings>) => {
+      const stops = get().stops
+      if (!stops) return
+      const next = { ...stops, ...patch }
+      set({ stops: next })
+      void act(() => transport.setStops(next))
+    },
+    setRevealAll: (on: boolean) => act(() => transport.setRevealAll(on)),
+    concede: () => act(() => transport.concede()),
+  }
+  return { store, actions }
+}
+
+export type DuelStore = ReturnType<typeof createDuelStore>
+
+export const DuelContext = createContext<DuelStore | null>(null)
+
+export function useDuel<T>(selector: (state: DuelState) => T): T {
+  const duel = useContext(DuelContext)
+  if (!duel) throw new Error('useDuel outside a duel')
+  return useStore(duel.store as StoreApi<DuelState>, selector)
+}
+
+export function useDuelActions() {
+  const duel = useContext(DuelContext)
+  if (!duel) throw new Error('useDuelActions outside a duel')
+  return duel.actions
+}
+
+export const sameTarget = (a: TargetView, b: TargetView) =>
+  (a.object ?? null) === (b.object ?? null) && (a.player ?? null) === (b.player ?? null) && (a.ability ?? null) === (b.ability ?? null)
+
+const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
+
+/** New log lines after the old, by index (a reconnect resends the whole log). */
+function mergeLog(old: LogLine[], lines: LogLine[]) {
+  if (lines.length === 0) return old
+  const last = old.length > 0 ? old[old.length - 1].index : -1
+  if (lines[0].index <= last) {
+    // A fresh game (indexes start again) or a resend: keep what's newer.
+    const first = lines[0].index
+    return first === 0 || first < (old[0]?.index ?? 0) ? lines : [...old.filter((x) => x.index < first), ...lines]
+  }
+  return [...old, ...lines]
+}

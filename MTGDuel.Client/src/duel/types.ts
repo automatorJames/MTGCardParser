@@ -1,0 +1,220 @@
+// The duel protocol, mirroring MTGDuel.Server/Views/Dtos.cs and Play/*.cs (JSON camelCase). Ids are the engine's:
+// an object's id, a player's id (their place in this game's turn order; `seat` is the match's fixed seat).
+
+export type Step =
+  | 'Untap' | 'Upkeep' | 'Draw' | 'Main1' | 'BeginCombat' | 'DeclareAttackers' | 'DeclareBlockers'
+  | 'CombatDamage' | 'EndCombat' | 'Main2' | 'End' | 'Cleanup'
+
+export const STEPS: { step: Step; label: string }[] = [
+  { step: 'Untap', label: 'Untap' },
+  { step: 'Upkeep', label: 'Upkeep' },
+  { step: 'Draw', label: 'Draw' },
+  { step: 'Main1', label: 'Main' },
+  { step: 'BeginCombat', label: 'Begin Combat' },
+  { step: 'DeclareAttackers', label: 'Attack' },
+  { step: 'DeclareBlockers', label: 'Block' },
+  { step: 'CombatDamage', label: 'Damage' },
+  { step: 'EndCombat', label: 'End Combat' },
+  { step: 'Main2', label: 'Main' },
+  { step: 'End', label: 'End' },
+  { step: 'Cleanup', label: 'Cleanup' },
+]
+
+export interface ManaView { w: number; u: number; b: number; r: number; g: number; c: number }
+export interface ClockView { remainingMs: number; running: boolean }
+
+export interface PlayerView {
+  id: number
+  seat: number
+  name: string
+  life: number
+  poison: number
+  energy: number
+  libraryCount: number
+  hand: number[]
+  graveyard: number[]
+  exile: number[]
+  libraryKnown: number[]
+  pool: ManaView
+  landsPlayedThisTurn: number
+  lost: boolean
+  clock: ClockView | null
+}
+
+export interface ObjectView {
+  id: number
+  zone: 'Library' | 'Hand' | 'Battlefield' | 'Graveyard' | 'Stack' | 'Exile' | 'Command'
+  owner: number
+  controller: number
+  hidden: boolean
+  name?: string
+  cardName?: string
+  backFace?: boolean
+  faceDown?: boolean
+  token?: boolean
+  manaCost?: string
+  supertypes?: string[]
+  types?: string[]
+  subtypes?: string[]
+  colors?: string[]
+  keywords?: string[]
+  power?: number | null
+  toughness?: number | null
+  basePower?: number | null
+  baseToughness?: number | null
+  loyalty?: number | null
+  counters?: Record<string, number> | null
+  damage?: number
+  tapped?: boolean
+  sick?: boolean
+  attacking?: boolean
+  blocking?: number[] | null
+  attachedTo?: number | null
+  attachedToPlayer?: number | null
+  phasedOut?: boolean
+  skipped?: string[] | null
+}
+
+export interface TargetView { object?: number | null; player?: number | null; ability?: number | null }
+
+export interface StackItemView {
+  id: number
+  controller: number
+  kind: 'Spell' | 'Activated' | 'Triggered'
+  source: number | null
+  sourceName: string | null
+  cardName: string | null
+  text: string
+  targets: TargetView[]
+  x: number
+}
+
+export interface SeatView {
+  matchId: string
+  gameNumber: number
+  viewer: number
+  turn: number
+  activePlayer: number
+  step: Step
+  priorityPlayer: number
+  players: PlayerView[]
+  objects: ObjectView[]
+  stack: StackItemView[]
+  over: boolean
+  winner: number | null
+  revealAll: boolean
+}
+
+export interface ActionOption {
+  index: number
+  kind: 'pass' | 'land' | 'cast' | 'activate' | 'mana' | 'other'
+  object: number | null
+  text: string
+  maxX: number
+  free: boolean
+  alternative: number
+  back: boolean
+  abilityIndex: number
+}
+
+export interface BlockOption { blocker: number; attacker: number }
+
+export type PromptKind = 'action' | 'targets' | 'mulligan' | 'bottom' | 'attackers' | 'blockers' | 'yesno' | 'choose' | 'number' | 'unknown'
+
+export interface PromptView {
+  seq: number
+  player: number
+  kind: PromptKind
+  text: string
+  actions?: ActionOption[] | null
+  candidates?: TargetView[] | null
+  min: number
+  max: number
+  source?: number | null
+  attackers?: number[] | null
+  defenders?: TargetView[] | null
+  blocks?: BlockOption[] | null
+  choices?: string[] | null
+}
+
+export interface PromptAnswer {
+  seq: number
+  index?: number
+  targets?: TargetView[]
+  objects?: number[]
+  blocks?: BlockOption[]
+  yes?: boolean
+  number?: number
+}
+
+export interface LogLine { index: number; turn: number; kind: string; text: string; objects?: number[] | null }
+
+export interface DeckEntry { name: string; count: number }
+
+export interface SeatStatus {
+  index: number
+  name: string
+  human: boolean
+  bot: string | null
+  deckId: string
+  archetype: string
+  main: DeckEntry[]
+  sideboard: DeckEntry[]
+  submitted: boolean
+}
+
+export interface GameResult { gameNumber: number; winnerSeat: number | null; reason: string; turns: number; logPath: string }
+
+export interface MatchStatus {
+  id: string
+  phase: 'starting' | 'playing' | 'sideboarding' | 'over' | 'error'
+  gameNumber: number
+  bestOf: number
+  score: number[]
+  seats: SeatStatus[]
+  games: GameResult[]
+  error: string | null
+}
+
+export interface StopSettings {
+  myTurn: Step[]
+  theirTurn: Step[]
+  autoPassOwnSpells: boolean
+  skipWhenNothingToDo: boolean
+}
+
+export type PassMode = 'None' | 'UntilNextTurn' | 'PassTurn'
+
+/** A card's catalog entry (tools/sync_card_art.py's catalog.json), with `key`, its name there. */
+export interface CardFace {
+  name: string
+  manaCost: string
+  typeLine: string
+  oracleText: string
+  flavorText?: string | null
+  power?: string | null
+  toughness?: string | null
+  loyalty?: string | null
+  defense?: string | null
+  colors: string[]
+  artist?: string | null
+  art?: string | null
+  scan?: string | null
+}
+
+export interface CardEntry {
+  key: string
+  scryfallId: string
+  set: string
+  setName: string
+  collectorNumber: string
+  released: string
+  rarity: string
+  layout: string
+  frame: string
+  borderColor: string
+  colors: string[]
+  colorIdentity: string[]
+  typeLine: string
+  faces: CardFace[]
+}

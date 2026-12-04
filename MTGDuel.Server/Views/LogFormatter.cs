@@ -8,7 +8,7 @@ namespace MTGDuel.Server.Views;
 /// </summary>
 public static class LogFormatter
 {
-    public static LogLine Format(int index, GameEvent e, GameState state, PlayerId viewer, bool revealAll)
+    public static LogLine Format(int index, GameEvent e, GameState state, PlayerId viewer, bool revealAll, GameEvent previous = null)
     {
         string P(PlayerId p) => p == viewer ? "You" : state.Player(p).Name;
         string Obj(ObjectId id, bool shown = true)
@@ -22,6 +22,8 @@ public static class LogFormatter
         string Targets(StackItem item) => item.Targets.Count == 0 ? "" : " targeting " + string.Join(", ", item.Targets.Select(Target));
         string Item(StackItem item) => item.Spell is { } spell ? Obj(spell) : item.Source is { } source ? Obj(source) : item.Description ?? "an ability";
         bool Public(Zone zone) => zone is Zone.Battlefield or Zone.Graveyard or Zone.Stack or Zone.Exile or Zone.Command;
+        // The engine's own description of a trigger or ability, unless it only repeats the card's name ("X trigger").
+        string Said(StackItem item) => item.Description is { } d && !d.EndsWith(" trigger", StringComparison.Ordinal) && !d.EndsWith(" ability", StringComparison.Ordinal) ? $": {d}" : "";
         List<int> Ids(params ObjectId?[] ids) => ids.Where(x => x is not null).Select(x => x.Value.Value).ToList();
 
         (string Kind, string Text, List<int> Objects) line = e switch
@@ -29,8 +31,8 @@ public static class LogFormatter
             TurnBegan t => ("turn", $"Turn {t.Turn}: {state.Player(t.Player).Name}", null),
             LandPlayed l => ("play", $"{P(l.Player)} played {Obj(l.Land)}", Ids(l.Land)),
             SpellCast c => ("cast", $"{P(c.Item.Controller)} cast {Item(c.Item)}{Targets(c.Item)}", Ids(c.Item.Spell ?? c.Item.Source)),
-            AbilityActivated a => ("activate", $"{P(a.Item.Controller)} activated {Item(a.Item)}{(a.Item.Description is { } d ? $": {d}" : "")}{Targets(a.Item)}", Ids(a.Item.Source)),
-            Triggered t => ("trigger", $"{Item(t.Item)} triggered{(t.Item.Description is { } d ? $": {d}" : "")}{Targets(t.Item)}", Ids(t.Item.Source)),
+            AbilityActivated a => ("activate", $"{P(a.Item.Controller)} activated {Item(a.Item)}{Said(a.Item)}{Targets(a.Item)}", Ids(a.Item.Source)),
+            Triggered t => ("trigger", $"{Item(t.Item)} triggered{Said(t.Item)}{Targets(t.Item)}", Ids(t.Item.Source)),
             Countered c => ("counter", $"Stack item {c.StackId} was countered", null),
             Fizzled f => ("counter", $"Stack item {f.StackId} fizzled (its targets are gone)", null),
             AttackersDeclared a => ("combat", $"{P(a.Player)} attacked with {string.Join(", ", a.Attackers.Select(x => Obj(x)))}", a.Attackers.Select(x => x.Value).ToList()),
@@ -46,6 +48,8 @@ public static class LogFormatter
             Exiled x => ("zone", $"{Obj(x.Object)} was exiled", Ids(x.Object)),
             Milled m => ("zone", $"{P(m.Player)} milled {Obj(m.Card)}", Ids(m.Card)),
             ZoneMoved z when z.To == Zone.Battlefield && z.From != Zone.Stack => ("zone", $"{Obj(z.Object)} entered the battlefield", Ids(z.Object)),
+            // Said already: "was destroyed", "sacrificed".
+            ZoneMoved z when z.To == Zone.Graveyard && (previous is Destroyed { Object: var d } && d == z.Object || previous is Sacrificed { Object: var s } && s == z.Object) => (null, null, null),
             ZoneMoved z when z.From == Zone.Battlefield && z.To == Zone.Graveyard => ("zone", $"{Obj(z.Object)} was put into a graveyard", Ids(z.Object)),
             ZoneMoved z when z.From == Zone.Battlefield && z.To is Zone.Hand or Zone.Library => ("zone", $"{Obj(z.Object)} was returned to its owner's {z.To.ToString().ToLowerInvariant()}", Ids(z.Object)),
             ZoneMoved z when Public(z.From) && z.To == Zone.Battlefield => (null, null, null),
