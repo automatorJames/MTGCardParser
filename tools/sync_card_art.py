@@ -1,0 +1,284 @@
+"""Downloads card art for the duel GUI from Scryfall and writes the card catalog the client reads.
+
+Usage: sync_card_art.py <names>... [--root DIR] [--workers N] [--limit N] [--no-images]
+
+Each <names> argument is a corpus file: a .jsonl of card rules (the "Name" of each line, as rules.jsonl and
+decks/vanilla.jsonl have) or a .txt with one card name a line. For every card it picks the original printing (the
+earliest paper, non-promo, non-digital printing in a regular set type) from Scryfall's default_cards bulk file and
+downloads each face's art crop and large scan:
+
+  <root>/art/<scryfall-id>[-b].jpg      art crop, for our own card frame
+  <root>/scans/<scryfall-id>[-b].jpg    large scan (672x936), for the zoom preview
+  <root>/symbols/<name>.svg             mana and other symbols, with symbols.json mapping "{W}" to its file
+  <root>/catalog.json                   card name -> printing, artist and per-face text, art and scan paths
+  <root>/missing.txt                    corpus names Scryfall has no card for
+
+Resumable: files already on disk are skipped, so a rerun downloads only what's missing. The default root is
+%LocalAppData%/MTGDuel/assets. Run with -I -X utf8.
+"""
+
+import argparse
+import concurrent.futures
+import gzip
+import json
+import os
+import re
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+
+API = "https://api.scryfall.com"
+HEADERS = {"User-Agent": "MTGDuelArtSync/0.1", "Accept": "application/json;q=0.9,*/*;q=0.8"}
+# Sets whose printings never represent a card: joke sets, tokens, oversized and memorabilia, digital-only.
+SKIPPED_SET_TYPES = {"funny", "token", "memorabilia", "minigame", "alchemy", "treasure_chest", "vanguard", "planechase", "archenemy"}
+TWO_IMAGE_LAYOUTS = {"transform", "modal_dfc", "double_faced_token", "reversible_card", "art_series"}
+
+
+class RateLimiter:
+    """At most `rate` requests a second across threads."""
+
+    def __init__(self, rate):
+        self.interval = 1.0 / rate
+        self.lock = threading.Lock()
+        self.next = time.monotonic()
+
+    def wait(self):
+        with self.lock:
+            now = time.monotonic()
+            at = max(now, self.next)
+            self.next = at + self.interval
+        if at > now:
+            time.sleep(at - now)
+
+
+def fetch(url, limiter, attempts=5):
+    for attempt in range(attempts):
+        limiter.wait()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=120) as response:
+                return response.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                raise
+            if attempt == attempts - 1:
+                raise
+            time.sleep(2 ** attempt * (5 if e.code == 429 else 1))
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == attempts - 1:
+                raise
+            time.sleep(2 ** attempt)
+
+
+def save(path, data):
+    temp = path + ".part"
+    with open(temp, "wb") as f:
+        f.write(data)
+    os.replace(temp, path)
+
+
+def normalize(name):
+    return re.sub(r"\s+", " ", name.strip().lower().replace("’", "'"))
+
+
+def corpus_names(paths):
+    names = []
+    for path in paths:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                if path.endswith(".jsonl"):
+                    names.append(json.loads(line)["Name"])
+                elif not line.startswith("#"):
+                    names.append(line)
+    seen = set()
+    return [x for x in names if not (normalize(x) in seen or seen.add(normalize(x)))]
+
+
+def released_rank(card):
+    """Sort key: the original printing first; among equals, the plain non-variant printing with the lowest number."""
+    number = re.match(r"\d+", card.get("collector_number", "")) or None
+    return (card.get("released_at", "9999"), card.get("variation", False), card.get("full_art", False),
+            int(number.group()) if number else 1 << 30, card.get("collector_number", ""))
+
+
+def has_images(card):
+    return "image_uris" in card or all("image_uris" in face for face in card.get("card_faces", [{}]))
+
+
+def regular(card):
+    return ("paper" in card.get("games", []) and not card.get("digital") and not card.get("promo")
+            and not card.get("oversized") and card.get("set_type") not in SKIPPED_SET_TYPES
+            and card.get("image_status") not in ("missing", "placeholder") and has_images(card))
+
+
+def pick_printings(cards):
+    """Oracle id -> the original printing."""
+    by_oracle = {}
+    for card in cards:
+        oracle = card.get("oracle_id") or (card.get("card_faces") or [{}])[0].get("oracle_id")
+        if oracle and card.get("lang", "en") == "en" and has_images(card):
+            by_oracle.setdefault(oracle, []).append(card)
+    picked = {}
+    for oracle, printings in by_oracle.items():
+        candidates = [x for x in printings if regular(x)] or printings
+        picked[oracle] = min(candidates, key=released_rank)
+    return picked
+
+
+def faces_of(card):
+    """Per face: its text, and the image uris that show it (the card's own when the faces share one image)."""
+    faces = card.get("card_faces") or [card]
+    separate = card.get("layout") in TWO_IMAGE_LAYOUTS and all("image_uris" in x for x in faces)
+    result = []
+    for i, face in enumerate(faces):
+        uris = face["image_uris"] if separate else card.get("image_uris") or faces[0].get("image_uris")
+        suffix = "" if i == 0 or not separate else "-b" if i == 1 else f"-{i}"
+        result.append({
+            "name": face.get("name"),
+            "manaCost": face.get("mana_cost", ""),
+            "typeLine": face.get("type_line", ""),
+            "oracleText": face.get("oracle_text", ""),
+            "flavorText": face.get("flavor_text"),
+            "power": face.get("power"),
+            "toughness": face.get("toughness"),
+            "loyalty": face.get("loyalty"),
+            "defense": face.get("defense"),
+            "colors": face.get("colors", card.get("colors", [])),
+            "artist": face.get("artist", card.get("artist")),
+            "art": f"art/{card['id']}{suffix}.jpg" if (separate or i == 0) else None,
+            "scan": f"scans/{card['id']}{suffix}.jpg" if (separate or i == 0) else None,
+            "_uris": uris if (separate or i == 0) else None,
+        })
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("names", nargs="+")
+    parser.add_argument("--root", default=os.path.join(os.environ.get("LOCALAPPDATA", "."), "MTGDuel", "assets"))
+    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--rate", type=float, default=10.0, help="image requests a second")
+    parser.add_argument("--limit", type=int, default=0, help="only the first N cards (for a trial run)")
+    parser.add_argument("--no-images", action="store_true")
+    args = parser.parse_args()
+
+    root = args.root
+    for sub in ("art", "scans", "symbols", "bulk"):
+        os.makedirs(os.path.join(root, sub), exist_ok=True)
+    api = RateLimiter(8)
+
+    names = corpus_names(args.names)
+    if args.limit:
+        names = names[: args.limit]
+    print(f"{len(names)} corpus cards", flush=True)
+
+    # The bulk file, downloaded again when Scryfall has a newer one.
+    # Scryfall has offered it as one JSON array (download_uri) and as gzipped JSON lines (jsonl_download_uri).
+    listing = json.loads(fetch(f"{API}/bulk-data/default-cards", api))
+    uri = listing.get("jsonl_download_uri") or listing["download_uri"]
+    bulk_path = os.path.join(root, "bulk", "default-cards" + (".jsonl.gz" if uri.endswith(".jsonl.gz") else ".json"))
+    stamp_path = bulk_path + ".updated"
+    if not os.path.exists(bulk_path) or not os.path.exists(stamp_path) or open(stamp_path).read() != listing["updated_at"]:
+        print(f"Downloading {uri}", flush=True)
+        save(bulk_path, fetch(uri, api))
+        with open(stamp_path, "w") as f:
+            f.write(listing["updated_at"])
+    if bulk_path.endswith(".jsonl.gz"):
+        with gzip.open(bulk_path, "rt", encoding="utf-8") as f:
+            cards = [json.loads(line) for line in f if line.strip()]
+    else:
+        with open(bulk_path, encoding="utf-8") as f:
+            cards = json.load(f)
+    print(f"{len(cards)} printings in default_cards", flush=True)
+
+    printings = pick_printings(cards)
+    by_name = {}
+    for card in printings.values():
+        keys = [card["name"]] + [x["name"] for x in card.get("card_faces", [])[:1]]
+        for key in keys:
+            by_name.setdefault(normalize(key), card)
+        # "Fire // Ice" is also written "Fire/Ice".
+        if " // " in card["name"]:
+            by_name.setdefault(normalize(card["name"].replace(" // ", "/")), card)
+
+    catalog, missing, downloads = {}, [], []
+    for name in names:
+        card = by_name.get(normalize(name)) or by_name.get(normalize(name.split(" // ")[0]))
+        if card is None:
+            missing.append(name)
+            continue
+        faces = faces_of(card)
+        for face in faces:
+            uris = face.pop("_uris")
+            if uris:
+                downloads.append((uris["art_crop"], os.path.join(root, face["art"])))
+                downloads.append((uris["large"], os.path.join(root, face["scan"])))
+        catalog[name] = {
+            "scryfallId": card["id"],
+            "oracleId": card.get("oracle_id"),
+            "set": card["set"],
+            "setName": card.get("set_name"),
+            "collectorNumber": card["collector_number"],
+            "released": card.get("released_at"),
+            "rarity": card.get("rarity"),
+            "layout": card.get("layout"),
+            "frame": card.get("frame"),
+            "borderColor": card.get("border_color"),
+            "colors": card.get("colors") or sorted({c for x in faces for c in x["colors"]}),
+            "colorIdentity": card.get("color_identity", []),
+            "typeLine": card.get("type_line", ""),
+            "faces": faces,
+        }
+
+    with open(os.path.join(root, "catalog.json"), "w", encoding="utf-8") as f:
+        json.dump(catalog, f, ensure_ascii=False, separators=(",", ":"))
+    with open(os.path.join(root, "missing.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(missing))
+    print(f"catalog: {len(catalog)} cards; {len(missing)} not found (missing.txt)", flush=True)
+
+    # Symbols: "{W}", "{2/U}", "{T}", ...
+    symbols = json.loads(fetch(f"{API}/symbology", api))["data"]
+    symbol_files = {}
+    for s in symbols:
+        if not s.get("svg_uri"):
+            continue
+        file = "symbols/" + re.sub(r"[^A-Za-z0-9]+", "_", s["symbol"].strip("{}")) + ".svg"
+        symbol_files[s["symbol"]] = file
+        path = os.path.join(root, file)
+        if not os.path.exists(path):
+            save(path, fetch(s["svg_uri"], api))
+    with open(os.path.join(root, "symbols.json"), "w", encoding="utf-8") as f:
+        json.dump(symbol_files, f, indent=1)
+    print(f"{len(symbol_files)} symbols", flush=True)
+
+    if args.no_images:
+        return
+    todo = [(url, path) for url, path in downloads if not os.path.exists(path)]
+    print(f"{len(downloads)} images, {len(todo)} to download", flush=True)
+    images = RateLimiter(args.rate)
+    done, failed, started = 0, [], time.monotonic()
+
+    def get(item):
+        url, path = item
+        save(path, fetch(url, images))
+
+    with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
+        futures = {pool.submit(get, item): item for item in todo}
+        for future in concurrent.futures.as_completed(futures):
+            done += 1
+            if future.exception() is not None:
+                failed.append(f"{futures[future][0]}\t{future.exception()}")
+            if done % 500 == 0 or done == len(todo):
+                rate = done / max(time.monotonic() - started, 1e-9)
+                print(f"  {done}/{len(todo)} ({rate:.1f}/s, {len(failed)} failed, ~{(len(todo) - done) / max(rate, 1e-9) / 60:.0f} min left)", flush=True)
+    with open(os.path.join(root, "failed.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(failed))
+    print(f"done: {len(todo) - len(failed)} downloaded, {len(failed)} failed (failed.txt)", flush=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
