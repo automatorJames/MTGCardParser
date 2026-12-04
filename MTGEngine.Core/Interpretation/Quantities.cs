@@ -558,6 +558,9 @@ public static class Conditions
             // "If you have the city's blessing".
             case HasDesignation { Designation: "CitysBlessing" } blessing:
                 return Resolver.Players(blessing.Player ?? new PlayerSelector(PlayerKind.You), ctx).Any(p => state.Player(p).CitysBlessing);
+            // "As long as you have an enduring story".
+            case HasDesignation { Designation: "EnduringStory" } story:
+                return Resolver.Players(story.Player ?? new PlayerSelector(PlayerKind.You), ctx).Any(p => state.Player(p).EnduringStory);
             case SelfOnBattlefield:
                 return ctx.Source is { } here && state.Object(here)?.Zone == Zone.Battlefield;
             case OutcomeCondition { Result: "WonFlip" or "Won" }:

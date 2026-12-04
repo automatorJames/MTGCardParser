@@ -1693,6 +1693,19 @@ public static class Interpreter
                 return ctx;
             }
 
+            // Haunt: the card leaves the graveyard for exile, and remembers the creature it haunts.
+            case HauntCreature haunt:
+            {
+                if (ctx.Source is not { } haunter || state.Object(haunter) is not { Zone: Zone.Graveyard })
+                    return ctx;
+                if (Resolver.Objects(haunt.Target, ctx).Select(x => state.Object(x)).FirstOrDefault(x => x is { Zone: Zone.Battlefield }) is not { } haunted)
+                    return ctx;
+                game.MoveToZone(haunter, Zone.Exile);
+                if (game.State.Object(haunter) is { Zone: Zone.Exile })
+                    game.Emit(new ChoiceRecorded(haunter, "Haunting", $"{haunted.Id.Value}:{haunted.ZoneChangeCount}"));
+                return ctx;
+            }
+
             case NinjutsuEnter when ctx.Source is { } ninja && state.Object(ninja) is { Zone: Zone.Hand }:
                 game.MoveToZone(ninja, Zone.Battlefield, ctx.Controller, tapped: true);
                 if (game.State.Object(ninja) is { Zone: Zone.Battlefield })

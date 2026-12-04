@@ -21,6 +21,22 @@ public sealed record SourceTapped : Condition;
 /// <summary>Ninjutsu's effect: this card from the hand onto the battlefield tapped and attacking.</summary>
 public sealed record NinjutsuEnter : Effect;
 
+/// <summary>Haunt: the card, in a graveyard, is exiled haunting the target creature; its "when the creature it haunts dies" then works from exile (see Triggers).</summary>
+public sealed record HauntCreature(Selector Target) : Effect
+{
+    /// <summary>"Exile it haunting target creature."</summary>
+    public static HauntCreature AnyCreature() => new(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")])));
+
+    /// <summary>Whether a trigger is the haunting card's: "when the creature it haunts dies", alone or beside "when this creature enters".</summary>
+    public static bool Fires(Event trigger) =>
+        trigger switch
+        {
+            ObjectEvent { Subject: ObjectSelector { Filter.With: { } with }, Events: var events } => events.Contains("Dies") && with.Any(x => x is Related { Relation: Relation.HauntedBy }),
+            EitherEvent either => either.Events.Any(Fires),
+            _ => false,
+        };
+}
+
 /// <summary>Tribute N's choice as the creature enters: an opponent may put N +1/+1 counters on it; whether they did is recorded on it ("Tribute": "Paid" or "NotPaid").</summary>
 public sealed record TributeChoice(int Amount) : Effect;
 
@@ -226,6 +242,10 @@ public static class KeywordAbilities
             case "Impending" when !spell:
                 yield return new TriggeredAbility(new PhaseEvent(new PhaseRef("EndStep", "Beginning", You)), new RemoveCounters(new Self(), new CounterSpec("time", new Fixed(1))),
                     new HasCountersCondition(new Self(), new CounterSpec("time", null)));
+                break;
+            // Haunt on a creature: when it dies, exile it haunting target creature (a spell's is set off as it resolves; see Game).
+            case "Haunt" when !spell:
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), HauntCreature.AnyCreature());
                 break;
             case "Afterlife" when keyword.Amount is Fixed:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]),

@@ -868,6 +868,9 @@ public sealed partial class Game
                             continue;
                         if (timesEachTurn is { } most && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") >= most)
                             continue;
+                        // An exhaust ability: only once, for as long as the permanent stays.
+                        if (limits.Any(t => t.Kind == "Exhaust") && obj.Chosen($"Exhausted:{index}") is not null)
+                            continue;
                         if (!limits.All(t => TimingAllows(t, obj, player)))
                             continue;
                         if (!CanPayCosts(obj, activated.Costs, player, activated.Effect))
@@ -882,6 +885,9 @@ public sealed partial class Game
                             continue;
                         // "Players can't activate planeswalkers' loyalty abilities."
                         if (Barred(player, "ActivateLoyaltyAbilities"))
+                            continue;
+                        // "Loyalty abilities of planeswalkers your opponents control cost {1} more to activate."
+                        if (ActivationCost(obj, _noMana, loyalty.Effect, player) is { IsFree: false } tax && !ManaPayment.CanPay(state, player, tax))
                             continue;
                         var change = (loyalty.Change as Fixed)?.Value ?? 0;
                         if (obj.CountersOf("loyalty") + change < 0)
@@ -1013,7 +1019,7 @@ public sealed partial class Game
                         return false;
                     break;
                 case PayMana mana:
-                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect), purpose: new ManaPayment.Purpose(Activating: source)))
+                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect, player), purpose: new ManaPayment.Purpose(Activating: source)))
                         return false;
                     break;
                 case PayLife life:
@@ -1052,7 +1058,7 @@ public sealed partial class Game
     }
 
     /// <summary>An activated ability's mana cost after "this ability costs {1} less to activate for each …" on its permanent.</summary>
-    ManaCost ActivationCost(GameObject source, PayMana mana, Effect effect = null)
+    ManaCost ActivationCost(GameObject source, PayMana mana, Effect effect = null, PlayerId? activator = null, ImmutableList<TargetRef> targets = null)
     {
         var cost = ManaCost.Parse(string.Concat(mana.Symbols.Where(x => !IsEnergy(x))));
         // "{x}, {t}: draw a card. x is the number of cards in an opponent's hand": x as the ability defines it.
@@ -1085,15 +1091,27 @@ public sealed partial class Game
             foreach (var ability in traits.Abilities.OfType<StaticAbility>())
                 foreach (var (modification, condition, variable) in CostModifications(ability))
                 {
-                    if (modification.Action != "Activate" || modification.Spells is not ObjectSelector { Filter: { } filter })
-                        continue;
-                    if (filter.Kinds?.Any(x => x.Value == nameof(ObjectKind.Ability)) != true || filter.With is not [Related { Relation: Relation.AbilityOf } of])
-                        continue;
-                    // Only "activated" and "that aren't mana abilities" are read as qualifiers on the abilities themselves.
-                    if (filter.Qualifiers?.Any(q => !(q.Vocabulary == "AbilityCategory" && q.Quality == "Activated" && !q.Negated) && !(q.Vocabulary == "AbilityKindWord" && q.Quality == "Mana" && q.Negated)) == true)
+                    if (modification.Action != "Activate" || !ReadsActivationFilter(modification.Spells) || modification.Spells is not ObjectSelector { Filter: { } filter })
                         continue;
                     var ctx = new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
-                    var belongs = of.To is Self ? source.Id == holder.Id : Resolver.Objects(of.To, ctx).Contains(source.Id);
+                    // "Abilities you activate", "abilities your opponents activate".
+                    if (filter.Controller is { Player: { } whose } by && Resolver.Players(State, whose, holder.Controller, holder.Id).Contains(activator ?? source.Controller) == by.Negated)
+                        continue;
+                    // "Equip abilities", "cycling abilities", "that aren't mana abilities".
+                    if (filter.Qualifiers?.Any(q => AbilityIs(q, source, effect) == q.Negated) == true)
+                        continue;
+                    var belongs = true;
+                    foreach (var with in filter.With ?? [])
+                        belongs &= with switch
+                        {
+                            // "Activated abilities of creatures you control".
+                            Related { Relation: Relation.AbilityOf } of => of.To is Self ? source.Id == holder.Id : Resolver.Objects(of.To, ctx).Contains(source.Id),
+                            // "That target this creature": known once targets are chosen; before that a reduction isn't counted on, and an increase is.
+                            Targeting aimed when targets is null => modification.Change != "Less",
+                            Targeting { Target: Self } => targets.Any(x => x.IsObject && x.Object == holder.Id),
+                            Targeting { Target: ObjectSelector at } => targets.Any(x => x.IsObject && State.Object(x.Object.Value) is { } hit && Filters.Matches(State, at.Filter, hit, holder.Controller, holder.Id, ctx: ctx)),
+                            _ => false,
+                        };
                     if (!belongs)
                         continue;
                     if (variable is { } let && Quantities.Evaluate(let.Definition, ctx) is { } value)
@@ -1106,6 +1124,69 @@ public sealed partial class Game
                 }
         }
         return cost.AdjustGeneric(-reduction);
+    }
+
+    /// <summary>
+    /// Whether "… abilities … cost {2} less to activate" names its abilities in a way the engine reads: whose they are
+    /// ("you activate"), of what ("of creatures you control"), their kind ("equip", "cycling", "ninjutsu", "boast",
+    /// "exhaust", "that aren't mana abilities") and what they target.
+    /// </summary>
+    public static bool ReadsActivationFilter(Selector abilities) =>
+        abilities is ObjectSelector { Filter: { } filter }
+        && filter.Kinds?.Any(x => x.Value == nameof(ObjectKind.Ability)) == true
+        && filter.Controller is null or { Relation: "Activate" or "Control" }
+        && (filter.Qualifiers ?? []).All(q => q switch
+        {
+            { Vocabulary: "AbilityCategory", Quality: "Activated" or "Loyalty", Negated: false } => true,
+            { Vocabulary: "AbilityCategory" or "AbilityKindWord", Quality: "Mana", Negated: true } => true,
+            { Vocabulary: "Keyword", Quality: "Equip" or "Cycling" or "Ninjutsu" or "Boast" or "Exhaust", Negated: false } => true,
+            _ => false,
+        })
+        && (filter.With ?? []).All(x => x is Related { Relation: Relation.AbilityOf } or Targeting { Target: Self or ObjectSelector });
+
+    static readonly PayMana _noMana = new([]);
+
+    /// <summary>Whether the ability of <paramref name="source"/> with this effect is of the kind a qualifier names.</summary>
+    bool AbilityIs(Qualifier kind, GameObject source, Effect effect)
+    {
+        if (kind.Vocabulary == "AbilityCategory" && kind.Quality == "Activated")
+            return true;
+        if (kind.Quality == "Mana")
+            return effect is AddMana;
+        var abilities = Characteristics.AbilitiesOf(State, source).Concat(source.Card.Abilities).ToList();
+        if (kind.Quality == "Loyalty")
+            return abilities.Any(x => x is LoyaltyAbility loyalty && ReferenceEquals(loyalty.Effect, effect));
+        var at = abilities.FindIndex(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility activated && ReferenceEquals(activated.Effect, effect));
+        if (at < 0)
+            return false;
+        var ability = (ActivatedAbility)(abilities[at] is ZoneAbility inZone ? inZone.Ability : abilities[at]);
+        return kind.Quality switch
+        {
+            "Cycling" => Flatten(ability.Costs).Any(x => x is DiscardThis),
+            "Equip" => effect is Attach { Attachment: Self } && Characteristics.Of(State, source).Subtypes.Contains("Equipment"),
+            "Ninjutsu" => effect is NinjutsuEnter,
+            "Boast" or "Exhaust" => at + 1 < abilities.Count && abilities[at + 1] is ActivationLimits limits && limits.Timings.Any(x => x.Kind == kind.Quality),
+            _ => false,
+        };
+    }
+
+    /// <summary>Storied on a permanent: its controller has an enduring story for the rest of the game once they control three or more artifacts, legendaries and/or sagas.</summary>
+    bool Storied()
+    {
+        var changed = false;
+        foreach (var player in State.PlayersInGame.Where(p => !State.Player(p).EnduringStory).ToList())
+        {
+            var mine = State.Battlefield.Where(x => x.Controller == player).ToList();
+            if (!mine.Any(x => x.Card.Keywords.Contains("Storied")))
+                continue;
+            var storied = mine.Select(x => Characteristics.Of(State, x)).Count(x => x.Types.Contains("Artifact") || x.Supertypes?.Contains("Legendary") == true || x.Subtypes.Contains("Saga"));
+            if (storied >= 3)
+            {
+                Emit(new DesignationGained(player, "EnduringStory"));
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     /// <summary>The untapped creatures besides the vehicle that could crew it.</summary>
@@ -1222,6 +1303,8 @@ public sealed partial class Game
             if (loyaltyTargets is null)
                 return;
             var loyaltyCounts = _lastTargetCounts;
+            if (ActivationCost(obj, _noMana, loyalty.Effect, player, loyaltyTargets) is { IsFree: false } tax && !Pay(player, tax, purpose: new ManaPayment.Purpose(Activating: obj)))
+                return;
             if (change != 0)
                 Emit(new CountersChanged(source, "loyalty", change));
             var loyaltyItem = new StackItem(State.NextStackId, player, source, StackKind.Activated, [loyaltyEffect], loyaltyTargets, 0, Description: $"{obj.Card.Name} [{change:+#;-#;0}]", AbilityIndex: index, Bindings: loyaltyBindings, TargetCounts: loyaltyCounts);
@@ -1253,7 +1336,7 @@ public sealed partial class Game
                 case PayMana mana:
                     if (EnergyIn(mana) is > 0 and var energy)
                         Emit(new EnergyChanged(player, -energy));
-                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect), purpose: new ManaPayment.Purpose(Activating: obj)))
+                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []), purpose: new ManaPayment.Purpose(Activating: obj)))
                         return;
                     break;
                 case PayLife { Amount: Fixed life }:
@@ -1347,6 +1430,8 @@ public sealed partial class Game
         }
 
         var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, 0, Description: $"{obj.Card.Name}: {Interpreter.Describe(effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts);
+        if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind == "Exhaust"))
+            Emit(new ChoiceRecorded(source, $"Exhausted:{index}", "1"));
         Emit(new AbilityActivated(item));
     }
 
@@ -1528,7 +1613,12 @@ public sealed partial class Game
             // An adventure goes on its adventure in exile, an omen is shuffled into its owner's library, a rebound spell
             // is exiled to be cast again; anything else goes to the graveyard, or to the hand with buyback.
             if (!FinishSpellHalf(resolved) && !ReboundOnResolve(resolved, item.Controller) && !Encode(resolved, item.Controller))
+            {
                 MoveToZone(cardId, resolved.WasCastWith("Buyback") ? Zone.Hand : Zone.Graveyard);
+                // Haunt: "when this spell card is put into a graveyard after resolving, exile it haunting target creature."
+                if (resolved.Card.Keywords.Contains("Haunt") && State.Object(cardId) is { Zone: Zone.Graveyard })
+                    Emit(new KeywordActionTaken("Haunt", item.Controller, cardId));
+            }
         }
 
         Emit(new Resolved(item.Id));
@@ -1690,6 +1780,8 @@ public sealed partial class Game
             RevealStandingCards();
             StartEngines();
             if (Ascend())
+                changed = true;
+            if (Storied())
                 changed = true;
             if (PairSoulbond())
                 changed = true;

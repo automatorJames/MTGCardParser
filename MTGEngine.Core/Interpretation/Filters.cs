@@ -384,6 +384,9 @@ public static class Filters
                 return ctx is null ? obj.Id != source : !Resolver.Objects(related.To, ctx).Contains(obj.Id);
             case Related { Relation: Relation.AttachedTo } related:
                 return obj.AttachedTo is { } host && (ctx is null ? host == source : Resolver.Objects(related.To, ctx).Contains(host));
+            // "The creature it haunts": the one the exiled card (the source) recorded as it left the graveyard.
+            case Related { Relation: Relation.HauntedBy }:
+                return source is { } haunter && state.Object(haunter) is { Zone: Zone.Exile } card && card.Chosen("Haunting") == $"{obj.Id.Value}:{obj.ZoneChangeCount}";
             case Related { Relation: Relation.ExiledWith } exiledWith:
             {
                 var holders = exiledWith.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(exiledWith.To, ctx) : [];

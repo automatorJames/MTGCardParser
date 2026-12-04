@@ -558,6 +558,8 @@ public static class Reducer
 
             case DesignationGained gained when gained.Designation == "CitysBlessing":
                 return state.WithPlayer(state.Player(gained.Player) with { CitysBlessing = true });
+            case DesignationGained gained when gained.Designation == "EnduringStory":
+                return state.WithPlayer(state.Player(gained.Player) with { EnduringStory = true });
             case EnergyChanged energy:
             {
                 var player = state.Player(energy.Player);

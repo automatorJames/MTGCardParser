@@ -31,7 +31,7 @@ public sealed record CardDefinition(
         var cost = ManaCost.Parse(info.ManaCost);
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(WithoutCastingReminders(line))).Select(Unwrap))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(FromTheGraveyard(line, SameForKeywords(WithoutCastingReminders(line))))).SelectMany(UnwrapWithLimits))
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             // On an instant or sorcery, "at the beginning of your next end step, you lose the game" is a delayed trigger the spell sets up.
@@ -272,6 +272,71 @@ public sealed record CardDefinition(
                 folded.RemoveAt(i + 1);
         }
         return new TriggeredAbility(when, folded.Count == 1 ? folded[0] : new Sequence(folded));
+    }
+
+    /// <summary>
+    /// "This creature has flying as long as a card exiled with it has flying. The same is true for first strike, double
+    /// strike, …": the ability before, said once for each keyword named. Likewise "whenever this creature attacks, it gains
+    /// flying until end of turn if you control a creature with flying. The same is true for …".
+    /// </summary>
+    public static IEnumerable<Ability> SameForKeywords(IEnumerable<Ability> abilities)
+    {
+        var list = abilities.ToList();
+        for (var i = 1; i < list.Count; i++)
+        {
+            if (list[i] is not StaticAbility { Effect: SameIsTrueFor { Keywords: { Count: > 0 } keywords, Objects: null }, While: null })
+                continue;
+            switch (list[i - 1])
+            {
+                case StaticAbility { Effect: Pump { Keywords: [var gained] } pump, While: HasKeywordsCondition { Keywords: [var had] } has } model when Normalize(gained.Keyword) == Normalize(had):
+                    list.RemoveAt(i);
+                    list.InsertRange(i, keywords.Select(k => model with { Effect = pump with { Keywords = [k] }, While = has with { Keywords = [k.Keyword] } }));
+                    break;
+                case TriggeredAbility { Effect: Conditional { If: Controls { Objects: ObjectSelector { Filter.With: [HasKeywords { Keywords: [var had], Negated: false } having] } controlled } controls, Then: Pump { Keywords: [var gained] } pump, Else: null } conditional } trigger
+                    when Normalize(gained.Keyword) == Normalize(had):
+                    list[i - 1] = trigger with
+                    {
+                        Effect = new Sequence([conditional, .. keywords.Select(k => conditional with
+                        {
+                            If = controls with { Objects = controlled with { Filter = controlled.Filter with { With = [having with { Keywords = [k.Keyword] }] } } },
+                            Then = pump with { Keywords = [k] },
+                        })]),
+                    };
+                    list.RemoveAt(i);
+                    break;
+            }
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// The ability a label introduces, and the limits the label itself carries: a boast ability can be activated only if
+    /// its creature attacked this turn, and only once each turn; an exhaust ability only once.
+    /// </summary>
+    static IEnumerable<Ability> UnwrapWithLimits(Ability ability)
+    {
+        yield return Unwrap(ability);
+        if (ability is FlavorAbility { Name: var name, Ability: ActivatedAbility } && string.Equals(name, "boast", StringComparison.OrdinalIgnoreCase))
+            yield return new ActivationLimits([new Timing("Boast"), new Timing(nameof(TimingKind.OnceEachTurn))]);
+        else if (ability is LabeledAbility { Word: "Exhaust", Ability: ActivatedAbility })
+            yield return new ActivationLimits([new Timing("Exhaust")]);
+    }
+
+    static readonly Condition _inItsGraveyard = new IsInZone(new Self(), new ZoneRef(nameof(Zone.Graveyard), new PlayerSelector(PlayerKind.You)));
+
+    /// <summary>
+    /// "Whenever an opponent is dealt damage by a red instant or sorcery spell you control, return this card from your
+    /// graveyard to your hand": where the lowering kept only "return this", the line's own words say the card is in the
+    /// graveyard, so the ability works there (Triggers.WorksFromGraveyard) and not on the battlefield.
+    /// </summary>
+    static IEnumerable<Ability> FromTheGraveyard(LineRules line, IEnumerable<Ability> abilities)
+    {
+        if (line.Text is not { } text || !(text.Contains("this card from your graveyard") || text.Contains("{this} from your graveyard")))
+            return abilities;
+        return abilities.Select(x => x is TriggeredAbility { Trigger: not ObjectEvent { Subject: Self } } trigger && !Triggers.WorksFromGraveyard(trigger)
+            && MTGRulesIR.Lowering.NodeWalker.Nodes(trigger.Effect).Any(node => node is ChangeZone { Objects: Self })
+            ? trigger with { If = trigger.If is null ? _inItsGraveyard : new And([trigger.If, _inItsGraveyard]) }
+            : x);
     }
 
     /// <summary>An ability word or flavor word only labels the ability it introduces; the engine acts on the ability.</summary>

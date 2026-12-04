@@ -163,10 +163,13 @@ public sealed partial class Game
     {
         switch (timing.Kind)
         {
-            case nameof(TimingKind.SorcerySpeed) or nameof(TimingKind.InstantSpeed) or nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once) or "AnyPlayer" or "TimesEachTurn":
+            case nameof(TimingKind.SorcerySpeed) or nameof(TimingKind.InstantSpeed) or nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once) or "AnyPlayer" or "TimesEachTurn" or "Exhaust":
                 return true;
             case "If":
                 return Conditions.Evaluate(timing.If, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true;
+            // A boast ability: only if this creature attacked this turn.
+            case "Boast":
+                return State.AttackedThisTurn?.Contains(obj.Id) == true;
             case "During" when timing.Phase is { } phase:
             {
                 if (phase.Whose is { } whose)

@@ -38,7 +38,7 @@ public sealed class InterpretReport
 
             // The engine drops a handled or casting keyword's reminder text, so its lowering doesn't need running.
             var permanent = face.Types?.Contains("Instant") != true && face.Types?.Contains("Sorcery") != true;
-            var unsupported = CardDefinition.WithoutCastingReminders(line).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : x).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line)).Distinct().ToList();
+            var unsupported = CardDefinition.SameForKeywords(CardDefinition.WithoutCastingReminders(line)).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : x).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line)).Distinct().ToList();
             if (line.EngineClosed && unsupported.Count == 0)
             {
                 _linesExecutable++;
@@ -330,6 +330,15 @@ public static class InterpreterSupport
                 replaced.Add(handComparison);
             else if (node is CompareControl { ComparedTo: { } controlComparison })
                 replaced.Add(controlComparison);
+        // "Equip abilities you activate cost {2} less to activate": who activates and the ability's kind are read with the cost (Game.ActivationCost).
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is CostModification { Action: "Activate", Spells: ObjectSelector { Filter: { } abilities } named } && Game.ReadsActivationFilter(named))
+            {
+                if (abilities.Controller is { } activator)
+                    replaced.Add(activator);
+                foreach (var qualifier in abilities.Qualifiers ?? [])
+                    replaced.Add(qualifier);
+            }
         // "Unless its controller has this deal 5 damage to them": the damage is the payment (Interpreter UnlessPaid).
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is UnlessPaid { Payment: { Cost: ActionCost { Action: DealDamage { Portions: [{ To: null or Reference }] } } } taken })
@@ -413,7 +422,7 @@ public static class InterpreterSupport
             TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" } } => null,
             TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor" or "DayNightChanged") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
             Delayed { When: PlayerAction or NamedEvent } delayed => $"Delayed[{delayed.When.GetType().Name}]",
-            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard") => $"PlayerEvent.{playerEvent.Event}",
+            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "ActivatesExhaustAbility" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard") => $"PlayerEvent.{playerEvent.Event}",
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
             Term { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Value) => $"Term[PermanentDesignation.{designation.Value}]",
             Qualifier qualifier when qualifier.Vocabulary != "PermanentDesignation" && !_qualifierVocabularies.Contains(qualifier.Vocabulary ?? "") => $"Qualifier[{qualifier.Vocabulary}]",
@@ -422,7 +431,7 @@ public static class InterpreterSupport
             Qualifier { Vocabulary: "Manner", Quality: not "AtRandom" } manner => $"Qualifier[Manner.{manner.Quality}]",
             Qualifier { Vocabulary: "Distinction", Quality: not (nameof(Distinction.Other) or nameof(Distinction.NamedThis) or nameof(Distinction.OrTied) or nameof(Distinction.NotOnTheBattlefield) or nameof(Distinction.BeyondTheFirst)) } distinction => $"Qualifier[Distinction.{distinction.Quality}]",
             Term term when term.Vocabulary != "PermanentDesignation" && !_kindVocabularies.Contains(term.Vocabulary ?? "") => $"Term[{term.Vocabulary}]",
-            Related { Relation: not (Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy) } related => $"Related.{related.Relation}",
+            Related { Relation: not (Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy or Relation.HauntedBy) } related => $"Related.{related.Relation}",
             Happened happened when !HappenedHandled(happened) => $"Happened[{happened.Event?.GetType().Name}{(happened.Event is NamedEvent named ? "." + named.Kind : "")}]",
             PayCost { Cost: ActionCost { Action: var paid } } when !Game.PayableActions.Contains(paid.GetType()) => $"PayCost[ActionCost.{paid.GetType().Name}]",
             PayCost { Cost: not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice) } pay => $"PayCost[{pay.Cost?.GetType().Name}]",
@@ -436,7 +445,7 @@ public static class InterpreterSupport
             AdditionalTriggers { Event: not (null or "Entering" or "Dying" or "Attacking") } or AdditionalTriggers { Event: null, Cause: not null } => $"AdditionalTriggers.{((AdditionalTriggers)node).Event}",
             PlayerCant cant when !Game.BarredActions.Contains(cant.Action) => $"PlayerCant.{cant.Action}",
             PlayerCant { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } barredFor => $"PlayerCant.Duration[{Describe(barredFor.Duration)}]",
-            HasDesignation { Designation: not "CitysBlessing" } designation => $"HasDesignation.{designation.Designation}",
+            HasDesignation { Designation: not ("CitysBlessing" or "EnduringStory") } designation => $"HasDesignation.{designation.Designation}",
             MTGRulesIR.Model.ChoiceMade { Choice: not ("GiftPromised" or "GiftNotPromised" or "EvidenceCollected" or "TributeNotPaid" or "TributePaid" or "RevealedCard") } made => $"ChoiceMade.{made.Choice}",
             // "Until this leaves the battlefield" is kept as a linked exile; other events aren't watched for.
             // Exiling "until" something other than this leaving the battlefield isn't linked to anything yet.
@@ -540,7 +549,7 @@ public static class InterpreterSupport
             PreventDamage { Duration: { } duration } when !Keeps(duration) => $"PreventDamage.Duration[{Describe(duration)}]",
             CostModification { Action: "Activate", Spells: SelfAbility } => null,
             CostModification { Action: not (null or "Cast" or "Activate") } modification => $"CostModification.{modification.Action}",
-            CostModification { Action: "Activate" } activate when activate.Spells is not (SelfAbility or ObjectSelector { Filter.With: [Related { Relation: Relation.AbilityOf }] }) => "CostModification.Activate",
+            CostModification { Action: "Activate" } activate when activate.Spells is not SelfAbility && !Game.ReadsActivationFilter(activate.Spells) => "CostModification.Activate",
             WasCastWith { Twice: true } => "WasCastWith.Twice",
             WasCastWith cast when !_castOptions.Contains(cast.How) => $"WasCastWith.{cast.How}",
             Targets { Spell: not (Self or Reference { Text: "it" }) } => "Targets.Spell",
@@ -629,7 +638,7 @@ public static class InterpreterSupport
             MayPlayFrom from => Game.PlayFromHandled(from),
             Replacement replacement => Game.DamageModifier(replacement) is not null || Game.DamageReplacement(replacement) is not null || Game.IsDrawReplacement(replacement) || Game.IsStandingReplacement(replacement),
             CostModification { Spells: Self or ObjectSelector or Union, Action: null or "Cast" } => true,
-            CostModification { Spells: ObjectSelector { Filter.With: [Related { Relation: Relation.AbilityOf }] }, Action: "Activate" } => true,
+            CostModification { Action: "Activate" } activation when Game.ReadsActivationFilter(activation.Spells) => true,
             CostModification { Spells: SelfAbility, Action: "Activate" } => true,
             ManaRestriction => true,
             GainControl { Duration: null } => true,

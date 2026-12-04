@@ -6,6 +6,23 @@ public sealed record PendingTrigger(GameObject Source, TriggeredAbility Ability,
 /// <summary>Matches the IR's trigger events against the game's events.</summary>
 public static class Triggers
 {
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TriggeredAbility, object> _fromGraveyard = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, object> _graveyardCards = new();
+
+    /// <summary>
+    /// Whether a triggered ability works from its card's graveyard: it speaks of "this card from your graveyard" or asks
+    /// "if this card is in your graveyard", and isn't about the card's own event ("when this creature dies").
+    /// </summary>
+    public static bool WorksFromGraveyard(TriggeredAbility ability) =>
+        (bool)_fromGraveyard.GetValue(ability, x => !OwnEvent(x.Trigger) && MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(node =>
+            node is IsInZone { Object: Self, Place.Zone: "Graveyard" }
+            || node is ObjectSelector { Filter: { Zone.Zone: "Graveyard", With: { } with } } && with.Any(w => w is Related { Relation: Relation.Is, To: Self })));
+
+    static bool OwnEvent(Event trigger) => trigger is ObjectEvent { Subject: Self } || trigger is EitherEvent either && either.Events.Any(OwnEvent);
+
+    static bool HasGraveyardTriggers(CardDefinition card) =>
+        (bool)_graveyardCards.GetValue(card, x => x.Abilities.OfType<TriggeredAbility>().Any(WorksFromGraveyard));
+
     /// <summary>The triggered abilities that <paramref name="evt"/> sets off, given the state just after it (and the state just before, for leaves-the-battlefield triggers).</summary>
     public static IEnumerable<PendingTrigger> For(GameEvent evt, GameState after, GameState before)
     {
@@ -24,16 +41,30 @@ public static class Triggers
         if (evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard, Object: var milled } && after.Object(milled) is { } milledCard && !sources.Any(x => x.Id == milled))
             sources.Add(milledCard);
 
+        // "Whenever you cast a multicolored spell, you may return this card from your graveyard to your hand", "at the beginning
+        // of your upkeep, if this card is in your graveyard, …": cards in graveyards, for the abilities that work there.
+        HashSet<ObjectId> inGraveyards = [];
+        foreach (var player in after.Players)
+            foreach (var card in player.Graveyard.Select(after.Object))
+                if (card is not null && HasGraveyardTriggers(card.Card) && !sources.Any(x => x.Id == card.Id))
+                {
+                    sources.Add(card with { Controller = card.Owner });
+                    inGraveyards.Add(card.Id);
+                }
+
         foreach (var source in sources)
         {
             // What just left has the abilities it had there, granted ones too ("when it dies or is exiled, return it").
             var judged = ReferenceEquals(source, leaving) ? before : after;
             if (judged.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities))
                 continue;
-            var abilities = Characteristics.AbilitiesOf(judged, source);
+            var abilities = inGraveyards.Contains(source.Id) ? source.Card.Abilities : Characteristics.AbilitiesOf(judged, source);
             for (var index = 0; index < abilities.Count; index++)
             {
                 if (abilities[index] is not TriggeredAbility ability)
+                    continue;
+                // An ability about "this card in your graveyard" works there and nowhere else.
+                if (WorksFromGraveyard(ability) != inGraveyards.Contains(source.Id) && (inGraveyards.Contains(source.Id) || source.Zone == Zone.Battlefield))
                     continue;
                 // "This ability triggers only once each turn": the limit follows the ability it limits.
                 if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits limits && limits.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))
@@ -77,6 +108,17 @@ public static class Triggers
                     && Match(ability.Trigger, evt, own, after, before) is { Fires: true } matched)
                     yield return new PendingTrigger(own, ability, matched.Subject, ownItem.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount);
         }
+
+        // Haunt on a spell: "when this spell card is put into a graveyard after resolving, exile it haunting target creature."
+        if (evt is KeywordActionTaken { Keyword: "Haunt", Object: { } hauntingSpell } hauntTaken && after.Object(hauntingSpell) is { Zone: Zone.Graveyard } spellCard)
+            yield return new PendingTrigger(spellCard, new TriggeredAbility(new NamedEvent("Haunt"), HauntCreature.AnyCreature()), null, hauntTaken.Player);
+
+        // "When the creature it haunts dies": the haunting card's ability, from exile.
+        if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } hauntedDeath && before.Object(hauntedDeath.Object) is { } hauntedOne)
+            foreach (var haunter in after.Objects.Values.Where(x => x.Zone == Zone.Exile && x.Chosen("Haunting") == $"{hauntedOne.Id.Value}:{hauntedOne.ZoneChangeCount}").ToList())
+                for (var index = 0; index < haunter.Card.Abilities.Count; index++)
+                    if (haunter.Card.Abilities[index] is TriggeredAbility hauntAbility && HauntCreature.Fires(hauntAbility.Trigger))
+                        yield return new PendingTrigger(haunter, hauntAbility, TargetRef.Of(hauntedOne.Id), haunter.Owner, AbilityIndex: index);
 
         // Cipher: "whenever that creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost."
         if (evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } encoder } && after.Object(encoder) is { Zone: Zone.Battlefield } host)
@@ -346,6 +388,12 @@ public static class Triggers
 
             case PlayerEvent { Event: "CyclesACard" or "CyclesOrDiscardsACard" } cycles when evt is AbilityActivated { Item.Costs: { } costs } cycled && costs.Any(x => x is DiscardThis):
                 return new Matched(PlayerIs(cycles.Player, cycled.Item.Controller, source) && (cycles.Event == "CyclesACard" || cycled.Item.Source != source.Id), TargetRef.Of(cycled.Item.Controller));
+
+            // "Whenever you activate an exhaust ability".
+            case PlayerEvent { Event: "ActivatesExhaustAbility" } exhausts when evt is AbilityActivated { Item: { Kind: StackKind.Activated, Source: { } exhausted, AbilityIndex: >= 0 and var exhaustedAt } exhaustItem }
+                && (after.Object(exhausted) ?? before.Object(exhausted)) is { } exhauster && Characteristics.AbilitiesOf(after, exhauster).ElementAtOrDefault(exhaustedAt + 1) is ActivationLimits exhaustLimits
+                && exhaustLimits.Timings.Any(x => x.Kind == "Exhaust"):
+                return new Matched(PlayerIs(exhausts.Player, exhaustItem.Controller, source), TargetRef.Of(exhaustItem.Controller));
 
             case PlayerEvent { Event: "DrawsSecondCardEachTurn" } second when evt is Drew { Card: not null } drew:
                 return new Matched(PlayerIs(second.Player, drew.Player, source) && after.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == drew.Player && x.Card is not null) == 2, TargetRef.Of(drew.Player));
