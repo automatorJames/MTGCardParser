@@ -82,6 +82,12 @@ user's priorities, in their words and since:
 - **eval= files and the pool:** until 2026-12-04 a full path (`eval=/tmp/x.json`) wasn't shipped to the boxes: they
   failed and every game ran on FRACTAL alone (twice as slow, the pool idle). Full paths now ship as `evals/<name>`; still
   check a run's log shows games `on` several boxes.
+- **Learned evaluation (2026-12-04, stage 2 of the plan the user chose):** `evalcheck … agent=search workers=1 dump=pos.jsonl`
+  saves every position of self-play games with the standard features and `PositionFeatures`; `evaltrain pos.jsonl [more]
+  hidden=32 out=model.json [linear=1]` compares logistic and a one-layer network against the standard features on
+  held-out games and saves the model; `a=search,eval=model.json` plays with it (`LearnedModel`, checked against this
+  build's feature names: retrain after changing `PositionFeatures` or the terms). Log loss partly measures which deck is
+  stronger, which can't change a decision: the paired arena is the test.
 - **ladder:** `ladder rules.jsonl [a=search] [only=NAME]` plays the bot against the fixed opponents in `bot-ladder.json`,
   one arena per rung, and appends each result (with the commit) to `bot-ladder-results.jsonl`, printing each rung beside
   its last result. A rung pins every setting of a past version, so it plays the same way after defaults change: the
