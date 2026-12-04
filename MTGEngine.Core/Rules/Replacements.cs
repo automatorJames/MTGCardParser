@@ -67,11 +67,14 @@ public sealed partial class Game
     (GameObject Holder, Replacement Effect) StandingDrawReplacement(PlayerId player)
     {
         foreach (var holder in State.Battlefield)
-            foreach (var ability in holder.Card.Abilities.OfType<ReplacementAbility>())
+            // The replacement as a line of its own, or as a static under a condition ("as long as you have one or fewer cards in hand, if you would draw …").
+            foreach (var (effect, condition) in holder.Card.Abilities.Select(a => a switch { ReplacementAbility replaces => (replaces.Effect, (Condition)null), StaticAbility { Effect: Replacement } statics => (statics.Effect, statics.While), _ => (null, null) }))
             {
-                if (ability.Effect is not Replacement { Would: WouldHappen { What: MTGRulesIR.Model.Draw } would } replacement)
+                if (effect is not Replacement { Would: WouldHappen { What: MTGRulesIR.Model.Draw } would } replacement)
                     continue;
                 if (!Resolver.Players(State, would.Subject ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id).Contains(player))
+                    continue;
+                if (condition is not null && Conditions.Evaluate(condition, EffectContext.Snapshot(State, holder.Controller, holder.Id)) != true)
                     continue;
                 var holds = would.While switch
                 {

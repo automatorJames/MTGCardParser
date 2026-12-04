@@ -38,6 +38,15 @@ public static class Quantities
                 return fixedValue.Value;
             case Variable { Name: "X" or "x" }:
                 return ctx.X;
+            // "For each poison counter your opponents have": counters players have; "they have" is the player the ability is about.
+            case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], Controller: { Relation: "Has", Player: { } havers } } } had }:
+            {
+                var kind = had.Filter.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "CounterKind")?.Quality;
+                IEnumerable<PlayerId> players = havers is Self
+                    ? (ctx.TriggerSubject is { IsPlayer: true } about ? [about.Player.Value] : ctx.Last?.Where(x => x.IsPlayer).Select(x => x.Player.Value) ?? [])
+                    : Resolver.Players(havers, ctx);
+                return players.Distinct().Sum(p => kind switch { "poison" => ctx.State.Player(p).Poison, "energy" => ctx.State.Player(p).Energy, _ => 0 });
+            }
             case CountOf { Of: ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Counter) }] } counters }:
             {
                 var kind = counters.Filter.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "CounterKind")?.Quality;
@@ -157,6 +166,17 @@ public static class Quantities
                 return ctx.Game?.LastDifference;
             case Special { Kind: "TwiceThatMany" }:
                 return ctx.LastAmount * 2;
+            // "Discard any number of cards, then draw that many cards plus one."
+            case Special { Kind: "ThatManyPlusOne" }:
+                return ctx.LastAmount + 1;
+            // "You gain x plus 1 life, where x is …", "deals x plus 2 damage".
+            case Special { Kind: "XPlusOne" }:
+                return ctx.X + 1;
+            case Special { Kind: "XPlusTwo" }:
+                return ctx.X + 2;
+            // "Whenever you lose life, … for each 1 life you lost": the life of the event that set the ability off.
+            case DamageOrLifeTotal { Unit: "Life", Change: "Lost" or "Gained", When: null }:
+                return ctx.LastAmount;
             case Special { Kind: "TwiceX" }:
                 return ctx.X * 2;
             // "For each 1 damage prevented this way": what the shield just stopped.

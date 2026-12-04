@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Airbend", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
+    public static readonly HashSet<string> Supported = ["Airbend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
     static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
@@ -310,6 +310,31 @@ public static class KeywordActions
                             game.Discard(player, id);
                         if (nonland > 0 && ctx.State.Object(conniver) is { Zone: Zone.Battlefield })
                             game.Emit(new CountersChanged(conniver, "+1/+1", nonland));
+                    }
+                    break;
+                }
+                // Forage: exile three cards from your graveyard or sacrifice a Food. With neither to do, nothing is done
+                // (and "if you do" doesn't follow).
+                case "Forage":
+                {
+                    var forager = ctx.Controller;
+                    var foods = ctx.State.Battlefield.Where(x => x.Controller == forager && Characteristics.Of(ctx.State, x).Subtypes.Contains("Food")).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    var buried = ctx.State.Player(forager).ZoneList(Zone.Graveyard).Select(TargetRef.Of).ToImmutableList();
+                    if (foods.Count == 0 && buried.Count < 3)
+                    {
+                        handled = false;
+                        break;
+                    }
+                    if (foods.Count > 0 && (buried.Count < 3 || game.Decide(new YesNo(forager, "Forage: sacrifice a Food (rather than exile three cards from your graveyard)?")).Yes))
+                    {
+                        var chosen = foods.Count == 1 ? null : game.Decide(new ChooseTargets(forager, "Forage: sacrifice a Food", foods, 1, 1)).Targets?.Where(foods.Contains).ToList();
+                        game.Sacrifice(forager, (chosen is { Count: > 0 } ? chosen[0] : foods[0]).Object.Value);
+                    }
+                    else
+                    {
+                        var chosen = buried.Count == 3 ? null : game.Decide(new ChooseTargets(forager, "Forage: exile three cards from your graveyard", buried, 3, 3)).Targets?.Where(buried.Contains).Distinct().Take(3).ToList();
+                        foreach (var card in chosen is { Count: 3 } ? chosen : buried.Take(3).ToList())
+                            game.MoveToZone(card.Object.Value, Zone.Exile);
                     }
                     break;
                 }

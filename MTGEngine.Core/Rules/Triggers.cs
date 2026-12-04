@@ -446,7 +446,8 @@ public static class Triggers
                     PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent } => life.Player != source.Controller,
                     _ => true,
                 };
-                return new Matched(who, TargetRef.Of(life.Player));
+                // "Whenever you gain life, target opponent loses that much life": the life gained or lost is the event's amount.
+                return new Matched(who, TargetRef.Of(life.Player), Amount: Math.Abs(life.Delta));
             }
 
             case PlayerAction { Action: "AttackedWith" } attacked when evt is AttackersDeclared declared:

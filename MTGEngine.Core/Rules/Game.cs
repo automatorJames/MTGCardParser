@@ -2279,6 +2279,21 @@ public sealed partial class Game
 
     public void Draw(PlayerId player, int count)
     {
+        // "If you would draw one or more cards, you draw that many cards plus one instead": the whole draw, replaced once.
+        if (count > 0 && !_replacingDraw && !CantDraw(player)
+            && StandingDrawReplacement(player) is { Holder: not null, Effect.Instead: MTGRulesIR.Model.Draw { Count: Special { Kind: "ThatManyPlusOne" } } })
+        {
+            _replacingDraw = true;
+            try
+            {
+                Draw(player, count + 1);
+            }
+            finally
+            {
+                _replacingDraw = false;
+            }
+            return;
+        }
         for (var i = 0; i < count; i++)
         {
             // "Players can't draw cards", "each opponent can't draw more than one card each turn".
