@@ -36,21 +36,27 @@ static class EvaluationCommands
     /// game's outcome there if it's over. Everything the evaluators score is worked out from these, so positions can be
     /// played anywhere and sent back (a box in the pool prints them, ArenaWorkers).
     /// </summary>
-    sealed record Position(int Game, int Turn, int Player, bool Won, double[] Features, double Role, double? Outcome, double[] Rich = null);
+    sealed record Position(int Game, int Turn, int Player, bool Won, double[] Features, double Role, double? Outcome, double[] Rich = null, double? Value = null);
 
     /// <summary>One game's part: whether it threw, whether someone won, and the positions (none unless someone won).</summary>
     sealed record FitGame(int Game, bool Threw, bool Decided, List<Position> Positions);
 
     static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
 
-    /// <summary>Plays as the inner agent; the first of a game's samplers to decide in a turn notes the position. A searching agent is handed the game.</summary>
-    sealed class Sampler(IDecisionMaker inner, List<(GameState, int)> samples) : IGameDecisionMaker
+    /// <summary>
+    /// Plays as the inner agent and notes positions: the first decision of each turn (by either sampler of the game), or,
+    /// with <c>every</c>, each decision a search made, with the search's estimate of the decider's chance to win
+    /// (<see cref="SearchAgent.LastValue"/>). A searching agent is handed the game.
+    /// </summary>
+    sealed class Sampler(IDecisionMaker inner, List<Noted> samples, bool every) : IGameDecisionMaker
     {
         void Note(GameState state)
         {
+            if (every)
+                return;
             lock (samples)
-                if (samples.Count == 0 || samples[^1].Item2 != state.Turn)
-                    samples.Add((state, state.Turn));
+                if (samples.Count == 0 || samples[^1].Turn != state.Turn)
+                    samples.Add(new Noted(state, state.Turn, null, null));
         }
 
         public DecisionResponse Decide(GameState state, Decision decision)
@@ -62,9 +68,19 @@ static class EvaluationCommands
         public DecisionResponse Decide(Game game, Decision decision)
         {
             Note(game.State);
-            return inner is IGameDecisionMaker searching ? searching.Decide(game, decision) : inner.Decide(game.State, decision);
+            if (inner is not IGameDecisionMaker searching)
+                return inner.Decide(game.State, decision);
+            var (state, searched) = (game.State, (inner as SearchAgent)?.Stats.Searched);
+            var response = searching.Decide(game, decision);
+            if (every && inner is SearchAgent search && search.Stats.Searched != searched && search.LastValue is { } value && decision is ChooseAction choose)
+                lock (samples)
+                    samples.Add(new Noted(state, state.Turn, choose.Player, Math.Clamp(value, 0, 1)));
+            return response;
         }
     }
+
+    /// <summary>A noted position: with the search's value, whose decision it was (the value is that player's).</summary>
+    sealed record Noted(GameState State, int Turn, PlayerId? Decider, double? Value);
 
     public static void Check(string rulesPath, IEnumerable<string> settings)
     {
@@ -89,12 +105,14 @@ static class EvaluationCommands
         var standard = BoardEvaluator.Default;
         // dump=positions.jsonl: every position with the standard features and PositionFeatures, for evaltrain.
         var dump = options.ContainsKey("dump");
+        // every=1 (with agent=search): every searched decision is a position, labelled with the search's value too.
+        var every = Number("every", 0) != 0;
 
         FitGame PlayOne(int g)
         {
             var gameSeed = seed + g;
-            var noted = new List<(GameState, int)>();
-            var game = Game.Start(decks[g], [new Sampler(Make(gameSeed), noted), new Sampler(Make(gameSeed + 7919), noted)], gameSeed, mulligans: Number("mulligans", 1) != 0);
+            var noted = new List<Noted>();
+            var game = Game.Start(decks[g], [new Sampler(Make(gameSeed), noted, every), new Sampler(Make(gameSeed + 7919), noted, every)], gameSeed, mulligans: Number("mulligans", 1) != 0);
             try
             {
                 game.Run(maxTurns: 40);
@@ -106,10 +124,11 @@ static class EvaluationCommands
             if (game.State.Winner is not { } winner)
                 return new FitGame(g, false, false, []);
             var positions = new List<Position>();
-            foreach (var (state, turn) in noted)
+            foreach (var (state, turn, decider, value) in noted)
                 foreach (var player in state.Players)
                     positions.Add(new Position(g, turn, player.Id.Value, player.Id == winner, standard.Features(state, player.Id),
-                        Matchup.Role(state, player.Id), BoardEvaluator.Outcome(state, player.Id), dump ? PositionFeatures.Of(state, player.Id) : null));
+                        Matchup.Role(state, player.Id), BoardEvaluator.Outcome(state, player.Id), dump ? PositionFeatures.Of(state, player.Id) : null,
+                        value is { } v ? (player.Id == decider ? v : 1 - v) : null));
             return new FitGame(g, false, true, positions);
         }
 
@@ -233,7 +252,7 @@ static class EvaluationCommands
             using var writer = new StreamWriter(dumpPath);
             writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { terms = standard.Terms.Select(x => x.Name), rich = PositionFeatures.Names, agent, games, seed }, Json));
             foreach (var x in samples.Where(x => x.Outcome is null && x.Rich is not null))
-                writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { x.Game, x.Turn, x.Player, x.Won, x.Features, x.Rich }, Json));
+                writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { x.Game, x.Turn, x.Player, x.Won, x.Features, x.Rich, x.Value }, Json));
             Console.WriteLine($"Positions saved to {dumpPath}.");
         }
         if (options.GetValueOrDefault("out") is { } path)

@@ -109,6 +109,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     public SearchStats Stats { get; } = new();
 
+    /// <summary>The last searched decision's estimate of the decider's chance to win: the chosen candidate's mean over its rollouts. A label for training an evaluation (evalcheck dump=).</summary>
+    public double? LastValue { get; private set; }
+
     /// <summary>The last search's final-round candidates and their means, for the prior.</summary>
     List<(Plan Plan, double Mean)> _means = [];
 
@@ -163,6 +166,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             best = prior;
             Stats.PriorChoices++;
         }
+        LastValue = _means.Count == 0 ? null : _means.Where(x => x.Plan == best).Select(x => (double?)x.Mean).FirstOrDefault() ?? _means.Max(x => x.Mean);
         Stats.Searched++;
         Stats.Seconds += clock.Elapsed.TotalSeconds;
         if (best.Attackers is not null)

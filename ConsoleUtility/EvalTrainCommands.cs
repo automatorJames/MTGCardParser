@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace ConsoleUtility;
 
 /// <summary>
-/// <c>evaltrain positions.jsonl [more.jsonl ...] [hidden=32] [epochs=80] [seed=1] [out=model.json] [linear=1]</c>: whether a learned
+/// <c>evaltrain positions.jsonl [more.jsonl ...] [hidden=32] [epochs=80] [seed=1] [out=model.json] [linear=1] [target=outcome|value|mix]</c>: whether a learned
 /// evaluation predicts who wins better than the standard one. Reads positions saved by <c>evalcheck … dump=</c> (the
 /// standard terms' features and <see cref="MTGEngine.Agents.Evaluation.PositionFeatures"/>), splits them by game (a
 /// quarter held out for testing, a quarter for choosing when to stop training), and compares on the held-out games:
@@ -14,7 +14,7 @@ namespace ConsoleUtility;
 /// </summary>
 static class EvalTrainCommands
 {
-    sealed record Row(int Game, int Turn, bool Won, double[] Standard, double[] All);
+    sealed record Row(int Game, int Turn, bool Won, double[] Standard, double[] All, double? Value);
 
     public static void Run(IEnumerable<string> arguments)
     {
@@ -44,7 +44,7 @@ static class EvalTrainCommands
                 var rich = x["rich"]!.AsArray().Select(v => v!.GetValue<double>()).ToArray();
                 var game = x["game"]!.GetValue<int>();
                 maxGame = Math.Max(maxGame, game);
-                rows.Add(new Row(offset + game, x["turn"]!.GetValue<int>(), x["won"]!.GetValue<bool>(), features, [.. features, .. rich]));
+                rows.Add(new Row(offset + game, x["turn"]!.GetValue<int>(), x["won"]!.GetValue<bool>(), features, [.. features, .. rich], x["value"]?.GetValue<double>()));
             }
             offset += maxGame + 1;
         }
@@ -52,7 +52,6 @@ static class EvalTrainCommands
         var validate = rows.Where(x => x.Game % 4 == 2).ToList();
         var test = rows.Where(x => x.Game % 4 == 3).ToList();
         Console.WriteLine($"{rows.Count:N0} positions from {rows.Select(x => x.Game).Distinct().Count():N0} games; {names!.Length} features; training on {train.Count:N0}, stopping on {validate.Count:N0}, testing on {test.Count:N0}.");
-        Console.WriteLine($"{"model",-34}{"log loss",10}{"accuracy",10}   accuracy by turn: 1-4 / 5-8 / 9+");
 
         void Report(string name, Func<Row, double> probability)
         {
@@ -63,13 +62,25 @@ static class EvalTrainCommands
             Console.WriteLine($"{name,-34}{loss,10:F4}{Accuracy(_ => true),10}   {Accuracy(t => t <= 4)} / {Accuracy(t => t is > 4 and <= 8)} / {Accuracy(t => t > 8)}");
         }
 
+        // target=outcome (who won), value (the search's estimate where there is one: evalcheck every=1), or mix (their average).
+        var target = options.GetValueOrDefault("target", "outcome");
+        double Target(Row x) => (target, x.Value) switch
+        {
+            ("value", { } v) => v,
+            ("mix", { } v) => (v + (x.Won ? 1 : 0)) / 2,
+            _ => x.Won ? 1 : 0,
+        };
+        Console.WriteLine($"Training target: {target} ({rows.Count(x => x.Value is not null):N0} positions have a search value); tested on who won.");
+        Console.WriteLine($"{"model",-34}{"log loss",10}{"accuracy",10}   accuracy by turn: 1-4 / 5-8 / 9+");
         var random = new Random(Number("seed", 1));
-        var standard = Network.Train(train.Select(x => (x.Standard, x.Won)).ToList(), validate.Select(x => (x.Standard, x.Won)).ToList(), 0, Number("epochs", 80), random);
+        var standard = Network.Train(train.Select(x => (x.Standard, Target(x))).ToList(), validate.Select(x => (x.Standard, Target(x))).ToList(), 0, Number("epochs", 80), random);
         Report("logistic, standard features", x => standard.Predict(x.Standard));
-        var linear = Network.Train(train.Select(x => (x.All, x.Won)).ToList(), validate.Select(x => (x.All, x.Won)).ToList(), 0, Number("epochs", 80), random);
+        var linear = Network.Train(train.Select(x => (x.All, Target(x))).ToList(), validate.Select(x => (x.All, Target(x))).ToList(), 0, Number("epochs", 80), random);
         Report("logistic, every feature", x => linear.Predict(x.All));
+        if (test.Count(x => x.Value is not null) * 2 > test.Count)
+            Report("the search's own value", x => x.Value ?? 0.5);
         var hidden = Number("hidden", 32);
-        var network = Network.Train(train.Select(x => (x.All, x.Won)).ToList(), validate.Select(x => (x.All, x.Won)).ToList(), hidden, Number("epochs", 80), random);
+        var network = Network.Train(train.Select(x => (x.All, Target(x))).ToList(), validate.Select(x => (x.All, Target(x))).ToList(), hidden, Number("epochs", 80), random);
         Report($"network ({hidden} hidden), every feature", x => network.Predict(x.All));
 
         // The features the linear fit leans on most (weights on standardized features, logistic units).
@@ -116,13 +127,13 @@ static class EvalTrainCommands
         public string ToJson(IReadOnlyList<string> names) =>
             JsonSerializer.Serialize(new { names, mean = Mean, scale = Scale, hidden = Hidden, output = Output }, new JsonSerializerOptions { WriteIndented = false });
 
-        public static Network Train(List<(double[] X, bool Won)> train, List<(double[] X, bool Won)> validate, int hiddenUnits, int epochs, Random random)
+        public static Network Train(List<(double[] X, double Y)> train, List<(double[] X, double Y)> validate, int hiddenUnits, int epochs, Random random)
         {
             var inputs = train[0].X.Length;
             var mean = Enumerable.Range(0, inputs).Select(i => train.Average(x => x.X[i])).ToArray();
             var scale = Enumerable.Range(0, inputs).Select(i => Math.Sqrt(train.Average(x => Math.Pow(x.X[i] - mean[i], 2))) is var s && s > 1e-9 ? s : 1).ToArray();
             double[] Standardize(double[] x) => x.Select((v, i) => (v - mean[i]) / scale[i]).ToArray();
-            var data = train.Select(x => (X: Standardize(x.X), Y: x.Won ? 1.0 : 0)).ToArray();
+            var data = train.Select(x => (X: Standardize(x.X), x.Y)).ToArray();
 
             var net = new Network
             {
@@ -140,7 +151,7 @@ static class EvalTrainCommands
             const double rate = 0.002, beta1 = 0.9, beta2 = 0.999, decay = 1e-4;
             const int batch = 256;
             var step = 0;
-            double ValidationLoss() => validate.Average(x => net.Predict(x.X) is var p && x.Won ? -Math.Log(Math.Max(p, 1e-9)) : -Math.Log(Math.Max(1 - p, 1e-9)));
+            double ValidationLoss() => validate.Average(x => net.Predict(x.X) is var p ? -x.Y * Math.Log(Math.Max(p, 1e-9)) - (1 - x.Y) * Math.Log(Math.Max(1 - p, 1e-9)) : 0);
             var best = (Loss: double.MaxValue, Hidden: net.Hidden.Select(x => (double[])x.Clone()).ToArray(), Output: (double[])net.Output.Clone());
             var stale = 0;
             var order = Enumerable.Range(0, data.Length).ToArray();
