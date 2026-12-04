@@ -5,9 +5,10 @@ namespace MTGRulesIR.Model;
 /// <summary>
 /// One card's rules, lowered: one <see cref="LineRules"/> per line of its text, and for a two-faced card the back face's
 /// rules as a card of their own (named by the back face, so "{this}" and line overrides are the back face's), under
-/// <see cref="Back"/>.
+/// <see cref="Back"/>. A card whose text has words in square brackets that one way of casting it removes is lowered a
+/// second time without them, under <see cref="Cleaved"/>; that reading is no face and isn't counted with the card's lines.
 /// </summary>
-public sealed record CardRules(string Name, string Types, IReadOnlyList<LineRules> Lines, CardInfo Info = null, CardRules Back = null)
+public sealed record CardRules(string Name, string Types, IReadOnlyList<LineRules> Lines, CardInfo Info = null, CardRules Back = null, CardRules Cleaved = null)
 {
     /// <summary>Whether every line of every face lowered without an opaque node.</summary>
     public bool FullyLowered => AllLines.All(x => x.FullyLowered);

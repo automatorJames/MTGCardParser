@@ -262,6 +262,15 @@ public static class Interpreter
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
             // "You have no maximum hand size for the rest of the game", "until your next turn": held on the player (Game.MaxHandSizeFor).
+            // "Your maximum hand size is reduced by three for the rest of the game": held with the per-player rules (Game.MaxHandSizeFor).
+            case MaximumHandSize { RestOfGame: true, Change: { } change, Size: null } lessened:
+            {
+                var players = Resolver.Players(lessened.Player ?? new PlayerSelector(PlayerKind.You), ctx);
+                if (players.Count > 0 && Quantities.Evaluate(change, ctx) is { } by)
+                    game.Emit(new LifeGainBanned(new LifeGainBan(players, null, Game.HandSizeChange + by)));
+                return ctx;
+            }
+
             case NoMaximumHandSize none when UntilTurn(none.Duration, state, ctx.Controller) is { } noneUntil:
             {
                 var unlimited = Resolver.Players(none.Player ?? new PlayerSelector(PlayerKind.You), ctx);

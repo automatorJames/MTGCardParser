@@ -25,13 +25,15 @@ static class Lower
         var started = System.Diagnostics.Stopwatch.StartNew();
         // A two-faced card's back face is tokenized and lowered as a document of its own, then carried under the front's rules.
         var documents = corpus.AsParallel().AsOrdered()
-            .Select(d => (Front: new ProcessedDocument(d, grammar), Back: (d as Card)?.BackFace is { } back ? new ProcessedDocument(back, grammar) : null))
+            .Select(d => (Front: new ProcessedDocument(d, grammar), Back: (d as Card)?.BackFace is { } back ? new ProcessedDocument(back, grammar) : null,
+                // A cleave card is read a second time without its bracketed words.
+                Cleaved: WithoutBracketedWords(d as Card) is { } cleaved ? new ProcessedDocument(cleaved, grammar) : null))
             .ToList();
         Console.WriteLine($"Tokenized {corpus.Count:N0} documents ({documents.Count(x => x.Back is not null):N0} with a back face) in {started.Elapsed.TotalSeconds:F1}s");
 
         started.Restart();
         var lowering = new CorpusLowering();
-        var cards = documents.AsParallel().AsOrdered().Select(d => d.Back is null ? lowering.Lower(d.Front) : lowering.Lower(d.Front) with { Back = lowering.Lower(d.Back) }).ToList();
+        var cards = documents.AsParallel().AsOrdered().Select(d => lowering.Lower(d.Front) with { Back = d.Back is null ? null : lowering.Lower(d.Back), Cleaved = d.Cleaved is null ? null : lowering.Lower(d.Cleaved) }).ToList();
         Console.WriteLine($"Lowered {cards.Count:N0} documents in {started.Elapsed.TotalSeconds:F1}s");
 
         Directory.CreateDirectory(outDir);
@@ -50,6 +52,27 @@ static class Lower
         File.WriteAllText(Path.Combine(outDir, "report.txt"), text);
         File.WriteAllText(Path.Combine(outDir, "census.txt"), census.ToText());
         Console.WriteLine(text);
+    }
+
+    /// <summary>
+    /// A card with cleave as it reads cast for its cleave cost: the same card with the words in square brackets (and
+    /// the brackets) taken out of its text. Null for any other card.
+    /// </summary>
+    public static Card WithoutBracketedWords(Card card)
+    {
+        if (card?.Text is not { } text || !text.Contains('[') || !text.Split('\n').Any(x => x.TrimStart().StartsWith("cleave ", StringComparison.OrdinalIgnoreCase)))
+            return null;
+        var lines = text.Split('\n').Select(line =>
+        {
+            var kept = System.Text.RegularExpressions.Regex.Replace(line, @"\s*\[[^\]]*\]", "");
+            kept = System.Text.RegularExpressions.Regex.Replace(kept, @"[ \t]{2,}", " ");
+            return kept.Trim();
+        });
+        return new Card
+        {
+            CardId = card.CardId, Name = card.Name, Text = string.Join("\n", lines.Where(x => x.Length > 0)), ManaCost = card.ManaCost, Types = card.Types, Supertypes = card.Supertypes,
+            Subtypes = card.Subtypes, Keywords = card.Keywords, Power = card.Power, Toughness = card.Toughness, Loyalty = card.Loyalty, SetCode = card.SetCode, SetSequence = card.SetSequence, Colors = card.Colors,
+        };
     }
 
     public static void RunText(string text, string types)

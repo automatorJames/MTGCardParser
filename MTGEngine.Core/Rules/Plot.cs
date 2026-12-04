@@ -31,6 +31,28 @@ public sealed partial class Game
     /// <summary>The alternative index that marks casting for an overload cost.</summary>
     const int OverloadCast = -15;
 
+    /// <summary>The alternative index that marks casting a spell for its cleave cost, without the words in square brackets.</summary>
+    public const int CleaveCast = -36;
+
+    /// <summary>
+    /// Cleave: the card cast for its cleave cost, as it reads without its bracketed words. That reading has targets of
+    /// its own ("target creature" where the full text says "target human creature"), so it's offered whatever the full
+    /// text could target. Null when it can't be cast that way now.
+    /// </summary>
+    LegalAction CleaveAction(GameObject obj, PlayerId player)
+    {
+        if (obj.Card.Cleaved is not { } cleaved || KeywordCost(obj.Card, "Cleave") is not PayMana symbols)
+            return null;
+        var cost = ManaCost.Parse(string.Concat(symbols.Symbols));
+        var most = cost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, cost.Plus(RequiredAdditionalMana(obj.Card)), null))) : 0;
+        if (!TargetsAvailable(SpellSlots(cleaved), player, obj.Id, most) || !ModesAvailable(cleaved, player, obj.Id))
+            return null;
+        if (!ManaPayment.CanPay(State, player, CostToCast(obj, player, cost.WithX(0).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))
+            || !AdditionalCostsOf(obj.Card).All(c => AdditionalPayable(c, player, obj.Id, 0)))
+            return null;
+        return new CastSpell(obj.Id, most, Alternative: CleaveCast);
+    }
+
     /// <summary>The alternative index that marks casting for a mutate cost.</summary>
     const int MutateCast = -30;
 

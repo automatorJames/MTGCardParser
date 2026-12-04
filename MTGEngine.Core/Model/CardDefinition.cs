@@ -21,7 +21,8 @@ public sealed record CardDefinition(
     string PrintedPower = null,
     string PrintedToughness = null,
     CardDefinition Back = null,
-    CardLayout Layout = CardLayout.Single)
+    CardLayout Layout = CardLayout.Single,
+    CardDefinition Cleaved = null)
 {
     static readonly char[] _separators = [',', ' '];
 
@@ -69,7 +70,9 @@ public sealed record CardDefinition(
             PrintedPower: info.Power,
             PrintedToughness: info.Toughness,
             Back: back,
-            Layout: layout);
+            Layout: layout,
+            // Cleave: the card as it reads without its bracketed words, which is what resolves when it's cast for its cleave cost.
+            Cleaved: rules.Cleaved is null ? null : From(rules.Cleaved));
     }
 
     /// <summary>

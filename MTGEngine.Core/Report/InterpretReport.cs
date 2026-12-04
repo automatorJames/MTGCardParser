@@ -38,7 +38,7 @@ public sealed class InterpretReport
 
             // The engine drops a handled or casting keyword's reminder text, so its lowering doesn't need running.
             var permanent = face.Types?.Contains("Instant") != true && face.Types?.Contains("Sorcery") != true;
-            var unsupported = CardDefinition.SameForKeywords(CardDefinition.WithoutCastingReminders(line)).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : x).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line)).Distinct().ToList();
+            var unsupported = LineBlockers(face, line, permanent);
             if (line.EngineClosed && unsupported.Count == 0)
             {
                 _linesExecutable++;
@@ -55,6 +55,21 @@ public sealed class InterpretReport
                     var (count, example) = _blockers.GetValueOrDefault(kind);
                     _blockers[kind] = (count + 1, example ?? line.Text);
                 }
+            }
+        }
+
+        // Cleave: cast for its cleave cost the card reads without its bracketed words, which the lowering gives as a
+        // second reading of the whole card (CardRules.Cleaved); that reading has to be one the engine runs too.
+        if (card.Lines.Any(l => l.Abilities.Select(CardDefinition.Unwrap).OfType<KeywordLine>().Any(k => k.Keywords.Any(x => CardDefinition.Normalize(x.Keyword) == "Cleave"))))
+        {
+            var cleaved = card.Cleaved is null ? ["Keyword.Cleave"]
+                : card.Cleaved.Lines.SelectMany(l => l.EngineClosed ? LineBlockers(card.Cleaved, l, permanent: false) : ["Keyword.Cleave"]).Distinct().ToList();
+            foreach (var kind in cleaved)
+            {
+                allExecutable = false;
+                cardBlockers.Add(kind);
+                var (count, example) = _blockers.GetValueOrDefault(kind);
+                _blockers[kind] = (count + 1, example ?? card.Name);
             }
         }
 
@@ -86,6 +101,10 @@ public sealed class InterpretReport
                     Listed.Add((card.Name, text));
         }
     }
+
+    /// <summary>What keeps the engine from running a line of <paramref name="face"/>, by kind; none when it runs.</summary>
+    static List<string> LineBlockers(CardRules face, LineRules line, bool permanent) =>
+        CardDefinition.SameForKeywords(CardDefinition.WithoutCastingReminders(line)).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : x).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line)).Distinct().ToList();
 
     public double LineFraction => _lines == 0 ? 0 : (double)_linesExecutable / _lines;
 
@@ -511,7 +530,7 @@ public static class InterpreterSupport
             CombatantLimit { Recipient: not (null or PlayerSelector { Kind: PlayerKind.You }) } => "CombatantLimit.Recipient",
             CombatantLimit { Action: not ("Attack" or "Block") } limit => $"CombatantLimit.{limit.Action}",
             EventsDontTrigger silence when Game.SilencedKinds(silence.Objects).Count == 0 || silence.Events.Any(x => x is not ("Entering" or "Dying")) => "EventsDontTrigger.Events",
-            MaximumHandSize { RestOfGame: true } => "MaximumHandSize.RestOfGame",
+            MaximumHandSize { RestOfGame: true } hand when hand is not { Change: not null, Size: null } => "MaximumHandSize.RestOfGame",
             TriggeredAbility { If: { } condition } when Problem(condition) is { } problem => problem,
             KeywordAction action when action.Actions.Any(x => !KeywordActions.Supported.Contains(x.Keyword)) => $"KeywordAction.{action.Actions.First(x => !KeywordActions.Supported.Contains(x.Keyword)).Keyword}",
             KeywordAction { Other: { Count: > 0 } } => "KeywordAction.Other",

@@ -532,6 +532,9 @@ public sealed partial class Game
         State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && x.ActiveIn(State))
         || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap && Characteristics.Covers(State, x.Objects, x.Source, obj));
 
+    /// <summary>The lasting rule (held with the per-player rules) that changes a player's maximum hand size by the number after it.</summary>
+    public const string HandSizeChange = "MaximumHandSizeChange:";
+
     /// <summary>A player's maximum hand size: seven, as static abilities set it, raise or lower it, or remove it.</summary>
     int MaxHandSizeFor(PlayerId player)
     {
@@ -539,6 +542,10 @@ public sealed partial class Game
         if (State.LifeGainBanList.Any(x => x.Action == "NoMaximumHandSize" && x.Players.Contains(player)))
             return int.MaxValue;
         var size = MaxHandSize;
+        // "Your maximum hand size is reduced by three for the rest of the game."
+        foreach (var lasting in State.LifeGainBanList)
+            if (lasting.Players.Contains(player) && lasting.Action?.StartsWith(HandSizeChange) == true && int.TryParse(lasting.Action[HandSizeChange.Length..], out var by))
+                size += by;
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
         {
             if (effect is not (NoMaximumHandSize or MaximumHandSize))
@@ -761,6 +768,8 @@ public sealed partial class Game
                 continue;
             if (!card.Abilities.OfType<ActivationLimits>().Where(x => x.ForCasting).SelectMany(x => x.Timings).All(t => TimingAllows(t, obj, player)))
                 continue;
+            if (CleaveAction(obj, player) is { } cleave)
+                actions.Add(cleave);
             // A spell whose targets depend on x ("with mana value x or less") is judged with the largest x it could be cast for.
             var spellSlots = SpellSlots(card);
             var largestX = card.ManaCost.X > 0 && spellSlots.Any(slot => MTGRulesIR.Lowering.NodeWalker.Nodes(slot.Selector).Any(n => n is Variable))

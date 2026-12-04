@@ -30,7 +30,7 @@ public sealed partial class Game
     {
         var obj = State.Object(id);
         var card = obj.Card;
-        var x = card.ManaCost.X > 0 && maxX > 0 && alternative is -1 or BackFaceCast ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) : 0;
+        var x = maxX > 0 && (card.ManaCost.X > 0 && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) : 0;
         var mana = free || alternative >= 0 || alternative is Flashback or MadnessCast or ForetoldCast or PlottedCast or DisturbCast || KeywordCast(card, alternative) is not null ? ManaCost.Free : card.ManaCost.WithX(x);
         var options = ImmutableHashSet.CreateBuilder<string>();
         if (also is not null)
@@ -64,6 +64,15 @@ public sealed partial class Game
         {
             mana = ManaCost.Parse("{3}");
             options.Add("FaceDown");
+        }
+
+        // Cleave: its cleave cost rather than its mana cost, and the text without its bracketed words (below).
+        if (alternative == CleaveCast)
+        {
+            if (card.Cleaved is null || KeywordCost(card, "Cleave") is not PayMana cleaveCost)
+                return;
+            mana = ManaCost.Parse(string.Concat(cleaveCost.Symbols)).WithX(x);
+            options.Add("Cleaved");
         }
 
         if (alternative == Flashback && FlashbackCostOf(obj) is { } flashback)
@@ -209,7 +218,9 @@ public sealed partial class Game
         List<Effect> effects = [];
         ImmutableDictionary<string, ImmutableList<TargetRef>> bindings = null;
         _modeCost = ManaCost.Free;
-        var spellEffects = options.Contains("Fused") ? card.SpellEffects.Concat(card.Back.SpellEffects.Select(e => Rebound(e, "fuse"))) : card.SpellEffects;
+        var spellEffects = options.Contains("Fused") ? card.SpellEffects.Concat(card.Back.SpellEffects.Select(e => Rebound(e, "fuse")))
+            : options.Contains("Cleaved") ? card.Cleaved.SpellEffects
+            : card.SpellEffects;
         if (!card.IsPermanentCard)
             foreach (var spellEffect in spellEffects)
             {
