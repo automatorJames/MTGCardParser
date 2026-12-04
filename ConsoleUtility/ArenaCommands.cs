@@ -63,8 +63,8 @@ static class ArenaCommands
             var (instants, abilities, extra, yes, worth) = (Real("instants", 0.25), Real("abilities", 0.08), Real("extra", 0.1), Real("yes", 1), Real("removalworth", 0));
             var (roles, lands, abilityRoles, mulligan) = (Whole("roles", 1) != 0, Whole("lands", 1) != 0, Whole("abilityroles", 1) != 0, Whole("mulligan", 1) != 0);
             var (fetch, animate, ramp, reanimate, tricks) = (Whole("fetch", 1) != 0, Whole("animate", 1) != 0, Whole("ramp", 1) != 0, Whole("reanimate", 1) != 0, Whole("tricks", 0) != 0);
-            var names = Whole("names", 0) != 0;
-            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names);
+            var (names, discard) = (Whole("names", 0) != 0, Whole("discard", 0) != 0);
+            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth, combatTricks: tricks, nameCards: names, discardOutlets: discard);
             var searching = kind is "search" or "search-random" or "tree";
             var options = !searching ? null : search with
             {
@@ -115,7 +115,7 @@ static class ArenaCommands
             {
                 (shown["instants"], shown["abilities"], shown["extra"], shown["yes"]) = (instants, abilities, extra, yes);
                 (shown["roles"], shown["lands"], shown["abilityroles"], shown["mulligan"]) = (roles, lands, abilityRoles, mulligan);
-                (shown["fetch"], shown["animate"], shown["ramp"], shown["reanimate"], shown["removalworth"], shown["tricks"], shown["names"]) = (fetch, animate, ramp, reanimate, worth, tricks, names);
+                (shown["fetch"], shown["animate"], shown["ramp"], shown["reanimate"], shown["removalworth"], shown["tricks"], shown["names"], shown["discard"]) = (fetch, animate, ramp, reanimate, worth, tricks, names, discard);
             }
             // Which were set rather than left at their defaults: this agent's own, or the arena's for every agent.
             shown["given"] = own.Keys.Concat(searching ? arenaGiven : []).Distinct().ToList();

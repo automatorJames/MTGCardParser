@@ -86,6 +86,13 @@ public static class CardRoles
         return reach == 0 ? int.MaxValue : reach;
     }
 
+    static readonly ConditionalWeakTable<CardDefinition, StrongBox<bool>> _reanimates = new();
+
+    /// <summary>Whether the card's spell returns creature cards from a graveyard to the battlefield (Reanimate, Exhume, Animate Dead's kind), on either face.</summary>
+    public static bool Reanimates(CardDefinition card) => _reanimates.GetValue(card, x => new StrongBox<bool>(
+        (x.Back is { } back ? x.Abilities.Concat(back.Abilities) : x.Abilities).SelectMany(NodeWalker.Nodes).OfType<ChangeZone>()
+            .Any(z => z.To?.Zone == "Battlefield" && z.Objects is ObjectSelector { Filter.Zone.Zone: "Graveyard" }))).Value;
+
     /// <summary>Whether the ability searches a library (a fetch land, a tutor): worth doing at once on its own turn.</summary>
     public static bool Searches(IrNode ability) => NodeWalker.Nodes(ability).Any(x => x is SearchLibrary);
 

@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = false) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = false, bool discardOutlets = false) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -53,6 +53,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (mainPhase && options.FindIndex(x => x is PlayLand) is var land and >= 0)
             return DecisionResponse.Choose(chooseLands ? BestLand(state, me, options) : land);
 
+        if (discardOutlets && mainPhase && DiscardOutlet(state, me, options) is { } outlet)
+            return Activate(state, options, outlet);
         if (castByRole && Spell(state, me, options, myTurn, mainPhase) is { } spell)
             return DecisionResponse.Choose(spell);
         if (ramp && mainPhase && Ramp(state, me, options) is { } mana)
@@ -107,6 +109,24 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return false;
         var graveyard = state.Player(me).Graveyard.Select(state.Object).Where(x => x is not null).ToList();
         return !returns.Any(types => graveyard.Any(x => types.All(t => x.Card.Types.Contains(t))));
+    }
+
+    /// <summary>
+    /// For a reanimator: an ability whose cost is discarding (Putrid Imp), to use on its own main phase while it holds a
+    /// spell that returns creatures from graveyards and a creature card it can't cast soon (costing more than its lands
+    /// and one more), so the creature goes to the graveyard to be returned. The discard puts the costliest card it can't
+    /// cast first (<see cref="Worth"/>).
+    /// </summary>
+    static int? DiscardOutlet(GameState state, PlayerId me, ImmutableList<LegalAction> options)
+    {
+        var hand = state.Player(me).Hand.Select(state.Object).Where(x => x is not null).ToList();
+        var lands = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand);
+        if (!hand.Any(x => CardRoles.Reanimates(x.Card)) || !hand.Any(x => x.Card.IsCreature && x.Card.ManaCost.ManaValue > lands + 1))
+            return null;
+        var outlets = Enumerable.Range(0, options.Count)
+            .Where(i => options[i] is ActivateAbility a && Ability(state, a) is ActivatedAbility ability && ability.Costs.Any(c => c is ActionCost { Action: Discard }))
+            .ToList();
+        return outlets.Count > 0 ? outlets[0] : null;
     }
 
     /// <summary>
