@@ -31,7 +31,7 @@ public sealed record CardDefinition(
         var cost = ManaCost.Parse(info.ManaCost);
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(FromTheGraveyard(line, SameForKeywords(WithoutCastingReminders(line))))).SelectMany(UnwrapWithLimits))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, SameForKeywords(WithoutCastingReminders(line)))))).Select(Unwrap))
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             // On an instant or sorcery, "at the beginning of your next end step, you lose the game" is a delayed trigger the spell sets up.
@@ -310,16 +310,91 @@ public sealed record CardDefinition(
     }
 
     /// <summary>
-    /// The ability a label introduces, and the limits the label itself carries: a boast ability can be activated only if
-    /// its creature attacked this turn, and only once each turn; an exhaust ability only once.
+    /// A line's activated abilities, where they work and under what limits. "Channel — {x}{g}{g}, discard this card: …",
+    /// "exile this card from your graveyard: …", "{b}: return this card from your graveyard to the battlefield",
+    /// "forecast — {1}{u}, reveal this card from your hand: …" work from the hand or the graveyard and nowhere else (a
+    /// <see cref="ZoneAbility"/>). The limits a label carries without saying so join the ability's own: a boast ability
+    /// only if its creature attacked this turn and only once each turn, an exhaust ability only once, a forecast ability
+    /// only during its owner's upkeep and only once each turn.
     /// </summary>
-    static IEnumerable<Ability> UnwrapWithLimits(Ability ability)
+    static IEnumerable<Ability> InItsZone(LineRules line, IEnumerable<Ability> abilities)
     {
-        yield return Unwrap(ability);
-        if (ability is FlavorAbility { Name: var name, Ability: ActivatedAbility } && string.Equals(name, "boast", StringComparison.OrdinalIgnoreCase))
-            yield return new ActivationLimits([new Timing("Boast"), new Timing(nameof(TimingKind.OnceEachTurn))]);
-        else if (ability is LabeledAbility { Word: "Exhaust", Ability: ActivatedAbility })
-            yield return new ActivationLimits([new Timing("Exhaust")]);
+        var list = abilities.ToList();
+        for (var i = 0; i < list.Count; i++)
+        {
+            var limits = i + 1 < list.Count ? list[i + 1] as ActivationLimits : null;
+            var label = list[i] switch { LabeledAbility labeled => labeled.Word, FlavorAbility flavor => flavor.Name, _ => null };
+            list[i] = Zoned(list[i], line.Text ?? "", limits);
+            if (label is null || Unlabeled(list[i]) is not (ActivatedAbility or ZoneAbility))
+                continue;
+            IReadOnlyList<Timing> carried = label.ToLowerInvariant() switch
+            {
+                "boast" => [new Timing("Boast"), new Timing(nameof(TimingKind.OnceEachTurn))],
+                "exhaust" => [new Timing("Exhaust")],
+                "forecast" => [new Timing(nameof(TimingKind.During), new PhaseRef("Upkeep", Whose: new PlayerSelector(PlayerKind.You))), new Timing(nameof(TimingKind.OnceEachTurn))],
+                _ => [],
+            };
+            if (carried.Count == 0)
+                continue;
+            if (limits is not null)
+                list[i + 1] = limits with { Timings = [.. carried, .. limits.Timings.Where(x => carried.All(c => c.Kind != x.Kind))] };
+            else
+                list.Insert(i + 1, new ActivationLimits(carried));
+        }
+        return list;
+    }
+
+    static Ability Unlabeled(Ability ability) =>
+        ability switch { LabeledAbility labeled => Unlabeled(labeled.Ability), FlavorAbility flavor => Unlabeled(flavor.Ability), _ => ability };
+
+    static bool IsThisCard(ObjectFilter filter) => filter?.With?.Any(x => x is Related { Relation: Relation.Is, To: Self }) == true;
+
+    /// <summary>The ability, as one that works from the hand or the graveyard if its costs or its effect say it does.</summary>
+    static Ability Zoned(Ability ability, string text, ActivationLimits limits)
+    {
+        switch (ability)
+        {
+            case LabeledAbility labeled:
+                return labeled with { Ability = Zoned(labeled.Ability, text, limits) };
+            case FlavorAbility flavor:
+                return flavor with { Ability = Zoned(flavor.Ability, text, limits) };
+            case ActivatedAbility:
+                break;
+            default:
+                return ability;
+        }
+        var activated = (ActivatedAbility)ability;
+        Zone? zone = null;
+        List<Cost> costs = [];
+        foreach (var cost in activated.Costs)
+            switch (cost)
+            {
+                // "Discard this card": from the hand, and not a cycling.
+                case ActionCost { Action: Discard { Filter: var thrown } } when IsThisCard(thrown):
+                    zone = Zone.Hand;
+                    costs.Add(new DiscardThis(Cycling: false));
+                    break;
+                case ActionCost { Action: Exile { Objects: ObjectSelector { Filter: { Zone.Zone: "Hand" or "Graveyard" } gone } } } when IsThisCard(gone):
+                    zone = gone.Zone.Zone == "Hand" ? Zone.Hand : Zone.Graveyard;
+                    costs.Add(new ActionCost(new Exile(new Self())));
+                    break;
+                case ActionCost { Action: Reveal { What: Self } } when text.Contains("from your hand"):
+                    zone = Zone.Hand;
+                    costs.Add(cost);
+                    break;
+                default:
+                    costs.Add(cost);
+                    break;
+            }
+        var nodes = MTGRulesIR.Lowering.NodeWalker.Nodes(activated.Effect).ToList();
+        var movesItself = nodes.Any(x => x is ChangeZone { Objects: Self });
+        if (zone is null && (nodes.Any(x => x is ObjectSelector { Filter: { Zone.Zone: "Graveyard" } named } && IsThisCard(named))
+            || limits?.Timings.Any(x => x is { Kind: "If", If: IsInZone { Object: Self, Place.Zone: "Graveyard" } }) == true
+            || movesItself && text.Contains("this card from your graveyard")))
+            zone = Zone.Graveyard;
+        if (zone is null && movesItself && text.Contains("this card from your hand"))
+            zone = Zone.Hand;
+        return zone is { } works ? new ZoneAbility(works, activated with { Costs = costs }) : ability;
     }
 
     static readonly Condition _inItsGraveyard = new IsInZone(new Self(), new ZoneRef(nameof(Zone.Graveyard), new PlayerSelector(PlayerKind.You)));
@@ -516,6 +591,7 @@ public sealed record CardDefinition(
             EffectLine line when AsStatic(line) is StaticAbility statics => statics with { While = statics.While is null ? condition : new And([statics.While, condition]) },
             TriggeredAbility trigger => trigger with { If = trigger.If is null ? condition : new And([trigger.If, condition]) },
             ActivatedAbility activated => new ActivatedAbility(activated.Costs, new Conditional(condition, activated.Effect)) is var gated ? gated : activated,
+            ZoneAbility zoned => zoned with { Ability = new ActivatedAbility(zoned.Ability.Costs, new Conditional(condition, zoned.Ability.Effect)) },
             _ => ability,
         };
     }

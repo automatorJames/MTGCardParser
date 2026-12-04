@@ -792,6 +792,13 @@ public sealed partial class Game
                 var limits = index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits following ? following.Timings : [];
                 if (limits.Any(t => t.Kind == nameof(TimingKind.SorcerySpeed)) && !sorcerySpeed)
                     continue;
+                // "Activate only during your upkeep", "only if you attacked this turn", "only once each turn", "max speed —".
+                if (!limits.All(t => TimingAllows(t, obj, player)))
+                    continue;
+                if (limits.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once)) && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0)
+                    continue;
+                if (zoned.Ability.Effect is Conditional { If: AtMaxSpeed, Else: null } && state.Player(player).Speed < 4)
+                    continue;
                 // Ninjutsu: once blockers are declared, on your own turn.
                 if (zoned.Ability.Effect is NinjutsuEnter && (state.Step != Step.DeclareBlockers || state.ActivePlayer != player))
                     continue;
@@ -1038,9 +1045,9 @@ public sealed partial class Game
                     if (source.CountersOf(remove.Counters.Kind) < ((remove.Counters.Count as Fixed)?.Value ?? 1))
                         return false;
                     break;
-                case DiscardThis:
+                case DiscardThis discardThis:
                     // "Players can't cycle cards."
-                    if (source.Zone != Zone.Hand || Barred(player, "CycleCards"))
+                    if (source.Zone != Zone.Hand || discardThis.Cycling && Barred(player, "CycleCards"))
                         return false;
                     break;
                 case TapCreaturesWithPower crew:
@@ -1162,7 +1169,7 @@ public sealed partial class Game
         var ability = (ActivatedAbility)(abilities[at] is ZoneAbility inZone ? inZone.Ability : abilities[at]);
         return kind.Quality switch
         {
-            "Cycling" => Flatten(ability.Costs).Any(x => x is DiscardThis),
+            "Cycling" => Flatten(ability.Costs).Any(x => x is DiscardThis { Cycling: true }),
             "Equip" => effect is Attach { Attachment: Self } && Characteristics.Of(State, source).Subtypes.Contains("Equipment"),
             "Ninjutsu" => effect is NinjutsuEnter,
             "Boast" or "Exhaust" => at + 1 < abilities.Count && abilities[at + 1] is ActivationLimits limits && limits.Timings.Any(x => x.Kind == kind.Quality),

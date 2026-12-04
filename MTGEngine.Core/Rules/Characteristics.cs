@@ -403,6 +403,11 @@ public sealed record Characteristics(
                         yield return (effect, objects, source);
             }
         }
+
+        foreach (var (ability, source) in FromGraveyards(state))
+            foreach (var effect in Continuous(During(ability.Effect, state, source)))
+                if (ObjectsOf(effect) is { } objects)
+                    yield return (effect, objects, source);
     }
 
     /// <summary>A static effect "during your turn" as the effect without its phase when it's that phase now, nothing when it isn't.</summary>
@@ -584,7 +589,42 @@ public sealed record Characteristics(
                     yield return (effect, source);
             }
         }
+
+        foreach (var (ability, source) in FromGraveyards(state))
+            foreach (var effect in Flatten(ability.Effect))
+                yield return (effect, source);
     }
+
+    /// <summary>
+    /// "As long as this card is in your graveyard and you control a mountain, creatures you control have haste": the
+    /// statics that work from a graveyard and hold now, each with its card (controlled by its owner).
+    /// </summary>
+    static IEnumerable<(StaticAbility Ability, GameObject Source)> FromGraveyards(GameState state)
+    {
+        foreach (var player in state.Players)
+            foreach (var id in player.Graveyard)
+            {
+                if (state.Object(id) is not { } card || GraveyardStatics(card.Card) is not { Count: > 0 } statics)
+                    continue;
+                var source = card with { Controller = card.Owner };
+                foreach (var ability in statics)
+                {
+                    bool? holds;
+                    _judgingCondition++;
+                    try { holds = Conditions.Evaluate(ability.While, EffectContext.Snapshot(state, source.Controller, source.Id)); }
+                    finally { _judgingCondition--; }
+                    if (holds == true)
+                        yield return (ability, source);
+                }
+            }
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, IReadOnlyList<StaticAbility>> _graveyardStatics = new();
+
+    /// <summary>A card's static abilities that say "as long as this card is in your graveyard".</summary>
+    static IReadOnlyList<StaticAbility> GraveyardStatics(CardDefinition card) =>
+        _graveyardStatics.GetValue(card, x => x.Abilities.OfType<StaticAbility>()
+            .Where(a => a.While is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(a.While).Any(n => n is IsInZone { Object: Self, Place.Zone: "Graveyard" })).ToList());
 
     static IEnumerable<Effect> Flatten(Effect effect) =>
         effect is Sequence sequence ? sequence.Steps.SelectMany(Flatten) : [effect];

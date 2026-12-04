@@ -62,7 +62,7 @@ public sealed record BlockersBeyondFirst : Quantity;
 public sealed record CollectEvidence(int Total) : Effect;
 
 /// <summary>Discarding the card whose ability this is (cycling).</summary>
-public sealed record DiscardThis : Cost;
+public sealed record DiscardThis(bool Cycling = true) : Cost;
 
 /// <summary>Tapping untapped creatures you control with total power N or more (crew).</summary>
 public sealed record TapCreaturesWithPower(int Power, bool Saddle = false) : Cost;

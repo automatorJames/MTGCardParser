@@ -94,7 +94,7 @@ public static class Triggers
         }
 
         // "When you cycle this card" works from wherever the card went.
-        if (evt is AbilityActivated { Item: { Costs: { } paidCosts, Source: { } cycledCard } } && paidCosts.Any(x => x is DiscardThis) && (after.Object(cycledCard) ?? before.Object(cycledCard)) is { } cycler)
+        if (evt is AbilityActivated { Item: { Costs: { } paidCosts, Source: { } cycledCard } } && paidCosts.Any(x => x is DiscardThis { Cycling: true }) && (after.Object(cycledCard) ?? before.Object(cycledCard)) is { } cycler)
             foreach (var ability in cycler.Card.Abilities.OfType<TriggeredAbility>())
                 if (ability.Trigger is PlayerEvent { Event: "CyclesThisCard" } || ability.Trigger is EitherEvent either && either.Events.Any(x => x is PlayerEvent { Event: "CyclesThisCard" }))
                     yield return new PendingTrigger(cycler, ability, null, cycler.Controller);
@@ -374,7 +374,7 @@ public static class Triggers
             case PlayerEvent { Event: "Surveils" } surveils when evt is Scryed { Surveil: true } surveilled:
                 return new Matched(PlayerIs(surveils.Player, surveilled.Player, source), TargetRef.Of(surveilled.Player));
 
-            case PlayerEvent { Event: "CyclesAnotherCard" } cyclesAnother when evt is AbilityActivated { Item: { Costs: { } cycleCosts, Source: { } cycledCard } } cycledOther && cycleCosts.Any(x => x is DiscardThis) && cycledCard != source.Id:
+            case PlayerEvent { Event: "CyclesAnotherCard" } cyclesAnother when evt is AbilityActivated { Item: { Costs: { } cycleCosts, Source: { } cycledCard } } cycledOther && cycleCosts.Any(x => x is DiscardThis { Cycling: true }) && cycledCard != source.Id:
                 return new Matched(PlayerIs(cyclesAnother.Player, cycledOther.Item.Controller, source), TargetRef.Of(cycledOther.Item.Controller));
 
             case PlayerEvent { Event: "IsDealtDamage" } hurt when evt is DamageDealt { Target.IsPlayer: true } blow:
@@ -386,7 +386,7 @@ public static class Triggers
             case PlayerEvent { Event: "DiscardsACard" or "CyclesOrDiscardsACard" } discards when evt is Discarded discarded:
                 return new Matched(PlayerIs(discards.Player, discarded.Player, source) && (discards.Event == "DiscardsACard" || discarded.Card != source.Id), TargetRef.Of(discarded.Player));
 
-            case PlayerEvent { Event: "CyclesACard" or "CyclesOrDiscardsACard" } cycles when evt is AbilityActivated { Item.Costs: { } costs } cycled && costs.Any(x => x is DiscardThis):
+            case PlayerEvent { Event: "CyclesACard" or "CyclesOrDiscardsACard" } cycles when evt is AbilityActivated { Item.Costs: { } costs } cycled && costs.Any(x => x is DiscardThis { Cycling: true }):
                 return new Matched(PlayerIs(cycles.Player, cycled.Item.Controller, source) && (cycles.Event == "CyclesACard" || cycled.Item.Source != source.Id), TargetRef.Of(cycled.Item.Controller));
 
             // "Whenever you activate an exhaust ability".
