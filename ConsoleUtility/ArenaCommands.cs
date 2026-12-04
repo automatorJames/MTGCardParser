@@ -141,6 +141,9 @@ static class ArenaCommands
         // taken): a clear result needs far fewer pairs than a close one. The stricter interval pays for looking often.
         var stopEarly = Number("stop", 0) != 0;
         var stoppedAt = 0;
+        // against=control.txt or against=SPEC (PairedControl): the same games played by a baseline in A's place; with
+        // stop=1, games stop once the games whose outcome changed say which is better at 99% (z 2.576, at least 20 changed).
+        double?[] control = null;
         using var stop = new CancellationTokenSource();
         // Games are handed out in order, to this machine's threads and (workers=1) to the bot workers' batches alike.
         var queue = new ArenaWorkers.GameQueue(pairs * 2);
@@ -192,7 +195,18 @@ static class ArenaCommands
             // Progress on stderr: a game still running long after the rest is a loop to look at, and results so far survive a stopped run.
             Console.Error.WriteLine($"[{clock.Elapsed.TotalMinutes:F1} min] game {g + 1} ({deckPairs[g / 2][g % 2].PlayerName} for A, {(g % 2 == 0 ? "first" : "second")}) on {machine}: {result.Outcome} on turn {result.Turn}");
             RunLog.Current?.Event("game", new { result.Game, result.Outcome, result.Turn, result.Searched, result.Seconds, result.Rollouts, result.FailedRollouts, result.Error, result.Wall, machine, deck = deckPairs[g / 2][g % 2].PlayerName, opponentDeck = deckPairs[g / 2][1 - g % 2].PlayerName, first = g % 2 == 0 });
-            if (stopEarly)
+            if (stopEarly && control is not null)
+                lock (played)
+                {
+                    var (better, worse) = PairedControl.Compare(control, played.Select(x => x.Outcome).ToList());
+                    if (better + worse >= 20 && PairedControl.SignTest(better, worse).Z >= 2.576 && !stop.IsCancellationRequested)
+                    {
+                        stoppedAt = better + worse;
+                        RunLog.Current?.Event("stopped", new { changed = better + worse, better, worse });
+                        stop.Cancel();
+                    }
+                }
+            else if (stopEarly)
                 lock (played)
                 {
                     var (sweptBy, sweptOf) = (0, 0);
@@ -221,6 +235,9 @@ static class ArenaCommands
                 g => Console.WriteLine(ArenaWorkers.Line(Play(g))));
             return;
         }
+
+        if (Text("against", null) is { } against)
+            control = PairedControl.Load(rulesPath, against, settings, pairs * 2);
 
         RunLog.Start("arena", new
         {
@@ -317,7 +334,9 @@ static class ArenaCommands
         var (low, high) = Wilson(wins, decided);
         Say($"A = {a} against B = {b}{(a.StartsWith("search") || b.StartsWith("search") ? $" (rollouts {search.Rollouts}, horizon {search.Horizon}, combat plans {(search.Combat ? "on" : "off")})" : "")}, {pairs * 2} games to turn {maxTurns}:");
         if (unfinished > 0)
-            Say($"  Stopped early: {stoppedAt} pairs one side took settled it at 99%; {unfinished} pairs not played or not finished.");
+            Say(control is not null
+                ? $"  Stopped early: {stoppedAt} games changed from the control settled it at 99%; {unfinished} pairs not played or not finished."
+                : $"  Stopped early: {stoppedAt} pairs one side took settled it at 99%; {unfinished} pairs not played or not finished.");
         Say($"  A won {wins}, lost {losses}, drew {draws}; {failed} threw.");
         // A pair is both agents playing both decks: winning both is an edge the decks didn't give; a split is the decks deciding.
         var (pairLow, pairHigh) = Wilson(sweeps, sweeps + swept);
@@ -327,6 +346,21 @@ static class ArenaCommands
             Say($"  {total.Searched:N0} searched decisions, {total.Seconds / total.Searched * 1000:N0} ms each; {total.Rollouts:N0} rollouts, {total.FailedRollouts:N0} failed.");
         if (byDeck.Count <= 60)
             Say("  A's score by the deck A played: " + string.Join("; ", byDeck.OrderByDescending(x => x.Value.Points / x.Value.Games).Select(x => $"{x.Key} {x.Value.Points / x.Value.Games:P0} of {x.Value.Games}")));
+        if (control is not null)
+        {
+            // Paired with the control: only the games both finished, A's deck named as in "A's score by the deck".
+            var outcomes = played.Select(x => x.Outcome).ToList();
+            var (better, worse) = PairedControl.Compare(control, outcomes);
+            var compared = Enumerable.Range(0, outcomes.Count).Where(g => control[g] is not null && PairedControl.Points(outcomes[g] ?? "") is not null).ToList();
+            var (_, p) = PairedControl.SignTest(better, worse);
+            Say($"  Against the control ({Text("against", null)}): {compared.Count} games both played, A scored {compared.Average(g => PairedControl.Points(outcomes[g])!.Value):P1} against {compared.Average(g => control[g]!.Value):P1}; {better + worse} changed outcome, {better} better and {worse} worse (sign test p = {p:F2}).");
+            var changedByDeck = compared.Where(g => PairedControl.Points(outcomes[g]) != control[g])
+                .GroupBy(g => deckPairs[g / 2][g % 2].PlayerName)
+                .Select(x => (Deck: x.Key, Better: x.Count(g => PairedControl.Points(outcomes[g]) > control[g]), Worse: x.Count(g => PairedControl.Points(outcomes[g]) < control[g])))
+                .OrderByDescending(x => x.Better + x.Worse).ToList();
+            if (changedByDeck.Count > 0)
+                Say("  Changed games by A's deck (better-worse): " + string.Join("; ", changedByDeck.Select(x => $"{x.Deck} {x.Better}-{x.Worse}")));
+        }
         foreach (var error in errors.GroupBy(x => x).OrderByDescending(x => x.Count()))
             Say($"  threw {error.Count()}×: {error.Key}");
         Say($"  {clock.Elapsed.TotalMinutes:N1} min");

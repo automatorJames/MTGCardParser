@@ -177,7 +177,7 @@ static class ArenaWorkers
     public static Task Run(string spec, string rulesPath, IEnumerable<string> settings, string a, string b, int here, GameQueue queue, Action<GameResult, string> record, CancellationToken stop)
     {
         // The settings again, for a box: it plays the games it's given, as many at once as it's told.
-        var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "stop" or "games" or "verbose" or "why")).ToList();
+        var passed = settings.Where(x => x.Split('=', 2)[0] is not ("workers" or "parallel" or "stop" or "games" or "verbose" or "why" or "against")).ToList();
         return Run(spec, rulesPath, new Work("arena", "games", passed, [a, b], (line, machine) =>
         {
             if (!line.StartsWith("GAME ") || JsonSerializer.Deserialize<GameResult>(line[5..], Json) is not { } result)
