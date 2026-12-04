@@ -252,6 +252,8 @@ public static class InterpreterSupport
             LetVariable { Effect: EntersBattlefield { Objects: null or Self, If: null, With.Count: > 0 } } => true,
             // "This spell costs {x} less to cast, where x is …": read where the spell's cost is (Game.CostToCast).
             CostModification { Spells: Self } or LetVariable { Effect: CostModification { Spells: Self } } => true,
+            // "If you have 3 or less life, this spell costs {6} less to cast": likewise, under its condition.
+            Conditional { Then: CostModification { Spells: Self } or LetVariable { Effect: CostModification { Spells: Self } }, Else: null } => true,
             // "During turns other than yours, spells you cast cost {1} less to cast": read where the spell's cost is, with its turn.
             Lasting { Effect: CostModification, Duration: DuringPhase } => true,
             BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } } => true,
@@ -658,6 +660,9 @@ public static class InterpreterSupport
             MayPlayFrom from => Game.PlayFromHandled(from),
             Replacement replacement => Game.DamageModifier(replacement) is not null || Game.DamageReplacement(replacement) is not null || Game.IsDrawReplacement(replacement) || Game.IsStandingReplacement(replacement),
             CostModification { Spells: Self or ObjectSelector or Union, Action: null or "Cast" } => true,
+            // "… cost {x} less to cast, where x is this creature's power": the change with its x.
+            LetVariable { Effect: CostModification { Spells: ObjectSelector or Union, Action: null or "Cast" } } => true,
+            LetVariable { Effect: CostModification { Action: "Activate" } activation } when Game.ReadsActivationFilter(activation.Spells) => true,
             CostModification { Action: "Activate" } activation when Game.ReadsActivationFilter(activation.Spells) => true,
             CostModification { Spells: SelfAbility, Action: "Activate" } => true,
             ManaRestriction => true,

@@ -103,6 +103,13 @@ public sealed record PlayRestriction(PlayerId Player, string Verb, Selector What
 public sealed record UnpreventableDamage(Selector Source, ObjectId? Holder, PlayerId Controller, bool CombatOnly, int? ExpiresAfterTurn);
 
 /// <summary>Players who can't gain life, from a one-shot effect: "players can't gain life this turn", "that player can't gain life for the rest of the game".</summary>
+/// <summary>
+/// A change to what <paramref name="Player"/>'s spells cost that an effect set up: "the next spell you cast this turn
+/// costs {1} less to cast", "artifact spells you cast this turn cost {1} less". <paramref name="X"/> is the effect's x
+/// as it resolved; a <paramref name="NextOnly"/> change is used up by the first spell it fits.
+/// </summary>
+public sealed record CostChange(PlayerId Player, CostModification Modification, ObjectId? Source, PlayerId Controller, int X, int? ExpiresAfterTurn, bool NextOnly = false);
+
 public sealed record LifeGainBan(ImmutableList<PlayerId> Players, int? ExpiresAfterTurn, string Action = null);
 
 /// <summary>A card a permanent exiled, for "cards exiled with this artifact".</summary>
@@ -217,8 +224,12 @@ public sealed record GameState(
     ImmutableList<UnpreventableDamage> Unpreventable = null,
     ImmutableList<LifeGainBan> LifeGainBans = null,
     string DayNight = null,
-    int StartingLife = 20)
+    int StartingLife = 20,
+    ImmutableList<CostChange> CostChanges = null)
 {
+    /// <summary>The cost changes effects have set up (see <see cref="CostChange"/>).</summary>
+    public ImmutableList<CostChange> CostChangeList => CostChanges ?? ImmutableList<CostChange>.Empty;
+
     /// <summary>Banding: the bands attacking this combat (creatures with banding and up to one without, attacking together).</summary>
     public ImmutableList<ImmutableList<ObjectId>> BandList => Bands ?? ImmutableList<ImmutableList<ObjectId>>.Empty;
 

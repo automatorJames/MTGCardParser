@@ -567,6 +567,10 @@ public sealed record CardDefinition(
             EffectLine { Effect: Conditional { If: var holds, Then: var then, Else: null } } when then is not null && Characteristics.IsContinuous(then) => new StaticAbility(then, holds),
             // "If you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead": a standing rule under its condition (Game.LifeLostToDamage).
             EffectLine { Effect: Conditional { If: var holds, Then: LifeTotalFloor floor, Else: null } } => new StaticAbility(floor, holds),
+            // "Your opponents can't cast spells during your turn": the rule, while it's that turn (Game.RestrictionsOn).
+            EffectLine { Effect: CantPlay { Duration: DuringPhase { Phase: { Phase: "Turn" } phase } } cant } => new StaticAbility(cant with { Duration = null }, new ItsPhase(phase)),
+            // "Instant and sorcery spells you cast cost {x} less to cast, where x is this creature's power": a standing cost change with its x (Game.CostToCast, Game.AbilityCost).
+            EffectLine { Effect: LetVariable { Effect: CostModification { Spells: not (Self or SelfAbility) } } changed } => new StaticAbility(changed),
             // "Skip your draw step", "players skip their upkeep steps": a standing skip, read as each step would begin (Game.BeginStep).
             EffectLine { Effect: Skip { Phase: { } phase, Turns: null, Event: null } skip } when Game.SkippableStep(phase.Phase) is not null => new StaticAbility(skip),
             // "Enchanted creature gets -x/-x, where x is …": a pump of -1/-1 for each of what x counts.

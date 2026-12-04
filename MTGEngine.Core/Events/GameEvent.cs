@@ -122,6 +122,10 @@ public sealed record DrawReplacementCreated(DrawReplacement Replacement) : GameE
 public sealed record DrawReplacementUsed(DrawReplacement Replacement) : GameEvent;
 public sealed record UnpreventableDamageCreated(UnpreventableDamage Entry) : GameEvent;
 public sealed record LifeGainBanned(LifeGainBan Ban) : GameEvent;
+/// <summary>An effect changed what a player's spells cost for a time.</summary>
+public sealed record CostChangeCreated(CostChange Change) : GameEvent;
+/// <summary>"The next spell you cast this turn costs {1} less": that spell was cast.</summary>
+public sealed record CostChangeUsed(CostChange Change) : GameEvent;
 public sealed record PermissionGranted(PlayPermission Permission) : GameEvent;
 public sealed record ShieldCreated(PreventionShield Shield) : GameEvent;
 public sealed record ShieldUsed(int Id, int Amount) : GameEvent;
@@ -507,6 +511,7 @@ public static class Reducer
                     PlayRestrictions = state.PlayRestrictionList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
                     Unpreventable = state.UnpreventableList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
                     LifeGainBans = state.LifeGainBanList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
+                    CostChanges = state.CostChanges?.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
                     // Control effects that run out end at the next check, which gives the permanent back.
                     ControlEffects = state.ControlEffects?.Select(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn ? x with { Expired = true } : x).ToImmutableList(),
                 };
@@ -576,6 +581,12 @@ public static class Reducer
 
             case LifeGainBanned banned:
                 return state with { LifeGainBans = state.LifeGainBanList.Add(banned.Ban) };
+
+            case CostChangeCreated changed:
+                return state with { CostChanges = state.CostChangeList.Add(changed.Change) };
+
+            case CostChangeUsed used:
+                return state with { CostChanges = state.CostChangeList.Remove(used.Change, ReferenceEqualityComparer.Instance) };
 
             case UnpreventableDamageCreated unpreventable:
                 return state with { Unpreventable = state.UnpreventableList.Add(unpreventable.Entry) };

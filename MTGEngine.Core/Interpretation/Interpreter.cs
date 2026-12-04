@@ -253,6 +253,11 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Noncreature spells your opponents cast cost {2} more to cast until your next turn."
+            case Lasting { Effect: CostModification { Spells: ObjectSelector, Action: null or "Cast" } change } lasting when UntilTurn(lasting.Duration, state, ctx.Controller) is { } changeUntil:
+                game.HoldCostChange(change, changeUntil == -1 ? null : changeUntil, ctx);
+                return ctx;
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
@@ -1890,6 +1895,11 @@ public static class Interpreter
                 return ctx;
 
             // A cost change is a rule of casting (see Game.CostToCast), not something that happens on resolution.
+            // "The next spell you cast this turn costs {1} less to cast", "artifact spells you cast this turn cost {1} less": held for the turn (Game.CostToCast).
+            case CostModification { Spells: ObjectSelector, Action: null or "Cast" } change:
+                game.HoldCostChange(change, state.Turn, ctx);
+                return ctx;
+
             case CostModification:
                 return ctx;
 

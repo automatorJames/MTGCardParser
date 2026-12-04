@@ -296,6 +296,10 @@ public sealed partial class Game
         Emit(new CastOptionsChosen(id, options.ToImmutable(), spent));
         var item = new StackItem(State.NextStackId, player, id, StackKind.Spell, effects.ToImmutableList(), targets, x, Spell: id, Description: card.Name, Bindings: bindings, TargetCounts: targetCounts);
         Emit(new SpellCast(item));
+        // "The next spell you cast this turn costs {1} less": used up by the spell it was for.
+        if (State.Object(id) is { } cast)
+            foreach (var change in State.CostChangeList.Where(x => x.NextOnly && x.Player == player && HeldChangeFits(x, cast)).ToList())
+                Emit(new CostChangeUsed(change));
     }
 
     /// <summary>Whether <paramref name="player"/> could cast <paramref name="obj"/> now as far as its costs go: mana (with cost changes) and additional costs; under <paramref name="permission"/>, for the cost it names or with any mana.</summary>
@@ -478,7 +482,8 @@ public sealed partial class Game
             var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
             if (times <= 0)
                 return;
-            var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? []));
+            // "Costs {x} less to cast, where x is …": x as the context has it.
+            var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X));
             for (var i = 0; i < times; i++)
                 if (modification.Change == "Less")
                     reduction += amount.Generic;
@@ -503,7 +508,7 @@ public sealed partial class Game
             if (traits.LostAbilities)
                 continue;
             foreach (var ability in traits.Abilities.OfType<StaticAbility>())
-                foreach (var (modification, condition, _) in CostModifications(ability))
+                foreach (var (modification, condition, variable) in CostModifications(ability))
                 {
                     var selectors = modification.Spells switch
                     {
@@ -518,11 +523,42 @@ public sealed partial class Game
                         continue;
                     if (!selectors.Any(selector => Filters.Matches(state, selector.Filter, asSpell, source.Controller, source.Id, selector.Other ? source.Id : null, ctx: ctx)))
                         continue;
+                    // "Instant and sorcery spells you cast cost {x} less to cast, where x is this creature's power."
+                    if (variable is { } let && Quantities.Evaluate(let.Definition, ctx) is { } value)
+                        ctx = ctx with { X = value };
                     Apply(modification, ctx);
                 }
         }
 
+        // What effects have set up: "the next spell you cast this turn costs {1} less to cast", "artifact spells you cast this turn cost {1} less".
+        foreach (var change in state.CostChangeList)
+            if (change.Player == player && HeldChangeFits(change, asSpell))
+                Apply(change.Modification, new EffectContext(this, change.Controller, change.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)) with { X = change.X });
+
         return cost.AdjustGeneric(-reduction);
+    }
+
+    /// <summary>Whether a cost change an effect set up is about <paramref name="spell"/> (whose spells it changes is settled as it's set up).</summary>
+    bool HeldChangeFits(CostChange change, GameObject spell) =>
+        change.Modification.Spells is ObjectSelector { Filter: var named }
+        && (named is null || Filters.Matches(State, named with { Zone = null }, spell with { Zone = Zone.Stack, Controller = change.Player }, change.Controller, change.Source));
+
+    /// <summary>
+    /// Holds a cost change an effect makes as it resolves, for each player whose spells it names ("you cast", "your
+    /// opponents cast", "they cast": settled now, since "they" means nothing later), until <paramref name="until"/>.
+    /// </summary>
+    public void HoldCostChange(CostModification change, int? until, EffectContext ctx)
+    {
+        if (change.Spells is not ObjectSelector spells)
+            return;
+        var filter = spells.Filter ?? new ObjectFilter();
+        var whose = filter.With?.OfType<CastBy>().FirstOrDefault()?.Player ?? filter.Controller?.Player;
+        var players = whose is null ? State.Players.Select(x => x.Id).ToList() : Resolver.Players(whose, ctx).ToList();
+        var with = filter.With?.Where(x => x is not CastBy).ToList();
+        var kept = filter with { With = with is { Count: > 0 } ? with : null, Controller = null };
+        var next = filter.Qualifiers?.Any(q => q is { Vocabulary: "SpellOrdinal", Quality: "Next" }) == true;
+        foreach (var player in players)
+            Emit(new CostChangeCreated(new CostChange(player, change with { Spells = spells with { Filter = kept } }, ctx.Source, ctx.Controller, ctx.X, until, next)));
     }
 
     /// <summary>The cost changes an ability states, each with the condition it's under and the variable it defines ("where X is …").</summary>
@@ -535,6 +571,12 @@ public sealed partial class Game
             EffectLine line => (line.Effect, null),
             _ => ((Effect)null, (Condition)null),
         };
+        return CostModifications(effect, condition);
+    }
+
+    /// <summary>The cost changes an effect states, as steps of it or under a condition or a variable.</summary>
+    public static IEnumerable<(CostModification Modification, Condition Condition, LetVariable Variable)> CostModifications(Effect effect, Condition condition = null)
+    {
         return Walk(effect, condition, null);
 
         static IEnumerable<(CostModification, Condition, LetVariable)> Walk(Effect effect, Condition condition, LetVariable variable) =>

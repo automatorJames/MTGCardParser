@@ -1081,8 +1081,8 @@ public sealed partial class Game
             && Quantities.Evaluate(definition, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } defined)
             cost = cost.WithX(Math.Max(0, defined));
         var reduction = 0;
-        foreach (var ability in source.Card.Abilities)
-            foreach (var (modification, condition, variable) in CostModifications(ability))
+        // On the permanent as a line of its own, or stated within the ability ("{10}, sacrifice this creature: …. this ability costs {x} less to activate, where x is …").
+        foreach (var (modification, condition, variable) in source.Card.Abilities.SelectMany(CostModifications).Concat(effect is null ? [] : CostModifications(effect)))
             {
                 if (modification.Spells is not SelfAbility || modification.Action != "Activate")
                     continue;
@@ -1092,7 +1092,7 @@ public sealed partial class Game
                 if (condition is not null && Conditions.Evaluate(condition, ctx) != true || modification.Condition is not null && Conditions.Evaluate(modification.Condition, ctx) != true)
                     continue;
                 var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
-                var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).Generic * times;
+                var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X)).Generic * times;
                 reduction += modification.Change == "Less" ? amount : -amount;
             }
 
@@ -1134,7 +1134,7 @@ public sealed partial class Game
                     if (condition is not null && Conditions.Evaluate(condition, ctx) != true || modification.Condition is not null && Conditions.Evaluate(modification.Condition, ctx) != true)
                         continue;
                     var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
-                    var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).Generic * times;
+                    var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X)).Generic * times;
                     reduction += modification.Change == "Less" ? amount : -amount;
                 }
         }
