@@ -211,18 +211,10 @@ arena rules.jsonl a=search,CHANGE b=search against=search stop=1 decks=premodern
   stop prints its summary). queue27's later arenas use the old build and may crash the same way. A run's games are
   always in its event log: `python tools/paired-from-events.py RUN_FOLDER CONTROL.txt` rebuilds the paired result
   (run folders in `%LocalAppData%\MTGBotWorker\runs`, the control in `...\controls\43c6805961bbc458127d8f9c.txt`).
-- **Still running at the end of the session** (untracked bash queues; they finish on their own; don't restart them):
-  - `queue27` (`/tmp/queue27.sh`, build `/tmp/cu-labels`): after `prem-learned1lin`, a 1,200-game dump with the search's
-    own values (`every=1`, `/tmp/pos-search2.jsonl`, `/tmp/evaldump-search2.txt`), three models trained on it
-    (`target=value`, `mix`, `outcome`: `/tmp/model-s2-*.json`, reports `/tmp/evaltrain-s2-*.txt`), and arenas for the
-    value and mix models (`/tmp/prem-learned2v.txt`, `/tmp/prem-learned2m.txt`, seed 811, cached control). Compare the
-    s2 reports with s1's: if 1,200 games with search values train as well as 2,400 with outcomes, data costs halve.
-  - Two strays, stopped by the user at 15:50 (queue25: a duplicate 2,400-game dump of seed 4001 without values; queue26: a
-    duplicate seed 811 control `prem-lbase`, 47.0%, then arenas writing the same `/tmp/prem-learned1*.txt` files as
-    queue27). The stray arena was killed before writing results, but it truncated `/tmp/prem-learned1lin.log` when it started:
-    trust the `.txt` only with an `Against the control` line.
-  - `queue28` (confirmation of learned1 on seed 911, then the ladder with it) was **cancelled** before it started
-    (`/tmp/q28.cancel`), to stop at a natural point. It is the first thing to run next (see the next steps).
+- **Nothing is running.** The session ended at 16:05 with every queue stopped by the user: queue27's remaining steps
+  (a 1,200-game dump with the search's own values, models trained on it, their arenas) never finished, and queue28
+  (the confirmation and the ladder) was cancelled. `/tmp/queue27.sh` and `/tmp/queue28.sh` hold those steps; rebuild
+  on the current commit rather than reusing their `/tmp` builds (the current one has the early-stop fix).
 - **Queue scripts: cancel with a flag, never TaskStop.** TaskStop (and Claude Code's low-memory reaps) end only the
   tracked wrapper; the script keeps running untracked. A queue that may need changing checks `[ -f /tmp/qNN.cancel ] &&
   exit` before each step. Killing processes or deleting worker jobs is blocked for the agent: ask the user (give them
@@ -287,8 +279,10 @@ a point or less.
    (`/tmp/queue28.sh` holds both.) If it holds up, adopt: make the default evaluator load a committed model (a design
    choice: a file in the repo the agent reads at start, with the standard terms as fallback), add a ladder rung for the
    adopted version, and record the ladder in `bot-ladder-results.jsonl`.
-2. **Better models, cheaper:** compare the s2 models (search-value labels) with s1; pool dumps (`evaltrain` takes several
-   files); try a bigger network or more data. Training takes seconds; data takes the pool about 75 minutes per 2,400
+2. **Better models, cheaper:** a dump with the search's own values (`evalcheck … agent=search every=1 dump=`, about
+   1,200 games), models trained on it with `target=value`, `mix` and `outcome`, and their arenas against the cached-style
+   control: if 1,200 games with search values train as well as 2,400 with outcomes, data costs halve. Pool dumps
+   (`evaltrain` takes several files); try a bigger network or more data. Training takes seconds; data takes the pool about 75 minutes per 2,400
    games. Retrain whenever `PositionFeatures` changes.
 3. **Faster iterations, still open** (levers the user agreed to; 1 and 2 are done): a futility rule for `stop=1` (stop
    when the remaining games can't reach significance: most tests are near-neutral), then profiling the engine (rollouts
