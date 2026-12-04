@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = false) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -38,6 +38,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseBlockers blockers => new DecisionResponse(Blocks: Block(state, blockers)),
             YesNo keep when keep.Prompt.StartsWith(Game.KeepPrompt) => new DecisionResponse(Yes: !mulligan || Mulligans.Keep(state, keep)),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
+            ChooseOne name when nameCards && name.Prompt.EndsWith("CardName") && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
             ChooseOne one => DecisionResponse.Choose(_rng.Next(one.Options.Count)),
             ChooseNumber number => new DecisionResponse(Number: number.Max),
             _ => new DecisionResponse(),
@@ -451,6 +452,40 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             && traits.Toughness - obj.Damage > amount)
             return 0.2 * worth;
         return 1 + worth;
+    }
+
+    /// <summary>
+    /// The card to name for "choose a card name" (Cabal Therapy, Meddling Mage), for the player the resolving spell
+    /// targets (an opponent when it targets none). Its own hand: the costliest creature card it can't cast soon (for a
+    /// reanimator, the one to put in the graveyard), else a name not in its hand. An opponent's: a card it knows is in that
+    /// hand, the costliest first, else the commonest nonland name among the cards of theirs it has seen. Else at random.
+    /// Only what the player could know: the opponent's hidden cards are never read.
+    /// </summary>
+    int NameCard(GameState state, ChooseOne choose)
+    {
+        var me = choose.Player;
+        var options = choose.Options;
+        int? Index(string name) => options.IndexOf(name) is var i and >= 0 ? i : null;
+        var target = state.Stack.Count > 0 && state.Stack[^1].Targets.FirstOrDefault(x => x.IsPlayer) is { IsPlayer: true } aimed
+            ? aimed.Player.Value : state.OpponentsOf(me).FirstOrDefault(me);
+        if (target == me)
+        {
+            var hand = state.Player(me).Hand.Select(state.Object).Where(x => x is not null).ToList();
+            var lands = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand);
+            if (hand.Where(x => x.Card.IsCreature && x.Card.ManaCost.ManaValue > lands + 1).OrderByDescending(x => x.Card.ManaCost.ManaValue)
+                .Select(x => Index(x.Card.Name)).FirstOrDefault(i => i is not null) is { } wanted)
+                return wanted;
+            var held = hand.Select(x => x.Card.Name).ToHashSet();
+            var safe = Enumerable.Range(0, options.Count).Where(i => !held.Contains(options[i])).ToList();
+            return safe.Count > 0 ? safe[_rng.Next(safe.Count)] : _rng.Next(options.Count);
+        }
+        if (state.Player(target).Hand.Select(state.Object).Where(x => x is not null && !x.Card.IsLand && x.IsKnownTo(me))
+            .OrderByDescending(x => x.Card.ManaCost.ManaValue).Select(x => Index(x.Card.Name)).FirstOrDefault(i => i is not null) is { } known)
+            return known;
+        if (state.Objects.Values.Where(x => x.Owner == target && !x.IsToken && !x.FaceDown && !x.Card.IsLand && x.Zone is Core.Zone.Battlefield or Core.Zone.Graveyard or Core.Zone.Exile or Core.Zone.Stack)
+            .GroupBy(x => x.Card.Name).OrderByDescending(g => g.Count()).Select(g => Index(g.Key)).FirstOrDefault(i => i is not null) is { } seen)
+            return seen;
+        return _rng.Next(options.Count);
     }
 
     /// <summary>Whether the target is a creature in a fight this combat: blocking, or attacking and blocked (where a pump changes what dies).</summary>
