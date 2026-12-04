@@ -79,6 +79,12 @@ user's priorities, in their words and since:
     games that use it.
   - **Speed:** heuristic-vs-heuristic runs about 1,000 games in 3–5 minutes. With `workers=1` (the pool), search-vs-search runs 600 games in about 20–30 minutes; alone on one machine, 200 games in
     1.5–4 hours.
+- **ladder:** `ladder rules.jsonl [a=search] [only=NAME]` plays the bot against the fixed opponents in `bot-ladder.json`,
+  one arena per rung, and appends each result (with the commit) to `bot-ladder-results.jsonl`, printing each rung beside
+  its last result. A rung pins every setting of a past version, so it plays the same way after defaults change: the
+  ladder is how to tell whether the bot got stronger, which self-play against today's defaults can't show. Add a rung
+  for each adopted version (a new name, seed and spec); never edit an old one. Run it from the worktree root. About an
+  hour on the pool for the three rungs.
 - **searchtrace:** `searchtrace rules.jsonl seed=5 [decks=premodern] [maxturns=40] [deck=Landstill] [against=goblins] [keystops=0] [mulligans=0]` plays one search-vs-heuristic
   game and prints every searched decision with its candidates (win chance/rollouts), marking a move played as the
   fallback's choice (`PriorMargin`). `deck=` matches the archetype's name, not the folder (`deck=Zombie Infestation`).
@@ -224,7 +230,7 @@ the score by a point or less. What's left is bigger:
    checked against the 37 lists; mini-arenas per profile with the paired replay (`deck=`); tune a few settings and weights
    per profile; confirm on held-out decks (more fetched lists, random corpus decks) so it isn't four lists memorized.
    Per-deck splits in today's results are mostly a dozen games each: test a per-deck effect with its own paired arena.
-6. **The fixed-opponent ladder** (frozen opponents as a yardstick), proposed to the user, not yet agreed.
+6. **The fixed-opponent ladder.** *(Started 2026-12-04: `bot-ladder.json`, the `ladder` command.)*
 
 ## Published work used
 

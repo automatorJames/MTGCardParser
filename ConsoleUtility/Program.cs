@@ -114,6 +114,11 @@ internal class Program
                 ArenaCommands.Run(args[1], args.Skip(2));
                 break;
 
+            // ladder rules.jsonl [file=bot-ladder.json] [a=search] [only=NAME]: the bot against the fixed opponents of bot-ladder.json, each result appended to bot-ladder-results.jsonl.
+            case "ladder":
+                LadderCommands.Run(args[1], args.Skip(2));
+                break;
+
             // workers [update=1]: the bot workers' builds and jobs (MTGBotWorker); update=1 puts the idle ones on the current build.
             case "workers":
                 ArenaWorkers.Status(args.Skip(1));
