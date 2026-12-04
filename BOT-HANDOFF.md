@@ -216,7 +216,15 @@ the score by a point or less. What's left is bigger:
 3. **Reading the opponent** (roadmap item 13, part 3): weight the redeals by how likely the opponent's actions were.
 4. **The evaluation** sees too little: fitting weights didn't help; new terms (cards in hand by role, mana open,
    graveyard for reanimators and threshold) might.
-5. **The fixed-opponent ladder** (frozen opponents as a yardstick), proposed to the user, not yet agreed.
+5. **Tuning by deck profile** (the user's idea, 2026-12-04): fixes pay off deck by deck (the discard outlet and naming for
+   Reanimator, Cradle for Elves and Survival), so tune settings and evaluation weights per kind of deck. To work for any deck
+   the game deals, the profile comes from the cards, not the deck's name: counter, removal and sweeper density, curve,
+   reanimation plus fatties, cost reducers and storm, graveyard use, mana creatures (`CardRoles`, `Matchup.Role` are a
+   start; role-conditioned evaluation weights already predicted better, untried in the arena). Steps: a profile function
+   checked against the 37 lists; mini-arenas per profile with the paired replay (`deck=`); tune a few settings and weights
+   per profile; confirm on held-out decks (more fetched lists, random corpus decks) so it isn't four lists memorized.
+   Per-deck splits in today's results are mostly a dozen games each: test a per-deck effect with its own paired arena.
+6. **The fixed-opponent ladder** (frozen opponents as a yardstick), proposed to the user, not yet agreed.
 
 ## Published work used
 
