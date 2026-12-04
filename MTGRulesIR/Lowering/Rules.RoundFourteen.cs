@@ -249,7 +249,13 @@ public sealed partial class Lowerer
             return new Replacement(new WouldHappen(player, new Draw(player, new Fixed(1))), new Instead(replacement), new ThisTurn(), NextTime: true);
         });
         Rule<G.MovementsDontTrigger>((g, ctx) =>
-            new EventsDontTrigger(LowerAs<Selector>(g.Kinds, ctx), Terms(g.Movements, ctx)));
+        {
+            // "Artifacts and creatures entering …": a permanent of any of the kinds.
+            var kinds = g.Kinds.GetResolvedValue() is ManyOf<G.PluralTargetKind> many && many.Items.Select(x => (IrNode)LowerAs<Selector>(x, ctx)).ToList() is { Count: > 1 } each && each.All(x => x is ObjectSelector)
+                ? new Union(each.Cast<Selector>().ToList(), Connective.Or)
+                : LowerAs<Selector>(g.Kinds, ctx);
+            return new EventsDontTrigger(kinds, Terms(g.Movements, ctx));
+        });
         Rule<G.LookAtWhileExiled>((g, ctx) => new LookAt(Actor(ctx), LowerAs<Selector>(g.Card, ctx), AnyTime: true));
         Rule<G.ControlPlayerDuringTurn>((g, ctx) => new ControlPlayer(LowerAs<Selector>(g.Player, ctx), g.Period.ToString()));
         Rule<G.BecomesDayOrNight>((g, ctx) => new SetDayNight(g.State.ToString()));

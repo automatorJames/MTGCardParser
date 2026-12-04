@@ -143,7 +143,7 @@ public static class InterpreterSupport
         typeof(ChooseEffect), typeof(BecomesAspect), typeof(PreventDamage), typeof(DamageCantBePrevented), typeof(CantGainLife), typeof(AdditionalPhase), typeof(RedirectDamage), typeof(CostModification),
         typeof(PlayCard), typeof(CantBeRegenerated), typeof(CantBeTargeted), typeof(MustCombat), typeof(SetStats), typeof(Replacement),
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
-        typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(PlayerCant), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
+        typeof(LifeTotalFloor), typeof(CombatantLimit), typeof(EventsDontTrigger), typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(PlayerCant), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
         typeof(GainClassLevel), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
@@ -163,7 +163,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _conditions =
     [
         typeof(And), typeof(Not), typeof(HasDesignation), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
-        typeof(HasKeywordsCondition), typeof(HasCountersCondition), typeof(IsInZone), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
+        typeof(DrawCircumstance), typeof(HasKeywordsCondition), typeof(HasCountersCondition), typeof(IsInZone), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
         typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight),
     ];
 
@@ -185,7 +185,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _durations =
     [
-        typeof(ThisTurn), typeof(UntilPhase), typeof(While), typeof(UntilThisLeaves), typeof(UntilEvent), typeof(DuringPhase),
+        typeof(ThisTurn), typeof(UntilPhase), typeof(While), typeof(UntilThisLeaves), typeof(UntilEvent), typeof(DuringPhase), typeof(RestOfGame),
     ];
 
     static readonly HashSet<Type> _other =
@@ -319,6 +319,9 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is Happened { Event: ObjectEvent historical } happened && HappenedHandled(happened))
                 replaced.Add(historical);
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is NoMaximumHandSize { Duration: RestOfGame forever })
+                replaced.Add(forever);
         // "Whenever a player activates an ability that isn't a mana ability", "a loyalty ability": the ability's kind is read by the trigger.
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is PlayerAction { Action: "Activate", What: ObjectSelector { Filter.Qualifiers: { } kinds } })
@@ -419,7 +422,7 @@ public static class InterpreterSupport
             ObjectEvent objectEvent when objectEvent.Events.All(x => !_objectEvents.Contains(x)) => $"ObjectEvent.{objectEvent.Events.FirstOrDefault()}",
             ObjectEvent { By: not null } byEvent when byEvent.Events.Any(x => x is not ("BecomesTarget" or "Discarded")) || !Triggers.TargetedByKinds.Contains(byEvent.By) => "ObjectEvent.By",
             PhaseEvent phase when Conditions.StepOf(phase.At.Phase) is null => $"PhaseEvent.{phase.At.Phase}",
-            TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" } } => null,
+            TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" or "SearchedLibrary" } or PlayerAction { Action: "Sacrifice", What: null or ObjectSelector } } => null,
             TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor" or "DayNightChanged") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
             Delayed { When: PlayerAction or NamedEvent } delayed => $"Delayed[{delayed.When.GetType().Name}]",
             PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "ActivatesExhaustAbility" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard") => $"PlayerEvent.{playerEvent.Event}",
@@ -472,7 +475,7 @@ public static class InterpreterSupport
             BecomeCopy { Duration: { } duration } when !Keeps(duration) => $"BecomeCopy.Duration[{Describe(duration)}]",
             CastAsThoughFlash { Extra: not null, Spells: not (null or Self) } => "CastAsThoughFlash.Extra",
             KeywordCostIsManaCost { Keyword: not "Flashback" } keywordCost => $"KeywordCostIsManaCost.{keywordCost.Keyword}",
-            Skip skip when skip.Event is not null || skip.Phase?.Phase != "Turn" && Game.SkippableStep(skip.Phase?.Phase) is null => $"Skip.{skip.Phase?.Phase ?? skip.Event}",
+            Skip skip when skip.Event is not "ThatDraw" && (skip.Event is not null || skip.Phase?.Phase != "Turn" && Game.SkippableStep(skip.Phase?.Phase) is null) => $"Skip.{skip.Phase?.Phase ?? skip.Event}",
             ChangeTargets { To: not (null or Self) } => "ChangeTargets.To",
             CanBlock { Count: not (null or "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber") } => "CanBlock.Count",
             ManaRestriction restriction when restriction.Uses.Any(x => x.Verb is not ("Cast" or "Activate")) => $"ManaRestriction.{restriction.Uses.First(x => x.Verb is not ("Cast" or "Activate")).Verb}",
@@ -492,7 +495,15 @@ public static class InterpreterSupport
             AssignsDamageByToughness { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageByToughness.Duration[{Describe(duration)}]",
             GainAbilitiesOf { Duration: { } duration } when !Keeps(duration) => $"GainAbilitiesOf.Duration[{Describe(duration)}]",
             GainAbilitiesOf { Category: not "Activated" } gainedOf => $"GainAbilitiesOf.{gainedOf.Category}",
-            NoMaximumHandSize { Duration: not null } => "NoMaximumHandSize.Duration",
+            NoMaximumHandSize { Duration: not (null or RestOfGame or UntilPhase { Phase: { Phase: "Turn", Next: true } }) } => "NoMaximumHandSize.Duration",
+            // "For the rest of the game" is read where it's known to be kept: on having no maximum hand size.
+            RestOfGame => "Duration[RestOfGame]",
+            DrawCircumstance { Kind: not "ExceptFirstDraw" } circumstance => $"DrawCircumstance.{circumstance.Kind}",
+            LifeTotalFloor { Floor: not Fixed } or LifeTotalFloor { ReducedTo: not Fixed } => "LifeTotalFloor.Amount",
+            Lasting { Effect: LifeTotalFloor, Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "LifeTotalFloor.Duration",
+            CombatantLimit { Recipient: not (null or PlayerSelector { Kind: PlayerKind.You }) } => "CombatantLimit.Recipient",
+            CombatantLimit { Action: not ("Attack" or "Block") } limit => $"CombatantLimit.{limit.Action}",
+            EventsDontTrigger silence when Game.SilencedKinds(silence.Objects).Count == 0 || silence.Events.Any(x => x is not ("Entering" or "Dying")) => "EventsDontTrigger.Events",
             MaximumHandSize { RestOfGame: true } => "MaximumHandSize.RestOfGame",
             TriggeredAbility { If: { } condition } when Problem(condition) is { } problem => problem,
             KeywordAction action when action.Actions.Any(x => !KeywordActions.Supported.Contains(x.Keyword)) => $"KeywordAction.{action.Actions.First(x => !KeywordActions.Supported.Contains(x.Keyword)).Keyword}",
@@ -511,7 +522,7 @@ public static class InterpreterSupport
             MustCombat must when must.Period is not (null or "EachCombat" or "ThisTurn" or "ThisCombat") || must.Actions.Any(x => x is not ("Attack" or "Block")) => "MustCombat.Kind",
             CantBeTargeted cantBe when cantBe.By?.Any(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities")) == true => $"CantBeTargeted.{cantBe.By.First(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities"))}",
             CantBeTargeted { Duration: { } duration } when !Keeps(duration) => $"CantBeTargeted.Duration[{Describe(duration)}]",
-            EffectEvent { Effect: not (Draw or Sacrifice or Discard or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null or ObjectSelector } or ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
+            EffectEvent { Effect: not (Draw or Sacrifice or Discard or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null or ObjectSelector } or ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector } or Tap { Objects: ObjectSelector }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
             EffectEvent { Effect: KeywordAction { Actions: [var acted] } } when !KeywordActions.Supported.Contains(acted.Keyword) => $"EffectEvent.KeywordAction.{acted.Keyword}",
             EffectEvent { Effect: DealDamage { Portions: [{ To: not (null or Self or PlayerSelector or ObjectSelector) } or { Amount: not (null or Bound { Value: Fixed }) }] } } => "EffectEvent.DealDamage.Portion",
             CombatRestriction { Duration: { } duration } when !Keeps(duration) => $"CombatRestriction.Duration[{Describe(duration)}]",
@@ -528,7 +539,7 @@ public static class InterpreterSupport
             AsEventHappens { When: ObjectEvent happens } when happens.Events.All(x => x is not ("EntersTheBattlefield" or "EntersOrTransforms" or "Enters" or "Attacks")) => $"AsEventHappens.{happens.Events.FirstOrDefault()}",
             AdditionalCost { Spells: not Self } => "AdditionalCost.Spells",
             AlternativeCost { Replaces: not "ThisSpellsManaCost" } alternative when !(alternative.Replaces is "Mana" or "ItsManaCost" && alternative.Spells is ObjectSelector) => $"AlternativeCost.{alternative.Replaces}",
-            Convoke { Spells: not (null or Self) } => "Convoke.Spells",
+            Convoke { Spells: not (null or Self or ObjectSelector) } => "Convoke.Spells",
             ChooseEffect { Kinds: [var kind, ..] } when kind != "Opponent" && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
             OfChosen chosen when !Choices.Supported.Contains(chosen.Characteristic) => $"OfChosen.{chosen.Characteristic}",
@@ -609,7 +620,9 @@ public static class InterpreterSupport
             CanBlock { Only: not null, Count: null } => true,
             CanBlock { Count: "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber", Period: null or "EachCombat" } => true,
             CantBeActivated => true,
-            Convoke { Spells: null or Self } => true,
+            Convoke { Spells: null or Self or ObjectSelector } => true,
+            // Standing rules read where their event happens: damage to a player (Game.LifeLostToDamage), declaring attackers and blockers (Game.CombatantLimitFor), collecting triggers (Game.CausesNoTriggers).
+            LifeTotalFloor or CombatantLimit or EventsDontTrigger => true,
             CanAsThough { Duration: null } => true,
             GrantAbility => true,
             LoseAllAbilities => true,

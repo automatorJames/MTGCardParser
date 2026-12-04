@@ -222,7 +222,7 @@ public sealed partial class Game
                     specialized = Overloaded(specialized);
                 // Entwine: all the modes for an extra cost, if it can be paid on top of what's due.
                 var entwine = OptionalCosts(card, "Entwine").FirstOrDefault();
-                var entwinable = entwine is not null && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(entwine), null), HasConvoke(card), new ManaPayment.Purpose(Spell: obj)) ? entwine : null;
+                var entwinable = entwine is not null && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(entwine), null), HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj)) ? entwine : null;
                 var (resolved, modeBindings) = ResolveModes(specialized, player, entwinable, id, options);
                 effects.Add(resolved);
                 if (modeBindings is not null)
@@ -235,7 +235,7 @@ public sealed partial class Game
         if (!card.IsPermanentCard && card.Subtypes.Contains("Arcane"))
             foreach (var spliced in State.Player(player).Hand.Where(h => h != id).Select(State.Object).Where(x => x is not null).ToList())
                 if (OptionalCosts(spliced.Card, "Splice").FirstOrDefault() is { } splice
-                    && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(splice), null), HasConvoke(card), new ManaPayment.Purpose(Spell: obj))
+                    && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(splice), null), HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj))
                     && Decide(new YesNo(player, $"Splice {spliced.Card.Name} onto {card.Name} for {splice}?")).Yes)
                 {
                     mana = mana.Plus(splice);
@@ -256,7 +256,7 @@ public sealed partial class Game
         var total = free || options.Contains("FaceDown") ? mana : CostToCast(obj, player, mana, bySelector);
         // Strive and the like ("costs {2}{u} more for each target beyond the first"): more targets than can be paid
         // for are let go, the last ones first, down to what each slot needs.
-        while (!free && !ManaPayment.CanPay(State, player, total, HasConvoke(card), new ManaPayment.Purpose(Spell: obj))
+        while (!free && !ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj))
             && Enumerable.Range(0, targetCounts.Count).LastOrDefault(i => targetCounts[i] > (slots[i].UpTo ? 0 : 1), -1) is var trim and >= 0)
         {
             var end = targetCounts.Take(trim + 1).Sum();
@@ -266,7 +266,7 @@ public sealed partial class Game
             total = CostToCast(obj, player, mana, bySelector);
         }
         _lastSpent = ManaPool.Empty;
-        if (!Pay(player, total, HasConvoke(card), new ManaPayment.Purpose(Spell: obj)))
+        if (!Pay(player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj)))
             return;
         var spent = _lastSpent;
         options.Add("Cast");
@@ -304,7 +304,7 @@ public sealed partial class Game
         var mana = permission?.Cost ?? obj.Card.ManaCost.WithX(0);
         if (permission?.AnyMana == true)
             mana = AsGeneric(mana);
-        return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), PossibleTargets(obj, player)), HasConvoke(obj.Card), new ManaPayment.Purpose(Spell: obj))
+        return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), PossibleTargets(obj, player)), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0));
     }
 
@@ -327,8 +327,17 @@ public sealed partial class Game
     }
 
     /// <summary>Whether a spell has convoke: the keyword, or "this spell has convoke".</summary>
-    static bool HasConvoke(CardDefinition card) =>
-        card.Keywords.Contains("Convoke") || card.Abilities.Any(a => a is StaticAbility { Effect: Convoke { Spells: Self or null } });
+    bool HasConvoke(GameObject spell, CardDefinition card, PlayerId player)
+    {
+        if (card.Keywords.Contains("Convoke") || card.Abilities.Any(a => a is StaticAbility { Effect: Convoke { Spells: Self or null } }))
+            return true;
+        // "Creature spells you cast have convoke": a permanent of the caster's gives it to the spells it names.
+        var asSpell = spell with { Card = card, Zone = Zone.Stack, Controller = player };
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State))
+            if (effect is Convoke { Spells: ObjectSelector granted } && source.Controller == player && Filters.Matches(State, granted.Filter, asSpell, source.Controller, source.Id))
+                return true;
+        return false;
+    }
 
     /// <summary>The ways to cast a card "rather than pay this spell's mana cost", with their conditions.</summary>
     static IEnumerable<(int Index, AlternativeCost Alternative)> Alternatives(CardDefinition card) =>
@@ -357,7 +366,7 @@ public sealed partial class Game
         if (alternative.If is { } condition && Conditions.Evaluate(condition, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) != true)
             return false;
         var mana = new[] { alternative.Cost, alternative.Additional }.OfType<PayMana>().Aggregate(ManaCost.Free, (sum, m) => sum.Plus(ManaCost.Parse(string.Concat(m.Symbols))));
-        return ManaPayment.CanPay(State, player, mana.Plus(RequiredAdditionalMana(obj.Card)), HasConvoke(obj.Card), new ManaPayment.Purpose(Spell: obj))
+        return ManaPayment.CanPay(State, player, mana.Plus(RequiredAdditionalMana(obj.Card)), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))
             && new[] { alternative.Cost, alternative.Additional }.Where(c => c is not null and not MTGRulesIR.Model.PayMana).All(c => AdditionalPayable(c, player, obj.Id, 0))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0));
     }
@@ -374,7 +383,7 @@ public sealed partial class Game
             return [];
         var emerge = ManaCost.Parse(string.Concat(symbols.Symbols));
         return State.Battlefield.Where(x => x.Controller == player && Characteristics.Of(State, x).IsCreature
-                && ManaPayment.CanPay(State, player, CostToCast(obj, player, emerge.AdjustGeneric(-x.Card.ManaCost.ManaValue).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj.Card), new ManaPayment.Purpose(Spell: obj)))
+                && ManaPayment.CanPay(State, player, CostToCast(obj, player, emerge.AdjustGeneric(-x.Card.ManaCost.ManaValue).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj)))
             .ToImmutableList();
     }
 

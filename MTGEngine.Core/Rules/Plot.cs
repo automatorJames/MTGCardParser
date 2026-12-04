@@ -88,7 +88,7 @@ public sealed partial class Game
     }
 
     bool KeywordCastPayable(GameObject obj, PlayerId player, Cost cost) =>
-        (cost is not PayMana mana || ManaPayment.CanPay(State, player, ManaCost.Parse(string.Concat(mana.Symbols)).Plus(RequiredAdditionalMana(obj.Card)), HasConvoke(obj.Card), new ManaPayment.Purpose(Spell: obj)))
+        (cost is not PayMana mana || ManaPayment.CanPay(State, player, ManaCost.Parse(string.Concat(mana.Symbols)).Plus(RequiredAdditionalMana(obj.Card)), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj)))
         && AdditionalCostsOf(obj.Card).All(c => AdditionalPayable(c, player, obj.Id, 0));
 
     /// <summary>The keyword cost and option for a keyword alternative index; null for other indices.</summary>

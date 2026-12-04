@@ -404,4 +404,4 @@ public sealed record ControlPlayer(Selector Player, string Period) : Effect;
 public sealed record ActivateAnyTime(Selector Abilities, bool AnyPlayersTurn = false, Duration Duration = null) : Effect;
 
 /// <summary>A limit on how many creatures can attack or block each combat: "no more than two creatures can attack each combat".</summary>
-public sealed record CombatantLimit(Quantity Count, string Action) : Effect;
+public sealed record CombatantLimit(Quantity Count, string Action, Selector Recipient = null) : Effect;

@@ -26,6 +26,7 @@ public sealed partial class Lowerer
             new Controls(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanent, ctx), Connective: g.Connective.ToString()));
 
         Rule<G.UntilThisLeaves>((g, ctx) => new UntilThisLeaves());
+        Rule<G.ForTheRestOfTheGame>((g, ctx) => new RestOfGame());
 
         Rule<G.AtOrUntilPlayerPhase>((g, ctx) =>
         {

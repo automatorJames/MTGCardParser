@@ -52,6 +52,9 @@ public sealed record While(Condition Condition) : Duration;
 /// <summary>Until the card leaves the battlefield.</summary>
 public sealed record UntilThisLeaves : Duration;
 
+/// <summary>"For the rest of the game".</summary>
+public sealed record RestOfGame : Duration;
+
 /// <summary>Until an event happens: "until this card is cast from exile".</summary>
 public sealed record UntilEvent(Event Event) : Duration;
 

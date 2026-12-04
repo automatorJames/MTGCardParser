@@ -44,7 +44,7 @@ public sealed partial class Game
         // Fuse: both halves as one spell for both costs, the first half's effects resolving before the second's.
         if (card.Layout == CardLayout.Split && card.Keywords.Contains("Fuse") && back.Keywords.Contains("Fuse")
             && TargetsAvailable(SpellSlots(card), player, obj.Id) && TargetsAvailable(SpellSlots(back), player, obj.Id) && ModesAvailable(card, player, obj.Id) && ModesAvailable(back, player, obj.Id)
-            && ManaPayment.CanPay(State, player, CostToCast(obj, player, card.ManaCost.WithX(0).Plus(back.ManaCost.WithX(0)), null), HasConvoke(card), new ManaPayment.Purpose(Spell: obj)))
+            && ManaPayment.CanPay(State, player, CostToCast(obj, player, card.ManaCost.WithX(0).Plus(back.ManaCost.WithX(0)), null), HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj)))
             yield return new CastSpell(obj.Id, 0, Alternative: FusedCast);
     }
 

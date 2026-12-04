@@ -30,6 +30,9 @@ public sealed partial class Game
         // Creatures that attack each combat if able do.
         attackers = attackers.AddRange(candidates.Where(id => !attackers.Contains(id) && Characteristics.Of(State, State.Object(id)).Cant("MustAttack")));
         attackers = SettleAttackers(attackers, candidates, active);
+        // "No more than two creatures can attack each combat."
+        if (CombatantLimitFor("Attack", _defender) is { } mostAttackers && attackers.Count > mostAttackers)
+            attackers = attackers.Take(Math.Max(0, mostAttackers)).ToImmutableList();
         // "Can't attack alone."
         if (attackers.Count == 1 && Characteristics.Of(State, State.Object(attackers[0])).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r)))
             attackers = [];
@@ -144,6 +147,13 @@ public sealed partial class Game
         foreach (var blocker in blockers)
             if (Characteristics.Of(State, blocker).Cant("MustBlock") && chosen.All(x => x.Blocker != blocker.Id) && legal.FirstOrDefault(x => x.Blocker == blocker.Id) is { Blocker.Value: > 0 } forced)
                 chosen.Add(forced);
+
+        // "No more than two creatures can block each combat."
+        if (CombatantLimitFor("Block", defender) is { } mostBlockers)
+        {
+            var allowed = chosen.Select(x => x.Blocker).Distinct().Take(Math.Max(0, mostBlockers)).ToHashSet();
+            chosen.RemoveAll(x => !allowed.Contains(x.Blocker));
+        }
 
         // "Can't be blocked except by three or more creatures", "can't be blocked by more than one creature".
         foreach (var attacker in attackers)

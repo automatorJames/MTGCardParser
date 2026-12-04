@@ -17,7 +17,7 @@ public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Con
 public sealed record ObjectCeased(ObjectId Object) : GameEvent;
 public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order) : GameEvent;
 public sealed record Drew(PlayerId Player, ObjectId? Card) : GameEvent;
-public sealed record Tapped(ObjectId Object) : GameEvent;
+public sealed record Tapped(ObjectId Object, PlayerId? By = null) : GameEvent;
 public sealed record Untapped(ObjectId Object) : GameEvent;
 public sealed record DamageDealt(ObjectId? Source, TargetRef Target, int Amount, bool Combat, bool Lifelink = false, bool Deathtouch = false, bool AsCounters = false) : GameEvent;
 public sealed record LifeChanged(PlayerId Player, int Delta, string Reason) : GameEvent;

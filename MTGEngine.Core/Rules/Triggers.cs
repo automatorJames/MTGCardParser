@@ -569,6 +569,28 @@ public static class Triggers
                 return new Matched(true, TargetRef.Of(thrown.Card));
             }
 
+            // "Whenever you tap an untapped creature an opponent controls": an effect of yours tapped it.
+            case EffectEvent { Effect: Tap { Objects: ObjectSelector tapping } } when evt is Tapped { By: { } tapper } tapped:
+            {
+                if (tapper != source.Controller || before.Object(tapped.Object) is not { } untapped)
+                    return null;
+                return new Matched(Filters.Matches(before, tapping.Filter, untapped, source.Controller, source.Id), TargetRef.Of(tapped.Object));
+            }
+
+            // "Whenever an opponent searches their library".
+            case PlayerAction { Action: "SearchedLibrary" } searching when evt is LibrarySearched searched:
+                return new Matched(PlayerIs(searching.Player, searched.Player, source), TargetRef.Of(searched.Player));
+
+            // "Whenever you sacrifice a permanent".
+            case PlayerAction { Action: "Sacrifice", What: null or ObjectSelector } sacrificing when evt is Sacrificed given:
+            {
+                if (!PlayerIs(sacrificing.Player, given.Player, source))
+                    return null;
+                var given_ = before.Object(given.Object) ?? after.Object(given.Object);
+                var wanted = sacrificing.What as ObjectSelector;
+                return new Matched(wanted is null || given_ is not null && Filters.Matches(before, wanted.Filter, given_ with { Zone = Zone.Battlefield }, source.Controller, source.Id, wanted.Other ? source.Id : null), TargetRef.Of(given.Object));
+            }
+
             case EffectEvent { Effect: Sacrifice sacrifice } when evt is Sacrificed sacrificed:
             {
                 if (!PlayerIs(sacrifice.Player, sacrificed.Player, source))

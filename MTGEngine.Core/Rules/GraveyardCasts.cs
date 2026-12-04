@@ -120,7 +120,7 @@ public sealed partial class Game
             return false;
         var harmonize = ManaCost.Parse(string.Concat(symbols.Symbols)).WithX(0);
         var biggest = State.Battlefield.Where(x => x.Controller == player && !x.Tapped).Select(x => Characteristics.Of(State, x)).Where(x => x.IsCreature).Select(x => x.Power).DefaultIfEmpty(0).Max();
-        return ManaPayment.CanPay(State, player, CostToCast(obj, player, harmonize.AdjustGeneric(-Math.Max(0, biggest)).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj.Card), new ManaPayment.Purpose(Spell: obj));
+        return ManaPayment.CanPay(State, player, CostToCast(obj, player, harmonize.AdjustGeneric(-Math.Max(0, biggest)).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj));
     }
 
     /// <summary>Harmonize, as the spell is cast: the caster may tap a creature they control, and the harmonize cost less that creature's power is what's paid.</summary>

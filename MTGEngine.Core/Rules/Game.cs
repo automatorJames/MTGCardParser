@@ -463,7 +463,12 @@ public sealed partial class Game
 
             case Step.Draw:
                 if (State.Turn > 1)
-                    Draw(active, 1);
+                {
+                    // The first card a player draws in their draw step ("except the first one you draw in each of your draw steps").
+                    _drawStepDraw = true;
+                    try { Draw(active, 1); }
+                    finally { _drawStepDraw = false; }
+                }
                 Priority();
                 return;
 
@@ -530,6 +535,9 @@ public sealed partial class Game
     /// <summary>A player's maximum hand size: seven, as static abilities set it, raise or lower it, or remove it.</summary>
     int MaxHandSizeFor(PlayerId player)
     {
+        // "You have no maximum hand size for the rest of the game."
+        if (State.LifeGainBanList.Any(x => x.Action == "NoMaximumHandSize" && x.Players.Contains(player)))
+            return int.MaxValue;
         var size = MaxHandSize;
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
         {
@@ -1962,7 +1970,8 @@ public sealed partial class Game
             return false;
         foreach (var (evt, before, after) in pending)
         {
-            var fromEvent = Triggers.For(evt, after, before).ToList();
+            // "Creatures entering don't cause abilities to trigger."
+            var fromEvent = CausesNoTriggers(evt, before, after) ? [] : Triggers.For(evt, after, before).ToList();
             triggered.AddRange(fromEvent);
             triggered.AddRange(AdditionalTriggersFor(evt, fromEvent, after));
             // "Until a player casts a creature spell", "until this card is cast from exile": a lasting effect ends on its event.
@@ -2321,8 +2330,9 @@ public sealed partial class Game
             Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch));
             if (infect)
                 Emit(new PoisonChanged(target.Player.Value, amount));
-            else
-                Emit(new LifeChanged(target.Player.Value, -amount, "damage"));
+            // "Damage that would reduce your life total to less than 1 reduces it to 1 instead": the damage is dealt all the same.
+            else if (LifeLostToDamage(target.Player.Value, amount) is > 0 and var lost)
+                Emit(new LifeChanged(target.Player.Value, -lost, "damage"));
             if (combat && toxic > 0)
                 Emit(new PoisonChanged(target.Player.Value, toxic));
         }
@@ -2397,10 +2407,11 @@ public sealed partial class Game
         MoveToZone(id, Zone.Graveyard);
     }
 
-    public void Tap(ObjectId id)
+    /// <summary>Taps a permanent; <paramref name="by"/> is the player whose effect taps it ("whenever you tap an untapped creature an opponent controls").</summary>
+    public void Tap(ObjectId id, PlayerId? by = null)
     {
         if (State.Object(id) is { Zone: Zone.Battlefield, Tapped: false })
-            Emit(new Tapped(id));
+            Emit(new Tapped(id, by));
     }
 
     public void Untap(ObjectId id)

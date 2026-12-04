@@ -46,6 +46,79 @@ public sealed partial class Game
             || !traits.Types.Contains("Land") && Barred(player, "PayLifeOrSacrificeNonlandPermanentsAsCosts");
     }
 
+    /// <summary>
+    /// The life <paramref name="player"/> loses to <paramref name="amount"/> damage: all of it, unless "damage that would reduce your
+    /// life total to less than 1 reduces it to 1 instead" holds for them (a permanent's rule, or one an effect set up for the turn).
+    /// </summary>
+    int LifeLostToDamage(PlayerId player, int amount)
+    {
+        var life = State.Player(player).Life;
+        foreach (var (floor, reducedTo) in LifeFloors(player))
+            if (life - amount < floor)
+                amount = Math.Max(0, life - reducedTo);
+        return amount;
+    }
+
+    IEnumerable<(int Floor, int ReducedTo)> LifeFloors(PlayerId player)
+    {
+        foreach (var held in State.LifeGainBanList)
+            if (held.Action?.Split(':') is ["LifeTotalFloor", var floor, var reducedTo] && held.Players.Contains(player))
+                yield return (int.Parse(floor), int.Parse(reducedTo));
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State))
+            if (effect is LifeTotalFloor standing && Resolver.Players(State, standing.Player ?? new PlayerSelector(PlayerKind.You), source.Controller, source.Id).Contains(player))
+            {
+                var ctx = EffectContext.Snapshot(State, source.Controller, source.Id);
+                yield return (Quantities.Evaluate(standing.Floor, ctx) ?? 1, Quantities.Evaluate(standing.ReducedTo, ctx) ?? 1);
+            }
+    }
+
+    /// <summary>
+    /// "Creatures entering don't cause abilities to trigger", "creatures entering or dying don't cause abilities to trigger":
+    /// whether this event is such a permanent's entering or dying while a permanent says so. What entered is judged as it
+    /// is on the battlefield, and what died as it last was there (as are the permanents saying so).
+    /// </summary>
+    bool CausesNoTriggers(GameEvent evt, GameState before, GameState after)
+    {
+        if (evt is not ZoneMoved moved)
+            return false;
+        var entering = moved.To == Zone.Battlefield && moved.From != Zone.Battlefield;
+        var dying = moved.From == Zone.Battlefield && moved.To == Zone.Graveyard;
+        if (!entering && !dying)
+            return false;
+        var state = entering ? after : before;
+        if (state.Object(moved.Object) is not { } subject)
+            return false;
+        foreach (var (effect, source) in Characteristics.ActiveStatics(state))
+            if (effect is EventsDontTrigger silence && silence.Events.Contains(entering ? "Entering" : "Dying")
+                && SilencedKinds(silence.Objects).Any(kind => Filters.Matches(state, kind.Filter, subject, source.Controller, source.Id)))
+                return true;
+        return false;
+    }
+
+    /// <summary>The kinds of permanent an "… entering don't cause abilities to trigger" names; none when it isn't understood.</summary>
+    public static IReadOnlyList<ObjectSelector> SilencedKinds(Selector objects) =>
+        objects switch
+        {
+            ObjectSelector one => [one],
+            Union { Members: var members } when members.All(x => x is ObjectSelector) => members.Cast<ObjectSelector>().ToList(),
+            _ => [],
+        };
+
+    /// <summary>
+    /// "No more than one creature can attack each combat", "no more than two creatures can attack you each combat", "no more
+    /// than one creature can block each combat": the most that may against <paramref name="defender"/>, or null for no limit.
+    /// </summary>
+    int? CombatantLimitFor(string action, PlayerId defender)
+    {
+        int? most = null;
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State))
+            if (effect is CombatantLimit limit && limit.Action == action
+                && (limit.Recipient is null || limit.Recipient is PlayerSelector { Kind: PlayerKind.You } && source.Controller == defender)
+                && Quantities.Evaluate(limit.Count, EffectContext.Snapshot(State, source.Controller, source.Id)) is { } count)
+                most = Math.Min(most ?? count, count);
+        return most;
+    }
+
     /// <summary>True while a spell's or ability's costs are being paid, so a sacrifice chosen then is one made as a cost.</summary>
     public bool PayingCosts { get; private set; }
 

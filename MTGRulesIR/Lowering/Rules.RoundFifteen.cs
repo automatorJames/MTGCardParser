@@ -61,7 +61,13 @@ public sealed partial class Lowerer
             new Conditional(
                 new Not(new WasCast(new Self(), new PlayerSelector(PlayerKind.You), During: new PhaseRef(nameof(G.Phase.MainPhase), Whose: new PlayerSelector(PlayerKind.You)))),
                 new Delayed(new PhaseEvent(new PhaseRef("Cleanup", Next: true)), new Sacrifice(new PlayerSelector(PlayerKind.ControllerOf, new Self()), new Self()))));
-        Rule<G.CombatantLimit>((g, ctx) => new CombatantLimit(QuantityOf(g.Count), g.Action.ToString()));
+        // "No more than two creatures can attack you each combat": whom the limit is about, when it names one.
+        Rule<G.CombatantLimit>((g, ctx) => new CombatantLimit(QuantityOf(g.Count), g.Action.ToString(), g.Attacked?.GetResolvedValue() switch
+        {
+            null => null,
+            G.AttackRecipient recipient => recipient.ToString() == "You" ? new PlayerSelector(PlayerKind.You) : new Reference(null, PatternOf(recipient)),
+            var other => LowerAs<Selector>(other, ctx),
+        }));
 
         // Conditions.
         Rule<G.RevealedOrControlledAsCast>((g, ctx) =>

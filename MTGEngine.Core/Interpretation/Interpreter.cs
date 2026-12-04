@@ -244,8 +244,26 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Until end of turn, damage that would reduce your life total to less than 1 reduces it to 1 instead": held for the turn (Game.LifeLostToDamage).
+            case Lasting { Effect: LifeTotalFloor floor } lasting when UntilTurn(lasting.Duration, state, ctx.Controller) is { } floorUntil:
+            {
+                var kept = Resolver.Players(floor.Player ?? new PlayerSelector(PlayerKind.You), ctx);
+                if (kept.Count > 0)
+                    game.Emit(new LifeGainBanned(new LifeGainBan(kept, floorUntil == -1 ? null : floorUntil, $"LifeTotalFloor:{Quantities.Evaluate(floor.Floor, ctx) ?? 1}:{Quantities.Evaluate(floor.ReducedTo, ctx) ?? 1}")));
+                return ctx;
+            }
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
+
+            // "You have no maximum hand size for the rest of the game", "until your next turn": held on the player (Game.MaxHandSizeFor).
+            case NoMaximumHandSize none when UntilTurn(none.Duration, state, ctx.Controller) is { } noneUntil:
+            {
+                var unlimited = Resolver.Players(none.Player ?? new PlayerSelector(PlayerKind.You), ctx);
+                if (unlimited.Count > 0)
+                    game.Emit(new LifeGainBanned(new LifeGainBan(unlimited, noneUntil == -1 ? null : noneUntil, "NoMaximumHandSize")));
+                return ctx;
+            }
 
             case Instead instead:
                 return Execute(instead.Effect, ctx);
@@ -424,7 +442,7 @@ public static class Interpreter
             {
                 var objects = Resolver.ForEffect(tap.Objects, ctx);
                 foreach (var id in objects)
-                    game.Tap(id);
+                    game.Tap(id, ctx.Controller);
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
@@ -1229,6 +1247,10 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "That player skips that draw": the draw being replaced just doesn't happen (Game.ReplaceDraw).
+            case Skip { Event: "ThatDraw" }:
+                return ctx;
+
             case Skip skip when Game.SkippableStep(skip.Phase?.Phase) is { } skipped:
             {
                 foreach (var player in skip.Player is null ? [ctx.Controller] : Resolver.Players(skip.Player, ctx))
@@ -1978,7 +2000,7 @@ public static class Interpreter
     public static int? UntilTurn(Duration duration, GameState state, PlayerId? you = null) =>
         duration switch
         {
-            null => -1,
+            null or RestOfGame => -1,
             // "Until the end of your next turn": the next turn that's yours (the lowering marks it as the end of your turn).
             UntilPhase { Phase: { Phase: "Turn", Part: "End", Whose: PlayerSelector { Kind: PlayerKind.You } } } => NextTurnOf(state, you ?? state.ActivePlayer),
             ThisTurn => state.Turn,
