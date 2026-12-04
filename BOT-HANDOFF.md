@@ -203,8 +203,14 @@ arena rules.jsonl a=search,CHANGE b=search against=search stop=1 decks=premodern
   search self-play games, labelled by who won; `bot-models/learned1-evaltrain.txt` is its training report). Its data is
   `%LocalAppData%\MTGBotWorker\data\pos-search1.jsonl`. Searching with it beat today's search on seed 811: **65 changed
   games better, 43 worse (p = 0.04)**, 50.2% against 47.0%. Not adopted: it needs the confirmation below.
-- `bot-models/learned1-linear.json`: the same data by logistic regression on every feature; its arena
-  (`/tmp/prem-learned1lin.txt`, seed 811, against the cached control) was running at the end of the session.
+- `bot-models/learned1-linear.json`: the same data by logistic regression on every feature. Its arena (seed 811, the
+  same cached control) stopped early at 99%: **54 changed games better, 29 worse (p = 0.008)**, 51.4% against 46.9% over
+  479 games, the stronger of the two. Confirm both on a new seed; the simpler linear model may be the one to adopt.
+- **Early stop with the pool crashed** (`stop=1 workers=1`: the cancelled batches threw out of `ArenaWorkers.Run`) before
+  printing the summary; fixed after the session's queue was built (the fix is untested on the pool: check the first early
+  stop prints its summary). queue27's later arenas use the old build and may crash the same way. A run's games are
+  always in its event log: `python tools/paired-from-events.py RUN_FOLDER CONTROL.txt` rebuilds the paired result
+  (run folders in `%LocalAppData%\MTGBotWorkeruns`, the control in `...\controls#c6805961bbc458127d8f9c.txt`).
 - **Still running at the end of the session** (untracked bash queues; they finish on their own; don't restart them):
   - `queue27` (`/tmp/queue27.sh`, build `/tmp/cu-labels`): after `prem-learned1lin`, a 1,200-game dump with the search's
     own values (`every=1`, `/tmp/pos-search2.jsonl`, `/tmp/evaldump-search2.txt`), three models trained on it
@@ -261,6 +267,7 @@ Since then (2026-12-03 and 12-04, paired replays unless noted):
 | Lands in hand past the fourth land (`LandsInHand` −0.8) | 58–45 over two seeds | adopted |
 | Overnight progress: today's search against the Dec 3 one | about 51% over 1,800 games (progress check and ladder) | the plateau |
 | Learned evaluation (`bot-models/learned1-network.json`) | 65–43 changed games (p 0.04), seed 811 | to confirm |
+| Learned evaluation, linear (`bot-models/learned1-linear.json`) | 54–29 changed games (p 0.008), seed 811 | to confirm |
 
 The search's edge by deck (the new reference): Storm +14 (15% against 1%) and Reanimator +23 (48% against 25%) are
 the weakest; Madness, Elves, Survival, The Rock and BW Control +47 to +52. Control decks score 42–56% with the
@@ -272,7 +279,7 @@ The user chose plan C on 2026-12-04: deck profiles first (done), then a learned 
 with the fixed-opponent ladder as the yardstick (done). Single rules of thumb had plateaued: most fixes moved the score
 a point or less.
 1. **Confirm the learned evaluation.** Read queue27's outputs (above) and record them. Then, on a build of the current
-   commit, run learned1 on a new seed and the ladder with it:
+   commit, run both learned1 models (network and linear) on a new seed and the ladder with the better one:
    ```
    arena rules.jsonl a=search,eval=bot-models/learned1-network.json b=search against=search stop=1 decks=premodern workers=1 pairs=300 seed=911 why="..."
    ladder rules.jsonl a=search,eval=bot-models/learned1-network.json results=/tmp/ladder-learned1.jsonl

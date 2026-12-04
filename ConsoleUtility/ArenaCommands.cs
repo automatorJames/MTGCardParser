@@ -275,7 +275,14 @@ static class ArenaCommands
         {
             // workers=1: this machine is one more box, like each worker: it takes batches from the same queue and plays
             // them in a process of its own, which is stopped if another box finishes them first. parallel=0 leaves it out.
-            ArenaWorkers.Run(Text("workers", "1"), rulesPath, settings, a, b, here, queue, Record, stop.Token).Wait();
+            try
+            {
+                ArenaWorkers.Run(Text("workers", "1"), rulesPath, settings, a, b, here, queue, Record, stop.Token).Wait();
+            }
+            // stop=1 cancels the boxes' batches: the games played so far are the result.
+            catch (AggregateException e) when (stop.IsCancellationRequested && e.Flatten().InnerExceptions.All(x => x is OperationCanceledException))
+            {
+            }
             // Every box gave up: the rest are played here.
             if (!queue.AllDone && !stop.IsCancellationRequested)
                 PlayHere(Math.Max(1, here));
