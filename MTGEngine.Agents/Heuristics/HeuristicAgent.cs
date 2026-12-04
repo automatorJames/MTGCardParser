@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = false, bool mulliganColors = false) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = false, bool mulliganColors = false, bool curve = false) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -261,7 +261,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return Best(x => CardRoles.Of(x.Card) == Role.Counter);
 
         if (mainPhase)
-            return Best(x => CastsOnMainPhase(state, me, x.Card));
+            return curve && Curve(state, me, spells.Where(x => CastsOnMainPhase(state, me, x.Card)).ToList()) is { } fill
+                ? fill : Best(x => CastsOnMainPhase(state, me, x.Card));
 
         if (!state.StackIsEmpty)
             return _rng.NextDouble() < instantChance / 4 ? Best(x => CardRoles.Of(x.Card) is not (Role.Counter or Role.Sweeper)) : null;
@@ -284,6 +285,36 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return _rng.NextDouble() < 0.5 ? Best(x => CardRoles.Of(x.Card) == Role.Trick) : null;
 
         return _rng.NextDouble() < instantChance / 4 ? Best(x => CardRoles.Of(x.Card) is Role.Other or Role.Permanent) : null;
+    }
+
+    /// <summary>
+    /// With <c>curve</c>: of the spells to cast now, the costliest of those that together use the most of its mana (two
+    /// two-drops over a three-drop with four lands), so the mana isn't left unspent. The mana is its untapped lands that
+    /// make mana and its pool, at least the costliest spell's (it's castable, so mana creatures and the like make up the
+    /// rest). Null when there's no choice to make: fewer than two spells, or too many to weigh.
+    /// </summary>
+    static int? Curve(GameState state, PlayerId me, List<(int Index, CardDefinition Card)> spells)
+    {
+        if (spells.Count is < 2 or > 10)
+            return null;
+        var costs = spells.Select(x => x.Card.ManaCost.ManaValue).ToArray();
+        var mana = Math.Max(costs.Max(), state.Battlefield.Count(x => x.Controller == me && !x.Tapped && x.Card.IsLand && LandColors(x.Card).MakesMana)
+            + state.Player(me).Pool.Total);
+        var (best, bestTotal, bestTop) = (0, -1, -1);
+        for (var set = 1; set < 1 << spells.Count; set++)
+        {
+            var (total, top) = (0, -1);
+            for (var i = 0; i < spells.Count; i++)
+                if ((set >> i & 1) != 0)
+                {
+                    total += costs[i];
+                    if (top < 0 || costs[i] > costs[top])
+                        top = i;
+                }
+            if (total <= mana && (total > bestTotal || total == bestTotal && costs[top] > costs[bestTop]))
+                (best, bestTotal, bestTop) = (set, total, top);
+        }
+        return bestTop < 0 ? null : spells[bestTop].Index;
     }
 
     static CardDefinition CardOf(GameState state, LegalAction action) => action is CastSpell cast ? state.Object(cast.Card)?.Card : null;

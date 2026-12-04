@@ -270,4 +270,33 @@ public sealed class HeuristicTests
         Assert.Equal("Forest", LandPlayed(scaling: true));
         Assert.NotNull(HeuristicAgent.ScalesWith(Cards.Named("Gaea's Cradle")));
     }
+
+    /// <summary>Four Forests in play, a three-drop and two two-drops in hand: what the heuristic casts on its turn.</summary>
+    static string[] Cast(bool curve)
+    {
+        var (bear, ogre) = (Cards.Vanilla("Bear", "{1}{G}", 2, 2), Cards.Vanilla("Ogre", "{2}{G}", 3, 3));
+        var game = GameExtensions.Started(Cards.DeckOf("A", (bear, 2), (ogre, 1), (Cards.Basic("Forest"), 17)), Cards.DeckOf("B", (Cards.Basic("Island"), 20)),
+            new HeuristicAgent(1, instantChance: 0, abilityChance: 0, curve: curve), new PassiveAgent());
+        foreach (var card in game.State.Player(Me).Hand.ToList())
+            game.MoveToZone(card, Zone.Library);
+        void Put(string name, Zone zone) =>
+            game.MoveToZone(game.State.Player(Me).Library.Select(game.State.Object).First(x => x.Card.Name == name).Id, zone, Me);
+        for (var i = 0; i < 4; i++)
+            Put("Forest", Zone.Battlefield);
+        Put("Bear", Zone.Hand);
+        Put("Bear", Zone.Hand);
+        Put("Ogre", Zone.Hand);
+        // No land to play: the four Forests are all the mana.
+        foreach (var forest in game.State.Player(Me).Library.Where(id => game.State.Object(id).Card.IsLand).ToList())
+            game.MoveToZone(forest, Zone.Exile);
+        game.Run(maxTurns: 1);
+        return [.. game.State.Battlefield.Where(x => x.Controller == Me && !x.Card.IsLand).Select(x => x.Card.Name).Order()];
+    }
+
+    [Fact]
+    public void CurveSpendsAllTheMana()
+    {
+        Assert.Equal(["Bear", "Bear"], Cast(curve: true));
+        Assert.Equal(["Ogre"], Cast(curve: false));
+    }
 }
