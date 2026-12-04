@@ -34,6 +34,8 @@ public static class EvaluationTerms
             "How soon the player's creatures could kill the opponent if unblocked: two for one turn, one for two, half for four."),
         new("Resources", 1, (board, p) => ResourceValue(board.State.Player(p)),
             "Energy, speed, dungeon progress and the city's blessing."),
+        new("LandsInHand", 0, (board, p) => ExtraLands(board.State, p),
+            "Land cards in hand once four lands are in play: a flooded hand counts less than one of spells (Hand counts every card alike). Off (0) unless a weights file sets it."),
     ];
 
     /// <summary>10·(1 − e^(−life/8)): a point of life is worth more the less there is.</summary>
@@ -121,6 +123,10 @@ public static class EvaluationTerms
         var turns = Math.Ceiling(life / (double)power);
         return 2 / turns;
     }
+
+    static double ExtraLands(GameState state, PlayerId player) =>
+        state.Battlefield.Count(x => x.Controller == player && x.Card.IsLand) < 4 ? 0
+            : state.Player(player).Hand.Count(id => state.Object(id) is { Card.IsLand: true });
 
     static double ResourceValue(PlayerState player) =>
         0.1 * player.Energy + 0.2 * player.Speed + 0.2 * player.DungeonRoom + 1.0 * player.DungeonsCompleted + (player.CitysBlessing ? 0.5 : 0);
