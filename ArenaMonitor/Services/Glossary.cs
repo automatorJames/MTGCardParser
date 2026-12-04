@@ -46,6 +46,7 @@ public static class Glossary
         new("ramp", "Heuristic", "on", "Activate a mana source payment doesn't tap (Lotus Petal, Gaea's Cradle) when that makes a spell castable."),
         new("reanimate", "Heuristic", "on", "Don't cast Exhume-like spells with nothing of its own to return."),
         new("removalworth", "Heuristic", "0", "Hold removal until the opponent has a creature it would kill worth at least this much by the evaluation (a 1/1 0.9, a 2/2 1.4, a 3/3 1.9); 0 spends it on any creature."),
+        new("tricks", "Heuristic", "off", "Combat tricks on defence too: a blocker gets a pump half the time, as an attacker does, and a pump in combat goes on a creature that is fighting (blocking, or attacking and blocked) rather than the most valuable one."),
     ];
 
     public static readonly IReadOnlyList<Entry> Arena =

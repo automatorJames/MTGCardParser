@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -254,7 +254,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             });
 
         if (!myTurn && state.Step is Step.DeclareAttackers or Step.DeclareBlockers && state.Battlefield.Any(x => x.Attacking))
-            return Best(x => CardRoles.Of(x.Card) == Role.Removal && WorthRemoving(state, me, CardRoles.Reach(x.Card)));
+            return Best(x => CardRoles.Of(x.Card) == Role.Removal && WorthRemoving(state, me, CardRoles.Reach(x.Card)))
+                // With combatTricks, a blocker of its own gets a trick as an attacker would.
+                ?? (combatTricks && state.Step == Step.DeclareBlockers && state.Battlefield.Any(x => x.Controller == me && x.Blocking is not null) && _rng.NextDouble() < 0.5
+                    ? Best(x => CardRoles.Of(x.Card) == Role.Trick) : null);
 
         if (myTurn && state.Step == Step.DeclareBlockers && state.Battlefield.Any(x => x.Controller == me && x.Attacking))
             return _rng.NextDouble() < 0.5 ? Best(x => CardRoles.Of(x.Card) == Role.Trick) : null;
@@ -383,7 +386,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
 
     IEnumerable<TargetRef> Targets(GameState state, ChooseTargets targets)
     {
-        var score = Scorer(state, targets, fetchLands, animateLands);
+        var score = Scorer(state, targets, fetchLands, animateLands, combatTricks);
         var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
         // Up to the most allowed, but past the least required only those worth choosing.
         return ranked.Where((x, i) => i < targets.Min || i < targets.Max && x.Score > 0).Select(x => x.Target).ToList();
@@ -397,13 +400,13 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     }
 
     /// <summary>How good each candidate is to choose: by what the effect does to it when that's known, else by the prompt.</summary>
-    static Func<TargetRef, double> Scorer(GameState state, ChooseTargets targets, bool fetchLands, bool animateLands)
+    static Func<TargetRef, double> Scorer(GameState state, ChooseTargets targets, bool fetchLands, bool animateLands, bool combat = false)
     {
         var me = targets.Player;
         var purpose = targets.Prompt == "Choose a target" ? TargetIntent.Of(state, targets) : TargetPurpose.Unknown;
         Func<TargetRef, double> score;
         if (purpose.Intent != Intent.Unknown)
-            score = x => Aim(state, me, x, purpose);
+            score = x => Aim(state, me, x, purpose, combat);
         else if (targets.Prompt.StartsWith("Choose a target", StringComparison.OrdinalIgnoreCase))
             // Unknown effect: the opponents' things, the more valuable first, as most targeted effects are hostile.
             score = x => Mine(state, x, me) ? -1 - Worth(state, x) : 1 + Worth(state, x);
@@ -425,7 +428,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         || prompt.Contains("sacrifice", StringComparison.Ordinal) || prompt is "Tap" || prompt.StartsWith("Exploit") || prompt.StartsWith("Emerge");
 
     /// <summary>How good a target is for an effect that harms or helps it.</summary>
-    static double Aim(GameState state, PlayerId me, TargetRef target, TargetPurpose purpose)
+    static double Aim(GameState state, PlayerId me, TargetRef target, TargetPurpose purpose, bool combat = false)
     {
         var harm = purpose.Intent == Intent.Harm;
         if (target.IsPlayer)
@@ -440,7 +443,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var worth = Worth(state, target);
         var ours = Mine(state, target, me);
         if (!harm)
-            return ours ? 1 + worth : -1 - worth;
+            return ours ? 1 + worth + (combat && Fighting(state, target) ? 5 : 0) : -1 - worth;
         if (ours)
             return -5 - worth;
         // Damage that doesn't kill the creature is mostly wasted.
@@ -449,6 +452,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return 0.2 * worth;
         return 1 + worth;
     }
+
+    /// <summary>Whether the target is a creature in a fight this combat: blocking, or attacking and blocked (where a pump changes what dies).</summary>
+    static bool Fighting(GameState state, TargetRef target) =>
+        target.IsObject && state.Object(target.Object.Value) is { } obj
+        && (obj.Blocking is not null || obj.Attacking && state.Battlefield.Any(x => x.Blocks(obj.Id)));
 
     /// <summary>What a target is worth to whoever has it: a creature by the evaluation, a land less than other permanents, a spell on the stack a little.</summary>
     static double Worth(GameState state, TargetRef target, bool discarding = false)
