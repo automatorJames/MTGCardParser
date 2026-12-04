@@ -1997,9 +1997,25 @@ public sealed partial class Game
                 if ((lasting.WhileSource is { } holder ? after.Object(holder) ?? after.LastKnownOf(holder) : null) is { } source && Triggers.Match(lasting.Until, evt, source, after, before) is { Fires: true })
                     Emit(new TemporaryEffectEnded(lasting));
         }
-        // "Whenever one or more creatures die" triggers once for all that happened together.
-        var once = new HashSet<(ObjectId, TriggeredAbility)>();
-        triggered.RemoveAll(x => x.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } } && !once.Add((x.Source.Id, x.Ability)));
+        // "Whenever one or more creatures die" triggers once for all that happened together, and "that many" is how many
+        // did (or, of events with an amount of their own, their total).
+        var once = new Dictionary<(ObjectId, TriggeredAbility), int>();
+        for (var i = 0; i < triggered.Count; i++)
+        {
+            if (triggered[i].Ability.Trigger is not ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } })
+                continue;
+            var key = (triggered[i].Source.Id, triggered[i].Ability);
+            if (once.TryGetValue(key, out var first))
+            {
+                triggered[first] = triggered[first] with { Amount = (triggered[first].Amount ?? 1) + (triggered[i].Amount ?? 1) };
+                triggered.RemoveAt(i--);
+            }
+            else
+            {
+                once[key] = i;
+                triggered[i] = triggered[i] with { Amount = triggered[i].Amount ?? 1 };
+            }
+        }
 
         if (triggered.Count == 0)
             return false;

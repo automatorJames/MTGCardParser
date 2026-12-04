@@ -79,7 +79,13 @@ public static class Triggers
                         yield return new PendingTrigger(source, ability, other, source.Controller, AbilityIndex: index);
                 }
                 else if (Match(ability.Trigger, evt, source, after, before) is { } matched && matched.Fires)
+                {
                     yield return new PendingTrigger(source, ability, matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount);
+                    // "Whenever a creature you control attacks": once for each that did (an ability limited to once each turn, once).
+                    if (matched.Others is { Count: > 0 } others && !(index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits once && once.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))))
+                        foreach (var other in others)
+                            yield return new PendingTrigger(source, ability, other, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount);
+                }
             }
         }
 
@@ -197,7 +203,12 @@ public static class Triggers
     }
 
     /// <summary>Whether a trigger fires, what it's about, and (when that's a player) the object its subject's selector matched ("that land").</summary>
-    internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null);
+    /// <summary>
+    /// A trigger matched against an event: what it's about, the amount of the event ("that much damage", "that many"),
+    /// and, where one event is several things happening ("whenever a creature you control attacks", of a declaration
+    /// of three), the other things it fires for.
+    /// </summary>
+    internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null, ImmutableList<TargetRef> Others = null);
 
     internal static bool Victim(TargetRef target, PlayerId criminal, GameState state) =>
         target.IsPlayer ? target.Player != criminal
@@ -381,10 +392,11 @@ public static class Triggers
                 return new Matched(PlayerIs(hurt.Player, blow.Target.Player.Value, source), blow.Target, Amount: blow.Amount);
 
             case PlayerEvent { Event: "Attacks" } attacks when evt is AttackersDeclared { Attackers.Count: > 0 } declared:
-                return new Matched(PlayerIs(attacks.Player, declared.Player, source), TargetRef.Of(declared.Player));
+                return new Matched(PlayerIs(attacks.Player, declared.Player, source), TargetRef.Of(declared.Player), Amount: declared.Attackers.Count);
 
             case PlayerEvent { Event: "DiscardsACard" or "CyclesOrDiscardsACard" } discards when evt is Discarded discarded:
-                return new Matched(PlayerIs(discards.Player, discarded.Player, source) && (discards.Event == "DiscardsACard" || discarded.Card != source.Id), TargetRef.Of(discarded.Player));
+                // One event for each card: "whenever you discard one or more cards, create that many" makes one for each.
+                return new Matched(PlayerIs(discards.Player, discarded.Player, source) && (discards.Event == "DiscardsACard" || discarded.Card != source.Id), TargetRef.Of(discarded.Player), Amount: 1);
 
             case PlayerEvent { Event: "CyclesACard" or "CyclesOrDiscardsACard" } cycles when evt is AbilityActivated { Item.Costs: { } costs } cycled && costs.Any(x => x is DiscardThis { Cycling: true }):
                 return new Matched(PlayerIs(cycles.Player, cycled.Item.Controller, source) && (cycles.Event == "CyclesACard" || cycled.Item.Source != source.Id), TargetRef.Of(cycled.Item.Controller));
@@ -456,7 +468,7 @@ public static class Triggers
                     return null;
                 var count = declared.Attackers.Count(id => attacked.What is not ObjectSelector selector || after.Object(id) is { } attacker && Filters.Matches(after, selector.Filter, attacker, source.Controller, source.Id));
                 var wanted = attacked.What is ObjectSelector { Count: Bound bound } && bound.Value is Fixed least ? (bound.Comparison, least.Value) : (Comparison.GreaterOrEqual, 1);
-                return new Matched(Filters.Compare(count, wanted.Item1, wanted.Item2), TargetRef.Of(declared.Player));
+                return new Matched(Filters.Compare(count, wanted.Item1, wanted.Item2), TargetRef.Of(declared.Player), Amount: count);
             }
 
             case PlayerAction { Action: "Activate" } activated when evt is AbilityActivated ability:
@@ -665,18 +677,18 @@ public static class Triggers
                 "BecomesUntapped" when evt is Untapped untapped => Subject(trigger, untapped.Object, source, after, before),
                 "DealsCombatDamageToAPlayer" or "DealsCombatDamageToAPlayerOrPlaneswalker" or "DealsCombatDamageToAPlayerOrBattle" or "DealsCombatDamageToAnOpponent" or "DealsCombatDamageToYou"
                     when evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } dealer } combat && (name != "DealsCombatDamageToYou" || combat.Target.Player == source.Controller) && (name != "DealsCombatDamageToAnOpponent" || combat.Target.Player != source.Controller) =>
-                    Subject(trigger, dealer, source, after, before) is { Fires: true } m ? m with { Subject = combat.Target, Bound = dealer } : null,
+                    Subject(trigger, dealer, source, after, before) is { Fires: true } m ? m with { Subject = combat.Target, Bound = dealer, Amount = combat.Amount } : null,
                 "DealsCombatDamageToACreature" when evt is DamageDealt { Combat: true, Source: { } dealer5 } combat5 && Recipient("DealsDamageToACreature", combat5, source, after) =>
-                    Subject(trigger, dealer5, source, after, before) is { Fires: true } m5 ? m5 with { Subject = combat5.Target, Bound = dealer5 } : null,
+                    Subject(trigger, dealer5, source, after, before) is { Fires: true } m5 ? m5 with { Subject = combat5.Target, Bound = dealer5, Amount = combat5.Amount } : null,
                 "LeaveYourGraveyard" or "LeavesYourGraveyard" when evt is ZoneMoved { From: Zone.Graveyard } left && before.Object(left.Object)?.Owner == source.Controller =>
                     Subject(trigger, left.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "DealsCombatDamage" when evt is DamageDealt { Combat: true, Source: { } dealer2 } combat2 =>
-                    Subject(trigger, dealer2, source, after, before) is { Fires: true } m2 ? m2 with { Subject = combat2.Target, Bound = dealer2 } : null,
+                    Subject(trigger, dealer2, source, after, before) is { Fires: true } m2 ? m2 with { Subject = combat2.Target, Bound = dealer2, Amount = combat2.Amount } : null,
                 "DealsDamage" or "DealsDamageToAPlayer" or "DealsDamageToAnOpponent" or "DealsDamageToACreature" or "DealsDamageToYou" or "DealsDamageToAPlayerOrPlaneswalker"
                     when evt is DamageDealt { Source: { } dealer3 } any && Recipient(name, any, source, after) =>
-                    Subject(trigger, dealer3, source, after, before) is { Fires: true } m3 ? m3 with { Subject = any.Target, Bound = dealer3 } : null,
+                    Subject(trigger, dealer3, source, after, before) is { Fires: true } m3 ? m3 with { Subject = any.Target, Bound = dealer3, Amount = any.Amount } : null,
                 "IsDealtDamage" or "IsDealtCombatDamage" when evt is DamageDealt { Target.IsObject: true } hit && (name == "IsDealtDamage" || hit.Combat) =>
-                    Subject(trigger, hit.Target.Object.Value, source, after, before) is { Fires: true } m4 ? m4 with { Subject = hit.Source is { } s ? TargetRef.Of(s) : null } : null,
+                    Subject(trigger, hit.Target.Object.Value, source, after, before) is { Fires: true } m4 ? m4 with { Subject = hit.Source is { } s ? TargetRef.Of(s) : null, Amount = hit.Amount } : null,
                 "Cast" when evt is SpellCast cast && cast.Item.Spell is { } spellId =>
                     Subject(trigger, spellId, source, after, before),
                 "Countered" when evt is Countered countered && before.Stack.FirstOrDefault(x => x.Id == countered.StackId)?.Spell is { } counteredSpell =>
@@ -712,8 +724,17 @@ public static class Triggers
             };
 
             // "Whenever this creature attacks while saddled."
-            if (result is { Fires: true } && trigger.While is { } condition && Conditions.Evaluate(condition, EffectContext.Snapshot(after, source.Controller, source.Id) with { Subject = result.Subject }) != true)
-                continue;
+            if (result is { Fires: true } && trigger.While is { } condition)
+            {
+                bool Holds(TargetRef? subject) => Conditions.Evaluate(condition, EffectContext.Snapshot(after, source.Controller, source.Id) with { Subject = subject }) == true;
+                var others = result.Others?.Where(x => Holds(x)).ToImmutableList();
+                if (Holds(result.Subject))
+                    result = result with { Others = others };
+                else if (others is { Count: > 0 })
+                    result = result with { Subject = others[0], Others = others.RemoveAt(0) };
+                else
+                    continue;
+            }
             if (result is { Fires: true })
                 return result;
         }
@@ -793,11 +814,17 @@ public static class Triggers
         return new Matched(fits, TargetRef.Of(id));
     }
 
+    /// <summary>
+    /// A trigger about the things one event names (the attackers of a declaration, the blockers): for each of them it
+    /// fits; "whenever one or more creatures you control attack" once, with how many did as its amount.
+    /// </summary>
     static Matched AnySubject(ObjectEvent trigger, IEnumerable<ObjectId> ids, GameObject source, GameState after)
     {
-        foreach (var id in ids)
-            if (Subject(trigger, id, source, after, null) is { Fires: true } matched)
-                return matched;
-        return null;
+        var all = ids.Select(id => Subject(trigger, id, source, after, null)).Where(x => x is { Fires: true }).ToList();
+        if (all.Count == 0)
+            return null;
+        return trigger.Subject is ObjectSelector { Count: Special { Kind: "OneOrMore" } }
+            ? all[0] with { Amount = all.Count }
+            : all[0] with { Others = all.Skip(1).Where(x => x.Subject is not null).Select(x => x.Subject.Value).ToImmutableList() };
     }
 }
