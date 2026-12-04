@@ -49,6 +49,43 @@ public static class CardRoles
     public static Animate Animation(IrNode ability) =>
         NodeWalker.Nodes(ability).OfType<Animate>().FirstOrDefault(a => a.Objects is Self && a.Types?.Contains("Creature") == true);
 
+    static readonly ConditionalWeakTable<IrNode, StrongBox<int>> _reach = new();
+    static readonly ConditionalWeakTable<CardDefinition, StrongBox<int>> _cardReach = new();
+
+    /// <summary>
+    /// The most toughness a removal spell kills through: its largest fixed damage or -N/-N. Destruction, exile, bouncing,
+    /// stealing and fighting, and damage of an amount not fixed, count as killing anything (<see cref="int.MaxValue"/>).
+    /// </summary>
+    public static int Reach(CardDefinition card) =>
+        _cardReach.GetValue(card, x => new StrongBox<int>(Reach(x.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes)))).Value;
+
+    /// <summary>The same for an activated ability (a pinger: its damage).</summary>
+    public static int Reach(IrNode ability) => _reach.GetValue(ability, x => new StrongBox<int>(Reach(NodeWalker.Nodes(x)))).Value;
+
+    static int Reach(IEnumerable<IrNode> nodes)
+    {
+        var reach = 0;
+        foreach (var node in nodes)
+            switch (node)
+            {
+                case Destroy or Exile or GainControl or Fight:
+                case ChangeZone { To.Zone: not "Battlefield" }:
+                    return int.MaxValue;
+                case DealDamage damage:
+                    foreach (var portion in damage.Portions)
+                        reach = portion.Amount is Fixed { Value: var amount } ? Math.Max(reach, amount) : int.MaxValue;
+                    break;
+                case Pump { Toughness: Fixed { Value: < 0 and var shrink } }:
+                    reach = Math.Max(reach, -shrink);
+                    break;
+                case Pump { Toughness: Negated }:
+                    return int.MaxValue;
+                case PutCounters { Counters.Kind: { } kind } when kind.StartsWith('-'):
+                    return int.MaxValue;
+            }
+        return reach == 0 ? int.MaxValue : reach;
+    }
+
     /// <summary>Whether the ability searches a library (a fetch land, a tutor): worth doing at once on its own turn.</summary>
     public static bool Searches(IrNode ability) => NodeWalker.Nodes(ability).Any(x => x is SearchLibrary);
 

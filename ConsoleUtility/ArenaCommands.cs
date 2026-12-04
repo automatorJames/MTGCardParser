@@ -60,10 +60,10 @@ static class ArenaCommands
             var own = parts.Skip(1).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x.ElementAtOrDefault(1) ?? "");
             double Real(string key, double fallback) => own.TryGetValue(key, out var v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : fallback;
             int Whole(string key, int fallback) => own.TryGetValue(key, out var v) ? int.Parse(v) : fallback;
-            var (instants, abilities, extra, yes) = (Real("instants", 0.25), Real("abilities", 0.08), Real("extra", 0.1), Real("yes", 1));
+            var (instants, abilities, extra, yes, worth) = (Real("instants", 0.25), Real("abilities", 0.08), Real("extra", 0.1), Real("yes", 1), Real("removalworth", 0));
             var (roles, lands, abilityRoles, mulligan) = (Whole("roles", 1) != 0, Whole("lands", 1) != 0, Whole("abilityroles", 1) != 0, Whole("mulligan", 1) != 0);
             var (fetch, animate, ramp, reanimate) = (Whole("fetch", 1) != 0, Whole("animate", 1) != 0, Whole("ramp", 1) != 0, Whole("reanimate", 1) != 0);
-            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate);
+            HeuristicAgent Heuristic(int s) => new(s, instantChance: instants, abilityChance: abilities, extraAttackerChance: extra, castByRole: roles, yesChance: yes, chooseLands: lands, abilitiesByRole: abilityRoles, mulligan: mulligan, fetchLands: fetch, animateLands: animate, ramp: ramp, skipEmptyReanimation: reanimate, removalWorth: worth);
             var searching = kind is "search" or "search-random" or "tree";
             var options = !searching ? null : search with
             {
@@ -113,7 +113,7 @@ static class ArenaCommands
             {
                 (shown["instants"], shown["abilities"], shown["extra"], shown["yes"]) = (instants, abilities, extra, yes);
                 (shown["roles"], shown["lands"], shown["abilityroles"], shown["mulligan"]) = (roles, lands, abilityRoles, mulligan);
-                (shown["fetch"], shown["animate"], shown["ramp"], shown["reanimate"]) = (fetch, animate, ramp, reanimate);
+                (shown["fetch"], shown["animate"], shown["ramp"], shown["reanimate"], shown["removalworth"]) = (fetch, animate, ramp, reanimate, worth);
             }
             // Which were set rather than left at their defaults: this agent's own, or the arena's for every agent.
             shown["given"] = own.Keys.Concat(searching ? arenaGiven : []).Distinct().ToList();

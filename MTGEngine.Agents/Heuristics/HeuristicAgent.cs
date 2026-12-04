@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -85,7 +85,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         !(skipEmptyReanimation && NothingToReanimate(state, me, card)) && CardRoles.Of(card) switch
         {
             Role.Permanent => !card.IsInstant,
-            Role.Removal => TheyHaveCreatures(state, me),
+            Role.Removal => WorthRemoving(state, me, CardRoles.Reach(card)),
             Role.Sweeper => Behind(state, me),
             Role.Counter or Role.Trick => false,
             Role.CardFlow => !card.IsInstant,
@@ -182,7 +182,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             Role.CardFlow when CardRoles.Searches(ability) => mainPhase,
             Role.CardFlow => !myTurn && state.Step == Step.End && state.StackIsEmpty,
-            Role.Removal or Role.Sweeper => state.StackIsEmpty && TheyHaveCreatures(state, me) && (mainPhase || !myTurn && (state.Step == Step.End || attacking)),
+            Role.Removal => state.StackIsEmpty && WorthRemoving(state, me, CardRoles.Reach(ability)) && (mainPhase || !myTurn && (state.Step == Step.End || attacking)),
+            Role.Sweeper => state.StackIsEmpty && TheyHaveCreatures(state, me) && (mainPhase || !myTurn && (state.Step == Step.End || attacking)),
             Role.Trick => state.StackIsEmpty && attacking && _rng.NextDouble() < 0.5,
             Role.Counter => opponentsSpellOnTop,
             Role.Animate => animateLands && state.StackIsEmpty && AnimateNow(state, me, a, ability, myTurn),
@@ -248,12 +249,12 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return Best(x => CardRoles.Of(x.Card) switch
             {
                 Role.CardFlow or Role.Permanent or Role.Other => true,
-                Role.Removal => TheyHaveCreatures(state, me),
+                Role.Removal => WorthRemoving(state, me, CardRoles.Reach(x.Card)),
                 _ => false,
             });
 
         if (!myTurn && state.Step is Step.DeclareAttackers or Step.DeclareBlockers && state.Battlefield.Any(x => x.Attacking))
-            return Best(x => CardRoles.Of(x.Card) == Role.Removal);
+            return Best(x => CardRoles.Of(x.Card) == Role.Removal && WorthRemoving(state, me, CardRoles.Reach(x.Card)));
 
         if (myTurn && state.Step == Step.DeclareBlockers && state.Battlefield.Any(x => x.Controller == me && x.Attacking))
             return _rng.NextDouble() < 0.5 ? Best(x => CardRoles.Of(x.Card) == Role.Trick) : null;
@@ -262,6 +263,17 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     }
 
     static CardDefinition CardOf(GameState state, LegalAction action) => action is CastSpell cast ? state.Object(cast.Card)?.Card : null;
+
+    /// <summary>
+    /// Whether removal has a target worth it now. With <c>removalWorth</c> above 0: a creature of the opponent's it would
+    /// kill (toughness left within <paramref name="reach"/>) and worth at least that much by the evaluation (a 1/1 0.9, a
+    /// 2/2 1.4, a 3/3 1.9), so it's held for a better target rather than spent on the first. Otherwise any creature of the
+    /// opponent's.
+    /// </summary>
+    bool WorthRemoving(GameState state, PlayerId me, int reach) =>
+        removalWorth <= 0 ? TheyHaveCreatures(state, me)
+        : state.Battlefield.Where(x => x.Controller != me).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Any(x => x.Traits.IsCreature && x.Traits.Toughness - x.Object.Damage <= reach && EvaluationTerms.CreatureValue(x.Object, x.Traits) >= removalWorth);
 
     static bool TheyHaveCreatures(GameState state, PlayerId me) => state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x).IsCreature);
 
