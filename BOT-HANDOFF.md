@@ -210,7 +210,7 @@ arena rules.jsonl a=search,CHANGE b=search against=search stop=1 decks=premodern
   printing the summary; fixed after the session's queue was built (the fix is untested on the pool: check the first early
   stop prints its summary). queue27's later arenas use the old build and may crash the same way. A run's games are
   always in its event log: `python tools/paired-from-events.py RUN_FOLDER CONTROL.txt` rebuilds the paired result
-  (run folders in `%LocalAppData%\MTGBotWorkeruns`, the control in `...\controls#c6805961bbc458127d8f9c.txt`).
+  (run folders in `%LocalAppData%\MTGBotWorker\runs`, the control in `...\controls\43c6805961bbc458127d8f9c.txt`).
 - **Still running at the end of the session** (untracked bash queues; they finish on their own; don't restart them):
   - `queue27` (`/tmp/queue27.sh`, build `/tmp/cu-labels`): after `prem-learned1lin`, a 1,200-game dump with the search's
     own values (`every=1`, `/tmp/pos-search2.jsonl`, `/tmp/evaldump-search2.txt`), three models trained on it
