@@ -1,0 +1,134 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+using MTGDuel.Server;
+using MTGDuel.Server.Bots;
+using MTGDuel.Server.Decks;
+using MTGDuel.Server.Logs;
+using MTGDuel.Server.Play;
+using MTGDuel.Server.Views;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace MTGDuel.Tests;
+
+/// <summary>The corpus and net decks, loaded once (a few seconds); the tests need the full rules file the server plays from.</summary>
+public sealed class Corpus
+{
+    public DuelSettings Settings { get; }
+    public DeckCatalog Catalog { get; }
+
+    public Corpus()
+    {
+        Settings = new DuelSettings { BotActionDelayMs = 0, LogsFolder = Path.Combine(Path.GetTempPath(), "MTGDuelTests", Guid.NewGuid().ToString("N")) };
+        Settings.ResolveAgainst(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../MTGDuel.Server")));
+        Catalog = new DeckCatalog(Settings.RulesPath, Settings.DecksFolder);
+    }
+}
+
+/// <summary>
+/// Whole matches through <see cref="Match"/>, a scripted "human" answering its prompts as a browser would, and the
+/// saved log replayed through the engine to the same end.
+/// </summary>
+public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClassFixture<Corpus>
+{
+    /// <summary>Answers each prompt as a careless human would: plays things at random, attacks with everything, never blocks.</summary>
+    sealed class ScriptedHuman(int seed) : IMatchSink
+    {
+        readonly Random _rng = new(seed);
+        public readonly ConcurrentQueue<MatchStatus> Statuses = new();
+        public readonly ConcurrentQueue<SeatView> Views = new();
+        public readonly ConcurrentQueue<LogLine> Lines = new();
+        public readonly ManualResetEventSlim Done = new();
+        public int Prompts;
+
+        public void View(Match match, int seat, SeatView view) => Views.Enqueue(view);
+        public void Log(Match match, int seat, IReadOnlyList<LogLine> lines)
+        {
+            foreach (var line in lines)
+                Lines.Enqueue(line);
+        }
+
+        public void Status(Match match, MatchStatus status)
+        {
+            Statuses.Enqueue(status);
+            if (status.Phase is "over" or "error")
+                Done.Set();
+        }
+
+        public void Prompt(Match match, int seat, PromptView prompt)
+        {
+            if (prompt is null)
+                return;
+            Prompts++;
+            var answer = prompt.Kind switch
+            {
+                "action" => new PromptAnswer(prompt.Seq, Index: _rng.NextDouble() < 0.3 ? prompt.Actions.First(x => x.Kind == "pass").Index : prompt.Actions[_rng.Next(prompt.Actions.Count)].Index),
+                "mulligan" => new PromptAnswer(prompt.Seq, Yes: true),
+                "targets" or "bottom" => new PromptAnswer(prompt.Seq, Targets: prompt.Candidates.Take(prompt.Min).ToList()),
+                "attackers" => new PromptAnswer(prompt.Seq, Objects: prompt.Attackers),
+                "blockers" => new PromptAnswer(prompt.Seq, Blocks: []),
+                "yesno" => new PromptAnswer(prompt.Seq, Yes: _rng.Next(2) == 0),
+                "number" => new PromptAnswer(prompt.Seq, Number: prompt.Min),
+                _ => new PromptAnswer(prompt.Seq),
+            };
+            match.Human(seat).Answer(answer);
+        }
+    }
+
+    [Fact]
+    public void Net_decks_load_and_some_are_playable()
+    {
+        var decks = corpus.Catalog.NetDecks;
+        foreach (var format in decks.GroupBy(x => x.Format))
+            output.WriteLine($"{format.Key}: {format.Count(x => x.Playable)} of {format.Count()} playable: {string.Join(", ", format.Where(x => x.Playable).Select(x => x.Id))}");
+        Assert.NotEmpty(decks);
+        Assert.Contains(decks, x => x.Playable);
+        Assert.All(decks, x => Assert.True(x.MainCount >= 40, $"{x.Id} has {x.MainCount} cards"));
+    }
+
+    string Deck(string archetype) => corpus.Catalog.NetDecks.First(x => x.Playable && x.Id.Contains(archetype)).Id;
+
+    [Fact]
+    public void A_human_plays_a_bot_and_the_log_replays_to_the_same_end()
+    {
+        var sink = new ScriptedHuman(3);
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, Deck("premodern/goblins")), new SeatSetup("Bot", false, new BotSpec("heuristic"), Deck("premodern/white-weenie"))], Seed: 11);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test");
+        match.Start();
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(3)), "the match didn't finish");
+        var status = sink.Statuses.Last();
+        output.WriteLine($"{status.Phase}: {string.Join("; ", status.Games.Select(g => $"game {g.GameNumber} won by seat {g.WinnerSeat} ({g.Reason}) on turn {g.Turns}"))} after {sink.Prompts} prompts, {sink.Views.Count} views");
+        Assert.Equal("over", status.Phase);
+        Assert.Null(status.Error);
+        var game = Assert.Single(status.Games);
+        Assert.True(sink.Prompts > 10);
+        Assert.Contains(sink.Lines, x => x.Kind == "cast");
+        // The human never sees the bot's hand.
+        Assert.All(sink.Views, v => Assert.All(v.Objects.Where(o => o.Zone == "Hand" && o.Owner != v.Viewer), o => Assert.True(o.Hidden)));
+
+        var replay = GameReplay.Read(game.LogPath);
+        var replayed = replay.Run(corpus.Catalog);
+        output.WriteLine($"replayed {replay.Answers.Count} answers to turn {replayed.State.Turn}");
+        Assert.Equal((int)replay.End["turns"], replayed.State.Turn);
+        Assert.Equal((int?)replay.End["winner"], replayed.State.Winner?.Value);
+    }
+
+    [Fact]
+    public void A_searching_bot_game_replays_exactly()
+    {
+        var sink = new ScriptedHuman(5);
+        var setup = new MatchSetup([new SeatSetup("Search", false, new BotSpec("search", new() { ["rollouts"] = "4" }), Deck("premodern/mono-black-aggro")),
+            new SeatSetup("Heuristic", false, new BotSpec("heuristic"), Deck("premodern/elves"))], Seed: 21);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test");
+        match.Start();
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(5)), "the match didn't finish");
+        var game = Assert.Single(sink.Statuses.Last().Games);
+        output.WriteLine($"won by seat {game.WinnerSeat} ({game.Reason}) on turn {game.Turns}");
+        var replay = GameReplay.Read(game.LogPath);
+        var lines = File.ReadAllLines(game.LogPath).Select(x => JsonNode.Parse(x)!).ToList();
+        Assert.Contains(lines, x => (string)x["type"] == "decision" && x["observation"] is not null);
+        var replayed = replay.Run(corpus.Catalog);
+        Assert.Equal((int)replay.End["turns"], replayed.State.Turn);
+        Assert.Equal((int?)replay.End["winner"], replayed.State.Winner?.Value);
+    }
+}

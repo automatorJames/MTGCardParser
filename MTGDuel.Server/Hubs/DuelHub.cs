@@ -1,0 +1,89 @@
+using System.Collections.Concurrent;
+using Microsoft.AspNetCore.SignalR;
+using MTGDuel.Server.Decks;
+using MTGDuel.Server.Play;
+using MTGDuel.Server.Views;
+
+namespace MTGDuel.Server.Hubs;
+
+/// <summary>The matches being played, by id.</summary>
+public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IHubContext<DuelHub> hub, EngineInfo engine)
+{
+    readonly ConcurrentDictionary<string, Match> _matches = new();
+
+    public Match Get(string id) => _matches.TryGetValue(id, out var match) ? match : throw new HubException($"No match {id}");
+
+    public IEnumerable<Match> All => _matches.Values;
+
+    public Match Create(MatchSetup setup)
+    {
+        Match match;
+        try
+        {
+            match = new Match(setup, catalog, settings, new HubSink(hub), engine.Commit);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+        _matches[match.Id] = match;
+        match.Start();
+        return match;
+    }
+
+    public void Remove(string id)
+    {
+        if (_matches.TryRemove(id, out var match))
+            match.Close();
+    }
+
+    /// <summary>Sends a match's updates to the groups of connections watching each seat ("id:seat") and the match ("id").</summary>
+    sealed class HubSink(IHubContext<DuelHub> hub) : IMatchSink
+    {
+        public void View(Match match, int seat, SeatView view) => _ = hub.Clients.Group($"{match.Id}:{seat}").SendAsync("view", view);
+        public void Prompt(Match match, int seat, PromptView prompt) => _ = hub.Clients.Group($"{match.Id}:{seat}").SendAsync("prompt", prompt);
+        public void Log(Match match, int seat, IReadOnlyList<LogLine> lines) => _ = hub.Clients.Group($"{match.Id}:{seat}").SendAsync("log", lines);
+        public void Status(Match match, MatchStatus status) => _ = hub.Clients.Group(match.Id).SendAsync("status", status);
+    }
+}
+
+/// <summary>
+/// The duel's real-time channel. A client creates a match, then joins a seat: it's sent the match status, the seat's
+/// view and pending prompt and the log so far, then every update. Answers, stops and the rest come back here.
+/// </summary>
+public sealed class DuelHub(MatchRegistry matches) : Hub
+{
+    public string CreateMatch(MatchSetup setup) => matches.Create(setup).Id;
+
+    public async Task JoinSeat(string matchId, int seat)
+    {
+        var match = matches.Get(matchId);
+        await Groups.AddToGroupAsync(Context.ConnectionId, match.Id);
+        await Groups.AddToGroupAsync(Context.ConnectionId, $"{match.Id}:{seat}");
+        await Clients.Caller.SendAsync("status", match.Status());
+        var (view, prompt, lines) = match.Snapshot(seat);
+        if (lines.Count > 0)
+            await Clients.Caller.SendAsync("log", lines);
+        if (view is not null)
+            await Clients.Caller.SendAsync("view", view);
+        await Clients.Caller.SendAsync("prompt", prompt);
+        if (match.Human(seat) is { } human)
+            await Clients.Caller.SendAsync("stops", human.Stops.Settings);
+    }
+
+    public void Answer(string matchId, int seat, PromptAnswer answer) => Human(matchId, seat).Answer(answer);
+
+    public void SetStops(string matchId, int seat, StopSettings stops) => Human(matchId, seat).Stops.Settings = stops;
+
+    public void SetPassMode(string matchId, int seat, PassMode mode) => Human(matchId, seat).Stops.SetMode(mode, matches.Get(matchId).CurrentTurn);
+
+    public void Concede(string matchId, int seat) => matches.Get(matchId).Concede(seat);
+
+    public void SetRevealAll(string matchId, int seat, bool on) => matches.Get(matchId).SetRevealAll(seat, on);
+
+    public string SubmitDeck(string matchId, int seat, List<DeckEntry> main, List<DeckEntry> side) => matches.Get(matchId).SubmitDeck(seat, main, side);
+
+    public void LeaveMatch(string matchId) => matches.Remove(matchId);
+
+    HumanSeat Human(string matchId, int seat) => matches.Get(matchId).Human(seat) ?? throw new HubException($"Seat {seat} isn't a human's.");
+}

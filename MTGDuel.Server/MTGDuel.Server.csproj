@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>True</TreatWarningsAsErrors>
+    <!-- The engine recurses deeply while resolving; games run on threads of their own with a large stack (see Match). -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MTGEngine.Core\MTGEngine.Core.csproj" />
+    <ProjectReference Include="..\MTGEngine.Agents\MTGEngine.Agents.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lifts the vulnerable 9.0.4 that Microsoft.Data.SqlClient (via MTGGlyphs) brings in. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+  </ItemGroup>
+
+</Project>

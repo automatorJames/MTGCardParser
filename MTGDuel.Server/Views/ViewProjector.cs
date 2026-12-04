@@ -1,0 +1,141 @@
+using MTGEngine.Core;
+
+namespace MTGDuel.Server.Views;
+
+/// <summary>
+/// What one player may see of a game: every public object with its current characteristics, their own hand, the
+/// cards they've been shown, and of everything else only that it's there (an opponent's hand as hidden ids, libraries
+/// as counts). With <c>revealAll</c> (a debug switch) nothing is hidden.
+/// </summary>
+public static class ViewProjector
+{
+    public sealed record Context(string MatchId, int GameNumber, Func<PlayerId, int> SeatOf, Func<PlayerId, ClockView> ClockOf, IReadOnlyDictionary<ObjectId, List<string>> Skipped);
+
+    public static SeatView Project(GameState state, PlayerId viewer, Context context, bool revealAll = false)
+    {
+        var objects = new List<ObjectView>();
+        var players = new List<PlayerView>();
+        foreach (var player in state.Players)
+        {
+            var knownLibrary = player.Library.Where(id => revealAll || state.Object(id)?.IsKnownTo(viewer) == true).ToList();
+            players.Add(new PlayerView(
+                player.Id.Value,
+                context.SeatOf(player.Id),
+                player.Name,
+                player.Life,
+                player.Poison,
+                player.Energy,
+                player.Library.Count,
+                player.Hand.Select(x => x.Value).ToList(),
+                player.Graveyard.Select(x => x.Value).ToList(),
+                player.Exile.Select(x => x.Value).ToList(),
+                knownLibrary.Select(x => x.Value).ToList(),
+                Mana(player.Pool),
+                player.LandsPlayedThisTurn,
+                player.Lost,
+                context.ClockOf(player.Id)));
+            foreach (var id in player.Hand.Concat(player.Graveyard).Concat(player.Exile).Concat(knownLibrary))
+                if (state.Object(id) is { } obj)
+                    objects.Add(View(state, obj, viewer, context, revealAll));
+        }
+        foreach (var obj in state.Objects.Values.Where(x => x.Zone is Zone.Battlefield or Zone.Stack or Zone.Command).OrderBy(x => x.Id.Value))
+            objects.Add(View(state, obj, viewer, context, revealAll));
+
+        var stack = state.Stack.Reverse().Select(item => StackItem(state, item, viewer, revealAll)).ToList();
+        return new SeatView(context.MatchId, context.GameNumber, viewer.Value, state.Turn, state.ActivePlayer.Value, state.Step.ToString(), state.Priority.Value,
+            players, objects, stack, state.Over, state.Winner?.Value, revealAll);
+    }
+
+    public static bool Visible(GameState state, GameObject obj, PlayerId viewer) =>
+        obj.Zone switch
+        {
+            Zone.Library => obj.IsKnownTo(viewer),
+            Zone.Hand => obj.Owner == viewer || obj.IsKnownTo(viewer),
+            _ => !obj.FaceDown || obj.Controller == viewer || obj.IsKnownTo(viewer),
+        };
+
+    static ObjectView View(GameState state, GameObject obj, PlayerId viewer, Context context, bool revealAll)
+    {
+        if (!revealAll && !Visible(state, obj, viewer))
+        {
+            // A face-down permanent shows as what it is to everyone: a 2/2 with no name.
+            return obj.Zone == Zone.Battlefield
+                ? new ObjectView(obj.Id.Value, obj.Zone.ToString(), obj.Owner.Value, obj.Controller.Value, true, FaceDown: true, Types: ["Creature"], Power: 2, Toughness: 2,
+                    Tapped: obj.Tapped, Damage: obj.Damage, Attacking: obj.Attacking, Blocking: obj.BlockingAll.Select(x => x.Value).ToList(), Counters: obj.Counters)
+                : new ObjectView(obj.Id.Value, obj.Zone.ToString(), obj.Owner.Value, obj.Controller.Value, true);
+        }
+        var card = obj.Card;
+        Characteristics traits = null;
+        if (obj.Zone is Zone.Battlefield or Zone.Stack)
+        {
+            try
+            {
+                traits = Characteristics.Of(state, obj);
+            }
+            catch (Exception)
+            {
+                // A view never stops the game; the printed values stand in.
+            }
+        }
+        var types = traits?.Types ?? card.Types;
+        var creature = types.Contains("Creature");
+        return new ObjectView(
+            obj.Id.Value,
+            obj.Zone.ToString(),
+            obj.Owner.Value,
+            obj.Controller.Value,
+            false,
+            Name: card.Name,
+            CardName: (obj.FrontFace ?? obj.OriginalCard ?? card).Name,
+            BackFace: obj.Transformed,
+            FaceDown: obj.FaceDown,
+            Token: obj.IsToken,
+            ManaCost: card.ManaCost?.ToString(),
+            Supertypes: Order(traits?.Supertypes ?? card.Supertypes),
+            Types: Order(types),
+            Subtypes: Order(traits?.Subtypes ?? card.Subtypes),
+            Colors: (traits?.Colors ?? card.Colors).Select(x => x.ToString()).Order().ToList(),
+            Keywords: Order(traits?.Keywords ?? card.Keywords),
+            Power: creature ? traits?.Power ?? card.Power : card.Power,
+            Toughness: creature ? traits?.Toughness ?? card.Toughness : card.Toughness,
+            BasePower: card.Power,
+            BaseToughness: card.Toughness,
+            Loyalty: types.Contains("Planeswalker") && obj.Zone == Zone.Battlefield ? obj.CountersOf("Loyalty") : card.Loyalty,
+            Counters: obj.Counters is { Count: > 0 } counters ? counters : null,
+            Damage: obj.Damage,
+            Tapped: obj.Tapped,
+            Sick: creature && obj.Zone == Zone.Battlefield && obj.EnteredThisTurn && traits?.HasKeyword("Haste") != true,
+            Attacking: obj.Attacking,
+            Blocking: obj.Blocking is null ? null : obj.BlockingAll.Select(x => x.Value).ToList(),
+            AttachedTo: obj.AttachedTo?.Value,
+            AttachedToPlayer: obj.AttachedToPlayer?.Value,
+            PhasedOut: obj.PhasedOut,
+            Skipped: context.Skipped.TryGetValue(obj.Id, out var skipped) ? skipped : null);
+    }
+
+    static List<string> Order(IEnumerable<string> values) => values?.Order(StringComparer.Ordinal).ToList() ?? [];
+
+    static StackItemView StackItem(GameState state, StackItem item, PlayerId viewer, bool revealAll)
+    {
+        var source = item.Source is { } id ? state.Object(id) ?? state.LastKnownOf(id) : null;
+        var spell = item.Spell is { } s ? state.Object(s) : null;
+        var hidden = spell is not null && !revealAll && !Visible(state, spell, viewer);
+        var text = hidden ? "a face-down spell" : item.Description ?? (spell is not null ? spell.Card.Name : source?.Card.Name);
+        return new StackItemView(
+            item.Id,
+            item.Controller.Value,
+            item.Kind.ToString(),
+            (item.Spell ?? item.Source)?.Value,
+            hidden ? null : (spell ?? source)?.Card.Name,
+            hidden ? null : (spell ?? source) is { } shown ? (shown.FrontFace ?? shown.OriginalCard ?? shown.Card).Name : null,
+            text,
+            item.Targets.Select(Target).ToList(),
+            item.X);
+    }
+
+    public static TargetView Target(TargetRef target) => new(target.Object?.Value, target.Player?.Value, target.Ability);
+
+    public static ManaView Mana(ManaPool pool) => new(
+        pool.Colored.GetValueOrDefault(Color.White), pool.Colored.GetValueOrDefault(Color.Blue), pool.Colored.GetValueOrDefault(Color.Black),
+        pool.Colored.GetValueOrDefault(Color.Red), pool.Colored.GetValueOrDefault(Color.Green), pool.Colorless);
+}

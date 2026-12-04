@@ -1,0 +1,120 @@
+namespace MTGDuel.Server.Views;
+
+// What the client is sent. Ids are the engine's: an object's ObjectId value, a player's PlayerId value (their place in
+// this game's turn order, so it changes between games of a match; Seat is the match's fixed seat).
+
+/// <summary>A game as one seat sees it.</summary>
+public sealed record SeatView(
+    string MatchId,
+    int GameNumber,
+    int Viewer,
+    int Turn,
+    int ActivePlayer,
+    string Step,
+    int PriorityPlayer,
+    IReadOnlyList<PlayerView> Players,
+    IReadOnlyList<ObjectView> Objects,
+    IReadOnlyList<StackItemView> Stack,
+    bool Over,
+    int? Winner,
+    bool RevealAll);
+
+public sealed record PlayerView(
+    int Id,
+    int Seat,
+    string Name,
+    int Life,
+    int Poison,
+    int Energy,
+    int LibraryCount,
+    IReadOnlyList<int> Hand,
+    IReadOnlyList<int> Graveyard,
+    IReadOnlyList<int> Exile,
+    IReadOnlyList<int> LibraryKnown,
+    ManaView Pool,
+    int LandsPlayedThisTurn,
+    bool Lost,
+    ClockView Clock);
+
+public sealed record ManaView(int W, int U, int B, int R, int G, int C);
+
+public sealed record ClockView(long RemainingMs, bool Running);
+
+/// <summary>
+/// A game object the seat can see, or (<see cref="Hidden"/>) one it knows only exists: a card in an opponent's hand.
+/// Characteristics are the current ones (after continuous effects); <see cref="BasePower"/> and the like are printed,
+/// for marking what's changed.
+/// </summary>
+public sealed record ObjectView(
+    int Id,
+    string Zone,
+    int Owner,
+    int Controller,
+    bool Hidden,
+    string Name = null,
+    string CardName = null,
+    bool BackFace = false,
+    bool FaceDown = false,
+    bool Token = false,
+    string ManaCost = null,
+    IReadOnlyList<string> Supertypes = null,
+    IReadOnlyList<string> Types = null,
+    IReadOnlyList<string> Subtypes = null,
+    IReadOnlyList<string> Colors = null,
+    IReadOnlyList<string> Keywords = null,
+    int? Power = null,
+    int? Toughness = null,
+    int? BasePower = null,
+    int? BaseToughness = null,
+    int? Loyalty = null,
+    IReadOnlyDictionary<string, int> Counters = null,
+    int Damage = 0,
+    bool Tapped = false,
+    bool Sick = false,
+    bool Attacking = false,
+    IReadOnlyList<int> Blocking = null,
+    int? AttachedTo = null,
+    int? AttachedToPlayer = null,
+    bool PhasedOut = false,
+    IReadOnlyList<string> Skipped = null);
+
+public sealed record TargetView(int? Object, int? Player, int? Ability = null);
+
+public sealed record StackItemView(int Id, int Controller, string Kind, int? Source, string SourceName, string CardName, string Text, IReadOnlyList<TargetView> Targets, int X);
+
+/// <summary>One thing a player with priority may do: <see cref="Kind"/> is pass, land, cast, activate or mana (a mana ability).</summary>
+public sealed record ActionOption(int Index, string Kind, int? Object, string Text, int MaxX = 0, bool Free = false, int Alternative = -1, bool Back = false, int AbilityIndex = -1);
+
+public sealed record BlockOption(int Blocker, int Attacker);
+
+/// <summary>
+/// A decision put to a seat. <see cref="Kind"/>: action, targets, mulligan, bottom, attackers, blockers, yesno, choose,
+/// number. Only the fields for its kind are set. <see cref="Seq"/> must come back with the answer.
+/// </summary>
+public sealed record PromptView(
+    long Seq,
+    int Player,
+    string Kind,
+    string Text,
+    IReadOnlyList<ActionOption> Actions = null,
+    IReadOnlyList<TargetView> Candidates = null,
+    int Min = 0,
+    int Max = 0,
+    int? Source = null,
+    IReadOnlyList<int> Attackers = null,
+    IReadOnlyList<TargetView> Defenders = null,
+    IReadOnlyList<BlockOption> Blocks = null,
+    IReadOnlyList<string> Choices = null);
+
+/// <summary>A seat's answer to <see cref="PromptView"/>: the fields its kind reads.</summary>
+public sealed record PromptAnswer(
+    long Seq,
+    int Index = 0,
+    IReadOnlyList<TargetView> Targets = null,
+    IReadOnlyList<int> Objects = null,
+    IReadOnlyList<BlockOption> Blocks = null,
+    bool Yes = false,
+    int Number = 0);
+
+/// <summary>A line of the game log, worded for the seat it's sent to; <see cref="Objects"/> are the visible objects it names (for hover).</summary>
+public sealed record LogLine(int Index, int Turn, string Kind, string Text, IReadOnlyList<int> Objects = null);

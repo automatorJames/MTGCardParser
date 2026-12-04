@@ -1,0 +1,95 @@
+using System.Diagnostics;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.FileProviders;
+using MTGDuel.Server;
+using MTGDuel.Server.Bots;
+using MTGDuel.Server.Cards;
+using MTGDuel.Server.Decks;
+using MTGDuel.Server.Hubs;
+
+// The duel server: plays matches between a human in the browser and a bot (or two of either), with the engine
+// authoritative here and each seat sent only what it may see. Serves the client (wwwroot, built from MTGDuel.Client),
+// the card art (the assets folder tools/sync_card_art.py fills) and the saved game logs. See DUEL-GUI.md.
+var builder = WebApplication.CreateBuilder(args);
+var settings = builder.Configuration.GetSection("Duel").Get<DuelSettings>() ?? new DuelSettings();
+settings.ResolveAgainst(builder.Environment.ContentRootPath);
+
+builder.Services.AddSingleton(settings);
+builder.Services.AddSingleton(_ =>
+{
+    var watch = Stopwatch.StartNew();
+    var catalog = new DeckCatalog(settings.RulesPath, settings.DecksFolder);
+    Console.WriteLine($"Rules: {catalog.CardCount} names from {settings.RulesPath}; {catalog.NetDecks.Count(x => x.Playable)} of {catalog.NetDecks.Count} net decks playable ({watch.Elapsed.TotalSeconds:F1}s)");
+    return catalog;
+});
+builder.Services.AddSingleton(new CardCatalog(settings.AssetsRoot));
+builder.Services.AddSingleton(new EngineInfo(EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
+builder.Services.AddSingleton<MatchRegistry>();
+builder.Services.AddSignalR(o => o.MaximumReceiveMessageSize = 1 << 20)
+    .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+var app = builder.Build();
+// Load the rules before the first request rather than during it.
+app.Services.GetRequiredService<DeckCatalog>();
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
+if (Directory.Exists(settings.AssetsRoot))
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(settings.AssetsRoot),
+        RequestPath = "/assets",
+        // Art doesn't change once downloaded.
+        OnPrepareResponse = x => x.Context.Response.Headers.CacheControl = "public, max-age=604800",
+    });
+
+app.MapHub<DuelHub>("/hubs/duel");
+
+app.MapGet("/api/decks", (DeckCatalog decks) => decks.NetDecks
+    .Select(x => new { x.Id, x.Format, x.Archetype, x.Source, x.MainCount, x.Playable, Missing = x.Missing.Count })
+    .ToList());
+app.MapGet("/api/decks/{**id}", (string id, DeckCatalog decks) => decks.NetDecks.FirstOrDefault(x => x.Id == id) is { } deck ? Results.Ok(deck) : Results.NotFound());
+app.MapPost("/api/decks/check", (DeckText body, DeckCatalog decks) => decks.Parse(body.Text ?? "", "pasted/check"));
+app.MapGet("/api/bots", () => BotFactory.Kinds);
+app.MapGet("/api/cards", (string[] name, CardCatalog cards) => cards.Lookup(name));
+app.MapGet("/api/matches", (MatchRegistry matches) => matches.All.Select(x => x.Status()).ToList());
+app.MapGet("/api/logs", () => Directory.Exists(settings.LogsFolder)
+    ? Directory.EnumerateFiles(settings.LogsFolder, "*.jsonl").Select(x => new FileInfo(x)).OrderByDescending(x => x.LastWriteTimeUtc)
+        .Select(x => new { x.Name, x.Length, Modified = x.LastWriteTimeUtc }).ToList()
+    : []);
+app.MapGet("/api/logs/{name}", (string name) =>
+    name.IndexOfAny(['/', '\\']) < 0 && name.EndsWith(".jsonl") && File.Exists(Path.Combine(settings.LogsFolder, name))
+        ? Results.File(Path.Combine(settings.LogsFolder, name), "application/x-ndjson")
+        : Results.NotFound());
+app.MapGet("/api/info", (CardCatalog cards, EngineInfo engine) => new { engine.Commit, settings.RulesPath, settings.AssetsRoot, settings.LogsFolder, Cards = cards.Count });
+app.MapFallbackToFile("index.html");
+
+app.Run();
+
+namespace MTGDuel.Server
+{
+    public sealed record DeckText(string Text);
+
+    /// <summary>The engine build the server plays with, recorded in every game log.</summary>
+    public sealed record EngineInfo(string Commit)
+    {
+        public static string GitCommit(string folder)
+        {
+            try
+            {
+                using var git = Process.Start(new ProcessStartInfo("git", "rev-parse HEAD") { WorkingDirectory = folder, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true });
+                var commit = git?.StandardOutput.ReadToEnd().Trim();
+                git?.WaitForExit();
+                var dirty = Process.Start(new ProcessStartInfo("git", "status --porcelain --untracked-files=no") { WorkingDirectory = folder, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true });
+                var changes = dirty?.StandardOutput.ReadToEnd().Trim();
+                dirty?.WaitForExit();
+                return string.IsNullOrEmpty(commit) ? "unknown" : string.IsNullOrEmpty(changes) ? commit : commit + "+dirty";
+            }
+            catch (Exception)
+            {
+                return "unknown";
+            }
+        }
+    }
+}
