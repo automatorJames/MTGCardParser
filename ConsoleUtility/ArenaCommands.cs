@@ -129,7 +129,7 @@ static class ArenaCommands
                 return evaluators.TryGetValue(path, out var known) ? known : evaluators[path] = BoardEvaluator.Default.WithJson(File.ReadAllText(path));
         }
 
-        var deckPairs = DeckPairs(rulesPath, options.GetValueOrDefault("decks"), Number("coherent", 1) != 0, seed, pairs);
+        var deckPairs = DeckPairs(rulesPath, options.GetValueOrDefault("decks"), Number("coherent", 1) != 0, seed, pairs, options.GetValueOrDefault("deck"));
         var clock = Stopwatch.StartNew();
         // Game 2p has agent A going first with deck A; game 2p + 1 has agent B going first with deck A.
         var played = new (string Outcome, int Turn, SearchStats Stats)[pairs * 2];
@@ -332,7 +332,12 @@ static class ArenaCommands
     /// The decks for each pair: two playable tournament decks of different archetypes from <c>decks/&lt;format&gt;</c> when
     /// <paramref name="format"/> is given (see <see cref="NetDecks"/>), else random corpus decks.
     /// </summary>
-    internal static Deck[][] DeckPairs(string rulesPath, string format, bool coherent, int seed, int pairs)
+    /// <summary>
+    /// The decks of each pair: from the corpus, or of a format's playable lists two of different archetypes. With
+    /// <paramref name="archetype"/> (any part of its name), every pair's first deck is of that archetype, so an arena
+    /// measures a change that matters to one deck (each pair is played from both sides, so A plays it in half the games).
+    /// </summary>
+    internal static Deck[][] DeckPairs(string rulesPath, string format, bool coherent, int seed, int pairs, string archetype = null)
     {
         if (format is null)
         {
@@ -344,7 +349,10 @@ static class ArenaCommands
         return Enumerable.Range(0, pairs).Select(p =>
         {
             var rng = new Random(seed + p);
-            var first = playable[rng.Next(playable.Count)];
+            var firsts = archetype is null ? playable : playable.Where(x => x.Archetype.Contains(archetype, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (firsts.Count == 0)
+                throw new ArgumentException($"no playable {format} deck matches deck={archetype}");
+            var first = firsts[rng.Next(firsts.Count)];
             var others = playable.Where(x => x.Archetype != first.Archetype).ToList();
             var second = others[rng.Next(others.Count)];
             return new[] { first.Deck, second.Deck };

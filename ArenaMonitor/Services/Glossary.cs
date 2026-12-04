@@ -56,6 +56,7 @@ public static class Glossary
         new("pairs", "Arena", "20", "Deck pairs. Each pair is played twice, each agent taking each deck once and each seat once, so neither the better deck nor going first favours either side."),
         new("seed", "Arena", "1", "Chooses the deck pairs and seeds every game. Games are repeatable: the same seed plays the same games on any machine."),
         new("decks", "Arena", "coherent", "premodern: two playable tournament decks of different archetypes from decks/premodern. Otherwise random two-colour castable corpus decks."),
+        new("deck", "Arena", "any", "An archetype (any part of its name, such as Storm): every pair's first deck is one of it, so A plays it in half the games and faces it in the rest. For measuring a change that matters to one deck."),
         new("maxturns", "Arena", "40", "A game still going at this turn is a draw (half a win)."),
         new("stop", "Arena", "off", "Stop starting games once the deck pairs one side took both games of settle who's better at 99% (at least ten such pairs)."),
         new("parallel", "Arena", "cores/2", "Games this machine plays at once (a game averages about a core; its rollouts' bursts use the rest). With workers, 0 leaves this machine out of the pool."),
