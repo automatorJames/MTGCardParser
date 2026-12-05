@@ -134,7 +134,8 @@ public static class Interpreter
         if (result.Rest is null && effect?.GetType().GetProperty("Objects")?.GetValue(effect) is ObjectSelector { Filter.With: { } with }
             && with.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among) is { } among)
         {
-            var pool = Resolver.Targets(among.To, ctx) is { Count: > 0 } named ? named : ctx.Affected ?? ctx.Last ?? [];
+            // (Cards, that is: inside "if you would draw a card, instead look at the top three", "them" isn't the player who would have drawn.)
+            var pool = Resolver.Targets(among.To, ctx).Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } named ? named : ctx.Affected ?? ctx.Last ?? [];
             var taken = (result.Affected ?? result.Last ?? []).ToHashSet();
             if (pool.Count > 0 && !ReferenceEquals(result.Affected ?? result.Last, ctx.Affected ?? ctx.Last))
                 result = result with { Rest = pool.Where(x => !taken.Contains(x)).ToImmutableList() };
@@ -816,6 +817,17 @@ public static class Interpreter
                             game.Emit(new Attached(token, attachTo));
                     }
                 return ctx with { Affected = made.ToImmutableList(), Last = made.ToImmutableList() };
+            }
+
+            // "You gain shroud until end of turn": the player's keyword, held for the time (Game.PlayerHas).
+            case Pump { Objects: PlayerSelector gaining, Remove: false, Keywords: { Count: > 0 } gained, Duration: not null } playerPump
+                when gained.All(k => k.Parameter is null && CardDefinition.Normalize(k.Keyword) is "Hexproof" or "Shroud") && UntilTurn(playerPump.Duration, state, ctx.Controller) is { } gainedUntil:
+            {
+                var players = Resolver.Players(gaining, ctx);
+                if (players.Count > 0)
+                    foreach (var keyword in gained)
+                        game.Emit(new LifeGainBanned(new LifeGainBan(players, gainedUntil == -1 ? null : gainedUntil, Game.PlayerKeyword + CardDefinition.Normalize(keyword.Keyword))));
+                return ctx;
             }
 
             case Pump pump:
@@ -2170,7 +2182,7 @@ public static class Interpreter
             {
                 var objects = grant.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(grant.Objects, ctx);
                 foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, (grant.Alongside ?? []).Select(x => x.Keyword).ToImmutableList(), null, Abilities: [grant.Ability]), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, (grant.Alongside ?? []).Select(x => x.Keyword).ToImmutableList(), null, Abilities: grant.Limits is null ? [grant.Ability] : [grant.Ability, grant.Limits]), effect, ctx)));
                 return ctx;
             }
 
@@ -2695,7 +2707,9 @@ public static class Interpreter
             // "Choose a number": the x of what follows ("with mana value equal to that number").
             if (kind == "Number")
             {
-                var number = game.Decide(new ChooseNumber(chooser, "Choose a number", 0, 20)).Number;
+                // "A number between 0 and 13": within the bounds stated.
+                var (least, most) = choose.Range is [var low, var high] ? (low, high) : (0, 20);
+                var number = Math.Clamp(game.Decide(new ChooseNumber(chooser, "Choose a number", least, most)).Number, least, most);
                 game.Emit(new ChoiceMade(chooser, kind, number.ToString()));
                 return ctx with { X = number, LastAmount = number };
             }

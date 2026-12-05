@@ -236,6 +236,8 @@ public sealed partial class Lowerer
             IOpaque opaque => (T)Opaque(typeof(T), opaque.Text, opaque.Glyph),
             Term { Vocabulary: nameof(G.CardType) or nameof(G.PermanentKind) or nameof(G.CreatureType) or nameof(G.LandType) } term when typeof(T) == typeof(Selector) => (T)(IrNode)new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [term])),
             Term { Vocabulary: nameof(G.PermanentDesignation) or nameof(G.TapState) or nameof(G.CombatState) } term when typeof(T) == typeof(Condition) => (T)(IrNode)new ObjectIs(ctx.Subject ?? new Self(), [term]),
+            // "On the bottom of that library": the library of the player just spoken of, as "the library" is.
+            Term { Vocabulary: "LibraryNamedEarlier" } when typeof(T) == typeof(Selector) => (T)(IrNode)new PlayerSelector(PlayerKind.ThatPlayer),
             Term term => (T)Opaque(typeof(T), ctx.TextOf(source) ?? term.Value, $"{source?.GetType().Name}→Term[{term.Vocabulary}] as {typeof(T).Name}"),
             _ => (T)Opaque(typeof(T), ctx.TextOf(source) ?? node.ToString(), $"{source?.GetType().Name}→{node.GetType().Name} as {typeof(T).Name}"),
         };

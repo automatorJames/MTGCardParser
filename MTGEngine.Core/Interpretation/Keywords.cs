@@ -52,7 +52,9 @@ public static class Keywords
                 "Colorless" => theirs.Colors.Count == 0,
                 "TheChosenColor" => Colors.OfName(protectedObj.Chosen("Color")) is { } chosen && theirs.Colors.Contains(chosen),
                 _ when Colors.OfName(quality) is { } color => theirs.Colors.Contains(color),
-                _ => Singular(quality) is var kind && (theirs.Types.Contains(kind) || theirs.Subtypes.Contains(kind)),
+                // "From zombies" is a zombie's, "from faeries" a faerie's, "from mercenaries" a mercenary's: either reading of "-ies".
+                _ => Singular(quality) is var kind && (theirs.Types.Contains(kind) || theirs.Subtypes.Contains(kind))
+                    || quality.EndsWith("ies") && theirs.Subtypes.Contains(quality[..^1]),
             };
             if (holds)
                 return true;

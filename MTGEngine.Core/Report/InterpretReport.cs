@@ -194,7 +194,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _costs =
     [
-        typeof(PayMana), typeof(TapSelf), typeof(UntapSelf), typeof(PayLife), typeof(PayManaCostOf), typeof(ActionCost), typeof(CompoundCost), typeof(CostChoice), typeof(KeywordCost), typeof(PayAnyAmount), typeof(PayEnergy),
+        typeof(PayMana), typeof(TapSelf), typeof(UntapSelf), typeof(PayLife), typeof(PayManaCostOf), typeof(ActionCost), typeof(CompoundCost), typeof(CostChoice), typeof(KeywordCost), typeof(PayAnyAmount), typeof(PayEnergy), typeof(PawprintCost),
     ];
 
     static readonly HashSet<Type> _predicates =
@@ -676,7 +676,7 @@ public static class InterpreterSupport
             Timing timing when !Game.TimingKinds.Contains(timing.Kind) => $"Timing.{timing.Kind}",
             PayCost { Plus: not null } => "PayCost.Plus",
             PayCost { More: not null } => "PayCost.More",
-            Mode { Cost: not (null or PayMana) } => "Mode.Cost",
+            Mode { Cost: not (null or PayMana or PawprintCost) } => "Mode.Cost",
             ActivatedAbility activated when activated.Costs.Any(x => x is ActionCost { Action: var action } && !Game.PayableActions.Contains(action.GetType())) => "ActivatedAbility.Costs",
             KeywordLine line when line.Other is { Count: > 0 } && !line.Other.All(KeywordAbilities.OtherHandled) => "KeywordLine.Other",
             KeywordLine line when line.Keywords.FirstOrDefault(x => !Keywords.Handles(x.Keyword)) is { } keyword => $"Keyword.{CardDefinition.Normalize(keyword.Keyword)}",

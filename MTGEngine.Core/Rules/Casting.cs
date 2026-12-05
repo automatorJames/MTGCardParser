@@ -338,6 +338,9 @@ public sealed partial class Game
             }
             ctx.Binds["#cost"] = paid.ToImmutableList();
             bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(ctx.Binds);
+            // "As an additional cost to cast this spell, choose a number between 0 and 5 … where X is the chosen number": the spell's x.
+            if (actions.Any(a => a is ChooseEffect { Kinds: ["Number"] }))
+                x = ctx.X;
         }
         Emit(new CastOptionsChosen(id, options.ToImmutable(), spent));
         // The x chosen stays with the spell as it becomes a permanent (Game.MoveToZone, Game.CheckStateAndTriggers).

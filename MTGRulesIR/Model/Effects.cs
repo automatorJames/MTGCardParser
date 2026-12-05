@@ -293,7 +293,7 @@ public sealed record AlternativeCostOffer(AlternativeCost Alternative) : Effect;
 public sealed record Lasting(Effect Effect, Duration Duration) : Effect;
 
 /// <summary>Objects granted a whole ability ("has '{t}: add one mana of any color'"), possibly with keywords alongside.</summary>
-public sealed record GrantAbility(Selector Objects, Ability Ability, IReadOnlyList<KeywordInstance> Alongside = null) : Effect;
+public sealed record GrantAbility(Selector Objects, Ability Ability, IReadOnlyList<KeywordInstance> Alongside = null, ActivationLimits Limits = null) : Effect;
 
 public sealed record Mill(Selector Player, Quantity Count) : Effect;
 
@@ -328,7 +328,7 @@ public sealed record Transform(Selector Objects) : Effect;
 
 /// <summary>A choice made as part of an effect: "choose an opponent", "choose a color".</summary>
 /// <summary>A player choosing something: a kind of thing ("choose a color", "choose a creature type"), or an object or player ("choose a creature"), possibly with exceptions ("other than wall").</summary>
-public sealed record ChooseEffect(Selector Chooser, IReadOnlyList<string> Kinds = null, IReadOnlyList<Selector> From = null, IReadOnlyList<string> Except = null) : Effect;
+public sealed record ChooseEffect(Selector Chooser, IReadOnlyList<string> Kinds = null, IReadOnlyList<Selector> From = null, IReadOnlyList<string> Except = null, IReadOnlyList<int> Range = null) : Effect;
 
 /// <summary>Playing or casting a card: "cast it without paying its mana cost", "play that card this turn".</summary>
 public sealed record PlayCard(Selector Player, Selector Card, string From = null, bool Free = false, Cost ByPaying = null, Duration Duration = null) : Effect;

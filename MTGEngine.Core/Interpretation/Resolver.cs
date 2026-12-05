@@ -687,10 +687,11 @@ public static class TargetSlots
 
         switch (slot.Selector)
         {
+            // A player with shroud can't be a target, nor one with hexproof an opponent's.
             case PlayerSelector { Kind: PlayerKind.TargetOpponent }:
-                return state.OpponentsOf(controller).Select(TargetRef.Of).ToImmutableList();
+                return state.OpponentsOf(controller).Where(p => Game.Targetable(state, p, controller)).Select(TargetRef.Of).ToImmutableList();
             case PlayerSelector:
-                return state.PlayersInGame.Select(TargetRef.Of).ToImmutableList();
+                return state.PlayersInGame.Where(p => Game.Targetable(state, p, controller)).Select(TargetRef.Of).ToImmutableList();
             case ObjectSelector objects:
             {
                 var filter = objects.Filter;
@@ -711,7 +712,7 @@ public static class TargetSlots
                 // "Target opponent who has more life than you do", "who controls more creatures than you do": only such players.
                 var measured = filter?.With?.OfType<Compared>().ToList() is { Count: > 0 } comparisons ? new ObjectFilter(With: [.. comparisons]) : null;
                 if (playersToo)
-                    candidates.AddRange(state.PlayersInGame.Where(p => (!opponentsOnly || p != controller) && (measured is null || Resolver.PlayerFilterMatches(measured, p, ctx))).Select(TargetRef.Of));
+                    candidates.AddRange(state.PlayersInGame.Where(p => (!opponentsOnly || p != controller) && Game.Targetable(state, p, controller) && (measured is null || Resolver.PlayerFilterMatches(measured, p, ctx))).Select(TargetRef.Of));
 
                 var objectKinds = filter?.Kinds?.Where(x => !IsPlayerKind(x)).ToList();
                 var objectFilter = anyTarget

@@ -69,6 +69,9 @@ public sealed partial class Lowerer
                 else
                     from.Add(Coerce<Selector>(choice, g.Choices, ctx));
             var except = g.Except is null ? null : Lower(g.Except, ctx) switch { TermSet set => set.Members.Select(x => x.Value).ToList(), Term term => [term.Value], _ => [ctx.TextOf(g.Except)] };
+            // "Choose a number between 0 and 13": a number, within those bounds.
+            if (kinds is ["NumberInRange"] && System.Text.RegularExpressions.Regex.Match(ctx.TextOf(g) ?? "", @"between ([0-9]+) and ([0-9]+)") is { Success: true } range)
+                return new ChooseEffect(Actor(ctx), ["Number"], OrNull(from), except, [int.Parse(range.Groups[1].Value), int.Parse(range.Groups[2].Value)]);
             return new ChooseEffect(Actor(ctx), OrNull(kinds), OrNull(from), except);
         });
         Rule<G.PlayCard>((g, ctx) =>

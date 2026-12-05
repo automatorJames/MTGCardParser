@@ -1080,6 +1080,27 @@ public sealed partial class Game
         if (modal.Unchosen is { } unchosen && source is { } chooser)
             spent.UnionWith(_modesSpent.Where(x => x.Source == chooser && (unchosen != "NotChosenThisTurn" || x.Turn == State.Turn)).Select(x => x.Mode));
         var options = modal.Modes.Select(m => Interpreter.Describe(m.Effect)).ToImmutableList();
+        // "Choose up to five {p} worth of modes. You may choose the same mode more than once": modes while the pawprints
+        // last, done in the order printed, one chosen again done again with targets of its own.
+        if (count == "UpToFivePawprints")
+        {
+            int Price(int mode) => (modal.Modes[mode].Cost as PawprintCost)?.Count ?? 1;
+            var budget = 5;
+            List<int> picked = [];
+            while (budget > 0)
+            {
+                var affordable = Enumerable.Range(0, modal.Modes.Count).Where(m => Price(m) <= budget && TargetsAvailable(TargetSlots.Of([modal.Modes[m].Effect]).ToList(), player, source)).ToList();
+                if (affordable.Count == 0 || picked.Count > 0 && !Decide(new YesNo(player, "Choose another mode?")).Yes)
+                    break;
+                var mode = affordable[Math.Clamp(Decide(new ChooseOne(player, $"Choose a mode ({budget} left to spend)", affordable.Select(m => options[m]).ToImmutableList())).Index, 0, affordable.Count - 1)];
+                picked.Add(mode);
+                budget -= Price(mode);
+            }
+            Emit(new ModesChosen(player, picked.ToImmutableList(), null));
+            _modeCost = ManaCost.Free;
+            var worth = picked.Order().GroupBy(m => m).SelectMany(g => g.Select((m, n) => n == 0 ? modal.Modes[m].Effect : Modal.Again(modal.Modes[m], n + 1).Effect)).ToList();
+            return (worth.Count == 1 ? worth[0] : new Sequence(worth), null);
+        }
         var entwined = entwine is not null && Decide(new YesNo(player, $"Pay entwine {entwine}?")).Yes;
         if (entwined)
             chosen.AddRange(Enumerable.Range(0, modal.Modes.Count));
@@ -1111,7 +1132,7 @@ public sealed partial class Game
     /// <summary>Whether a modal spell has enough modes whose targets can be chosen ("choose one —" with each mode's target missing can't be cast).</summary>
     bool ModesAvailable(CardDefinition card, PlayerId player, ObjectId source) =>
         card.SpellEffects.OfType<ModalEffect>().All(modal =>
-            modal.Modes.Count(m => TargetsAvailable(TargetSlots.Of([m.Effect]).ToList(), player, source)) >= (modal.Count is "AnyNumber" or "UpToOne" or "UpToTwo" or "UpToFour" or "UpToX" or "UpToThatMany" ? 0 : modal.Count is "Two" or "Both" ? 2 : modal.Count == "Three" ? 3 : modal.Count == "Four" ? 4 : 1));
+            modal.Modes.Count(m => TargetsAvailable(TargetSlots.Of([m.Effect]).ToList(), player, source)) >= (modal.Count is "AnyNumber" or "UpToOne" or "UpToTwo" or "UpToFour" or "UpToX" or "UpToThatMany" or "UpToFivePawprints" ? 0 : modal.Count is "Two" or "Both" ? 2 : modal.Count == "Three" ? 3 : modal.Count == "Four" ? 4 : 1));
 
     /// <summary>The largest X up to <paramref name="max"/> the spell's additional costs allow too ("as an additional cost, discard x cards").</summary>
     int PayableX(GameObject obj, PlayerId player, int max)

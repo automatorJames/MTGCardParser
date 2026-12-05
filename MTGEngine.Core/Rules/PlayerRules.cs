@@ -27,6 +27,29 @@ public sealed partial class Game
         return false;
     }
 
+    /// <summary>What a keyword a player has for a time is recorded under, beside the things players can't do for a time.</summary>
+    public const string PlayerKeyword = "Keyword:";
+
+    /// <summary>
+    /// Whether <paramref name="player"/> has <paramref name="keyword"/>: "you have hexproof", "you have shroud" from a
+    /// permanent's standing rule, or gained for a time ("you gain shroud until end of turn").
+    /// </summary>
+    public static bool PlayerHas(GameState state, PlayerId player, string keyword)
+    {
+        if (state.LifeGainBanList.Any(x => x.Action == PlayerKeyword + keyword && x.Players.Contains(player)))
+            return true;
+        foreach (var (effect, source) in Characteristics.ActiveStatics(state))
+            if (effect is Pump { Objects: PlayerSelector who, Remove: false, Keywords: { Count: > 0 } keywords }
+                && keywords.Any(k => k.Parameter is null && CardDefinition.Normalize(k.Keyword) == keyword)
+                && Resolver.Players(state, who, source.Controller, source.Id).Contains(player))
+                return true;
+        return false;
+    }
+
+    /// <summary>Whether <paramref name="player"/> can be the target of a spell or ability <paramref name="by"/> controls: not with shroud, and with hexproof only their own.</summary>
+    public static bool Targetable(GameState state, PlayerId player, PlayerId by) =>
+        !PlayerHas(state, player, "Shroud") && (player == by || !PlayerHas(state, player, "Hexproof"));
+
     /// <summary>Whether <paramref name="player"/> can't draw another card now: none at all, or no more than the one already drawn this turn.</summary>
     bool CantDraw(PlayerId player) =>
         Barred(player, "DrawCards")

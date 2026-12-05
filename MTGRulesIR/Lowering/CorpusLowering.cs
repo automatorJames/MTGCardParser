@@ -193,12 +193,14 @@ public sealed class CorpusLowering
         // "Would be put into your graveyard": whose graveyard, which the event doesn't keep (GraveyardOwners).
         abilities = GraveyardOwners.Restore(abilities, line.SourceText.FormattedText);
         abilities = WhichKicker.Restore(abilities, line.SourceText.FormattedText);
+        // "… has '{t}: … activate only as a sorcery.'": the limit goes with the quoted ability (QuotedLimits).
+        abilities = QuotedLimits.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
         // Which abilities came from reminder text (the two passes above change no ability's place).
         var fromReminders = reminders.Select((reminder, at) => (reminder, at)).Where(x => x.reminder).Select(x => x.at).ToList();
         if (_overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written))
         {
-            abilities = written.Abilities.ToList();
+            abilities = QuotedLimits.Restore(written.Abilities.ToList(), line.SourceText.FormattedText);
             fromReminders = [];
         }
         // Reminder text restates rules the engine has: what of it stayed opaque or open is nothing the line lacks.
