@@ -71,6 +71,10 @@ public sealed partial class Game
         Emit(new TurnedFace(id, FaceDown: false));
         if (keyword is not null && CardDefinition.Normalize(keyword.Keyword) == "Megamorph")
             Emit(new CountersChanged(id, "+1/+1", 1));
+        // "As this creature is turned face up, put five +1/+1 counters on it."
+        foreach (var replacement in obj.Card.Abilities.OfType<ReplacementAbility>())
+            if (replacement.Effect is AsEventHappens { When: ObjectEvent { Subject: null or Self, Events: ["IsTurnedFaceUp"] }, Effect: { } asTurned })
+                Interpreter.Execute(asTurned, new EffectContext(this, obj.Controller, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
     }
 
     /// <summary>The face-down permanents <paramref name="player"/> could turn face up now.</summary>

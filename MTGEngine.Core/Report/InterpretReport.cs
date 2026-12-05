@@ -104,7 +104,7 @@ public sealed class InterpretReport
 
     /// <summary>What keeps the engine from running a line of <paramref name="face"/>, by kind; none when it runs.</summary>
     static List<string> LineBlockers(CardRules face, LineRules line, bool permanent) =>
-        CardDefinition.SameForKeywords(CardDefinition.WithoutCastingReminders(line)).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : x).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line)).Distinct().ToList();
+        CardDefinition.SameForKeywords(CardDefinition.WithoutCastingReminders(line)).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : CardDefinition.SpellKeywordAction(x)).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line)).Distinct().ToList();
 
     public double LineFraction => _lines == 0 ? 0 : (double)_linesExecutable / _lines;
 
@@ -215,7 +215,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _objectEvents =
     [
-        "EntersTheBattlefield", "ControlLost", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
+        "EntersTheBattlefield", "CountersRemoved", "BecomesRenowned", "IsReturnedToHand", "DealsCombatDamageToEnchantedPlayer", "ControlLost", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
         "IsPutIntoAGraveyard", "LeavesTheBattlefield", "LeavesTheBattlefieldWithoutDying", "IsPutIntoExileFromTheBattlefield", "Attacks", "AttacksOrBlocks",
         "CrewsAVehicle", "AttacksAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
@@ -442,7 +442,7 @@ public static class InterpreterSupport
             Animate { Duration: { } duration } when !Keeps(duration) => $"Animate.Duration[{Describe(duration)}]",
             Animate { Transforms: true } => "Animate.Transforms",
             ObjectSelector { Quantifier: Quantifier.Count, Count: null } => "ObjectSelector.Count",
-            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "TimesKicked" or "TimesMutated" or "DamageDealtToThisThisTurn" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "MostByAPlayer" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo" or "Once" or "AnyNumberOfTimes") } special => $"Special.{special.Kind}",
+            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "TimesKicked" or "TimesMutated" or "DamageDealtToThisThisTurn" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "MostByAPlayer" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo" or "Once" or "AnyNumberOfTimes" or "HighestAmongOpponents" or "MostCardsInAnOpponentsHand") } special => $"Special.{special.Kind}",
             Term { Vocabulary: "CardAspectWord" } aspect when aspect.Value is not ("Nonbasic" or "Token" or TypeChange.AllCreatureTypes) => $"Term[CardAspectWord.{aspect.Value}]",
             Variable { Name: not ("X" or "x") } variable => $"Variable.{variable.Name}",
             ObjectEvent objectEvent when objectEvent.Events.All(x => !_objectEvents.Contains(x)) => $"ObjectEvent.{objectEvent.Events.FirstOrDefault()}",
@@ -451,7 +451,7 @@ public static class InterpreterSupport
             TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" or "SearchedLibrary" } or PlayerAction { Action: "Sacrifice", What: null or ObjectSelector } } => null,
             TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor" or "DayNightChanged") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
             Delayed { When: PlayerAction or NamedEvent } delayed => $"Delayed[{delayed.When.GetType().Name}]",
-            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "ActivatesExhaustAbility" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard") => $"PlayerEvent.{playerEvent.Event}",
+            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "ActivatesExhaustAbility" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard" or "Scries" or "GetsEnergy" or "IsDealtCombatDamage") => $"PlayerEvent.{playerEvent.Event}",
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
             Term { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Value) => $"Term[PermanentDesignation.{designation.Value}]",
             Qualifier qualifier when qualifier.Vocabulary != "PermanentDesignation" && !_qualifierVocabularies.Contains(qualifier.Vocabulary ?? "") => $"Qualifier[{qualifier.Vocabulary}]",
@@ -483,9 +483,9 @@ public static class InterpreterSupport
             Exile { Until: UntilEvent { Event: not ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } } => "Exile.Until",
             UntilEvent { Event: not (ObjectEvent or SpellCastEvent) } => "UntilEvent",
             PutCounters { Counters.Kind: null, Counters.Count: not (null or Special { Kind: "All" }) } => "PutCounters.Kind",
-            ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "DifferentColors" or "TheChosenColor" or "ThatColor" or "AnyTypeProduced" or "AnyTypeCouldProduce" or "AnyColorCouldProduce") } choice => $"ManaChoice.{choice.Choice}",
+            ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "DifferentColors" or ManaPayment.AnyColorAmong or "TheChosenColor" or "ThatColor" or "AnyTypeProduced" or "AnyTypeCouldProduce" or "AnyColorCouldProduce") } choice => $"ManaChoice.{choice.Choice}",
             ManaChoice { Choice: "AnyTypeCouldProduce" or "AnyColorCouldProduce", Producer: null } => "ManaChoice.CouldProduce.Producer",
-            Destroy { Manner: not (null or "CantBeRegenerated") } destroy => $"Destroy.{destroy.Manner}",
+            Destroy { Manner: not (null or "CantBeRegenerated") } destroy when destroy is not { Manner: "AtRandom", Objects: ObjectSelector { Quantifier: Quantifier.Count } } => $"Destroy.{destroy.Manner}",
             Exile { Until: not (null or UntilThisLeaves) } => "Exile.Until",
             CombatEncounterEvent encounter when !Triggers.EncounterKinds.Contains(encounter.Encounter) => $"CombatEncounterEvent.{encounter.Encounter}",
             RevealUntil { Until: not PlayerAction { What: ObjectSelector } } => "RevealUntil.Until",
@@ -556,7 +556,7 @@ public static class InterpreterSupport
             EffectEvent { Effect: DealDamage { Portions: [{ To: not (null or Self or PlayerSelector or ObjectSelector) } or { Amount: not (null or Bound { Value: Fixed }) }] } } => "EffectEvent.DealDamage.Portion",
             CombatRestriction { Duration: { } duration } when !Keeps(duration) => $"CombatRestriction.Duration[{Describe(duration)}]",
             SearchLibrary { Zones: not (null or "Library" or "LibraryAndOrGraveyard" or "LibraryAndGraveyard" or "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary") } search => $"SearchLibrary.{search.Zones}",
-            EntersBattlefield enters when enters.States?.Any(x => x is not ("Tapped" or "Escapes" or "Prepared" or "TappedAndAttacking")) == true => $"EntersBattlefield.{enters.States.First(x => x is not ("Tapped" or "Escapes" or "Prepared" or "TappedAndAttacking"))}",
+            EntersBattlefield enters when enters.States?.Any(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking")) == true => $"EntersBattlefield.{enters.States.First(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking"))}",
             EntersBattlefield { Duration: not null } => "EntersBattlefield.Duration",
             ReplacementAbility { Effect: not (EntersBattlefield or AsEventHappens or Replacement) } replacement => $"ReplacementAbility[{replacement.Effect.GetType().Name}]",
             Replacement replacement when Game.DamageReplacement(replacement) is null && Game.ZoneReplacementOf(replacement) is null && Game.DamageModifier(replacement) is null && !Game.IsDrawReplacement(replacement) => $"Replacement[{replacement.Would?.GetType().Name}{(replacement.Would is WouldHappen { What: var what } ? "." + what?.GetType().Name : "")}]",
@@ -565,11 +565,11 @@ public static class InterpreterSupport
             WouldHappen { What: Draw, Subject: not (null or PlayerSelector) } => "WouldHappen.Draw.Subject",
             Qualifier { Vocabulary: "DamageHistory", Quality: not ("DealtDamageThisWay" or "DealtDamageThisTurn") } history => $"Qualifier[DamageHistory.{history.Quality}]",
             ReplacementAbility { Effect: AsEventHappens { When: not ObjectEvent } } => "AsEventHappens.When",
-            AsEventHappens { When: ObjectEvent happens } when happens.Events.All(x => x is not ("EntersTheBattlefield" or "EntersOrTransforms" or "Enters" or "Attacks")) => $"AsEventHappens.{happens.Events.FirstOrDefault()}",
+            AsEventHappens { When: ObjectEvent happens } when happens.Events.All(x => x is not ("EntersTheBattlefield" or "EntersOrTransforms" or "Enters" or "Attacks")) && happens is not { Subject: null or Self, Events: ["IsTurnedFaceUp"] } => $"AsEventHappens.{happens.Events.FirstOrDefault()}",
             AdditionalCost { Spells: not Self } => "AdditionalCost.Spells",
             AlternativeCost { Replaces: not "ThisSpellsManaCost" } alternative when !(alternative.Replaces is "Mana" or "ItsManaCost" && alternative.Spells is ObjectSelector) => $"AlternativeCost.{alternative.Replaces}",
             Convoke { Spells: not (null or Self or ObjectSelector) } => "Convoke.Spells",
-            ChooseEffect { Kinds: [var kind, ..] } when kind != "Opponent" && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
+            ChooseEffect { Kinds: [var kind, ..] } when kind is not ("Opponent" or "Player" or "Number") && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
             OfChosen chosen when !Choices.Supported.Contains(chosen.Characteristic) => $"OfChosen.{chosen.Characteristic}",
             SharesCharacteristic shares when shares.Characteristic is not ("Name" or "ManaValue" or "Color" or "CreatureType" or "CardType") => $"SharesCharacteristic.{shares.Characteristic}",

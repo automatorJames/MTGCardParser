@@ -51,6 +51,14 @@ public static class ManaPayment
     }
 
     /// <summary>Whether payment taps for this ability's mana as a cost needs it, so activating it alone only floats mana: it only taps, and only adds mana of set kinds (perhaps hurting its controller too).</summary>
+    /// <summary>"Add one mana of any color among legendary creatures and planeswalkers you control."</summary>
+    public const string AnyColorAmong = "AnyColorAmong";
+
+    /// <summary>The colors among the permanents <paramref name="among"/> names, from <paramref name="source"/>'s side.</summary>
+    public static IEnumerable<Color> ColorsAmong(GameState state, GameObject source, ObjectSelector among) =>
+        state.Battlefield.Where(x => among.Filter is null || Filters.Matches(state, among.Filter with { Zone = null }, x, source.Controller, source.Id))
+            .SelectMany(x => Characteristics.Of(state, x).Colors).Distinct().OrderBy(x => x);
+
     public static bool PaysAutomatically(ActivatedAbility ability)
     {
         if (!ability.Costs.All(x => x is TapSelf))
@@ -58,7 +66,7 @@ public static class ManaPayment
         var effect = ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect;
         if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(IsPain))
             effect = first;
-        return effect is AddMana add && add.Options.All(x => x is ManaAmount { Count: null } or ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" });
+        return effect is AddMana add && add.Options.All(x => x is ManaAmount { Count: null } or ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" } or ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector, Count: null or Fixed { Value: 1 } });
     }
 
     /// <summary>An effect a mana ability may have besides the mana for payment to use it: harm to its own controller alone, done as it's tapped.</summary>
@@ -128,6 +136,9 @@ public static class ManaPayment
                         case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" }:
                             made.AddRange(Colors.All.Select(x => (Color?)x));
                             break;
+                        case ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector among }:
+                            made.AddRange(ColorsAmong(state, obj, among).Select(x => (Color?)x));
+                            break;
                         case ManaChoice { Choice: "TheChosenColor" } when Colors.OfName(obj.Chosen("Color")) is { } chosen:
                             made.Add(chosen);
                             break;
@@ -186,6 +197,9 @@ public static class ManaPayment
                             break;
                         case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" }:
                             kinds.UnionWith(Colors.All.Select(x => (Color?)x));
+                            break;
+                        case ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector among }:
+                            kinds.UnionWith(ColorsAmong(state, obj, among).Select(x => (Color?)x));
                             break;
                     }
         return kinds.ToImmutable();

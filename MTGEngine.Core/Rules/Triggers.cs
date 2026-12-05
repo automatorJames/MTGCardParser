@@ -472,6 +472,16 @@ public static class Triggers
             case PlayerEvent { Event: "CommitsACrime" } crime when ItemOf(evt) is { } criminal && criminal.Targets.Any(x => Victim(x, criminal.Controller, after)):
                 return new Matched(PlayerIs(crime.Player, criminal.Controller, source), TargetRef.Of(criminal.Controller));
 
+            case PlayerEvent { Event: "Scries" } onlyScries when evt is Scryed { Surveil: false } scried:
+                return new Matched(PlayerIs(onlyScries.Player, scried.Player, source), TargetRef.Of(scried.Player));
+
+            // "Whenever you get one or more {E}."
+            case PlayerEvent { Event: "GetsEnergy" } gets when evt is EnergyChanged { Delta: > 0 } energy:
+                return new Matched(PlayerIs(gets.Player, energy.Player, source), TargetRef.Of(energy.Player), Amount: energy.Delta);
+
+            case PlayerEvent { Event: "IsDealtCombatDamage" } struck when evt is DamageDealt { Target.IsPlayer: true, Combat: true } strike:
+                return new Matched(PlayerIs(struck.Player, strike.Target.Player.Value, source), strike.Target, Amount: strike.Amount);
+
             case PlayerEvent { Event: "ScriesOrSurveils" } scries when evt is Scryed scryed:
                 return new Matched(PlayerIs(scries.Player, scryed.Player, source), TargetRef.Of(scryed.Player));
 
@@ -719,6 +729,11 @@ public static class Triggers
                     Subject(trigger, intoTheirs.Object, source, after, before, judgedIn: Zone.Graveyard) is { Fires: true } theirs ? theirs with { Subject = TargetRef.Of(theirCard.Owner), Bound = intoTheirs.Object } : null,
                 "LeavesTheBattlefield" or "LeaveTheBattlefield" or "LeavesTheBattlefieldWithoutDying" when evt is ZoneMoved { From: Zone.Battlefield } leaves =>
                     Subject(trigger, leaves.Object, source, after, before),
+                "IsReturnedToHand" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } bounced =>
+                    Subject(trigger, bounced.Object, source, after, before),
+                // "Whenever a creature deals combat damage to enchanted player": the player this curse is on.
+                "DealsCombatDamageToEnchantedPlayer" when evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } assailant } cursed && source.AttachedToPlayer == cursed.Target.Player =>
+                    Subject(trigger, assailant, source, after, before) is { Fires: true } hit ? hit with { Bound = assailant, Amount = cursed.Amount } : null,
                 "IsPutIntoExileFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile } exiled =>
                     Subject(trigger, exiled.Object, source, after, before),
                 "Attacks" or "AttacksOrBlocks" or "AttacksAlone" or "AttacksYou" or "AttacksAPlayer" when evt is AttackersDeclared attackers =>
@@ -765,6 +780,14 @@ public static class Triggers
                     Subject(trigger, discarded.Card, source, after, before),
                 "CountersPut" when evt is CountersChanged { Delta: > 0 } put && CountersFit(trigger.Counters, put, after) =>
                     Subject(trigger, put.Object, source, after, before),
+                // "Whenever one or more loyalty counters are removed from …": once, for that many; "whenever a +1/+1 counter is
+                // removed from this creature": once for each.
+                "CountersRemoved" when evt is CountersChanged { Delta: < 0 } taken && (trigger.Counters?.Kind is not { } removedKind || removedKind == taken.Kind) =>
+                    Subject(trigger, taken.Object, source, after, before) is { Fires: true } removed
+                        ? removed with { Amount = -taken.Delta, Others = trigger.Counters?.Bound is null && taken.Delta < -1 ? Enumerable.Repeat(TargetRef.Of(taken.Object), -taken.Delta - 1).ToImmutableList() : null }
+                        : null,
+                "BecomesRenowned" when evt is ChoiceRecorded { Kind: "Renowned" } renowned =>
+                    Subject(trigger, renowned.Object, source, after, before),
                 "IsTurnedFaceUp" when evt is TurnedFace { FaceDown: false } turnedUp =>
                     Subject(trigger, turnedUp.Object, source, after, before),
                 "Mutates" when evt is Mutated mutated =>

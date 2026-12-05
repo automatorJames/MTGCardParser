@@ -194,6 +194,11 @@ public static class Quantities
                 return ctx.LastAmount;
             case Special { Kind: "HighestAmongPlayers" }:
                 return ctx.State.PlayersInGame.Max(p => ctx.State.Player(p).Life);
+            // "The highest life total among your opponents", "the number of cards in the hand of the opponent with the most cards in hand."
+            case Special { Kind: "HighestAmongOpponents" }:
+                return ctx.State.OpponentsOf(ctx.Controller).Select(p => ctx.State.Player(p).Life).DefaultIfEmpty(0).Max();
+            case Special { Kind: "MostCardsInAnOpponentsHand" }:
+                return ctx.State.OpponentsOf(ctx.Controller).Select(p => ctx.State.Player(p).Hand.Count).DefaultIfEmpty(0).Max();
             // "Draws cards equal to the greatest number of cards a player discarded this way": the largest share any one
             // player has of what the step before took.
             case Special { Kind: "MostByAPlayer" }:
@@ -720,7 +725,7 @@ public static class Conditions
             "CombatDamage" => Step.CombatDamage,
             "EndOfCombat" or "EndOfCombatStep" or "CombatEnd" => Step.EndCombat,
             "NextEndStep" or "TheNextEndStep" => Step.End,
-            "Untap" => Step.Untap,
+            "Untap" or "UntapStep" => Step.Untap,
             "Cleanup" or "CleanupStep" => Step.Cleanup,
             "MainPhase" or "PrecombatMainPhase" or "FirstMainPhase" => Step.Main1,
             "PostcombatMainPhase" or "SecondMainPhase" => Step.Main2,

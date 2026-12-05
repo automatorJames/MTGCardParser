@@ -2404,7 +2404,7 @@ public sealed partial class Game
 
         List<Effect> onEntry = [];
         if (zone == Zone.Battlefield)
-            tapped |= EntryReplacements(obj, to, onEntry);
+            tapped = EntryReplacements(obj, to, onEntry, tapped);
 
         Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer));
 
@@ -2471,9 +2471,10 @@ public sealed partial class Game
     /// enters tapped, and the effects that happen as it enters (counters, choices). "Enters tapped unless …" applies
     /// when its condition can't be judged.
     /// </summary>
-    bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry)
+    bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry, bool tapped = false)
     {
-        var tapped = false;
+        // "Lands you control enter untapped": whatever else would have them enter tapped, their controller has this apply last.
+        var untapped = false;
         var entering = obj with { Zone = Zone.Battlefield, Controller = controller };
 
         void Consider(ReplacementAbility replacement, GameObject source)
@@ -2492,6 +2493,8 @@ public sealed partial class Game
                         return;
                     if (enters.States?.Contains("Tapped") == true)
                         tapped = true;
+                    if (enters.States?.Contains("Untapped") == true)
+                        untapped = true;
                     // "Enters tapped and attacking": tapped, and attacking in the combat under way (Interpreter EnterAttacking).
                     if (enters.States?.Contains("TappedAndAttacking") == true)
                     {
@@ -2546,7 +2549,7 @@ public sealed partial class Game
                     Consider(new ReplacementAbility(standing.Effect), other);
         }
 
-        return tapped;
+        return tapped && !untapped;
     }
 
     bool Applies(Selector objects, GameObject source, GameObject obj) =>

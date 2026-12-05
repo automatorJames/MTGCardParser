@@ -511,7 +511,10 @@ public static class Interpreter
 
             case Destroy destroy:
             {
-                var objects = Resolver.ForEffect(destroy.Objects, ctx);
+                // "Destroy one of them at random": of all it could be, not one its controller picks.
+                var objects = destroy is { Manner: "AtRandom", Objects: ObjectSelector { Quantifier: Quantifier.Count } random }
+                    ? AtRandom(random, ctx)
+                    : Resolver.ForEffect(destroy.Objects, ctx);
                 List<TargetRef> affected = [];
                 foreach (var id in objects)
                     if (game.Destroy(id, destroy.Manner == "CantBeRegenerated"))
@@ -1338,6 +1341,16 @@ public static class Interpreter
                                 game.Emit(new ManaAdded(who, color, count));
                             else
                                 game.Emit(new ManaAdded(who, null, count));
+                            break;
+                        }
+                        // "Add one mana of any color among legendary creatures and planeswalkers you control": one of the colors they have, if any.
+                        case ManaChoice { Choice: ManaPayment.AnyColorAmong, Producer: ObjectSelector among } amongst when ctx.Source is { } amongSource && state.Object(amongSource) is { } making:
+                        {
+                            var colors = ManaPayment.ColorsAmong(state, making, among).ToList();
+                            if (colors.Count == 0)
+                                break;
+                            var color = colors.Count == 1 ? colors[0] : colors[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Choose a color", colors.Select(x => x.ToString()).ToImmutableList())).Index, 0, colors.Count - 1)];
+                            game.Emit(new ManaAdded(ctx.Controller, color, Quantities.Evaluate(amongst.Count, ctx) ?? 1));
                             break;
                         }
                         // "Add two mana in any combination of colors": a color for each.
@@ -2544,6 +2557,23 @@ public static class Interpreter
     /// "Choose a color / creature type / card name", recorded on the effect's source so "the chosen type" reads it;
     /// "choose one of them" picks among what the previous step found; "choose target opponent" names who was targeted.
     /// </summary>
+    /// <summary>That many of what <paramref name="counted"/> names, taken at random: "one of them", "one of those permanents".</summary>
+    static ImmutableList<ObjectId> AtRandom(ObjectSelector counted, EffectContext ctx)
+    {
+        var among = counted.Filter?.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among);
+        ImmutableList<ObjectId> pool;
+        if (among is not null)
+        {
+            var named = Resolver.Objects(among.To, ctx) is { Count: > 0 } found ? found : (ctx.Chosen ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+            var rest = counted.Filter with { With = counted.Filter.With.Where(x => x != among).ToList() };
+            pool = named.Where(id => ctx.State.Object(id) is { } obj && Resolver.PoolMatches(rest with { Zone = null }, obj, ctx)).ToImmutableList();
+        }
+        else
+            pool = Resolver.Objects(counted with { Quantifier = Quantifier.All }, ctx);
+        var count = Quantities.Evaluate(counted.Count, ctx) ?? 1;
+        return pool.OrderBy(_ => ctx.Game.Rng.Next()).Take(count).ToImmutableList();
+    }
+
     static EffectContext Choose(ChooseEffect choose, EffectContext ctx)
     {
         var game = ctx.Game;
@@ -2552,12 +2582,19 @@ public static class Interpreter
 
         if (choose.Kinds is [var kind, ..])
         {
-            if (kind == "Opponent")
+            // "Choose a number": the x of what follows ("with mana value equal to that number").
+            if (kind == "Number")
             {
-                var opponents = state.OpponentsOf(chooser).ToImmutableList();
+                var number = game.Decide(new ChooseNumber(chooser, "Choose a number", 0, 20)).Number;
+                game.Emit(new ChoiceMade(chooser, kind, number.ToString()));
+                return ctx with { X = number, LastAmount = number };
+            }
+            if (kind is "Opponent" or "Player")
+            {
+                var opponents = (kind == "Player" ? state.PlayersInGame : state.OpponentsOf(chooser)).ToImmutableList();
                 if (opponents.Count == 0)
                     return ctx;
-                var picked = opponents[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose an opponent", opponents.Select(x => state.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];
+                var picked = opponents[Math.Clamp(game.Decide(new ChooseOne(chooser, kind == "Player" ? "Choose a player" : "Choose an opponent", opponents.Select(x => state.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];
                 if (ctx.Source is { } holder)
                     game.Emit(new ChoiceRecorded(holder, "Player", picked.Value.ToString()));
                 return ctx with { Last = [TargetRef.Of(picked)] };

@@ -190,6 +190,9 @@ public static class SelfReferenceRepair
             // "Cloak the top card of your library, then attach this equipment to it": what was just put onto the battlefield.
             if (i > 0 && steps[i - 1] is KeywordAction { Actions: [{ Keyword: "Cloak" or "Manifest" }] } && step is Attach { Attachment: Self, To: Self } worn)
                 step = worn with { To = new ObjectSelector(Quantifier.Those, new ObjectFilter()) };
+            // "Choose a player. That player adds {g}{g}{g}": the mana is theirs.
+            if (i > 0 && steps[i - 1] is ChooseEffect { Kinds: ["Player"] } && step is AddMana theirs)
+                step = new PlayerDoes(new PlayerSelector(PlayerKind.ThatPlayer), theirs);
             // "Choose up to one target creature. If it's suspected, exile it. Otherwise, suspect it": each "it" is the one chosen.
             if (i > 0 && steps[i - 1] is ChooseEffect { From: [ObjectSelector { Binding: { } picked }] } && step is Conditional { If: ObjectIs { Object: Reference about }, Then: { } then } judged
                 && about.Binding == picked && WithObjects(then, new Reference(picked, "it")) is { } done)

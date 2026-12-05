@@ -35,6 +35,7 @@ public sealed record CardDefinition(
         var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, SameForKeywords(WithoutCastingReminders(line)))))).Select(Unwrap))
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
+            .Select(x => spell ? SpellKeywordAction(x) : x)
             // On an instant or sorcery, "at the beginning of your next end step, you lose the game" is a delayed trigger the spell sets up.
             .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later ? new SpellAbility(new Delayed(later.Trigger, later.Effect)) : x)
             .SelectMany(x => spell ? new[] { x } : AsStatics(x))))).ToImmutableList();
@@ -293,6 +294,12 @@ public sealed record CardDefinition(
     /// strike, …": the ability before, said once for each keyword named. Likewise "whenever this creature attacks, it gains
     /// flying until end of turn if you control a creature with flying. The same is true for …".
     /// </summary>
+    /// <summary>"Manifest dread.", "Discover 4." as a sentence of an instant or sorcery: something done as it resolves, where the lowering read a keyword.</summary>
+    public static Ability SpellKeywordAction(Ability ability) =>
+        ability is KeywordLine { Keywords: { Count: > 0 } done, Other: null or { Count: 0 } } && done.All(k => KeywordActions.Supported.Contains(Normalize(k.Keyword)) && !MTGEngine.Core.Keywords.Handles(k.Keyword))
+            ? new SpellAbility(new KeywordAction(done))
+            : ability;
+
     public static IEnumerable<Ability> SameForKeywords(IEnumerable<Ability> abilities)
     {
         var list = abilities.ToList();
