@@ -252,7 +252,7 @@ public sealed record Animate(Selector Objects, Quantity Power = null, Quantity T
 
 public sealed record DoesntUntap(Selector Objects, PhaseRef Step, Condition If = null) : Effect;
 
-public sealed record CounterSpell(Selector Objects) : Effect;
+public sealed record CounterSpell(Selector Objects, ZoneRef To = null, Selector UnderControlOf = null, ObjectFilter Only = null) : Effect;
 
 public sealed record ChangeTargets(Selector Spell, Selector To = null) : Effect;
 

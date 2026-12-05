@@ -1149,7 +1149,24 @@ public static class Interpreter
             {
                 var objects = Resolver.Objects(counter.Objects, ctx);
                 foreach (var id in objects)
-                    game.CounterSpell(id);
+                {
+                    // "If that spell is countered this way, put it on top of its owner's library instead of into that
+                    // player's graveyard", "if an artifact or creature spell is countered this way, put that card onto the
+                    // battlefield under your control instead".
+                    if (counter.To is { } to && Enum.TryParse<Zone>(to.Zone, out var instead) && state.Object(id) is { } spell && (counter.Only is null || Resolver.PoolMatches(counter.Only, spell, ctx)))
+                    {
+                        var position = to.Position switch
+                        {
+                            nameof(Position.Top) => 0,
+                            nameof(Position.Bottom) => int.MaxValue,
+                            "TopOrBottom" => game.Decide(new YesNo(ctx.Controller, $"Put {spell.Card.Name} on top of its owner's library?")).Yes ? 0 : int.MaxValue,
+                            _ => -1,
+                        };
+                        game.CounterSpell(id, instead, position, counter.UnderControlOf is null ? null : Resolver.Players(counter.UnderControlOf, ctx).FirstOrDefault(ctx.Controller));
+                    }
+                    else
+                        game.CounterSpell(id);
+                }
                 var abilities = Resolver.Abilities(counter.Objects, ctx);
                 foreach (var ability in abilities)
                     game.CounterAbility(ability);

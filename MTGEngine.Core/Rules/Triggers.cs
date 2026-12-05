@@ -386,8 +386,8 @@ public static class Triggers
                     PlayerSelector { Kind: PlayerKind.EnchantedPlayer } => source.AttachedToPlayer == step.Player,
                     // "At the beginning of the end step": the end step of whoever's turn it is.
                     PlayerSelector { Kind: PlayerKind.ThatPlayer } => true,
-                    // "At the beginning of the upkeep of enchanted creature's controller": that player's.
-                    PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf } named => Resolver.Players(named, EffectContext.Snapshot(after, source.Controller, source.Id)).Contains(step.Player),
+                    // "At the beginning of the upkeep of enchanted creature's controller": that player's; "… of the chosen player's upkeep".
+                    PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf or PlayerKind.Chosen } named => Resolver.Players(named, EffectContext.Snapshot(after, source.Controller, source.Id)).Contains(step.Player),
                     _ => false,
                 };
                 return new Matched(whose, TargetRef.Of(step.Player));

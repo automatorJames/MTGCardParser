@@ -1802,7 +1802,7 @@ public sealed partial class Game
         return obj is not null && obj.Zone is Zone.Battlefield or Zone.Stack or Zone.Graveyard or Zone.Exile or Zone.Hand or Zone.Library;
     }
 
-    public void CounterSpell(ObjectId spell)
+    public void CounterSpell(ObjectId spell, Zone? to = null, int position = -1, PlayerId? controller = null)
     {
         var item = State.Stack.FirstOrDefault(x => x.Spell == spell);
         if (item is null)
@@ -1813,6 +1813,12 @@ public sealed partial class Game
             return;
         }
         Emit(new Countered(item.Id));
+        // "Put it on top of its owner's library instead of into that player's graveyard": where the countering says.
+        if (to is { } elsewhere && State.Object(spell) is { } put && (elsewhere != Zone.Battlefield || put.Card.IsPermanentCard))
+        {
+            MoveToZone(spell, elsewhere, elsewhere == Zone.Battlefield ? controller ?? item.Controller : null, position: position);
+            return;
+        }
         MoveToZone(spell, State.Object(spell) is { } countered ? Redirect(countered, Zone.Graveyard, countered: true) : Zone.Graveyard);
     }
 

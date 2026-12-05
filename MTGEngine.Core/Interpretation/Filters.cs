@@ -320,6 +320,12 @@ public static class Filters
     {
         switch (predicate)
         {
+            // "A spell with {x} in its mana cost".
+            case ManaCostHas { Symbol: "{x}" }:
+                return obj.Card.ManaCost is { X: > 0 };
+            // "A creature spell that has an adventure": a feature of the card, not a keyword.
+            case HasKeywords { Keywords: ["Adventure"] } adventure:
+                return (obj.Card.Layout == CardLayout.Adventure) != adventure.Negated;
             case HasKeywords has:
                 return has.Keywords.All(traits.HasKeyword) != has.Negated;
             // "A spell cast during an opponent's turn", "a blue spell cast during your turn": judged from the caster's own-turn record,

@@ -26,6 +26,15 @@ public static class SelfReferenceRepair
     /// </summary>
     public static List<Ability> RepairLine(List<Ability> abilities)
     {
+        // "Counter target spell. If that spell is countered this way, put it on top of its owner's library instead of
+        // into that player's graveyard": the second sentence is where the countering puts it.
+        for (var i = abilities.Count - 1; i > 0; i--)
+            if (abilities[i] is SpellAbility { Effect: CounterSpell { Objects: null } instead } && abilities[i - 1] is SpellAbility { Effect: CounterSpell { Objects: not null, To: null } counter } countering)
+            {
+                abilities = abilities.ToList();
+                abilities[i - 1] = countering with { Effect = counter with { To = instead.To, UnderControlOf = instead.UnderControlOf, Only = instead.Only } };
+                abilities.RemoveAt(i);
+            }
         var spells = abilities.Select((ability, i) => (ability, i)).Where(x => x.ability is SpellAbility).ToList();
         var result = abilities.ToList();
         if (spells.Count >= 2 && Repaired(spells.Select(x => ((SpellAbility)x.ability).Effect).ToList()) is { } repaired)

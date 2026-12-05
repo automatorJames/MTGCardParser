@@ -24,7 +24,7 @@ public static class History
     public static readonly ImmutableHashSet<string> PlayerActions =
     [
         "Cast", "DidntCast", "Discarded", "Drew", "Sacrificed", "GainedLife", "LostLife", "WasDealtDamage", "WasDealtNoncombatDamage", "WasDealtCombatDamage", "AttackedWith", "CompletedADungeon",
-        "Attacked", "Played", "SearchedLibrary",
+        "Attacked", "Played", "SearchedLibrary", "CardsLeftGraveyard",
     ];
 
     public static readonly ImmutableHashSet<string> ObjectEvents =
@@ -144,6 +144,8 @@ public static class History
                     "SearchedLibrary" => events.OfType<LibrarySearched>().Count(x => players.Contains(x.Player)),
                     "Discarded" => events.OfType<Discarded>().Count(x => players.Contains(x.Player) && Is(x.Card, Zone.Graveyard)),
                     "Drew" => events.OfType<Drew>().Count(x => players.Contains(x.Player)),
+                    // "If a card left your graveyard this turn", "three or more cards left your graveyard this turn".
+                    "CardsLeftGraveyard" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Graveyard && x.To != Zone.Graveyard && state.Object(x.Object) is { } left && players.Contains(left.Owner)),
                     "Sacrificed" => events.OfType<Sacrificed>().Count(x => players.Contains(x.Player) && Is(x.Object, Zone.Battlefield)),
                     "GainedLife" => events.OfType<LifeChanged>().Where(x => players.Contains(x.Player) && x.Delta > 0).Sum(x => x.Delta),
                     "LostLife" => events.OfType<LifeChanged>().Where(x => players.Contains(x.Player) && x.Delta < 0).Sum(x => -x.Delta),

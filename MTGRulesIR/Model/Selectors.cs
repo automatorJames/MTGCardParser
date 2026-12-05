@@ -117,6 +117,9 @@ public sealed record Related(Relation Relation, Selector To) : Predicate;
 /// <summary>Objects of a characteristic chosen or named earlier: "of the chosen type", "of that color".</summary>
 public sealed record OfChosen(string Characteristic, bool Negated = false) : Predicate;
 
+/// <summary>"With {x} in its mana cost": a symbol the mana cost has.</summary>
+public sealed record ManaCostHas(string Symbol) : Predicate;
+
 /// <summary>Spells cast from a zone: "a spell cast from your graveyard".</summary>
 public sealed record CastFrom(ZoneRef Zone) : Predicate;
 
