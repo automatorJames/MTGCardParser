@@ -61,7 +61,13 @@ public static class Filters
         {
             var players = ctx is not null ? Resolver.Players(controlled.Player, ctx) : Resolver.Players(state, controlled.Player, you, source);
             var owner = controlled.Relation == "Own" ? obj.Owner : obj.Controller;
-            var holds = players.Contains(owner);
+            var holds = controlled.Relation switch
+            {
+                // "Target permanent you both own and control", "target permanent you own or control".
+                "BothOwnAndControl" => players.Contains(obj.Owner) && players.Contains(obj.Controller),
+                "OwnOrControl" => players.Contains(obj.Owner) || players.Contains(obj.Controller),
+                _ => players.Contains(owner),
+            };
             if (holds == controlled.Negated)
                 return false;
         }
@@ -509,7 +515,9 @@ public static class Filters
                         "ManaValue" => other.Card.ManaCost.ManaValue == obj.Card.ManaCost.ManaValue,
                         "Color" => traits.Colors.Overlaps(theirs.Colors),
                         "CreatureType" => traits.Subtypes.Where(x => !Characteristics.IsLandType(x)).Any(theirs.Subtypes.Contains),
-                        "CardType" => traits.Types.Overlaps(theirs.Types),
+                        "CardType" or "PermanentType" => traits.Types.Overlaps(theirs.Types),
+                        // "A creature card with the same total power and toughness" as the creature that entered, as it is now.
+                        "TotalPowerAndToughness" => Characteristics.Of(state, other) is var current && traits.Power + traits.Toughness == current.Power + current.Toughness,
                         _ => false,
                     };
                 }) != shares.Negated;

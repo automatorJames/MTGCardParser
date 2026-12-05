@@ -218,7 +218,7 @@ public sealed partial class Game
         if (blocker is null)
             return 1;
         var traits = Characteristics.Of(State, blocker);
-        return traits.Cant("BlockAny") ? int.MaxValue : traits.Cant("BlockAdditional") ? 2 : 1;
+        return traits.Cant("BlockAny") ? int.MaxValue : 1 + traits.ExtraBlocks;
     }
 
     /// <summary>Whether no one attacking may be attacked by this creature: "can't attack unless …", "creatures can't attack you".</summary>

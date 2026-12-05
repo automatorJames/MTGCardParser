@@ -54,6 +54,30 @@ public static class ManaPayment
     /// <summary>"Add one mana of any color among legendary creatures and planeswalkers you control."</summary>
     public const string AnyColorAmong = "AnyColorAmong";
 
+    /// <summary>"Add one mana of any of the exiled card's colors": the colors of the cards exiled with the permanent as it now is.</summary>
+    public const string ExiledCardsColors = "ExiledCardsColors";
+
+    /// <summary>
+    /// "Add one mana of any color in your commander's color identity." The engine has no commander, and a player without
+    /// one gets no mana from this.
+    /// </summary>
+    public const string CommanderColorIdentity = "CommanderColorIdentity";
+
+    /// <summary>The colors a mana ability may choose among when they depend on the game: among permanents, of the cards exiled with its source, of a commander.</summary>
+    public static IEnumerable<Color> ColorsOf(GameState state, GameObject source, ManaChoice choice) =>
+        choice switch
+        {
+            { Choice: AnyColorAmong, Producer: ObjectSelector among } => ColorsAmong(state, source, among),
+            { Choice: ExiledCardsColors } => state.ExileLinkList.Where(x => x.Source == source.Id && x.SourceZoneChanges == source.ZoneChangeCount)
+                .Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Exile })
+                .SelectMany(x => Characteristics.Of(state, x).Colors).Distinct().OrderBy(x => x),
+            _ => [],
+        };
+
+    /// <summary>Whether the colors of a mana choice are read from the game as the mana is made (ColorsOf).</summary>
+    public static bool ColorsFromTheGame(ManaChoice choice) =>
+        choice is { Choice: AnyColorAmong, Producer: ObjectSelector } or { Choice: ExiledCardsColors or CommanderColorIdentity };
+
     /// <summary>The colors among the permanents <paramref name="among"/> names, from <paramref name="source"/>'s side.</summary>
     public static IEnumerable<Color> ColorsAmong(GameState state, GameObject source, ObjectSelector among) =>
         state.Battlefield.Where(x => among.Filter is null || Filters.Matches(state, among.Filter with { Zone = null }, x, source.Controller, source.Id))
@@ -66,7 +90,7 @@ public static class ManaPayment
         var effect = ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect;
         if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(IsPain))
             effect = first;
-        return effect is AddMana add && add.Options.All(x => x is ManaAmount { Count: null } or ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" } or ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector, Count: null or Fixed { Value: 1 } });
+        return effect is AddMana add && add.Options.All(x => x is ManaAmount { Count: null } or ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" } or ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector, Count: null or Fixed { Value: 1 } } or ManaChoice { Choice: ExiledCardsColors or CommanderColorIdentity, Count: null or Fixed { Value: 1 } });
     }
 
     /// <summary>An effect a mana ability may have besides the mana for payment to use it: harm to its own controller alone, done as it's tapped.</summary>
@@ -136,8 +160,8 @@ public static class ManaPayment
                         case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" }:
                             made.AddRange(Colors.All.Select(x => (Color?)x));
                             break;
-                        case ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector among }:
-                            made.AddRange(ColorsAmong(state, obj, among).Select(x => (Color?)x));
+                        case ManaChoice fromTheGame when ColorsFromTheGame(fromTheGame):
+                            made.AddRange(ColorsOf(state, obj, fromTheGame).Select(x => (Color?)x));
                             break;
                         case ManaChoice { Choice: "TheChosenColor" } when Colors.OfName(obj.Chosen("Color")) is { } chosen:
                             made.Add(chosen);
@@ -198,8 +222,8 @@ public static class ManaPayment
                         case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" }:
                             kinds.UnionWith(Colors.All.Select(x => (Color?)x));
                             break;
-                        case ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector among }:
-                            kinds.UnionWith(ColorsAmong(state, obj, among).Select(x => (Color?)x));
+                        case ManaChoice fromTheGame when ColorsFromTheGame(fromTheGame):
+                            kinds.UnionWith(ColorsOf(state, obj, fromTheGame).Select(x => (Color?)x));
                             break;
                     }
         return kinds.ToImmutable();

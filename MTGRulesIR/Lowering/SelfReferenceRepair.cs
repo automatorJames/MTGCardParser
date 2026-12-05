@@ -319,6 +319,46 @@ public static class SelfReferenceRepair
         return result;
     }
 
+    static readonly HashSet<string> _abilityKeywords =
+        ["Flying", "FirstStrike", "DoubleStrike", "Trample", "Vigilance", "Haste", "Lifelink", "Deathtouch", "Reach", "Menace", "Hexproof", "Indestructible", "Defender"];
+
+    /// <summary>
+    /// "It becomes a … with base power and toughness 8/8, flying, and first strike", "create …, a legendary 16/16 … token
+    /// with flying, trample, and 'whenever … attacks, destroy target land'": abilities listed after the first lowered as
+    /// keyword actions done and a delayed trigger, where they are keywords and an ability of what was named.
+    /// </summary>
+    public static List<Ability> KeywordsOfWhatWasNamed(List<Ability> abilities) =>
+        abilities.Select(ability => (Ability)Rewrite(ability, n => n is Sequence { Steps: [Animate or CreateTokens { Token: TokenSpec }, KeywordAction, ..] } sequence ? Folded(sequence) : n)).ToList();
+
+    static Effect Folded(Sequence sequence)
+    {
+        var steps = sequence.Steps.ToList();
+        var at = 1;
+        List<KeywordInstance> keywords = [];
+        while (at < steps.Count && steps[at] is KeywordAction { Objects: null } had && had.Actions.All(x => _abilityKeywords.Contains(x.Keyword)))
+        {
+            keywords.AddRange(had.Actions);
+            at++;
+        }
+        if (keywords.Count == 0)
+            return sequence;
+        List<Ability> granted = [];
+        if (steps[0] is CreateTokens)
+            while (at < steps.Count && steps[at] is Delayed { When: ObjectEvent { Subject: Self } when, Effect: var then })
+            {
+                granted.Add(new TriggeredAbility(when, then));
+                at++;
+            }
+        var head = steps[0] switch
+        {
+            Animate animate => animate with { Keywords = [.. animate.Keywords ?? [], .. keywords] },
+            CreateTokens { Token: TokenSpec spec } create => create with { Token = spec with { Keywords = [.. spec.Keywords ?? [], .. keywords], Abilities = granted.Count == 0 ? spec.Abilities : [.. spec.Abilities ?? [], .. granted] } },
+            var other => other,
+        };
+        List<Effect> rest = [head, .. steps.Skip(at)];
+        return rest.Count == 1 ? rest[0] : sequence with { Steps = rest };
+    }
+
     /// <summary>
     /// "Choose any target. Draw three cards, then discard a card. {this} deals damage … to that permanent or player":
     /// the choice is a target like any other, and "that permanent or player" is it.

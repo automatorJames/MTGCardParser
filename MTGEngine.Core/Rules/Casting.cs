@@ -169,11 +169,14 @@ public sealed partial class Game
         }
 
         // Kicker: an optional additional mana cost, decided as the spell is cast.
-        foreach (var kicker in Kickers(card))
+        foreach (var (kicker, symbols) in Kickers(card))
             if (ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(kicker), null)) && Decide(new YesNo(player, $"Pay kicker {kicker}?")).Yes)
             {
                 mana = mana.Plus(kicker);
-                options.Add("Kicked");
+                // A second kicker paid ("kicker {b} and/or {r}") is "kicked twice", numbered as multikicker's payments are;
+                // and which was paid is kept for "if it was kicked with its {r} kicker".
+                options.Add(options.Contains("Kicked") ? "Kicked2" : "Kicked");
+                options.Add(MTGRulesIR.Lowering.WhichKicker.Prefix + symbols);
             }
 
         // Multikicker: the kicker may be paid any number of times; each payment is another "Kicked".
@@ -434,7 +437,21 @@ public sealed partial class Game
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0));
     }
 
-    static IEnumerable<ManaCost> Kickers(CardDefinition card) => OptionalCosts(card, "Kicker");
+    /// <summary>
+    /// A card's kicker costs, each with its symbols as the text writes them: one, or the two of "kicker {b} and/or {r}"
+    /// (the second is the keyword's parameter).
+    /// </summary>
+    static IEnumerable<(ManaCost Cost, string Symbols)> Kickers(CardDefinition card)
+    {
+        foreach (var keyword in card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).Where(x => CardDefinition.Normalize(x.Keyword) == "Kicker" && x.Cost is PayMana))
+        {
+            var first = string.Concat(((PayMana)keyword.Cost).Symbols).ToLowerInvariant();
+            yield return (ManaCost.Parse(first), first);
+            const string andOr = "and/or ";
+            if (keyword.Parameter?.Trim() is { } parameter && parameter.StartsWith(andOr, StringComparison.OrdinalIgnoreCase) && parameter[andOr.Length..].Trim().ToLowerInvariant() is ['{', .., '}'] second)
+                yield return (ManaCost.Parse(second), second);
+        }
+    }
 
     /// <summary>
     /// Emerge: the creatures the caster could sacrifice to cast <paramref name="obj"/> for its emerge <paramref name="cost"/>

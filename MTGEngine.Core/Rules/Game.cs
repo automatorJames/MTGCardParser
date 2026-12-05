@@ -41,6 +41,8 @@ public sealed partial class Game
             return;
         var opponent = opponents[0];
         var gift = spell.Card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(k => CardDefinition.Normalize(k.Keyword) == "Gift")?.Parameter;
+        // "Whenever you give a gift."
+        Emit(new KeywordActionTaken("GiftGiven", spell.Controller, spell.Id));
         switch (gift)
         {
             case "Card":
@@ -2251,7 +2253,8 @@ public sealed partial class Game
         var once = new Dictionary<(ObjectId, TriggeredAbility), int>();
         for (var i = 0; i < triggered.Count; i++)
         {
-            if (triggered[i].Ability.Trigger is not ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } })
+            if (triggered[i].Ability.Trigger is not (ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } }
+                or ObjectEvent { Events: ["DealsDamageToOneOrMoreCreatures" or "DealsCombatDamageToOneOrMoreBlockingCreatures"] }))
                 continue;
             var key = (triggered[i].Source.Id, triggered[i].Ability);
             if (once.TryGetValue(key, out var first))
@@ -2323,6 +2326,15 @@ public sealed partial class Game
     /// State triggers whose condition holds now ("when this enchantment has no counters on it, sacrifice it"): each
     /// triggers once, and again only after that instance has left the stack.
     /// </summary>
+    /// <summary>The state a state trigger watches for: "when you control no Islands", "when this creature has flying".</summary>
+    public static Condition StateCondition(Event trigger) =>
+        trigger switch
+        {
+            ConditionEvent { Condition: var condition } => condition,
+            EffectEvent { Effect: Pump { Objects: Self, Keywords: { Count: > 0 } keywords, Power: null, Toughness: null, Remove: false } } => new HasKeywordsCondition(new Self(), keywords.Select(x => x.Keyword).ToList()),
+            _ => null,
+        };
+
     IEnumerable<PendingTrigger> StateTriggers()
     {
         foreach (var source in State.Battlefield.ToList())
@@ -2331,7 +2343,7 @@ public sealed partial class Game
             foreach (var ability in Characteristics.AbilitiesOf(State, source))
             {
                 index++;
-                if (ability is not TriggeredAbility { Trigger: ConditionEvent { Condition: var condition } } trigger)
+                if (ability is not TriggeredAbility trigger || StateCondition(trigger.Trigger) is not { } condition)
                     continue;
                 if (State.Stack.Any(x => x.Kind == StackKind.Triggered && x.Source == source.Id && x.AbilityIndex == index))
                     continue;

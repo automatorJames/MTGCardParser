@@ -18,7 +18,7 @@ public static class Keywords
         "Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt",
         // Read where they apply.
         "Protection", "Devoid", "Changeling", "Wither", "Toxic", "Persist", "Undying", "TotemArmor", "Phasing",
-        "Swampwalk", "Islandwalk", "Forestwalk", "Mountainwalk", "Plainswalk",
+        "Swampwalk", "Islandwalk", "Forestwalk", "Mountainwalk", "Plainswalk", "Desertwalk",
         // Cast face down, turned face up for their cost.
         "Morph", "Megamorph", "Disguise",
         // Two-faced cards.

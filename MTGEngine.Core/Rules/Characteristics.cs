@@ -25,6 +25,21 @@ public sealed record Characteristics(
 
     public bool IsCreature => Types.Contains("Creature");
 
+    static readonly string[] _numberWords = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+
+    /// <summary>How many more creatures "can block an additional seven creatures", "up to two additional creatures" allows; 1 for "an additional creature".</summary>
+    public static int AdditionalBlocks(string count) =>
+        Array.FindIndex(_numberWords, word => count?.Contains(word, StringComparison.Ordinal) == true) is var at and >= 0 ? at + 2 : 1;
+
+    /// <summary>The standing rule a "can block …" count is kept as: any number, one more, or that many more ("BlockAdditional7").</summary>
+    public static string BlockAllowance(string count) =>
+        count is "AnyNumberOfCreatures" or "AnyNumber" ? "BlockAny" : AdditionalBlocks(count) is var more and > 1 ? $"BlockAdditional{more}" : "BlockAdditional";
+
+    /// <summary>How many creatures beyond the first this one may block: the most any "can block an additional …" on it allows.</summary>
+    public int ExtraBlocks => Restrictions.Contains("BlockAdditional") || Restrictions.Any(x => x.StartsWith("BlockAdditional", StringComparison.Ordinal))
+        ? Restrictions.Where(x => x.StartsWith("BlockAdditional", StringComparison.Ordinal)).Max(x => int.TryParse(x["BlockAdditional".Length..], out var more) ? more : 1)
+        : 0;
+
     /// <summary>Whether a combat action is denied: "Attack", "Block", "BeBlocked".</summary>
     public bool Cant(string action) => Restrictions.Contains(action);
 
@@ -344,7 +359,7 @@ public sealed record Characteristics(
                     break;
                 // "Can block an additional creature each combat", "can block any number of creatures".
                 case CanBlock { Count: { } howMany }:
-                    restrictions.Add(howMany is "AnyNumberOfCreatures" or "AnyNumber" ? "BlockAny" : "BlockAdditional");
+                    restrictions.Add(BlockAllowance(howMany));
                     break;
                 case CantBeActivated cantActivate:
                     restrictions.Add(cantActivate.ExceptMana ? "ActivateNonMana" : "Activate");

@@ -483,6 +483,20 @@ public static class Triggers
             case PlayerEvent { Event: "WinsACoinFlip" or "LosesACoinFlip" } flips when evt is ChoiceMade { Prompt: "flip" } flipped && flipped.Choice == (flips.Event == "WinsACoinFlip" ? "won" : "lost"):
                 return new Matched(PlayerIs(flips.Player, flipped.Player, source), TargetRef.Of(flipped.Player));
 
+            // "Whenever you activate a boast ability."
+            case PlayerEvent { Event: "ActivatesBoastAbility" } boasts when evt is AbilityActivated { Item: { Kind: StackKind.Activated, Source: { } boasted, AbilityIndex: >= 0 and var boastedAt } boastItem }
+                && (after.Object(boasted) ?? before.Object(boasted)) is { } boaster && Characteristics.AbilitiesOf(after, boaster).ElementAtOrDefault(boastedAt + 1) is ActivationLimits boastLimits
+                && boastLimits.Timings.Any(x => x.Kind == "Boast"):
+                return new Matched(PlayerIs(boasts.Player, boastItem.Controller, source), TargetRef.Of(boastItem.Controller));
+
+            // "Whenever you give a gift": the promised gift given as the spell starts to resolve.
+            case PlayerEvent { Event: "GivesAGift" } gives when evt is KeywordActionTaken { Keyword: "GiftGiven" } given:
+                return new Matched(PlayerIs(gives.Player, given.Player, source), TargetRef.Of(given.Player));
+
+            // "Whenever you clash and win."
+            case PlayerEvent { Event: "ClashesAndWins" } clashes when evt is KeywordActionTaken { Keyword: "ClashWon" } won:
+                return new Matched(PlayerIs(clashes.Player, won.Player, source), TargetRef.Of(won.Player));
+
             case PlayerEvent { Event: "ShufflesLibrary" } shuffles when evt is LibraryShuffled shuffled:
                 return new Matched(PlayerIs(shuffles.Player, shuffled.Player, source), TargetRef.Of(shuffled.Player));
 
@@ -599,6 +613,14 @@ public static class Triggers
                 {
                     Filter = cast.Filter with { Kinds = cast.Filter.Kinds?.Select(x => x.Value == nameof(ObjectKind.Card) ? new Term(nameof(ObjectKind.Spell), nameof(ObjectKind)) : x).ToList() },
                 }), evt, source, after, before);
+
+            // "Whenever a spell or ability causes a player to shuffle their library, … deals 2 damage to that player."
+            case EffectEvent { Effect: Shuffle shuffle } when evt is LibraryShuffled reshuffled:
+                return new Matched(shuffle.Player is null || PlayerIs(shuffle.Player, reshuffled.Player, source), TargetRef.Of(reshuffled.Player));
+
+            // "Whenever you create a Blood token": a token of that name created under this controller.
+            case EffectEvent { Effect: CreateTokens { Token: TokenSpec { Predefined: { } tokenName } } } when evt is ObjectCreated { Object: { IsToken: true, Zone: Zone.Battlefield } made }:
+                return made.Controller == source.Controller && CardDefinition.Normalize(made.Card.Name) == CardDefinition.Normalize(tokenName) ? new Matched(true, TargetRef.Of(made.Id)) : null;
 
             // "Whenever a permanent you control enters tapped, untap it."
             case EffectEvent { Effect: EntersBattlefield { Objects: ObjectSelector entering, States: ["Tapped"] } } when evt is ZoneMoved { To: Zone.Battlefield, Tapped: true } tappedIn:
@@ -771,6 +793,19 @@ public static class Triggers
                     Subject(trigger, leaves.Object, source, after, before),
                 "IsReturnedToHand" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } bounced =>
                     Subject(trigger, bounced.Object, source, after, before),
+                // "Whenever this creature evolves", "… trains", "… enlists a creature": its evolve, training or enlist ability was carried out.
+                "Evolves" or "Trains" or "EnlistsACreature" when evt is KeywordActionTaken { Object: { } grown } growth && growth.Keyword == (name == "Evolves" ? "Evolved" : name == "Trains" ? "Trained" : "Enlisted") =>
+                    Subject(trigger, grown, source, after, before),
+                // "Whenever a creature you control fights": either of the two.
+                "Fights" when evt is KeywordActionTaken { Keyword: "Fight", Object: { } fighter, Other: { } fought } =>
+                    AnySubject(trigger, [fighter, fought], source, after),
+                // "Whenever this creature deals damage to one or more creatures": once for all it was dealt to together (Game.CheckStateAndTriggers).
+                "DealsDamageToOneOrMoreCreatures" when evt is DamageDealt { Source: { } manyDealer, Target.IsObject: true } toCreature
+                    && after.Object(toCreature.Target.Object.Value) is { } damaged && Characteristics.Of(after, damaged).IsCreature =>
+                    Subject(trigger, manyDealer, source, after, before),
+                "DealsCombatDamageToOneOrMoreBlockingCreatures" when evt is DamageDealt { Combat: true, Source: { } beast, Target.IsObject: true } toBlocker
+                    && (after.Object(toBlocker.Target.Object.Value) ?? before?.Object(toBlocker.Target.Object.Value)) is { Blocking: not null } =>
+                    Subject(trigger, beast, source, after, before),
                 "BecomesSaddled" when evt is ChoiceRecorded { Kind: "SaddledTurn" } saddled =>
                     Subject(trigger, saddled.Object, source, after, before),
                 // "Whenever this creature blocks two or more creatures."

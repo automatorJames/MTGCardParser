@@ -239,7 +239,8 @@ public static class KeywordAbilities
             case "Enlist":
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Optional(new Sequence([
                     new Tap(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", true, "CombatState")], Controller: new Controlled(You)), Other: true)),
-                    new Pump(new Self(), Power: new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter()), "Power"), Toughness: new Fixed(0), Duration: new ThisTurn())]), You));
+                    new Pump(new Self(), Power: new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter()), "Power"), Toughness: new Fixed(0), Duration: new ThisTurn()),
+                    new KeywordAction([new KeywordInstance("Enlisted")])]), You));
                 break;
             // Afterlife N: when this creature dies, create N 1/1 white and black Spirit creature tokens with flying.
             // Exploit: when this creature enters, you may sacrifice a creature (KeywordActions; "when this creature exploits a creature" triggers on the sacrifice).
@@ -279,7 +280,7 @@ public static class KeywordAbilities
             }
             // Training: whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature.
             case "Training":
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))),
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Sequence([new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))), new KeywordAction([new KeywordInstance("Trained")])]),
                     new Controls(You, new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", Vocabulary: "CombatState")],
                         With: [new CharacteristicCompared("Power", Comparison.Greater, new Self(), "Power")]), Other: true)));
                 break;
@@ -487,7 +488,7 @@ public static class KeywordAbilities
             case "Evolve":
                 yield return new TriggeredAbility(
                     new ObjectEvent(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You)), Other: true), ["EntersTheBattlefield"]),
-                    new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))), new Evolves());
+                    new Sequence([new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))), new KeywordAction([new KeywordInstance("Evolved")])]), new Evolves());
                 break;
             // Extort: whenever you cast a spell, you may pay {W/B}; if you do, each opponent loses 1 life and you gain that much life.
             case "Extort":

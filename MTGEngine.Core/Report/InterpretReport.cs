@@ -217,7 +217,7 @@ public static class InterpreterSupport
     static readonly HashSet<string> _objectEvents =
     [
         "EntersTheBattlefield", "CountersRemoved", "BecomesRenowned", "IsReturnedToHand", "DealsCombatDamageToEnchantedPlayer", "IsReturnedToYourHandFromTheBattlefield", "IsReturnedToAPlayersHand",
-        "IsPutIntoAGraveyardFromAnywhereOtherThanTheBattlefield", "PutIntoAnOpponentsGraveyardFromTheirLibrary", "PutIntoExile", "ExiledFromYourGraveyard", "DealsDamageToACreatureOrOpponent", "PutIntoAGraveyardFromAnywhere", "IsReturnedToYourHand", "BecomesSaddled", "BlocksTwoOrMoreCreatures", "DealsNoncombatDamageToAnOpponent", "ExiledFromGraveyardsOrTheBattlefield", "ControlLost", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
+        "IsPutIntoAGraveyardFromAnywhereOtherThanTheBattlefield", "PutIntoAnOpponentsGraveyardFromTheirLibrary", "PutIntoExile", "ExiledFromYourGraveyard", "DealsDamageToACreatureOrOpponent", "PutIntoAGraveyardFromAnywhere", "IsReturnedToYourHand", "Evolves", "Trains", "EnlistsACreature", "Fights", "DealsDamageToOneOrMoreCreatures", "DealsCombatDamageToOneOrMoreBlockingCreatures", "BecomesSaddled", "BlocksTwoOrMoreCreatures", "DealsNoncombatDamageToAnOpponent", "ExiledFromGraveyardsOrTheBattlefield", "ControlLost", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
         "IsPutIntoAGraveyard", "LeavesTheBattlefield", "LeavesTheBattlefieldWithoutDying", "IsPutIntoExileFromTheBattlefield", "Attacks", "AttacksOrBlocks",
         "CrewsAVehicle", "AttacksAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
@@ -229,7 +229,7 @@ public static class InterpreterSupport
     static readonly HashSet<string> _qualifierVocabularies =
     [
         "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "Supertype", "ManaColor",
-        "ColorCount", "Colorfulness", "TapState", "CardState", "CombatState", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
+        "ColorCount", "Colorfulness", "ManaValueParity", "TapState", "CardState", "CombatState", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
         "LeftoverCards", "AffectedThisWay", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards",
     ];
 
@@ -445,7 +445,7 @@ public static class InterpreterSupport
         return node switch
         {
             Pump { Duration: { } duration } when !Keeps(duration) && duration is not UntilPhase { Phase.Phase: "EndOfCombatStep" } => $"Pump.Duration[{Describe(duration)}]",
-            Animate { Duration: { } duration } when !Keeps(duration) => $"Animate.Duration[{Describe(duration)}]",
+            Animate { Duration: { } duration } when !Keeps(duration) && duration is not UntilPhase { Phase.Phase: "EndOfCombatStep" } => $"Animate.Duration[{Describe(duration)}]",
             Animate { Transforms: true } => "Animate.Transforms",
             ObjectSelector { Quantifier: Quantifier.Count, Count: null } => "ObjectSelector.Count",
             Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "TimesKicked" or "TimesMutated" or "DamageDealtToThisThisTurn" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "MostByAPlayer" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo" or "Once" or "AnyNumberOfTimes" or "HighestAmongOpponents" or "MostCardsInAnOpponentsHand" or "XPlusThree" or "XMinusOne" or "LowestAmongPlayers") } special => $"Special.{special.Kind}",
@@ -457,7 +457,7 @@ public static class InterpreterSupport
             TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" or "SearchedLibrary" } or PlayerAction { Action: "Sacrifice", What: null or ObjectSelector } } => null,
             TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor" or "DayNightChanged") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
             Delayed { When: PlayerAction or NamedEvent } delayed => $"Delayed[{delayed.When.GetType().Name}]",
-            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "ActivatesExhaustAbility" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard" or "Scries" or "GetsEnergy" or "IsDealtCombatDamage" or "ShufflesLibrary" or "SearchesLibrary" or "DrawsThirdCardEachTurn" or "TurnsAPermanentFaceUp" or "PaysLife" or "Investigates" or "KicksASpell" or "RollsOneOrMoreDice" or "WinsACoinFlip" or "LosesACoinFlip") => $"PlayerEvent.{playerEvent.Event}",
+            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "ActivatesExhaustAbility" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard" or "Scries" or "GetsEnergy" or "IsDealtCombatDamage" or "ShufflesLibrary" or "SearchesLibrary" or "DrawsThirdCardEachTurn" or "TurnsAPermanentFaceUp" or "PaysLife" or "Investigates" or "ClashesAndWins" or "ActivatesBoastAbility" or "GivesAGift" or "KicksASpell" or "RollsOneOrMoreDice" or "WinsACoinFlip" or "LosesACoinFlip") => $"PlayerEvent.{playerEvent.Event}",
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
             Term { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Value) => $"Term[PermanentDesignation.{designation.Value}]",
             Qualifier qualifier when qualifier.Vocabulary != "PermanentDesignation" && !_qualifierVocabularies.Contains(qualifier.Vocabulary ?? "") => $"Qualifier[{qualifier.Vocabulary}]",
@@ -475,7 +475,7 @@ public static class InterpreterSupport
             PayCost { Cost: PayMana mana } when mana.Symbols.Any(x => x.Contains('e', StringComparison.OrdinalIgnoreCase)) && !mana.Symbols.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)) => "PayCost.Energy",
             // "Poison counters your opponents have": read where counters are counted (Quantities).
             Controlled { Relation: "Has", Player: PlayerSelector or Self } => null,
-            Controlled { Relation: not ("Control" or "Own") } controlled => $"Controlled.{controlled.Relation}",
+            Controlled { Relation: not ("Control" or "Own" or "BothOwnAndControl" or "OwnOrControl") } controlled => $"Controlled.{controlled.Relation}",
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => x != "OutsideTheGame" && !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
             ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "Bottom" or "TopOrBottom" or "SecondFromTheTopOrBottom") } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
@@ -489,7 +489,7 @@ public static class InterpreterSupport
             Exile { Until: UntilEvent { Event: not ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } } => "Exile.Until",
             UntilEvent { Event: not (ObjectEvent or SpellCastEvent) } => "UntilEvent",
             PutCounters { Counters.Kind: null, Counters.Count: not (null or Special { Kind: "All" }) } => "PutCounters.Kind",
-            ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "DifferentColors" or ManaPayment.AnyColorAmong or "TheChosenColor" or "ThatColor" or "AnyTypeProduced" or "AnyTypeCouldProduce" or "AnyColorCouldProduce") } choice => $"ManaChoice.{choice.Choice}",
+            ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "DifferentColors" or ManaPayment.AnyColorAmong or ManaPayment.ExiledCardsColors or ManaPayment.CommanderColorIdentity or "TheChosenColor" or "ThatColor" or "AnyTypeProduced" or "AnyTypeCouldProduce" or "AnyColorCouldProduce") } choice => $"ManaChoice.{choice.Choice}",
             ManaChoice { Choice: "AnyTypeCouldProduce" or "AnyColorCouldProduce", Producer: null } => "ManaChoice.CouldProduce.Producer",
             Destroy { Manner: not (null or "CantBeRegenerated") } destroy when destroy is not { Manner: "AtRandom", Objects: ObjectSelector { Quantifier: Quantifier.Count } } => $"Destroy.{destroy.Manner}",
             Exile { Until: not (null or UntilThisLeaves or UntilEvent) } => "Exile.Until",
@@ -511,7 +511,7 @@ public static class InterpreterSupport
             KeywordCostIsManaCost { Keyword: not "Flashback" } keywordCost => $"KeywordCostIsManaCost.{keywordCost.Keyword}",
             Skip skip when skip.Event is not "ThatDraw" && (skip.Event is not null || skip.Phase?.Phase != "Turn" && Game.SkippableStep(skip.Phase?.Phase) is null) => $"Skip.{skip.Phase?.Phase ?? skip.Event}",
             ChangeTargets { To: not (null or Self) } => "ChangeTargets.To",
-            CanBlock { Count: not (null or "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber") } => "CanBlock.Count",
+            CanBlock { Count: not (null or "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber") } counted when Characteristics.AdditionalBlocks(counted.Count) < 2 => "CanBlock.Count",
             ManaRestriction restriction when restriction.Uses.Any(x => x.Verb is not ("Cast" or "Activate")) => $"ManaRestriction.{restriction.Uses.First(x => x.Verb is not ("Cast" or "Activate")).Verb}",
             CanAsThough asThough when Characteristics.AsThough(asThough) is null => $"CanAsThough.{asThough.Action}.{asThough.Keyword}",
             Remains remains when remains.State is not ("Tapped" or "Untapped" or "OnTheBattlefield" or "Exiled" or "Attached" or "WasAttached") => $"Remains.{remains.State}",
@@ -557,7 +557,7 @@ public static class InterpreterSupport
             CantBeTargeted { Objects: PlayerSelector } => "CantBeTargeted.Players",
             CantBeTargeted { Objects: Union { Members: var members } } when members.Any(x => x is PlayerSelector) => "CantBeTargeted.Players",
             CantBeTargeted { Duration: { } duration } when !Keeps(duration) => $"CantBeTargeted.Duration[{Describe(duration)}]",
-            EffectEvent { Effect: not (Draw or Sacrifice or Discard or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null or ObjectSelector } or ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector } or Tap { Objects: ObjectSelector } or EntersBattlefield { Objects: ObjectSelector, States: ["Tapped"], With: null or { Count: 0 } } or Phasing { Objects: null or Self or ObjectSelector, Direction: "In" or "Out" }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
+            EffectEvent { Effect: not (Draw or Sacrifice or Discard or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null or ObjectSelector } or ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector } or Tap { Objects: ObjectSelector } or EntersBattlefield { Objects: ObjectSelector, States: ["Tapped"], With: null or { Count: 0 } } or Shuffle or CreateTokens { Token: TokenSpec { Predefined: not null } } or Pump { Objects: Self, Keywords.Count: > 0, Power: null, Toughness: null, Remove: false } or Phasing { Objects: null or Self or ObjectSelector, Direction: "In" or "Out" }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
             EffectEvent { Effect: KeywordAction { Actions: [var acted] } } when !KeywordActions.Supported.Contains(acted.Keyword) => $"EffectEvent.KeywordAction.{acted.Keyword}",
             EffectEvent { Effect: DealDamage { Portions: [{ To: not (null or Self or PlayerSelector or ObjectSelector) } or { Amount: not (null or Bound { Value: Fixed }) }] } } => "EffectEvent.DealDamage.Portion",
             CombatRestriction { Duration: { } duration } when !Keeps(duration) => $"CombatRestriction.Duration[{Describe(duration)}]",
@@ -578,7 +578,7 @@ public static class InterpreterSupport
             ChooseEffect { Kinds: [var kind, ..] } when kind is not ("Opponent" or "Player" or "Number") && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
             OfChosen chosen when !Choices.Supported.Contains(chosen.Characteristic) => $"OfChosen.{chosen.Characteristic}",
-            SharesCharacteristic shares when shares.Characteristic is not ("Name" or "ManaValue" or "Color" or "CreatureType" or "CardType") => $"SharesCharacteristic.{shares.Characteristic}",
+            SharesCharacteristic shares when shares.Characteristic is not ("Name" or "ManaValue" or "Color" or "CreatureType" or "CardType" or "PermanentType" or "TotalPowerAndToughness") => $"SharesCharacteristic.{shares.Characteristic}",
             BecomesAspect { Negated: true } negated when negated.Aspects.Any(x => !TypeChange.Removable([x]) && x is not { Vocabulary: "PermanentDesignation", Value: "Prepared" or "Suspected" }) => "BecomesAspect.Negated",
             BecomesAspect { Duration: { } duration } when !Keeps(duration) => $"BecomesAspect.Duration[{Describe(duration)}]",
             BecomesAspect { Negated: false } aspect when aspect.Aspects.FirstOrDefault(x => !AspectHandled(x)) is { } unhandled => $"BecomesAspect[{unhandled.Vocabulary}]",
@@ -596,8 +596,8 @@ public static class InterpreterSupport
             CostModification { Action: "Activate", Spells: SelfAbility } => null,
             CostModification { Action: not (null or "Cast" or "Activate") } modification => $"CostModification.{modification.Action}",
             CostModification { Action: "Activate" } activate when activate.Spells is not SelfAbility && !Game.ReadsActivationFilter(activate.Spells) => "CostModification.Activate",
-            WasCastWith { Twice: true } => "WasCastWith.Twice",
-            WasCastWith cast when !_castOptions.Contains(cast.How) => $"WasCastWith.{cast.How}",
+            WasCastWith { Twice: true, How: not "Kicked" } => "WasCastWith.Twice",
+            WasCastWith cast when !_castOptions.Contains(cast.How) && !cast.How.StartsWith(MTGRulesIR.Lowering.WhichKicker.Prefix, StringComparison.Ordinal) => $"WasCastWith.{cast.How}",
             Targets { Spell: not (Self or Reference { Text: "it" }) } => "Targets.Spell",
             MustBlock { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBlock.Duration",
             MustBeBlocked { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBeBlocked.Duration",
@@ -665,7 +665,7 @@ public static class InterpreterSupport
             LetVariable perX when CardDefinition.PumpPerX(perX) is { } pumpPerX => IsStaticHandled(pumpPerX),
             MayNotUntap => true,
             CanBlock { Only: not null, Count: null } => true,
-            CanBlock { Count: "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber", Period: null or "EachCombat" } => true,
+            CanBlock { Count: not null, Period: null or "EachCombat" } => true,
             CantBeActivated => true,
             Convoke { Spells: null or Self or ObjectSelector } => true,
             // Standing rules read where their event happens: damage to a player (Game.LifeLostToDamage), declaring attackers and blockers (Game.CombatantLimitFor), collecting triggers (Game.CausesNoTriggers).
@@ -675,7 +675,7 @@ public static class InterpreterSupport
             LoseAllAbilities => true,
             DoesntUntap { If: null } => true,
             // Read with the ability before it, or as a condition on the static (CardDefinition.LastingUntaps).
-            DoesntUntap { If: Did { Effect: Remains { Objects: Self, State: "Tapped" or "OnTheBattlefield" } } or Controls { Objects: Self } or HasCountersCondition } => true,
+            DoesntUntap { If: Did { Effect: Remains { Objects: Self, State: "Tapped" or "OnTheBattlefield" } } or Controls or HasCountersCondition } => true,
             MustBlock { Duration: null } => true,
             MustBeBlocked { Duration: null } => true,
             // "This creature crews vehicles as though its power were 2 greater": read as a crew or saddle cost is paid (Game.CrewPower).

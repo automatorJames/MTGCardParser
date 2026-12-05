@@ -506,7 +506,8 @@ public sealed record CardDefinition(
                     };
                     continue;
                 }
-                if (condition is not (Did or Controls))
+                // "Doesn't untap during your untap step if you control a Reflection": a static under that condition, like any but the two read with the ability before.
+                if (condition is not (Did or Controls { Objects: Self }))
                 {
                     if (previous is not null)
                         yield return previous;
@@ -604,6 +605,8 @@ public sealed record CardDefinition(
             EffectLine { Effect: CantPlay { Duration: DuringPhase { Phase: { Phase: "Turn" } phase } } cant } => new StaticAbility(cant with { Duration = null }, new ItsPhase(phase)),
             // "Instant and sorcery spells you cast cost {x} less to cast, where x is this creature's power": a standing cost change with its x (Game.CostToCast, Game.AbilityCost).
             EffectLine { Effect: LetVariable { Effect: CostModification { Spells: not (Self or SelfAbility) } } changed } => new StaticAbility(changed),
+            // "Skip your upkeep step if you have no cards in hand": the standing skip, under its condition.
+            EffectLine { Effect: Conditional { If: var holds, Then: Skip { Phase: { } phase, Turns: null, Event: null } skip, Else: null } } when Game.SkippableStep(phase.Phase) is not null => new StaticAbility(skip, holds),
             // "Skip your draw step", "players skip their upkeep steps": a standing skip, read as each step would begin (Game.BeginStep).
             EffectLine { Effect: Skip { Phase: { } phase, Turns: null, Event: null } skip } when Game.SkippableStep(phase.Phase) is not null => new StaticAbility(skip),
             // "Enchanted creature gets -x/-x, where x is …": a pump of -1/-1 for each of what x counts.

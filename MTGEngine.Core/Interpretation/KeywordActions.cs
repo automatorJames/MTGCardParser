@@ -36,6 +36,11 @@ public static class KeywordActions
             var handled = true;
             switch (keyword.Keyword)
             {
+                // What an evolve, training or enlist ability says once it is done: "whenever this creature evolves", "… trains", "… enlists a creature" (KeywordAbilities).
+                case "Evolved" or "Trained" or "Enlisted":
+                    actedOn = ctx.Source;
+                    break;
+
                 // "Flip it": a flip card turns to its flipped half, once.
                 case "Flip":
                     foreach (var id in action.Objects is null ? (ctx.Source is { } flipping ? [flipping] : []) : Resolver.ForEffect(action.Objects, ctx))
@@ -241,6 +246,9 @@ public static class KeywordActions
                     var theirs = Reveal(opponent);
                     game.WonLastFlip = mine > theirs;
                     game.LastOptionalTaken = game.WonLastFlip;
+                    // "Whenever you clash and win."
+                    if (game.WonLastFlip)
+                        game.Emit(new KeywordActionTaken("ClashWon", ctx.Controller));
                     break;
                 }
                 // Discover N: exile from the top until a nonland card with mana value N or less; cast it free or put it into

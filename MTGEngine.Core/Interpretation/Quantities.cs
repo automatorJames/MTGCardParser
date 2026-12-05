@@ -388,6 +388,13 @@ public static class Conditions
                     _ => null,
                 };
             }
+            // "If it was kicked twice": both of its kickers, or its multikicker twice.
+            case WasCastWith { Twice: true, How: "Kicked" } twice:
+            {
+                var kicked = Resolver.Objects(twice.Spell, ctx).Select(state.Object).Where(x => x is not null)
+                    .Select(x => x.Zone is Zone.Graveyard or Zone.Exile && state.LastKnownOf(x.Id) is { } known && known.ZoneChangeCount == x.ZoneChangeCount - 1 ? known : x).ToList();
+                return kicked.Count == 0 ? null : kicked.Any(x => x.WasCastWith("Kicked2")) != twice.Negated;
+            }
             case WasCastWith { Twice: false } cast:
             {
                 // A permanent that has left the battlefield ("when it dies, if it was cast for its blitz cost") as it last was there.

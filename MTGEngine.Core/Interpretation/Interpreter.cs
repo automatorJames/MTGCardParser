@@ -1344,9 +1344,10 @@ public static class Interpreter
                             break;
                         }
                         // "Add one mana of any color among legendary creatures and planeswalkers you control": one of the colors they have, if any.
-                        case ManaChoice { Choice: ManaPayment.AnyColorAmong, Producer: ObjectSelector among } amongst when ctx.Source is { } amongSource && state.Object(amongSource) is { } making:
+                        // "Add one mana of any of the exiled card's colors": of the cards exiled with this permanent.
+                        case ManaChoice amongst when ManaPayment.ColorsFromTheGame(amongst) && ctx.Source is { } amongSource && state.Object(amongSource) is { } making:
                         {
-                            var colors = ManaPayment.ColorsAmong(state, making, among).ToList();
+                            var colors = ManaPayment.ColorsOf(state, making, amongst).ToList();
                             if (colors.Count == 0)
                                 break;
                             var color = colors.Count == 1 ? colors[0] : colors[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Choose a color", colors.Select(x => x.ToString()).ToImmutableList())).Index, 0, colors.Count - 1)];
@@ -1415,6 +1416,8 @@ public static class Interpreter
                 var bTraits = Characteristics.Of(state, b);
                 game.DealDamage(a.Id, TargetRef.Of(b.Id), aTraits.Power, combat: false);
                 game.DealDamage(b.Id, TargetRef.Of(a.Id), bTraits.Power, combat: false);
+                // "Whenever a creature you control fights."
+                game.Emit(new KeywordActionTaken("Fight", ctx.Controller, a.Id, b.Id));
                 return ctx;
             }
 
@@ -1552,7 +1555,7 @@ public static class Interpreter
             {
                 var objects = canBlock.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(canBlock.Objects, ctx);
                 foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], state.Turn, Restrictions: [howMany is "AnyNumberOfCreatures" or "AnyNumber" ? "BlockAny" : "BlockAdditional"]), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], state.Turn, Restrictions: [Characteristics.BlockAllowance(howMany)]), effect, ctx)));
                 return ctx;
             }
 
