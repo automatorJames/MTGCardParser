@@ -965,7 +965,7 @@ public sealed partial class Game
                         // "add {g} for each elf", which payment doesn't count) are activated for the pool.
                         if (activated.Effect is AddMana && ManaPayment.PaysAutomatically(activated))
                             continue;
-                        if (sorceryOnly && !sorcerySpeed)
+                        if (sorceryOnly && !sorcerySpeed && !ActivatesAnyTime(player, obj, activated.Effect))
                             continue;
                         // "Max speed — {ability}" can be activated only at max speed.
                         if (Withheld(activated.Effect, obj, player))
@@ -987,7 +987,7 @@ public sealed partial class Game
                         break;
                     case LoyaltyAbility loyalty when obj.Controller == player:
                     {
-                        if (!sorcerySpeed || state.Activations.Keys.Any(k => k.StartsWith($"{obj.Id}:")))
+                        if (!sorcerySpeed && !ActivatesAnyTime(player, obj, loyalty.Effect) || state.Activations.Keys.Any(k => k.StartsWith($"{obj.Id}:")))
                             continue;
                         // "Players can't activate planeswalkers' loyalty abilities."
                         if (Barred(player, "ActivateLoyaltyAbilities"))
@@ -1255,6 +1255,9 @@ public sealed partial class Game
             }
             cost = (cost with { Colored = colored.Where(x => x.Value > 0).ToImmutableDictionary() }).AdjustGeneric(-generic);
         }
+        // "You may spend mana as though it were mana of any color."
+        if (SpendsAsAny(activator ?? source.Controller, null) is { } anyType)
+            cost = AsAnyColor(cost, anyType);
         return cost;
     }
 
@@ -1280,6 +1283,49 @@ public sealed partial class Game
         && (filter.With ?? []).All(x => x is Related { Relation: Relation.AbilityOf } or Targeting { Target: Self or ObjectSelector });
 
     static readonly PayMana _noMana = new([]);
+
+    /// <summary>Whether a "may activate … any time you could cast an instant" rule is one the engine reads: its abilities are named by kind and by whose they are.</summary>
+    public static bool AnyTimeRead(ActivateAnyTime rule) =>
+        ReadsActivationFilter(rule.Abilities) && rule.Abilities is ObjectSelector { Filter: { } filter } && (filter.With ?? []).All(x => x is Related { Relation: Relation.AbilityOf });
+
+    /// <summary>
+    /// Whether <paramref name="player"/> may activate the ability of <paramref name="source"/> with this effect any time
+    /// they could cast an instant: a permanent's standing rule ("you may activate equip abilities any time you could cast
+    /// an instant", "you may activate loyalty abilities of Teferi on any player's turn any time you could cast an
+    /// instant"), or one a spell set up for the turn.
+    /// </summary>
+    bool ActivatesAnyTime(PlayerId player, GameObject source, Effect effect)
+    {
+        bool Fits(ActivateAnyTime rule, GameObject holder, PlayerId controller)
+        {
+            if (controller != player || !AnyTimeRead(rule) || rule.Abilities is not ObjectSelector { Filter: { } filter })
+                return false;
+            if (filter.Qualifiers?.Any(q => AbilityIs(q, source, effect) == q.Negated) == true)
+                return false;
+            var of = (filter.With ?? []).OfType<Related>().ToList();
+            // "Her loyalty abilities": a planeswalker speaking of loyalty abilities means its own.
+            if (of.Count == 0)
+                return holder.Id == source.Id || !holder.Card.Abilities.Any(x => x is LoyaltyAbility);
+            var ctx = new EffectContext(this, controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+            return of.All(x => x.To is Self ? source.Id == holder.Id : Resolver.Objects(x.To, ctx).Contains(source.Id));
+        }
+
+        foreach (var holder in State.Battlefield)
+        {
+            if (holder.Controller != player || holder.FaceDown)
+                continue;
+            foreach (var ability in Characteristics.AbilitiesOf(State, holder).OfType<StaticAbility>())
+                if (ability.Effect is ActivateAnyTime rule && Fits(rule, holder, holder.Controller)
+                    && (ability.While is null || Conditions.Evaluate(ability.While, new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true))
+                    return true;
+        }
+        foreach (var held in State.Temporary)
+            if (held.Standing && held.Abilities is { Count: > 0 } && held.ActiveIn(State) && State.Object(held.Target) is { } holder)
+                foreach (var ability in held.Abilities.OfType<StaticAbility>())
+                    if (ability.Effect is ActivateAnyTime rule && Fits(rule, holder, held.WhileController ?? holder.Controller))
+                        return true;
+        return false;
+    }
 
     /// <summary>Whether the ability of <paramref name="source"/> with this effect is of the kind a qualifier names.</summary>
     bool AbilityIs(Qualifier kind, GameObject source, Effect effect)
@@ -2564,7 +2610,7 @@ public sealed partial class Game
         // "Permanents enter tapped this turn" from a spell: the replacement its card holds for the turn, judged from its caster's side.
         foreach (var held in State.Temporary.Where(x => x.Standing && x.Abilities is { Count: > 0 } && x.ActiveIn(State)).ToList())
             if ((State.Object(held.Target) ?? State.LastKnownOf(held.Target)) is { } holder)
-                foreach (var replacement in held.Abilities.OfType<ReplacementAbility>())
+                foreach (var replacement in held.Abilities.OfType<ReplacementAbility>().Where(x => x.Effect is EntersBattlefield))
                     Consider(replacement, holder with { Controller = held.WhileController ?? holder.Controller });
         foreach (var other in State.Battlefield.Where(x => x.Id != obj.Id))
         {
@@ -2648,6 +2694,9 @@ public sealed partial class Game
         // "If you would gain life, you gain twice that much life instead", "draw that many cards instead".
         if (delta > 0 && (delta = LifeGainInstead(player, delta, reason)) <= 0)
             return;
+        // "If an opponent would lose life during your turn, they lose twice that much life instead."
+        if (delta < 0 && (delta = -LifeLossInstead(player, -delta)) >= 0)
+            return;
         Emit(new LifeChanged(player, delta, reason));
     }
 
@@ -2678,7 +2727,7 @@ public sealed partial class Game
             if (infect)
                 Emit(new PoisonChanged(target.Player.Value, amount));
             // "Damage that would reduce your life total to less than 1 reduces it to 1 instead": the damage is dealt all the same.
-            else if (LifeLostToDamage(target.Player.Value, amount) is > 0 and var lost)
+            else if (LifeLossInstead(target.Player.Value, LifeLostToDamage(target.Player.Value, amount)) is > 0 and var lost)
                 Emit(new LifeChanged(target.Player.Value, -lost, "damage"));
             if (combat && toxic > 0)
                 Emit(new PoisonChanged(target.Player.Value, toxic));

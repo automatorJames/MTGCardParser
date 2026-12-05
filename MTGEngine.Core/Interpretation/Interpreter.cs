@@ -319,6 +319,12 @@ public static class Interpreter
                 game.HoldCostChange(change, changeUntil == -1 ? null : changeUntil, ctx);
                 return ctx;
 
+            // "Until end of turn, you may activate loyalty abilities of Jace planeswalkers you control on any player's turn any time
+            // you could cast an instant": the rule, held for the turn by the spell's card (Game.ActivatesAnyTime).
+            case Lasting { Effect: Optional { Effect: ActivateAnyTime anyTime } } lasting when Game.AnyTimeRead(anyTime) && ctx.Source is { } rulesCard && UntilTurn(lasting.Duration, state, ctx.Controller) is { } anyTimeUntil:
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(rulesCard, 0, 0, [], anyTimeUntil == -1 ? null : anyTimeUntil, Abilities: [new StaticAbility(anyTime)], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
@@ -1136,6 +1142,12 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Until end of turn, if one or more tokens would be created under your control, twice that many of those tokens are
+            // created instead": the replacement a permanent would state, held for the turn (Game.Standing).
+            case Replacement { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } } forTheTurn when ctx.Source is { } stating && Game.IsStandingReplacement(forTheTurn with { Duration = null }):
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(stating, 0, 0, [], state.Turn, Abilities: [new ReplacementAbility(forTheTurn with { Duration = null })], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+
             case Replacement replacement:
                 if (!game.CreateReplacement(replacement, ctx))
                     return Skipped(game, replacement, "replacement", ctx);
@@ -1243,7 +1255,7 @@ public static class Interpreter
                 var count = Quantities.Evaluate(mill.Count, ctx) ?? 1;
                 List<TargetRef> affected = [];
                 foreach (var player in Resolver.Players(mill.Player, ctx))
-                    foreach (var id in game.State.Player(player).Library.Take(count).ToList())
+                    foreach (var id in game.State.Player(player).Library.Take(game.MillInstead(player, count)).ToList())
                     {
                         game.Emit(new Milled(player, id));
                         game.MoveToZone(id, Zone.Graveyard);
@@ -1744,7 +1756,7 @@ public static class Interpreter
             }
 
             // "You may cast that card this turn, and you may spend mana as though it were mana of any type to cast that spell."
-            case SpendManaAsThough { Spent: null, For.Count: > 0 } asThough:
+            case SpendManaAsThough { Spent: null or "AnyType", For.Count: > 0 } asThough:
             {
                 var player = asThough.Player is null ? ctx.Controller : Resolver.Players(asThough.Player, ctx).FirstOrDefault(ctx.Controller);
                 game.AllowAnyMana((ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value), player);

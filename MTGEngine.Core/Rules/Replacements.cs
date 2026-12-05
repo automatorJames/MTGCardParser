@@ -204,6 +204,20 @@ public sealed partial class Game
         return ModifiedAmount(amount) ? (dealt.Source ?? would.Subject, dealt.Portions?.FirstOrDefault()?.To, dealt.Kind, amount, threshold as Bound) : null;
     }
 
+    /// <summary>"It deals that much damage plus x instead, where x is this creature's power": the modifier with its x worked out.</summary>
+    static Replacement ModifierWithX(Replacement replacement, int x)
+    {
+        var wrapped = replacement.Instead as Instead;
+        if ((wrapped is null ? replacement.Instead : wrapped.Effect) is not DealDamage { Portions: [{ Amount: Adjusted { Adjustment: Variable } adjusted } portion] } deals)
+            return replacement;
+        var dealt = deals with { Portions = [portion with { Amount = adjusted with { Adjustment = new Fixed(x) } }] };
+        return replacement with { Instead = wrapped is null ? dealt : wrapped with { Effect = dealt } };
+    }
+
+    /// <summary>Whether a replacement stated with an x is a damage modifier the engine reads once the x is known.</summary>
+    public static bool StatedModifier(LetVariable stated) =>
+        stated.Effect is Replacement replacement && !ReferenceEquals(ModifierWithX(replacement, 0), replacement) && DamageModifier(ModifierWithX(replacement, 0)) is not null;
+
     /// <summary>The effect a replacement does instead, with or without its "instead" wrapper (the lowering gives both shapes).</summary>
     static Effect InsteadEffect(Effect instead) => instead is Instead { Effect: var inner } ? inner : instead;
 
@@ -270,6 +284,9 @@ public sealed partial class Game
                 {
                     ReplacementAbility { Effect: Replacement stated } => (stated, (Condition)null),
                     StaticAbility { Effect: Replacement stated, While: var condition } => (stated, condition),
+                    // "Plus x, where x is this creature's power": x as it is now.
+                    ReplacementAbility { Effect: LetVariable { Effect: Replacement stated } let } when StatedModifier(let) =>
+                        (ModifierWithX(stated, Quantities.Evaluate(let.Definition, EffectContext.Snapshot(State, holder.Controller, holder.Id)) ?? 0), null),
                     _ => (null, null),
                 };
                 if (replacement is null || DamageModifier(replacement) is not { } modifier)
@@ -342,7 +359,7 @@ public sealed partial class Game
         Effect then = null;
         Selector redirectTo = null;
         // "You may have that damage dealt to you instead."
-        var optional = replacement.Instead is Optional { Effect: Instead or MTGRulesIR.Model.DealDamage };
+        var optional = replacement.Instead is Optional { Effect: Instead or MTGRulesIR.Model.DealDamage or PreventDamage };
         var stated = optional ? ((Optional)replacement.Instead).Effect : replacement.Instead;
         var inner = InsteadEffect(stated);
         if (stated is PreventDamage only)
@@ -491,12 +508,67 @@ public sealed partial class Game
         return new Redirection(zone);
     }
 
+    /// <summary>
+    /// The damage replacement a permanent states, with what its shield reads apart from it: the x it's stated with ("prevent
+    /// x of that damage, where x is the number of creatures you control"), a threshold on the damage ("if a source would
+    /// deal 3 or less damage"), and half the damage ("prevent half that damage, rounded up").
+    /// </summary>
+    public static (Replacement Replacement, LetVariable Variable, Bound Threshold, string Half)? StatedShield(Effect effect)
+    {
+        var variable = effect as LetVariable;
+        if ((variable is null ? effect : variable.Effect) is not Replacement { Would: WouldHappen { What: DealDamage dealt } would } replacement)
+            return null;
+        Bound threshold = null;
+        if (dealt.Portions is [{ Amount: Bound { Value: Fixed } bound } portion])
+        {
+            threshold = bound;
+            replacement = replacement with { Would = would with { What = dealt with { Portions = [portion with { Amount = null }] } } };
+        }
+        string half = null;
+        if (replacement.Instead is PreventDamage { Amount: Scaled { Base: Special { Kind: "ThatMuch" }, Factor: "Half" } scaled } halved)
+        {
+            half = scaled.Rounding == "Up" ? "Up" : "Down";
+            replacement = replacement with { Instead = halved with { Amount = new Special("All") } };
+        }
+        return DamageReplacement(variable is null ? replacement : replacement with { Instead = WithX(replacement.Instead, 0) }) is null ? null : (replacement, variable, threshold, half);
+    }
+
+    /// <summary>"Prevent x of that damage" with its x worked out.</summary>
+    static Effect WithX(Effect instead, int x) =>
+        instead switch
+        {
+            PreventDamage { Amount: Variable } prevent => prevent with { Amount = new Fixed(x) },
+            Optional { Effect: PreventDamage { Amount: Variable } prevent } optional => optional with { Effect = prevent with { Amount = new Fixed(x) } },
+            _ => instead,
+        };
+
     /// <summary>Prevention stated as a replacement by permanents on the battlefield ("if damage would be dealt to this creature, prevent that damage").</summary>
     IEnumerable<PreventionShield> ReplacementShields()
     {
         foreach (var source in State.Battlefield.ToList())
-            foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<ReplacementAbility>())
-                if (ability.Effect is Replacement replacement && DamageReplacement(replacement) is { } damage)
+            foreach (var ability in Characteristics.AbilitiesOf(State, source))
+            {
+                var (effect, holds) = ability switch
+                {
+                    ReplacementAbility { Effect: var replaces } => (replaces, (Condition)null),
+                    StaticAbility { Effect: (Replacement or LetVariable { Effect: Replacement }) and var replaces, While: var condition } => (replaces, condition),
+                    _ => (null, null),
+                };
+                if (effect is null || StatedShield(effect) is not { } stated)
+                    continue;
+                var standing = EffectContext.Snapshot(State, source.Controller, source.Id);
+                if (holds is not null && Conditions.Evaluate(holds, standing) != true)
+                    continue;
+                var replacement = stated.Replacement;
+                // "Where x is the number of clerics you control": counted as the damage would be dealt.
+                if (stated.Variable is { } let)
+                {
+                    var x = Quantities.Evaluate(let.Definition, standing) ?? 0;
+                    if (x <= 0)
+                        continue;
+                    replacement = replacement with { Instead = WithX(replacement.Instead, x) };
+                }
+                if (DamageReplacement(replacement) is { } damage)
                 {
                     ImmutableList<TargetRef> FixedOf(Selector selector) =>
                         selector switch
@@ -519,7 +591,8 @@ public sealed partial class Game
                         continue;
                     yield return new PreventionShield(0, source.Controller, source.Id, damage.Amount, damage.CombatOnly, to, to is null ? damage.To : null,
                         from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), from is null ? damage.From : null, null, false, damage.Then,
-                        redirectTo, damage.AllBut, rule, damage.Optional);
+                        redirectTo, damage.AllBut, rule, damage.Optional, Threshold: stated.Threshold, Half: stated.Half);
                 }
+            }
     }
 }

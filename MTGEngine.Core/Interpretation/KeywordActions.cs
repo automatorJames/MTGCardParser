@@ -118,12 +118,16 @@ public static class KeywordActions
                 }
                 case "Proliferate":
                 {
-                    foreach (var obj in ctx.State.Battlefield.Where(x => x.CounterMap.Count > 0).ToList())
-                        foreach (var kind in obj.CounterMap.Keys.Where(k => k != "deathtouch-damage").ToList())
-                            if (obj.Controller == ctx.Controller || kind == "-1/-1")
-                                game.Emit(new CountersChanged(obj.Id, kind, 1));
-                    foreach (var player in ctx.State.PlayersInGame.Where(p => ctx.State.Player(p).Poison > 0 && p != ctx.Controller).ToList())
-                        game.Emit(new PoisonChanged(player, 1));
+                    // "If you would proliferate, proliferate twice instead."
+                    for (var times = game.ProliferateTimes(ctx.Controller); times > 0; times--)
+                    {
+                        foreach (var obj in game.State.Battlefield.Where(x => x.CounterMap.Count > 0).ToList())
+                            foreach (var kind in obj.CounterMap.Keys.Where(k => k != "deathtouch-damage").ToList())
+                                if (obj.Controller == ctx.Controller || kind == "-1/-1")
+                                    game.Emit(new CountersChanged(obj.Id, kind, 1));
+                        foreach (var player in game.State.PlayersInGame.Where(p => game.State.Player(p).Poison > 0 && p != ctx.Controller).ToList())
+                            game.Emit(new PoisonChanged(player, 1));
+                    }
                     break;
                 }
                 // "Target creature you control explores", "it explores": the creature named, and its controller's library.
@@ -133,7 +137,8 @@ public static class KeywordActions
                         if (ctx.State.Object(explorer) is not { Zone: Zone.Battlefield } scout)
                             continue;
                         actedOn = explorer;
-                        var library = ctx.State.Player(scout.Controller).Library;
+                        game.BeforeActing("Explore", explorer);
+                        var library = game.State.Player(scout.Controller).Library;
                         if (library.Count == 0)
                             continue;
                         var top = library[0];
@@ -151,7 +156,9 @@ public static class KeywordActions
                 {
                     var explorer = ctx.Source is { } s && ctx.State.Object(s) is { Zone: Zone.Battlefield } ? s : (ctx.Last?.FirstOrDefault(x => x.IsObject).Object);
                     actedOn = explorer;
-                    var library = ctx.State.Player(ctx.Controller).Library;
+                    if (explorer is { } exploringNow)
+                        game.BeforeActing("Explore", exploringNow);
+                    var library = game.State.Player(ctx.Controller).Library;
                     if (library.Count == 0)
                         break;
                     var top = library[0];
@@ -328,6 +335,7 @@ public static class KeywordActions
                     foreach (var conniver in connivers.ToList())
                     {
                         var player = ctx.State.Object(conniver)?.Controller ?? ctx.Controller;
+                        game.BeforeActing("Connive", conniver);
                         game.Draw(player, amount);
                         var hand = ctx.State.Player(player).Hand;
                         if (hand.Count == 0)

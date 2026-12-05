@@ -40,8 +40,14 @@ public sealed partial class Game
 
     /// <summary>Whether a replacement is one the engine applies from the battlefield as life is gained, counters are put or tokens are created.</summary>
     public static bool IsStandingReplacement(Replacement replacement) =>
-        replacement is { Duration: null, NextTime: false, Would: WouldHappen { While: null } would } && (would.What, Unwrapped(replacement.Instead)) switch
+        replacement is { Duration: null or DuringPhase { Phase.Phase: "Turn" }, NextTime: false, Would: WouldHappen { While: null } would } && (would.What, Unwrapped(replacement.Instead)) switch
         {
+            // "If you would proliferate, proliferate twice instead."
+            (KeywordAction { Actions: [{ Keyword: "Proliferate" }] }, KeywordAction { Actions: [{ Keyword: "Proliferate" }] }) => would.Subject is null or PlayerSelector,
+            // "If an opponent would lose life during your turn, they lose twice that much life instead."
+            (LoseLife { Player: null or PlayerSelector or Reference }, LoseLife { Amount: not null }) => would.Subject is null or PlayerSelector,
+            // "If an opponent would mill one or more cards, they mill that many cards plus four instead."
+            (Mill { Player: null or PlayerSelector or Reference }, Mill { Count: not null }) => would.Subject is null or PlayerSelector,
             (GainLife { Player: null or PlayerSelector or Reference }, GainLife or LoseLife or MTGRulesIR.Model.Draw) => would.Subject is null or PlayerSelector,
             (PutCounters { Counters: not null } put, _) => PutInstead(replacement.Instead).Put is { Counters.Count: not null } && CountersGoOn(would, put) is not null,
             (CreateTokens { Token: TokenSpec }, CreateTokens { Token: ThoseTokens, Count: not null }) => would.Subject is null or PlayerSelector,
@@ -72,9 +78,78 @@ public sealed partial class Game
                 continue;
             foreach (var (replacement, held) in stated)
                 if (replacement.Would is WouldHappen { What: T } would && !State.Temporary.Any(x => x.Target == holder.Id && x.LosesAbilities)
-                    && (held is null || Conditions.Evaluate(held, EffectContext.Snapshot(State, holder.Controller, holder.Id)) == true))
+                    && (held is null || Conditions.Evaluate(held, EffectContext.Snapshot(State, holder.Controller, holder.Id)) == true)
+                    // "During your turn": while it's a turn of whose it names.
+                    && (replacement.Duration is not DuringPhase { Phase.Whose: { } whose } || Resolver.Players(State, whose, holder.Controller, holder.Id).Contains(State.ActivePlayer)))
                     yield return (replacement, would, holder);
         }
+        // "Until end of turn, if one or more tokens would be created under your control, …": what an effect set up for the
+        // turn, held by its source's card from the side of whoever controlled the effect.
+        foreach (var kept in State.Temporary)
+        {
+            if (!kept.Standing || kept.Abilities is not { Count: > 0 } || !kept.ActiveIn(State) || (State.Object(kept.Target) ?? State.LastKnownOf(kept.Target)) is not { } holder)
+                continue;
+            foreach (var ability in kept.Abilities)
+                if (ability is ReplacementAbility { Effect: Replacement { Would: WouldHappen { What: T } would } replacement })
+                    yield return (replacement, would, holder with { Controller = kept.WhileController ?? holder.Controller });
+        }
+    }
+
+    /// <summary>How many times <paramref name="player"/> proliferates for one proliferate: twice for each "proliferate twice instead".</summary>
+    public int ProliferateTimes(PlayerId player) =>
+        1 << Math.Min(8, Standing<KeywordAction>().Count(x => x.Would.What is KeywordAction { Actions: [{ Keyword: "Proliferate" }] }
+            && Resolver.Players(State, x.Would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), x.Holder.Controller, x.Holder.Id).Contains(player)));
+
+    /// <summary>
+    /// "If a creature you control would connive, instead you draw a card, then that creature connives", "… would explore,
+    /// instead you scry 1, then that creature explores": the replacement of such a line, which adds something before the
+    /// action and leaves the action as it was.
+    /// </summary>
+    public static Replacement BeforeAction(Effect effect) =>
+        effect is Sequence
+        {
+            Steps: [Replacement { Duration: null, NextTime: false, Would: WouldHappen { While: null, Subject: ObjectSelector, What: KeywordAction { Actions: [{ Keyword: var would }] } } } replacement,
+                KeywordAction { Actions: [{ Keyword: var then }], Objects: Reference }]
+        } && would == then && would is "Connive" or "Explore" ? replacement : null;
+
+    /// <summary>What permanents have done before <paramref name="creature"/> does a keyword action ("instead you draw a card, then that creature connives").</summary>
+    public void BeforeActing(string keyword, ObjectId creature)
+    {
+        if (State.Object(creature) is not { Zone: Zone.Battlefield } acting)
+            return;
+        foreach (var holder in State.Battlefield.ToList())
+            foreach (var ability in Characteristics.AbilitiesOf(State, holder).OfType<ReplacementAbility>())
+                if (ability.Effect is Replacement { Would: WouldHappen { Subject: ObjectSelector subject, What: KeywordAction { Actions: [{ Keyword: var named }] } } } replacement
+                    && named == keyword && Characteristics.Covers(State, subject, holder, acting))
+                    Interpreter.Execute(Unwrapped(replacement.Instead), StandingContext(holder, 1, TargetRef.Of(creature)));
+    }
+
+    /// <summary>The life <paramref name="player"/> loses once the standing replacements have applied ("they lose twice that much life instead").</summary>
+    int LifeLossInstead(PlayerId player, int amount)
+    {
+        foreach (var (replacement, would, holder) in Standing<LoseLife>().ToList())
+        {
+            var whose = would.Subject as PlayerSelector ?? ((LoseLife)would.What).Player as PlayerSelector ?? new PlayerSelector(PlayerKind.You);
+            if (!Resolver.Players(State, whose, holder.Controller, holder.Id).Contains(player) || Unwrapped(replacement.Instead) is not LoseLife lose)
+                continue;
+            amount = Math.Max(0, Quantities.Evaluate(lose.Amount, StandingContext(holder, amount, TargetRef.Of(player))) ?? amount);
+        }
+        return amount;
+    }
+
+    /// <summary>The cards <paramref name="player"/> mills once the standing replacements have applied ("they mill that many cards plus four instead").</summary>
+    public int MillInstead(PlayerId player, int count)
+    {
+        if (count <= 0)
+            return count;
+        foreach (var (replacement, would, holder) in Standing<Mill>().ToList())
+        {
+            var whose = would.Subject as PlayerSelector ?? ((Mill)would.What).Player as PlayerSelector ?? new PlayerSelector(PlayerKind.You);
+            if (!Resolver.Players(State, whose, holder.Controller, holder.Id).Contains(player) || Unwrapped(replacement.Instead) is not Mill mill)
+                continue;
+            count = Math.Max(0, Quantities.Evaluate(mill.Count, StandingContext(holder, count, TargetRef.Of(player))) ?? count);
+        }
+        return count;
     }
 
     EffectContext StandingContext(GameObject holder, int amount, TargetRef about) =>

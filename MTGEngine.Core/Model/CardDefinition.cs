@@ -588,6 +588,14 @@ public sealed record CardDefinition(
             // "You may cast creature spells as though they had flash": likewise; "any player may …" keeps its chooser (Game.RestrictionsOn).
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } anyone } => new StaticAbility(anyone),
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash flash } } => new StaticAbility(flash),
+            // "You may spend mana as though it were mana of any color": the "may" is the permission itself (Game.SpendsAsAny).
+            EffectLine { Effect: Optional { Effect: SpendManaAsThough spend } } when Game.SpendRuleRead(spend) => new StaticAbility(spend),
+            // "You may activate equip abilities any time you could cast an instant": likewise (Game.ActivatesAnyTime).
+            EffectLine { Effect: Optional { Effect: ActivateAnyTime anyTime } } when Game.AnyTimeRead(anyTime) => new StaticAbility(anyTime),
+            // "If a source would deal damage to equipped creature, prevent x of that damage, where x is …": the replacement with its x (Game.ReplacementShields).
+            EffectLine { Effect: LetVariable { Effect: Replacement } shielding } when Game.StatedShield(shielding) is not null || Game.StatedModifier(shielding) => new ReplacementAbility(shielding),
+            // "If a creature you control would connive, instead you draw a card, then that creature connives": the replacement, done before the action (Game.BeforeActing).
+            EffectLine { Effect: var beforeAction } when Game.BeforeAction(beforeAction) is { } before => new ReplacementAbility(before),
             // "Combat damage that would be dealt by creatures you control can't be prevented": a standing rule (Game.IsUnpreventable).
             EffectLine { Effect: DamageCantBePrevented { Duration: null } cantPrevent } => new StaticAbility(cantPrevent),
             // "You may have this creature assign its combat damage as though it weren't blocked": always taken (Combat.DealCombatDamage).
@@ -595,7 +603,7 @@ public sealed record CardDefinition(
             // "You may cast this spell as though it had flash if you control a faerie": the permission, under its condition (Game.AsThoughFlash).
             EffectLine { Effect: Conditional { If: var holds, Then: Optional { Effect: CastAsThoughFlash { Extra: null } conditioned }, Else: null } } => new StaticAbility(conditioned, holds),
             // "As long as you control a green or blue permanent, you may cast this spell as though it had flash": the permission, under its condition.
-            StaticAbility { Effect: Optional { Effect: CastAsThoughFlash or MayPlayFrom } } conditioned => conditioned with { Effect = ((Optional)conditioned.Effect).Effect },
+            StaticAbility { Effect: Optional { Effect: CastAsThoughFlash or MayPlayFrom or ActivateAnyTime } } conditioned => conditioned with { Effect = ((Optional)conditioned.Effect).Effect },
             // "Creatures can't attack you unless their controller pays {2} …": a tax read as attackers or blockers are declared (Game.CombatTaxes).
             EffectLine { Effect: UnlessPaid { Effect: CombatRestriction } tax } => new StaticAbility(tax),
             // "During your turn, this creature gets +2/+0", "during turns other than yours, spells you cast cost {1} less": a static while it's that turn.

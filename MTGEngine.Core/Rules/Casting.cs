@@ -614,7 +614,57 @@ public sealed partial class Game
             if (change.Player == player && HeldChangeFits(change, asSpell))
                 Apply(change.Modification, new EffectContext(this, change.Controller, change.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)) with { X = change.X });
 
-        return cost.AdjustGeneric(-reduction);
+        var total = cost.AdjustGeneric(-reduction);
+        return SpendsAsAny(player, asSpell) is { } anyType ? AsAnyColor(total, anyType) : total;
+    }
+
+    /// <summary>A cost paid with mana spent as though it were mana of any color: its colored symbols ask only for mana (and, for mana of any type, its colorless and snow ones too).</summary>
+    static ManaCost AsAnyColor(ManaCost cost, bool anyType) =>
+        cost with
+        {
+            Generic = cost.Generic + cost.Colored.Values.Sum() + cost.Hybrid.Count + cost.TwoOrColors.Count + (anyType ? cost.Colorless + cost.Snow : 0),
+            Colored = ImmutableDictionary<Color, int>.Empty,
+            Hybrid = ImmutableList<ImmutableArray<Color>>.Empty,
+            TwoOrColor = null,
+            XColor = null,
+            Colorless = anyType ? 0 : cost.Colorless,
+            Snow = anyType ? 0 : cost.Snow,
+        };
+
+    /// <summary>Whether a standing "spend mana as though" rule is one the engine reads: mana of any color or type, for everything or for the spells it names.</summary>
+    public static bool SpendRuleRead(SpendManaAsThough rule) =>
+        rule.Spent is null or "AnyType" && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast", What: ObjectSelector { Quantifier: Quantifier.All } }));
+
+    /// <summary>
+    /// Whether <paramref name="player"/> may spend mana as though it were mana of any color on <paramref name="spell"/>
+    /// (or on an ability's cost, with no spell): null when not, true when the mana may be of any type ("players may
+    /// spend mana as though it were mana of any color", "… to cast planeswalker spells", "you can spend mana of any type
+    /// to cast creature spells").
+    /// </summary>
+    bool? SpendsAsAny(PlayerId player, GameObject spell)
+    {
+        bool? found = null;
+        foreach (var source in State.Battlefield)
+        {
+            if (source.Card.Abilities.Count == 0 || source.FaceDown)
+                continue;
+            foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
+            {
+                if (ability.Effect is not SpendManaAsThough rule || !SpendRuleRead(rule))
+                    continue;
+                var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+                if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)
+                    continue;
+                if (!Resolver.Players(rule.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(player))
+                    continue;
+                if (rule.For is { Count: > 0 } purposes
+                    && (spell is null || !purposes.Any(x => x.What is ObjectSelector { Filter: var filter } && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, spell, source.Controller, source.Id))))
+                    continue;
+                var anyType = rule.Spent == "AnyType" || rule.AsThough == "Type";
+                found = found == true || anyType;
+            }
+        }
+        return found;
     }
 
     /// <summary>Whether a cost change an effect set up is about <paramref name="spell"/> (whose spells it changes is settled as it's set up).</summary>

@@ -499,6 +499,10 @@ public static class Triggers
                 && wasMine.Controller == source.Controller && taken.Controller != source.Controller:
                 return new Matched(PlayerIs(takes.Player, taken.Controller, source), TargetRef.Of(taken.Controller));
 
+            // "Whenever you solve a case": the case recorded as solved.
+            case PlayerEvent { Event: "SolvesACase" } solves when evt is ChoiceRecorded { Kind: "Solved" } solved && after.Object(solved.Object) is { } solvedCase:
+                return new Matched(PlayerIs(solves.Player, solvedCase.Controller, source), TargetRef.Of(solvedCase.Controller));
+
             // "Whenever you clash and win."
             case PlayerEvent { Event: "ClashesAndWins" } clashes when evt is KeywordActionTaken { Keyword: "ClashWon" } won:
                 return new Matched(PlayerIs(clashes.Player, won.Player, source), TargetRef.Of(won.Player));

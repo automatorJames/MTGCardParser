@@ -165,7 +165,7 @@ public static class InterpreterSupport
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
         typeof(LifeTotalFloor), typeof(CombatantLimit), typeof(EventsDontTrigger), typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(PlayerCant), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
-        typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
+        typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ActivateAnyTime), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(LegendRuleOff), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
     ];
 
@@ -258,7 +258,8 @@ public static class InterpreterSupport
         if (CardDefinition.FoldDelayedTrigger(effectLine) is TriggeredAbility)
             yield break;
         var parts = CardDefinition.AsStatics(effectLine).ToList();
-        if (parts.All(x => x is StaticAbility || x is ReplacementAbility { Effect: EntersBattlefield }))
+        if (parts.All(x => x is StaticAbility || x is ReplacementAbility { Effect: EntersBattlefield } || x is ReplacementAbility { Effect: LetVariable shielding } && (Game.StatedShield(shielding) is not null || Game.StatedModifier(shielding))
+            || x is ReplacementAbility { Effect: Replacement } && Game.BeforeAction(effectLine.Effect) is not null))
         {
             foreach (var statics in parts.OfType<StaticAbility>())
                 if (!IsStaticHandled(Characteristics.WithoutPhase(statics.Effect)) && !FreeOnYourTurn(statics.Effect))
@@ -338,6 +339,36 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is Replacement replacement && Game.DamageReplacement(replacement) is not null)
                 replaced.Add(replacement.Instead is Sequence { Steps: [var first, ..] } ? first : replacement.Instead);
+        // A permanent's own damage replacement with an x, a threshold or a half ("prevent x of that damage, where x is …",
+        // "if a source would deal 3 or less damage", "prevent half that damage, rounded up"): read as its shield (Game.ReplacementShields).
+        var ownEffect = (root is Ability own ? CardDefinition.Unwrap(own) : null) switch
+        {
+            ReplacementAbility replaces => replaces.Effect,
+            StaticAbility statics => statics.Effect,
+            EffectLine line => line.Effect,
+            _ => null,
+        };
+        // "Instead it deals that much damage plus x, where x is …": the modifier with its x (Game.Modify).
+        if (ownEffect is LetVariable { Effect: Replacement scaled } scaling && Game.StatedModifier(scaling))
+        {
+            replaced.Add(ownEffect);
+            replaced.Add(scaled);
+        }
+        // "If a creature you control would connive, instead you draw a card, then that creature connives" (Game.BeforeActing).
+        if (ownEffect is not null && Game.BeforeAction(ownEffect) is { } before)
+        {
+            replaced.Add(before);
+            replaced.Add(before.Would);
+        }
+        if (ownEffect is not null && Game.StatedShield(ownEffect) is not null)
+        {
+            var shielding = (Replacement)(ownEffect is LetVariable let ? let.Effect : ownEffect);
+            replaced.Add(ownEffect);
+            replaced.Add(shielding);
+            replaced.Add(shielding.Instead);
+            if (shielding.Instead is Optional { Effect: { } mayPrevent })
+                replaced.Add(mayPrevent);
+        }
         // An event inside a history condition ("if a creature entered this turn") is read by History, not matched as a trigger.
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is Happened { Event: ObjectEvent historical } happened && HappenedHandled(happened))
@@ -385,6 +416,9 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is UnlessPaid { Payment: { Cost: ActionCost { Action: DealDamage { Portions: [{ To: null or Reference }] } } } taken })
                 replaced.Add(taken);
+        // "You may spend mana as though it were mana of any color" with nothing it's for: the standing rule of a permanent (Game.SpendsAsAny).
+        if ((root is Ability stated0 ? CardDefinition.AsStatic(CardDefinition.Unwrap(stated0)) : null) is StaticAbility { Effect: SpendManaAsThough { For: null or { Count: 0 } } everything } && Game.SpendRuleRead(everything))
+            replaced.Add(everything);
         var standing = (root is Ability ability ? CardDefinition.Unwrap(ability) : null) switch
         {
             ReplacementAbility { Effect: Replacement stated } => stated,
@@ -392,7 +426,7 @@ public static class InterpreterSupport
             _ => null,
         };
         // A permanent's own standing replacement (life gained, counters put, tokens created, its entry price) is read where the event happens (Game.Standing, Game.PaysEntryPrice).
-        if (standing is not null && (root is not StaticAbility { While: not null } && Game.IsStandingReplacement(standing) || Game.EntryPrice(standing) is not null))
+        void Read(Replacement standing)
         {
             replaced.Add(standing);
             replaced.Add(standing.Would);
@@ -405,6 +439,12 @@ public static class InterpreterSupport
             else if (standing.Instead is Sequence { Steps: [{ } bare, ..] })
                 replaced.Add(bare);
         }
+        if (standing is not null && (root is not StaticAbility { While: not null } && Game.IsStandingReplacement(standing) || Game.EntryPrice(standing) is not null))
+            Read(standing);
+        // "Until end of turn, if one or more tokens would be created under your control, …": the same, set up by an effect for the turn (Interpreter Replacement).
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is Lasting { Effect: Replacement { Duration: null } forTheTurn, Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } } && Game.IsStandingReplacement(forTheTurn))
+                Read(forTheTurn);
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (!replaced.Contains(node) && Problem(node) is { } problem)
                 yield return problem;
@@ -464,7 +504,7 @@ public static class InterpreterSupport
             TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" or "SearchedLibrary" } or PlayerAction { Action: "Sacrifice", What: null or ObjectSelector } } => null,
             TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor" or "DayNightChanged") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
             Delayed { When: PlayerAction or NamedEvent } delayed => $"Delayed[{delayed.When.GetType().Name}]",
-            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "ActivatesExhaustAbility" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard" or "Scries" or "GetsEnergy" or "IsDealtCombatDamage" or "ShufflesLibrary" or "SearchesLibrary" or "DrawsThirdCardEachTurn" or "TurnsAPermanentFaceUp" or "PaysLife" or "Investigates" or "ClashesAndWins" or "ActivatesBoastAbility" or "GivesAGift" or "GainsControlOfAPermanentFromYou" or "KicksASpell" or "RollsOneOrMoreDice" or "WinsACoinFlip" or "LosesACoinFlip") => $"PlayerEvent.{playerEvent.Event}",
+            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "ActivatesExhaustAbility" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard" or "Scries" or "GetsEnergy" or "IsDealtCombatDamage" or "ShufflesLibrary" or "SearchesLibrary" or "DrawsThirdCardEachTurn" or "TurnsAPermanentFaceUp" or "PaysLife" or "Investigates" or "ClashesAndWins" or "ActivatesBoastAbility" or "GivesAGift" or "GainsControlOfAPermanentFromYou" or "SolvesACase" or "KicksASpell" or "RollsOneOrMoreDice" or "WinsACoinFlip" or "LosesACoinFlip") => $"PlayerEvent.{playerEvent.Event}",
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
             Term { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Value) => $"Term[PermanentDesignation.{designation.Value}]",
             Qualifier qualifier when qualifier.Vocabulary != "PermanentDesignation" && !_qualifierVocabularies.Contains(qualifier.Vocabulary ?? "") => $"Qualifier[{qualifier.Vocabulary}]",
@@ -571,7 +611,7 @@ public static class InterpreterSupport
             SearchLibrary { Zones: not (null or "Library" or "LibraryAndOrGraveyard" or "LibraryAndGraveyard" or "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary") } search => $"SearchLibrary.{search.Zones}",
             EntersBattlefield enters when enters.States?.Any(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking")) == true => $"EntersBattlefield.{enters.States.First(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking"))}",
             EntersBattlefield { Duration: not null } lasting when lasting is not { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }, Objects: ObjectSelector or Union } => "EntersBattlefield.Duration",
-            ReplacementAbility { Effect: not (EntersBattlefield or AsEventHappens or Replacement) } replacement => $"ReplacementAbility[{replacement.Effect.GetType().Name}]",
+            ReplacementAbility { Effect: not (EntersBattlefield or AsEventHappens or Replacement) } replacement when Game.StatedShield(replacement.Effect) is null && !(replacement.Effect is LetVariable scaling && Game.StatedModifier(scaling)) => $"ReplacementAbility[{replacement.Effect.GetType().Name}]",
             Replacement replacement when Game.DamageReplacement(replacement) is null && Game.ZoneReplacementOf(replacement) is null && Game.DamageModifier(replacement) is null && !Game.IsDrawReplacement(replacement) => $"Replacement[{replacement.Would?.GetType().Name}{(replacement.Would is WouldHappen { What: var what } ? "." + what?.GetType().Name : "")}]",
             Replacement { Duration: { } duration } when !Keeps(duration) => $"Replacement.Duration[{Describe(duration)}]",
             WouldHappen { What: not (DealDamage or Draw) } would => $"WouldHappen.{would.What?.GetType().Name}",
@@ -593,7 +633,8 @@ public static class InterpreterSupport
             RedirectDamage { Amount: Special { Kind: not "All" } } => "RedirectDamage.Amount",
             MayPlayFrom from when !Game.PlayFromHandled(from) => "MayPlayFrom",
             // "You may spend white mana as though it were mana of any color" (a kind of mana) and the static form aren't read; the permission form is.
-            SpendManaAsThough { Spent: not null } => "SpendManaAsThough.Spent",
+            SpendManaAsThough { Spent: not (null or "AnyType") } => "SpendManaAsThough.Spent",
+            ActivateAnyTime anyTime when !Game.AnyTimeRead(anyTime) => "ActivateAnyTime",
             ManaDoesntEmpty { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "ManaDoesntEmpty.Duration",
             Repeat { ForEach: not null } => "Repeat.ForEach",
             SpendManaAsThough { For: null or { Count: 0 } } => "SpendManaAsThough.For",
@@ -650,6 +691,11 @@ public static class InterpreterSupport
             CombatRestriction { Duration: null } => true,
             // "Damage that would be dealt by this creature can't be prevented": read as damage is prevented (Game.IsUnpreventable).
             DamageCantBePrevented { Duration: null } => true,
+            // "You may spend mana as though it were mana of any color": read where costs are worked out (Game.SpendsAsAny).
+            SpendManaAsThough spend => Game.SpendRuleRead(spend),
+            // "You may activate equip abilities any time you could cast an instant": read where abilities are offered (Game.ActivatesAnyTime).
+            ActivateAnyTime anyTime => Game.AnyTimeRead(anyTime),
+            Optional { Effect: ActivateAnyTime anyTime } => Game.AnyTimeRead(anyTime),
             // "The flashback cost is equal to its mana cost": read where a granted flashback is cast (Game.FlashbackCostOf).
             KeywordCostIsManaCost { Keyword: "Flashback" } => true,
             MustCombat { Period: null or "EachCombat" } => true,
@@ -703,7 +749,7 @@ public static class InterpreterSupport
             RedirectDamage { Duration: null, Amount: Special { Kind: "All" } or Fixed, To: Self or ObjectSelector { Quantifier: Quantifier.Attached } or PlayerSelector { Kind: PlayerKind.You } } => true,
             CantGainLife { Duration: null, RestOfGame: false } => true,
             MayPlayFrom from => Game.PlayFromHandled(from),
-            Replacement replacement => Game.DamageModifier(replacement) is not null || Game.DamageReplacement(replacement) is not null || Game.IsDrawReplacement(replacement) || Game.IsStandingReplacement(replacement),
+            Replacement replacement => Game.DamageModifier(replacement) is not null || Game.StatedShield(replacement) is not null || Game.IsDrawReplacement(replacement) || Game.IsStandingReplacement(replacement),
             CostModification { Spells: Self or ObjectSelector or Union, Action: null or "Cast" } => true,
             // "… cost {x} less to cast, where x is this creature's power": the change with its x.
             LetVariable { Effect: CostModification { Spells: ObjectSelector or Union, Action: null or "Cast" } } => true,

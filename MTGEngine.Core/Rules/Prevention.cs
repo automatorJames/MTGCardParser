@@ -24,7 +24,9 @@ public sealed record PreventionShield(
     int AllBut = 0,
     string RedirectRule = null,
     bool Optional = false,
-    Quantity Modifier = null)
+    Quantity Modifier = null,
+    Bound Threshold = null,
+    string Half = null)
 {
     /// <summary>Where a redirecting shield sends damage from <paramref name="source"/>: a fixed recipient, the source itself ("deals that damage to itself"), or the source's controller.</summary>
     public TargetRef? RedirectedTo(GameState state, ObjectId? source) =>
@@ -201,11 +203,16 @@ public sealed partial class Game
                     continue;
             }
             // "Prevent all but 1 of that damage."
-            var prevented = shield.AllBut > 0 ? Math.Max(0, amount - shield.AllBut) : shield.Remaining is { } remaining ? Math.Min(remaining, amount) : amount;
+            // "If a source would deal 3 or less damage to this creature": only damage of that size.
+            if (shield.Threshold is not null && !MeetsThreshold(shield.Threshold, amount))
+                continue;
+            // "Prevent half that damage, rounded up"; "prevent all but 1 of that damage".
+            var prevented = shield.Half is { } half ? (half == "Up" ? (amount + 1) / 2 : amount / 2)
+                : shield.AllBut > 0 ? Math.Max(0, amount - shield.AllBut) : shield.Remaining is { } remaining ? Math.Min(remaining, amount) : amount;
             if (prevented <= 0)
                 continue;
-            // "You may have that damage dealt to you instead."
-            if (shield.Optional && !Decide(new YesNo(shield.Controller, $"Have {prevented} damage to {target} dealt to {instead} instead?")).Yes)
+            // "You may have that damage dealt to you instead", "you may prevent x of that damage".
+            if (shield.Optional && !Decide(new YesNo(shield.Controller, instead is null ? $"Prevent {prevented} damage to {target}?" : $"Have {prevented} damage to {target} dealt to {instead} instead?")).Yes)
                 continue;
             amount -= prevented;
             if (instead is { } redirectTo)
