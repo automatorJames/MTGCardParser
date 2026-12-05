@@ -350,10 +350,18 @@ public static class Interpreter
                             bindings[binding] = [TargetRef.Of(dealer)];
                         if (damage.Source is Reference { Binding: { } referenced })
                             bindings[referenced] = [TargetRef.Of(dealer)];
+                        // "Each of those creatures deals damage equal to its toughness to the other": "its" is the one dealing,
+                        // whichever of them the word was bound to.
+                        if (sources.Count > 1)
+                            foreach (var (name, value) in bindings.ToList())
+                                if (value is [{ IsObject: true } one] && sources.Contains(one.Object.Value))
+                                    bindings[name] = [TargetRef.Of(dealer)];
                         own = ctx with { Last = [TargetRef.Of(dealer)], Bindings = bindings };
                     }
                     var targets = portion.To is null ? (ctx.TriggerSubject is { } subject ? [subject] : ctx.Last ?? [])
                         : portion.To is Reference { Text: "itself" or "themselves" or "himself" or "herself" } ? Resolver.Targets(portion.To, own)
+                        // "… to the other": of two that each deal damage, the one that isn't dealing.
+                        : each && sources.Count == 2 && portion.To is ObjectSelector { Quantifier: Quantifier.Rest } && source is { } mine ? sources.Where(x => x != mine).Select(TargetRef.Of).ToImmutableList()
                         : Resolver.Targets(portion.To, ctx);
                     // "Deals damage to each player equal to the number of lands they control": each player's own amount.
                     if (damage.Divided is null && targets.Count >= 1 && targets.All(x => x.IsPlayer) && MentionsThatPlayer(portion.Amount))
@@ -1985,7 +1993,9 @@ public static class Interpreter
                 var count = Math.Min(Quantities.Evaluate(choose.Count, ctx) ?? 1, candidates.Count);
                 var picked = candidates.Count == 0 ? [] : game.Decide(new ChooseTargets(chooser, "Choose cards", candidates, choose.UpTo ? 0 : count, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
                 var rest = pool.Select(TargetRef.Of).Where(x => !picked.Contains(x)).ToImmutableList();
-                return ctx with { Affected = picked, Last = picked, Rest = rest };
+                // "You choose a card from it, then choose a card from their graveyard. Exile the chosen cards": both.
+                var chosen = ctx.Chosen is { Count: > 0 } before && !picked.All(before.Contains) ? before.AddRange(picked.Except(before)) : picked;
+                return ctx with { Affected = picked, Last = picked, Chosen = chosen, Rest = rest };
             }
 
             case ChooseModes:
@@ -2341,7 +2351,7 @@ public static class Interpreter
         if (choose.From is [ObjectSelector { Quantifier: Quantifier.Target }, ..])
         {
             var targeted = choose.From.SelectMany(x => Resolver.Targets(x, ctx)).Distinct().ToImmutableList();
-            return ctx with { Affected = targeted, Last = targeted };
+            return ctx with { Affected = targeted, Last = targeted, Chosen = targeted };
         }
 
         if (choose.From is [PlayerSelector players, ..])
@@ -2359,7 +2369,10 @@ public static class Interpreter
             var picked = candidates.Count == 0 ? [] : game.Decide(new ChooseTargets(chooser, "Choose", candidates, objects.UpTo ? 0 : count, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
             if (picked.Count < count && !objects.UpTo)
                 picked = picked.AddRange(candidates.Except(picked).Take(count - picked.Count));
-            return ctx with { Affected = picked, Last = picked, Rest = pool.Select(TargetRef.Of).Where(x => !picked.Contains(x)).ToImmutableList() };
+            // "Choose a card from it, then choose a card from their graveyard. Exile the chosen cards": a choice of something
+            // else adds to what was chosen; a choice among what was chosen ("that player chooses one of them") replaces it.
+            var chosen = ctx.Chosen is { Count: > 0 } before && !picked.All(before.Contains) ? before.AddRange(picked.Except(before)) : picked;
+            return ctx with { Affected = picked, Last = picked, Chosen = chosen, Rest = pool.Select(TargetRef.Of).Where(x => !picked.Contains(x)).ToImmutableList() };
         }
 
         return Skipped(game, choose, "choice", ctx);

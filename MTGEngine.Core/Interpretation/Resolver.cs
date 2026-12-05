@@ -25,6 +25,9 @@ public sealed record EffectContext(
     /// <summary>The player doing the effect where the text names one for an effect with no place for it ("target opponent puts a card from their hand …"): "they" and "their" in it are that player.</summary>
     public PlayerId? Acting { get; init; }
 
+    /// <summary>What a "choose …" earlier in the effect picked ("choose two target creature cards … return the chosen cards"), whatever was acted on since.</summary>
+    public ImmutableList<TargetRef> Chosen { get; init; }
+
     /// <summary>A context over a state alone, for evaluating static conditions and filters where no effect is running.</summary>
     public static EffectContext Snapshot(GameState state, PlayerId controller, ObjectId? source) =>
         new(null, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Frozen: state);
@@ -187,7 +190,9 @@ public static class Resolver
             }
             case ObjectSelector { Quantifier: Quantifier.Those } those:
             {
-                var pool = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+                // "Return the chosen cards": what a "choose …" picked, whatever was acted on since.
+                var theChosen = those.Filter?.Qualifiers?.Any(x => x is { Quality: "Chosen", Vocabulary: "Provenance" }) == true && ctx.Chosen is { Count: > 0 } ? ctx.Chosen : null;
+                var pool = (theChosen ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
                 // "Counter that spell or ability": where a spell set the trigger off, that spell (an ability is found by Abilities).
                 var spellOrAbility = those.Filter?.Kinds?.Any(k => k.Value == "SpellOrAbility") == true;
                 var matched = pool.Where(id => state.Object(id) is { } obj && (spellOrAbility ? obj.Zone == Zone.Stack : Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)) || those.Filter?.Kinds is null).ToImmutableList();
@@ -530,6 +535,11 @@ public static class Resolver
         if (ctx.Last is null or { Count: 0 } && reference.Text is "it" or "its" or "that creature" or "that permanent" or "that land" or "that artifact"
             && ctx.Source is { } wornBy && ctx.State.Object(wornBy) is { Zone: Zone.Battlefield, AttachedTo: { } wearer })
             return [TargetRef.Of(wearer)];
+        // "Choose any number of target cards. This deals damage to you …. Put them onto the battlefield": an object word
+        // after an effect that acted on no object is what was chosen.
+        if (ctx.Chosen is { Count: > 0 } chosen && chosen.Any(x => x.IsObject) && ctx.Last is { Count: > 0 } && !ctx.Last.Any(x => x.IsObject)
+            && reference.Text is not ("they" or "their" or "that player" or "that player's" or "that opponent"))
+            return chosen;
         return ctx.Last ?? [];
     }
 }
