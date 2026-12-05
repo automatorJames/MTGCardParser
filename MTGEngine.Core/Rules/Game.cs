@@ -1461,13 +1461,15 @@ public sealed partial class Game
         // "{X}, {T}: this creature deals X damage to target creature": X is chosen as the ability is activated, as
         // much as can be paid for at most (an X the ability defines is no choice: ActivationCost has filled it in).
         var x = 0;
+        var xInCost = false;
         if (Flatten(ability.Costs).OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
         {
+            xInCost = true;
             var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj));
             x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most)).Number, 0, most) : 0;
         }
         var slots = TargetSlots.Of([effect]).ToList();
-        var targets = ChooseTargetsFor(slots, player, source, x);
+        var targets = ChooseTargetsFor(slots, player, source, x, xChosen: xInCost);
         if (targets is null)
             return;
         var targetCounts = _lastTargetCounts;
@@ -1596,7 +1598,8 @@ public sealed partial class Game
     /// triggered ability's targets are judged with what set it off: <paramref name="about"/> ("target creature that
     /// player controls") and <paramref name="amount"/> ("up to that many target permanents").
     /// </summary>
-    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, TargetRef? about = null, int amount = 0)
+    /// <param name="xChosen">Whether <paramref name="x"/> is an x that was chosen (0 among them): it sizes "x target creatures".</param>
+    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, TargetRef? about = null, int amount = 0, bool xChosen = false)
     {
         List<TargetRef> targets = [];
         List<int> counts = [];
@@ -1606,6 +1609,20 @@ public sealed partial class Game
         {
             // "Up to that many target permanents": as many as the event's amount.
             var slot = each.Selector is ObjectSelector { Count: Special { Kind: "ThatMany" } } && about is not null ? each with { Count = Math.Max(0, amount), UpTo = each.UpTo || amount <= 0 } : each;
+            // "Tap x target creatures", "up to x target creatures, where x is your devotion to black": as many as x is
+            // (all there are where there are fewer; none where x is 0).
+            var sizedBy = each.Sized is Variable ? xChosen ? x : (int?)null
+                : each.Sized is { } definition ? Quantities.Evaluate(definition, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x)) : null;
+            if (sizedBy is { } size)
+            {
+                if (size <= 0)
+                {
+                    chosenSoFar[slot.Selector] = [];
+                    counts.Add(0);
+                    continue;
+                }
+                slot = slot with { Count = size };
+            }
             // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can.
             var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosenSoFar, about, amount).Where(c => c.IsPlayer || !targets.Contains(c)).ToImmutableList();
             var shared = slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates } ? predicates.OfType<SharedController>().FirstOrDefault()?.Which : null;
@@ -1624,7 +1641,7 @@ public sealed partial class Game
             var max = Math.Min(slot.Count, candidates.Count);
             // "Two target creatures" is two: with fewer there is no legal choice ("one or two" and "any number" say so themselves).
             var exactly = !slot.UpTo && slot.Selector is ObjectSelector { Quantifier: Quantifier.Target, UpTo: false, Count: Fixed { Value: > 1 } } ? slot.Count : 0;
-            var min = slot.UpTo ? 0 : exactly > 0 ? exactly : Math.Min(1, max);
+            var min = slot.UpTo ? 0 : exactly > 0 ? exactly : sizedBy is not null ? max : Math.Min(1, max);
             if (candidates.Count == 0 || candidates.Count < exactly)
             {
                 if (slot.UpTo)
@@ -2256,11 +2273,13 @@ public sealed partial class Game
                 else if (trigger.Group is { Count: > 0 } group && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } groupBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(groupBinding, group);
                 var slots = TargetSlots.Of([effect]).ToList();
-                var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id, about: trigger.Subject, amount: trigger.Amount ?? 0);
+                // "When this creature enters, draw x cards", "tap x target creatures", "when you cast this spell, …": the x it was cast with.
+                var paidX = State.Object(trigger.Source.Id) is { Zone: Zone.Battlefield or Zone.Stack } cast && cast.ZoneChangeCount == trigger.Source.ZoneChangeCount ? cast.XPaid : 0;
+                var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id, paidX, about: trigger.Subject, amount: trigger.Amount ?? 0, xChosen: paidX > 0);
                 if (targets is null)
                     continue;
                 var targetCounts = _lastTargetCounts;
-                var item = new StackItem(State.NextStackId, controller, trigger.Source.Zone == Zone.Command ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, 0,
+                var item = new StackItem(State.NextStackId, controller, trigger.Source.Zone == Zone.Command ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, paidX,
                     Description: $"{trigger.Source.Card.Name} trigger", Subject: trigger.Subject, Bindings: bindings, DelayedId: trigger.Delayed?.Id, AbilityIndex: trigger.AbilityIndex, TargetCounts: targetCounts, Amount: trigger.Amount);
                 if (trigger.Delayed is { Repeats: false } fired)
                     Emit(new DelayedTriggerRemoved(fired.Id));
@@ -2413,7 +2432,8 @@ public sealed partial class Game
             }
             if (onEntry.Count > 0)
             {
-                var ctx = new EffectContext(this, to, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [TargetRef.Of(id)]);
+                // "This creature enters with x +1/+1 counters on it": the x the spell was cast with.
+                var ctx = new EffectContext(this, to, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), obj.Zone == Zone.Stack ? obj.XPaid : 0, Last: [TargetRef.Of(id)]);
                 // "Sacrifice any number of creatures. It enters with that many counters": each step reads what the one before did.
                 foreach (var effect in onEntry)
                 {

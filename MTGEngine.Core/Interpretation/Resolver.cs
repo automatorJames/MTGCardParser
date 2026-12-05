@@ -605,7 +605,8 @@ public static class Resolver
 }
 
 /// <summary>A target the player chooses when casting or activating: the selector that asks for it, where it appears, and the binding it gives.</summary>
-public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, int Count);
+/// <param name="Sized">"X target creatures": what says how many, where it isn't a number — the x chosen, or what "where x is …" defines.</param>
+public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, int Count, Quantity Sized = null);
 
 public static class TargetSlots
 {
@@ -619,6 +620,12 @@ public static class TargetSlots
         var seen = new HashSet<IrNode>(ReferenceEqualityComparer.Instance);
         var bound = new HashSet<string>();
         bool Fresh(IrNode node, string binding) => seen.Add(node) && (binding is null || bound.Add(binding));
+        // "Up to x target creatures, where x is your devotion to black": what x is, for the slot it sizes.
+        var defined = new Dictionary<IrNode, Quantity>(ReferenceEqualityComparer.Instance);
+        foreach (var root in roots)
+            foreach (var let in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<LetVariable>().Where(x => x.Name is "X" or "x" && x.Definition is not null))
+                foreach (var sized in MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect, x => x is not Ability).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target, Count: Variable { Name: "X" or "x" } }))
+                    defined.TryAdd(sized, let.Definition);
         foreach (var root in roots)
             // An ability the effect grants or a token has ("gains '{t}: this creature fights another target creature'") chooses its targets when it's used.
             foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability))
@@ -627,7 +634,8 @@ public static class TargetSlots
                     case ObjectSelector { Quantifier: Quantifier.Target } objects when Fresh(node, objects.Binding):
                         // "Each of one or two target creatures": up to two, at least one.
                         yield return new TargetSlot(objects, objects.Binding, objects.UpTo || objects.Count is Special { Kind: "AnyNumber" },
-                            objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 });
+                            objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
+                            objects.Count is Variable { Name: "X" or "x" } variable ? defined.GetValueOrDefault(objects) ?? variable : null);
                         break;
                     case KeywordAction { Actions: [{ Keyword: "Earthbend" }, ..] } when Fresh(KeywordActions.EarthbendTarget, null):
                         yield return new TargetSlot(KeywordActions.EarthbendTarget, null, false, 1);

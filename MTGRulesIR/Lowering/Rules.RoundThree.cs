@@ -76,6 +76,14 @@ public sealed partial class Lowerer
         Rule<G.IsOfType>((g, ctx) =>
         {
             List<IrNode> nodes = LowerAll(g.Kind, ctx);
+            // "Becomes a legendary 8/12 spirit creature with trample until end of turn": what it becomes, and legendary beside it.
+            if (g.Legendary == true && nodes is [TokenSpec described])
+            {
+                var lasts = DurationOf(Lower(g.Duration, ctx));
+                // (Legendary first: "it's still a land" follows what it becomes.)
+                return Seq(new BecomesAspect(ctx.Subject ?? new Self(), [new Term("Legendary", nameof(G.Supertype))], InAddition: true, Duration: lasts),
+                    AnimateOf(described, ctx.Subject ?? new Self(), g.InAddition, lasts));
+            }
             if (g.Legendary == true)
                 nodes.Insert(0, new Term("Legendary", nameof(G.Supertype)));
             return BecomesOf(nodes, g.InAddition, DurationOf(Lower(g.Duration, ctx)), g.Verb.ToString(), ctx, g);

@@ -613,7 +613,8 @@ public static class Interpreter
                     }
                     else if (on.IsObject && state.Object(on.Object.Value) is { Zone: Zone.Battlefield } holder)
                         foreach (var kind in holder.CounterMap.Where(x => x.Value > 0 && x.Key != "deathtouch-damage").Select(x => x.Key).ToList())
-                            game.Emit(new CountersChanged(holder.Id, kind, 1));
+                            // "… or remove one from it": chosen for each kind.
+                            game.Emit(new CountersChanged(holder.Id, kind, another.OrRemove && !game.Decide(new YesNo(ctx.Controller, $"Put another {kind} counter on {holder.Card.Name}? (No removes one.)")).Yes ? -1 : 1));
                 return ctx;
             }
 
@@ -1819,6 +1820,16 @@ public static class Interpreter
                         bindings[binding] = [item];
                     ctx = Execute(forEach.Effect, ctx with { Last = [item], TriggerSubject = item, Bindings = bindings }) with { TriggerSubject = ctx.TriggerSubject, Bindings = ctx.Bindings };
                 }
+                return ctx;
+            }
+
+            // "Create two 4/5 green spirit creature tokens. For each of them, put your choice of a reach counter, a
+            // vigilance counter, or a trample counter on it": one at a time, "it" being that one.
+            case ForEachOf { Count: CountOf { Of: Reference those } } forEach
+                when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).Any(n => n is Reference { Binding: null, Text: "it" or "its" } or ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null or [] } }):
+            {
+                foreach (var item in Resolver.Objects(those, ctx).Select(TargetRef.Of).ToList())
+                    ctx = Execute(forEach.Effect, ctx with { Last = [item], Affected = [item], TriggerSubject = item }) with { TriggerSubject = ctx.TriggerSubject };
                 return ctx;
             }
 

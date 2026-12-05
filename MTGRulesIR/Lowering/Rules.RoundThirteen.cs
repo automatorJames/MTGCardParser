@@ -245,6 +245,9 @@ public sealed partial class Lowerer
         return spent.Mana.GetResolvedValue() switch
         {
             G.ManaCost { Items.Count: 1 } cost => new AmountOfManaSpent(spell, SymbolText(cost.Items[0]) == "{s}" ? nameof(G.SpentManaKind.Snow) : ColorOf(SymbolText(cost.Items[0]))),
+            // "For each {g}{g} spent to cast it": how many times over that much of the color was spent.
+            G.ManaCost { Items.Count: > 1 } cost when cost.Items.Select(x => ColorOf(SymbolText(x))).Distinct().ToList() is [var color] && color != OpenSlots.Placeholder =>
+                new SpentToCast(color, cost.Items.Count),
             G.ManaFromSource source => new AmountOfManaSpent(spell, From: LowerAs<Selector>(source.Source, ctx)),
             G.AnyMana => new AmountOfManaSpent(spell),
             _ => (Quantity)Opaque(typeof(Quantity), ctx.TextOf(spent), nameof(G.ManaSpent)),

@@ -262,7 +262,7 @@ public sealed partial class Game
                 }
         // Bestowed, it's an aura spell with enchant creature.
         var slots = options.Contains("FaceDown") ? [] : options.Contains("Bestowed") ? [_bestowSlot] : options.Contains("Mutated") ? [_mutateSlot] : card.IsPermanentCard ? SpellSlots(card) : TargetSlots.Of(effects).ToList();
-        var targets = ChooseTargetsFor(slots, player, id, x);
+        var targets = ChooseTargetsFor(slots, player, id, x, xChosen: card.ManaCost.X > 0);
         if (targets is null)
             return;
         var targetCounts = _lastTargetCounts;
@@ -318,6 +318,9 @@ public sealed partial class Game
             bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(ctx.Binds);
         }
         Emit(new CastOptionsChosen(id, options.ToImmutable(), spent));
+        // The x chosen stays with the spell as it becomes a permanent (Game.MoveToZone, Game.CheckStateAndTriggers).
+        if (x > 0)
+            Emit(new ChoiceRecorded(id, GameObject.PaidX, x.ToString()));
         var item = new StackItem(State.NextStackId, player, id, StackKind.Spell, effects.ToImmutableList(), targets, x, Spell: id, Description: card.Name, Bindings: bindings, TargetCounts: targetCounts);
         Emit(new SpellCast(item));
         // "The next spell you cast this turn costs {1} less": used up by the spell it was for.
@@ -709,7 +712,7 @@ public sealed partial class Game
     public static readonly ImmutableHashSet<Type> PayableActions =
     [
         typeof(Optional), typeof(PayCost), typeof(ChoiceOf), typeof(Sequence), typeof(Sacrifice), typeof(Discard), typeof(Exile), typeof(Reveal), typeof(Tap), typeof(Attach),
-        typeof(Untap), typeof(ChangeZone), typeof(PutCounters), typeof(RemoveCounters), typeof(Mill), typeof(ChooseEffect), typeof(CollectEvidence), typeof(Exert),
+        typeof(Untap), typeof(ChangeZone), typeof(PutCounters), typeof(RemoveCounters), typeof(Mill), typeof(ChooseEffect), typeof(CollectEvidence), typeof(Exert), typeof(GainLife),
     ];
 
     /// <summary>Whether <paramref name="player"/> can do <paramref name="action"/> as a cost now: enough to sacrifice, discard, exile, reveal, tap, return, mill, or counters to remove.</summary>
@@ -728,6 +731,9 @@ public sealed partial class Game
         {
                     case Optional:
                         return true;
+                    // "Rather than pay this spell's mana cost, you may have an opponent gain 3 life": there is someone to gain it.
+                    case GainLife gain:
+                        return Resolver.Players(State, gain.Player, player, source).Count > 0;
                     // "Unattach {this}": something is attached to pay with.
                     case Attach { To: null }:
                         return self is not null && (self.AttachedTo is not null || State.Battlefield.Any(x => x.AttachedTo == self.Id && x.Card.IsEquipment));

@@ -106,6 +106,9 @@ public static class Quantities
                     : 0;
             case BlockersBeyondFirst:
                 return ctx.Source is { } blocked ? Math.Max(0, ctx.State.Battlefield.Count(x => x.Blocks(blocked)) - 1) : 0;
+            // "For each {g}{g} spent to cast it."
+            case SpentToCast paid:
+                return ctx.Source is { } paidFor && ctx.State.Object(paidFor)?.SpentToCast is { } paidWith && Colors.OfName(paid.Color) is { } paidIn ? paidWith.Of(paidIn) / Math.Max(1, paid.Per) : 0;
             case ColorsSpentToCast:
                 return ctx.Source is { } spent && ctx.State.Object(spent)?.SpentToCast is { } pool ? Colors.All.Count(c => pool.Of(c) > 0) : 0;
             // "You gain life equal to the life lost this way": what the step before did.
@@ -261,6 +264,7 @@ public static class Quantities
                     // Domain: Plains, Island, Swamp, Mountain and Forest among them.
                     "BasicLandTypes" or "BasicLandType" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Subtypes).Where(_basicLandTypes.Contains).Distinct().Count(),
                     "ManaValues" or "ManaValue" => objects.Select(x => x.Card.ManaCost.ManaValue).Distinct().Count(),
+                    "Power" or "Powers" => objects.Select(x => Characteristics.Of(ctx.State, x).Power).Distinct().Count(),
                     "PermanentTypes" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Types).Where(_permanentTypes.Contains).Distinct().Count(),
                     _ => null,
                 };
@@ -560,6 +564,14 @@ public static class Conditions
                     return null;
                 var counts = Colors.All.ToDictionary(x => x, x => state.Battlefield.Count(permanent => Characteristics.Of(state, permanent).Colors.Contains(x)));
                 return counts[asked] >= counts.Values.Max();
+            }
+            // "It shares a color with the most common color among all permanents or a color tied for most common."
+            case SharesMostCommonColor shares:
+            {
+                var counts = Colors.All.ToDictionary(x => x, x => state.Battlefield.Count(permanent => Characteristics.Of(state, permanent).Colors.Contains(x)));
+                var most = counts.Values.Max();
+                var objects = Resolver.Objects(shares.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
+                return objects.Count == 0 ? null : most > 0 && objects.Any(x => Characteristics.Of(state, x).Colors.Any(c => counts[c] == most));
             }
             case DayNight dayNight:
                 return dayNight.State == "Neither" ? state.DayNight is null : string.Equals(state.DayNight, dayNight.State, StringComparison.OrdinalIgnoreCase);

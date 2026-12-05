@@ -44,6 +44,12 @@ public sealed record GameObject(
     /// <summary>A choice made for the object ("as this enters, choose a color"), by kind: "Color", "CreatureType", "CardName", …</summary>
     public string Chosen(string kind) => Choices?.GetValueOrDefault(kind);
 
+    /// <summary>The choice that records the x a spell was cast with: "this creature enters with x +1/+1 counters on it", "when this creature enters, draw x cards".</summary>
+    public const string PaidX = "X";
+
+    /// <summary>The x this spell, or the permanent it became, was cast with; 0 where none was chosen.</summary>
+    public int XPaid => int.TryParse(Chosen(PaidX), out var x) ? x : 0;
+
     public ImmutableDictionary<string, int> CounterMap => Counters ?? ImmutableDictionary<string, int>.Empty;
 
     public int CountersOf(string kind) => CounterMap.GetValueOrDefault(kind);

@@ -183,6 +183,10 @@ public static class SelfReferenceRepair
             // "An opponent chooses a permanent you control other than this creature and exiles it", "choose target permanent card in your graveyard … return it to your hand": "it" is what was chosen.
             if (i > 0 && steps[i - 1] is ChooseEffect { From: [ObjectSelector { Binding: { } chosen }] } && WithObjects(step, new Reference(chosen, "it")) is { } acting)
                 step = acting;
+            // "Choose up to two other target creatures you control. For each {w}{w} spent to cast this creature, put a +1/+1 counter on each of them."
+            if (i > 0 && steps[i - 1] is ChooseEffect { From: [ObjectSelector { Binding: { } several }] } && step is ForEachOf { Effect: { } repeated } each
+                && WithObjects(repeated, new Reference(several, "them")) is { } onEach)
+                step = each with { Effect = onEach };
             // "Choose up to one target creature. If it's suspected, exile it. Otherwise, suspect it": each "it" is the one chosen.
             if (i > 0 && steps[i - 1] is ChooseEffect { From: [ObjectSelector { Binding: { } picked }] } && step is Conditional { If: ObjectIs { Object: Reference about }, Then: { } then } judged
                 && about.Binding == picked && WithObjects(then, new Reference(picked, "it")) is { } done)

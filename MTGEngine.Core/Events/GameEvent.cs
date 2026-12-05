@@ -267,7 +267,8 @@ public static class Reducer
                     // A permanent spell keeps how it was cast; anything else is a new object without history.
                     CastWith = entering && moved.From == Zone.Stack ? obj.CastWith : null,
                     SpentToCast = entering && moved.From == Zone.Stack ? obj.SpentToCast : null,
-                    Choices = null,
+                    // (The x a permanent spell was cast with is the x its entering reads.)
+                    Choices = entering && moved.From == Zone.Stack && obj.Chosen(GameObject.PaidX) is { } paidX ? ImmutableDictionary<string, string>.Empty.SetItem(GameObject.PaidX, paidX) : null,
                     // A card that goes to a hand or library from where everyone saw it is known to everyone; one moving between
                     // hidden zones stays known to whoever knew it; anywhere else every player sees it.
                     KnownTo = moved.To is Zone.Hand or Zone.Library

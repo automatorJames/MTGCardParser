@@ -219,6 +219,9 @@ public sealed record CompareCount(Quantity Count, Comparison Comparison, Quantit
 /// <summary>How many distinct kinds of an aspect appear among some objects: "card types among cards in your graveyard".</summary>
 public sealed record DistinctCount(string Aspect, Selector Among) : Quantity;
 
+/// <summary>"For each {g}{g} spent to cast it": how many times over <paramref name="Per"/> mana of the color was spent on the spell this permanent was.</summary>
+public sealed record SpentToCast(string Color, int Per) : Quantity;
+
 /// <summary>An amount named by reference and adjusted: "twice that much life", "that much life plus 1".</summary>
 public sealed record Adjusted(Quantity Base, string Factor = null, Quantity Adjustment = null, bool Minus = false) : Quantity;
 
@@ -272,6 +275,9 @@ public sealed record DayNight(string State) : Condition;
 
 /// <summary>"Black is the most common color among all permanents or is tied for most common".</summary>
 public sealed record MostCommonColor(string Color) : Condition;
+
+/// <summary>"It shares a color with the most common color among all permanents or a color tied for most common."</summary>
+public sealed record SharesMostCommonColor(Selector Object) : Condition;
 
 /// <summary>"If two or more creatures are tied for least power": said before the choice among them, which is made where the one with the least is picked.</summary>
 public sealed record TiedForExtreme(string Which, string Characteristic = null) : Condition;

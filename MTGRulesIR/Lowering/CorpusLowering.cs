@@ -126,7 +126,8 @@ public sealed class CorpusLowering
                         // bird creature with flying in addition to its other types": what the next sentence makes of a thing
                         // the ability named is one of its steps, not a static ability of the card.
                         if (ability is StaticAbility { While: null } said
-                            && (said.Effect switch { Animate animate => animate.Objects, BecomesAspect becomes => becomes.Objects, Pump pump => pump.Objects, _ => null }) is Reference named
+                            // ("It becomes a legendary spider hero in addition to its other types" is two such changes.)
+                            && ((said.Effect is Sequence { Steps: [var first, .., BecomesAspect] } ? first : said.Effect) switch { Animate animate => animate.Objects, BecomesAspect becomes => becomes.Objects, Pump pump => pump.Objects, _ => null }) is Reference named
                             && (named.Binding is not null || named.Text?.StartsWith("that ", StringComparison.Ordinal) == true) && !reminder && abilities.Count > 0 && reminders[^1] == reminder && Continue(abilities[^1], said.Effect) is { } made)
                         {
                             ctx.Record(made, glyph);

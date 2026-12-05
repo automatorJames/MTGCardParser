@@ -225,7 +225,8 @@ public sealed record UnlessPaid(Effect Effect, PayCost Payment) : Effect;
 
 /// <summary><paramref name="Divided"/>: the amount is shared out among the recipients, each with a shield of its own.</summary>
 /// <summary>"For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."</summary>
-public sealed record AddCounterOfEachKind(Selector On) : Effect;
+/// <summary><paramref name="OrRemove"/>: "put another counter of that kind on it or remove one from it", chosen kind by kind.</summary>
+public sealed record AddCounterOfEachKind(Selector On, bool OrRemove = false) : Effect;
 
 /// <summary>"That player loses all unspent mana."</summary>
 public sealed record LoseUnspentMana(Selector Player) : Effect;
