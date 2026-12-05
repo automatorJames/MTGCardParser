@@ -40,6 +40,7 @@ public sealed partial class Lowerer
         RegisterRoundNineteen();
         RegisterRoundTwenty();
         RegisterRoundTwentyOne();
+        RegisterRoundTwentyTwo();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>
@@ -250,6 +251,7 @@ public sealed partial class Lowerer
         {
             Pump { Duration: null } => true,
             LoseAllAbilities => true,
+            UntapLimit => true,
             CantBeActivated => true,
             MustBlock { Duration: null } => true,
             MustBeBlocked { Duration: null } => true,

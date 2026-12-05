@@ -493,8 +493,9 @@ public sealed partial class Game
             case Step.Untap:
                 PhaseAtUntap(active);
                 Emit(new SummoningSicknessCleared(active));
+                var held = HeldByUntapLimits(active);
                 foreach (var obj in State.Battlefield.Where(x => x.Controller == active && x.Tapped).ToList())
-                    if (!DoesntUntap(obj) && !(MayStayTapped(obj) && !Decide(new YesNo(active, $"Untap {obj.Card.Name}?")).Yes))
+                    if (!held.Contains(obj.Id) && !DoesntUntap(obj) && !(MayStayTapped(obj) && !Decide(new YesNo(active, $"Untap {obj.Card.Name}?")).Yes))
                         Untap(obj.Id);
                 foreach (var stale in State.Temporary.Where(x => x.DoesntUntap && State.Object(x.Target)?.Controller == active).ToList())
                     Emit(new TemporaryEffectsExpired(State.Turn));
@@ -577,6 +578,29 @@ public sealed partial class Game
     /// <summary>"You may choose not to untap this artifact during your untap step."</summary>
     bool MayStayTapped(GameObject obj) =>
         Characteristics.AbilitiesOf(State, obj).Any(x => x is StaticAbility { Effect: MayNotUntap { Objects: Self or null } });
+
+    /// <summary>
+    /// "Players can't untap more than one artifact during their untap steps": of the tapped permanents of the kind that
+    /// would untap, the player chooses the ones that do; the others are held.
+    /// </summary>
+    HashSet<ObjectId> HeldByUntapLimits(PlayerId active)
+    {
+        HashSet<ObjectId> held = [];
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State).Where(x => x.Effect is UntapLimit).ToList())
+        {
+            var limit = (UntapLimit)effect;
+            var most = Quantities.Evaluate(limit.Max, EffectContext.Snapshot(State, source.Controller, source.Id)) ?? 1;
+            var limited = State.Battlefield.Where(x => x.Controller == active && x.Tapped && !held.Contains(x.Id) && !DoesntUntap(x) && Filters.Matches(State, limit.Kind, x, source.Controller, source.Id))
+                .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+            if (limited.Count <= most)
+                continue;
+            var untapped = Decide(new ChooseTargets(active, "Choose what to untap", limited, most, most)).Targets?.Where(limited.Contains).Distinct().Take(most).ToImmutableList() ?? [];
+            if (untapped.Count < most)
+                untapped = untapped.AddRange(limited.Except(untapped).Take(most - untapped.Count));
+            held.UnionWith(limited.Except(untapped).Select(x => x.Object.Value));
+        }
+        return held;
+    }
 
     bool DoesntUntap(GameObject obj) =>
         State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && x.ActiveIn(State))
@@ -1431,8 +1455,16 @@ public sealed partial class Game
             return;
 
         var (effect, bindings) = ResolveModes(ability.Effect, player, source: source);
+        // "{X}, {T}: this creature deals X damage to target creature": X is chosen as the ability is activated, as
+        // much as can be paid for at most (an X the ability defines is no choice: ActivationCost has filled it in).
+        var x = 0;
+        if (Flatten(ability.Costs).OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
+        {
+            var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj));
+            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most)).Number, 0, most) : 0;
+        }
         var slots = TargetSlots.Of([effect]).ToList();
-        var targets = ChooseTargetsFor(slots, player, source);
+        var targets = ChooseTargetsFor(slots, player, source, x);
         if (targets is null)
             return;
         var targetCounts = _lastTargetCounts;
@@ -1451,7 +1483,7 @@ public sealed partial class Game
                 case PayMana mana:
                     if (EnergyIn(mana) is > 0 and var energy)
                         Emit(new EnergyChanged(player, -energy));
-                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []), purpose: new ManaPayment.Purpose(Activating: obj)))
+                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), purpose: new ManaPayment.Purpose(Activating: obj)))
                         return;
                     break;
                 case PayLife { Amount: Fixed life }:
@@ -1545,7 +1577,7 @@ public sealed partial class Game
             return;
         }
 
-        var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, 0, Description: $"{obj.Card.Name}: {Interpreter.Describe(effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts);
+        var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, x, Description: $"{obj.Card.Name}: {Interpreter.Describe(effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts);
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
             Emit(new ChoiceRecorded(source, $"Exhausted:{index}", "1"));
         Emit(new AbilityActivated(item));
@@ -1640,14 +1672,20 @@ public sealed partial class Game
     /// <summary>How many targets each slot took in the last <see cref="ChooseTargetsFor"/>, for the stack item made from it.</summary>
     ImmutableList<int> _lastTargetCounts = [];
 
+    /// <summary>The creatures the last payment tapped for convoke ("each creature that convoked it").</summary>
+    readonly List<ObjectId> _lastConvoked = [];
+
     bool Pay(PlayerId player, ManaCost cost, bool convoke = false, ManaPayment.Purpose purpose = null)
     {
+        _lastConvoked.Clear();
         var plan = ManaPayment.Plan(State, player, cost, convoke, purpose);
         if (plan is null)
             return false;
 
         foreach (var (source, color) in plan)
         {
+            if (source.Convoke)
+                _lastConvoked.Add(source.Id);
             if (source.Delve)
             {
                 MoveToZone(source.Id, Zone.Exile);
@@ -1832,7 +1870,7 @@ public sealed partial class Game
         return obj is not null && obj.Zone is Zone.Battlefield or Zone.Stack or Zone.Graveyard or Zone.Exile or Zone.Hand or Zone.Library;
     }
 
-    public void CounterSpell(ObjectId spell, Zone? to = null, int position = -1, PlayerId? controller = null)
+    public void CounterSpell(ObjectId spell, Zone? to = null, int position = -1, PlayerId? controller = null, PlayerId? by = null)
     {
         var item = State.Stack.FirstOrDefault(x => x.Spell == spell);
         if (item is null)
@@ -1842,7 +1880,7 @@ public sealed partial class Game
             Emit(new Note($"{obj.Card.Name} can't be countered"));
             return;
         }
-        Emit(new Countered(item.Id));
+        Emit(new Countered(item.Id, by));
         // "Put it on top of its owner's library instead of into that player's graveyard": where the countering says.
         if (to is { } elsewhere && State.Object(spell) is { } put && (elsewhere != Zone.Battlefield || put.Card.IsPermanentCard))
         {

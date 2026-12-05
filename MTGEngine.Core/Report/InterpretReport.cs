@@ -153,7 +153,7 @@ public static class InterpreterSupport
     [
         typeof(Sequence), typeof(Optional), typeof(Conditional), typeof(Lasting), typeof(Instead), typeof(WhenDone), typeof(PlayerDoes),
         typeof(DealDamage), typeof(Draw), typeof(GainLife), typeof(LoseLife), typeof(SetLifeTotal), typeof(ExchangeLifeTotals), typeof(ExchangeLifeWithStat), typeof(Destroy), typeof(Exile),
-        typeof(Sacrifice), typeof(Tap), typeof(BecomeBlocked), typeof(Untap), typeof(TapOrUntap), typeof(PutCounters), typeof(RemoveCounters), typeof(CreateTokens), typeof(Pump),
+        typeof(Sacrifice), typeof(Tap), typeof(BecomeBlocked), typeof(UntapLimit), typeof(Untap), typeof(TapOrUntap), typeof(PutCounters), typeof(RemoveCounters), typeof(CreateTokens), typeof(Pump),
         typeof(LoseAllAbilities), typeof(Animate), typeof(ChangeZone), typeof(ShuffleInto), typeof(Shuffle), typeof(Discard), typeof(Mill),
         typeof(CounterSpell), typeof(AddMana), typeof(GainControl), typeof(Fight), typeof(Attach), typeof(GameOutcome), typeof(ExtraTurn),
         typeof(LookAt), typeof(Reveal), typeof(LetVariable), typeof(ForEachOf), typeof(ChoiceOf), typeof(RemoveFromCombat),
@@ -442,7 +442,7 @@ public static class InterpreterSupport
             Animate { Duration: { } duration } when !Keeps(duration) => $"Animate.Duration[{Describe(duration)}]",
             Animate { Transforms: true } => "Animate.Transforms",
             ObjectSelector { Quantifier: Quantifier.Count, Count: null } => "ObjectSelector.Count",
-            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "TimesKicked" or "TimesMutated" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo") } special => $"Special.{special.Kind}",
+            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "TimesKicked" or "TimesMutated" or "DamageDealtToThisThisTurn" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo") } special => $"Special.{special.Kind}",
             Term { Vocabulary: "CardAspectWord" } aspect when aspect.Value is not ("Nonbasic" or "Token") => $"Term[CardAspectWord.{aspect.Value}]",
             Variable { Name: not ("X" or "x") } variable => $"Variable.{variable.Name}",
             ObjectEvent objectEvent when objectEvent.Events.All(x => !_objectEvents.Contains(x)) => $"ObjectEvent.{objectEvent.Events.FirstOrDefault()}",
@@ -460,7 +460,7 @@ public static class InterpreterSupport
             Qualifier { Vocabulary: "Manner", Quality: not "AtRandom" } manner => $"Qualifier[Manner.{manner.Quality}]",
             Qualifier { Vocabulary: "Distinction", Quality: not (nameof(Distinction.Other) or nameof(Distinction.NamedThis) or nameof(Distinction.OrTied) or nameof(Distinction.NotOnTheBattlefield) or nameof(Distinction.BeyondTheFirst)) } distinction => $"Qualifier[Distinction.{distinction.Quality}]",
             Term term when term.Vocabulary != "PermanentDesignation" && !_kindVocabularies.Contains(term.Vocabulary ?? "") => $"Term[{term.Vocabulary}]",
-            Related { Relation: not (Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy or Relation.HauntedBy or Relation.DevouredBy or Relation.HostOf) } related => $"Related.{related.Relation}",
+            Related { Relation: not (Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy or Relation.HauntedBy or Relation.DevouredBy or Relation.HostOf or Relation.Convoked) } related => $"Related.{related.Relation}",
             Happened happened when !HappenedHandled(happened) => $"Happened[{happened.Event?.GetType().Name}{(happened.Event is NamedEvent named ? "." + named.Kind : "")}]",
             PayCost { Cost: ActionCost { Action: var paid } } when !Game.PayableActions.Contains(paid.GetType()) => $"PayCost[ActionCost.{paid.GetType().Name}]",
             PayCost { Cost: not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice) } pay => $"PayCost[{pay.Cost?.GetType().Name}]",
@@ -626,6 +626,8 @@ public static class InterpreterSupport
         effect switch
         {
             Pump { Duration: null } => true,
+            // "Players can't untap more than one artifact during their untap steps": read in the untap step (Game.HeldByUntapLimits).
+            UntapLimit => true,
             Skip { Phase: { } skipped, Turns: null, Event: null } when Game.SkippableStep(skipped.Phase) is not null => true,
             GameOutcome { Cant: true, Result: "Win" or "Lose" } => true,
             EntersBattlefield { Objects: ObjectSelector or Union, If: null, With.Count: > 0 } => true,

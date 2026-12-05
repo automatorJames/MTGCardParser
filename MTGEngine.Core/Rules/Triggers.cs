@@ -736,8 +736,10 @@ public static class Triggers
                     Subject(trigger, hit.Target.Object.Value, source, after, before) is { Fires: true } m4 ? m4 with { Subject = hit.Source is { } s ? TargetRef.Of(s) : null, Amount = hit.Amount } : null,
                 "Cast" when evt is SpellCast cast && cast.Item.Spell is { } spellId =>
                     Subject(trigger, spellId, source, after, before),
-                "Countered" when evt is Countered countered && before.Stack.FirstOrDefault(x => x.Id == countered.StackId)?.Spell is { } counteredSpell =>
-                    Subject(trigger, counteredSpell, source, after, before),
+                // "Whenever a spell or ability you control counters a spell": countered by that player's.
+                "Countered" when evt is Countered countered && before.Stack.FirstOrDefault(x => x.Id == countered.StackId)?.Spell is { } counteredSpell
+                    && (trigger.ByController is not { } counterer || countered.By is { } by && Resolver.Players(after, counterer.Player, source.Controller, source.Id).Contains(by) != counterer.Negated) =>
+                    Subject(trigger, counteredSpell, source, after, before, judgedIn: Zone.Stack),
                 "Discarded" when evt is Discarded discarded && DiscardedBy(trigger, discarded, source, after) =>
                     Subject(trigger, discarded.Card, source, after, before),
                 "CountersPut" when evt is CountersChanged { Delta: > 0 } put && CountersFit(trigger.Counters, put, after) =>

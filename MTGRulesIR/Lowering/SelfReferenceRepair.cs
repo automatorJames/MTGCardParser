@@ -50,6 +50,12 @@ public static class SelfReferenceRepair
             // "Look at target player's hand and choose two cards from it. Put them on top of that player's library": the cards.
             ChangeZone { Objects: Reference { Antecedent: "player" or "opponent", Text: "them" or "it" } } moved => moved with { Objects = _thoseMade },
             IsKind { Object: Reference { Antecedent: "player" or "opponent" } } isKind => isKind with { Object = _thoseCards },
+            // "Put up to x +1/+0 counters on this creature. This ability can't cause the total number of +1/+0 counters on
+            // this creature to be greater than four": the limit is the counters'.
+            Sequence { Steps: var capped } when capped.OfType<CounterCap>().FirstOrDefault() is { } cap && capped.Any(x => x is PutCounters { Counters: { } limited } && limited.Kind == cap.Kind) =>
+                capped.Where(x => !ReferenceEquals(x, cap)).Select(x => x is PutCounters { Counters: { } spec } put && spec.Kind == cap.Kind ? put with { Counters = spec with { Cap = cap.Limit } } : x).ToList() is var kept && kept.Count == 1
+                    ? kept[0]
+                    : new Sequence(kept),
             // "As long as you control exactly one creature, that creature gets +2/+0": the one that is counted.
             StaticAbility { While: CompareCount { Count: CountOf { Of: ObjectSelector counted }, Comparison: Comparison.Equal, Threshold: Fixed { Value: 1 } }, Effect: { } standing } only =>
                 only with { Effect = (Effect)Rewrite(standing, x => x is Reference { Binding: null, Text: "that creature" or "that permanent" } ? counted : x) },

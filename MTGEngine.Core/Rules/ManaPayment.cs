@@ -44,7 +44,7 @@ public static class ManaPayment
     /// an ability that also hurts its controller ("{T}: add {u} or {b}. this land deals 1 damage to you") come after the
     /// others, so the painless ones are used where they'll do, and <see cref="Riders"/> holds what else each does.
     /// </summary>
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false)
     {
         /// <summary>What else tapping this for <paramref name="color"/> does, or null when it only makes mana.</summary>
         public IReadOnlyList<Effect> RiderFor(Color? color) => Riders.IsDefault ? null : Riders.FirstOrDefault(x => x.Color == color).Rider;
@@ -149,7 +149,7 @@ public static class ManaPayment
         if (convoke)
             foreach (var creature in state.Battlefield.Where(x => x.Controller == player && !x.Tapped && sources.All(s => s.Id != x.Id)))
                 if (Characteristics.Of(state, creature) is { IsCreature: true } traits)
-                    sources.Add(new Source(creature.Id, [.. traits.Colors.Select(c => (Color?)c), null]));
+                    sources.Add(new Source(creature.Id, [.. traits.Colors.Select(c => (Color?)c), null], Convoke: true));
 
         // Improvise: each untapped artifact can pay for {1}. Delve: each card exiled from your graveyard pays for {1}.
         if (purpose?.Spell is { } spell)

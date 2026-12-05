@@ -619,9 +619,15 @@ public static class Interpreter
                     return ctx with { Last = players.ToImmutableList() };
                 }
                 var objects = put.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.ForEffect(put.Objects, ctx);
+                // "This ability can't cause the total number of +1/+0 counters on this creature to be greater than four."
+                var cap = put.Counters.Cap is { } limit ? Quantities.Evaluate(limit, ctx) : null;
                 foreach (var id in objects)
+                {
+                    var room = cap is { } most ? Math.Min(count, most - (state.Object(id)?.CountersOf(kind) ?? 0)) : count;
                     // Sunburst's counters are +1/+1 on a creature, charge counters on anything else.
-                    game.Emit(new CountersChanged(id, kind != "sunburst" ? kind : state.Object(id) is { } burst && burst.Card.IsCreature ? "+1/+1" : "charge", count, ctx.Controller));
+                    if (room > 0)
+                        game.Emit(new CountersChanged(id, kind != "sunburst" ? kind : state.Object(id) is { } burst && burst.Card.IsCreature ? "+1/+1" : "charge", room, ctx.Controller));
+                }
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
@@ -1208,10 +1214,10 @@ public static class Interpreter
                             "TopOrBottom" => game.Decide(new YesNo(ctx.Controller, $"Put {spell.Card.Name} on top of its owner's library?")).Yes ? 0 : int.MaxValue,
                             _ => -1,
                         };
-                        game.CounterSpell(id, instead, position, counter.UnderControlOf is null ? null : Resolver.Players(counter.UnderControlOf, ctx).FirstOrDefault(ctx.Controller));
+                        game.CounterSpell(id, instead, position, counter.UnderControlOf is null ? null : Resolver.Players(counter.UnderControlOf, ctx).FirstOrDefault(ctx.Controller), ctx.Controller);
                     }
                     else
-                        game.CounterSpell(id);
+                        game.CounterSpell(id, by: ctx.Controller);
                 }
                 var abilities = Resolver.Abilities(counter.Objects, ctx);
                 foreach (var ability in abilities)

@@ -133,7 +133,14 @@ public sealed record PutCounters(Selector Objects, CounterSpec Counters) : Effec
 public sealed record RemoveCounters(Selector Objects, CounterSpec Counters) : Effect;
 
 /// <summary>Counters of a kind, counted: "three +1/+1 counters", "a doom counter", "two or more charge counters", "exactly three tide counters".</summary>
-public sealed record CounterSpec(string Kind, Quantity Count, bool Additional = false, string Bound = null, string Prefix = null) : IrNode;
+/// <summary><paramref name="Cap"/> is the most of the kind the object may have after the counters are put ("can't cause the total number of +1/+0 counters on this creature to be greater than four").</summary>
+public sealed record CounterSpec(string Kind, Quantity Count, bool Additional = false, string Bound = null, string Prefix = null, Quantity Cap = null) : IrNode;
+
+/// <summary>"This ability can't cause the total number of +1/+0 counters on this creature to be greater than four": said after the counters it limits; the lowering gives the limit to them (<see cref="CounterSpec.Cap"/>).</summary>
+public sealed record CounterCap(string Kind, Selector Holder, Quantity Limit) : Effect;
+
+/// <summary>"Players can't untap more than one artifact during their untap steps": of their permanents of the kind, each player untaps at most that many in their untap step.</summary>
+public sealed record UntapLimit(ObjectFilter Kind, Quantity Max) : Effect;
 
 /// <summary>Creating tokens: the token, how many, and a per-each multiplier.</summary>
 /// <summary>Creating tokens. <see cref="Player"/> is who creates them where the text says so ("its controller creates", "target opponent creates"); null is "you".</summary>

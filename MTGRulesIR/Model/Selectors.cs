@@ -113,6 +113,8 @@ public enum Relation
     DevouredBy,
     /// <summary>What the object is or was attached to: "that creature" after "if that equipment was attached to a creature".</summary>
     HostOf,
+    /// <summary>Tapped to help pay for the object as it was cast (convoke): "each creature that convoked it".</summary>
+    Convoked,
 }
 
 /// <summary>Objects in a <see cref="Relation"/> to another object or group.</summary>

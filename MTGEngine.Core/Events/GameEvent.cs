@@ -40,7 +40,8 @@ public sealed record ManaAbilityActivated(ObjectId Source, int AbilityIndex) : G
 public sealed record Triggered(StackItem Item) : GameEvent;
 public sealed record ResolutionBegan(int StackId) : GameEvent;
 public sealed record Resolved(int StackId) : GameEvent;
-public sealed record Countered(int StackId) : GameEvent;
+/// <summary><paramref name="By"/> is the controller of the spell or ability that countered it, where one did.</summary>
+public sealed record Countered(int StackId, PlayerId? By = null) : GameEvent;
 public sealed record Fizzled(int StackId) : GameEvent;
 public sealed record AttackersDeclared(PlayerId Player, ImmutableList<ObjectId> Attackers) : GameEvent;
 /// <summary>Blockers were declared: each (blocker, attacker) pairing; a blocker that may block more than one creature appears more than once.</summary>

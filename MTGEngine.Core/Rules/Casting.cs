@@ -291,6 +291,8 @@ public sealed partial class Game
         if (State.Player(player).Pool.Total < floating)
             foreach (var kind in manaFrom)
                 options.Add("ManaFrom" + kind);
+        foreach (var creature in _lastConvoked)
+            options.Add($"ConvokedBy:{creature.Value}");
         options.Add("Cast");
         options.Add("From" + obj.Zone);
 

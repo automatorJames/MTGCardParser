@@ -159,6 +159,9 @@ public static class Quantities
             case Special { Kind: "StartingLifeTotal" }:
                 return ctx.State.StartingLife;
             // "If this ability has been activated four or more times this turn": the most any one ability of the source was.
+            // "If 4 or more damage was dealt to it this turn": to the source, on the battlefield or since it left.
+            case Special { Kind: "DamageDealtToThisThisTurn" }:
+                return ctx.Source is { } damaged ? ctx.State.ThisTurnEventList.OfType<DamageDealt>().Where(x => x.Target.IsObject && x.Target.Object == damaged).Sum(x => x.Amount) : 0;
             case Special { Kind: "TimesActivatedThisTurn" }:
                 return ctx.Source is { } activating ? ctx.State.Activations.Where(x => x.Key.StartsWith($"{activating}:")).Select(x => x.Value).DefaultIfEmpty(0).Max() : 0;
             // "The number of times this creature has mutated".

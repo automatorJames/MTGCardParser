@@ -394,6 +394,9 @@ public static class Filters
             // "If that equipment was attached to a creature, … that creature": what it's attached to, or was as it left the battlefield.
             case Related { Relation: Relation.HostOf } worn:
                 return ctx is not null && Resolver.Objects(worn.To, ctx).Any(id => (state.Object(id) is { Zone: Zone.Battlefield } attached ? attached.AttachedTo : state.LastKnownOf(id)?.AttachedTo) == obj.Id);
+            // "Each creature that convoked it": tapped to help pay for the source as it was cast.
+            case Related { Relation: Relation.Convoked }:
+                return source is { } convoked && state.Object(convoked)?.WasCastWith($"ConvokedBy:{obj.Id.Value}") == true;
             // "The creature it haunts": the one the exiled card (the source) recorded as it left the graveyard.
             case Related { Relation: Relation.HauntedBy }:
                 return source is { } haunter && state.Object(haunter) is { Zone: Zone.Exile } card && card.Chosen("Haunting") == $"{obj.Id.Value}:{obj.ZoneChangeCount}";
