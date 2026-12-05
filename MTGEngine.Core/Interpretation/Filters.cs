@@ -394,6 +394,12 @@ public static class Filters
             // "If that equipment was attached to a creature, … that creature": what it's attached to, or was as it left the battlefield.
             case Related { Relation: Relation.HostOf } worn:
                 return ctx is not null && Resolver.Objects(worn.To, ctx).Any(id => (state.Object(id) is { Zone: Zone.Battlefield } attached ? attached.AttachedTo : state.LastKnownOf(id)?.AttachedTo) == obj.Id);
+            // "Tokens created with this enchantment": what an effect of the source made (noted on the token as it's created).
+            case Related { Relation: Relation.CreatedWith }:
+                return source is { } maker && obj.Chosen("CreatedWith") == maker.Value.ToString();
+            // "Two target permanents that share a card type": judged as the targets are chosen (Game.ChooseTargetsFor).
+            case ShareAspect:
+                return true;
             // "Each creature that convoked it": tapped to help pay for the source as it was cast.
             case Related { Relation: Relation.Convoked }:
                 return source is { } convoked && state.Object(convoked)?.WasCastWith($"ConvokedBy:{obj.Id.Value}") == true;
@@ -513,6 +519,21 @@ public static class Filters
             default:
                 return false;
         }
+    }
+
+
+    /// <summary>Whether two objects have a color, a card type, a permanent type or a creature type in common.</summary>
+    public static bool SharesAspect(GameState state, GameObject one, GameObject two, string aspect)
+    {
+        var (a, b) = (Characteristics.Of(state, one), Characteristics.Of(state, two));
+        return aspect switch
+        {
+            "Color" => a.Colors.Overlaps(b.Colors),
+            "CreatureType" => a.HasKeyword("Changeling") && b.Types.Contains("Creature") || b.HasKeyword("Changeling") && a.Types.Contains("Creature")
+                || a.Subtypes.Where(x => !Characteristics.IsLandType(x)).Any(b.Subtypes.Contains),
+            "PermanentType" => a.Types.Where(x => _permanentTypes.Contains(x)).Any(b.Types.Contains),
+            _ => a.Types.Overlaps(b.Types),
+        };
     }
 
     public static int CharacteristicValue(string characteristic, GameObject obj, Characteristics traits) =>

@@ -174,6 +174,9 @@ public static class Resolver
                 return [];
             case Self:
                 return ctx.Source is { } self && state.Object(self) is not null ? [self] : [];
+            // The card's name in an ability a token was created with: what made the token (noted on it as it was created).
+            case Creator:
+                return ctx.Source is { } made && state.Object(made)?.Chosen("CreatedWith") is { } madeBy && int.TryParse(madeBy, out var maker) && state.Object(new ObjectId(maker)) is not null ? [new ObjectId(maker)] : [];
             case Reference reference:
                 return Referenced(reference, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             case Union union:
@@ -561,6 +564,12 @@ public static class Resolver
             && thing is not ("that player" or "that opponent" or "that player's" or "that much" or "that many")
             && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } justActedOn)
             return justActedOn;
+        // "When this creature enters, … look at the top three cards of your library, then put one of those cards into
+        // your hand": a plural word after a step that acted on objects is those, not the one thing the trigger is about.
+        if (ctx.TriggerSubject is { IsObject: true } single && reference.Binding is null && reference.Antecedent is null && reference.Text is { } many
+            && (many is "them" || many.StartsWith("those ", StringComparison.Ordinal))
+            && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } several && !(several.Count == 1 && several[0].Equals(single)))
+            return several;
         if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
         {
             // "That player" about a spell or ability the trigger is about ("becomes the target of a spell or ability an opponent controls"): its controller.

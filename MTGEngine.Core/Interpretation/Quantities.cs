@@ -88,6 +88,15 @@ public static class Quantities
             }
             case CountOf count:
                 return Resolver.Targets(count.Of, ctx).Count;
+            // "The greatest number of creatures you control that have a creature type in common": a creature of every
+            // type is one of each kind.
+            case MostInCommon most:
+            {
+                var traits = Resolver.Objects(most.Of, ctx).Select(ctx.State.Object).Where(x => x is not null).Select(x => Characteristics.Of(ctx.State, x)).ToList();
+                var ofEvery = traits.Count(x => x.HasKeyword("Changeling"));
+                return ofEvery + traits.Where(x => !x.HasKeyword("Changeling")).SelectMany(x => x.Subtypes.Where(s => !Characteristics.IsLandType(s)))
+                    .GroupBy(x => x).Select(x => x.Count()).DefaultIfEmpty(0).Max();
+            }
             case CountersItHad had:
                 return ctx.Source is { } holder && ctx.State.Object(holder) is { } held
                     ? (held.Zone == Zone.Battlefield ? held : ctx.State.LastKnownOf(holder) ?? held).CountersOf(had.Kind)

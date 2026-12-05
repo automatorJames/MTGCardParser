@@ -224,6 +224,9 @@ public sealed record PayCost(Cost Cost, Selector Player = null, Quantity PerEach
 public sealed record UnlessPaid(Effect Effect, PayCost Payment) : Effect;
 
 /// <summary><paramref name="Divided"/>: the amount is shared out among the recipients, each with a shield of its own.</summary>
+/// <summary>"For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."</summary>
+public sealed record AddCounterOfEachKind(Selector On) : Effect;
+
 public sealed record PreventDamage(Quantity Amount, string Kind = null, Selector To = null, Selector Source = null, Duration Duration = null, bool ToAndBy = false, bool Divided = false) : Effect;
 
 public sealed record Reveal(Selector Player, Selector What) : Effect;

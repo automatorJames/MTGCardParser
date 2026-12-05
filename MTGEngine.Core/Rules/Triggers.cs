@@ -90,8 +90,8 @@ public static class Triggers
                     continue;
                 if (ability.Trigger is CombatEncounterEvent encounter)
                 {
-                    foreach (var other in Encounters(encounter, evt, source, after))
-                        yield return new PendingTrigger(source, ability, other, source.Controller, AbilityIndex: index);
+                    foreach (var (other, subject) in Encounters(encounter, evt, source, after))
+                        yield return new PendingTrigger(source, ability, other, source.Controller, AbilityIndex: index, Bound: subject);
                 }
                 else if (Match(ability.Trigger, evt, source, after, before) is { } matched && matched.Fires)
                 {
@@ -287,7 +287,8 @@ public static class Triggers
     }
 
     /// <summary>"Whenever this creature blocks or becomes blocked by a nonblack creature": each pairing in a block declaration, with the other creature as the subject.</summary>
-    static IEnumerable<TargetRef> Encounters(CombatEncounterEvent encounter, GameEvent evt, GameObject source, GameState after)
+    /// <summary>The blocks a combat-encounter trigger is about: the other creature, and the one that is the trigger's subject.</summary>
+    static IEnumerable<(TargetRef Other, ObjectId Subject)> Encounters(CombatEncounterEvent encounter, GameEvent evt, GameObject source, GameState after)
     {
         if (evt is not BlockersDeclared blocks)
             yield break;
@@ -297,20 +298,22 @@ public static class Triggers
             ObjectSelector selector => after.Object(id) is { } obj && Filters.Matches(after, selector.Filter, obj, source.Controller, source.Id),
             _ => false,
         };
-        bool IsOther(ObjectId id) => encounter.Other switch
+        // "Becomes blocked by a creature with lesser power": lesser than the subject's, whoever's ability it is.
+        bool IsOther(ObjectId id, ObjectId subject) => encounter.Other switch
         {
             null => true,
-            ObjectSelector selector => after.Object(id) is { } obj && Filters.Matches(after, selector.Filter, obj, source.Controller, source.Id),
+            ObjectSelector selector => after.Object(id) is { } obj && Filters.Matches(after, selector.Filter, obj, source.Controller, source.Id,
+                ctx: selector.Filter?.With?.Any(x => x is RelativeCharacteristic) == true ? EffectContext.Snapshot(after, source.Controller, source.Id) with { TriggerSubject = TargetRef.Of(subject) } : null),
             _ => false,
         };
         var blocking = encounter.Encounter is "Blocks" or "BlocksOrBecomesBlockedBy";
         var blocked = encounter.Encounter is "BecomesBlockedBy" or "BlocksOrBecomesBlockedBy";
         foreach (var (blocker, attacker) in blocks.Blocks)
         {
-            if (blocking && IsSubject(blocker) && IsOther(attacker))
-                yield return TargetRef.Of(attacker);
-            if (blocked && IsSubject(attacker) && IsOther(blocker))
-                yield return TargetRef.Of(blocker);
+            if (blocking && IsSubject(blocker) && IsOther(attacker, blocker))
+                yield return (TargetRef.Of(attacker), blocker);
+            if (blocked && IsSubject(attacker) && IsOther(blocker, attacker))
+                yield return (TargetRef.Of(blocker), attacker);
         }
     }
 

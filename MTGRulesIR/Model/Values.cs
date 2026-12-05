@@ -13,6 +13,9 @@ public sealed record Variable(string Name) : Quantity;
 /// <summary>The number of objects a selector picks out ("the number of swamps you control", "for each creature you control").</summary>
 public sealed record CountOf(Selector Of) : Quantity;
 
+/// <summary>"The greatest number of creatures you control that have a creature type in common": the most of them that share one.</summary>
+public sealed record MostInCommon(Selector Of, string Aspect) : Quantity;
+
 /// <summary>"The total power of creatures you control": a characteristic summed over a group.</summary>
 public sealed record TotalOf(Selector Of, string Characteristic) : Quantity;
 

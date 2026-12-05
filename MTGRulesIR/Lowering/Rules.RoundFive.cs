@@ -30,7 +30,7 @@ public sealed partial class Lowerer
 
         // Copies.
         Rule<G.CopiedWithExceptions>((g, ctx) =>
-            new CopySpec(LowerAs<Selector>(g.Original, ctx), DurationOf(Lower(g.Duration, ctx)), [EffectOf(Lower(g.Change, ctx) ?? new OpaqueNode(ctx.TextOf(g.Change), g.Change.GetResolvedType()?.Name))]));
+            new CopySpec(LowerAs<Selector>(g.Original, ctx), DurationOf(Lower(g.Duration, ctx)), EffectOf(Lower(g.Change, ctx) ?? new OpaqueNode(ctx.TextOf(g.Change), g.Change.GetResolvedType()?.Name)) is Sequence both ? both.Steps : [EffectOf(Lower(g.Change, ctx) ?? new OpaqueNode(ctx.TextOf(g.Change), g.Change.GetResolvedType()?.Name))]));
         Rule<G.TokenCopy>((g, ctx) =>
         {
             var copy = CopyOf(g.Original, ctx);

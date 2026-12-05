@@ -120,6 +120,20 @@ public static class SelfReferenceRepair
     static bool UnboundSubject(Condition condition) =>
         condition is ObjectIs { Object: Reference { Binding: null, Text: "it's" or "it" } } or IsKind { Object: Reference { Binding: null, Text: "it's" or "it" } };
 
+    /// <summary>The trigger's subject or the other creature, as "the blocking creature" or "the attacking creature" names it.</summary>
+    static Selector Combatant(CombatEncounterEvent encounter, Reference role)
+    {
+        // "Blocks": the subject is the blocker; "becomes blocked by": the attacker.
+        var subject = (encounter.Encounter == "Blocks") == (role.Text == "the blocking creature");
+        if (subject)
+            return encounter.Subject switch { ObjectSelector { Binding: { } named } => role with { Binding = named }, Self or null => new Self(), _ => role };
+        return encounter.Other is ObjectSelector { Binding: { } other } ? role with { Binding = other } : new Reference(null, "that creature");
+    }
+
+    static bool SizedByOwnCounters(Ability ability) =>
+        ability is StaticAbility { Effect: SetStats { Objects: Self, Amount: CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], With: { } with } } } } }
+        && with.Any(x => x is Related { Relation: Relation.On, To: Self });
+
     static IrNode Fix(IrNode node) =>
         node switch
         {
@@ -127,6 +141,14 @@ public static class SelfReferenceRepair
             // "You may have target creature block it this turn if able": "it" is this creature, not the blocker.
             MustBlock { Blockers: ObjectSelector { Binding: { } blockers }, Attacker: Reference { Binding: var it } } must when it == blockers => must with { Attacker = new Self() },
             Sequence sequence when Repaired(sequence.Steps) is { } steps => new Sequence(steps),
+            // "It has "this token's power and toughness are each equal to the number of fade counters on {this}"": a new
+            // token has no such counters; the card's name in its ability is the permanent that made it.
+            TokenSpec { Abilities: { } granted } spec when granted.Any(SizedByOwnCounters) =>
+                spec with { Abilities = granted.Select(x => SizedByOwnCounters(x) ? (Ability)Rewrite(x, part => part is Related { Relation: Relation.On, To: Self } on ? on with { To = new Creator() } : part) : x).ToList() },
+            // "Whenever a creature becomes blocked by a creature with lesser power, destroy the blocking creature": the
+            // one of the trigger's two creatures that has that part in the block.
+            TriggeredAbility { Trigger: CombatEncounterEvent { Encounter: "Blocks" or "BecomesBlockedBy" } encounter, Effect: { } combat } triggered =>
+                triggered with { Effect = (Effect)Rewrite(combat, x => x is Reference { Binding: null, Text: "the attacking creature" or "the blocking creature" } role ? Combatant(encounter, role) : x) },
             // "Destroy target creature if its toughness is 2 or less": "its" is the target the effect names.
             Conditional { If: { } condition, Then: { } then } conditional when TargetOf(then) is { } target && Unbound(condition) =>
                 conditional with { If = (Condition)Rewrite(condition, x => x is CharacteristicOf { Of: Reference { Binding: null, Text: "its" or "it" or "it's" } it } of ? of with { Of = it with { Binding = target } } : x) },

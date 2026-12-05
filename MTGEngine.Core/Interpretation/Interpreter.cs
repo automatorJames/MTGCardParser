@@ -590,6 +590,23 @@ public static class Interpreter
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
+            // "For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."
+            case AddCounterOfEachKind another:
+            {
+                foreach (var on in Resolver.Targets(another.On, ctx))
+                    if (on.IsPlayer)
+                    {
+                        if (state.Player(on.Player.Value).Poison > 0)
+                            game.Emit(new PoisonChanged(on.Player.Value, 1));
+                        if (state.Player(on.Player.Value).Energy > 0)
+                            game.Emit(new EnergyChanged(on.Player.Value, 1));
+                    }
+                    else if (on.IsObject && state.Object(on.Object.Value) is { Zone: Zone.Battlefield } holder)
+                        foreach (var kind in holder.CounterMap.Where(x => x.Value > 0 && x.Key != "deathtouch-damage").Select(x => x.Key).ToList())
+                            game.Emit(new CountersChanged(holder.Id, kind, 1));
+                return ctx;
+            }
+
             case PutCounters put:
             {
                 var count = Quantities.Evaluate(put.Counters.Count, ctx) ?? 1;
@@ -707,14 +724,16 @@ public static class Interpreter
                         for (var i = 0; i < count; i++)
                         {
                             var token = game.CreateCopyToken(original.Card, creator);
+                            CreatedWith(game, ctx, [token, .. game.ExtraTokens]);
                             if (copy.Tapped)
                                 game.Tap(token);
                             if (copy.Attacking)
                                 game.Emit(new EnteredAttacking(token));
                             if (copy.Stats is { } stats)
                                 game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(token, 0, 0, [], null, stats), effect, ctx)));
+                            // "It" in what the copy differs in is the token, whatever the trigger making it is about.
                             foreach (var exception in copy.Exceptions ?? [])
-                                Execute(exception, ctx with { Source = token, Last = [TargetRef.Of(token)] });
+                                Execute(exception, ctx with { Source = token, Last = [TargetRef.Of(token)], TriggerSubject = TargetRef.Of(token) });
                             copies.Add(TargetRef.Of(token));
                             copies.AddRange(game.ExtraTokens.Select(TargetRef.Of));
                         }
@@ -750,6 +769,7 @@ public static class Interpreter
                     for (var i = 0; i < count; i++)
                     {
                         var token = game.CreateToken(spec, creator);
+                        CreatedWith(game, ctx, [token, .. game.ExtraTokens]);
                         made.Add(TargetRef.Of(token));
                         // "Twice that many of those tokens are created instead": the further ones are among what was created.
                         made.AddRange(game.ExtraTokens.Select(TargetRef.Of));
@@ -2268,6 +2288,15 @@ public static class Interpreter
     }
 
     /// <summary>An effect with a duration given by the words around it ("until end of turn, …", "… for as long as …"): set on any effect that has an unset one.</summary>
+    /// <summary>Notes on tokens what made them, for "tokens created with this enchantment".</summary>
+    static void CreatedWith(Game game, EffectContext ctx, IEnumerable<ObjectId> tokens)
+    {
+        if (ctx.Source is not { } maker)
+            return;
+        foreach (var token in tokens)
+            game.Emit(new ChoiceRecorded(token, "CreatedWith", maker.Value.ToString()));
+    }
+
     static Effect WithDuration(Effect effect, Duration duration)
     {
         switch (effect)

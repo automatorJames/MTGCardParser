@@ -8,6 +8,9 @@ public sealed record OpaqueSelector(string Text, string Glyph) : Selector, IOpaq
 /// <summary>The card itself: "{this}", "this creature", "this spell".</summary>
 public sealed record Self : Selector;
 
+/// <summary>The card's name in an ability a token was created with ("the number of fade counters on {this}"): the permanent that made the token.</summary>
+public sealed record Creator : Selector;
+
 /// <summary>The ability this text is part of: "this ability".</summary>
 public sealed record SelfAbility : Selector;
 
@@ -115,6 +118,8 @@ public enum Relation
     HostOf,
     /// <summary>Tapped to help pay for the object as it was cast (convoke): "each creature that convoked it".</summary>
     Convoked,
+    /// <summary>"Tokens created with this enchantment": made by an effect of that permanent.</summary>
+    CreatedWith,
 }
 
 /// <summary>Objects in a <see cref="Relation"/> to another object or group.</summary>

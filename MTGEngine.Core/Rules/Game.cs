@@ -1620,6 +1620,25 @@ public sealed partial class Game
                 }
                 return null;
             }
+            // "Two target permanents that share a card type": one at a time, each sharing it with those before, from
+            // among the ones that share it with another.
+            if (slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } sharing } && sharing.OfType<ShareAspect>().FirstOrDefault()?.Aspect is { } aspect)
+            {
+                bool Alike(TargetRef a, TargetRef b) => a.IsObject && b.IsObject && State.Object(a.Object.Value) is { } one && State.Object(b.Object.Value) is { } two && Filters.SharesAspect(State, one, two, aspect);
+                List<TargetRef> alike = [];
+                var left = candidates.Where(c => candidates.Any(o => !o.Equals(c) && Alike(c, o))).ToImmutableList();
+                while (alike.Count < slot.Count && left.Count > 0)
+                {
+                    alike.Add(Decide(new ChooseTargets(player, "Choose a target", left, 1, 1, source, slot.Selector)).Targets?.FirstOrDefault(left.Contains) ?? left[0]);
+                    left = left.Where(c => !alike.Contains(c) && alike.All(a => Alike(a, c))).ToImmutableList();
+                }
+                if (alike.Count < Math.Max(exactly, slot.UpTo ? 0 : 2))
+                    return null;
+                targets.AddRange(alike);
+                chosenSoFar[slot.Selector] = alike.ToImmutableList();
+                counts.Add(alike.Count);
+                continue;
+            }
             // "Two target creatures controlled by different players": one at a time, each from a player none of the others is from.
             if (shared == "DifferentPlayers")
             {
@@ -2209,6 +2228,16 @@ public sealed partial class Game
                 // "Whenever a player taps a land for mana, … that land": the land is what the subject's binding names.
                 if (trigger.Bound is { } bound && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } subjectBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(subjectBinding, [TargetRef.Of(bound)]);
+                // "Whenever a creature blocks a black or red creature, the blocking creature gets +1/+1": each of the two
+                // is what its binding names.
+                else if (trigger.Bound is { } encountering && trigger.Ability.Trigger is CombatEncounterEvent met)
+                {
+                    bindings ??= ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty;
+                    if (met.Subject is ObjectSelector { Binding: { } metSubject })
+                        bindings = bindings.SetItem(metSubject, [TargetRef.Of(encountering)]);
+                    if (met.Other is ObjectSelector { Binding: { } metOther } && trigger.Subject is { } theOther)
+                        bindings = bindings.SetItem(metOther, [theOther]);
+                }
                 // "Whenever one or more creatures you control attack, they gain indestructible": "they" is all of them.
                 else if (trigger.Group is { Count: > 0 } group && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } groupBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(groupBinding, group);

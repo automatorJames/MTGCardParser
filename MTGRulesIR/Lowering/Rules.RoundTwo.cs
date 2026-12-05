@@ -10,36 +10,46 @@ public sealed partial class Lowerer
 
     static readonly System.Text.RegularExpressions.Regex _thatMany = new(@"\bthat (many|much)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
+    /// <summary>"A, then B": the first effect followed by the next, with the one who did the first going on where the verb says so.</summary>
+    Effect Then(Effect first, object leading, G.ThenSequence g, LoweringContext ctx)
+    {
+        // "The owner of target nonland permanent shuffles it into their library, then draws two cards": the one who
+        // did the first goes on, which the verb's form says ("then draw two cards" would be you).
+        if (leading is G.SubjectDoes clause && ReferenceEquals(ctx.LastClause.Clause, clause) && ctx.LastClause.Subject is PlayerSelector { Kind: not PlayerKind.You } doer
+            && _goesOn.IsMatch(ctx.TextOf(g.Next) ?? ""))
+        {
+            var previous = ctx.Subject;
+            // "Each player discards any number of cards, then draws that many cards": each for themselves, one after
+            // another, or "that many" would be what all of them discarded.
+            if (doer.Kind is PlayerKind.EachPlayer or PlayerKind.EachOpponent or PlayerKind.EachOtherPlayer && _thatMany.IsMatch(ctx.TextOf(g.Next) ?? ""))
+            {
+                var each = new PlayerSelector(PlayerKind.ThatPlayer);
+                ctx.Subject = each;
+                try
+                {
+                    var theirs = (Effect)SelfReferenceRepair.Rewrite(first, node => node is PlayerSelector { Of: null } same && same.Kind == doer.Kind ? each : node);
+                    return new PlayerDoes(doer, Seq(theirs, LowerAs<Effect>(g.Next, ctx)));
+                }
+                finally { ctx.Subject = previous; }
+            }
+            ctx.Subject = doer;
+            try { return Seq(first, ByPlayer(doer, LowerAs<Effect>(g.Next, ctx))); }
+            finally { ctx.Subject = previous; }
+        }
+        return Seq(first, LowerAs<Effect>(g.Next, ctx));
+    }
+
     void RegisterRoundTwo()
     {
         // Sentence glue.
+        // "If the {2}{u} cost was paid, you draw three cards, then an opponent creates two treasure tokens": what
+        // follows "then" is under the condition the sentence begins with.
         Rule<G.ThenSequence>((g, ctx) =>
         {
             var first = LowerAs<Effect>(g.First, ctx);
-            // "The owner of target nonland permanent shuffles it into their library, then draws two cards": the one who
-            // did the first goes on, which the verb's form says ("then draw two cards" would be you).
-            if (g.First?.Item is G.SubjectDoes clause && ReferenceEquals(ctx.LastClause.Clause, clause) && ctx.LastClause.Subject is PlayerSelector { Kind: not PlayerKind.You } doer
-                && _goesOn.IsMatch(ctx.TextOf(g.Next) ?? ""))
-            {
-                var previous = ctx.Subject;
-                // "Each player discards any number of cards, then draws that many cards": each for themselves, one after
-                // another, or "that many" would be what all of them discarded.
-                if (doer.Kind is PlayerKind.EachPlayer or PlayerKind.EachOpponent or PlayerKind.EachOtherPlayer && _thatMany.IsMatch(ctx.TextOf(g.Next) ?? ""))
-                {
-                    var each = new PlayerSelector(PlayerKind.ThatPlayer);
-                    ctx.Subject = each;
-                    try
-                    {
-                        var theirs = (Effect)SelfReferenceRepair.Rewrite(first, node => node is PlayerSelector { Of: null } same && same.Kind == doer.Kind ? each : node);
-                        return new PlayerDoes(doer, Seq(theirs, LowerAs<Effect>(g.Next, ctx)));
-                    }
-                    finally { ctx.Subject = previous; }
-                }
-                ctx.Subject = doer;
-                try { return Seq(first, ByPlayer(doer, LowerAs<Effect>(g.Next, ctx))); }
-                finally { ctx.Subject = previous; }
-            }
-            return Seq(first, LowerAs<Effect>(g.Next, ctx));
+            return g.First?.Item is G.ConditionalEffect led && first is Conditional { Else: null, Then: not (null or Instead) } under
+                ? under with { Then = Then(under.Then, led.Effect?.Item, g, ctx) }
+                : Then(first, g.First?.Item, g, ctx);
         });
         Rule<G.PredicatePair>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
         Rule<G.ImperativePair>((g, ctx) => Lower(g.Actions, ctx));
