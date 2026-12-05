@@ -109,7 +109,14 @@ public sealed partial class Lowerer
         {
             var token = Lower(g.Token, ctx);
             var count = g.EqualTo is not null ? LowerAs<Quantity>(g.EqualTo, ctx) : token is TokenSpecWithCount withCount ? withCount.Count : null;
-            return new CreateTokens(TokenOf(token, ctx, g.Token), count, g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx));
+            // "Its controller creates a 3/3 green beast creature token", "target opponent creates …": the clause's subject where it is a player other than you.
+            var creator = ctx.Subject switch
+            {
+                PlayerSelector { Kind: PlayerKind.You } => null,
+                PlayerSelector or Reference => ctx.Subject,
+                _ => null,
+            };
+            return new CreateTokens(TokenOf(token, ctx, g.Token), count, g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx), creator);
         });
 
         Rule<G.TokenDescription>((g, ctx) =>

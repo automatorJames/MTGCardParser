@@ -227,6 +227,9 @@ public static class Resolver
                 affected = affected.Except(ctx.Last.Where(x => x.IsObject).Select(x => x.Object.Value));
             return affected.ToImmutableList();
         }
+        // "Creatures that died this way", "forests put onto the battlefield this way": among what the step before affected.
+        if (filter.With?.Any(p => p is Satisfying { Condition: Happened { Span: "ThisWay", Event: ObjectEvent { Subject: null } } way } && History.Supported(way)) == true)
+            return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         if (filter.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among) is { } among)
         {
             var named = Objects(among.To, ctx);
@@ -359,7 +362,9 @@ public static class Resolver
                 var objects = Objects(player.Of, ctx);
                 // "Its controller" of an ability on the stack is the ability's controller.
                 var ofAbilities = Abilities(player.Of, ctx).Select(id => state.Stack.FirstOrDefault(x => x.Id == id)).Where(x => x is not null).Select(x => x.Controller);
-                return objects.Select(id => state.Object(id)).Where(x => x is not null).Select(x => player.Kind == PlayerKind.OwnerOf ? x.Owner : x.Controller).Concat(ofAbilities).Distinct().ToImmutableList();
+                // "Destroy target permanent. Its controller creates …": who controlled it as it last was on the battlefield (a token is gone by then).
+                return objects.Select(id => state.Object(id) is { Zone: Zone.Battlefield or Zone.Stack } live ? live : state.LastKnownOf(id) ?? state.Object(id)).Where(x => x is not null)
+                    .Select(x => player.Kind == PlayerKind.OwnerOf ? x.Owner : x.Controller).Concat(ofAbilities).Distinct().ToImmutableList();
             }
             case PlayerKind.DefendingPlayer:
                 return state.PlayersInGame.Where(p => p != state.ActivePlayer).Take(1).ToImmutableList();
@@ -446,7 +451,10 @@ public static class Resolver
             return ctx.Source is { } thisSpell ? [TargetRef.Of(thisSpell)] : [];
         // "At the beginning of the upkeep of enchanted creature's controller, put a -0/-1 counter on that creature": in an
         // attached permanent's ability about a player, with nothing acted on yet, "that creature" is what it's attached to.
-        if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is { } phrase && phrase.StartsWith("that ", StringComparison.Ordinal) && phrase is not ("that player" or "that opponent" or "that player's" or "that much" or "that many")
+        if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is { } phrase
+            && (phrase.StartsWith("that ", StringComparison.Ordinal) && phrase is not ("that player" or "that opponent" or "that player's" or "that much" or "that many")
+                // "If equipped creature didn't deal combat damage to a creature this turn, sacrifice it."
+                || phrase is "it" or "its" or "it's" && reference.Antecedent is "creature" or "permanent" or "land" or "artifact")
             && !(ctx.Last?.Any(x => x.IsObject) ?? false) && ctx.Source is { } attachment && ctx.State.Object(attachment) is { Zone: Zone.Battlefield, AttachedTo: { } worn })
             return [TargetRef.Of(worn)];
         // "At the beginning of your upkeep, reveal the top card … its mana value": an object word means the objects just acted on, not the player the trigger is about.

@@ -31,14 +31,19 @@ public static class History
     [
         "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "DealtDamage", "DealtDamageToYou",
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
-        "Attacks", "Blocks",
+        "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard",
+        "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy",
     ];
+
+    /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
+    public static readonly ImmutableHashSet<string> ThisWayObjectEvents = ["Died", "Destroyed", "Entered", "EntersTheBattlefield", "DealtDamageToYou", "EnteredFromYourGraveyard", "EntersFromYourGraveyard"];
 
     /// <summary>Whether <see cref="Evaluate"/> can answer this condition.</summary>
     public static readonly ImmutableHashSet<string> ThisWayActions = ["Discard", "Discarded", "Sacrifice", "Sacrificed", "Cast", "Exile", "Exiled", "Mill", "Milled", "Reveal", "Revealed", "SearchedLibrary"];
 
     public static bool Supported(Happened happened) =>
         happened is { Span: "ThisWay", Event: PlayerAction { Action: var thisWay } } && ThisWayActions.Contains(thisWay) ||
+        happened is { Span: "ThisWay", Event: ObjectEvent { ByController: null, Events: var wayEvents } } && wayEvents.All(ThisWayObjectEvents.Contains) ||
         happened.Span is "ThisTurn" or "LastTurn" or "ThisCombat" or "DuringYourLastTurn" or "DuringItsControllersLastTurn" or null && happened.Event switch
         {
             NamedEvent named => NamedEvents.Contains(named.Kind),
@@ -77,6 +82,22 @@ public static class History
                 pool = pool.Where(x => whose.Contains(x.Owner)).ToList();
             var matching = thisWay.What is ObjectSelector { Filter: var wanted } ? pool.Count(x => Resolver.PoolMatches(wanted ?? new ObjectFilter(), x, ctx)) : pool.Count;
             return thisWay.Count is { } needed ? Holds(matching, needed, ctx) : matching > 0;
+        }
+
+        // "Creatures that died this way", "forests put onto the battlefield this way": among what the step before affected.
+        if (happened is { Span: "ThisWay", Event: ObjectEvent way } && !way.Events.Any(x => x is "EnteredFromYourGraveyard" or "EntersFromYourGraveyard"))
+        {
+            var affected = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToList();
+            var subjects = way.Subject is null ? (ctx.Subject is { IsObject: true } tested ? [tested.Object.Value] : affected) : Subjects(way.Subject, ctx).ToList();
+            return way.Events.Any(name => name switch
+            {
+                "Died" => subjects.Any(id => affected.Contains(id) && state.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == id && x is { From: Zone.Battlefield, To: Zone.Graveyard })),
+                "Destroyed" => subjects.Any(id => affected.Contains(id) && state.Object(id) is not { Zone: Zone.Battlefield }),
+                "Entered" or "EntersTheBattlefield" => subjects.Any(id => affected.Contains(id) && state.Object(id) is { Zone: Zone.Battlefield }),
+                // "If this creature deals damage to you this way": damage since the ability began to resolve.
+                "DealtDamageToYou" => ctx.Game is { } game && DamageThisResolution(game).Any(x => x.Source is { } dealer && subjects.Contains(dealer) && x.Target.Player == you),
+                _ => false,
+            });
         }
 
         switch (happened.Event)
@@ -158,16 +179,30 @@ public static class History
             case ObjectEvent objectEvent:
             {
                 // Who it's about: the object a filter is testing ("target creature that was dealt damage this turn"), the source, or a selector's matches.
-                var named = objectEvent.Subject is null or Self or ObjectSelector ? null : Subjects(objectEvent.Subject, ctx);
+                // "If equipped creature didn't deal combat damage to a creature this turn": the one this is attached to, not any equipped creature.
+                var named = objectEvent.Subject is null or Self or ObjectSelector { Quantifier: not Quantifier.Attached } ? null : Subjects(objectEvent.Subject, ctx);
                 Func<ObjectId, Zone, bool> about = objectEvent.Subject switch
                 {
                     null => (id, _) => ctx.Subject is { IsObject: true } subject ? subject.Object == id : id == ctx.Source,
                     Self => (id, _) => id == ctx.Source,
-                    ObjectSelector selector => (id, zone) => state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, selector.Other ? ctx.Source : null, ctx: ctx),
+                    ObjectSelector { Quantifier: not Quantifier.Attached } selector => (id, zone) => state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, selector.Other ? ctx.Source : null, ctx: ctx),
                     _ => (id, _) => named.Contains(id),
                 };
+                // "Creatures that blocked or were blocked by it this turn": the other side of the block.
+                var others = objectEvent.Other is null ? null : Resolver.Objects(objectEvent.Other, ctx);
                 var count = objectEvent.Events.Sum(name => name switch
                 {
+                    "WasBlockedBy" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Count(b => about(b.Attacker, Zone.Battlefield) && (others is null || others.Contains(b.Blocker)))),
+                    "BlockedOrWasBlockedBy" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Count(b => about(b.Attacker, Zone.Battlefield) && (others is null || others.Contains(b.Blocker))
+                        || about(b.Blocker, Zone.Battlefield) && (others is null || others.Contains(b.Attacker)))),
+                    // "If this creature was cast this turn", "if you haven't cast the card".
+                    "Cast" => events.OfType<SpellCast>().Count(x => x.Item.Spell is { } spell && about(spell, Zone.Stack)),
+                    "DidntDealCombatDamageToACreature" => events.OfType<DamageDealt>().Any(x => x.Combat && x.Target.IsObject && x.Source is { } dealer && about(dealer, Zone.Battlefield)) ? 0 : 1,
+                    "WasntDealtDamage" => events.OfType<DamageDealt>().Any(x => x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)) ? 0 : 1,
+                    "DidntEnter" => events.OfType<ZoneMoved>().Any(x => x.To == Zone.Battlefield && about(x.Object, Zone.Battlefield)) ? 0 : 1,
+                    "EnteredFromYourGraveyard" or "EntersFromYourGraveyard" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Graveyard, To: Zone.Battlefield } && about(x.Object, Zone.Battlefield) && state.Object(x.Object)?.Owner == you),
+                    "DealsCombatDamageToAnOpponent" => events.OfType<DamageDealt>().Count(x => x.Combat && x.Source is { } dealer && x.Target.IsPlayer && x.Target.Player != you && about(dealer, Zone.Battlefield)),
+                    "IsPutIntoExile" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Exile && about(x.Object, Zone.Exile)),
                     "Died" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Battlefield, To: Zone.Graveyard } && state.Object(x.Object)?.Card.IsCreature == true && about(x.Object, Zone.Battlefield)
                         && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(x.LeftController ?? state.Object(x.Object).Owner))),
                     "Entered" or "EntersTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Battlefield && about(x.Object, Zone.Battlefield)
@@ -202,6 +237,14 @@ public static class History
             default:
                 return null;
         }
+    }
+
+    /// <summary>The damage dealt since the spell or ability now resolving began to.</summary>
+    static IEnumerable<DamageDealt> DamageThisResolution(Game game)
+    {
+        for (var i = game.Log.Count - 1; i >= 0 && game.Log[i] is not ResolutionBegan; i--)
+            if (game.Log[i] is DamageDealt dealt)
+                yield return dealt;
     }
 
     /// <summary>The objects a reference names: what it resolves to, or, for an aura's or equipment's "it" naming nothing, what the source is attached to.</summary>

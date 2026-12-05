@@ -119,7 +119,8 @@ public sealed record RemoveCounters(Selector Objects, CounterSpec Counters) : Ef
 public sealed record CounterSpec(string Kind, Quantity Count, bool Additional = false, string Bound = null, string Prefix = null) : IrNode;
 
 /// <summary>Creating tokens: the token, how many, and a per-each multiplier.</summary>
-public sealed record CreateTokens(Token Token, Quantity Count = null, Quantity PerEach = null) : Effect;
+/// <summary>Creating tokens. <see cref="Player"/> is who creates them where the text says so ("its controller creates", "target opponent creates"); null is "you".</summary>
+public sealed record CreateTokens(Token Token, Quantity Count = null, Quantity PerEach = null, Selector Player = null) : Effect;
 
 /// <summary>What a created token is: described in full (<see cref="TokenSpec"/>), or something the lowering can't yet say (a copy of a permanent, for now).</summary>
 public abstract record Token : IrNode;

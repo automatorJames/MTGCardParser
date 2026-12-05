@@ -602,14 +602,17 @@ public static class Interpreter
                 if (create.Token is ThoseTokens && ctx.Source is { } describing && state.Object(describing) is { } describer)
                     create = create with { Token = describer.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<CreateTokens>().Select(x => x.Token).FirstOrDefault(x => x is TokenSpec or TokenCopy) ?? create.Token };
                 var count = (Quantities.Evaluate(create.Count, ctx) ?? 1) * (create.PerEach is null ? 1 : Quantities.Evaluate(create.PerEach, ctx) ?? 1);
+                // "Its controller creates a 3/3 green beast creature token", "target opponent creates …": whoever the effect names, else its controller.
+                var creators = create.Player is null ? [ctx.Controller] : Resolver.Players(create.Player, ctx);
                 if (create.Token is TokenCopy copy)
                 {
                     var originals = copy.Of is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Of, ctx);
                     List<TargetRef> copies = [];
+                    foreach (var creator in creators)
                     foreach (var original in originals.Select(state.Object).Where(x => x is not null))
                         for (var i = 0; i < count; i++)
                         {
-                            var token = game.CreateCopyToken(original.Card, ctx.Controller);
+                            var token = game.CreateCopyToken(original.Card, creator);
                             if (copy.Tapped)
                                 game.Tap(token);
                             if (copy.Stats is { } stats)
@@ -637,12 +640,13 @@ public static class Interpreter
                         spec = spec with { Subtypes = [.. spec.Subtypes ?? [], chosenType] };
                 }
                 List<TargetRef> made = [];
-                for (var i = 0; i < count; i++)
-                {
-                    made.Add(TargetRef.Of(game.CreateToken(spec, ctx.Controller)));
-                    // "Twice that many of those tokens are created instead": the further ones are among what was created.
-                    made.AddRange(game.ExtraTokens.Select(TargetRef.Of));
-                }
+                foreach (var creator in creators)
+                    for (var i = 0; i < count; i++)
+                    {
+                        made.Add(TargetRef.Of(game.CreateToken(spec, creator)));
+                        // "Twice that many of those tokens are created instead": the further ones are among what was created.
+                        made.AddRange(game.ExtraTokens.Select(TargetRef.Of));
+                    }
                 return ctx with { Affected = made.ToImmutableList(), Last = made.ToImmutableList() };
             }
 
