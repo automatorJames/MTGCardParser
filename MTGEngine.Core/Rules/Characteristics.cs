@@ -249,6 +249,15 @@ public sealed record Characteristics(
             else if (count > 0 && KeywordCounters.Contains(kind))
                 keywords.Add(CardDefinition.Normalize(kind));
 
+        // "Each creature card in your graveyard has unearth {2}{b}": what permanents give a card where it is.
+        if (withStatics && obj.Zone is Zone.Hand or Zone.Graveyard)
+            foreach (var keyword in Game.GrantedInZone(state, obj))
+            {
+                foreach (var named in KeywordAbilities.NamesOf(keyword))
+                    keywords.Add(named);
+                abilities.AddRange(Game.GrantedAbilities(keyword));
+            }
+
         foreach (var effect in temporary)
         {
             power += effect.Power;

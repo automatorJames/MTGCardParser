@@ -815,7 +815,8 @@ public sealed partial class Game
         // Abilities that work from the hand or graveyard (cycling, unearth), and flashback.
         foreach (var obj in playerState.Hand.Concat(playerState.Graveyard).Select(state.Object).Where(x => x is not null).ToList())
         {
-            var abilities = obj.Card.Abilities;
+            // The card's own, and after them those a permanent gives it there ("each creature card in your graveyard has unearth {2}{b}").
+            var abilities = Characteristics.AbilitiesOf(state, obj);
             for (var index = 0; index < abilities.Count; index++)
             {
                 if (abilities[index] is not ZoneAbility zoned || zoned.Zone != obj.Zone)
@@ -1287,7 +1288,9 @@ public sealed partial class Game
 
     /// <summary>A card's flashback cost: its own, or its mana cost when flashback was given to it ("the flashback cost is equal to its mana cost").</summary>
     Cost FlashbackCostOf(GameObject card) =>
-        FlashbackCost(card.Card) ?? (Characteristics.Of(State, card).HasKeyword("Flashback") ? new PayMana([card.Card.ManaCost.ToString()]) : null);
+        FlashbackCost(card.Card) ?? (Characteristics.Of(State, card).HasKeyword("Flashback")
+            ? GrantedInZone(State, card).FirstOrDefault(x => x.Keyword == "Flashback")?.Cost ?? new PayMana([card.Card.ManaCost.ToString()])
+            : null);
 
     /// <summary>"You may cast this spell as though it had flash if you pay {2} more to cast it": the extra, if the card says so.</summary>
     static PayMana PaidFlashExtra(CardDefinition card) =>
@@ -1780,7 +1783,7 @@ public sealed partial class Game
     /// <summary>Rebound: cast from the hand, the spell is exiled as it resolves, and may be cast free at its owner's next upkeep. False for any other spell.</summary>
     bool ReboundOnResolve(GameObject resolved, PlayerId controller)
     {
-        if (resolved.IsToken || !resolved.WasCastWith("FromHand") || !resolved.Card.Keywords.Contains("Rebound"))
+        if (resolved.IsToken || !resolved.WasCastWith("FromHand") || !SpellHas(State, resolved, "Rebound", controller))
             return false;
         MoveToZone(resolved.Id, Zone.Exile);
         var you = new PlayerSelector(PlayerKind.You);
@@ -2464,9 +2467,12 @@ public sealed partial class Game
         if (amount <= 0)
             return;
         var dealer = source is { } s ? State.Object(s) : null;
-        var traits = dealer is { Zone: Zone.Battlefield } ? Characteristics.Of(State, dealer) : null;
-        var lifelink = traits?.HasKeyword("Lifelink") == true;
-        var deathtouch = traits?.HasKeyword("Deathtouch") == true;
+        // A spell deals damage with what it was given ("that spell gains deathtouch and lifelink") …
+        var traits = dealer is { Zone: Zone.Battlefield or Zone.Stack } ? Characteristics.Of(State, dealer) : null;
+        // … and with what permanents give spells like it ("instant and sorcery spells you control have lifelink").
+        var given = dealer is { Zone: Zone.Stack } ? GrantedKeywords(State, dealer, dealer.Controller).Select(x => CardDefinition.Normalize(x.Keyword)).ToList() : [];
+        var lifelink = traits?.HasKeyword("Lifelink") == true || given.Contains("Lifelink");
+        var deathtouch = traits?.HasKeyword("Deathtouch") == true || given.Contains("Deathtouch");
         var infect = traits?.HasKeyword("Infect") == true;
         var wither = infect || traits?.HasKeyword("Wither") == true;
         var toxic = traits?.Keywords.Where(x => x.StartsWith("Toxic:", StringComparison.Ordinal)).Sum(x => int.TryParse(x[6..], out var n) ? n : 0) ?? 0;

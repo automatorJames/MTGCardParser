@@ -414,6 +414,9 @@ public static class Filters
                 return KindMatches(qualified.Kind, obj, traits, state) && qualified.Qualifiers.All(x => QualifierMatches(x, obj, traits, source, state));
             case CastBy { Relation: "Control" } cast when ctx is not null:
                 return Resolver.Players(cast.Player, ctx).Contains(obj.Controller);
+            // "Instant and sorcery spells you control have rebound", asked of a spell with no effect resolving.
+            case CastBy { Relation: "Control", From: null, During: null } cast when obj.Zone == Zone.Stack:
+                return Resolver.Players(state, cast.Player, you, source).Contains(obj.Controller);
             // "Spells you cast this turn cost {1} less": the effect's own duration is the turn, so "this turn" adds nothing.
             case CastBy { Relation: "Cast", From: { } castFrom, During: null } castFromZone:
                 return obj.Zone == Zone.Stack && obj.WasCastWith("From" + castFrom) && (ctx is not null ? Resolver.Players(castFromZone.Player, ctx) : Resolver.Players(state, castFromZone.Player, you, source)).Contains(obj.Controller);

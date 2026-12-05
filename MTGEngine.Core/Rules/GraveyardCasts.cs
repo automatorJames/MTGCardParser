@@ -43,7 +43,7 @@ public sealed partial class Game
     /// <summary>Miracle: the first card a player draws in a turn, if it has miracle, may be cast right away for its miracle cost.</summary>
     void Miracle(ObjectId card, PlayerId player)
     {
-        if (State.Object(card) is not { Zone: Zone.Hand } obj || KeywordCost(obj.Card, "Miracle") is not { } cost)
+        if (State.Object(card) is not { Zone: Zone.Hand } obj || KeywordCost(WithGranted(obj), "Miracle") is not { } cost)
             return;
         if (State.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == player && x.Card is not null) != 1)
             return;
@@ -142,7 +142,7 @@ public sealed partial class Game
 
     /// <summary>Split second: while a spell with it is on the stack, players can't cast spells or activate abilities other than mana abilities.</summary>
     bool SplitSecond() =>
-        State.Stack.Any(x => x.Kind == StackKind.Spell && (x.Spell ?? x.Source) is { } id && State.Object(id) is { } spell && spell.Card.Keywords.Contains("SplitSecond"));
+        State.Stack.Any(x => x.Kind == StackKind.Spell && (x.Spell ?? x.Source) is { } id && State.Object(id) is { } spell && SpellHas(State, spell, "SplitSecond", x.Controller));
 
     bool IsManaAbility(ActivateAbility activate) =>
         State.Object(activate.Source) is { } obj && Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(activate.Index) is ActivatedAbility { Effect: AddMana or LetVariable { Effect: AddMana } };

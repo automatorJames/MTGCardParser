@@ -154,11 +154,11 @@ public static class ManaPayment
         // Improvise: each untapped artifact can pay for {1}. Delve: each card exiled from your graveyard pays for {1}.
         if (purpose?.Spell is { } spell)
         {
-            if (spell.Card.Keywords.Contains("Improvise"))
+            if (Game.SpellHas(state, spell, "Improvise", player))
                 foreach (var artifact in state.Battlefield.Where(x => x.Controller == player && !x.Tapped && sources.All(s => s.Id != x.Id)))
                     if (Characteristics.Of(state, artifact).Types.Contains("Artifact"))
                         sources.Add(new Source(artifact.Id, [null]));
-            if (spell.Card.Keywords.Contains("Delve"))
+            if (Game.SpellHas(state, spell, "Delve", player))
                 foreach (var card in state.Player(player).Graveyard.Where(x => x != spell.Id))
                     sources.Add(new Source(card, [null], Delve: true));
         }

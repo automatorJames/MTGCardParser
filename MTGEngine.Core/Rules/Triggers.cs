@@ -169,7 +169,7 @@ public static class Triggers
         }
 
         // Storm: when it's cast, copy it for each spell cast before it this turn.
-        if (evt is SpellCast { Item: { Spell: { } stormId } stormItem } && after.Object(stormId) is { Zone: Zone.Stack } storm && storm.Card.Keywords.Contains("Storm"))
+        if (evt is SpellCast { Item: { Spell: { } stormId } stormItem } && after.Object(stormId) is { Zone: Zone.Stack } storm && Game.SpellHas(after, storm, "Storm", stormItem.Controller))
         {
             var before_ = after.ThisTurnEventList.OfType<SpellCast>().TakeWhile(x => x.Item.Id != stormItem.Id).Count();
             if (before_ > 0)
@@ -177,7 +177,7 @@ public static class Triggers
         }
 
         if (evt is SpellCast { Item: { Spell: { } castId } castItem } && after.Object(castId) is { Zone: Zone.Stack } cast)
-            foreach (var pending in Game.CastKeywordTriggers(cast, castItem.Controller))
+            foreach (var pending in Game.CastKeywordTriggers(after, cast, castItem.Controller))
                 yield return pending;
 
         // A saga's chapter abilities trigger as lore counters reach their numbers.

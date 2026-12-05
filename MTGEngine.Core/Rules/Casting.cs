@@ -29,7 +29,8 @@ public sealed partial class Game
     void CastFace(ObjectId id, PlayerId player, int maxX, bool free, int alternative, string also)
     {
         var obj = State.Object(id);
-        var card = obj.Card;
+        // With what a permanent gives it where it is ("each instant and sorcery card in your hand has miracle {2}"), whose cost may be what's paid.
+        var card = WithGranted(obj);
         var x = maxX > 0 && (card.ManaCost.X > 0 && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) : 0;
         var mana = free || alternative >= 0 || alternative is Flashback or MadnessCast or ForetoldCast or PlottedCast or DisturbCast || KeywordCast(card, alternative) is not null ? ManaCost.Free : card.ManaCost.WithX(x);
         var options = ImmutableHashSet.CreateBuilder<string>();
@@ -353,10 +354,9 @@ public sealed partial class Game
         // "Creature spells you cast have convoke": a permanent of the caster's gives it to the spells it names.
         var asSpell = spell with { Card = card, Zone = Zone.Stack, Controller = player };
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
-            if ((effect is Convoke { Spells: ObjectSelector granted } || effect is Pump { Objects: ObjectSelector { Filter: not null } gains, Keywords: { } given } && given.Any(x => x.Keyword == "Convoke") && (granted = gains) is not null)
-                && source.Controller == player && Filters.Matches(State, SpellsCast(granted.Filter), asSpell, source.Controller, source.Id))
+            if (effect is Convoke { Spells: ObjectSelector granted } && source.Controller == player && Filters.Matches(State, SpellsCast(granted.Filter), asSpell, source.Controller, source.Id))
                 return true;
-        return false;
+        return GrantedKeywords(State, asSpell, player).Any(x => x.Keyword == "Convoke");
     }
 
     /// <summary>"Artifact spells you cast": the spells without "you cast", which the caller has checked and which a spell not yet cast doesn't meet.</summary>
@@ -517,6 +517,13 @@ public sealed partial class Game
                     if (condition is null || Conditions.Evaluate(condition, ctx) == true)
                         Apply(modification, ctx);
                 }
+
+        // "Artifact creature spells you cast have affinity for artifacts": the keyword a permanent gives, as the spell's own.
+        foreach (var affinity in GrantedKeywords(state, spell, player).Where(x => CardDefinition.Normalize(x.Keyword) == "Affinity"))
+            foreach (var ability in KeywordAbilities.Expand([new KeywordLine([affinity])], spell: true))
+                foreach (var (modification, _, _) in CostModifications(ability))
+                    if (modification.Spells is Self)
+                        Apply(modification, own);
 
         foreach (var source in state.Battlefield)
         {

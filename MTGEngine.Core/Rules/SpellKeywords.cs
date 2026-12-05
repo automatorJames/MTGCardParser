@@ -9,6 +9,54 @@ public sealed partial class Game
 {
     static readonly PlayerSelector _you = new(PlayerKind.You);
 
+    /// <summary>
+    /// The keywords permanents give to <paramref name="spell"/>, as they are written: "instant and sorcery spells you
+    /// control have rebound", "the first spell you cast each turn has cascade", "spells you cast have ripple 4". The
+    /// spell is judged as on the stack under <paramref name="controller"/>, so a card about to be cast can be asked.
+    /// </summary>
+    internal static IEnumerable<KeywordInstance> GrantedKeywords(GameState state, GameObject spell, PlayerId controller)
+    {
+        var asSpell = spell with { Zone = Zone.Stack, Controller = controller };
+        foreach (var (effect, source) in Characteristics.ActiveStatics(state))
+            if (effect is Pump { Remove: false, Keywords: { Count: > 0 } given, Objects: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any, Filter: { Kinds: { } kinds } filter } } pump
+                && kinds.Any(x => x.Value == "Spell") && (pump.Duration is not DuringPhase during || Characteristics.PhaseHolds(during.Phase, state, source))
+                && Filters.Matches(state, filter, asSpell, source.Controller, source.Id))
+                foreach (var keyword in given)
+                    yield return keyword;
+    }
+
+    /// <summary>
+    /// The keywords permanents give to a card where it is, as they are written: "each creature card in your graveyard has
+    /// unearth {2}{b}", "each sliver card in each player's hand has slivercycling {3}".
+    /// </summary>
+    internal static IEnumerable<KeywordInstance> GrantedInZone(GameState state, GameObject card)
+    {
+        if (card.Zone is not (Zone.Hand or Zone.Graveyard))
+            yield break;
+        var where = card.Zone.ToString();
+        foreach (var (effect, source) in Characteristics.ActiveStatics(state))
+            // "During your turn, each lesson card in your graveyard has flashback {1}": only in that turn.
+            if (effect is Pump { Remove: false, Keywords: { Count: > 0 } given, Objects: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any, Filter: { Zone: { } zone } filter } } pump
+                && zone.Zone == where && (pump.Duration is not DuringPhase during || Characteristics.PhaseHolds(during.Phase, state, source))
+                && Filters.Matches(state, filter, card, source.Controller, source.Id, withStatics: false))
+                foreach (var keyword in given)
+                    yield return keyword;
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<KeywordInstance, ImmutableList<Ability>> _grantedAbilities = new();
+
+    /// <summary>What a keyword given to a card where it is lets it do there (unearth, cycling, ninjutsu): the same abilities each time it's asked.</summary>
+    internal static ImmutableList<Ability> GrantedAbilities(KeywordInstance keyword) =>
+        _grantedAbilities.GetValue(keyword, x => KeywordAbilities.Expand([new KeywordLine([x])], spell: false).Where(a => a is not KeywordLine).ToImmutableList());
+
+    /// <summary>A card with the keywords it's given where it is written on it, so their costs are read as its own ("each instant and sorcery card in your hand has miracle {2}").</summary>
+    CardDefinition WithGranted(GameObject obj) =>
+        GrantedInZone(State, obj).ToList() is { Count: > 0 } given ? obj.Card with { Abilities = obj.Card.Abilities.Add(new KeywordLine(given)) } : obj.Card;
+
+    /// <summary>Whether a spell has a keyword: its card's own, or one a permanent gives to spells like it.</summary>
+    internal static bool SpellHas(GameState state, GameObject spell, string keyword, PlayerId controller) =>
+        spell.Card.Keywords.Contains(keyword) || GrantedKeywords(state, spell, controller).Any(x => CardDefinition.Normalize(x.Keyword) == keyword);
+
     /// <summary>A keyword's number on <paramref name="card"/> ("casualty 2", "dredge 5"); null when it doesn't have the keyword.</summary>
     static int? KeywordAmount(CardDefinition card, string keyword) =>
         card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => CardDefinition.Normalize(x.Keyword) == keyword) is { } found
@@ -33,7 +81,7 @@ public sealed partial class Game
     }
 
     /// <summary>The triggers a spell's casting keywords add as it's cast: a copy for casualty, cascade.</summary>
-    internal static IEnumerable<PendingTrigger> CastKeywordTriggers(GameObject spell, PlayerId controller)
+    internal static IEnumerable<PendingTrigger> CastKeywordTriggers(GameState state, GameObject spell, PlayerId controller)
     {
         if (spell.WasCastWith("Casualty"))
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Casualty"), new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);
@@ -41,12 +89,14 @@ public sealed partial class Game
         if (spell.WasCastWith("Conspired"))
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Conspire"), new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);
         // Ripple N: "you may reveal the top N cards of your library. you may cast spells with the same name as this spell from among those cards without paying their mana costs. put the rest on the bottom."
-        if (KeywordAmount(spell.Card, "Ripple") is { } rippled)
+        // What a permanent gives the spell counts beside what its card has, each instance on its own.
+        var granted = GrantedKeywords(state, spell, controller).Select(x => (Keyword: CardDefinition.Normalize(x.Keyword), x.Amount)).ToList();
+        foreach (var rippled in new[] { KeywordAmount(spell.Card, "Ripple") }.Concat(granted.Where(x => x.Keyword == "Ripple").Select(x => x.Amount is Fixed { Value: var n } ? n : (int?)1)).OfType<int>())
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Ripple"), new Optional(new KeywordAction([new KeywordInstance("Ripple", new Fixed(rippled))]), _you)), null, controller);
         // Replicate: "copy it for each time you paid its replicate cost" (the payments are "Replicated", "Replicated2", …).
         if (spell.CastWith?.Count(x => x.StartsWith("Replicated")) is > 0 and var replicated)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Replicate"), new CopySpell(new Self(), new Fixed(replicated), NewTargets: true)), null, controller);
-        if (spell.Card.Keywords.Contains("Cascade"))
+        for (var cascades = (spell.Card.Keywords.Contains("Cascade") ? 1 : 0) + granted.Count(x => x.Keyword == "Cascade"); cascades > 0; cascades--)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Cascade"),
                 new KeywordAction([new KeywordInstance("Cascade", Amount: new Fixed(spell.Card.ManaCost.ManaValue - 1))])), null, controller);
     }
