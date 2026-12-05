@@ -485,6 +485,21 @@ public sealed record Exert(Selector Objects) : Effect;
 /// <summary>Controlling another player for a period: "you control target player during that player's next turn".</summary>
 public sealed record ControlPlayer(Selector Player, string Period) : Effect;
 
+/// <summary>
+/// "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once": a
+/// second activation each turn for the abilities named; with a <paramref name="Duration"/>, for this turn only.
+/// </summary>
+public sealed record ActivateTwice(Selector Abilities, Duration Duration = null) : Effect;
+
+/// <summary>
+/// A change to what a permanent tapped for mana produces. "If a land is tapped for mana, it produces {b} instead of any
+/// other type and amount": <paramref name="Instead"/> is the symbol, "Colorless" or "ChosenColor", <paramref name="AndAmount"/>
+/// whether a single mana replaces whatever amount it would have made, <paramref name="AtLeast"/> the amount it must be
+/// tapped for ("two or more mana"). "If you tap a permanent for mana, it produces twice as much of that mana instead":
+/// <paramref name="By"/> is who taps it, <paramref name="Times"/> the factor.
+/// </summary>
+public sealed record ManaProductionChange(Selector Tapped, Selector By = null, string Instead = null, bool AndAmount = false, Quantity AtLeast = null, int Times = 1) : Effect;
+
 /// <summary>Abilities that may be activated any time one could cast an instant, perhaps on any player's turn.</summary>
 public sealed record ActivateAnyTime(Selector Abilities, bool AnyPlayersTurn = false, Duration Duration = null) : Effect;
 

@@ -594,6 +594,8 @@ public sealed record CardDefinition(
             EffectLine { Effect: Optional { Effect: CanAsThough { Action: "Activate", Keyword: "Haste", Duration: null, During: null } asThoughHaste } } => new StaticAbility(asThoughHaste),
             // "You may activate equip abilities any time you could cast an instant": likewise (Game.ActivatesAnyTime).
             EffectLine { Effect: Optional { Effect: ActivateAnyTime anyTime } } when Game.AnyTimeRead(anyTime) => new StaticAbility(anyTime),
+            // "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once": likewise (Game.LoyaltyActivationsAllowed).
+            EffectLine { Effect: Optional { Effect: ActivateTwice { Duration: null } twice } } when Game.TwiceRead(twice) => new StaticAbility(twice),
             // "If a source would deal damage to equipped creature, prevent x of that damage, where x is …": the replacement with its x (Game.ReplacementShields).
             EffectLine { Effect: LetVariable { Effect: Replacement } shielding } when Game.StatedShield(shielding) is not null || Game.StatedModifier(shielding) => new ReplacementAbility(shielding),
             // "If a creature you control would connive, instead you draw a card, then that creature connives": the replacement, done before the action (Game.BeforeActing).

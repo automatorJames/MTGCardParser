@@ -253,6 +253,12 @@ public sealed partial class Game
 
     public void Emit(GameEvent evt)
     {
+        // What a permanent tapped for mana makes is held until the standing changes to it are applied (Activate).
+        if (_produced is not null && evt is ManaAdded made)
+        {
+            _produced.Add(made);
+            return;
+        }
         // "If one or more +1/+1 counters would be put on a creature you control, that many plus one are put on it instead."
         if (evt is CountersChanged { Delta: > 0 } or PoisonChanged { Delta: > 0 } or EnergyChanged { Delta: > 0 })
         {
@@ -911,7 +917,7 @@ public sealed partial class Game
                     continue;
                 actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Describe(zoned.Ability.Effect)));
             }
-            if (obj.Zone == Zone.Graveyard && FlashbackCostOf(obj) is { } flashback && !Forbidden(player, obj)
+            if (obj.Zone == Zone.Graveyard && KeywordCostFor(FlashbackCostOf(obj), player, "Flashback") is { } flashback && !Forbidden(player, obj)
                 && (obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash") || sorcerySpeed)
                 && KeywordCastPayable(flashback, obj, player) && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0))
                 && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
@@ -994,7 +1000,9 @@ public sealed partial class Game
                         break;
                     case LoyaltyAbility loyalty when obj.Controller == player:
                     {
-                        if (!sorcerySpeed && !ActivatesAnyTime(player, obj, loyalty.Effect) || state.Activations.Keys.Any(k => k.StartsWith($"{obj.Id}:")))
+                        // Once each turn for all its loyalty abilities together (its other abilities' triggerings aren't counted); twice under a rule that says so.
+                        if (!sorcerySpeed && !ActivatesAnyTime(player, obj, loyalty.Effect)
+                            || abilities.Select((x, i) => x is LoyaltyAbility ? state.Activations.GetValueOrDefault($"{obj.Id}:{i}") : 0).Sum() >= LoyaltyActivationsAllowed(player, obj))
                             continue;
                         // "Players can't activate planeswalkers' loyalty abilities."
                         if (Barred(player, "ActivateLoyaltyAbilities"))
@@ -1298,6 +1306,73 @@ public sealed partial class Game
         && (filter.With ?? []).All(x => x is Related { Relation: Relation.AbilityOf } or Targeting { Target: Self or ObjectSelector });
 
     static readonly PayMana _noMana = new([]);
+
+    /// <summary>The mana a permanent being tapped for mana has made so far, while standing changes to it are pending; null otherwise.</summary>
+    List<ManaAdded> _produced;
+
+    /// <summary>
+    /// Whether "{keyword} costs … cost {2} less" is a rule the engine reads where that keyword's cost is paid: flashback
+    /// as the spell is cast, morph as the permanent is turned face up, buyback as it's added to the spell.
+    /// </summary>
+    public static bool KeywordCostRead(CostModification modification) =>
+        modification is
+        {
+            Action: "Pay", PerEach: null, Condition: null,
+            Spells: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Ability) }], With: null or { Count: 0 }, Zone: null, Qualifiers: [{ Vocabulary: "Keyword", Negated: false, Quality: "Flashback" or "Morph" or "Buyback" }] } },
+        };
+
+    /// <summary>The generic mana the cost of <paramref name="keyword"/> changes by for <paramref name="payer"/> under the standing rules about that keyword's costs (more is positive).</summary>
+    internal int KeywordCostChange(PlayerId payer, string keyword)
+    {
+        var change = 0;
+        foreach (var (effect, holder) in Characteristics.ActiveStatics(State))
+        {
+            if (effect is not CostModification { Spells: ObjectSelector { Filter: { } filter } } modification || !KeywordCostRead(modification) || filter.Qualifiers[0].Quality != keyword)
+                continue;
+            // "Costs you pay", "costs your opponents pay".
+            if (filter.Controller is { Player: { } whose } by && Resolver.Players(State, whose, holder.Controller, holder.Id).Contains(payer) == by.Negated)
+                continue;
+            var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).Generic;
+            change += modification.Change == "Less" ? -amount : amount;
+        }
+        return change;
+    }
+
+    /// <summary>A keyword's cost as <paramref name="payer"/> pays it: its mana changed by the standing rules about that keyword's costs.</summary>
+    internal Cost KeywordCostFor(Cost cost, PlayerId payer, string keyword) =>
+        cost is not null && KeywordAbilities.CostOf(cost) is PayMana mana && KeywordCostChange(payer, keyword) is var change and not 0
+            ? new PayMana([ManaCost.Parse(string.Concat(mana.Symbols)).AdjustGeneric(change).ToString()])
+            : cost;
+
+    /// <summary>Whether a "may activate … twice each turn rather than only once" rule is one the engine reads: loyalty abilities, named by whose they are.</summary>
+    public static bool TwiceRead(ActivateTwice rule) =>
+        rule.Abilities is ObjectSelector { Filter: { Qualifiers: [{ Vocabulary: "AbilityCategory", Quality: "Loyalty", Negated: false }] } filter }
+        && (filter.With ?? []).All(x => x is Related { Relation: Relation.AbilityOf });
+
+    /// <summary>How many times <paramref name="player"/> may activate loyalty abilities of <paramref name="source"/> each turn: once, or twice under a rule that says so.</summary>
+    int LoyaltyActivationsAllowed(PlayerId player, GameObject source)
+    {
+        bool Fits(ActivateTwice rule, GameObject holder, PlayerId controller)
+        {
+            if (controller != player || !TwiceRead(rule) || rule.Abilities is not ObjectSelector { Filter: { } filter })
+                return false;
+            var of = (filter.With ?? []).OfType<Related>().ToList();
+            if (of.Count == 0)
+                return holder.Id == source.Id || !holder.Card.Abilities.Any(x => x is LoyaltyAbility);
+            var ctx = new EffectContext(this, controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+            return of.All(x => x.To is Self ? source.Id == holder.Id : Resolver.Objects(x.To, ctx).Contains(source.Id));
+        }
+
+        foreach (var (effect, holder) in Characteristics.ActiveStatics(State))
+            if (effect is ActivateTwice rule && Fits(rule, holder, holder.Controller))
+                return 2;
+        foreach (var held in State.Temporary)
+            if (held.Standing && held.Abilities is { Count: > 0 } && held.ActiveIn(State) && State.Object(held.Target) is { } holder)
+                foreach (var ability in held.Abilities.OfType<StaticAbility>())
+                    if (ability.Effect is ActivateTwice rule && Fits(rule, holder, held.WhileController ?? holder.Controller))
+                        return 2;
+        return 1;
+    }
 
     /// <summary>What a spell is recorded as cast with when life paid for one of its Phyrexian mana symbols.</summary>
     public const string PhyrexianLifePaid = "PhyrexianLifePaid";
@@ -1652,7 +1727,37 @@ public sealed partial class Game
         if (effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana })
         {
             Emit(new ManaAbilityActivated(source, index));
-            Interpreter.Execute(effect, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Bindings: bindings.ToDictionary()));
+            // A permanent tapped for mana: "whenever a land is tapped for mana" sees it, and what it makes is changed by the
+            // standing rules about that ("it produces {b} instead of any other type", "twice as much of that mana").
+            var tappedFor = ability.Costs.Any(x => x is TapSelf);
+            var changes = tappedFor ? ManaPayment.ProductionChanges(State, obj, player) : [];
+            if (tappedFor)
+                Emit(new TappedForMana(source, player));
+            if (changes.Count > 0)
+                _produced = [];
+            List<ManaAdded> held;
+            try
+            {
+                Interpreter.Execute(effect, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Bindings: bindings.ToDictionary()));
+            }
+            finally
+            {
+                held = _produced;
+                _produced = null;
+            }
+            if (held is not null)
+            {
+                foreach (var other in held.Where(x => x.Player != player))
+                    Emit(other);
+                var made = held.Where(x => x.Player == player).SelectMany(x => Enumerable.Repeat(x.Color, x.Amount)).ToList();
+                var (options, amount, mixed) = ManaPayment.Changed(changes, made.Distinct().ToList(), made.Count, made.Distinct().Count() > 1 ? made : null);
+                // "Mana of a color of your choice": the color is chosen as it's made.
+                var one = options.Count > 1 && mixed is null
+                    ? Colors.All[Math.Clamp(Decide(new ChooseOne(player, "Choose a color", Colors.All.Select(x => x.ToString()).ToImmutableList())).Index, 0, 4)]
+                    : options.FirstOrDefault();
+                foreach (var group in (mixed ?? Enumerable.Repeat(one, made.Count == 0 ? 0 : amount)).GroupBy(x => x))
+                    Emit(new ManaAdded(player, group.Key, group.Count()));
+            }
             var abilities = Characteristics.AbilitiesOf(State, State.Object(source) ?? obj);
             if (index + 1 < abilities.Count && abilities[index + 1] is StaticAbility { Effect: ManaRestriction restriction })
                 RestrictRecentMana(player, restriction, source);
@@ -1827,7 +1932,9 @@ public sealed partial class Game
                 continue;
             }
             Emit(new Tapped(source.Id));
-            Emit(new TappedForMana(source.Id, player));
+            // A creature tapped for convoke isn't tapped for mana.
+            if (!source.Convoke)
+                Emit(new TappedForMana(source.Id, player));
             // "Add {r}{g}": each kind it makes; otherwise as many of the color it was tapped for as it makes.
             foreach (var made in source.Made(color).GroupBy(x => x))
                 Emit(new ManaAdded(player, made.Key, made.Count()));

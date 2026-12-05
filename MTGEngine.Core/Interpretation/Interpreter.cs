@@ -230,6 +230,12 @@ public static class Interpreter
                     game.RepeatsRemaining += repeat.Times is Special { Kind: "Once" } ? 1 : Quantities.Evaluate(repeat.Times, ctx) ?? 0;
                 return ctx;
 
+            // "You may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once": the
+            // rule, held for the turn by the card that says it (Game.LoyaltyActivationsAllowed).
+            case Optional { Effect: ActivateTwice { Duration: ThisTurn } twice } when Game.TwiceRead(twice) && ctx.Source is { } twiceCard:
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(twiceCard, 0, 0, [], state.Turn, Abilities: [new StaticAbility(twice with { Duration = null })], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+
             // "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield": each in turn, for themselves.
             case Optional { Chooser: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } } eachMay when Resolver.Players(eachMay.Chooser, ctx) is { Count: > 1 } mayPlayers:
             {
@@ -2327,9 +2333,28 @@ public static class Interpreter
                     game.LastOptionalTaken = amount > 0;
                     return ctx with { LastAmount = amount };
                 }
+                // "Pay any amount of {e}": as much energy as the payer says, "that much" after it being how much.
+                if (pay.Cost is PayAnyAmount { Resource: "Energy" })
+                {
+                    var most = Math.Max(0, state.Player(payer).Energy);
+                    var amount = most > 0 ? Math.Clamp(game.Decide(new ChooseNumber(payer, "Pay how much energy?", 0, most)).Number, 0, most) : 0;
+                    if (amount > 0)
+                        game.Emit(new EnergyChanged(payer, -amount));
+                    game.LastOptionalTaken = amount > 0;
+                    return ctx with { LastAmount = amount };
+                }
                 var paid = false;
                 switch (Stated(KeywordAbilities.CostOf(pay.Cost), ctx))
                 {
+                    // "Pay an amount of {e} equal to that permanent's mana value."
+                    case PayEnergy counted when Quantities.Evaluate(counted.Amount, ctx) is { } due:
+                        if (state.Player(payer).Energy >= due)
+                        {
+                            if (due > 0)
+                                game.Emit(new EnergyChanged(payer, -due));
+                            paid = true;
+                        }
+                        break;
                     case PayMana energy when energy.Symbols.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)):
                     {
                         var needed = energy.Symbols.Count * (pay.PerEach is null ? 1 : Quantities.Evaluate(pay.PerEach, ctx) ?? 1);

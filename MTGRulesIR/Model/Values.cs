@@ -270,6 +270,9 @@ public sealed record AmountOfManaSpent(Selector For, string Kind = null, Selecto
 /// <summary>A cost of any amount, the payer's choice: "pay any amount of mana", "pay any amount of life".</summary>
 public sealed record PayAnyAmount(string Resource) : Cost;
 
+/// <summary>Energy in a counted amount: "pay an amount of {e} equal to that permanent's mana value".</summary>
+public sealed record PayEnergy(Quantity Amount) : Cost;
+
 /// <summary>A circumstance of a draw, as a replacement's condition: "except the first one you draw in each of your draw steps".</summary>
 public sealed record DrawCircumstance(string Kind) : Condition;
 

@@ -141,6 +141,9 @@ public sealed partial class Lowerer
                 WouldHappen { What: DealDamage { Portions: [{ Amount: null, To: null }] } } would when ctx.TextOf(g.Condition)?.TrimEnd().EndsWith(" would deal damage this turn", StringComparison.Ordinal) == true =>
                     new Replacement(would, LowerAs<Effect>(g.Effect, ctx), new ThisTurn()),
                 WouldHappen would => new Replacement(would, LowerAs<Effect>(g.Effect, ctx)),
+                // "If a land is tapped for mana, it produces {b} instead of any other type and amount": the two halves of one change.
+                ManaProductionChange tapped when Lower(g.Effect, ctx) is ManaProductionChange { Instead: not null } produced =>
+                    tapped with { Instead = produced.Instead, AndAmount = produced.AndAmount },
                 // "If this creature would die, put it on top of its owner's library instead": a zone replacement, its "instead" implied.
                 ObjectEvent dying when dying.Events.All(x => x == "Dies" || x.StartsWith("IsPutIntoAGraveyard", StringComparison.Ordinal)) =>
                     new Replacement(dying, LowerAs<Effect>(g.Effect, ctx) is Instead instead ? instead.Effect : LowerAs<Effect>(g.Effect, ctx)),

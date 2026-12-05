@@ -626,7 +626,7 @@ public sealed record Characteristics(
             AssignsDamageAsThoughUnblocked { Duration: null } => [effect],
             GainAbilitiesOf { Duration: null } => [effect],
             CantGainLife { Duration: null, RestOfGame: false } => [effect],
-            CantHaveCounters or KeepUnspentMana or CantEnterBattlefield or AttachableOnlyTo or PlayOnlyWhen or CantHaveKeywords or CantBeAttached => [effect],
+            CantHaveCounters or KeepUnspentMana or CantEnterBattlefield or AttachableOnlyTo or PlayOnlyWhen or CantHaveKeywords or CantBeAttached or ManaProductionChange or ActivateTwice { Duration: null } => [effect],
             Sequence sequence => sequence.Steps.SelectMany(Continuous),
             _ => [],
         };
@@ -675,7 +675,7 @@ public sealed record Characteristics(
             // Counters that can't be put (Game.CountersInstead), unspent mana kept (Game.EmptyPools), cards that can't enter (Game.MoveToZone).
             CantHaveCounters or KeepUnspentMana or CantEnterBattlefield => new Self(),
             // And what an equipment may be attached to (Game.MayBeAttachedTo), and when spells may be cast (Game.OutOfTime).
-            AttachableOnlyTo or PlayOnlyWhen => new Self(),
+            AttachableOnlyTo or PlayOnlyWhen or ManaProductionChange or ActivateTwice => new Self(),
             // What can't have or gain a keyword (Compute), and what can't be enchanted or equipped (Game.MayBeAttachedTo).
             CantHaveKeywords cant => cant.Objects ?? new Self(),
             CantBeAttached cant => cant.Objects ?? new Self(),

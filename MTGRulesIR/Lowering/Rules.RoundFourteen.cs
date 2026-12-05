@@ -199,7 +199,8 @@ public sealed partial class Lowerer
             })]));
         Rule<G.ActivateAbilities>((g, ctx) =>
         {
-            if (g.Timing.GetResolvedValue() is not G.InstantSpeed)
+            var twice = g.Timing.GetResolvedValue() as G.ExtraActivation;
+            if (twice is null && g.Timing.GetResolvedValue() is not G.InstantSpeed)
                 return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.ActivateAbilities));
             var kind = g.Abilities.Kind.GetResolvedValue();
             List<Qualifier> qualifiers = kind switch
@@ -215,6 +216,9 @@ public sealed partial class Lowerer
                 Kinds: [Kind(ObjectKind.Ability)],
                 Qualifiers: OrNull(qualifiers),
                 With: g.Abilities.Holder is null ? null : [new Related(Relation.AbilityOf, LowerAs<Selector>(g.Abilities.Holder.Holder, ctx))]));
+            // "Twice each turn rather than only once", "twice this turn …".
+            if (twice is not null)
+                return new ActivateTwice(abilities, twice.Period == G.ActivationPeriod.ThisTurn ? new ThisTurn() : null);
             return new ActivateAnyTime(abilities, g.AnyPlayersTurn == true);
         });
         Rule<G.VariableDefinition>((g, ctx) => new LetVariable(null, "X", LowerAs<Quantity>(g.Definition, ctx)));

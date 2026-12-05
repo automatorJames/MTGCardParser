@@ -95,7 +95,7 @@ public sealed partial class Game
             options.Add("Cleaved");
         }
 
-        if (alternative == Flashback && FlashbackCostOf(obj) is { } flashback)
+        if (alternative == Flashback && KeywordCostFor(FlashbackCostOf(obj), player, "Flashback") is { } flashback)
         {
             mana = ManaCost.Free;
             options.Add("Flashback");
@@ -196,7 +196,8 @@ public sealed partial class Game
                 options.Add(times == 0 ? "Replicated" : $"Replicated{times + 1}");
             }
 
-        foreach (var buyback in OptionalCosts(card, "Buyback"))
+        // "Buyback costs cost {2} less."
+        foreach (var buyback in OptionalCosts(card, "Buyback").Select(x => x.AdjustGeneric(KeywordCostChange(player, "Buyback"))).ToList())
             if (ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(buyback), null)) && Decide(new YesNo(player, $"Pay buyback {buyback}?")).Yes)
             {
                 mana = mana.Plus(buyback);

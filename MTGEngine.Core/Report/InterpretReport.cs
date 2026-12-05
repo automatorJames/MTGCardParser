@@ -165,7 +165,7 @@ public static class InterpreterSupport
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
         typeof(LifeTotalFloor), typeof(CombatantLimit), typeof(EventsDontTrigger), typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(PlayerCant), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
-        typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ActivateAnyTime), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(AttachableOnlyTo), typeof(PlayOnlyWhen), typeof(CantHaveKeywords), typeof(CantBeAttached), typeof(Tally), typeof(KeepUnspentMana), typeof(ManaBecomes), typeof(CantHaveCounters), typeof(CantEnterBattlefield), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
+        typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ActivateAnyTime), typeof(ActivateTwice), typeof(ManaProductionChange), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(AttachableOnlyTo), typeof(PlayOnlyWhen), typeof(CantHaveKeywords), typeof(CantBeAttached), typeof(Tally), typeof(KeepUnspentMana), typeof(ManaBecomes), typeof(CantHaveCounters), typeof(CantEnterBattlefield), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(LegendRuleOff), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
     ];
 
@@ -194,7 +194,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _costs =
     [
-        typeof(PayMana), typeof(TapSelf), typeof(UntapSelf), typeof(PayLife), typeof(PayManaCostOf), typeof(ActionCost), typeof(CompoundCost), typeof(CostChoice), typeof(KeywordCost), typeof(PayAnyAmount),
+        typeof(PayMana), typeof(TapSelf), typeof(UntapSelf), typeof(PayLife), typeof(PayManaCostOf), typeof(ActionCost), typeof(CompoundCost), typeof(CostChoice), typeof(KeywordCost), typeof(PayAnyAmount), typeof(PayEnergy),
     ];
 
     static readonly HashSet<Type> _predicates =
@@ -403,13 +403,21 @@ public static class InterpreterSupport
                 replaced.Add(controlComparison);
         // "Equip abilities you activate cost {2} less to activate": who activates and the ability's kind are read with the cost (Game.ActivationCost).
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
-            if (node is CostModification { Action: "Activate", Spells: ObjectSelector { Filter: { } abilities } named } && Game.ReadsActivationFilter(named))
+        {
+            var abilities = node switch
             {
-                if (abilities.Controller is { } activator)
-                    replaced.Add(activator);
-                foreach (var qualifier in abilities.Qualifiers ?? [])
-                    replaced.Add(qualifier);
-            }
+                CostModification { Action: "Activate", Spells: ObjectSelector { Filter: { } activated } named } when Game.ReadsActivationFilter(named) => activated,
+                // "Flashback costs you pay cost {2} less": who pays and the keyword are read with the cost (Game.KeywordCostChange).
+                CostModification { Spells: ObjectSelector { Filter: { } paid } } keywordCost when Game.KeywordCostRead(keywordCost) => paid,
+                _ => null,
+            };
+            if (abilities is null)
+                continue;
+            if (abilities.Controller is { } activator)
+                replaced.Add(activator);
+            foreach (var qualifier in abilities.Qualifiers ?? [])
+                replaced.Add(qualifier);
+        }
         // "Whenever you put one or more counters on a permanent": counters of any kind, read by the trigger.
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is EffectEvent { Effect: PutCounters { Counters.Kind: null } ofAnyKind })
@@ -522,7 +530,7 @@ public static class InterpreterSupport
             Related { Relation: not (Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy or Relation.HauntedBy or Relation.DevouredBy or Relation.HostOf or Relation.Convoked or Relation.CreatedWith) } related => $"Related.{related.Relation}",
             Happened happened when !HappenedHandled(happened) => $"Happened[{happened.Event?.GetType().Name}{(happened.Event is NamedEvent named ? "." + named.Kind : "")}]",
             PayCost { Cost: ActionCost { Action: var paid } } when !Game.PayableActions.Contains(paid.GetType()) => $"PayCost[ActionCost.{paid.GetType().Name}]",
-            PayCost { Cost: not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice or PayManaCostOf or PayAnyAmount { Resource: "Life" or "Mana" }) } pay => $"PayCost[{pay.Cost?.GetType().Name}]",
+            PayCost { Cost: not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice or PayManaCostOf or PayEnergy or PayAnyAmount { Resource: "Life" or "Mana" or "Energy" }) } pay => $"PayCost[{pay.Cost?.GetType().Name}]",
             PayCost { Cost: CostChoice { Options: var choices } } when choices.Any(c => KeywordAbilities.CostOf(c) is not (PayMana or PayLife or ActionCost or CompoundCost)) => "PayCost[CostChoice.Option]",
             PayCost { Cost: CompoundCost { Parts: var parts } } when parts.Any(p => KeywordAbilities.CostOf(p) is not (PayMana or PayLife or ActionCost)) => "PayCost[CompoundCost.Part]",
             PayCost { Cost: PayMana mana } when mana.Symbols.Any(x => x.Contains('e', StringComparison.OrdinalIgnoreCase)) && !mana.Symbols.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)) => "PayCost.Energy",
@@ -645,6 +653,9 @@ public static class InterpreterSupport
             // "You may spend white mana as though it were mana of any color" (a kind of mana) and the static form aren't read; the permission form is.
             SpendManaAsThough { Spent: not (null or "AnyType") } => "SpendManaAsThough.Spent",
             ActivateAnyTime anyTime when !Game.AnyTimeRead(anyTime) => "ActivateAnyTime",
+            ActivateTwice twice when !Game.TwiceRead(twice) => "ActivateTwice",
+            ManaProductionChange change when !ManaPayment.ProductionRead(change) => "ManaProductionChange",
+            CostModification { Action: "Pay" } keywordCost when Game.KeywordCostRead(keywordCost) => null,
             ManaDoesntEmpty { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "ManaDoesntEmpty.Duration",
             Repeat { ForEach: not null } => "Repeat.ForEach",
             SpendManaAsThough { For: null or { Count: 0 } } => "SpendManaAsThough.For",
@@ -707,6 +718,13 @@ public static class InterpreterSupport
             // "You may activate equip abilities any time you could cast an instant": read where abilities are offered (Game.ActivatesAnyTime).
             ActivateAnyTime anyTime => Game.AnyTimeRead(anyTime),
             Optional { Effect: ActivateAnyTime anyTime } => Game.AnyTimeRead(anyTime),
+            // "You may activate the loyalty abilities of planeswalkers you control twice each turn": read where they're offered (Game.LoyaltyActivationsAllowed).
+            ActivateTwice { Duration: null } twice => Game.TwiceRead(twice),
+            Optional { Effect: ActivateTwice { Duration: null } twice } => Game.TwiceRead(twice),
+            // "If a land is tapped for mana, it produces {b} instead of any other type": read where mana is made (ManaPayment.ProductionChanges).
+            ManaProductionChange change => ManaPayment.ProductionRead(change),
+            // "Flashback costs you pay cost {2} less": read where the keyword's cost is paid (Game.KeywordCostChange).
+            CostModification keywordCost when Game.KeywordCostRead(keywordCost) => true,
             // "The flashback cost is equal to its mana cost": read where a granted flashback is cast (Game.FlashbackCostOf).
             KeywordCostIsManaCost { Keyword: "Flashback" } => true,
             MustCombat { Period: null or "EachCombat" } => true,

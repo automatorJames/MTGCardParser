@@ -235,7 +235,10 @@ public sealed partial class Lowerer
                 spells,
                 new PayMana(g.Amount.Items.Select(SymbolText).ToList()),
                 g.Change.ToString(),
-                g.Action?.ToString(),
+                // "Equip costs you pay cost {1} less": the cost to activate; "flashback costs", "morph costs", "buyback costs": what's paid for the keyword.
+                g.Action?.ToString() ?? (spells is ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Ability) }], Qualifiers: [{ Vocabulary: "Keyword" } keyword] } }
+                    ? keyword.Quality == "Equip" ? "Activate" : "Pay"
+                    : null),
                 g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx),
                 g.Condition is null || notMana && spells is ObjectSelector ? null : LowerAs<Condition>(g.Condition, ctx));
         });

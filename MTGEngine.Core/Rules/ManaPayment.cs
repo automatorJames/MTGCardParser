@@ -148,9 +148,61 @@ public static class ManaPayment
             _ => false,
         };
 
+    /// <summary>
+    /// The standing changes to what <paramref name="tapped"/> produces when <paramref name="tapper"/> taps it for mana:
+    /// "if a land is tapped for mana, it produces {b} instead of any other type and amount", "if you tap a permanent for
+    /// mana, it produces twice as much of that mana instead".
+    /// </summary>
+    public static IReadOnlyList<ManaProductionChange> ProductionChanges(GameState state, GameObject tapped, PlayerId tapper)
+    {
+        if (!state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: ManaProductionChange })))
+            return [];
+        List<ManaProductionChange> found = [];
+        foreach (var (effect, source) in Characteristics.ActiveStatics(state))
+            if (effect is ManaProductionChange { Tapped: not null } change && Characteristics.Covers(state, change.Tapped, source, tapped)
+                && (change.By is null || Resolver.Players(state, change.By, source.Controller, source.Id).Contains(tapper)))
+                found.Add(change);
+        return found;
+    }
+
+    /// <summary>
+    /// What a permanent makes under <paramref name="changes"/>: the colors it may be tapped for, how much, and the fixed
+    /// mix where it makes several kinds at once. A change of type comes first, then the multiples.
+    /// </summary>
+    public static (List<Color?> Options, int Amount, List<Color?> Mixed) Changed(IReadOnlyList<ManaProductionChange> changes, List<Color?> options, int amount, List<Color?> mixed)
+    {
+        foreach (var change in changes.Where(x => x.Instead is not null))
+        {
+            var made = mixed?.Count ?? amount;
+            // "Tapped for two or more mana."
+            if (change.AtLeast is Fixed { Value: var least } && made < least)
+                continue;
+            options = change.Instead switch
+            {
+                "ChosenColor" => Colors.All.Select(x => (Color?)x).ToList(),
+                "Colorless" => [null],
+                var symbol => [Colors.OfSymbol(symbol.Trim('{', '}'))],
+            };
+            amount = change.AndAmount ? 1 : made;
+            mixed = null;
+        }
+        foreach (var change in changes.Where(x => x.Instead is null && x.Times > 1))
+        {
+            amount *= change.Times;
+            mixed = mixed is null ? null : Enumerable.Repeat(mixed, change.Times).SelectMany(x => x).ToList();
+        }
+        return (options, amount, mixed);
+    }
+
+    /// <summary>Whether a production change is one the engine reads: a type it knows, an amount threshold stated as a number.</summary>
+    public static bool ProductionRead(ManaProductionChange change) =>
+        change.Tapped is ObjectSelector && change.AtLeast is null or Fixed && change.By is null or PlayerSelector
+        && (change.Instead is null ? change.Times > 1 : change.Instead is "ChosenColor" or "Colorless" || change.Instead.Length == 3 && "wubrgc".Contains(char.ToLowerInvariant(change.Instead[1])));
+
     public static ImmutableList<Source> Sources(GameState state, PlayerId player, bool convoke = false, Purpose purpose = null)
     {
         List<Source> sources = [];
+        var changing = state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: ManaProductionChange }));
 
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped))
         {
@@ -234,6 +286,17 @@ public static class ManaPayment
             var painless = options.ToHashSet();
             var riders = painful.Where(x => !painless.Contains(x.Item1)).DistinctBy(x => x.Item1).ToImmutableArray();
             options.AddRange(riders.Select(x => x.Item1));
+
+            // "If a land is tapped for mana, it produces {b} instead of any other type", "… twice as much of that mana instead".
+            if (changing && (options.Count > 0 || mixed is not null) && ProductionChanges(state, obj, player) is { Count: > 0 } changes)
+            {
+                var typed = changes.Any(x => x.Instead is not null);
+                (options, amount, mixed) = Changed(changes, options.Count > 0 ? options.Distinct().ToList() : mixed.Distinct().ToList(), options.Count > 0 ? amount : mixed.Count, options.Count > 0 ? null : mixed);
+                if (typed)
+                    riders = [];
+                if (mixed is not null)
+                    options = [];
+            }
 
             if (options.Count > 0)
                 sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default));

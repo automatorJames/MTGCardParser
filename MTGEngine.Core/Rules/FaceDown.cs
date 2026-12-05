@@ -52,8 +52,10 @@ public sealed partial class Game
     }
 
     /// <summary>The mana to turn a face-down permanent face up: its morph, megamorph or disguise cost, or a manifested creature card's mana cost.</summary>
-    static ManaCost FaceUpMana(GameObject obj) =>
-        FaceUpKeyword(obj.Card)?.Cost is PayMana mana ? ManaCost.Parse(string.Concat(mana.Symbols))
+    ManaCost FaceUpMana(GameObject obj) =>
+        FaceUpKeyword(obj.Card) is { Cost: PayMana mana } keyword
+            // "All morph costs cost {2} more": megamorph is a morph cost too; disguise isn't.
+            ? ManaCost.Parse(string.Concat(mana.Symbols)).AdjustGeneric(CardDefinition.Normalize(keyword.Keyword) is "Morph" or "Megamorph" ? KeywordCostChange(obj.Controller, "Morph") : 0)
             : obj.Chosen("Manifested") is not null && obj.Card.IsCreature ? obj.Card.ManaCost.WithX(0) : null;
 
     /// <summary>Turns a permanent face up: for its cost when it's the special action, free when an effect does it. Megamorph adds a +1/+1 counter.</summary>
