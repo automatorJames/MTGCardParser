@@ -41,6 +41,9 @@ public static class SelfReferenceRepair
             // "Look at target player's hand and choose two cards from it. Put them on top of that player's library": the cards.
             ChangeZone { Objects: Reference { Antecedent: "player" or "opponent", Text: "them" or "it" } } moved => moved with { Objects = _thoseMade },
             IsKind { Object: Reference { Antecedent: "player" or "opponent" } } isKind => isKind with { Object = _thoseCards },
+            // "As long as you control exactly one creature, that creature gets +2/+0": the one that is counted.
+            StaticAbility { While: CompareCount { Count: CountOf { Of: ObjectSelector counted }, Comparison: Comparison.Equal, Threshold: Fixed { Value: 1 } }, Effect: { } standing } only =>
+                only with { Effect = (Effect)Rewrite(standing, x => x is Reference { Binding: null, Text: "that creature" or "that permanent" } ? counted : x) },
             // "Put a +1/+1 counter on target creature you control if it's legendary", "… on equipped creature if it's
             // white": an "it's" nothing before it named is the object the effect names.
             Conditional { If: { } condition, Then: { } then } conditional when UnboundSubject(condition) && SubjectOf(then) is { } subject =>

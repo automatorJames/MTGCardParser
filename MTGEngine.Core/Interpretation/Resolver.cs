@@ -88,6 +88,15 @@ public static class Resolver
     /// </summary>
     public static ImmutableList<ObjectId> ForEffect(Selector selector, EffectContext ctx)
     {
+        // "A creature card and/or a land card from among them": each part chosen as it would be alone.
+        if (selector is Union { Conjunction: Connective.AndOr } each)
+        {
+            var taken = each.Members.SelectMany(x => ForEffect(x, ctx)).Distinct().ToImmutableList();
+            // "The rest" is what none of the parts took, where each part left it as what it alone didn't take.
+            if (ctx.Binds.TryGetValue("#rest", out var rest))
+                ctx.Binds["#rest"] = rest.Where(x => !x.IsObject || !taken.Contains(x.Object.Value)).ToImmutableList();
+            return taken;
+        }
         // "Return up to two lands you control to their owner's hand", "exiles two permanents they control": which ones
         // is the player's choice, where there are more than are wanted or fewer may be taken.
         if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Special or Bound), Filter: null or { Zone: null } } counted && ctx.Game is not null
@@ -507,6 +516,10 @@ public static class Resolver
         // "At the beginning of your upkeep, reveal the top card … its mana value": an object word means the objects just acted on, not the player the trigger is about.
         if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is "it" or "its" or "it's" && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } acted)
             return acted;
+        // "That player may choose any number of tapped blue creatures … untap those creatures": likewise the objects chosen or acted on.
+        if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is { } plural && plural.StartsWith("those ", StringComparison.Ordinal) && plural is not ("those players" or "those opponents")
+            && (ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } those ? those : ctx.Chosen?.Where(x => x.IsObject).ToImmutableList()) is { Count: > 0 } named)
+            return named;
         // "At the beginning of your end step, remove a time counter from it": with nothing acted on, the permanent whose ability this is.
         if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is "it" or "its" or "it's" && reference.Antecedent is null && ctx.Source is { } holder && ctx.State.Object(holder) is { Zone: Zone.Battlefield })
             return [TargetRef.Of(holder)];

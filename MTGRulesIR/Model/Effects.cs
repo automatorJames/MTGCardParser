@@ -322,6 +322,12 @@ public sealed record AssignsNoCombatDamage(Selector Objects, Duration Duration =
 /// <summary>A life total set to an amount: "target player's life total becomes 20".</summary>
 public sealed record SetLifeTotal(Selector Player, Quantity Amount) : Effect;
 
+/// <summary>
+/// Two players each getting the life total the other had: "exchange life totals with target opponent" (the one who
+/// acts and <see cref="With"/>), "two target players exchange life totals" (<see cref="Players"/> are the two).
+/// </summary>
+public sealed record ExchangeLifeTotals(Selector Players, Selector With = null) : Effect;
+
 /// <summary>Control of the objects exchanged: "exchange control of this creature and target creature".</summary>
 public sealed record ExchangeControl(IReadOnlyList<Selector> Objects) : Effect;
 

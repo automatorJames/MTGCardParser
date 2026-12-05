@@ -455,6 +455,18 @@ public static class Interpreter
                 return ctx;
             }
 
+            // Each of the two gains or loses the difference, so that each has the total the other had.
+            case ExchangeLifeTotals exchange:
+            {
+                var players = Resolver.Players(exchange.Players, ctx).Concat(exchange.With is null ? [] : Resolver.Players(exchange.With, ctx)).Distinct().ToList();
+                if (players.Count != 2)
+                    return ctx;
+                var (first, second) = (state.Player(players[0]).Life, state.Player(players[1]).Life);
+                game.ChangeLife(players[0], second - first, "set");
+                game.ChangeLife(players[1], first - second, "set");
+                return ctx;
+            }
+
             case Destroy destroy:
             {
                 var objects = Resolver.ForEffect(destroy.Objects, ctx);
@@ -614,13 +626,20 @@ public static class Interpreter
             {
                 List<TargetRef> last = [], affected = [];
                 var any = false;
+                var players = 0;
+                var amount = ctx.LastAmount;
                 foreach (var player in Resolver.Players(does.Player, ctx))
                 {
                     var done = Execute(does.Effect, ctx with { Controller = player, Acting = player });
                     last.AddRange(done.Last ?? []);
                     affected.AddRange(done.Affected ?? done.Last ?? []);
                     any = true;
+                    // "That player shuffles … then draws that many cards": the amount one player's part left is for what follows.
+                    amount = done.LastAmount;
+                    players++;
                 }
+                if (any && players == 1)
+                    return ctx with { Last = last.ToImmutableList(), Affected = affected.ToImmutableList(), LastAmount = amount };
                 return any ? ctx with { Last = last.ToImmutableList(), Affected = affected.ToImmutableList() } : ctx;
             }
 
@@ -1068,7 +1087,8 @@ public static class Interpreter
                     game.MoveToZone(id, Zone.Library);
                 foreach (var owner in objects.Select(id => state.Object(id)?.Owner).Where(x => x is not null).Distinct())
                     game.Shuffle(owner.Value);
-                return ctx;
+                // "… then draw that many cards": as many as were shuffled in.
+                return ctx with { LastAmount = objects.Count };
             }
 
             case Shuffle shuffle:
@@ -1089,7 +1109,9 @@ public static class Interpreter
                 List<TargetRef> affected = [];
                 foreach (var player in players)
                 {
-                    var hand = state.InZone(Zone.Hand, player).Where(x => discard.Filter is null || Resolver.PoolMatches(discard.Filter, x, ctx)).Select(x => x.Id).ToList();
+                    // "Draw three cards, then discard one of them": of those the step before drew.
+                    var among = discard.Filter?.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among) is { } from ? Resolver.Objects(from.To, ctx) : null;
+                    var hand = state.InZone(Zone.Hand, player).Where(x => (discard.Filter is null || Resolver.PoolMatches(discard.Filter, x, ctx)) && among?.Contains(x.Id) != false).Select(x => x.Id).ToList();
                     var take = Math.Min(count, hand.Count);
                     IEnumerable<ObjectId> chosen;
                     if (upTo && !discard.AtRandom && take > 0)

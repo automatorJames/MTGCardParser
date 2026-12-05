@@ -259,6 +259,9 @@ public sealed partial class Lowerer
         Rule<G.AtLeastCount>((g, ctx) => LowerAs<Quantity>(g.Count, ctx));
         Rule<G.EntersWithCounters>((g, ctx) =>
         {
+            // "With your choice of a reach counter or a vigilance counter on it": one of them, chosen as it enters.
+            if (g.Counters.GetResolvedValue() is G.ChoiceOfCounters choice && WrappedItems(choice.Options).Select(x => Lower(x, ctx)).ToList() is { Count: > 1 } kinds && kinds.All(x => x is CounterSpec))
+                return new ChoiceOf([.. kinds.Select(x => (Effect)new PutCounters(null, (CounterSpec)x))]);
             if (Lower(g.Counters, ctx) is not CounterSpec spec)
                 return new OpaqueEffect(ctx.TextOf(g), nameof(G.EntersWithCounters));
             var counters = new PutCounters(null, spec with { Count = Multiply(spec.Count, g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx)) });
