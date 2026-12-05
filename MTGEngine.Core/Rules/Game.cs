@@ -2529,7 +2529,8 @@ public sealed partial class Game
                     onEntry.AddRange(enters.With ?? []);
                     return;
                 }
-                case AsEventHappens { When: ObjectEvent { Subject: Self or null } when } happens when when.Events.Any(x => x is "EntersTheBattlefield" or "EntersOrTransforms" or "Enters") && source.Id == obj.Id:
+                // "As this creature enters or is turned face up": as it enters face up here, as it's turned up in Game.TurnFaceUp.
+                case AsEventHappens { When: ObjectEvent { Subject: Self or null } when } happens when when.Events.Any(x => x is "EntersTheBattlefield" or "EntersOrTransforms" or "Enters" || x == "EntersOrIsTurnedFaceUp" && !obj.FaceDown) && source.Id == obj.Id:
                     onEntry.Add(happens.Effect);
                     return;
             }
@@ -2560,6 +2561,11 @@ public sealed partial class Game
             if (line.Effect is Conditional { Then: EntersBattlefield { Objects: null or Self } enters, Else: null } conditional
                 && Conditions.Evaluate(conditional.If, EffectContext.Snapshot(State, controller, obj.Id)) == true)
                 Consider(new ReplacementAbility(enters), entering);
+        // "Permanents enter tapped this turn" from a spell: the replacement its card holds for the turn, judged from its caster's side.
+        foreach (var held in State.Temporary.Where(x => x.Standing && x.Abilities is { Count: > 0 } && x.ActiveIn(State)).ToList())
+            if ((State.Object(held.Target) ?? State.LastKnownOf(held.Target)) is { } holder)
+                foreach (var replacement in held.Abilities.OfType<ReplacementAbility>())
+                    Consider(replacement, holder with { Controller = held.WhileController ?? holder.Controller });
         foreach (var other in State.Battlefield.Where(x => x.Id != obj.Id))
         {
             foreach (var replacement in other.Card.Abilities.OfType<ReplacementAbility>()

@@ -35,6 +35,8 @@ public sealed record CardDefinition(
         var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, SameForKeywords(WithoutCastingReminders(line)))))).Select(Unwrap))
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
+            // "Permanents enter tapped this turn" on an instant or sorcery is set up as the spell resolves too.
+            .Select(x => spell && x is ReplacementAbility { Effect: EntersBattlefield { Duration: not null, Objects: ObjectSelector or Union } thisTurn } ? new SpellAbility(thisTurn) : x)
             .Select(x => spell ? SpellKeywordAction(x) : x)
             // On an instant or sorcery, "at the beginning of your next end step, you lose the game" is a delayed trigger the spell sets up.
             .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later ? new SpellAbility(new Delayed(later.Trigger, later.Effect)) : x)

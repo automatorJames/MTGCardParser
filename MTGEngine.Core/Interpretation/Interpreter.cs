@@ -224,7 +224,7 @@ public static class Interpreter
             // "Repeat this process" (once more, when the condition it sits in held), "repeat this process six more times": asks the outermost run for more passes.
             // "You may repeat this process any number of times" is one more each time it's taken up; "repeat this process once" is one, said the first time through.
             case Repeat { ForEach: null } repeat:
-                if (repeat.Times is null or Special { Kind: "AnyNumberOfTimes" })
+                if (repeat.Times is null or Special { Kind: "AnyNumberOfTimes" or "AsManyTimesAsChosen" })
                     game.RepeatsRemaining += 1;
                 else if (game.RepeatPass == 0)
                     game.RepeatsRemaining += repeat.Times is Special { Kind: "Once" } ? 1 : Quantities.Evaluate(repeat.Times, ctx) ?? 0;
@@ -1372,9 +1372,10 @@ public static class Interpreter
                 return ctx;
             }
 
-            case ExtraLandPlays { EachTurn: false } extra when extra.Duration is null or ThisTurn && extra.Count is Fixed:
+            // "You may play an additional land this turn", "you may play x additional lands this turn".
+            case ExtraLandPlays { EachTurn: false } extra when extra.Duration is null or ThisTurn && extra.Count is Fixed or Variable:
                 foreach (var player in Resolver.Players(extra.Player ?? new PlayerSelector(PlayerKind.You), ctx))
-                    game.Emit(new ExtraLandsGranted(player, ((Fixed)extra.Count).Value));
+                    game.Emit(new ExtraLandsGranted(player, Quantities.Evaluate(extra.Count, ctx) ?? 0));
                 return ctx;
 
             case ManaRestriction restriction:
@@ -2085,6 +2086,11 @@ public static class Interpreter
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(replacer, 0, 0, [], UntilTurn(lasting.Duration, state, ctx.Controller) is { } through and >= 0 ? through : state.Turn, Abilities: [new ReplacementAbility(lasting with { Duration = null })])));
                 return ctx;
 
+            // "Permanents enter tapped this turn" from a spell: its card holds the replacement for the turn, wherever it goes (Game.EntryReplacements).
+            case EntersBattlefield { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }, Objects: ObjectSelector or Union } lasting when ctx.Source is { } spellHolding:
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(spellHolding, 0, 0, [], state.Turn, Abilities: [new ReplacementAbility(lasting with { Duration = null })], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+
             // "If a creature enters this way, it enters with an additional +1/+1 counter on it": a step after the move, so the
             // counters go on the permanent that just entered.
             case EntersBattlefield { Duration: null, States: null or { Count: 0 }, With: { Count: > 0 } with } entered when entered.Objects is not (null or Self):
@@ -2149,7 +2155,8 @@ public static class Interpreter
                         if (wanted is not ObjectSelector selector)
                             continue;
                         var all = selector.Quantifier == Quantifier.All || selector.Count is Special { Kind: "All" };
-                        var count = selector.Quantifier == Quantifier.Count ? Quantities.Evaluate(selector.Count, ctx) ?? 1 : selector.Count is Special { Kind: "AnyNumber" } || all ? int.MaxValue : 1;
+                        // "Any number of cards with that name": as many as are there, the searcher choosing which.
+                        var count = selector.Count is Special { Kind: "AnyNumber" } || all ? int.MaxValue : selector.Quantifier == Quantifier.Count ? Quantities.Evaluate(selector.Count, ctx) ?? 1 : 1;
                         // The zones are the searcher's; "search target player's library", "search its controller's graveyard, hand, and library" are searched by you.
                         var searched = search.Zones switch
                         {
@@ -2592,6 +2599,8 @@ public static class Interpreter
                 game.Emit(new ChoiceMade(chooser, kind, number.ToString()));
                 return ctx with { X = number, LastAmount = number };
             }
+            if (kind == "OneOfYourOpponents")
+                kind = "Opponent";
             if (kind is "Opponent" or "Player")
             {
                 var opponents = (kind == "Player" ? state.PlayersInGame : state.OpponentsOf(chooser)).ToImmutableList();

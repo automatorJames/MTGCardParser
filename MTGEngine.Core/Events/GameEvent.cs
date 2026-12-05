@@ -251,9 +251,10 @@ public static class Reducer
                     next = next.WithPlayer(owner.WithZoneList(moved.To, list));
                 }
                 var entering = moved.To == Zone.Battlefield;
-                // An object that changes zones is a new object: effects on the old one don't follow it.
-                if (state.Temporary.Any(x => x.Target == obj.Id))
-                    next = next with { Temporary = next.Temporary.RemoveAll(x => x.Target == obj.Id) };
+                // An object that changes zones is a new object: effects on the old one don't follow it. (A standing one is a
+                // rule its card only holds for the turn — a spell's "permanents enter tapped this turn" — and stays.)
+                if (state.Temporary.Any(x => x.Target == obj.Id && !x.Standing))
+                    next = next with { Temporary = next.Temporary.RemoveAll(x => x.Target == obj.Id && !x.Standing) };
                 if (moved.From == Zone.Battlefield)
                     next = next with { LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
                 // A two-faced card keeps its face from the stack to the battlefield; anywhere else it's front face up.

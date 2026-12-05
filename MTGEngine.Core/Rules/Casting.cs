@@ -809,6 +809,9 @@ public sealed partial class Game
                         return true;
                     case CollectEvidence evidence:
                         return State.Player(player).Graveyard.Where(id => id != spell).Sum(id => State.Object(id)?.Card.ManaCost.ManaValue ?? 0) >= evidence.Total;
+                    // "You may blight 1": a creature of the payer's to put the counter on.
+                    case KeywordAction { Actions: [{ Keyword: "Blight" }] }:
+                        return State.Battlefield.Any(x => x.Controller == player && Characteristics.Of(State, x).IsCreature);
                     case KeywordAction { Actions: [{ Keyword: "CollectEvidence", Amount: Fixed { Value: var needed } }] }:
                         return State.Player(player).Graveyard.Where(id => id != spell).Sum(id => State.Object(id)?.Card.ManaCost.ManaValue ?? 0) >= needed;
                     case Sacrifice { Objects: Self }:
@@ -884,7 +887,8 @@ public sealed partial class Game
             // What mana paid for the spell ("if mana from a treasure was spent to cast this spell") isn't known until it's paid for: asked as the spell resolves.
             case Conditional { If: WasCastWith { Spell: Self or Reference { Text: "ThisSpell" }, Twice: false } cast } conditional when !cast.How.StartsWith("ManaFrom"):
             {
-                var taken = options.Contains(cast.How) != cast.Negated;
+                // "If this spell's additional cost was paid": the optional one, recorded as "AdditionalCost".
+                var taken = options.Contains(cast.How == "AdditionalCostPaid" ? "AdditionalCost" : cast.How) != cast.Negated;
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);
             }
             // "If the gift was promised, instead …", "if evidence was collected, instead …": known as the spell is cast, so only one version's targets are asked for.

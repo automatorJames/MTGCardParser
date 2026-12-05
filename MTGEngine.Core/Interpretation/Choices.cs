@@ -16,7 +16,9 @@ public static class Choices
     public static string Category(string kind) =>
         kind switch
         {
-            "NonlandCardName" or "CardName" or "NonartifactNonlandCardName" => "CardName",
+            "NonlandCardName" or "CardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => "CardName",
+            // "Choose a permanent type": a card type a permanent can have.
+            "PermanentType" => "CardType",
             "BasicLandType" or "LandType" or "NonbasicLandType" => "LandType",
             _ => kind,
         };
@@ -34,6 +36,7 @@ public static class Choices
             "BasicLandType" => _basicLandTypes,
             "LandType" => _basicLandTypes.Concat(state.Objects.Values.Where(x => x.Card.IsLand).SelectMany(x => x.Card.Subtypes).Distinct().Order(StringComparer.Ordinal)),
             "CardType" => _cardTypes,
+            "PermanentType" => ["Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"],
             "OddOrEven" => ["Odd", "Even"],
             "CreatureType" => state.Objects.Values.Where(x => x.Card.IsCreature || x.Card.Types.Contains("Kindred"))
                 .SelectMany(x => x.Card.Subtypes.Select(t => (Type: t, Mine: x.Owner == chooser)))
@@ -41,8 +44,16 @@ public static class Choices
                 .OrderByDescending(g => g.Count(x => x.Mine)).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
                 .Select(g => g.Key)
                 .Concat(_commonCreatureTypes),
-            "CardName" or "NonlandCardName" or "NonartifactNonlandCardName" => state.Objects.Values
-                .Where(x => kind == "CardName" || !x.Card.IsLand && (kind != "NonartifactNonlandCardName" || !x.Card.IsArtifact))
+            // "A card name other than a basic land card name", "a noncreature, nonland card name".
+            "CardName" or "NonlandCardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => state.Objects.Values
+                .Where(x => kind switch
+                {
+                    "CardName" => true,
+                    "NonbasicLandCardName" => !x.Card.IsBasicLand,
+                    "NoncreatureNonlandCardName" => !x.Card.IsLand && !x.Card.IsCreature,
+                    "NonartifactNonlandCardName" => !x.Card.IsLand && !x.Card.IsArtifact,
+                    _ => !x.Card.IsLand,
+                })
                 .Where(x => !x.IsToken)
                 .OrderBy(x => x.Owner == chooser ? 1 : 0).ThenBy(x => x.Id.Value)
                 .Select(x => x.Card.Name),

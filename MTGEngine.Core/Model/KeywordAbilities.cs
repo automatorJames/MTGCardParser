@@ -357,6 +357,16 @@ public static class KeywordAbilities
                     ]),
                     new HasCountersCondition(new Self(), new CounterSpec("time", null)));
                 break;
+            // Vanishing with no number: the counters come from another ability ("enters with a time counter on it for each Island you control").
+            case "Vanishing" when keyword.Amount is null:
+                yield return new TriggeredAbility(
+                    new PhaseEvent(new PhaseRef("Upkeep", Whose: You)),
+                    new Sequence([
+                        new RemoveCounters(new Self(), new CounterSpec("time", new Fixed(1))),
+                        new Conditional(new HasCountersCondition(new Self(), new CounterSpec("time", null), Negated: true), new Sacrifice(You, new Self())),
+                    ]),
+                    new HasCountersCondition(new Self(), new CounterSpec("time", null)));
+                break;
             // Fading N: enters with N fade counters; each upkeep one comes off, or it's sacrificed if none can.
             case "Fading" when keyword.Amount is Fixed { Value: > 0 }:
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(new Self(), new CounterSpec("fade", new Fixed(amount)))]));

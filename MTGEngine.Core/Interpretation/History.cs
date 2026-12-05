@@ -9,7 +9,7 @@ public static class History
 {
     /// <summary>The events the state keeps as the turn's history.</summary>
     public static bool Kept(GameEvent evt) =>
-        evt is SpellCast or BlockersDeclared or BecameBlocked or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated;
+        evt is SpellCast or BlockersDeclared or BecameBlocked or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed;
 
     /// <summary>Whether an attacking creature was blocked this combat, even if its blockers have since left.</summary>
     public static bool WasBlocked(GameState state, ObjectId attacker) =>
@@ -33,7 +33,7 @@ public static class History
         "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "DealtDamage", "DealtDamageToYou",
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard",
-        "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage",
+        "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
     ];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
@@ -51,6 +51,10 @@ public static class History
             PlayerAction action => PlayerActions.Contains(action.Action) && (!action.FromHand || action.Action is "Cast" or "DidntCast"),
             PlayerEvent playerEvent => playerEvent.Event is "IsDealtDamage" or "LosesLife" or "LostLife" or "GainsLife" or "GainedLife",
             ObjectEvent objectEvent => objectEvent.Events.All(ObjectEvents.Contains),
+            // "That attacked or blocked this turn": either of two things asked of the same object.
+            EitherEvent either => either.Events.Count > 0 && either.Events.All(x => Supported(happened with { Event = x })),
+            // "As long as you've put one or more +1/+1 counters on a creature this turn."
+            EffectEvent { Effect: PutCounters { Objects: ObjectSelector, Counters: not null } } => true,
             _ => false,
         };
 
@@ -67,6 +71,15 @@ public static class History
             _ => state.ThisTurnEventList,
         };
         var you = ctx.Controller;
+
+        if (happened.Event is EitherEvent either)
+        {
+            var each = either.Events.Select(x => Evaluate(happened with { Event = x }, ctx)).ToList();
+            return each.Any(x => x == true) ? true : each.All(x => x == false) ? false : null;
+        }
+        if (happened.Event is EffectEvent { Effect: PutCounters { Objects: ObjectSelector onto, Counters: var put } })
+            return events.OfType<CountersChanged>().Any(x => x.Delta > 0 && (put.Kind is not { } kind || kind == x.Kind) && (x.By is null || x.By == you)
+                && (state.Object(x.Object) ?? state.LastKnownOf(x.Object)) is { } given && Filters.Matches(state, (onto.Filter ?? new ObjectFilter()) with { Zone = null }, given with { Zone = Zone.Battlefield }, you, ctx.Source));
 
         // "As long as you've completed a dungeon": at any point in the game.
         if (happened.Event is PlayerAction { Action: "CompletedADungeon" } completed)
@@ -245,6 +258,8 @@ public static class History
                         && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(state.Object(x.Object)?.Controller ?? you))),
                     "WasBlocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Attacker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "Discarded" => events.OfType<Discarded>().Count(x => about(x.Card, Zone.Graveyard)),
+                    // "Each creature that crewed it this turn": the vehicle is the source.
+                    "CrewsAVehicle" => events.OfType<Crewed>().Count(x => !x.Saddle && x.Vehicle == ctx.Source && about(x.Creature, Zone.Battlefield)),
                     _ => 0,
                 });
                 return objectEvent.Subject is ObjectSelector { Count: { } wanted } ? Holds(count, wanted, ctx) : count > 0;

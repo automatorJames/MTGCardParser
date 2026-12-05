@@ -400,7 +400,8 @@ public static class Conditions
                 // A permanent that has left the battlefield ("when it dies, if it was cast for its blitz cost") as it last was there.
                 var objects = Resolver.Objects(cast.Spell, ctx).Select(state.Object).Where(x => x is not null)
                     .Select(x => x.Zone is Zone.Graveyard or Zone.Exile && state.LastKnownOf(x.Id) is { } known && known.ZoneChangeCount == x.ZoneChangeCount - 1 ? known : x).ToList();
-                var how = cast.How == "Foretell" ? "Foretold" : cast.How;
+                // "If this spell's additional cost was paid": the optional one, recorded as it was (Casting.PlanAdditional).
+                var how = cast.How == "Foretell" ? "Foretold" : cast.How == "AdditionalCostPaid" ? "AdditionalCost" : cast.How;
                 return objects.Count == 0 ? null : objects.Any(x => x.WasCastWith(how)) != cast.Negated;
             }
             case WasAffectedThisWay affected:

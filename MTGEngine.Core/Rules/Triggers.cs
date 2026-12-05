@@ -252,7 +252,7 @@ public static class Triggers
 
     static ImmutableList<TargetRef> TargetsOf(GameEvent evt) => ItemOf(evt)?.Targets ?? [];
 
-    public static readonly ImmutableHashSet<string> TargetedByKinds = ["SpellOrAbility", "Spell", "InstantOrSorcerySpell", "AuraSpell"];
+    public static readonly ImmutableHashSet<string> TargetedByKinds = ["SpellOrAbility", "Spell", "InstantOrSorcerySpell", "AuraSpell", "Ability"];
 
     /// <summary>Whether what's targeting is what "becomes the target of …" names: any spell or ability, a spell, an instant or sorcery spell, an aura spell, one an opponent controls.</summary>
     /// <summary>"When a spell or ability an opponent controls causes you to discard this card": a discard made by someone's effect, that someone fitting the trigger's "by".</summary>
@@ -280,6 +280,7 @@ public static class Triggers
             "Spell" => item.Kind == StackKind.Spell,
             "InstantOrSorcerySpell" => spell is not null && (spell.Card.IsInstant || spell.Card.IsSorcery),
             "AuraSpell" => spell is not null && spell.Card.IsAura,
+            "Ability" => item.Kind != StackKind.Spell,
             _ => false,
         };
         if (!kind)
@@ -492,6 +493,11 @@ public static class Triggers
             // "Whenever you give a gift": the promised gift given as the spell starts to resolve.
             case PlayerEvent { Event: "GivesAGift" } gives when evt is KeywordActionTaken { Keyword: "GiftGiven" } given:
                 return new Matched(PlayerIs(gives.Player, given.Player, source), TargetRef.Of(given.Player));
+
+            // "Whenever an opponent gains control of a permanent from you."
+            case PlayerEvent { Event: "GainsControlOfAPermanentFromYou" } takes when evt is ControlChanged taken && before?.Object(taken.Object) is { Zone: Zone.Battlefield } wasMine
+                && wasMine.Controller == source.Controller && taken.Controller != source.Controller:
+                return new Matched(PlayerIs(takes.Player, taken.Controller, source), TargetRef.Of(taken.Controller));
 
             // "Whenever you clash and win."
             case PlayerEvent { Event: "ClashesAndWins" } clashes when evt is KeywordActionTaken { Keyword: "ClashWon" } won:
@@ -916,7 +922,11 @@ public static class Triggers
                 "BecomesTarget" when TargetsOf(evt) is { Count: > 0 } targeted && TargetedBy(trigger, ItemOf(evt), source, after) =>
                     targeted.Where(x => x.IsObject).Select(x => Subject(trigger, x.Object.Value, source, after, before)).FirstOrDefault(x => x is { Fires: true }) is { } hit
                         ? hit with { Subject = ItemOf(evt) is { } targeting ? (targeting.Spell is { } spell ? TargetRef.Of(spell) : TargetRef.OfAbility(targeting.Id)) : hit.Subject }
-                        : null,
+                        // "Whenever a player or permanent becomes the target": a player among the targets.
+                        : trigger.Subject is Union { Members: var targetable } && targetable.OfType<PlayerSelector>().FirstOrDefault() is { } aimedAt
+                            && targeted.Where(x => x.IsPlayer && PlayerIs(aimedAt, x.Player.Value, source)).Select(x => (TargetRef?)x).FirstOrDefault() is { } playerHit
+                            ? new Matched(true, playerHit)
+                            : null,
                 _ => null,
             };
 
