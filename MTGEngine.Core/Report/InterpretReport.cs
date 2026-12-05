@@ -183,7 +183,7 @@ public static class InterpreterSupport
     [
         typeof(And), typeof(Not), typeof(HasDesignation), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
         typeof(DrawCircumstance), typeof(HasKeywordsCondition), typeof(HasCountersCondition), typeof(IsInZone), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
-        typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight),
+        typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight), typeof(MostCommonColor),
     ];
 
     static readonly HashSet<Type> _events =
@@ -442,7 +442,7 @@ public static class InterpreterSupport
             Animate { Duration: { } duration } when !Keeps(duration) => $"Animate.Duration[{Describe(duration)}]",
             Animate { Transforms: true } => "Animate.Transforms",
             ObjectSelector { Quantifier: Quantifier.Count, Count: null } => "ObjectSelector.Count",
-            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "TimesKicked" or "StartingLifeTotal" or "HighestAmongPlayers" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo") } special => $"Special.{special.Kind}",
+            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "TimesKicked" or "TimesMutated" or "StartingLifeTotal" or "HighestAmongPlayers" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo") } special => $"Special.{special.Kind}",
             Term { Vocabulary: "CardAspectWord" } aspect when aspect.Value is not ("Nonbasic" or "Token") => $"Term[CardAspectWord.{aspect.Value}]",
             Variable { Name: not ("X" or "x") } variable => $"Variable.{variable.Name}",
             ObjectEvent objectEvent when objectEvent.Events.All(x => !_objectEvents.Contains(x)) => $"ObjectEvent.{objectEvent.Events.FirstOrDefault()}",

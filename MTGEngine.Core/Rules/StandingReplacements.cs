@@ -44,6 +44,10 @@ public sealed partial class Game
             (GainLife { Player: null or PlayerSelector or Reference }, GainLife or LoseLife or MTGRulesIR.Model.Draw) => would.Subject is null or PlayerSelector,
             (PutCounters { Counters: not null } put, _) => PutInstead(replacement.Instead).Put is { Counters.Count: not null } && CountersGoOn(would, put) is not null,
             (CreateTokens { Token: TokenSpec }, CreateTokens { Token: ThoseTokens, Count: not null }) => would.Subject is null or PlayerSelector,
+            // "That many 4/4 white angel creature tokens with flying and vigilance are created instead".
+            (CreateTokens { Token: TokenSpec }, CreateTokens { Token: TokenSpec, Count: Special { Kind: "ThatMany" } }) => would.Subject is null or PlayerSelector,
+            // "Those tokens plus a 1/1 white soldier creature token are created instead".
+            (CreateTokens { Token: TokenSpec }, Sequence { Steps: [CreateTokens { Token: ThoseTokens }, CreateTokens { Token: TokenSpec }] }) => would.Subject is null or PlayerSelector,
             _ => false,
         };
 
@@ -51,7 +55,7 @@ public sealed partial class Game
     static Selector CountersGoOn(WouldHappen would, PutCounters put) =>
         put.Objects switch
         {
-            ObjectSelector or Self or PlayerSelector => put.Objects,
+            ObjectSelector or Self or PlayerSelector or Union => put.Objects,
             null or Reference when would.Subject is ObjectSelector or Self or PlayerSelector => would.Subject,
             null when would.Subject is null => new Self(),
             _ => null,
@@ -148,15 +152,26 @@ public sealed partial class Game
             if (what.Counters.Kind is { } named && !string.Equals(named, kind, StringComparison.OrdinalIgnoreCase))
                 continue;
             var on = CountersGoOn(would, what);
+            // "On a permanent or player": either.
+            bool OnPlayer(PlayerId getting) =>
+                (on is Union both ? both.Members.OfType<PlayerSelector>() : on is PlayerSelector one ? [one] : []).Any(x => Resolver.Players(State, x, holder.Controller, holder.Id).Contains(getting));
             var covered = evt switch
             {
-                CountersChanged => on is not PlayerSelector && Characteristics.Covers(State, on, holder, onObject),
-                PoisonChanged { Player: var poisoned } => on is PlayerSelector players && Resolver.Players(State, players, holder.Controller, holder.Id).Contains(poisoned),
-                EnergyChanged { Player: var charged } => on is PlayerSelector players && Resolver.Players(State, players, holder.Controller, holder.Id).Contains(charged),
+                CountersChanged => on is Union either ? either.Members.Any(x => x is not PlayerSelector && Characteristics.Covers(State, x, holder, onObject)) : on is not PlayerSelector && Characteristics.Covers(State, on, holder, onObject),
+                PoisonChanged { Player: var poisoned } => OnPlayer(poisoned),
+                EnergyChanged { Player: var charged } => OnPlayer(charged),
                 _ => false,
             };
             if (!covered)
                 continue;
+            // "If you would put one or more counters on a permanent", "if an opponent would put …": by whom. Whoever carries
+            // out the effect puts them; with no effect under way, the controller of what they go on.
+            if (would.Subject is PlayerSelector by && what.Objects is ObjectSelector or Union)
+            {
+                var placer = CounterPlacer ?? onObject?.Controller ?? evt switch { PoisonChanged poison => poison.Player, EnergyChanged energy => energy.Player, _ => holder.Controller };
+                if (!Resolver.Players(State, by, holder.Controller, holder.Id).Contains(placer))
+                    continue;
+            }
             var subject = onObject is not null ? TargetRef.Of(onObject.Id) : TargetRef.Of(holder.Controller);
             var (instead, then) = PutInstead(replacement.Instead);
             var ctx = StandingContext(holder, amount, subject);
@@ -177,7 +192,82 @@ public sealed partial class Game
         };
     }
 
+    /// <summary>The player carrying out the effect under way, who is the one putting any counters it puts.</summary>
+    public PlayerId? CounterPlacer { get; set; }
+
     bool _multiplyingTokens;
+    bool _addingTokens;
+    int _tokenBatches;
+    List<ObjectId> _batchTokens;
+
+    /// <summary>One effect's tokens are created as one event: "those tokens plus a 1/1 white soldier creature token" adds one soldier to them, however many they are.</summary>
+    public void BeginTokenBatch()
+    {
+        if (_tokenBatches++ == 0)
+            _batchTokens = [];
+    }
+
+    public void EndTokenBatch()
+    {
+        if (--_tokenBatches > 0)
+            return;
+        var created = _batchTokens;
+        _batchTokens = null;
+        if (created is { Count: > 0 })
+            AddToTokens(created);
+    }
+
+    /// <summary>A token was created: one of an effect's batch, or an event of its own.</summary>
+    void TokenCreated(ObjectId token)
+    {
+        if (_addingTokens || _multiplyingTokens)
+            return;
+        if (_batchTokens is not null)
+            _batchTokens.Add(token);
+        else
+            AddToTokens([token]);
+    }
+
+    /// <summary>"If one or more tokens would be created under your control, those tokens plus a clue token are created instead": the further token, once for the event.</summary>
+    void AddToTokens(IReadOnlyList<ObjectId> created)
+    {
+        foreach (var (replacement, would, holder) in Standing<CreateTokens>().ToList())
+        {
+            if (Unwrapped(replacement.Instead) is not Sequence { Steps: [CreateTokens { Token: ThoseTokens }, CreateTokens { Token: TokenSpec } extra] })
+                continue;
+            var players = Resolver.Players(State, would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id);
+            var types = ((CreateTokens)would.What).Token is TokenSpec { Types: { Count: > 0 } wanted } ? wanted : null;
+            var controllers = created.Select(State.Object).Where(x => x is not null && players.Contains(x.Controller) && (types is null || types.All(x.Card.Types.Contains))).Select(x => x.Controller).Distinct().ToList();
+            foreach (var controller in controllers)
+            {
+                _addingTokens = true;
+                try
+                {
+                    Interpreter.Execute(extra, StandingContext(holder, 1, TargetRef.Of(controller)) with { Controller = controller });
+                }
+                finally
+                {
+                    _addingTokens = false;
+                }
+            }
+        }
+    }
+
+    /// <summary>"If one or more creature tokens would be created under your control, that many 4/4 white angel creature tokens with flying and vigilance are created instead": the token made in place of <paramref name="token"/>, or null.</summary>
+    TokenSpec TokenSubstituted(PlayerId controller, CardDefinition token)
+    {
+        foreach (var (replacement, would, holder) in Standing<CreateTokens>())
+        {
+            if (Unwrapped(replacement.Instead) is not CreateTokens { Token: TokenSpec instead, Count: Special { Kind: "ThatMany" } })
+                continue;
+            if (!Resolver.Players(State, would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id).Contains(controller))
+                continue;
+            if (((CreateTokens)would.What).Token is TokenSpec { Types: { Count: > 0 } types } && !types.All(token.Types.Contains))
+                continue;
+            return instead;
+        }
+        return null;
+    }
 
     /// <summary>The tokens the last <see cref="CreateToken"/> or <see cref="CreateCopyToken"/> made beyond the one it returned ("twice that many of those tokens are created instead").</summary>
     public ImmutableList<ObjectId> ExtraTokens { get; private set; } = [];
@@ -188,6 +278,8 @@ public sealed partial class Game
         var each = 1;
         foreach (var (replacement, would, holder) in Standing<CreateTokens>())
         {
+            if (Unwrapped(replacement.Instead) is not CreateTokens { Token: ThoseTokens })
+                continue;
             if (!Resolver.Players(State, would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id).Contains(controller))
                 continue;
             // "If one or more creature tokens would be created": only tokens of that type.

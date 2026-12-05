@@ -197,6 +197,12 @@ public sealed partial class Game
                 }
                 return DuringPhase(phase.Phase);
             }
+            // "Cast this spell only before the combat damage step", "only before attackers are declared": earlier in the turn than that step.
+            case "Before" when timing.Phase is { } point:
+                return (point.Phase is "Combat" or "CombatPhase" ? Step.BeginCombat : Conditions.StepOf(point.Phase.EndsWith("Step", StringComparison.Ordinal) && Conditions.StepOf(point.Phase) is null ? point.Phase[..^4] : point.Phase)) is { } before && State.Step < before;
+            // "Cast this spell only after combat": later in the turn than combat.
+            case "After" when timing.Phase is { } point:
+                return (point.Phase is "Combat" or "CombatPhase" ? Step.EndCombat : Conditions.StepOf(point.Phase.EndsWith("Step", StringComparison.Ordinal) && Conditions.StepOf(point.Phase) is null ? point.Phase[..^4] : point.Phase)) is { } after && State.Step > after;
             default:
                 return false;
         }
@@ -215,7 +221,7 @@ public sealed partial class Game
         };
 
     public static readonly ImmutableHashSet<string> TimingKinds =
-        [nameof(TimingKind.SorcerySpeed), nameof(TimingKind.InstantSpeed), nameof(TimingKind.OnceEachTurn), nameof(TimingKind.Once), "If", "During", "AnyPlayer", "TimesEachTurn"];
+        [nameof(TimingKind.SorcerySpeed), nameof(TimingKind.InstantSpeed), nameof(TimingKind.OnceEachTurn), nameof(TimingKind.Once), "If", "During", "Before", "After", "AnyPlayer", "TimesEachTurn"];
 
     /// <summary>Whether a combat rule applies now: its condition holds (judged from its source).</summary>
     /// <summary>

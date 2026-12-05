@@ -262,3 +262,6 @@ public sealed record DrawCircumstance(string Kind) : Condition;
 
 /// <summary>Whether it's day, night, or neither.</summary>
 public sealed record DayNight(string State) : Condition;
+
+/// <summary>"Black is the most common color among all permanents or is tied for most common".</summary>
+public sealed record MostCommonColor(string Color) : Condition;

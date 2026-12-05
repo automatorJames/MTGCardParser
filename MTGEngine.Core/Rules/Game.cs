@@ -2606,10 +2606,13 @@ public sealed partial class Game
     /// <summary>A token copy of a card, for populate and the like.</summary>
     public ObjectId CreateCopyToken(CardDefinition original, PlayerId controller)
     {
+        if (TokenSubstituted(controller, original) is { } instead)
+            return CreateToken(instead, controller);
         var id = new ObjectId(State.NextObjectId);
         Emit(new ObjectCreated(new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Battlefield, EnteredThisTurn: true)));
         Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller));
         CreateExtraTokens(id, controller, () => CreateCopyToken(original, controller));
+        TokenCreated(id);
         return id;
     }
 
@@ -2618,6 +2621,8 @@ public sealed partial class Game
 
     public ObjectId CreateToken(TokenSpec spec, PlayerId controller)
     {
+        if (TokenSubstituted(controller, CardDefinition.FromToken(spec)) is { } instead)
+            spec = instead with { Tapped = spec.Tapped, Attacking = spec.Attacking };
         var id = new ObjectId(State.NextObjectId);
         var definition = CardDefinition.FromToken(spec);
         Emit(new ObjectCreated(new GameObject(id, definition, controller, controller, Zone.Battlefield, Tapped: spec.Tapped, EnteredThisTurn: true, Attacking: spec.Attacking)));
@@ -2626,6 +2631,7 @@ public sealed partial class Game
         if (spec.Attacking)
             Emit(new EnteredAttacking(id));
         CreateExtraTokens(id, controller, () => CreateToken(spec, controller));
+        TokenCreated(id);
         return id;
     }
 

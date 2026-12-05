@@ -103,7 +103,28 @@ public static class Interpreter
             return each;
         if (EachUnnamedPlayer(effect, ctx) is { } unnamed)
             return unnamed;
-        var result = Run(effect, ctx);
+        // Whoever carries the effect out puts the counters it puts, and the tokens one effect creates are one event.
+        EffectContext result;
+        var placing = ctx.Game?.CounterPlacer;
+        if (ctx.Game is { } under)
+        {
+            under.CounterPlacer = ctx.Acting ?? ctx.Controller;
+            if (effect is CreateTokens)
+                under.BeginTokenBatch();
+        }
+        try
+        {
+            result = Run(effect, ctx);
+        }
+        finally
+        {
+            if (ctx.Game is { } done)
+            {
+                done.CounterPlacer = placing;
+                if (effect is CreateTokens)
+                    done.EndTokenBatch();
+            }
+        }
         // "Sacrifice a creature. … damage equal to that creature's power": what a step chose (not a target, which is
         // known already) is what later references to its binding mean.
         if (effect is not (null or Sequence or Conditional or Optional) && ChosenBinding(effect) is { } binding && !result.Binds.ContainsKey(binding)
@@ -1702,6 +1723,15 @@ public static class Interpreter
             }
 
             // "For each creature target player controls, create a token that's a copy of that creature": once for each, about it.
+            // "For each color among permanents you control, add one mana of that color": one of each of those colors.
+            case ForEachOf { Count: DistinctCount { Aspect: "Color" or "Colors", Among: { } colored }, Effect: AddMana { Options: [ManaChoice { Choice: "ThatColor" } ofEach] } }:
+            {
+                var amount = Quantities.Evaluate(ofEach.Count, ctx) ?? 1;
+                foreach (var color in Colors.All.Where(c => Resolver.Objects(colored, ctx).Select(state.Object).Any(x => x is not null && Characteristics.Of(state, x).Colors.Contains(c))).ToList())
+                    game.Emit(new ManaAdded(ctx.Controller, color, amount));
+                return ctx;
+            }
+
             case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
             {
                 // "For each opponent, …": each player; otherwise each object.

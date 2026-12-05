@@ -155,6 +155,9 @@ public static class Quantities
             // "Your starting life total".
             case Special { Kind: "StartingLifeTotal" }:
                 return ctx.State.StartingLife;
+            // "The number of times this creature has mutated".
+            case Special { Kind: "TimesMutated" }:
+                return ctx.Source is { } mutating ? ctx.Game?.Log.OfType<Mutated>().Count(x => x.Object == mutating) ?? 0 : 0;
             // "For each time it was kicked": how many times the kicker or multikicker was paid as the spell was cast.
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? ctx.State.Object(kickedSpell)?.CastWith?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
@@ -493,6 +496,14 @@ public static class Conditions
                     };
                 });
                 return holds != counters.Negated;
+            }
+            // "Black is the most common color among all permanents or is tied for most common".
+            case MostCommonColor common:
+            {
+                if (Colors.OfName(common.Color) is not { } asked)
+                    return null;
+                var counts = Colors.All.ToDictionary(x => x, x => state.Battlefield.Count(permanent => Characteristics.Of(state, permanent).Colors.Contains(x)));
+                return counts[asked] >= counts.Values.Max();
             }
             case DayNight dayNight:
                 return dayNight.State == "Neither" ? state.DayNight is null : string.Equals(state.DayNight, dayNight.State, StringComparison.OrdinalIgnoreCase);

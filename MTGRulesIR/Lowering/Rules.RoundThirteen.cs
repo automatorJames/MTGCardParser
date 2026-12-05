@@ -72,7 +72,10 @@ public sealed partial class Lowerer
         Rule<G.CountedThing>((g, ctx) =>
             g.GetResolvedValue() is G.ManaSpent spent ? ManaSpentAmountOf(spent, ctx) : Lower(g.GetResolvedValue(), ctx));
         Rule<G.NumberOfTimes>((g, ctx) =>
-            g.Event == G.ObjectHistoryEvent.WasKicked ? new Special(nameof(SpecialAmount.TimesKicked)) : Opaque(typeof(Quantity), ctx.TextOf(g), nameof(G.NumberOfTimes)));
+            g.Event == G.ObjectHistoryEvent.WasKicked ? new Special(nameof(SpecialAmount.TimesKicked))
+            // "The number of times this creature has mutated".
+            : g.Event == G.ObjectHistoryEvent.HasMutated && g.Object.GetResolvedValue() is not G.ThatStackObject ? new Special("TimesMutated")
+            : Opaque(typeof(Quantity), ctx.TextOf(g), nameof(G.NumberOfTimes)));
         Rule<G.CountedEnergy>((g, ctx) =>
             g.Count.GetResolvedValue() is G.Quantity quantity ? QuantityOf(quantity)
             : (ctx.TextOf(g) ?? "").Contains("any amount") ? new Special("AnyNumber")
