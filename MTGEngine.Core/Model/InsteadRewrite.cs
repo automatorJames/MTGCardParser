@@ -51,6 +51,13 @@ public static class InsteadRewrite
                 list.RemoveAt(i);
                 i--;
             }
+            // "Enchanted land is a 3/3 black ooze creature. It's still a land.": the same of a standing rule.
+            else if (list[i] is EffectLine { Effect: StillOfKind { Kinds: [var kept, ..] } } && list[i - 1] is StaticAbility standing)
+            {
+                list[i - 1] = standing with { Effect = Still(standing.Effect, kept) };
+                list.RemoveAt(i);
+                i--;
+            }
         for (var i = 1; i < list.Count; i++)
             if (list[i] is SpellAbility { Effect: var effect } && IsInstead(effect) && list[i - 1] is SpellAbility previous)
             {

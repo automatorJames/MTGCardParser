@@ -42,7 +42,9 @@ public sealed partial class Lowerer
         Rule<G.DescribedKinds>((g, ctx) =>
         {
             List<IrNode> other = [];
-            var stats = Lower(g.Stats, ctx);
+            // "3/3 black": the size and the color together.
+            var colored = g.Stats?.GetResolvedValue() as G.ColoredStats;
+            var stats = colored is null ? Lower(g.Stats, ctx) : Lower(colored.Stats, ctx);
             List<KeywordInstance> keywords = [];
             if (g.With is not null)
                 other.Add(Lower(g.With, ctx));
@@ -53,7 +55,7 @@ public sealed partial class Lowerer
             return new TokenSpec(
                 g.Creature == true ? ["Creature"] : null,
                 OrNull(kinds),
-                stats is Term color ? [color.Value] : null,
+                colored is not null ? [colored.Color.ToString()] : stats is Term color ? [color.Value] : null,
                 (stats as StatsMod)?.Power,
                 (stats as StatsMod)?.Toughness,
                 Keywords: OrNull(keywords),

@@ -84,7 +84,7 @@ public sealed record BlockRequired(BlockRequirement Requirement) : GameEvent;
 
 public sealed record SpeedChanged(PlayerId Player, int Speed, int Turn) : GameEvent;
 
-public sealed record ModesChosen(PlayerId Player, ImmutableList<int> Modes) : GameEvent;
+public sealed record ModesChosen(PlayerId Player, ImmutableList<int> Modes, ObjectId? Source = null) : GameEvent;
 public sealed record CastOptionsChosen(ObjectId Spell, ImmutableHashSet<string> Options, ManaPool Spent = null) : GameEvent;
 public sealed record SpellCopied(StackItem Item) : GameEvent;
 public sealed record TargetsChanged(int StackId, ImmutableList<TargetRef> Targets, ImmutableList<int> Counts = null) : GameEvent;

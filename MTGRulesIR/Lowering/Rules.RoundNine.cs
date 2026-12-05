@@ -192,7 +192,14 @@ public sealed partial class Lowerer
                 g.Bound?.Bound switch { G.CountBound.AtLeast => Comparison.GreaterOrEqual, G.CountBound.AtMost => Comparison.LessOrEqual, _ => Comparison.Equal },
                 QuantityOf(g.Count)));
         Rule<G.PlayerCardCountCondition>((g, ctx) =>
-            new CountCondition(LowerAs<Selector>(g.Cards, ctx), Comparison.GreaterOrEqual, QuantityOf(g.Count.Count)));
+        {
+            var cards = LowerAs<Selector>(g.Cards, ctx);
+            // "An opponent has eight or more cards in their graveyard": "their" is the player the condition is about.
+            if (cards is ObjectSelector { Filter.Zone: { Owner: PlayerSelector { Kind: PlayerKind.ThatPlayer, Of: null } } zone } objects
+                && Player(g.Player) is PlayerSelector { Kind: not PlayerKind.ThatPlayer } who)
+                cards = objects with { Filter = objects.Filter with { Zone = zone with { Owner = who } } };
+            return new CountCondition(cards, Comparison.GreaterOrEqual, QuantityOf(g.Count.Count));
+        });
         Rule<G.KeywordCostWasPaid>((g, ctx) =>
             g.Keyword is { } keyword
                 ? new WasCastWith(LowerAs<Selector>(g.Whose, ctx), keyword.ToString())

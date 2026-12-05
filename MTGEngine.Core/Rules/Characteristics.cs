@@ -324,8 +324,12 @@ public sealed record Characteristics(
                     foreach (var action in must.Actions)
                         restrictions.Add("Must" + action);
                     break;
-                case CantBeTargeted cantBe when cantBe.By?.Any(x => x is "Spells" or "SpellsOrAbilities") == true:
-                    restrictions.Add(cantBe.Controller is not null ? "BeTargetedByOpponents" : "BeTargeted");
+                // "Can't be the target of aura spells", "of blue or black spells": only of those, which is judged as a
+                // target is chosen (Resolver.WardedFrom), not a bar on all targeting.
+                case CantBeTargeted { ByQualifiers: { Count: > 0 } }:
+                    break;
+                case CantBeTargeted cantBe when TargetingBar(cantBe) is { } bar:
+                    restrictions.Add(bar);
                     break;
                 case GrantAbility grant:
                     abilities.Add(grant.Ability);
@@ -474,6 +478,26 @@ public sealed record Characteristics(
         property.SetValue(copy, null);
         return copy;
     }
+
+    /// <summary>
+    /// What "can't be the target of …" denies: "BeTargeted" (spells and abilities), "BeTargetedBySpells",
+    /// "BeTargetedByAbilities", and of opponents' only "BeTargetedByOpponents", "BeTargetedBySpellsOfOpponents",
+    /// "BeTargetedByAbilitiesOfOpponents". Null when it names neither spells nor abilities.
+    /// </summary>
+    public static string TargetingBar(CantBeTargeted cantBe)
+    {
+        var spells = ByKind(cantBe, true);
+        var abilities = ByKind(cantBe, false);
+        if (!spells && !abilities)
+            return null;
+        var opponents = cantBe.Controller is not null;
+        return spells && abilities ? (opponents ? "BeTargetedByOpponents" : "BeTargeted")
+            : (spells ? "BeTargetedBySpells" : "BeTargetedByAbilities") + (opponents ? "OfOpponents" : "");
+    }
+
+    /// <summary>Whether the rule speaks of spells (or of abilities) as what can't target.</summary>
+    public static bool ByKind(CantBeTargeted cantBe, bool spells) =>
+        cantBe.By?.Any(x => x is "SpellsOrAbilities" || (spells ? x is "Spells" or "Spell" : x is "Abilities" or "Ability")) == true;
 
     static IEnumerable<Effect> Continuous(Effect effect) =>
         effect switch

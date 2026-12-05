@@ -185,7 +185,7 @@ public sealed record Skip(Selector Player = null, PhaseRef Phase = null, string 
 public sealed record RedirectDamage(Quantity Amount, Selector From, Selector To, Selector Source = null, bool Combat = false, bool ToAndBy = false, Duration Duration = null) : Effect;
 
 /// <summary>The head of a modal spell or ability: how many modes are chosen, and by whom when not the controller. The modes follow as <see cref="Mode"/> lines.</summary>
-public sealed record ChooseModes(string Count, Selector Chooser = null) : Effect;
+public sealed record ChooseModes(string Count, Selector Chooser = null, string Unchosen = null) : Effect;
 
 /// <summary>A choice among effects: riot's "with your choice of a +1/+1 counter or haste".</summary>
 public sealed record ChoiceOf(IReadOnlyList<Effect> Options) : Effect;

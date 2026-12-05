@@ -79,7 +79,8 @@ public sealed partial class Lowerer
         Rule<G.Mode>((g, ctx) => Lower(g.Effect, ctx) is Mode tiered ? tiered : new Mode(LowerAs<Effect>(g.Effect, ctx)));
 
         Rule<G.ChooseOne>((g, ctx) =>
-            new ChooseModes(g.Count.ToString(), g.Chooser is { } chooser ? Player(chooser) : null));
+            // "Choose one that hasn't been chosen [this turn] —": NeverChosen, NotChosenThisTurn.
+            new ChooseModes(g.Count.ToString(), g.Chooser is { } chooser ? Player(chooser) : null, g.Unchosen?.ToString()));
 
         Rule<G.PermanentEventTrigger>((g, ctx) =>
         {

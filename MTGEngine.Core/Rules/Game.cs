@@ -968,13 +968,24 @@ public sealed partial class Game
         max = Math.Min(max, modal.Modes.Count);
 
         List<int> chosen = [];
+        // "Choose one that hasn't been chosen [this turn]": the modes this permanent's choices have spent, since it
+        // entered or since the turn began.
+        HashSet<int> spent = [];
+        if (modal.Unchosen is { } unchosen && source is { } chooser)
+            for (var e = _log.Count - 1; e >= 0; e--)
+            {
+                if (_log[e] is ModesChosen { Source: var by, Modes: var before } && by == chooser)
+                    spent.UnionWith(before);
+                else if (unchosen == "NotChosenThisTurn" ? _log[e] is TurnBegan : _log[e] is ZoneMoved { To: Zone.Battlefield } entered && entered.Object == chooser)
+                    break;
+            }
         var options = modal.Modes.Select(m => Interpreter.Describe(m.Effect)).ToImmutableList();
         var entwined = entwine is not null && Decide(new YesNo(player, $"Pay entwine {entwine}?")).Yes;
         if (entwined)
             chosen.AddRange(Enumerable.Range(0, modal.Modes.Count));
         for (var i = 0; i < max && !entwined; i++)
         {
-            var remaining = Enumerable.Range(0, modal.Modes.Count).Where(m => !chosen.Contains(m)).ToList();
+            var remaining = Enumerable.Range(0, modal.Modes.Count).Where(m => !chosen.Contains(m) && !spent.Contains(m)).ToList();
             // A mode can be chosen only if its targets can be ("counter target spell" with nothing on the stack can't).
             var possible = remaining.Where(m => TargetsAvailable(TargetSlots.Of([modal.Modes[m].Effect]).ToList(), player, source)).ToList();
             if (possible.Count > 0 || chosen.Count >= min)
@@ -987,7 +998,7 @@ public sealed partial class Game
             chosen.Add(remaining[Math.Clamp(pick, 0, remaining.Count - 1)]);
         }
 
-        Emit(new ModesChosen(player, chosen.ToImmutableList()));
+        Emit(new ModesChosen(player, chosen.ToImmutableList(), modal.Unchosen is null ? null : source));
         _modeCost = chosen.Select(m => modal.Modes[m].Cost).OfType<PayMana>().Aggregate(entwined ? entwine : ManaCost.Free, (sum, cost) => sum.Plus(ManaCost.Parse(string.Concat(cost.Symbols))));
         // Escalate: its cost once for each mode chosen beyond the first.
         if (source is { } escalating && State.Object(escalating) is { } spellCard && KeywordCost(spellCard.Card, "Escalate") is PayMana escalate)

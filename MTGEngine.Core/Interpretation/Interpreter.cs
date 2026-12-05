@@ -1588,9 +1588,13 @@ public static class Interpreter
                 var by = cantBe.By ?? [];
                 if (by.Contains("Countered") && cantBe.Objects is Self)
                     return ctx;
-                var restriction = by.Contains("Countered") ? "BeCountered" : cantBe.Controller is not null ? "BeTargetedByOpponents" : "BeTargeted";
+                // "… of blue spells your opponents control this turn": the restriction spells out whose and which (Resolver.Barred).
+                var restriction = by.Contains("Countered") ? "BeCountered"
+                    : cantBe.ByQualifiers is { Count: > 0 } which
+                        ? $"BeTargetedBy|{(cantBe.Controller is null ? "" : "Opponents")}|{string.Join(',', by)}|{string.Join(',', which.Select(q => (q.Negated ? "!" : "") + q.Quality))}"
+                        : Characteristics.TargetingBar(cantBe);
                 var until = UntilTurn(cantBe.Duration, state);
-                if (until is null)
+                if (until is null || restriction is null)
                     return Skipped(game, cantBe, "duration", ctx);
                 foreach (var id in Resolver.Objects(cantBe.Objects, ctx))
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: [restriction]), effect, ctx)));

@@ -186,17 +186,24 @@ public sealed partial class Lowerer
             List<IrNode> rest = [];
             var by = Terms(g.By, ctx, rest);
             List<Qualifier> qualifiers = [];
+            QualifierChoice either = null;
             // "Aura spells", "abilities from artifact sources": the kind with its qualifiers (see TargetingObjects).
             foreach (var node in rest.ToList())
                 if (node is ObjectFilter { Kinds: { } kinds } qualified)
                 {
                     by.AddRange(kinds.Select(x => x.Value));
                     qualifiers.AddRange(qualified.Qualifiers ?? []);
+                    either ??= qualified.With?.OfType<QualifierChoice>().FirstOrDefault();
                     rest.Remove(node);
                 }
             if (by.Count == 0 || rest.Count > 0)
                 return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.CantBeTargeted));
-            return new CantBeTargeted(ctx.Subject ?? new Self(), by, g.Whose is null ? null : Lower(g.Whose, ctx) as Controlled, g.Period is null ? null : new ThisTurn(g.Period.Period.ToString()), OrNull(qualifiers));
+            var whose = g.Whose is null ? null : Lower(g.Whose, ctx) as Controlled;
+            var period = g.Period is null ? null : new ThisTurn(g.Period.Period.ToString());
+            // "Can't be the target of blue or black spells": of blue spells, and of black spells.
+            if (either is { Options.Count: > 1 })
+                return new Sequence(either.Options.Select(option => (Effect)new CantBeTargeted(ctx.Subject ?? new Self(), by, whose, period, [.. qualifiers, option])).ToList());
+            return new CantBeTargeted(ctx.Subject ?? new Self(), by, whose, period, OrNull(qualifiers));
         });
 
         Rule<G.CombatRestriction>((g, ctx) =>
@@ -251,9 +258,15 @@ public sealed partial class Lowerer
         Rule<G.UpToCount>((g, ctx) => LowerAs<Quantity>(g.Count, ctx));
         Rule<G.AtLeastCount>((g, ctx) => LowerAs<Quantity>(g.Count, ctx));
         Rule<G.EntersWithCounters>((g, ctx) =>
-            Lower(g.Counters, ctx) is CounterSpec spec
-                ? new PutCounters(null, spec with { Count = Multiply(spec.Count, g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx)) })
-                : new OpaqueEffect(ctx.TextOf(g), nameof(G.EntersWithCounters)));
+        {
+            if (Lower(g.Counters, ctx) is not CounterSpec spec)
+                return new OpaqueEffect(ctx.TextOf(g), nameof(G.EntersWithCounters));
+            var counters = new PutCounters(null, spec with { Count = Multiply(spec.Count, g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx)) });
+            // "… enters with two +1/+1 counters on it and with flying": the keyword is its own for as long as it stays.
+            return g.AlsoWith is { } also && Lower(also.With, ctx) is HasKeywords { Keywords.Count: > 0 } has
+                ? new Sequence([counters, new Pump(new Self(), Keywords: has.Keywords.Select(x => new KeywordInstance(x)).ToList())])
+                : counters;
+        });
     }
 
     /// <summary>The buffs a verb gives, before they're folded into a <see cref="Pump"/>.</summary>

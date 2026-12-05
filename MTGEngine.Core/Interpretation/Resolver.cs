@@ -642,9 +642,46 @@ public static class TargetSlots
     static bool Protected(GameState state, GameObject obj, PlayerId by, ObjectId? source)
     {
         var traits = Characteristics.Of(state, obj);
-        if (source is { } targeting && state.Object(targeting) is { } spell && (Keywords.ProtectedFrom(state, obj, traits, spell) || WardedFrom(state, obj, spell)))
+        var targeter = source is { } targeting ? state.Object(targeting) : null;
+        if (targeter is not null && (Keywords.ProtectedFrom(state, obj, traits, targeter) || WardedFrom(state, obj, targeter) || traits.Restrictions.Any(x => x.StartsWith("BeTargetedBy|") && Barred(state, x, obj, targeter))))
             return true;
-        return traits.HasKeyword("Shroud") || traits.Cant("BeTargeted") || (traits.HasKeyword("Hexproof") || traits.Cant("BeTargetedByOpponents")) && obj.Controller != by;
+        // "Can't be the target of spells" leaves abilities free to target it, and the other way round.
+        var kind = targeter is null || IsSpell(targeter) ? "BeTargetedBySpells" : "BeTargetedByAbilities";
+        return traits.HasKeyword("Shroud") || traits.Cant("BeTargeted") || traits.Cant(kind)
+            || (traits.HasKeyword("Hexproof") || traits.Cant("BeTargetedByOpponents") || traits.Cant(kind + "OfOpponents")) && obj.Controller != by;
+    }
+
+    /// <summary>
+    /// A one-shot "can't be the targets of blue spells your opponents control this turn", held as a restriction that
+    /// spells itself out: "BeTargetedBy|Opponents|Spells|Blue" (see the interpreter's CantBeTargeted).
+    /// </summary>
+    static bool Barred(GameState state, string restriction, GameObject obj, GameObject targeter)
+    {
+        var parts = restriction.Split('|');
+        if (parts.Length != 4 || parts[1] == "Opponents" && targeter.Controller == obj.Controller)
+            return false;
+        var qualifiers = parts[3].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.StartsWith('!') ? new Qualifier(x[1..], true) : new Qualifier(x)).ToList();
+        return QualifiedBy(state, parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries), qualifiers, targeter);
+    }
+
+    /// <summary>
+    /// Whether what targets is a spell rather than an ability of <paramref name="targeter"/>: it is on the stack, or
+    /// its targets are being looked for as it is cast (an instant, sorcery or aura card not yet there).
+    /// </summary>
+    static bool IsSpell(GameObject targeter) =>
+        targeter.Zone == Zone.Stack || targeter.Zone != Zone.Battlefield && (!targeter.Card.IsPermanentCard || targeter.Card.IsAura);
+
+    /// <summary>Whether the targeting spell, or the source of the targeting ability, is one the qualified rule speaks of.</summary>
+    static bool QualifiedBy(GameState state, IReadOnlyList<string> by, IReadOnlyList<Qualifier> qualifiers, GameObject targeter)
+    {
+        var isSpell = IsSpell(targeter);
+        if (by.Count > 0 && !by.Any(x => x is "SpellsOrAbilities" || (isSpell ? x is "Spells" or "Spell" : x is "Abilities" or "Ability")))
+            return false;
+        var relevant = qualifiers.Where(q => q.Quality.StartsWith("From") != isSpell).ToList();
+        if (relevant.Count == 0)
+            relevant = qualifiers.ToList();
+        var traits = Characteristics.Of(state, targeter);
+        return relevant.All(q => QualityFits(q.Quality.StartsWith("From") ? q.Quality[4..] : q.Quality, targeter, traits) != q.Negated);
     }
 
     /// <summary>
@@ -654,7 +691,6 @@ public static class TargetSlots
     /// </summary>
     static bool WardedFrom(GameState state, GameObject obj, GameObject targeter)
     {
-        var isSpell = targeter.Zone == Zone.Stack;
         foreach (var (effect, holder) in Characteristics.ActiveStatics(state))
         {
             if (effect is not CantBeTargeted { ByQualifiers: { Count: > 0 } qualifiers } rule)
@@ -669,14 +705,10 @@ public static class TargetSlots
             };
             if (!covers)
                 continue;
-            var by = rule.By ?? [];
-            if (by.Count > 0 && !by.Any(x => x is "SpellsOrAbilities" || (isSpell ? x == "Spells" : x == "Abilities")))
+            // "… of black or red spells your opponents control": not of its controller's own.
+            if (rule.Controller is not null && targeter.Controller == obj.Controller)
                 continue;
-            var relevant = qualifiers.Where(q => q.Quality.StartsWith("From") != isSpell).ToList();
-            if (relevant.Count == 0)
-                relevant = qualifiers.ToList();
-            var traits = Characteristics.Of(state, targeter);
-            if (relevant.All(q => QualityFits(q.Quality.StartsWith("From") ? q.Quality[4..] : q.Quality, targeter, traits) != q.Negated))
+            if (QualifiedBy(state, rule.By ?? [], qualifiers, targeter))
                 return true;
         }
         return false;

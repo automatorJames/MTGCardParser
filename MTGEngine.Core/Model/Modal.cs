@@ -1,7 +1,8 @@
 namespace MTGEngine.Core;
 
 /// <summary>A modal effect: "choose one —" and its bullet modes, which the lowering gives as a ChooseModes effect followed by Mode abilities on the next lines.</summary>
-public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes, Condition InsteadIf = null, string InsteadCount = null) : Effect;
+/// <param name="Unchosen">"Choose one that hasn't been chosen —": "NeverChosen", or "NotChosenThisTurn" where only this turn's choices are spent.</param>
+public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes, Condition InsteadIf = null, string InsteadCount = null, string Unchosen = null) : Effect;
 
 public static class Modal
 {
@@ -59,7 +60,7 @@ public static class Modal
                 continue;
             }
 
-            var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes), instead?.If, instead?.Count);
+            var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes), instead?.If, instead?.Count, choose.Unchosen);
             yield return WithEffect(ability, modal);
         }
     }

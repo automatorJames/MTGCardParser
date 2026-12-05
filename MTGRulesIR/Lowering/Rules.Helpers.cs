@@ -71,6 +71,9 @@ public sealed partial class Lowerer
             return new PlayerSelector(PlayerKind.Chosen);
         if (name.StartsWith("Enchanted"))
             return new PlayerSelector(PlayerKind.EnchantedPlayer);
+        // "Defending player's graveyard": the player attacked, not a player the step before spoke of.
+        if (name.StartsWith("DefendingPlayer"))
+            return new PlayerSelector(PlayerKind.DefendingPlayer);
         if (name.StartsWith("ThatPlayer") || name.StartsWith("Their"))
             return new PlayerSelector(PlayerKind.ThatPlayer);
 

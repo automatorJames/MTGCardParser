@@ -34,12 +34,18 @@ public sealed partial class Lowerer
         Rule<G.TargetingObjects>((g, ctx) =>
         {
             List<Qualifier> qualifiers = [];
+            // "Blue or black spells": either of them, kept as the choice it is (see CantBeTargeted).
+            QualifierChoice either = null;
             foreach (var node in LowerAll(g.Qualifier, ctx))
                 if (node is Qualifier qualifier)
                     qualifiers.Add(qualifier);
+                else if (node is QualifierChoice { Conjunction: Connective.And } all)
+                    qualifiers.AddRange(all.Options);
+                else if (node is QualifierChoice choice)
+                    either = choice;
             if (g.From is not null && Lower(g.From.Qualifier, ctx) is Qualifier source)
                 qualifiers.Add(source with { Quality = "From" + source.Quality });
-            return new ObjectFilter(Kinds: [new Term(g.Kinds.ToString(), nameof(G.TargetingKind))], Qualifiers: OrNull(qualifiers));
+            return new ObjectFilter(Kinds: [new Term(g.Kinds.ToString(), nameof(G.TargetingKind))], Qualifiers: OrNull(qualifiers), With: either is null ? null : [either]);
         });
 
         // Quantities and counters.
