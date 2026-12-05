@@ -5,7 +5,8 @@ namespace MTGEngine.Core;
 /// "if that spell is countered this way, exile it instead". Each object is held with its zone-change count, so the
 /// replacement follows the object and not a new one the card becomes after it moves.
 /// </summary>
-public sealed record ZoneReplacement(string Event, ImmutableList<(ObjectId Object, int ZoneChangeCount)> Objects, Zone To, int? ExpiresAfterTurn, ObjectFilter Any = null, PlayerId? Controller = null);
+/// <param name="Owner">Whose cards it applies to, for "would be put into your graveyard"; null for anyone's.</param>
+public sealed record ZoneReplacement(string Event, ImmutableList<(ObjectId Object, int ZoneChangeCount)> Objects, Zone To, int? ExpiresAfterTurn, ObjectFilter Any = null, PlayerId? Controller = null, PlayerId? Owner = null);
 
 /// <summary>"The next time you would draw a card this turn, … instead": what replaces the player's next draw, run as the source's controller's effect.</summary>
 public sealed record DrawReplacement(PlayerId Player, Effect Instead, ObjectId? Source, PlayerId Controller, int? ExpiresAfterTurn, bool Repeats = false);
@@ -156,6 +157,14 @@ public sealed partial class Game
         if (ZoneReplacementOf(replacement) is { Event: EntersUncast, Subject: ObjectSelector { Filter: var entering } } uncast)
         {
             Emit(new ZoneReplacementCreated(new ZoneReplacement(uncast.Event, [], uncast.To, expires ?? State.Turn, entering ?? new ObjectFilter(), ctx.Controller)));
+            return true;
+        }
+
+        // "If a card would be put into your graveyard from anywhere this turn, exile that card instead": whatever fits, while it lasts.
+        if (ZoneReplacementOf(replacement) is { Event: "IsPutIntoAGraveyard" or "IsPutIntoAGraveyardFromAnywhere", Subject: ObjectSelector { Quantifier: Quantifier.Any, Filter: var buried } } yard)
+        {
+            PlayerId? owner = (replacement.Would as ObjectEvent)?.ZoneOwner is PlayerSelector { Kind: PlayerKind.You } ? ctx.Controller : null;
+            Emit(new ZoneReplacementCreated(new ZoneReplacement(yard.Event, [], yard.To, expires ?? State.Turn, buried ?? new ObjectFilter(), ctx.Controller, owner)));
             return true;
         }
 
@@ -442,9 +451,15 @@ public sealed partial class Game
         // What would enter is judged as the permanent it would be.
         GameObject Judged(string name) => name == EntersUncast ? obj with { Zone = Zone.Battlefield } : obj;
 
+        // "If a card would be put into a graveyard from anywhere": a permanent or a spell on its way there is also judged as the card it would be.
+        bool Named(ObjectFilter filter, string name, PlayerId you, ObjectId? source, ObjectId? other) =>
+            Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, Judged(name), you, source, other)
+            || name is "IsPutIntoAGraveyard" or "IsPutIntoAGraveyardFromAnywhere" && obj.Zone is Zone.Battlefield or Zone.Stack
+                && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Graveyard }, you, source, other);
+
         foreach (var replacement in State.ZoneReplacementList)
-            if (replacement.To != zone && Fits(replacement.Event)
-                && (replacement.Objects.Contains((obj.Id, obj.ZoneChangeCount)) || replacement.Any is { } any && Filters.Matches(State, any with { Zone = null }, Judged(replacement.Event), replacement.Controller ?? obj.Controller, null)))
+            if (replacement.To != zone && Fits(replacement.Event) && (replacement.Owner is null || replacement.Owner == obj.Owner)
+                && (replacement.Objects.Contains((obj.Id, obj.ZoneChangeCount)) || replacement.Any is { } any && Named(any, replacement.Event, replacement.Controller ?? obj.Controller, null, null)))
                 return new Redirection(replacement.To);
 
         foreach (var source in State.Battlefield.ToList())
@@ -454,10 +469,18 @@ public sealed partial class Game
                     var applies = found.Subject switch
                     {
                         Self => obj.Id == source.Id,
-                        ObjectSelector selector => Filters.Matches(State, selector.Filter with { Zone = null }, Judged(found.Event), source.Controller, source.Id, selector.Other ? source.Id : null),
+                        ObjectSelector selector => Named(selector.Filter, found.Event, source.Controller, source.Id, selector.Other ? source.Id : null),
                         _ => false,
                     };
                     if (!applies)
+                        continue;
+                    // "Would be put into your graveyard", "… into an opponent's graveyard": whose card it is.
+                    if ((replacement.Would as ObjectEvent)?.ZoneOwner is PlayerSelector whose && !(whose.Kind switch
+                        {
+                            PlayerKind.You => obj.Owner == source.Controller,
+                            PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.YourOpponents => obj.Owner != source.Controller,
+                            _ => true,
+                        }))
                         continue;
                     // "You may put it on top of its owner's library instead."
                     if (found.Optional && !Decide(new YesNo(source.Controller, $"Put {obj.Card.Name} into {found.To} instead of {zone}?")).Yes)

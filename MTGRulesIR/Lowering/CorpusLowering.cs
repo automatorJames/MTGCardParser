@@ -187,6 +187,8 @@ public sealed class CorpusLowering
         abilities = SelfReferenceRepair.ChosenAnyTarget(abilities);
         // A number past twenty is one token with no value; the line's text says which it was (LargerNumbers).
         abilities = LargerNumbers.Restore(abilities, line.SourceText.FormattedText);
+        // "Would be put into your graveyard": whose graveyard, which the event doesn't keep (GraveyardOwners).
+        abilities = GraveyardOwners.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
         // Which abilities came from reminder text (the two passes above change no ability's place).
         var fromReminders = reminders.Select((reminder, at) => (reminder, at)).Where(x => x.reminder).Select(x => x.at).ToList();

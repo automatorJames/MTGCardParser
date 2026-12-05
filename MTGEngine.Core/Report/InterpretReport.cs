@@ -103,6 +103,7 @@ public sealed class InterpretReport
     }
 
     /// <summary>What keeps the engine from running a line of <paramref name="face"/>, by kind; none when it runs.</summary>
+
     static List<string> LineBlockers(CardRules face, LineRules line, bool permanent) =>
         CardDefinition.SameForKeywords(CardDefinition.WithoutCastingReminders(line)).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : CardDefinition.SpellKeywordAction(x)).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line)).Distinct().ToList();
 
@@ -215,7 +216,8 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _objectEvents =
     [
-        "EntersTheBattlefield", "CountersRemoved", "BecomesRenowned", "IsReturnedToHand", "DealsCombatDamageToEnchantedPlayer", "ControlLost", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
+        "EntersTheBattlefield", "CountersRemoved", "BecomesRenowned", "IsReturnedToHand", "DealsCombatDamageToEnchantedPlayer", "IsReturnedToYourHandFromTheBattlefield", "IsReturnedToAPlayersHand",
+        "IsPutIntoAGraveyardFromAnywhereOtherThanTheBattlefield", "PutIntoAnOpponentsGraveyardFromTheirLibrary", "PutIntoExile", "ExiledFromYourGraveyard", "DealsDamageToACreatureOrOpponent", "PutIntoAGraveyardFromAnywhere", "BecomesSaddled", "BlocksTwoOrMoreCreatures", "DealsNoncombatDamageToAnOpponent", "ExiledFromGraveyardsOrTheBattlefield", "ControlLost", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
         "IsPutIntoAGraveyard", "LeavesTheBattlefield", "LeavesTheBattlefieldWithoutDying", "IsPutIntoExileFromTheBattlefield", "Attacks", "AttacksOrBlocks",
         "CrewsAVehicle", "AttacksAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
@@ -259,7 +261,7 @@ public static class InterpreterSupport
         if (parts.All(x => x is StaticAbility || x is ReplacementAbility { Effect: EntersBattlefield }))
         {
             foreach (var statics in parts.OfType<StaticAbility>())
-                if (!IsStaticHandled(Characteristics.WithoutPhase(statics.Effect)))
+                if (!IsStaticHandled(Characteristics.WithoutPhase(statics.Effect)) && !FreeOnYourTurn(statics.Effect))
                     yield return $"StaticAbility[{statics.Effect.GetType().Name}]";
             yield break;
         }
@@ -442,7 +444,7 @@ public static class InterpreterSupport
             Animate { Duration: { } duration } when !Keeps(duration) => $"Animate.Duration[{Describe(duration)}]",
             Animate { Transforms: true } => "Animate.Transforms",
             ObjectSelector { Quantifier: Quantifier.Count, Count: null } => "ObjectSelector.Count",
-            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "TimesKicked" or "TimesMutated" or "DamageDealtToThisThisTurn" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "MostByAPlayer" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo" or "Once" or "AnyNumberOfTimes" or "HighestAmongOpponents" or "MostCardsInAnOpponentsHand") } special => $"Special.{special.Kind}",
+            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "TimesKicked" or "TimesMutated" or "DamageDealtToThisThisTurn" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "MostByAPlayer" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo" or "Once" or "AnyNumberOfTimes" or "HighestAmongOpponents" or "MostCardsInAnOpponentsHand" or "XPlusThree" or "XMinusOne" or "LowestAmongPlayers") } special => $"Special.{special.Kind}",
             Term { Vocabulary: "CardAspectWord" } aspect when aspect.Value is not ("Nonbasic" or "Token" or TypeChange.AllCreatureTypes) => $"Term[CardAspectWord.{aspect.Value}]",
             Variable { Name: not ("X" or "x") } variable => $"Variable.{variable.Name}",
             ObjectEvent objectEvent when objectEvent.Events.All(x => !_objectEvents.Contains(x)) => $"ObjectEvent.{objectEvent.Events.FirstOrDefault()}",
@@ -451,7 +453,7 @@ public static class InterpreterSupport
             TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" or "SearchedLibrary" } or PlayerAction { Action: "Sacrifice", What: null or ObjectSelector } } => null,
             TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor" or "DayNightChanged") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
             Delayed { When: PlayerAction or NamedEvent } delayed => $"Delayed[{delayed.When.GetType().Name}]",
-            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "ActivatesExhaustAbility" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard" or "Scries" or "GetsEnergy" or "IsDealtCombatDamage") => $"PlayerEvent.{playerEvent.Event}",
+            PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsSecondCardEachTurn" or "ActivatesExhaustAbility" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard" or "Scries" or "GetsEnergy" or "IsDealtCombatDamage" or "ShufflesLibrary" or "SearchesLibrary" or "DrawsThirdCardEachTurn" or "TurnsAPermanentFaceUp" or "PaysLife" or "Investigates" or "KicksASpell" or "RollsOneOrMoreDice" or "WinsACoinFlip" or "LosesACoinFlip") => $"PlayerEvent.{playerEvent.Event}",
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
             Term { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Value) => $"Term[PermanentDesignation.{designation.Value}]",
             Qualifier qualifier when qualifier.Vocabulary != "PermanentDesignation" && !_qualifierVocabularies.Contains(qualifier.Vocabulary ?? "") => $"Qualifier[{qualifier.Vocabulary}]",
@@ -596,7 +598,7 @@ public static class InterpreterSupport
             MustBlock { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBlock.Duration",
             MustBeBlocked { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBeBlocked.Duration",
             LabeledAbility { Word: "MaxSpeed", Ability: not (StaticAbility or TriggeredAbility or ActivatedAbility or EffectLine) } => "LabeledAbility.MaxSpeed",
-            KeywordCost keywordCost when !KeywordAbilities.CostHandled(keywordCost) => "KeywordCost",
+            KeywordCost keywordCost when !KeywordAbilities.CostHandled(keywordCost) && !Game.CastFromGraveyardFor(keywordCost.Keyword.Keyword) => "KeywordCost",
             CastBy cast when cast.Relation is not ("Control" or "Cast") || cast.Relation == "Cast" && (cast.From is not (null or "Graveyard" or "Exile" or "Hand" or "Library") || cast.During is not null) => $"CastBy.{cast.Relation}{(cast.ThisTurn ? ".ThisTurn" : "")}{(cast.From is not null ? ".From" : "")}",
             Timing timing when !Game.TimingKinds.Contains(timing.Kind) => $"Timing.{timing.Kind}",
             PayCost { Plus: not null } => "PayCost.Plus",
@@ -608,7 +610,7 @@ public static class InterpreterSupport
             KeywordLine line when line.Keywords.Any(x => CardDefinition.Normalize(x.Keyword) is "Vanishing" or "Fading" && x.Amount is not Fixed { Value: > 0 }) => "Keyword.Vanishing.Amount",
             KeywordLine line when line.Keywords.Any(x => CardDefinition.Normalize(x.Keyword) == "Foretell" && x.Cost is not PayMana) => "Keyword.Foretell.Cost",
             KeywordLine line when line.Keywords.Any(x => CardDefinition.Normalize(x.Keyword) == "Typecycling" && string.IsNullOrEmpty(x.Parameter)) => "Keyword.Typecycling.Type",
-            StaticAbility statics when !IsStaticHandled(Characteristics.WithoutPhase(statics.Effect)) => $"StaticAbility[{statics.Effect.GetType().Name}]",
+            StaticAbility statics when !IsStaticHandled(Characteristics.WithoutPhase(statics.Effect)) && !FreeOnYourTurn(statics.Effect) => $"StaticAbility[{statics.Effect.GetType().Name}]",
             _ => null,
         };
     }
@@ -621,6 +623,9 @@ public static class InterpreterSupport
             { Event: PlayerAction { Action: "GainedLife" or "LostLife" } } => true,
             _ => false,
         };
+
+    /// <summary>"Once during each of your turns, you may cast … without paying its mana cost": a permission the turn is part of.</summary>
+    static bool FreeOnYourTurn(Effect effect) => effect is MayPlayFrom from && Game.FreeOnYourTurn(from);
 
     static bool IsStaticHandled(Effect effect) =>
         effect switch

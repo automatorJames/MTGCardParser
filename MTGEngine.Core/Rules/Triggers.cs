@@ -472,6 +472,37 @@ public static class Triggers
             case PlayerEvent { Event: "CommitsACrime" } crime when ItemOf(evt) is { } criminal && criminal.Targets.Any(x => Victim(x, criminal.Controller, after)):
                 return new Matched(PlayerIs(crime.Player, criminal.Controller, source), TargetRef.Of(criminal.Controller));
 
+            // "Whenever a player kicks a spell": a spell cast with its kicker paid.
+            case PlayerEvent { Event: "KicksASpell" } kicks when evt is SpellCast { Item.Spell: { } kickedId } kickedCast && after.Object(kickedId)?.WasCastWith("Kicked") == true:
+                return new Matched(PlayerIs(kicks.Player, kickedCast.Item.Controller, source), TargetRef.Of(kickedCast.Item.Controller));
+
+            // "Whenever you roll one or more dice": the roll of one effect, however many dice it was.
+            case PlayerEvent { Event: "RollsOneOrMoreDice" } rolls when evt is ChoiceMade { Prompt: { Length: > 1 } die } rolled && die[0] == 'd' && char.IsDigit(die[1]):
+                return new Matched(PlayerIs(rolls.Player, rolled.Player, source), TargetRef.Of(rolled.Player));
+
+            case PlayerEvent { Event: "WinsACoinFlip" or "LosesACoinFlip" } flips when evt is ChoiceMade { Prompt: "flip" } flipped && flipped.Choice == (flips.Event == "WinsACoinFlip" ? "won" : "lost"):
+                return new Matched(PlayerIs(flips.Player, flipped.Player, source), TargetRef.Of(flipped.Player));
+
+            case PlayerEvent { Event: "ShufflesLibrary" } shuffles when evt is LibraryShuffled shuffled:
+                return new Matched(PlayerIs(shuffles.Player, shuffled.Player, source), TargetRef.Of(shuffled.Player));
+
+            case PlayerEvent { Event: "SearchesLibrary" } searches when evt is LibrarySearched searched:
+                return new Matched(PlayerIs(searches.Player, searched.Player, source), TargetRef.Of(searched.Player));
+
+            case PlayerEvent { Event: "DrawsThirdCardEachTurn" } third when evt is Drew { Card: not null } drawn:
+                return new Matched(PlayerIs(third.Player, drawn.Player, source) && after.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == drawn.Player && x.Card is not null) == 3, TargetRef.Of(drawn.Player));
+
+            // "Whenever you turn a permanent face up, put a +1/+1 counter on it": the permanent is what the ability is about.
+            case PlayerEvent { Event: "TurnsAPermanentFaceUp" } turns when evt is TurnedFace { FaceDown: false } turned && after.Object(turned.Object) is { Zone: Zone.Battlefield } shown:
+                return new Matched(PlayerIs(turns.Player, shown.Controller, source), TargetRef.Of(turned.Object));
+
+            // "Whenever you pay life, put that many blood counters on this enchantment."
+            case PlayerEvent { Event: "PaysLife" } pays when evt is LifeChanged { Reason: "cost", Delta: < 0 } paid:
+                return new Matched(PlayerIs(pays.Player, paid.Player, source), TargetRef.Of(paid.Player), Amount: -paid.Delta);
+
+            case PlayerEvent { Event: "Investigates" } investigates when evt is KeywordActionTaken { Keyword: "Investigate" } investigated:
+                return new Matched(PlayerIs(investigates.Player, investigated.Player, source), TargetRef.Of(investigated.Player));
+
             case PlayerEvent { Event: "Scries" } onlyScries when evt is Scryed { Surveil: false } scried:
                 return new Matched(PlayerIs(onlyScries.Player, scried.Player, source), TargetRef.Of(scried.Player));
 
@@ -720,6 +751,9 @@ public static class Triggers
                     Subject(trigger, died.Object, source, after, before),
                 "IsPutIntoAGraveyardFromAnywhere" or "IsPutIntoAGraveyard" when evt is ZoneMoved { To: Zone.Graveyard } toGraveyard =>
                     Subject(trigger, toGraveyard.Object, source, after, before),
+                // "Whenever another card is put into a graveyard from anywhere": the card as it is there.
+                "PutIntoAGraveyardFromAnywhere" when evt is ZoneMoved { To: Zone.Graveyard } anyYard =>
+                    Subject(trigger, anyYard.Object, source, after, before, judgedIn: Zone.Graveyard),
                 // "Whenever a land card is put into your graveyard from anywhere": judged as the card it now is in the graveyard.
                 "PutIntoYourGraveyardFromAnywhere" when evt is ZoneMoved { To: Zone.Graveyard } intoMine && after.Object(intoMine.Object)?.Owner == source.Controller =>
                     Subject(trigger, intoMine.Object, source, after, before, judgedIn: Zone.Graveyard),
@@ -731,6 +765,32 @@ public static class Triggers
                     Subject(trigger, leaves.Object, source, after, before),
                 "IsReturnedToHand" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } bounced =>
                     Subject(trigger, bounced.Object, source, after, before),
+                "BecomesSaddled" when evt is ChoiceRecorded { Kind: "SaddledTurn" } saddled =>
+                    Subject(trigger, saddled.Object, source, after, before),
+                // "Whenever this creature blocks two or more creatures."
+                "BlocksTwoOrMoreCreatures" when evt is BlockersDeclared several =>
+                    AnySubject(trigger, several.Blocks.GroupBy(b => b.Blocker).Where(g => g.Select(b => b.Attacker).Distinct().Count() > 1).Select(g => g.Key).ToList(), source, after),
+                "DealsNoncombatDamageToAnOpponent" when evt is DamageDealt { Combat: false, Source: { } burner, Target.IsPlayer: true } burned && burned.Target.Player != source.Controller =>
+                    Subject(trigger, burner, source, after, before) is { Fires: true } burn ? burn with { Subject = burned.Target, Bound = burner, Amount = burned.Amount } : null,
+                "ExiledFromGraveyardsOrTheBattlefield" when evt is ZoneMoved { From: Zone.Graveyard or Zone.Battlefield, To: Zone.Exile } away =>
+                    Subject(trigger, away.Object, source, after, before, judgedIn: Zone.Exile),
+                "IsReturnedToYourHandFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } toMine && after.Object(toMine.Object)?.Owner == source.Controller =>
+                    Subject(trigger, toMine.Object, source, after, before),
+                // "Whenever a permanent is returned to a player's hand, that player discards a card": the ability is about the player.
+                "IsReturnedToAPlayersHand" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } toTheirs && after.Object(toTheirs.Object) is { } returned =>
+                    Subject(trigger, toTheirs.Object, source, after, before) is { Fires: true } back ? back with { Subject = TargetRef.Of(returned.Owner), Bound = toTheirs.Object } : null,
+                "IsPutIntoAGraveyardFromAnywhereOtherThanTheBattlefield" when evt is ZoneMoved { To: Zone.Graveyard, From: not Zone.Battlefield } buried =>
+                    Subject(trigger, buried.Object, source, after, before, judgedIn: Zone.Graveyard),
+                "PutIntoAnOpponentsGraveyardFromTheirLibrary" when evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard } milledTheirs && after.Object(milledTheirs.Object)?.Owner != source.Controller =>
+                    Subject(trigger, milledTheirs.Object, source, after, before, judgedIn: Zone.Graveyard),
+                "PutIntoExile" when evt is ZoneMoved { To: Zone.Exile, From: not Zone.Exile } intoExile =>
+                    Subject(trigger, intoExile.Object, source, after, before, judgedIn: Zone.Exile),
+                "ExiledFromYourGraveyard" when evt is ZoneMoved { From: Zone.Graveyard, To: Zone.Exile } fromMine && after.Object(fromMine.Object)?.Owner == source.Controller =>
+                    Subject(trigger, fromMine.Object, source, after, before, judgedIn: Zone.Exile) is { Fires: true } gone ? gone with { Amount = 1 } : null,
+                // "Whenever this creature deals damage to a creature or opponent."
+                "DealsDamageToACreatureOrOpponent" when evt is DamageDealt { Source: { } reaver } reaved
+                    && (reaved.Target.IsPlayer ? reaved.Target.Player != source.Controller : reaved.Target.IsObject && after.Object(reaved.Target.Object.Value) is { } struck && Characteristics.Of(after, struck).IsCreature) =>
+                    Subject(trigger, reaver, source, after, before) is { Fires: true } dealt ? dealt with { Subject = reaved.Target, Bound = reaver, Amount = reaved.Amount } : null,
                 // "Whenever a creature deals combat damage to enchanted player": the player this curse is on.
                 "DealsCombatDamageToEnchantedPlayer" when evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } assailant } cursed && source.AttachedToPlayer == cursed.Target.Player =>
                     Subject(trigger, assailant, source, after, before) is { Fires: true } hit ? hit with { Bound = assailant, Amount = cursed.Amount } : null,

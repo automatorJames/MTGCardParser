@@ -41,6 +41,7 @@ public sealed partial class Game
         if (also is not null)
             options.Add(also);
         var lifeInstead = 0;
+        Cost alsoPaid = null;
         // Cast under a permission: for the cost it names rather than the mana cost, or with mana of any type.
         if (!free && alternative == -1 && obj.Zone is not Zone.Hand && PermissionFor(id, player) is { } permission)
         {
@@ -51,6 +52,8 @@ public sealed partial class Game
             }
             if (permission.AnyMana)
                 mana = AsGeneric(mana);
+            // "By paying 1 life in addition to their other costs."
+            alsoPaid = permission.Extra;
             // "Pay life equal to its mana value rather than pay its mana cost."
             if (permission.ForLife)
             {
@@ -73,6 +76,8 @@ public sealed partial class Game
             options.Add("DuringMainPhase");
         List<Effect> actions = [];
         if (lifeInstead > 0 && !PlanAdditional(new PayLife(new Fixed(lifeInstead)), player, id, 0, ref mana, actions, options))
+            return;
+        if (alsoPaid is not null && !PlanAdditional(alsoPaid, player, id, 0, ref mana, actions, options))
             return;
 
         if (alternative == FaceDownCast)
@@ -345,6 +350,8 @@ public sealed partial class Game
         var mana = permission?.Cost ?? obj.Card.ManaCost.WithX(0);
         if (permission?.AnyMana == true)
             mana = AsGeneric(mana);
+        if (permission?.Extra is { } extra && !AdditionalPayable(extra, player, obj.Id, 0))
+            return false;
         // "Pay life equal to its mana value rather than pay its mana cost": the life in place of the mana.
         if (permission?.ForLife == true)
         {

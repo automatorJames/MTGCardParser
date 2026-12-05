@@ -856,6 +856,9 @@ public sealed partial class Game
             // "You may cast spells from your hand without paying their mana costs", "you may cast dragon spells without paying their mana costs": a permanent's standing permission.
             else if (FreeCastGranted(obj, player))
                 actions.Add(new CastSpell(id, 0, Free: true));
+            // "Once during each of your turns, you may cast an instant or sorcery spell from your hand without paying its mana cost": offered beside paying for it.
+            if (!FreeCastGranted(obj, player) && FreeFromHand(obj, player) is not null)
+                actions.Add(new CastSpell(id, 0, Free: true));
             // Morph and disguise: cast it face down as a 2/2 creature for {3}, at sorcery speed.
             if (sorcerySpeed && FaceUpKeyword(card) is not null && ManaPayment.CanPay(state, player, ManaCost.Parse("{3}")))
                 actions.Add(new CastSpell(id, 0, Alternative: FaceDownCast));
@@ -910,12 +913,13 @@ public sealed partial class Game
                 && AdditionalPayable(disturb, player, obj.Id, 0) && TargetsAvailable(SpellSlots(disturbed), player, obj.Id))
                 actions.Add(new CastSpell(obj.Id, 0, Alternative: DisturbCast));
             actions.AddRange(GraveyardCastActions(obj, player, sorcerySpeed));
+            actions.AddRange(GraveyardKeywordActions(obj, player, sorcerySpeed));
             actions.AddRange(AftermathActions(obj, player, sorcerySpeed));
         }
         actions.AddRange(AdventureCastActions(player, sorcerySpeed));
         actions.AddRange(PreparedCastActions(player, sorcerySpeed));
 
-        foreach (var (permission, obj) in Permitted(player).Concat(StaticPermitted(player)).DistinctBy(x => x.Card.Id).ToList())
+        foreach (var (permission, obj) in Permitted(player).Concat(StaticPermitted(player)).DistinctBy(x => (x.Card.Id, x.Permission.Free)).ToList())
         {
             var card = obj.Card;
             if (card.IsLand)
@@ -1414,8 +1418,14 @@ public sealed partial class Game
                 CastPreparedCopy(prepared.Card, player, prepared.MaxX);
                 return;
             case CastSpell cast:
+            {
+                // A permission good once each turn is used by the spell cast under it.
+                var once = OncePermissionOf(cast, player);
                 Cast(cast.Card, player, cast.MaxX, cast.Free, cast.Alternative);
+                if (once is { } used && State.Object(cast.Card) is { Zone: Zone.Stack })
+                    Emit(new ChoiceRecorded(used, PermissionUsed, State.Turn.ToString()));
                 return;
+            }
             case TurnFaceUp turn:
                 TurnUp(turn.Permanent, pay: true);
                 return;

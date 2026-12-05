@@ -5,7 +5,9 @@ namespace MTGEngine.Core;
 /// turn, you may play that card". Good while the card stays where it was put (its zone-change count is unchanged)
 /// and until the turn it expires after; <see cref="Free"/> casts it without paying its mana cost.
 /// </summary>
-public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false);
+/// <param name="Extra">A cost paid in addition to the spell's others: "by paying 1 life in addition to their other costs".</param>
+/// <param name="Once">The permanent whose permission this is, when it may be used only once each turn.</param>
+public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false, Cost Extra = null, ObjectId? Once = null);
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
 public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnlyList<string> Modifiers, string Recipient, ObjectId Source, PlayerId Controller)
@@ -74,10 +76,94 @@ public sealed partial class Game
     /// play lands from the top of your library"), or a card's own from its graveyard or exile ("you may cast this card
     /// from your graveyard as long as you control a zombie").
     /// </summary>
+    /// <summary>The choice recorded on a permanent whose once-each-turn permission has been used: the turn it was used in.</summary>
+    public const string PermissionUsed = "PermissionUsedTurn";
+
+    /// <summary>"By paying 1 life in addition to their other costs", "by sacrificing a creature in addition to paying its other costs": the cost a permission adds; null for any other.</summary>
+    public static Cost AdditionalFor(Cost cost) =>
+        cost is PayLife { Amount: Fixed } or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: ObjectSelector } } ? cost : null;
+
+    /// <summary>
+    /// "Once during each of your turns, you may cast an instant or sorcery spell from your hand without paying its mana
+    /// cost", "… a spell from your hand or the top of your library …": a standing offer of a free cast on your turn.
+    /// </summary>
+    public static bool FreeOnYourTurn(MayPlayFrom from) =>
+        from.Duration is DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.You } } } && FreeOffer(from);
+
+    /// <summary>The offer itself; a static effect in force has had its "during your turn" taken off (Characteristics.During).</summary>
+    static bool FreeOffer(MayPlayFrom from) =>
+        from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: true, Using: null, Plays.Count: > 0, Duration: null or MTGRulesIR.Model.DuringPhase }
+        && from.Plays.All(x => x is { Verb: "Cast", What: ObjectSelector })
+        && (from is { From.Zone: nameof(Zone.Hand), Among: null } || from is { From: null, Among: Union { Members: { Count: > 0 } members } } && members.All(x => FromHand(x) || FromLibraryTop(x)));
+
+    static bool FromHand(Selector among) => among is ObjectSelector { Filter.Zone.Zone: nameof(Zone.Hand) };
+
+    static bool FromLibraryTop(Selector among) =>
+        among is ObjectSelector { Filter: { Zone.Zone: nameof(Zone.Library), Qualifiers: { } qualities } } && qualities.Any(x => x.Quality == "Top");
+
+    /// <summary>Whether <paramref name="source"/>'s permission <paramref name="effect"/> is one it gives only once each turn (the limit follows the ability).</summary>
+    bool OnceEachTurn(GameObject source, MayPlayFrom effect)
+    {
+        var abilities = Characteristics.AbilitiesOf(State, source);
+        for (var i = 0; i + 1 < abilities.Count; i++)
+            if (abilities[i] is StaticAbility { Effect: MayPlayFrom said } && (ReferenceEquals(said, effect) || said.Free == effect.Free && Equals(said.From, effect.From))
+                && abilities[i + 1] is ActivationLimits { ForCasting: true } limits && limits.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn)))
+                return true;
+        return false;
+    }
+
+    /// <summary>Whether <paramref name="source"/>'s once-each-turn permission has been used this turn.</summary>
+    bool UsedThisTurn(GameObject source) => source.Chosen(PermissionUsed) == State.Turn.ToString();
+
+    /// <summary>The permanent whose standing offer lets <paramref name="obj"/>, in <paramref name="player"/>'s hand, be cast without paying its mana cost now; null when none does.</summary>
+    GameObject FreeFromHand(GameObject obj, PlayerId player)
+    {
+        if (obj.Zone != Zone.Hand || obj.Card.IsLand || State.ActivePlayer != player)
+            return null;
+        foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
+            if (effect is MayPlayFrom offer && source.Controller == player && FreeOffer(offer)
+                && (offer.From is not null || offer.Among is Union union && union.Members.Any(FromHand))
+                && offer.Plays.Any(x => PlayableBy(x, obj, player, source.Id)) && !(OnceEachTurn(source, offer) && UsedThisTurn(source)))
+                return source;
+        return null;
+    }
+
+    /// <summary>The permanent to mark as used when <paramref name="cast"/> is taken: the one whose once-each-turn permission the cast is under, if any.</summary>
+    ObjectId? OncePermissionOf(CastSpell cast, PlayerId player)
+    {
+        if (cast.Alternative != -1 || State.Object(cast.Card) is not { } obj)
+            return null;
+        if (obj.Zone == Zone.Hand)
+            return cast.Free && !FreeCastGranted(obj, player) && FreeFromHand(obj, player) is { } source && Characteristics.StaticEffects(State).Any(x => x.Source.Id == source.Id && x.Effect is MayPlayFrom offer && FreeOffer(offer) && OnceEachTurn(source, offer))
+                ? source.Id : null;
+        return Permitted(player).Concat(StaticPermitted(player)).FirstOrDefault(x => x.Card.Id == cast.Card && x.Permission.Free == cast.Free).Permission?.Once;
+    }
+
+    /// <summary>"You may cast this card from your graveyard using its warp ability": the keyword whose cost the card may be cast for from there; null for any other permission.</summary>
+    public static string GraveyardKeyword(MayPlayFrom from) =>
+        from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Duration: null, From.Zone: nameof(Zone.Graveyard), Plays.Count: > 0, Using: KeywordCost { Keyword.Keyword: var keyword } }
+        && from.Plays.All(x => x.What is Self) && _keywordCasts.Any(x => x.Keyword == keyword) ? keyword : null;
+
+    /// <summary>Whether <paramref name="keyword"/> is a cost a card may be cast for from its graveyard when it says so ("using its blitz ability").</summary>
+    public static bool CastFromGraveyardFor(string keyword) => _keywordCasts.Any(x => x.Keyword == keyword);
+
+    /// <summary>The ways <paramref name="obj"/>, in its owner's graveyard, could be cast for a keyword's cost its own ability lets it be cast for from there.</summary>
+    IEnumerable<LegalAction> GraveyardKeywordActions(GameObject obj, PlayerId player, bool sorcerySpeed)
+    {
+        if (obj.Zone != Zone.Graveyard || obj.Owner != player || Forbidden(player, obj) || !(sorcerySpeed || obj.Card.Keywords.Contains("Flash")) || !TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
+            yield break;
+        foreach (var keyword in obj.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect is MayPlayFrom own ? GraveyardKeyword(own) : null).Where(x => x is not null).Distinct().ToList())
+            foreach (var cast in KeywordCastActions(obj, player).OfType<CastSpell>())
+                if (_keywordCasts.Any(x => x.Keyword == keyword && x.Index == cast.Alternative))
+                    yield return cast;
+    }
+
     public static bool PlayFromHandled(MayPlayFrom from) =>
+        FreeOnYourTurn(from) || GraveyardKeyword(from) is not null ||
         from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Plays.Count: > 0 }
         && from.Duration is null or While or DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.You } } }
-        && (from.Using is null || LifeForMana(from.Using) || from.Using is PayMana && from.Plays.All(x => x.What is Self))
+        && (from.Using is null || LifeForMana(from.Using) || from.Using is PayMana && from.Plays.All(x => x.What is Self)
+            || AdditionalFor(from.Using) is not null && from.From?.Zone is nameof(Zone.Graveyard) && from.Plays.All(x => x.What is ObjectSelector))
         && (from.From is { Zone: nameof(Zone.Library), Position: "Top" } && from.Plays.All(x => x.What is ObjectSelector)
             || from.From?.Zone is nameof(Zone.Graveyard) or nameof(Zone.Exile) && from.Plays.All(x => x.What is Self or ObjectSelector)
             // "You may play lands and cast spells from among cards exiled with this creature."
@@ -141,17 +227,33 @@ public sealed partial class Game
                     yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using)), top);
                     break;
                 }
+        // "Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost."
+        if (you.Library.Count > 0 && State.ActivePlayer == player && State.Object(you.Library[0]) is { Card.IsLand: false } freeTop)
+            foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
+                if (effect is MayPlayFrom { From: null, Among: Union offered } offer && source.Controller == player && FreeOffer(offer) && offered.Members.Any(FromLibraryTop)
+                    && offer.Plays.Any(x => PlayableBy(x, freeTop, player, source.Id)))
+                {
+                    var once = OnceEachTurn(source, offer);
+                    if (once && UsedThisTurn(source))
+                        continue;
+                    yield return (new PlayPermission(freeTop.Id, player, freeTop.ZoneChangeCount, null, true, Once: once ? source.Id : null), freeTop);
+                    break;
+                }
 
         // "You may play lands from your graveyard", "you may cast spells from among cards exiled with this creature": a
         // permanent's permission for the cards its filter names, in your graveyard or in exile.
         foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
             if (effect is MayPlayFrom { From.Zone: nameof(Zone.Graveyard) or nameof(Zone.Exile) } elsewhere && source.Controller == player && PlayFromHandled(elsewhere) && PermissionTimely(elsewhere, player) && elsewhere.Plays.All(x => x.What is ObjectSelector))
             {
+                // "Once during each of your turns, you may cast …": not again this turn.
+                var once = OnceEachTurn(source, elsewhere);
+                if (once && UsedThisTurn(source))
+                    continue;
                 var zone = elsewhere.From.Zone == nameof(Zone.Graveyard) ? Zone.Graveyard : Zone.Exile;
                 var yours = zone == Zone.Graveyard && elsewhere.From.Owner is null or PlayerSelector { Kind: PlayerKind.You };
                 foreach (var card in State.Objects.Values.Where(x => x.Zone == zone && !x.FaceDown && (!yours || x.Owner == player)).ToList())
                     if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using)), card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null), card);
             }
             else if (effect is MayPlayFrom { From: null } among && source.Controller == player && ExiledWithThis(among.Among) && PlayFromHandled(among) && PermissionTimely(among, player))
             {
@@ -164,7 +266,7 @@ public sealed partial class Game
         foreach (var obj in State.Objects.Values.Where(x => x.Owner == player && x.Zone is Zone.Graveyard or Zone.Exile && !x.FaceDown).ToList())
             foreach (var ability in obj.Card.Abilities.Concat(State.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(State)).SelectMany(x => x.Abilities ?? [])).OfType<StaticAbility>())
             {
-                if (ability.Effect is not MayPlayFrom own || !PlayFromHandled(own) || own.From?.Zone != obj.Zone.ToString() || !own.Plays.All(x => x.What is Self) || !own.Plays.Any(x => PlayableBy(x, obj, player, obj.Id)))
+                if (ability.Effect is not MayPlayFrom own || !PlayFromHandled(own) || own.Using is KeywordCost || own.From?.Zone != obj.Zone.ToString() || !own.Plays.All(x => x.What is Self) || !own.Plays.Any(x => PlayableBy(x, obj, player, obj.Id)))
                     continue;
                 if (ability.While is { } condition && Conditions.Evaluate(condition, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) != true)
                     continue;
