@@ -144,6 +144,9 @@ public sealed record ZoneRef(string Zone, Selector Owner = null, string Position
 /// <summary>An amount at or beyond a bound: "two or more" (">="), "two or fewer" ("<=").</summary>
 public sealed record Bound(Quantity Value, Comparison Comparison) : Quantity;
 
+/// <summary>Any one of several numbers: "with mana value 4 or 5", "with power 4, 5, or 6".</summary>
+public sealed record AnyOf(IReadOnlyList<Quantity> Values) : Quantity;
+
 /// <summary>A scaled amount with its rounding: "half the number of zombies you control, rounded down".</summary>
 public sealed record Scaled(Quantity Base, string Factor, string Rounding = null) : Quantity;
 

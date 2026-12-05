@@ -12,6 +12,12 @@ public sealed record GrantUntilEndOfTurn(Selector Objects, IReadOnlyList<Ability
 /// <summary>"Max speed —": the ability works while its controller's speed is 4.</summary>
 public sealed record AtMaxSpeed : Condition;
 
+/// <summary>
+/// "Solved —": the ability works once its Case has been solved. An ability of it already on the stack was activated
+/// or triggered while it was, and resolves though the Case has left since ("sacrifice this Case: …").
+/// </summary>
+public sealed record IsSolved : Condition;
+
 /// <summary>Sunburst's count: the colors of mana spent to cast the object.</summary>
 public sealed record ColorsSpentToCast : Quantity;
 

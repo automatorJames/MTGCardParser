@@ -176,7 +176,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _quantities =
     [
         typeof(Fixed), typeof(Variable), typeof(CountOf), typeof(MostInCommon), typeof(TotalOf), typeof(LifeTotal), typeof(DamageOrLifeTotal), typeof(Negated), typeof(Product), typeof(Arithmetic),
-        typeof(Adjusted), typeof(Scaled), typeof(CharacteristicOf), typeof(Special), typeof(Bound), typeof(Extreme), typeof(DistinctCount), typeof(Devotion), typeof(AmountThisWay), typeof(AmountOfManaSpent),
+        typeof(Adjusted), typeof(Scaled), typeof(CharacteristicOf), typeof(Special), typeof(Bound), typeof(AnyOf), typeof(Extreme), typeof(DistinctCount), typeof(Devotion), typeof(AmountThisWay), typeof(AmountOfManaSpent),
     ];
 
     static readonly HashSet<Type> _conditions =
@@ -713,7 +713,7 @@ public static class InterpreterSupport
             "CardType" or "CreatureType" or "LandType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype" or "ManaColor" => true,
             "TypeDesignation" => aspect.Value is "ChosenType" or "ChosenColor" or "EveryBasicLandType",
             "Supertype" => aspect.Value is "Snow" or "Legendary",
-            "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared" or "Renowned" or "Suspected",
+            "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared" or "Renowned" or "Suspected" or "Solved",
             nameof(ChosenCharacteristic) => aspect.Value is "ColorOfYourChoice" or "ColorOrColorsOfYourChoice" or "BasicLandTypeOfYourChoice" or "CreatureTypeOfYourChoice",
             _ => false,
         };

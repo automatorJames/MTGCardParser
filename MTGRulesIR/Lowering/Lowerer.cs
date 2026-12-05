@@ -43,6 +43,7 @@ public sealed partial class Lowerer
         RegisterRoundTwentyTwo();
         RegisterRoundTwentyThree();
         RegisterRoundTwentyFour();
+        RegisterRoundTwentyFive();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>
@@ -186,6 +187,16 @@ public sealed partial class Lowerer
             FlavorAbility { Ability: StaticAbility { While: { } held } statics } when typeof(T) == typeof(Effect) => (T)(IrNode)new Lasting(statics.Effect, new While(held)),
             LabeledAbility { Ability: TriggeredAbility { If: null } trigger } when typeof(T) == typeof(Effect) => (T)(IrNode)new Delayed(trigger.Trigger, trigger.Effect),
             While lasting when typeof(T) == typeof(Condition) => (T)(IrNode)lasting.Condition,
+            // "Costs {1} less to cast during your turn": while it's that turn or step.
+            DuringPhase during when typeof(T) == typeof(Condition) => (T)(IrNode)new ItsPhase(during.Phase),
+            // "Create a 1/1 green snake creature token, a 2/2 green wolf creature token, and …": each is created.
+            TokenSpecWithCount counted when typeof(T) == typeof(Effect) => (T)(IrNode)new CreateTokens(counted.Token, counted.Count),
+            // "Until end of turn, A, and B", "if it's a creature, A, and B": a duration or condition said before the
+            // steps it covers, which Seq gives to what follows it.
+            UntilPhase lead when typeof(T) == typeof(Effect) => (T)(IrNode)new LeadIn(Lasts: lead),
+            // ("If it's a creature" there is about what the step before acted on, not the card.)
+            Timing { Kind: "If", If: { } leading } when typeof(T) == typeof(Effect) =>
+                (T)(IrNode)new LeadIn(If: leading is IsKind { Object: Self } kind && ctx.TextOf(source)?.StartsWith("if it's ", StringComparison.Ordinal) == true ? kind with { Object = new Reference(null, "it") } : leading),
             Scaled { Base: LifeTotal } scaled when typeof(T) == typeof(Cost) => (T)(IrNode)new PayLife(scaled),
             Effect effect when typeof(T) == typeof(Cost) => (T)(IrNode)new ActionCost(effect),
             KeywordInstance keyword when typeof(T) == typeof(Cost) => (T)(IrNode)new KeywordCost(keyword),

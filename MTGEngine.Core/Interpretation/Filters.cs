@@ -150,7 +150,7 @@ public static class Filters
         };
 
     /// <summary>The designations the engine tracks: equipped, enchanted, face down, monstrous, modified.</summary>
-    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Enchanted", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained", "Renowned", "Suspected"];
+    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Enchanted", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained", "Renowned", "Suspected", "Solved"];
 
     public static bool Designated(GameState state, GameObject obj, string designation)
     {
@@ -167,6 +167,8 @@ public static class Filters
             "Saddled" => state is not null && obj.Chosen("SaddledTurn") == state.Turn.ToString(),
             "Prepared" => Game.IsPrepared(obj),
             "Renowned" => obj.CountersOf("renowned") > 0 || obj.Chosen("Renowned") == "true",
+            // A Case that has been solved: recorded on the permanent as it's solved.
+            "Solved" => obj.Chosen("Solved") == "true",
             "Suspected" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Suspected") == true && x.ActiveIn(state)),
             "Monstrous" => obj.CountersOf("monstrous") > 0,
             "Modified" => obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous")) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
@@ -339,6 +341,9 @@ public static class Filters
                 return Conditions.CastDuringHolds(obj, during.Phase);
             case HasStats stats:
                 return (stats.Power is not Fixed p || traits.Power == p.Value) && (stats.Toughness is not Fixed t || traits.Toughness == t.Value);
+            // "With mana value 4 or 5", "with power 4, 5, or 6": any one of the numbers.
+            case CharacteristicBound { Value: AnyOf several } bound:
+                return bound.Characteristics.All(characteristic => several.Values.OfType<Fixed>().Any(x => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, x.Value)));
             case CharacteristicBound bound when ctx is not null:
             {
                 var threshold = Quantities.Evaluate(bound.Value, ctx);

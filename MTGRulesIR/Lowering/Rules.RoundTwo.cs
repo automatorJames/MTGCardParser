@@ -55,7 +55,10 @@ public sealed partial class Lowerer
         Rule<G.ImperativePair>((g, ctx) => Lower(g.Actions, ctx));
         Rule<G.BothSubjectsDo>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
         Rule<G.AndThen>((g, ctx) => LowerAs<Effect>(g.Effect, ctx));
-        Rule<G.FlavorWordAbility>((g, ctx) => new FlavorAbility(ctx.TextOf(g)?.Split('—')[0].Trim(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)));
+        // "To solve — you control three or more artifacts": what follows is a condition, not an ability.
+        Rule<G.FlavorWordAbility>((g, ctx) => ctx.TextOf(g)?.Split('—')[0].Trim() is "to solve"
+            ? LowerAs<Condition>(g.Ability, ctx) is { } solves and not IOpaque ? ToSolve(solves) : new FlavorAbility("to solve", new OpaqueAbility(ctx.TextOf(g.Ability), "ToSolve"))
+            : new FlavorAbility(ctx.TextOf(g)?.Split('—')[0].Trim(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)));
         Rule<G.WhereXIs>((g, ctx) => new LetVariable(LowerAs<Effect>(g.Effect, ctx), "X", LowerAs<Quantity>(g.Definition, ctx)));
         Rule<G.DurationFirstEffect>((g, ctx) => WithSubject(ctx, g.Subject, () => Lasting(LowerAs<Effect>(g.Predicate, ctx), DurationOf(Lower(g.Duration, ctx)))));
         Rule<G.EffectIfCondition>((g, ctx) => WithSubject(ctx, g.Subject, () => new Conditional(LowerAs<Condition>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx))));
@@ -407,6 +410,11 @@ public sealed partial class Lowerer
             else if (part is not null)
                 steps.Add(part);
 
+        // A duration or condition said before the steps it covers (see Coerce).
+        if (steps.Count > 1 && steps[0] is LeadIn { Lasts: { } lasts })
+            return new Lasting(Seq([.. steps.Skip(1)]), lasts);
+        if (steps.Count > 1 && steps[0] is LeadIn { If: { } leading })
+            return new Conditional(leading, Seq([.. steps.Skip(1)]));
         return steps.Count == 1 ? steps[0] : new Sequence(steps);
     }
 

@@ -33,7 +33,7 @@ public static class History
         "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "DealtDamage", "DealtDamageToYou",
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard",
-        "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield",
+        "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage",
     ];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
@@ -234,6 +234,8 @@ public static class History
                     "DidntAttack" => events.OfType<AttackersDeclared>().Any(x => x.Attackers.Any(id => about(id, Zone.Battlefield))) ? 0 : 1,
                     "WasDealtDamage" => events.OfType<DamageDealt>().Count(x => x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)),
                     "DealtDamage" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && about(dealer, Zone.Battlefield)),
+                    // "Three or more sources you controlled dealt damage this turn": each source once.
+                    "SourceDealtDamage" => events.OfType<DamageDealt>().Where(x => x.Source is { } dealer && about(dealer, Zone.Battlefield)).Select(x => x.Source).Distinct().Count(),
                     "DealtDamageToYou" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && x.Target.Player == you && about(dealer, Zone.Battlefield)),
                     "DealtDamageToAnOpponent" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && x.Target.IsPlayer && x.Target.Player != you && about(dealer, Zone.Battlefield)),
                     // "If a nonland permanent left the battlefield this turn".

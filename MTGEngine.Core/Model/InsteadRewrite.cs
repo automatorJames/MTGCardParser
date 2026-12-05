@@ -76,6 +76,10 @@ public static class InsteadRewrite
             ActivatedAbility activated => activated with { Effect = RewriteEffect(activated.Effect) },
             LoyaltyAbility loyalty => loyalty with { Effect = RewriteEffect(loyalty.Effect) },
             ChapterAbility chapter => chapter with { Effect = RewriteEffect(chapter.Effect) },
+            // "Channel — {x}{g}{g}, discard this card: …. It becomes a 0/0 green spirit creature with haste. It's still a land."
+            ZoneAbility zoned => zoned with { Ability = zoned.Ability with { Effect = RewriteEffect(zoned.Ability.Effect) } },
+            LabeledAbility labeled => labeled with { Ability = RewriteAbility(labeled.Ability) },
+            FlavorAbility flavor => flavor with { Ability = RewriteAbility(flavor.Ability) },
             _ => ability,
         };
 

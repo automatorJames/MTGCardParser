@@ -12,18 +12,19 @@ namespace MTGEngine.Core;
 /// </summary>
 public sealed partial class Game
 {
-    static readonly ConditionalWeakTable<CardDefinition, Replacement[]> _standingByCard = new();
+    static readonly ConditionalWeakTable<CardDefinition, (Replacement Replacement, Condition While)[]> _standingByCard = new();
 
     /// <summary>The standing replacements a card states, found once per definition.</summary>
-    static Replacement[] StandingOf(CardDefinition card) =>
-        _standingByCard.GetValue(card, static stated => stated.Abilities.Select(StandingIn).Where(x => x is not null).ToArray());
+    static (Replacement Replacement, Condition While)[] StandingOf(CardDefinition card) =>
+        _standingByCard.GetValue(card, static stated => stated.Abilities.Select(StandingIn).Where(x => x.Replacement is not null).ToArray());
 
-    static Replacement StandingIn(Ability ability) =>
+    /// <summary>A standing replacement an ability states, and the condition it holds under ("solved — if one or more tokens would be created …").</summary>
+    static (Replacement Replacement, Condition While) StandingIn(Ability ability) =>
         ability switch
         {
-            ReplacementAbility { Effect: Replacement replacement } when IsStandingReplacement(replacement) => replacement,
-            StaticAbility { Effect: Replacement replacement, While: null } when IsStandingReplacement(replacement) => replacement,
-            _ => null,
+            ReplacementAbility { Effect: Replacement replacement } when IsStandingReplacement(replacement) => (replacement, null),
+            StaticAbility { Effect: Replacement replacement } statics when IsStandingReplacement(replacement) => (replacement, statics.While),
+            _ => (null, null),
         };
 
     static Effect Unwrapped(Effect effect) => effect is Instead instead ? instead.Effect : effect;
@@ -69,8 +70,9 @@ public sealed partial class Game
             var stated = StandingOf(holder.Card);
             if (stated.Length == 0 || holder.FaceDown)
                 continue;
-            foreach (var replacement in stated)
-                if (replacement.Would is WouldHappen { What: T } would && !State.Temporary.Any(x => x.Target == holder.Id && x.LosesAbilities))
+            foreach (var (replacement, held) in stated)
+                if (replacement.Would is WouldHappen { What: T } would && !State.Temporary.Any(x => x.Target == holder.Id && x.LosesAbilities)
+                    && (held is null || Conditions.Evaluate(held, EffectContext.Snapshot(State, holder.Controller, holder.Id)) == true))
                     yield return (replacement, would, holder);
         }
     }

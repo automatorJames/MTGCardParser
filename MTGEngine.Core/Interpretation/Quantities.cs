@@ -68,6 +68,9 @@ public static class Quantities
             // Strive: "for each target beyond the first", of the targets chosen as the spell is cast.
             case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Target) }], Qualifiers: [{ Quality: nameof(Distinction.BeyondTheFirst) }] } } }:
                 return Math.Max(0, ctx.TargetsBySelector.Values.Sum(x => x.Count) - 1);
+            // "For each creature blocking it beyond the first": the blockers, less one.
+            case CountOf { Of: ObjectSelector { Filter: { Qualifiers: { } beyond } blocking } blockers } when beyond.Any(q => q.Quality == nameof(Distinction.BeyondTheFirst)):
+                return Math.Max(0, Resolver.Objects(blockers with { Filter = blocking with { Qualifiers = [.. beyond.Where(q => q.Quality != nameof(Distinction.BeyondTheFirst))] } }, ctx).Count - 1);
             // "The number of cards you've drawn this turn", "other spells you've cast this turn", "permanents you've sacrificed this turn".
             case CountOf { Of: ObjectSelector { Filter.With: { } with } acted } when with.OfType<ActedOn>().FirstOrDefault() is { Span: "ThisTurn" or null } actedOn:
             {
@@ -294,6 +297,8 @@ public static class Conditions
                 return ctx.Source is { } tappedSource && ctx.State.Object(tappedSource) is { Tapped: true };
             case AtMaxSpeed:
                 return ctx.State.Player(ctx.Controller).Speed >= 4;
+            case IsSolved:
+                return ctx.Source is { } solvable && (ctx.State.Object(solvable) is not { Zone: Zone.Battlefield } theCase || Filters.Designated(ctx.State, theCase, "Solved"));
             case AbilityResolvedNthTime nth when Ordinal(nth.Ordinal) is { } wanted:
                 return ctx.Source is { } resolving && (ctx.State.AbilityResolutionsThisTurn?.GetValueOrDefault(resolving) ?? 0) == wanted;
             case Evolves:
@@ -434,7 +439,9 @@ public static class Conditions
             case Controls controls:
             {
                 var players = Resolver.Players(controls.Player, ctx);
-                var objects = Resolver.Objects(controls.Objects, ctx).Select(state.Object).Where(x => x is { Zone: Zone.Battlefield }).ToList();
+                // "You control no suspected skeletons": none of all there are (a count of zero would pick none of them).
+                var objects = Resolver.Objects(controls.Objects is ObjectSelector { Count: Fixed { Value: 0 } } none ? none with { Quantifier = Quantifier.All, Count = null } : controls.Objects, ctx)
+                    .Select(state.Object).Where(x => x is { Zone: Zone.Battlefield }).ToList();
                 // "Three or more creatures with different powers": distinct among the player's own.
                 if (controls.Objects is ObjectSelector { Filter: { } distinct } && distinct.With?.Any(x => x is Distinct) == true)
                     objects = Filters.DistinctBy(state.Battlefield.Where(x => players.Contains(x.Controller) && Filters.Matches(state, distinct, x, ctx.Controller, ctx.Source, ctx: ctx)), distinct, state, x => x).ToList();
@@ -459,7 +466,7 @@ public static class Conditions
             }
             case ThereAre exist:
             {
-                var objects = Resolver.Objects(exist.Objects, ctx);
+                var objects = Resolver.Objects(exist.Objects is ObjectSelector { Count: Fixed { Value: 0 } } none ? none with { Quantifier = Quantifier.All, Count = null } : exist.Objects, ctx);
                 if (exist.Objects is ObjectSelector { Count: Fixed { Value: 0 } })
                     return objects.Count == 0;
                 if (exist.Objects is ObjectSelector { Count: Bound bound } && Quantities.Evaluate(bound.Value, ctx) is { } threshold)

@@ -1033,11 +1033,12 @@ public static class Interpreter
                 return Execute(new KeywordAction([new KeywordInstance("Suspect")], Objects: suspected.Objects ?? new Self()), ctx);
 
             // "It becomes renowned": recorded on the permanent (Filters.Designated).
-            case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Renowned" }], Negated: false } renowned:
+            // A Case becomes solved the same way.
+            case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Renowned" or "Solved" } designation], Negated: false } renowned:
             {
                 foreach (var id in renowned.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(renowned.Objects, ctx))
                     if (state.Object(id) is { Zone: Zone.Battlefield })
-                        game.Emit(new ChoiceRecorded(id, "Renowned", "true"));
+                        game.Emit(new ChoiceRecorded(id, designation.Value, "true"));
                 return ctx;
             }
 
@@ -1701,6 +1702,13 @@ public static class Interpreter
             }
 
             // "Exile the top x cards of their library face down. You may look at and play those cards …": a permission for the cards named, granted like a play of them.
+            // "Until end of turn, you may play lands and cast spells from the top of your library": what a permanent with
+            // the words would allow, held on the source for the turn (Game.StaticPermitted).
+            case MayPlayFrom { From: { Zone: nameof(Zone.Library), Position: "Top" }, Duration: UntilPhase { Phase.Phase: "EndOfTurn" } or ThisTurn } fromTop
+                when ctx.Source is { } holding && state.Object(holding) is { Zone: Zone.Battlefield } && Game.PlayFromHandled(fromTop with { Duration = null }):
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(holding, 0, 0, [], state.Turn, Abilities: [new StaticAbility(fromTop with { Duration = null })])));
+                return ctx;
+
             case MayPlayFrom from when from.Among is not null || from.Plays.All(x => x.What is Self) || from.Plays.All(x => x.What is Reference) || from.From is { Zone: nameof(Zone.Graveyard) or nameof(Zone.Exile) } && from.Plays.All(x => x.What is ObjectSelector):
             {
                 var player = from.Player is null ? ctx.Controller : Resolver.Players(from.Player, ctx).FirstOrDefault(ctx.Controller);
@@ -2000,8 +2008,9 @@ public static class Interpreter
             }
 
             // "This turn, each creature you control enters with an additional +1/+1 counter on it": an entry replacement its source has for that long.
-            case EntersBattlefield { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } } lasting when ctx.Source is { } replacer && state.Object(replacer) is { Zone: Zone.Battlefield }:
-                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(replacer, 0, 0, [], state.Turn, Abilities: [new ReplacementAbility(lasting with { Duration = null })])));
+            // ("Until your next turn, … each creature you control enters with …" likewise, through the turn before it.)
+            case EntersBattlefield { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } or UntilPhase { Phase: { Phase: "Turn", Next: true } } } lasting when ctx.Source is { } replacer && state.Object(replacer) is { Zone: Zone.Battlefield }:
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(replacer, 0, 0, [], UntilTurn(lasting.Duration, state, ctx.Controller) is { } through and >= 0 ? through : state.Turn, Abilities: [new ReplacementAbility(lasting with { Duration = null })])));
                 return ctx;
 
             // "If a creature enters this way, it enters with an additional +1/+1 counter on it": a step after the move, so the

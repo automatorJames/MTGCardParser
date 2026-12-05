@@ -889,7 +889,7 @@ public sealed partial class Game
                     continue;
                 if (limits.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once)) && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0)
                     continue;
-                if (zoned.Ability.Effect is Conditional { If: AtMaxSpeed, Else: null } && state.Player(player).Speed < 4)
+                if (Withheld(zoned.Ability.Effect, obj, player))
                     continue;
                 // Ninjutsu: once blockers are declared, on your own turn.
                 if (zoned.Ability.Effect is NinjutsuEnter && (state.Step != Step.DeclareBlockers || state.ActivePlayer != player))
@@ -961,7 +961,7 @@ public sealed partial class Game
                         if (sorceryOnly && !sorcerySpeed)
                             continue;
                         // "Max speed — {ability}" can be activated only at max speed.
-                        if (activated.Effect is Conditional { If: AtMaxSpeed, Else: null } && state.Player(player).Speed < 4)
+                        if (Withheld(activated.Effect, obj, player))
                             continue;
                         if (onceEachTurn && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0)
                             continue;
@@ -1586,6 +1586,11 @@ public sealed partial class Game
         Emit(new AbilityActivated(item));
     }
 
+    /// <summary>"Max speed — {ability}" before its controller is at max speed, "solved — {ability}" of a Case not yet solved: not to be activated.</summary>
+    bool Withheld(Effect effect, GameObject obj, PlayerId player) =>
+        effect is Conditional { If: AtMaxSpeed, Else: null } && State.Player(player).Speed < 4
+        || effect is Conditional { If: IsSolved, Else: null } && !Filters.Designated(State, obj, "Solved");
+
     /// <summary>
     /// Targets for each slot, chosen by <paramref name="player"/>; null when a required slot has no legal target. A
     /// triggered ability's targets are judged with what set it off: <paramref name="about"/> ("target creature that
@@ -1604,6 +1609,15 @@ public sealed partial class Game
             // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can.
             var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosenSoFar, about, amount).Where(c => c.IsPlayer || !targets.Contains(c)).ToImmutableList();
             var shared = slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates } ? predicates.OfType<SharedController>().FirstOrDefault()?.Which : null;
+            // "Another target creature with the same controller": as the object targets chosen before it.
+            if (slot.Selector is ObjectSelector { Filter.With: { } after } && after.OfType<SharedController>().Any(s => s.Which == "WithEarlier"))
+                candidates = candidates.Where(c => c.IsObject && targets.Where(t => t.IsObject).All(t => State.Object(t.Object.Value)?.Controller == State.Object(c.Object.Value)?.Controller)).ToImmutableList();
+            // And the target before it is one that leaves such a target to choose.
+            if (slots.Skip(slots.IndexOf(each) + 1).FirstOrDefault(s => s.Selector is ObjectSelector { Filter.With: { } later } && later.OfType<SharedController>().Any(c => c.Which == "WithEarlier")) is { } partner)
+            {
+                var partners = TargetSlots.Candidates(partner, this, player, source, x, chosenSoFar, about, amount).Where(c => c.IsObject).ToList();
+                candidates = candidates.Where(c => c.IsObject && partners.Any(p => !p.Equals(c) && State.Object(p.Object.Value)?.Controller == State.Object(c.Object.Value)?.Controller)).ToImmutableList();
+            }
             // "Two target creatures controlled by the same opponent": none of the chooser's own.
             if (shared == "SameOpponent")
                 candidates = candidates.Where(c => c.IsObject && State.Object(c.Object.Value)?.Controller != player).ToImmutableList();

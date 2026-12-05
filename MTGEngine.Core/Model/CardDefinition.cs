@@ -434,7 +434,9 @@ public sealed record CardDefinition(
     public static Ability Unwrap(Ability ability) =>
         ability switch
         {
-            LabeledAbility { Word: "MaxSpeed" } maxSpeed => AtMaxSpeed(Unwrap(maxSpeed.Ability)),
+            LabeledAbility { Word: "MaxSpeed" } maxSpeed => Under(Unwrap(maxSpeed.Ability), new AtMaxSpeed()),
+            // "Solved — {ability}": the Case's ability once it has been solved.
+            FlavorAbility { Name: "solved" } solved => Under(Unwrap(solved.Ability), new IsSolved()),
             LabeledAbility labeled => Unwrap(labeled.Ability),
             FlavorAbility flavor => Unwrap(flavor.Ability),
             // "You may play lands from the top of your library", "you may cast this card from your graveyard as long as
@@ -604,9 +606,9 @@ public sealed record CardDefinition(
         };
 
     /// <summary>A "max speed —" ability, working only while its controller's speed is 4.</summary>
-    static Ability AtMaxSpeed(Ability ability)
+    /// <summary>An ability that works only while <paramref name="condition"/> holds: "max speed — …", "solved — …".</summary>
+    static Ability Under(Ability ability, Condition condition)
     {
-        var condition = new AtMaxSpeed();
         return ability switch
         {
             StaticAbility statics => statics with { While = statics.While is null ? condition : new And([statics.While, condition]) },
@@ -614,6 +616,8 @@ public sealed record CardDefinition(
             TriggeredAbility trigger => trigger with { If = trigger.If is null ? condition : new And([trigger.If, condition]) },
             ActivatedAbility activated => new ActivatedAbility(activated.Costs, new Conditional(condition, activated.Effect)) is var gated ? gated : activated,
             ZoneAbility zoned => zoned with { Ability = new ActivatedAbility(zoned.Ability.Costs, new Conditional(condition, zoned.Ability.Effect)) },
+            // "Solved — if one or more tokens would be created under your control, …": the replacement, while it holds.
+            ReplacementAbility { Effect: Replacement } replaces => new StaticAbility(replaces.Effect, condition),
             _ => ability,
         };
     }

@@ -252,7 +252,7 @@ public sealed partial class Lowerer
         // Conditions.
         Rule<G.TotalCharacteristicCondition>((g, ctx) =>
             new CompareCount(
-                new CharacteristicOf(LowerAs<Selector>(g.Group, ctx), g.Characteristic.ToString()),
+                new TotalOf(LowerAs<Selector>(g.Group, ctx), g.Characteristic.ToString()),
                 g.Comparison == G.Comparison.Less ? Comparison.LessOrEqual : Comparison.GreaterOrEqual,
                 QuantityOf(g.Quantity)));
         Rule<G.DidntPutCardCondition>((g, ctx) =>

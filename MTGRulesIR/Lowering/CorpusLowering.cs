@@ -122,6 +122,17 @@ public sealed class CorpusLowering
                             abilities[^1] = merged;
                             continue;
                         }
+                        // "{2}{u}, sacrifice this case: put four +1/+1 counters on target noncreature artifact. It becomes a 0/0
+                        // bird creature with flying in addition to its other types": what the next sentence makes of a thing
+                        // the ability named is one of its steps, not a static ability of the card.
+                        if (ability is StaticAbility { While: null } said
+                            && (said.Effect switch { Animate animate => animate.Objects, BecomesAspect becomes => becomes.Objects, Pump pump => pump.Objects, _ => null }) is Reference named
+                            && (named.Binding is not null || named.Text?.StartsWith("that ", StringComparison.Ordinal) == true) && !reminder && abilities.Count > 0 && reminders[^1] == reminder && Continue(abilities[^1], said.Effect) is { } made)
+                        {
+                            ctx.Record(made, glyph);
+                            abilities[^1] = made;
+                            continue;
+                        }
                         // "Whenever …, put a +1/+1 counter on this creature. Scry 1.", "• Draw a card. Empower Jace 2.": a keyword
                         // action after the first sentence of a permanent's ability or of a mode is one of its steps. (After a
                         // spell's sentence it stays a line of its own, which is carried out as the spell's in its place.)

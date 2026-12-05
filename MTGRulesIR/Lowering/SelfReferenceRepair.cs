@@ -141,6 +141,8 @@ public static class SelfReferenceRepair
             // "You may have target creature block it this turn if able": "it" is this creature, not the blocker.
             MustBlock { Blockers: ObjectSelector { Binding: { } blockers }, Attacker: Reference { Binding: var it } } must when it == blockers => must with { Attacker = new Self() },
             Sequence sequence when Repaired(sequence.Steps) is { } steps => new Sequence(steps),
+            // A duration or condition said before steps that no sequence took up (see Lowerer.Coerce).
+            LeadIn => new OpaqueEffect("until or if", nameof(LeadIn)),
             // "It has "this token's power and toughness are each equal to the number of fade counters on {this}"": a new
             // token has no such counters; the card's name in its ability is the permanent that made it.
             TokenSpec { Abilities: { } granted } spec when granted.Any(SizedByOwnCounters) =>
@@ -181,6 +183,16 @@ public static class SelfReferenceRepair
             // "An opponent chooses a permanent you control other than this creature and exiles it", "choose target permanent card in your graveyard … return it to your hand": "it" is what was chosen.
             if (i > 0 && steps[i - 1] is ChooseEffect { From: [ObjectSelector { Binding: { } chosen }] } && WithObjects(step, new Reference(chosen, "it")) is { } acting)
                 step = acting;
+            // "Choose up to one target creature. If it's suspected, exile it. Otherwise, suspect it": each "it" is the one chosen.
+            if (i > 0 && steps[i - 1] is ChooseEffect { From: [ObjectSelector { Binding: { } picked }] } && step is Conditional { If: ObjectIs { Object: Reference about }, Then: { } then } judged
+                && about.Binding == picked && WithObjects(then, new Reference(picked, "it")) is { } done)
+                step = judged with { Then = done };
+            if (i > 1 && steps[i - 2] is ChooseEffect { From: [ObjectSelector { Binding: { } before }] } && steps[i - 1] is Conditional { If: ObjectIs { Object: Reference told } } && told.Binding == before
+                && step is Otherwise { Effect: { } instead } && WithObjects(instead, new Reference(before, "it")) is { } otherwise)
+                step = new Otherwise(otherwise);
+            // "Create a 2/1 black skeleton creature token and suspect it": the token, not this.
+            if (i > 0 && steps[i - 1] is CreateTokens && step is KeywordAction { Actions: [{ Keyword: "Suspect" }], Objects: Self } suspects)
+                step = suspects with { Objects = new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Token), nameof(ObjectKind))])) };
             // "You draw cards equal to the sacrificed creature's power, then you gain life equal to its toughness": "its" is that creature.
             if (i > 0 && NodeWalker.Nodes(steps[i - 1]).OfType<CharacteristicOf>().Select(x => x.Of).OfType<ObjectSelector>().FirstOrDefault(x => x.Quantifier == Quantifier.Those) is { } measured)
                 step = (Effect)Rewrite(step, node => node is CharacteristicOf { Of: Reference { Binding: null, Text: "its" or "it" } } of ? of with { Of = measured } : node);
