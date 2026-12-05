@@ -13,6 +13,12 @@ public sealed partial class Game
         var original = State.Object(spell);
         if (item is null || original is null)
             return [];
+        // "This spell can't be copied."
+        if (original.Card.Abilities.Any(a => CardDefinition.Unwrap(a) is SpellAbility { Effect: CantBeTargeted { Objects: Self, By: { } by } } && by.Contains("Copied")))
+        {
+            Emit(new Note($"{original.Card.Name} can't be copied"));
+            return [];
+        }
 
         List<ObjectId> copies = [];
         for (var i = 0; i < times; i++)

@@ -193,6 +193,8 @@ public sealed class CorpusLowering
         // "Would be put into your graveyard": whose graveyard, which the event doesn't keep (GraveyardOwners).
         abilities = GraveyardOwners.Restore(abilities, line.SourceText.FormattedText);
         abilities = WhichKicker.Restore(abilities, line.SourceText.FormattedText);
+        // "The second player" after "chooses target player": the one targeted (SecondPlayer).
+        abilities = SecondPlayer.Restore(abilities);
         // "… has '{t}: … activate only as a sorcery.'": the limit goes with the quoted ability (QuotedLimits).
         abilities = QuotedLimits.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.

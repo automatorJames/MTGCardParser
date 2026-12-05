@@ -1863,7 +1863,8 @@ public static class Interpreter
             case CantBeTargeted cantBe:
             {
                 var by = cantBe.By ?? [];
-                if (by.Contains("Countered") && cantBe.Objects is Self)
+                // (And "this spell can't be copied", read where spells are copied: Game.CopySpell.)
+                if ((by.Contains("Countered") || by.Contains("Copied")) && cantBe.Objects is Self)
                     return ctx;
                 // "… of blue spells your opponents control this turn": the restriction spells out whose and which (Resolver.Barred).
                 var restriction = by.Contains("Countered") ? "BeCountered"
@@ -2216,7 +2217,14 @@ public static class Interpreter
             {
                 var searchers = search.Searcher is null ? [ctx.Controller] : Resolver.Players(search.Searcher, ctx);
                 game.SearchedThisWay = false;
-                if (search.Optional && !game.Decide(new YesNo(ctx.Controller, "Search your library?")).Yes)
+                // "Its controller may search their library": whether to is the searching player's to say ("search target player's library" is searched by you).
+                if (search.Optional && search.Searcher is not (null or PlayerSelector { Kind: PlayerKind.You or PlayerKind.TargetPlayer or PlayerKind.TargetOpponent }))
+                {
+                    searchers = searchers.Where(x => game.Decide(new YesNo(x, "Search your library?")).Yes).ToImmutableList();
+                    if (searchers.Count == 0)
+                        return ctx;
+                }
+                else if (search.Optional && !game.Decide(new YesNo(ctx.Controller, "Search your library?")).Yes)
                     return ctx;
                 // "Players can't search libraries": nothing is looked for or found; whatever follows the search (a shuffle) still happens.
                 var searching = searchers.Where(x => !game.Barred(x, "SearchLibraries")).ToImmutableList();
@@ -2224,6 +2232,7 @@ public static class Interpreter
                 foreach (var searcher in searching)
                     game.Emit(new LibrarySearched(searcher));
                 List<TargetRef> found = [];
+                Dictionary<PlayerId, List<TargetRef>> foundBy = [];
                 foreach (var searcher in searching)
                     foreach (var wanted in search.Wanted ?? [])
                     {
@@ -2247,9 +2256,21 @@ public static class Interpreter
                         // "For all cards with that name": every one found.
                         var chosen = all ? library.ToList() : game.Decide(new ChooseTargets(chooser, "Search: choose cards", library, 0, take)).Targets?.Where(library.Contains).Distinct().Take(take).ToList() ?? library.Take(take).ToList();
                         found.AddRange(chosen);
+                        if (!foundBy.TryGetValue(searcher, out var theirs))
+                            foundBy[searcher] = theirs = [];
+                        theirs.AddRange(chosen);
                     }
                 ctx = ctx with { Affected = found.ToImmutableList(), Last = found.Count > 0 ? found.ToImmutableList() : ctx.Last };
-                if (search.Placement is not null)
+                // "Its controller may search their library for a basic land card, put that card onto the battlefield": what another
+                // player finds and puts onto the battlefield is under that player's control, each player's cards their own.
+                if (search.Placement is not null && foundBy.Keys.Any(x => x != ctx.Controller)
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(search.Placement).OfType<ChangeZone>().Any(x => x.To?.Zone == nameof(Zone.Battlefield) && x.UnderControlOf is null))
+                    foreach (var (searcher, cards) in foundBy)
+                    {
+                        var put = cards.ToImmutableList();
+                        Execute(search.Placement, ctx with { Controller = searcher, Acting = searcher, Affected = put, Last = put });
+                    }
+                else if (search.Placement is not null)
                     ctx = Execute(search.Placement, ctx);
                 else
                     foreach (var card in found)

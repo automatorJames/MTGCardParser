@@ -206,6 +206,8 @@ public sealed partial class Lowerer
             Scaled { Base: LifeTotal } scaled when typeof(T) == typeof(Cost) => (T)(IrNode)new PayLife(scaled),
             Effect effect when typeof(T) == typeof(Cost) => (T)(IrNode)new ActionCost(effect),
             KeywordInstance keyword when typeof(T) == typeof(Cost) => (T)(IrNode)new KeywordCost(keyword),
+            // "As an additional cost to cast this spell, waterbend {5}": the keyword with its payment, read as a line of one keyword.
+            KeywordLine { Keywords: [var only] } when typeof(T) == typeof(Cost) => (T)(IrNode)new KeywordCost(only),
             // "Pay {e}{e}" as a step of an effect: paying the cost.
             Cost cost when typeof(T) == typeof(Effect) => (T)(IrNode)new PayCost(cost),
             BuffGroup group when typeof(T) == typeof(Effect) => (T)(IrNode)PumpOf(group, null, null, ctx),

@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Airbend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
+    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
     static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
@@ -432,6 +432,18 @@ public static class KeywordActions
                         var copy = game.CopyCard(encoded, ctx.Controller);
                         if (!game.CastFree(copy, ctx.Controller))
                             game.Emit(new Note($"{encoded.Card.Name}: the copy could not be cast"));
+                    }
+                    break;
+                }
+                // Paradigm's emblem: a copy of the card the first such spell left in exile, cast without paying its mana cost.
+                case "Paradigm":
+                {
+                    if (ctx.Source is { } emblem && int.TryParse(game.State.Object(emblem)?.Chosen(Game.ParadigmCard), out var held)
+                        && game.State.Object(new ObjectId(held)) is { Zone: Zone.Exile } exiled)
+                    {
+                        var copy = game.CopyCard(exiled, ctx.Controller);
+                        if (!game.CastFree(copy, ctx.Controller))
+                            game.Emit(new Note($"{exiled.Card.Name}: the copy could not be cast"));
                     }
                     break;
                 }

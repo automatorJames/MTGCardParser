@@ -35,7 +35,7 @@ public sealed partial class Game
         var obj = State.Object(id);
         // With what a permanent gives it where it is ("each instant and sorcery card in your hand has miracle {2}"), whose cost may be what's paid.
         var card = WithGranted(obj);
-        var x = maxX > 0 && (card.ManaCost.X > 0 && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) : 0;
+        var x = maxX > 0 && (XCostOf(card).X > 0 && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) : 0;
         var mana = free || alternative >= 0 || alternative is Flashback or MadnessCast or ForetoldCast or PlottedCast or DisturbCast || KeywordCast(card, alternative) is not null ? ManaCost.Free : card.ManaCost.WithX(x);
         var options = ImmutableHashSet.CreateBuilder<string>();
         if (also is not null)
@@ -281,7 +281,7 @@ public sealed partial class Game
                 }
         // Bestowed, it's an aura spell with enchant creature.
         var slots = options.Contains("FaceDown") ? [] : options.Contains("Bestowed") ? [_bestowSlot] : options.Contains("Mutated") ? [_mutateSlot] : card.IsPermanentCard ? SpellSlots(card) : TargetSlots.Of(effects).ToList();
-        var targets = ChooseTargetsFor(slots, player, id, x, xChosen: card.ManaCost.X > 0);
+        var targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0);
         if (targets is null)
             return;
         var targetCounts = _lastTargetCounts;
@@ -538,8 +538,15 @@ public sealed partial class Game
     static IEnumerable<Cost> AdditionalCostsOf(CardDefinition card) =>
         card.Abilities.OfType<AdditionalCost>().Where(x => x.Spells is Self).Select(x => x.Cost);
 
-    static ManaCost RequiredAdditionalMana(CardDefinition card) =>
-        AdditionalCostsOf(card).OfType<PayMana>().Aggregate(ManaCost.Free, (sum, mana) => sum.Plus(ManaCost.Parse(string.Concat(mana.Symbols))));
+    /// <summary>The mana a card's required additional costs add ("waterbend {5}" among them), an X in it counted as none.</summary>
+    static ManaCost RequiredAdditionalMana(CardDefinition card) => AdditionalManaOf(card).WithX(0);
+
+    static ManaCost AdditionalManaOf(CardDefinition card) =>
+        AdditionalCostsOf(card).Select(KeywordAbilities.CostOf).OfType<PayMana>().Aggregate(ManaCost.Free, (sum, mana) => sum.Plus(ManaCost.Parse(string.Concat(mana.Symbols))));
+
+    /// <summary>What a card's X is paid in: its mana cost, and an additional cost that has one ("as an additional cost to cast this spell, waterbend {X}").</summary>
+    internal static ManaCost XCostOf(CardDefinition card) =>
+        card.ManaCost.X > 0 || AdditionalManaOf(card) is not { X: > 0 } additional ? card.ManaCost : card.ManaCost.Plus(additional);
 
     /// <summary>
     /// The mana a spell costs <paramref name="player"/> after cost changes: "this spell costs {1} less for each …"
@@ -741,7 +748,7 @@ public sealed partial class Game
         switch (KeywordAbilities.CostOf(cost))
         {
             case PayMana symbols:
-                mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)));
+                mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)).WithX(x));
                 return true;
             case PayLife life:
                 actions.Add(new PayCost(life));

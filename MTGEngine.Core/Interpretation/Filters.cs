@@ -271,6 +271,8 @@ public static class Filters
             "TokenWord" => qualifier.Quality == "Token" ? obj.IsToken : false,
             "ManaValueParity" => qualifier.Quality is "Even" or "Odd" && (obj.Card.ManaCost.ManaValue % 2 == 0) == (qualifier.Quality == "Even"),
             "CounterKind" => true,
+            // "Among creatures on the battlefield."
+            "BattlefieldScope" => obj.Zone == Zone.Battlefield,
             "PermanentDesignation" => Designated(state, obj, qualifier.Quality),
             // Leftovers and "… this way" name a pool the resolver supplies; within it they hold.
             "CastFrom" => CastFrom(obj, qualifier.Quality),
@@ -412,6 +414,9 @@ public static class Filters
             }
             case CharacteristicBound bound:
                 return bound.Value is Fixed fixedValue && bound.Characteristics.All(characteristic => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, fixedValue.Value));
+            // "That shares at least one creature type with it", "that shares a creature type with a creature you control": as the predicate that says the same.
+            case Related { Relation: Relation.SharesCreatureTypeWith or Relation.SharesColorWith or Relation.SharesNameWith } sharing:
+                return PredicateMatches(state, new SharesCharacteristic(sharing.Relation switch { Relation.SharesColorWith => "Color", Relation.SharesNameWith => "Name", _ => "CreatureType" }, sharing.To), obj, traits, you, source, ctx);
             case Related { Relation: Relation.OtherThan } related:
                 return ctx is null ? obj.Id != source : !Resolver.Objects(related.To, ctx).Contains(obj.Id);
             case Related { Relation: Relation.AttachedTo } related:

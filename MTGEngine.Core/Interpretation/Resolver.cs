@@ -485,11 +485,13 @@ public static class Resolver
             else if (predicate is Compared compared)
             {
                 var state = ctx.State;
-                int Measure(PlayerId p) => compared.Measure is ObjectSelector counted
+                // ("Who has more cards in hand than they do": the hand, where the measure names it.)
+                int Measure(PlayerId p) => compared.Measure is ObjectSelector { Filter.Zone.Zone: nameof(Zone.Hand) } ? state.Player(p).Hand.Count
+                    : compared.Measure is ObjectSelector counted
                     ? state.Battlefield.Count(x => x.Controller == p && Filters.Matches(state, counted.Filter, x, p, ctx.Source, ctx: ctx))
                     : state.Player(p).Life;
-                // "Than each other player" is read from the player measured; "than you do" from the one who says it.
-                var others = (compared.Than is PlayerSelector { Kind: PlayerKind.You } ? Players(compared.Than, ctx) : Players(compared.Than, ctx with { Controller = player })).Where(o => o != player).ToList();
+                // "Than each other player" is read from the player measured; "than you do" from the one who says it, and "than they do" from the player the ability is about.
+                var others = (compared.Than is PlayerSelector { Kind: PlayerKind.You } or Reference ? Players(compared.Than, ctx) : Players(compared.Than, ctx with { Controller = player })).Where(o => o != player).ToList();
                 var mine = Measure(player);
                 var holds = others.Count > 0 && others.All(o => compared.Comparison is "More" or "Greater" ? mine > Measure(o) : compared.Comparison is "Fewer" or "Less" ? mine < Measure(o) : mine == Measure(o));
                 if (!holds)
@@ -711,8 +713,10 @@ public static class TargetSlots
 
                 // "Target opponent who has more life than you do", "who controls more creatures than you do": only such players.
                 var measured = filter?.With?.OfType<Compared>().ToList() is { Count: > 0 } comparisons ? new ObjectFilter(With: [.. comparisons]) : null;
+                // "That player chooses target player who controls more creatures than they do and is their opponent": an opponent of the player the ability is about, who chooses.
+                var chooser = filter?.Qualifiers?.Any(q => q is { Vocabulary: "TargetPlayerProviso", Quality: "IsTheirOpponent" }) == true && about is { IsPlayer: true } theirs ? theirs.Player.Value : controller;
                 if (playersToo)
-                    candidates.AddRange(state.PlayersInGame.Where(p => (!opponentsOnly || p != controller) && Game.Targetable(state, p, controller) && (measured is null || Resolver.PlayerFilterMatches(measured, p, ctx))).Select(TargetRef.Of));
+                    candidates.AddRange(state.PlayersInGame.Where(p => (!opponentsOnly || p != controller) && (chooser == controller || p != chooser) && Game.Targetable(state, p, chooser) && (measured is null || Resolver.PlayerFilterMatches(measured, p, ctx))).Select(TargetRef.Of));
 
                 var objectKinds = filter?.Kinds?.Where(x => !IsPlayerKind(x)).ToList();
                 var objectFilter = anyTarget

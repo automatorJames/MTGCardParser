@@ -230,7 +230,7 @@ public static class InterpreterSupport
     [
         "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "Supertype", "ManaColor",
         "ColorCount", "Colorfulness", "ManaValueParity", "TapState", "CardState", "CombatState", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
-        "LeftoverCards", "AffectedThisWay", "TargetPlayerProviso", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards",
+        "LeftoverCards", "AffectedThisWay", "BattlefieldScope", "TargetPlayerProviso", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards",
     ];
 
     /// <summary>The ways of casting the engine records on a spell (Casting.CastFace), which "if this spell was cast using …" reads.</summary>
@@ -401,6 +401,10 @@ public static class InterpreterSupport
                 replaced.Add(handComparison);
             else if (node is CompareControl { ComparedTo: { } controlComparison })
                 replaced.Add(controlComparison);
+        // "As an additional cost to cast this spell, you may waterbend {4}": the keyword action is the cost's payment (KeywordAbilities.CostOf).
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is AdditionalCost { Cost: ActionCost { Action: Optional { Effect: KeywordAction { Actions: [{ Keyword: "Waterbend", Cost: PayMana }], Objects: null } bent } } })
+                replaced.Add(bent);
         // "Equip abilities you activate cost {2} less to activate": who activates and the ability's kind are read with the cost (Game.ActivationCost).
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
         {
@@ -527,7 +531,7 @@ public static class InterpreterSupport
             Qualifier { Vocabulary: "Manner", Quality: not "AtRandom" } manner => $"Qualifier[Manner.{manner.Quality}]",
             Qualifier { Vocabulary: "Distinction", Quality: not (nameof(Distinction.Other) or nameof(Distinction.NamedThis) or nameof(Distinction.OrTied) or nameof(Distinction.NotOnTheBattlefield) or nameof(Distinction.BeyondTheFirst)) } distinction => $"Qualifier[Distinction.{distinction.Quality}]",
             Term term when term.Vocabulary != "PermanentDesignation" && term is not { Vocabulary: "SetColor" or "AllColors", Value: "AllColors" } && !_kindVocabularies.Contains(term.Vocabulary ?? "") => $"Term[{term.Vocabulary}]",
-            Related { Relation: not (Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy or Relation.HauntedBy or Relation.DevouredBy or Relation.HostOf or Relation.Convoked or Relation.CreatedWith) } related => $"Related.{related.Relation}",
+            Related { Relation: not (Relation.SharesCreatureTypeWith or Relation.SharesColorWith or Relation.SharesNameWith or Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy or Relation.HauntedBy or Relation.DevouredBy or Relation.HostOf or Relation.Convoked or Relation.CreatedWith) } related => $"Related.{related.Relation}",
             Happened happened when !HappenedHandled(happened) => $"Happened[{happened.Event?.GetType().Name}{(happened.Event is NamedEvent named ? "." + named.Kind : "")}]",
             PayCost { Cost: ActionCost { Action: var paid } } when !Game.PayableActions.Contains(paid.GetType()) => $"PayCost[ActionCost.{paid.GetType().Name}]",
             PayCost { Cost: not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice or PayManaCostOf or PayEnergy or PayAnyAmount { Resource: "Life" or "Mana" or "Energy" }) } pay => $"PayCost[{pay.Cost?.GetType().Name}]",
@@ -559,7 +563,7 @@ public static class InterpreterSupport
             CantPlay { Verb: "Activate", OrActivate: AbilitiesOf } => null,
             CantPlay { Verb: not ("Cast" or "Play") } cantPlay => $"CantPlay.{cantPlay.Verb}",
             AbilitiesOf { Sources: not (null or ObjectSelector) } => "AbilitiesOf.Sources",
-            Qualifier { Vocabulary: "TargetPlayerProviso", Quality: not "AsYouActivate" } proviso => $"Qualifier[TargetPlayerProviso.{proviso.Quality}]",
+            Qualifier { Vocabulary: "TargetPlayerProviso", Quality: not ("AsYouActivate" or "IsTheirOpponent") } proviso => $"Qualifier[TargetPlayerProviso.{proviso.Quality}]",
             CopySpell { Except: not null } => "CopySpell.Except",
             Union { Members.Count: 0 } => "Union.Empty",
             Phasing { Duration: not (null or UntilThisLeaves) } => "Phasing.Duration",
@@ -617,6 +621,7 @@ public static class InterpreterSupport
             PlayCard { ByPaying: not null } play when !Game.LifeForMana(play.ByPaying) => "PlayCard.ByPaying",
             PlayCard { From: { } from } when !Enum.TryParse<Zone>(from, out _) => "PlayCard.From",
             MustCombat must when must.Period is not (null or "EachCombat" or "ThisTurn" or "ThisCombat") || must.Actions.Any(x => x is not ("Attack" or "Block")) => "MustCombat.Kind",
+            CantBeTargeted { Objects: Self, By: ["Copied"], Duration: null } => null,
             CantBeTargeted cantBe when cantBe.By?.Any(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities" or "Spell" or "Ability" or "Abilities")) == true => $"CantBeTargeted.{cantBe.By.First(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities" or "Spell" or "Ability" or "Abilities"))}",
             // Players aren't kept from being targeted yet ("players and permanents can't be the targets of …").
             CantBeTargeted { Objects: PlayerSelector } => "CantBeTargeted.Players",

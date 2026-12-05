@@ -43,6 +43,10 @@ public sealed partial class Lowerer
         Rule<G.TheChosenCards>((g, ctx) =>
             new ObjectSelector(Quantifier.Those, new ObjectFilter(Qualifiers: [new Qualifier("Chosen", false, "Provenance")])));
 
+        // "Who has more cards in hand than they do": what is measured, the cards in a hand.
+        Rule<G.HasCardsInHandCompared>((g, ctx) =>
+            new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind(ObjectKind.Card)], Zone: new ZoneRef(nameof(Zone.Hand)))));
+
         // "An amount of {e} equal to that permanent's mana value."
         Rule<G.EnergyEqualTo>((g, ctx) => LowerAs<Quantity>(g.EqualTo, ctx));
     }

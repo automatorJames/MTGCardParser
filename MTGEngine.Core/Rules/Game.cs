@@ -862,12 +862,13 @@ public sealed partial class Game
                 actions.Add(cleave);
             // A spell whose targets depend on x ("with mana value x or less") is judged with the largest x it could be cast for.
             var spellSlots = SpellSlots(card);
-            var largestX = card.ManaCost.X > 0 && spellSlots.Any(slot => MTGRulesIR.Lowering.NodeWalker.Nodes(slot.Selector).Any(n => n is Variable))
-                ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, card.ManaCost, null))) : 0;
+            var xCost = XCostOf(card);
+            var largestX = xCost.X > 0 && spellSlots.Any(slot => MTGRulesIR.Lowering.NodeWalker.Nodes(slot.Selector).Any(n => n is Variable))
+                ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, xCost, null))) : 0;
             if (!TargetsAvailable(spellSlots, player, id, largestX) || !ModesAvailable(card, player, id))
                 continue;
             if (CanAffordToCast(obj, player))
-                actions.Add(new CastSpell(id, card.ManaCost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, card.ManaCost, null))) : 0));
+                actions.Add(new CastSpell(id, xCost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, xCost, null))) : 0));
             // "You may cast spells from your hand without paying their mana costs", "you may cast dragon spells without paying their mana costs": a permanent's standing permission.
             else if (FreeCastGranted(obj, player))
                 actions.Add(new CastSpell(id, 0, Free: true));
@@ -2097,7 +2098,7 @@ public sealed partial class Game
         {
             // An adventure goes on its adventure in exile, an omen is shuffled into its owner's library, a rebound spell
             // is exiled to be cast again; anything else goes to the graveyard, or to the hand with buyback.
-            if (!FinishSpellHalf(resolved) && !ReboundOnResolve(resolved, item.Controller) && !Encode(resolved, item.Controller))
+            if (!FinishSpellHalf(resolved) && !ReboundOnResolve(resolved, item.Controller) && !ParadigmOnResolve(resolved, item.Controller) && !Encode(resolved, item.Controller))
             {
                 MoveToZone(cardId, resolved.WasCastWith("Buyback") ? Zone.Hand : Zone.Graveyard);
                 // Haunt: "when this spell card is put into a graveyard after resolving, exile it haunting target creature."
@@ -2159,6 +2160,33 @@ public sealed partial class Game
         var you = new PlayerSelector(PlayerKind.You);
         Emit(new DelayedTriggerCreated(new DelayedTrigger(State.NextDelayedId, new PhaseEvent(new PhaseRef("Upkeep", Whose: you, Next: true)),
             new PlayCard(you, new Self(), Free: true), controller, resolved.Id, null, null)));
+        return true;
+    }
+
+    /// <summary>What a paradigm emblem records the exiled card under.</summary>
+    public const string ParadigmCard = "Paradigm";
+
+    /// <summary>
+    /// Paradigm: "then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from
+    /// exile without paying its mana cost at the beginning of each of your first main phases." The spell is exiled as
+    /// it resolves (a copy ceases to exist there); the first time, its controller gets an emblem whose ability casts
+    /// the copy (KeywordActions "Paradigm"). False for any other spell.
+    /// </summary>
+    bool ParadigmOnResolve(GameObject resolved, PlayerId controller)
+    {
+        if (!resolved.Card.Keywords.Contains("Paradigm"))
+            return false;
+        MoveToZone(resolved.Id, Zone.Exile);
+        var name = resolved.Card.Name;
+        if (resolved.IsToken || State.Object(resolved.Id) is not { Zone: Zone.Exile }
+            || State.Objects.Values.Any(x => x.Zone == Zone.Command && x.Controller == controller && x.Card.Name == name && x.Chosen(ParadigmCard) is not null))
+            return true;
+        var you = new PlayerSelector(PlayerKind.You);
+        var id = new ObjectId(State.NextObjectId);
+        var card = new CardDefinition(name, ManaCost.Free, [], ["Emblem"], [], null, null, null,
+            [new TriggeredAbility(new PhaseEvent(new PhaseRef("FirstMainPhase", "Beginning", you)), new Optional(new KeywordAction([new KeywordInstance("Paradigm")]), you))], [], [], IsToken: false);
+        Emit(new ObjectCreated(new GameObject(id, card, controller, controller, Zone.Command)));
+        Emit(new ChoiceRecorded(id, ParadigmCard, resolved.Id.Value.ToString()));
         return true;
     }
 
@@ -2531,6 +2559,10 @@ public sealed partial class Game
                     if (met.Other is ObjectSelector { Binding: { } metOther } && trigger.Subject is { } theOther)
                         bindings = bindings.SetItem(metOther, [theOther]);
                 }
+                // "At the beginning of each player's upkeep, that player chooses target player …. The first player may …": the
+                // player whose step it is stays who the step's binding names, whatever the steps between act on.
+                else if (trigger.Subject is { IsPlayer: true } stepPlayer && trigger.Ability.Trigger is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.EachPlayer, Binding: { } stepBinding } })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(stepBinding, [stepPlayer]);
                 // "Whenever one or more creatures you control attack, they gain indestructible": "they" is all of them.
                 else if (trigger.Group is { Count: > 0 } group && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } groupBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(groupBinding, group);
@@ -2541,7 +2573,7 @@ public sealed partial class Game
                 if (targets is null)
                     continue;
                 var targetCounts = _lastTargetCounts;
-                var item = new StackItem(State.NextStackId, controller, trigger.Source.Zone == Zone.Command ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, paidX,
+                var item = new StackItem(State.NextStackId, controller, trigger.Source.Zone == Zone.Command && trigger.Source.Chosen(ParadigmCard) is null ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, paidX,
                     Description: $"{trigger.Source.Card.Name} trigger", Subject: trigger.Subject, Bindings: bindings, DelayedId: trigger.Delayed?.Id, AbilityIndex: trigger.AbilityIndex, TargetCounts: targetCounts, Amount: trigger.Amount);
                 if (trigger.Delayed is { Repeats: false } fired)
                     Emit(new DelayedTriggerRemoved(fired.Id));
