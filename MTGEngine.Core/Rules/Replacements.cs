@@ -323,6 +323,9 @@ public sealed partial class Game
                 return true;
             case Self:
                 return side is { IsObject: true } self && self.Object == holder.Id;
+            // "If equipped creature would deal combat damage", "… to equipped creature": the one the holder is on.
+            case ObjectSelector { Quantifier: Quantifier.Attached }:
+                return side is { IsObject: true } worn && holder.AttachedTo == worn.Object;
             case Union union:
                 return union.Members.Any(x => DamageSide(x, side, holder));
             case PlayerSelector players:

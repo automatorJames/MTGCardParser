@@ -1016,6 +1016,11 @@ public sealed partial class Game
 
         if (SplitSecond())
             actions.RemoveAll(x => x is CastSpell { Alternative: not (ForetellExile or PlotExile or SuspendCast) } || x is ActivateAbility activate && !IsManaAbility(activate));
+        // "Players can cast spells and activate abilities only during their own turns", "each opponent can cast spells only any time they could cast a sorcery".
+        if (OutOfTime(player, abilities: false, sorcerySpeed))
+            actions.RemoveAll(x => x is CastSpell { Alternative: not (ForetellExile or PlotExile) });
+        if (OutOfTime(player, abilities: true, sorcerySpeed))
+            actions.RemoveAll(x => x is ActivateAbility);
 
         return actions.ToImmutableList();
     }
@@ -1129,7 +1134,7 @@ public sealed partial class Game
             switch (cost)
             {
                 case TapSelf:
-                    if (source.Tapped || traits.IsCreature && source.EnteredThisTurn && !traits.HasKeyword("Haste"))
+                    if (source.Tapped || traits.IsCreature && source.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))
                         return false;
                     break;
                 case UntapSelf:
@@ -2223,6 +2228,12 @@ public sealed partial class Game
                     Emit(new Attached(obj.Id, null));
                     changed = true;
                 }
+                // "This equipment can be attached only to a creature with toughness 4 or greater": it falls off anything else.
+                else if (obj.Card.IsEquipment && obj.AttachedTo is { } wearer && State.Object(wearer) is { } worn && !MayBeAttachedTo(obj, worn))
+                {
+                    Emit(new Attached(obj.Id, null));
+                    changed = true;
+                }
             }
 
             foreach (var token in State.Objects.Values.Where(x => x.IsToken && x.Zone != Zone.Battlefield && x.Zone != Zone.Stack).ToList())
@@ -2819,6 +2830,27 @@ public sealed partial class Game
         }
         if (TotemArmorSaves(id))
             return true;
+        // "If this creature would be destroyed, regenerate it", "if enchanted land would be destroyed, instead sacrifice this
+        // aura and that land gains indestructible until end of turn": a permanent's standing rule about itself or what it's on.
+        foreach (var (replacement, would, holder) in Standing<Destroy>().ToList())
+        {
+            if (!(would.Subject is null or Self ? holder.Id == id : would.Subject is ObjectSelector { Quantifier: Quantifier.Attached } && holder.AttachedTo == id))
+                continue;
+            var instead = Unwrapped(replacement.Instead);
+            if (instead is Regenerate)
+            {
+                if (cantBeRegenerated || traits.Cant("BeRegenerated"))
+                    continue;
+                Emit(new Tapped(id));
+                Emit(new RemovedFromCombat(id));
+                Emit(new DamageRemovedFrom(id));
+                return true;
+            }
+            ImmutableList<TargetRef> saved = [TargetRef.Of(id)];
+            var named = would.Subject is ObjectSelector { Binding: { } binding } ? new Dictionary<string, ImmutableList<TargetRef>> { [binding] = saved } : null;
+            Interpreter.Execute(instead, new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Bindings: named, Last: saved));
+            return false;
+        }
         if (!cantBeRegenerated && !traits.Cant("BeRegenerated") && obj.CountersOf("regeneration-shield") > 0)
         {
             Emit(new CountersChanged(id, "regeneration-shield", -1));
@@ -2842,11 +2874,55 @@ public sealed partial class Game
         return true;
     }
 
+    /// <summary>
+    /// "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield … instead
+    /// of putting it into your graveyard": where the card goes, or null for any other ability.
+    /// </summary>
+    public static ChangeZone DiscardedOnto(Ability ability) =>
+        ability is EffectLine
+        {
+            Effect: Conditional
+            {
+                If: Happened { Event: ObjectEvent { Subject: null or Self, Events: ["Discarded"], ByController.Player: PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.YourOpponents } } },
+                Then: Instead { Effect: ChangeZone { Objects: null or Self or Reference, To.Zone: "Battlefield" } onto },
+                Else: null,
+            },
+        } ? onto : null;
+
+    /// <summary>Whether an equipment that "can be attached only to a creature with toughness 4 or greater" may be on <paramref name="host"/>; true for any other attachment.</summary>
+    public bool MayBeAttachedTo(GameObject attachment, GameObject host) =>
+        attachment.Card.Abilities.All(ability => (ability is StaticAbility { Effect: AttachableOnlyTo only } ? only : ability is EffectLine { Effect: AttachableOnlyTo stated } ? stated : null) is not { Host: ObjectSelector wanted }
+            || Filters.Matches(State, wanted.Filter, host, attachment.Controller, attachment.Id));
+
+    /// <summary>
+    /// Whether a standing rule keeps <paramref name="player"/> from casting spells (or, with <paramref name="abilities"/>,
+    /// from activating abilities) now: "only during their own turns", "only any time they could cast a sorcery".
+    /// </summary>
+    bool OutOfTime(PlayerId player, bool abilities, bool sorcerySpeed) =>
+        Characteristics.ActiveStatics(State).Any(x => x.Effect is PlayOnlyWhen only && (!abilities || only.Abilities)
+            && (only.When == "OwnTurn" ? State.ActivePlayer != player : !sorcerySpeed)
+            && Resolver.Players(State, only.Player, x.Source.Controller, x.Source.Id).Contains(player));
+
+    /// <summary>Whether the engine reads a "can cast spells only …" rule: every spell, in a player's own turn or at sorcery speed.</summary>
+    public static bool PlayTimeRead(PlayOnlyWhen only) =>
+        only is { Verb: "Cast", When: "OwnTurn" or "SorcerySpeed", Player: PlayerSelector, What: null or ObjectSelector { Filter: { Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Controller: null } } };
+
     public void Discard(PlayerId player, ObjectId id, PlayerId? causedBy = null)
     {
         if (State.Object(id)?.Zone != Zone.Hand)
             return;
         Emit(new Discarded(player, id, causedBy));
+        // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead of
+        // putting it into your graveyard."
+        if (causedBy is { } causer && causer != player && State.Object(id) is { IsToken: false } thrown && thrown.Card.Abilities.Select(DiscardedOnto).FirstOrDefault(x => x is not null) is { } onto)
+        {
+            MoveToZone(id, Zone.Battlefield, player);
+            if (State.Object(id) is { Zone: Zone.Battlefield })
+                foreach (var counters in onto.With?.OfType<PutCounters>() ?? [])
+                    if (counters.Counters is { Kind: { } kind } spec && Quantities.Evaluate(spec.Count, EffectContext.Snapshot(State, player, id)) is { } count and > 0)
+                        Emit(new CountersChanged(id, kind, count));
+            return;
+        }
         // Madness: the card is discarded into exile, and its owner may cast it for its madness cost; if not, it goes to the graveyard.
         if (State.Object(id) is { IsToken: false } discarded && KeywordCost(discarded.Card, "Madness") is { } madness)
         {

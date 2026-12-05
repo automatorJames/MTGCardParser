@@ -77,6 +77,7 @@ public sealed record Characteristics(
         {
             ("Attack", "Defender") => "AttackDespiteDefender",
             ("Attack", "Haste") => "AttackAsThoughHaste",
+            ("Activate", "Haste") => "ActivateAsThoughHaste",
             ("Block", "Shadow") => "BlockShadow",
             ("BeBlocked", { } walk) when walk.EndsWith("walk") => "Landwalk",
             _ => null,
@@ -498,7 +499,7 @@ public sealed record Characteristics(
                 {
                     bool? holds;
                     _judgingCondition++;
-                    try { holds = Conditions.Evaluate(condition, EffectContext.Snapshot(state, source.Controller, source.Id)); }
+                    try { holds = Conditions.Evaluate(condition, Judging(state, source, condition)); }
                     finally { _judgingCondition--; }
                     if (holds != true)
                         continue;
@@ -619,10 +620,31 @@ public sealed record Characteristics(
             AssignsDamageAsThoughUnblocked { Duration: null } => [effect],
             GainAbilitiesOf { Duration: null } => [effect],
             CantGainLife { Duration: null, RestOfGame: false } => [effect],
-            CantHaveCounters or KeepUnspentMana or CantEnterBattlefield => [effect],
+            CantHaveCounters or KeepUnspentMana or CantEnterBattlefield or AttachableOnlyTo or PlayOnlyWhen => [effect],
             Sequence sequence => sequence.Steps.SelectMany(Continuous),
             _ => [],
         };
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Condition, string[]> _namedInCondition = new();
+
+    /// <summary>
+    /// The context a static ability's condition is judged in. On an aura or an equipment, a word that points back at
+    /// something named earlier in the line ("equipped creature gets +1/+1. as long as it's legendary, …", "as long as you
+    /// control enchanted creature") is what it's attached to.
+    /// </summary>
+    static EffectContext Judging(GameState state, GameObject source, Condition condition)
+    {
+        var ctx = EffectContext.Snapshot(state, source.Controller, source.Id);
+        if (source.AttachedTo is not { } host || !(source.Card.IsAura || source.Card.IsEquipment))
+            return ctx;
+        var names = _namedInCondition.GetValue(condition, x => MTGRulesIR.Lowering.NodeWalker.Nodes(x).OfType<Reference>()
+            .Where(r => r.Binding is not null && r.Text is not ("they" or "their" or "them" or "that player" or "that player's" or "that opponent" or "who"))
+            .Select(r => r.Binding).Distinct().ToArray());
+        if (names.Length == 0)
+            return ctx;
+        ImmutableList<TargetRef> worn = [TargetRef.Of(host)];
+        return ctx with { Bindings = names.ToDictionary(x => x, _ => worn) };
+    }
 
     static Selector ObjectsOf(Effect effect) =>
         effect switch
@@ -646,6 +668,8 @@ public sealed record Characteristics(
             CantGainLife => new Self(),
             // Counters that can't be put (Game.CountersInstead), unspent mana kept (Game.EmptyPools), cards that can't enter (Game.MoveToZone).
             CantHaveCounters or KeepUnspentMana or CantEnterBattlefield => new Self(),
+            // And what an equipment may be attached to (Game.MayBeAttachedTo), and when spells may be cast (Game.OutOfTime).
+            AttachableOnlyTo or PlayOnlyWhen => new Self(),
             // So are permissions to play from elsewhere (Game.StaticPermitted).
             MayPlayFrom => new Self(),
             // And control (Game.UpdateControl).
@@ -708,7 +732,7 @@ public sealed record Characteristics(
                 {
                     bool? holds;
                     _judgingCondition++;
-                    try { holds = Conditions.Evaluate(condition, EffectContext.Snapshot(state, source.Controller, source.Id)); }
+                    try { holds = Conditions.Evaluate(condition, Judging(state, source, condition)); }
                     finally { _judgingCondition--; }
                     if (holds != true)
                         continue;
@@ -739,7 +763,7 @@ public sealed record Characteristics(
                 {
                     bool? holds;
                     _judgingCondition++;
-                    try { holds = Conditions.Evaluate(ability.While, EffectContext.Snapshot(state, source.Controller, source.Id)); }
+                    try { holds = Conditions.Evaluate(ability.While, Judging(state, source, ability.While)); }
                     finally { _judgingCondition--; }
                     if (holds == true)
                         yield return (ability, source);
@@ -822,6 +846,10 @@ public sealed record Characteristics(
                 return obj.Id == source.Id;
             case ObjectSelector { Quantifier: Quantifier.Attached }:
                 return source.AttachedTo == obj.Id;
+            // "As long as enchanted creature is blue, it gets +1/+1", "as long as equipped creature is a human, it has lifelink":
+            // "it" in an aura's or an equipment's standing rule is what it's on.
+            case Reference when source.AttachedTo is { } host && (source.Card.IsAura || source.Card.IsEquipment):
+                return host == obj.Id;
             // "Each of those creatures", "both creatures": a soulbond pair, read from either creature.
             case ObjectSelector { Quantifier: Quantifier.Those } when source.PairedWith is { } pair:
                 return obj.Id == source.Id || obj.Id == pair;

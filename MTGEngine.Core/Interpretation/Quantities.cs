@@ -539,12 +539,14 @@ public static class Conditions
                 var holds = objects.All(obj =>
                 {
                     var traits = Characteristics.Of(state, obj);
-                    return aspect.Aspects.All(term => term.Vocabulary switch
+                    // Words of one kind are alternatives ("is red or green", "is attacking or blocking", "is a wolf or werewolf",
+                    // "isn't a creature or vehicle"); words of different kinds all hold ("a basic mountain", "white and untapped").
+                    return aspect.Aspects.GroupBy(term => term.Vocabulary is "CardType" or "CreatureType" ? "Type" : term.Vocabulary ?? term.Value).All(alike => alike.Any(term => term.Vocabulary switch
                     {
                         "TapState" => term.Value == "Tapped" ? obj.Tapped : !obj.Tapped,
                         "CombatState" => term.Value == "Attacking" ? obj.Attacking : term.Value == "Blocking" ? obj.Blocking is not null : false,
                         _ => Filters.KindMatches(term, obj, traits, state) || Filters.QualifierMatches(new Qualifier(term.Value, Vocabulary: term.Vocabulary), obj, traits, ctx.Source, state),
-                    });
+                    }));
                 });
                 return holds != aspect.Negated;
             }

@@ -83,11 +83,15 @@ public sealed partial class Lowerer
             return new Optional(payer is null ? pay : pay with { Player = payer }, payer);
         });
         Rule<G.OptionalPayCost>((g, ctx) =>
-            new PayCost(
+        {
+            var plus = g.Plus is null ? null : Lower(g.Plus, ctx);
+            return new PayCost(
                 g.Cost.GetResolvedValue() is G.EnergyAmount energy ? EnergyCostOf(energy, ctx) : CostOf(Lower(g.Cost, ctx), g.Cost, ctx),
                 Lower(g.PayOptionType, ctx) as Selector,
                 g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx),
-                g.Plus is null ? null : Lower(g.Plus, ctx)));
+                plus is PayCost ? null : plus,
+                More: plus as PayCost);
+        });
         Rule<G.ReflexiveTrigger>((g, ctx) => new WhenDone(Player(g.Player), LowerAs<Effect>(g.Effect, ctx)));
         Rule<G.AsThisEnters>((g, ctx) => new AsEventHappens(LowerAs<Event>(g.Moment, ctx), LowerAs<Effect>(g.Effect, ctx)));
         Rule<G.CastingThisSpell>((g, ctx) => new ObjectEvent(new Self(), ["Cast"]));

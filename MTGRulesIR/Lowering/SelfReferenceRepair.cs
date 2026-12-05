@@ -258,6 +258,23 @@ public static class SelfReferenceRepair
         };
 
     /// <summary>
+    /// "Whenever a creature enters, this enchantment deals 2 damage to it", "{this} deals 4 damage to it instead": what
+    /// a thing deals damage to with "it" isn't the thing dealing it (that is "itself"). The pronoun had been tied to the
+    /// source named just before it; it is the line's one target where there is one, else whatever the ability is about.
+    /// </summary>
+    public static List<Ability> DamageToIt(List<Ability> abilities, string text)
+    {
+        if (text is null || !System.Text.RegularExpressions.Regex.IsMatch(text, @"\bdamage to it\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            return abilities;
+        var targets = abilities.SelectMany(x => NodeWalker.Nodes(x)).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target, Binding: not null }).Select(x => x.Binding).Distinct().ToList();
+        var it = new Reference(targets.Count == 1 ? targets[0] : null, "it");
+        return abilities.Select(x => (Ability)Rewrite(x, node =>
+            node is DealDamage { Source: Self, Portions: { } portions } deals && portions.Any(p => p.To is Self)
+                ? deals with { Portions = portions.Select(p => p.To is Self ? p with { To = it } : p).ToList() }
+                : node)).ToList();
+    }
+
+    /// <summary>
     /// A legend named by the first part of its name, where that word is also a type ("chandra deals 2 damage to any
     /// target", "tyvar gains indestructible", "you may have sarkhan become a copy of it"): the card itself, not every
     /// permanent of the type; "him" or "her" after it likewise.

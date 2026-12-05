@@ -217,8 +217,12 @@ public sealed record Shuffle(Selector Player = null) : Effect;
 /// <summary>An effect with a variable defined after it: "…, where x is the number of cards in your hand".</summary>
 public sealed record LetVariable(Effect Effect, string Name, Quantity Definition) : Effect;
 
-/// <summary>Paying a cost as an effect: "you may pay {g}", "unless you pay {u}"; <paramref name="Times"/> when it may be paid repeatedly ("pay {1}{g} any number of times").</summary>
-public sealed record PayCost(Cost Cost, Selector Player = null, Quantity PerEach = null, IrNode Plus = null, Quantity Times = null) : Effect;
+/// <summary>
+/// Paying a cost as an effect: "you may pay {g}", "unless you pay {u}"; <paramref name="Times"/> when it may be paid
+/// repeatedly ("pay {1}{g} any number of times"); <paramref name="More"/> a further payment added to it ("plus an
+/// additional {1} for each faerie you control"), <paramref name="Plus"/> one not read.
+/// </summary>
+public sealed record PayCost(Cost Cost, Selector Player = null, Quantity PerEach = null, IrNode Plus = null, Quantity Times = null, PayCost More = null) : Effect;
 
 /// <summary>An effect that happens unless a payment is made.</summary>
 public sealed record UnlessPaid(Effect Effect, PayCost Payment) : Effect;
@@ -245,6 +249,15 @@ public sealed record CantHaveCounters(Selector Objects, string Kind = null) : Ef
 /// effects; asked as a condition ("if that creature is 1/1") it is the condition itself.
 /// </summary>
 public sealed record Holds(Condition Condition) : Effect;
+
+/// <summary>"This equipment can be attached only to a creature with toughness 4 or greater."</summary>
+public sealed record AttachableOnlyTo(Selector Host) : Effect;
+
+/// <summary>
+/// "Players can cast spells and activate abilities only during their own turns", "each opponent can cast spells only
+/// any time they could cast a sorcery": <c>When</c> is "OwnTurn" or "SorcerySpeed".
+/// </summary>
+public sealed record PlayOnlyWhen(Selector Player, string Verb, Selector What, bool Abilities, string When) : Effect;
 
 /// <summary>"Creature cards in graveyards and libraries can't enter the battlefield."</summary>
 public sealed record CantEnterBattlefield(Selector Objects) : Effect;

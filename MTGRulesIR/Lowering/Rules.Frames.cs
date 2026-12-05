@@ -137,6 +137,9 @@ public sealed partial class Lowerer
         Rule<G.ConditionalEffect>((g, ctx) =>
             Lower(g.Condition, ctx) switch
             {
+                // "If a source you control would deal damage this turn, …" (a spell's): for the turn.
+                WouldHappen { What: DealDamage { Portions: [{ Amount: null, To: null }] } } would when ctx.TextOf(g.Condition)?.TrimEnd().EndsWith(" would deal damage this turn", StringComparison.Ordinal) == true =>
+                    new Replacement(would, LowerAs<Effect>(g.Effect, ctx), new ThisTurn()),
                 WouldHappen would => new Replacement(would, LowerAs<Effect>(g.Effect, ctx)),
                 // "If this creature would die, put it on top of its owner's library instead": a zone replacement, its "instead" implied.
                 ObjectEvent dying when dying.Events.All(x => x == "Dies" || x.StartsWith("IsPutIntoAGraveyard", StringComparison.Ordinal)) =>

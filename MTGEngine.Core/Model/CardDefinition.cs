@@ -590,6 +590,8 @@ public sealed record CardDefinition(
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash flash } } => new StaticAbility(flash),
             // "You may spend mana as though it were mana of any color": the "may" is the permission itself (Game.SpendsAsAny).
             EffectLine { Effect: Optional { Effect: SpendManaAsThough spend } } when Game.SpendRuleRead(spend) => new StaticAbility(spend),
+            // "You may activate abilities of creatures you control as though those creatures had haste": likewise (Characteristics.AsThough).
+            EffectLine { Effect: Optional { Effect: CanAsThough { Action: "Activate", Keyword: "Haste", Duration: null, During: null } asThoughHaste } } => new StaticAbility(asThoughHaste),
             // "You may activate equip abilities any time you could cast an instant": likewise (Game.ActivatesAnyTime).
             EffectLine { Effect: Optional { Effect: ActivateAnyTime anyTime } } when Game.AnyTimeRead(anyTime) => new StaticAbility(anyTime),
             // "If a source would deal damage to equipped creature, prevent x of that damage, where x is …": the replacement with its x (Game.ReplacementShields).

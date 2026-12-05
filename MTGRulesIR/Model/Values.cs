@@ -129,6 +129,9 @@ public sealed record UntapSelf : Cost;
 
 public sealed record PayLife(Quantity Amount) : Cost;
 
+/// <summary>"Pay its mana cost", "its mana cost reduced by {2}": the mana cost of the object named, less what is taken off.</summary>
+public sealed record PayManaCostOf(Selector Of, IReadOnlyList<string> Less = null) : Cost;
+
 /// <summary>A cost that is an action: sacrificing, discarding, exiling, tapping another permanent, removing counters.</summary>
 public sealed record ActionCost(Effect Action) : Cost;
 

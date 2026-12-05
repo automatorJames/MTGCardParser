@@ -1488,7 +1488,8 @@ public static class Interpreter
                     return ctx;
                 }
                 var hosts = Resolver.Objects(attach.To, ctx);
-                if (attachments.Count > 0 && hosts.Count > 0)
+                // "Can be attached only to a legendary creature": it stays where it is.
+                if (attachments.Count > 0 && hosts.Count > 0 && (game.State.Object(attachments[0]) is not { } worn || game.State.Object(hosts[0]) is not { } wearer || game.MayBeAttachedTo(worn, wearer)))
                     game.Emit(new Attached(attachments[0], hosts[0]));
                 return ctx;
             }
@@ -1974,13 +1975,16 @@ public static class Interpreter
                 var payer = Payer(unless, ctx);
                 var paid = false;
                 if (payer is { } who && !state.Player(who).Lost)
-                    switch (KeywordAbilities.CostOf(unless.Payment.Cost))
+                    switch (Stated(KeywordAbilities.CostOf(unless.Payment.Cost), ctx))
                     {
                         case PayMana mana:
                         {
                             var cost = ManaCost.Parse(string.Concat(mana.Symbols));
                             if (unless.Payment.PerEach is { } perEach)
                                 cost = Enumerable.Repeat(cost, Math.Max(0, Quantities.Evaluate(perEach, ctx) ?? 1)).Aggregate(ManaCost.Free, (sum, one) => sum.Plus(one));
+                            // "… plus an additional {1} for each faerie you control."
+                            if (unless.Payment.More is { Cost: PayMana more, PerEach: { } forEach })
+                                cost = Enumerable.Repeat(ManaCost.Parse(string.Concat(more.Symbols)), Math.Max(0, Quantities.Evaluate(forEach, ctx) ?? 0)).Aggregate(cost, (sum, one) => sum.Plus(one));
                             if (ManaPayment.CanPay(state, who, cost) && game.Decide(new YesNo(who, $"Pay {cost} to prevent: {Describe(unless.Effect)}?")).Yes)
                                 paid = game.PayMana(who, cost);
                             break;
@@ -2320,7 +2324,7 @@ public static class Interpreter
                     return ctx with { LastAmount = amount };
                 }
                 var paid = false;
-                switch (KeywordAbilities.CostOf(pay.Cost))
+                switch (Stated(KeywordAbilities.CostOf(pay.Cost), ctx))
                 {
                     case PayMana energy when energy.Symbols.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)):
                     {
@@ -2495,6 +2499,24 @@ public static class Interpreter
     }
 
     /// <summary>Pays a cost of several parts ("{2}, pay 2 life") all at once, if every part can be paid (and, with a <paramref name="ask"/> prompt, the payer agrees).</summary>
+    /// <summary>
+    /// A cost as mana where it names an object's mana cost ("unless you pay its mana cost", "its mana cost reduced by {2}"):
+    /// the object the effect speaks of, else the source; any other cost as it is.
+    /// </summary>
+    static Cost Stated(Cost cost, EffectContext ctx)
+    {
+        if (cost is not PayManaCostOf of)
+            return cost;
+        var named = of.Of is null or Self ? null : Resolver.Objects(of.Of, ctx).Select(ctx.State.Object).FirstOrDefault(x => x is not null);
+        var owner = named ?? (ctx.Source is { } source ? ctx.State.Object(source) ?? ctx.State.LastKnownOf(source) : null);
+        if (owner is null)
+            return cost;
+        var mana = owner.Card.ManaCost with { X = 0 };
+        if (of.Less is { Count: > 0 } less)
+            mana = mana.AdjustGeneric(-ManaCost.Parse(string.Concat(less)).ManaValue);
+        return new PayMana([mana.ToString()]);
+    }
+
     static bool PayCompound(Game game, PlayerId payer, CompoundCost compound, EffectContext ctx, string ask)
     {
         var state = game.State;

@@ -49,6 +49,9 @@ public sealed partial class Game
             // "If an opponent would mill one or more cards, they mill that many cards plus four instead."
             (Mill { Player: null or PlayerSelector or Reference }, Mill { Count: not null }) => would.Subject is null or PlayerSelector,
             (GainLife { Player: null or PlayerSelector or Reference }, GainLife or LoseLife or MTGRulesIR.Model.Draw) => would.Subject is null or PlayerSelector,
+            // "If this creature would be destroyed, regenerate it", "if enchanted land would be destroyed, instead sacrifice this aura and …".
+            (Destroy { Manner: null }, { } saving) => would.Subject is null or Self or ObjectSelector { Quantifier: Quantifier.Attached }
+                && saving is Regenerate { Objects: null or Self or Reference } or Sequence,
             // "If you would lose unspent mana, that mana becomes colorless instead."
             (LoseUnspentMana { Player: null or PlayerSelector }, ManaBecomes) => would.Subject is null or PlayerSelector,
             (PutCounters { Counters: not null } put, _) => PutInstead(replacement.Instead).Put is { Counters.Count: not null } && CountersGoOn(would, put) is not null,

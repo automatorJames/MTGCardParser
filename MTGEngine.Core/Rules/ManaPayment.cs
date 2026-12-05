@@ -155,7 +155,7 @@ public static class ManaPayment
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped))
         {
             var traits = Characteristics.Of(state, obj);
-            if (traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste"))
+            if (traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))
                 continue;
             if (traits.Cant("Activate"))
                 continue;
