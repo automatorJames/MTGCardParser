@@ -11,6 +11,45 @@ public static class Interpreter
     /// Runs steps in order, and runs them all again for each "repeat this process" they ask for (at most fifty passes). Only
     /// the outermost run repeats: a repeat inside a nested sequence means the whole process.
     /// </summary>
+    /// <summary>Whether a step opens with "if you do", "if you don't" or "if you can't": it asks whether the step before it was done.</summary>
+    static bool AsksWhetherDone(Effect step) =>
+        step is Conditional { If: { } asked } && MTGRulesIR.Lowering.NodeWalker.Nodes(asked).Any(x => x is OutcomeCondition { Result: "Did" or "DidNot" or "Cannot" });
+
+    /// <summary>
+    /// One step of a sequence. "Sacrifice it. If you do, …", "discard a card. If you do, draw a card": where the next
+    /// step asks whether this one was done and this one is no choice or payment (which answer for themselves), it
+    /// was done if it did anything.
+    /// </summary>
+    static EffectContext ExecuteStep(IReadOnlyList<Effect> steps, int index, EffectContext ctx)
+    {
+        var game = ctx.Game;
+        var step = steps[index];
+        if (game is null || index + 1 >= steps.Count || !AsksWhetherDone(steps[index + 1]))
+            return Execute(step, ctx);
+        var inner = step;
+        while (inner is LetVariable or Lasting)
+            inner = inner is LetVariable let ? let.Effect : ((Lasting)inner).Effect;
+        switch (inner)
+        {
+            case Optional or PayCost or UnlessPaid or FlipCoin or WhenDone or Instead or OpaqueEffect or Delayed:
+                return Execute(step, ctx);
+            // "If you do, …. If you don't, …": the second asks about what the first did.
+            case Conditional when AsksWhetherDone(inner):
+                return Execute(step, ctx);
+            // "If you have no cards in hand, you may sacrifice it. If you do, …": not done unless something within is.
+            case Conditional or Sequence:
+                game.LastOptionalTaken = false;
+                return Execute(step, ctx);
+        }
+        var before = game.Log.Count;
+        ctx = Execute(step, ctx);
+        var did = false;
+        for (var i = before; i < game.Log.Count && !did; i++)
+            did = game.Log[i] is not (EffectSkipped or MTGEngine.Core.ChoiceMade or ChoiceRecorded);
+        game.LastOptionalTaken = did;
+        return ctx;
+    }
+
     public static EffectContext ExecuteSteps(IReadOnlyList<Effect> steps, EffectContext ctx)
     {
         var game = ctx.Game;
@@ -20,8 +59,8 @@ public static class Interpreter
                 game.ProcessDepth++;
             try
             {
-                foreach (var step in steps)
-                    ctx = Execute(step, ctx);
+                for (var i = 0; i < steps.Count; i++)
+                    ctx = ExecuteStep(steps, i, ctx);
             }
             finally
             {
@@ -37,8 +76,8 @@ public static class Interpreter
             for (var pass = 0; pass < 50; pass++)
             {
                 game.RepeatPass = pass;
-                foreach (var step in steps)
-                    ctx = Execute(step, ctx);
+                for (var i = 0; i < steps.Count; i++)
+                    ctx = ExecuteStep(steps, i, ctx);
                 if (game.RepeatsRemaining <= 0)
                     break;
                 game.RepeatsRemaining--;
@@ -950,6 +989,8 @@ public static class Interpreter
                 var objects = Resolver.ForEffect(change.Objects, ctx);
                 var controller = change.UnderControlOf is null ? (PlayerId?)null : Resolver.Players(change.UnderControlOf, ctx).FirstOrDefault(ctx.Controller);
                 var position = change.To.Position switch { nameof(Position.Top) => 0, "Second" => 1, "Third" => 2, nameof(Position.Bottom) => int.MaxValue, _ => -1 };
+                // "Put an aura card from your hand onto the battlefield attached to this creature": what it comes in on.
+                ObjectId? host = zone == Zone.Battlefield && change.With?.OfType<Attach>().FirstOrDefault() is { To: { } onto } && Resolver.Objects(onto, ctx) is [var first, ..] ? first : null;
                 foreach (var id in objects)
                 {
                     var obj = state.Object(id);
@@ -959,10 +1000,15 @@ public static class Interpreter
                         continue;
                     // "On their choice of the top or bottom of their library": the owner chooses.
                     var at = change.To.Position == "TopOrBottom" ? (game.Decide(new YesNo(obj.Owner, $"Put {obj.Card.Name} on top of your library?")).Yes ? 0 : int.MaxValue) : position;
-                    game.MoveToZone(id, zone, controller ?? (zone == Zone.Battlefield ? ctx.Controller : null), change.Tapped, at);
+                    var arriving = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield;
+                    game.MoveToZone(id, zone, controller ?? (zone == Zone.Battlefield ? ctx.Controller : null), change.Tapped, at, attachTo: host is { } worn && worn != id ? host : null);
                     // "Return it to the battlefield transformed."
                     if (zone == Zone.Battlefield && change.States?.Contains("Transformed") == true)
                         game.Transform(id, toBack: true);
+                    // "Return it to the battlefield with a finality counter on it", "… with two stun counters on it": on what arrived.
+                    if (arriving && game.State.Object(id) is { Zone: Zone.Battlefield })
+                        foreach (var counters in change.With?.OfType<PutCounters>() ?? [])
+                            Execute(counters with { Objects = new Reference(null, "it") }, ctx with { TriggerSubject = null, Last = [TargetRef.Of(id)] });
                 }
                 var moved = objects.Select(TargetRef.Of).ToImmutableList();
                 return ctx with { Affected = moved, Last = moved };

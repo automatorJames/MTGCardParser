@@ -40,6 +40,12 @@ public sealed record Characteristics(
 
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int Power, int Toughness)?> _statCounters = new();
 
+    /// <summary>The counters that give the permanent they are on a keyword ability.</summary>
+    public static readonly HashSet<string> KeywordCounters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance",
+    };
+
     /// <summary>What a counter of this kind adds to power and toughness ("+1/+1", "-0/-1", "+2/+0"), or null for other kinds.</summary>
     public static (int Power, int Toughness)? StatCounter(string kind) => _statCounters.GetOrAdd(kind, static k =>
         System.Text.RegularExpressions.Regex.Match(k, @"^([+-]\d+)/([+-]\d+)$") is { Success: true } m
@@ -239,6 +245,9 @@ public sealed record Characteristics(
                 power += dp * count;
                 toughness += dt * count;
             }
+            // "Put a flying counter on it": a permanent has the keyword of a keyword counter on it.
+            else if (count > 0 && KeywordCounters.Contains(kind))
+                keywords.Add(CardDefinition.Normalize(kind));
 
         foreach (var effect in temporary)
         {

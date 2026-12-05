@@ -481,6 +481,8 @@ public static class Conditions
                     return counters.Counters.Count switch
                     {
                         Bound bound when Quantities.Evaluate(bound.Value, ctx) is { } threshold => Filters.Compare(amount, bound.Comparison, threshold),
+                        // "If it had no counters on it".
+                        Fixed { Value: 0 } => amount == 0,
                         Fixed fixedValue => amount >= fixedValue.Value,
                         _ => amount > 0,
                     };

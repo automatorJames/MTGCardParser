@@ -444,7 +444,7 @@ public sealed partial class Game
                 Emit(new SummoningSicknessCleared(active));
                 foreach (var obj in State.Battlefield.Where(x => x.Controller == active && x.Tapped).ToList())
                     if (!DoesntUntap(obj) && !(MayStayTapped(obj) && !Decide(new YesNo(active, $"Untap {obj.Card.Name}?")).Yes))
-                        Emit(new Untapped(obj.Id));
+                        Untap(obj.Id);
                 foreach (var stale in State.Temporary.Where(x => x.DoesntUntap && State.Object(x.Target)?.Controller == active).ToList())
                     Emit(new TemporaryEffectsExpired(State.Turn));
                 // "Untap all creatures you control during each other player's untap step."
@@ -456,8 +456,7 @@ public sealed partial class Game
                     if (whose is not null && !Resolver.Players(whose, ctx).Contains(active))
                         continue;
                     foreach (var id in Resolver.Objects(untap.Objects, ctx))
-                        if (State.Object(id) is { Tapped: true })
-                            Emit(new Untapped(id));
+                        Untap(id);
                 }
                 return;
 
@@ -2163,6 +2162,9 @@ public sealed partial class Game
         zone = redirect.Zone;
         if (redirect.Position >= 0 && position < 0)
             position = redirect.Position;
+        // "If a permanent with a finality counter on it would be put into a graveyard from the battlefield, exile it instead."
+        if (zone == Zone.Graveyard && obj.Zone == Zone.Battlefield && obj.CountersOf(FinalityCounter) > 0)
+            zone = Zone.Exile;
         var to = controller ?? (zone == Zone.Battlefield ? obj.Controller : obj.Owner);
 
         List<Effect> onEntry = [];
@@ -2413,6 +2415,12 @@ public sealed partial class Game
             var victim = State.Object(target.Object.Value);
             if (victim is null || victim.Zone != Zone.Battlefield)
                 return;
+            // "If damage would be dealt to a permanent with a shield counter on it, prevent that damage and remove a shield counter from it."
+            if (victim.CountersOf(ShieldCounter) > 0)
+            {
+                Emit(new CountersChanged(victim.Id, ShieldCounter, -1));
+                return;
+            }
             var asCounters = wither && Characteristics.Of(State, victim).IsCreature;
             Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, asCounters));
             if (victim.Card.IsPlaneswalker)
@@ -2433,6 +2441,12 @@ public sealed partial class Game
         var traits = Characteristics.Of(State, obj);
         if (traits.HasKeyword("Indestructible"))
             return false;
+        // "If a permanent with a shield counter on it would be destroyed, remove a shield counter from it instead."
+        if (obj.CountersOf(ShieldCounter) > 0)
+        {
+            Emit(new CountersChanged(id, ShieldCounter, -1));
+            return false;
+        }
         if (TotemArmorSaves(id))
             return true;
         if (!cantBeRegenerated && !traits.Cant("BeRegenerated") && obj.CountersOf("regeneration-shield") > 0)
@@ -2484,11 +2498,22 @@ public sealed partial class Game
             Emit(new Tapped(id, by));
     }
 
+    /// <summary>
+    /// Untaps a tapped permanent. A permanent with a stun counter doesn't untap: one of its stun counters is removed
+    /// instead (in its untap step and for an effect alike).
+    /// </summary>
     public void Untap(ObjectId id)
     {
-        if (State.Object(id) is { Zone: Zone.Battlefield, Tapped: true })
+        if (State.Object(id) is not { Zone: Zone.Battlefield, Tapped: true } obj)
+            return;
+        if (obj.CountersOf(StunCounter) > 0)
+            Emit(new CountersChanged(id, StunCounter, -1));
+        else
             Emit(new Untapped(id));
     }
+
+    /// <summary>The counters that are rules of their own: a stunned permanent doesn't untap, a shield takes a destruction or damage, finality exiles what would die.</summary>
+    public const string StunCounter = "stun", ShieldCounter = "shield", FinalityCounter = "finality";
 
     /// <summary>A token copy of a card, for populate and the like.</summary>
     public ObjectId CreateCopyToken(CardDefinition original, PlayerId controller)

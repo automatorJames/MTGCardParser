@@ -797,8 +797,11 @@ public static class Triggers
             {
                 var lookback = before?.Object(id) ?? obj;
                 var zoneless = selector.Filter is null ? null : selector.Filter with { Zone = null };
+                // What left the battlefield is judged as it last was there alone ("a creature you control without flying
+                // dies" isn't a creature that had a flying counter, nor one another player controlled).
+                var left = before?.Object(id) is { Zone: Zone.Battlefield } && obj.Zone != Zone.Battlefield && judgedIn == Zone.Battlefield;
                 fits = Filters.Matches(before ?? after, zoneless, lookback with { Zone = judgedIn }, source.Controller, source.Id, selector.Other ? source.Id : null)
-                    || Filters.Matches(after, zoneless, obj with { Zone = judgedIn }, source.Controller, source.Id, selector.Other ? source.Id : null);
+                    || !left && Filters.Matches(after, zoneless, obj with { Zone = judgedIn }, source.Controller, source.Id, selector.Other ? source.Id : null);
                 if (fits && selector.Other && id == source.Id)
                     fits = false;
                 // "When enchanted creature dies", "whenever equipped creature attacks": the one this permanent is attached to
