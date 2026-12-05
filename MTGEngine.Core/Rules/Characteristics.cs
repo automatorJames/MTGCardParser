@@ -496,7 +496,7 @@ public sealed record Characteristics(
             MayPlayFrom { Duration: null } => [effect],
             GainControl { Duration: null } => [effect],
             ExtraLandPlays { EachTurn: true, Duration: null } => [effect],
-            DoesntUntap { If: null } => [effect],
+            DoesntUntap { If: null, Step: null or { Next: false } } => [effect],
             MustBlock { Duration: null } => [effect],
             MustBeBlocked { Duration: null } => [effect],
             AssignsDamageByToughness { Duration: null } => [effect],

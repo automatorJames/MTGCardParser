@@ -308,6 +308,8 @@ static class AbilityCheck
                     case "BecomesTapped":
                         game.Tap(subject);
                         return true;
+                    case "Blocks" or "BecomesBlocked":
+                        return Block(game, subject, blocks: name == "Blocks");
                     case "EntersTheBattlefield" or "Enters" when subject != id:
                         put(thing.Card, thing.Controller == you ? 0 : 1, Zone.Battlefield);
                         return true;
@@ -321,6 +323,24 @@ static class AbilityCheck
                 if (whose == opponent)
                     game.Emit(new TurnBegan(3, opponent));
                 game.Emit(new StepBegan(step, whose));
+                return true;
+            }
+            case CombatEncounterEvent { Subject: null or Self } encounter:
+                return Block(game, id, blocks: encounter.Encounter is "Blocks" or "BlocksOrBecomesBlockedBy");
+            // An opponent's spell: in their turn, with lands of their own and an instant beside the cards the board gives them.
+            case SpellCastEvent { Caster: PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } } theirs:
+            {
+                foreach (var land in CastCheck._basics)
+                    for (var i = 0; i < 2; i++)
+                        put(CastCheck.Basic(land), 1, Zone.Battlefield);
+                put(CastCheck.Vanilla("Their Trick", "{U}", ["Instant"]), 1, Zone.Hand);
+                game.Emit(new TurnBegan(3, opponent));
+                game.Emit(new StepBegan(Step.Main1, opponent));
+                var offers = game.LegalActions(opponent).OfType<CastSpell>().Where(x => x.Alternative == -1 && game.State.Object(x.Card) is { Zone: Zone.Hand }).ToList();
+                var fitting = offers.FirstOrDefault(x => theirs.Spell is not ObjectSelector { Filter: { } filter } || Filters.Matches(game.State, filter with { Zone = null }, game.State.Object(x.Card), source.Controller, id));
+                if (fitting is null)
+                    return false;
+                game.Take(fitting, opponent);
                 return true;
             }
             case SpellCastEvent { Caster: null or PlayerSelector { Kind: PlayerKind.You or PlayerKind.AnyPlayer or PlayerKind.EachPlayer or PlayerKind.Players } } cast:
@@ -345,6 +365,26 @@ static class AbilityCheck
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// A block with <paramref name="subject"/> in it: it blocks a creature of the other player's that attacks, or it
+    /// attacks and a creature of the other player's blocks it.
+    /// </summary>
+    static bool Block(Game game, ObjectId subject, bool blocks)
+    {
+        if (game.State.Object(subject) is not { } thing)
+            return false;
+        if (game.State.Battlefield.FirstOrDefault(x => x.Controller != thing.Controller && !x.IsToken && !x.Tapped && Characteristics.Of(game.State, x).IsCreature) is not { } other)
+            return false;
+        var (attacker, blocker) = blocks ? (other, thing) : (thing, other);
+        game.Emit(new StepBegan(Step.DeclareAttackers, attacker.Controller));
+        game.Emit(new AttackersDeclared(attacker.Controller, [attacker.Id]));
+        game.CheckStateAndTriggers();
+        game.ResolveStack();
+        game.Emit(new StepBegan(Step.DeclareBlockers, attacker.Controller));
+        game.Emit(new BlockersDeclared(blocker.Controller, [(blocker.Id, attacker.Id)]));
+        return true;
     }
 
     /// <summary>Something for a trigger to be about: the permanent itself, a permanent its subject fits, or a player.</summary>

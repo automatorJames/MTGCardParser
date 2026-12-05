@@ -126,6 +126,17 @@ public sealed class CorpusLowering
                             abilities[^1] = joined;
                             continue;
                         }
+                        // "Create a … token. It has '…'", "tap target creature. It doesn't untap during its controller's next
+                        // untap step", "… at the beginning of the next end step, sacrifice it": sentences about what the ability
+                        // before them did are its steps, not abilities of the card's own (Continuations).
+                        if (abilities.Count > 0 && reminders[^1] == reminder && !reminder
+                            && (ability is StaticAbility { While: null } stated ? Continuations.Stated(abilities[^1], stated.Effect, ctx.TextOf(glyph), Continue)
+                                : Continuations.Later(abilities[^1], ability, ctx.TextOf(glyph), Continue)) is { } carried)
+                        {
+                            ctx.Record(carried, glyph);
+                            abilities[^1] = carried;
+                            continue;
+                        }
                         ctx.Record(ability, glyph);
                         abilities.Add(ability);
                         reminders.Add(reminder);

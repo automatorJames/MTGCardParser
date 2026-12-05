@@ -30,11 +30,11 @@ static class CastCheck
             };
     }
 
-    static readonly string[] _basics = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
+    internal static readonly string[] _basics = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
 
-    static CardDefinition Basic(string name) => new(name, ManaCost.Free, ["Basic"], ["Land"], [name], null, null, null, [], [], []);
+    internal static CardDefinition Basic(string name) => new(name, ManaCost.Free, ["Basic"], ["Land"], [name], null, null, null, [], [], []);
 
-    static CardDefinition Vanilla(string name, string cost, IEnumerable<string> types, int? power = null, int? toughness = null) =>
+    internal static CardDefinition Vanilla(string name, string cost, IEnumerable<string> types, int? power = null, int? toughness = null) =>
         new(name, ManaCost.Parse(cost), [], [.. types], [], power, toughness, null, [], [], ManaCost.Parse(cost).Colored.Keys.ToImmutableHashSet());
 
     /// <summary>

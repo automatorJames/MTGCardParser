@@ -67,6 +67,8 @@ public static class ManaPayment
         {
             DealDamage damage => damage.Portions.All(x => x.To is PlayerSelector { Kind: PlayerKind.You }),
             LoseLife lose => lose.Player is PlayerSelector { Kind: PlayerKind.You },
+            // "{t}: add {b} or {r}. This land doesn't untap during your next untap step."
+            DoesntUntap { Objects: null or Self, Step.Next: true, If: null } => true,
             _ => false,
         };
 

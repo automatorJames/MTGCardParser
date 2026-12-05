@@ -1929,7 +1929,9 @@ public static class Interpreter
                         Controls control => new TemporaryEffect(id, 0, 0, [], null, DoesntUntap: true, While: control, WhileSource: ctx.Source, WhileController: ctx.Controller),
                         _ => null,
                     };
-                    game.Emit(new TemporaryEffectAdded(lasting ?? Hold(new TemporaryEffect(id, 0, 0, [], state.Turn + 1, DoesntUntap: true), effect, ctx)));
+                    // "Its controller's next untap step": in that player's next turn, which for the player whose turn it is comes after the others'.
+                    var untapsIn = state.Object(id) is { } stays ? NextTurnOf(state, stays.Controller) : state.Turn + 1;
+                    game.Emit(new TemporaryEffectAdded(lasting ?? Hold(new TemporaryEffect(id, 0, 0, [], untapsIn, DoesntUntap: true), effect, ctx)));
                 }
                 return ctx;
             }
