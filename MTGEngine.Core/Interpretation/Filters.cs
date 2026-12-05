@@ -488,6 +488,9 @@ public static class Filters
             // "Two target creatures controlled by the same player": judged as the targets are chosen (Game.ChooseTargetsFor).
             case SharedController:
                 return true;
+            // "A spell you don't own": its owner isn't who controls it.
+            case OwnedByController owned:
+                return (obj.Owner == obj.Controller) != owned.Negated;
             case SharesCharacteristic shares:
             {
                 var others = shares.With switch

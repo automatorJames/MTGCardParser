@@ -181,6 +181,7 @@ public sealed class CorpusLowering
                 reminders.RemoveAt(i);
             }
         abilities = SelfReferenceRepair.RepairLine(abilities.Select(SelfReferenceRepair.Repair).ToList());
+        abilities = SelfReferenceRepair.NamedSelf(abilities, document.Name);
         // A number past twenty is one token with no value; the line's text says which it was (LargerNumbers).
         abilities = LargerNumbers.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.

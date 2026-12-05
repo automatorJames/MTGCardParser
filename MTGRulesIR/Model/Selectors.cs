@@ -77,6 +77,9 @@ public sealed record WithKeyword(KeywordInstance Keyword) : Predicate;
 /// <summary>Objects that share a controller, or don't: "two target creatures controlled by the same player", "controlled by different players".</summary>
 public sealed record SharedController(string Which) : Predicate;
 
+/// <summary>"A spell you don't own", "a spell they don't own": whether the object's owner is who controls it.</summary>
+public sealed record OwnedByController(bool Negated = false) : Predicate;
+
 /// <summary>A "with …" qualifier bounding a characteristic: "with power 2 or less".</summary>
 public sealed record CharacteristicBound(IReadOnlyList<string> Characteristics, Quantity Value, Comparison Comparison, bool Total = false) : Predicate;
 

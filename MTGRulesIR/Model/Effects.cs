@@ -227,6 +227,12 @@ public sealed record UnlessPaid(Effect Effect, PayCost Payment) : Effect;
 /// <summary>"For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."</summary>
 public sealed record AddCounterOfEachKind(Selector On) : Effect;
 
+/// <summary>"That player loses all unspent mana."</summary>
+public sealed record LoseUnspentMana(Selector Player) : Effect;
+
+/// <summary>Among what a copy differs in: "except its name is {this}", the copy keeping the name of what became it.</summary>
+public sealed record KeepsName : Effect;
+
 public sealed record PreventDamage(Quantity Amount, string Kind = null, Selector To = null, Selector Source = null, Duration Duration = null, bool ToAndBy = false, bool Divided = false) : Effect;
 
 public sealed record Reveal(Selector Player, Selector What) : Effect;

@@ -165,6 +165,11 @@ public static class Quantities
                 if (objects.Count == 0)
                     return characteristic.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? 0 : null;
                 var obj = ctx.State.Object(objects[0]) ?? ctx.State.LastKnownOf(objects[0]);
+                // "The power of the creature that died", "the sacrificed creature's toughness": of a permanent that has
+                // just left the battlefield, as it last was there, counters and all.
+                if (obj is { Zone: not Zone.Battlefield } gone && characteristic.Characteristic is "Power" or "Toughness"
+                    && ctx.State.LastKnownOf(gone.Id) is { } known && known.ZoneChangeCount == gone.ZoneChangeCount - 1)
+                    obj = known;
                 return obj is null ? null : Filters.CharacteristicValue(characteristic.Characteristic, obj, Characteristics.Of(ctx.State, obj));
             }
             // "Your starting life total".
@@ -186,6 +191,11 @@ public static class Quantities
                 return ctx.LastAmount;
             case Special { Kind: "HighestAmongPlayers" }:
                 return ctx.State.PlayersInGame.Max(p => ctx.State.Player(p).Life);
+            // "Draws cards equal to the greatest number of cards a player discarded this way": the largest share any one
+            // player has of what the step before took.
+            case Special { Kind: "MostByAPlayer" }:
+                return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => ctx.State.Object(x.Object.Value)).Where(x => x is not null)
+                    .GroupBy(x => x.Owner).Select(x => x.Count()).DefaultIfEmpty(0).Max();
             case Special { Kind: "TheDifference" }:
                 return ctx.Game?.LastDifference;
             case Special { Kind: "TwiceThatMany" }:

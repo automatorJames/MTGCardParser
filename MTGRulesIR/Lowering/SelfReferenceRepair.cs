@@ -247,6 +247,26 @@ public static class SelfReferenceRepair
             _ => false,
         };
 
+    /// <summary>
+    /// A legend named by the first part of its name, where that word is also a type ("chandra deals 2 damage to any
+    /// target", "tyvar gains indestructible", "you may have sarkhan become a copy of it"): the card itself, not every
+    /// permanent of the type; "him" or "her" after it likewise.
+    /// </summary>
+    public static List<Ability> NamedSelf(List<Ability> abilities, string cardName)
+    {
+        if (cardName is null || !cardName.Contains(','))
+            return abilities;
+        var names = cardName.Split(" // ").Where(x => x.Contains(',')).Select(x => x.Split(',')[0].Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool Named(IrNode node) =>
+            node is ObjectSelector { Quantifier: Quantifier.All, Count: null, Other: false, Filter: { Kinds: [{ } kind], Qualifiers: null or { Count: 0 }, Controller: null, With: null or { Count: 0 }, Zone: null } }
+            && names.Contains(kind.Value);
+        var named = abilities.SelectMany(x => NodeWalker.Nodes(x)).Where(Named).Cast<ObjectSelector>().ToList();
+        if (named.Count == 0)
+            return abilities;
+        var bindings = named.Select(x => x.Binding).Where(x => x is not null).ToHashSet();
+        return abilities.Select(x => (Ability)Rewrite(x, node => Named(node) || node is Reference { Binding: { } binding } && bindings.Contains(binding) ? new Self() : node)).ToList();
+    }
+
     /// <summary>The tree with <paramref name="fix"/> applied bottom-up; nodes whose children didn't change are kept as they are.</summary>
     public static IrNode Rewrite(IrNode node, Func<IrNode, IrNode> fix)
     {

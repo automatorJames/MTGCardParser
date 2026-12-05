@@ -221,13 +221,20 @@ public sealed partial class Lowerer
         Rule<G.GrantsQuotedAbility>((g, ctx) =>
             new GrantAbility(ctx.Subject ?? new Self(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability), g.Alongside is null ? null : OrNull(KeywordsOf(g.Alongside.Keywords.Items, ctx, []))));
         Rule<G.CostModification>((g, ctx) =>
-            new CostModification(
-                LowerAs<Selector>(g.Spells, ctx),
+        {
+            // "Activated abilities cost {2} more to activate unless they're mana abilities": the abilities that aren't.
+            var notMana = g.Condition?.GetResolvedValue() is G.ManaAbilityExemption;
+            var spells = LowerAs<Selector>(g.Spells, ctx);
+            if (notMana && spells is ObjectSelector { Filter: { } abilities } named)
+                spells = named with { Filter = abilities with { Qualifiers = [.. abilities.Qualifiers ?? [], new Qualifier("Mana", Negated: true, Vocabulary: "AbilityCategory")] } };
+            return new CostModification(
+                spells,
                 new PayMana(g.Amount.Items.Select(SymbolText).ToList()),
                 g.Change.ToString(),
                 g.Action?.ToString(),
                 g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx),
-                g.Condition is null ? null : LowerAs<Condition>(g.Condition, ctx)));
+                g.Condition is null || notMana && spells is ObjectSelector ? null : LowerAs<Condition>(g.Condition, ctx));
+        });
         Rule<G.SpellsCast>((g, ctx) =>
             new ObjectSelector(Quantifier.All, FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.With, g.Caster, g.WithAfterCaster, g.Chosen, g.From, g.Targeting, g.Sharing]) with { Kinds = [Kind("spell")] }));
         Rule<G.BecomesCreature>((g, ctx) =>
@@ -378,9 +385,17 @@ public sealed partial class Lowerer
             new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: g.CardType is { } type ? [Kind(type)] : [Kind("card")], Qualifiers: [Q(g.How)])));
         Rule<G.OneOfThem>((g, ctx) => new ObjectSelector(Quantifier.Any, new ObjectFilter(With: [new Related(Relation.Among, LowerAs<Selector>(g.Group, ctx))]), Count: new Fixed(1)));
         Rule<G.ObjectsAffectedThisWay>((g, ctx) =>
-            new ObjectSelector(
-                g.Quantifier.ToString() switch { "Each" => Quantifier.Each, "All" => Quantifier.All, _ => Quantifier.Any },
-                new ObjectFilter(With: [Lower(g.Affected, ctx) is Effect affected ? new AffectedBy(affected) : PredicateOf(Lower(g.Affected, ctx), ctx, g.Affected)])));
+        {
+            var quantifier = g.Quantifier.ToString() switch { "Each" => Quantifier.Each, "All" => Quantifier.All, _ => Quantifier.Any };
+            // "Return each card put into a graveyard this way", "a creature card put into your graveyard this way":
+            // those the step before affected, as many as said.
+            return Lower(g.Affected, ctx) switch
+            {
+                ObjectSelector { Quantifier: Quantifier.Those } those => those with { Quantifier = quantifier },
+                Effect affected => new ObjectSelector(quantifier, new ObjectFilter(With: [new AffectedBy(affected)])),
+                var other => new ObjectSelector(quantifier, new ObjectFilter(With: [PredicateOf(other, ctx, g.Affected)])),
+            };
+        });
         Rule<G.TargetSpell>((g, ctx) =>
             new ObjectSelector(Quantifier.Target, FilterOf(ctx, qualifiers: g.Qualifiers, narrowing: [g.Bound]) with { Kinds = [Kind("spell")] }, Count: g.UpTo is null ? null : LowerAs<Quantity>(g.UpTo, ctx), UpTo: g.UpTo is not null));
         Rule<G.TargetAbility>((g, ctx) =>

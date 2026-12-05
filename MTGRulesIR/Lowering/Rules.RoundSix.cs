@@ -112,7 +112,8 @@ public sealed partial class Lowerer
         Rule<G.NamedCard>((g, ctx) => new Named((ctx.TextOf(g) ?? "").Replace("named ", "")));
         Rule<G.ThisAbility>((g, ctx) => new SelfAbility());
         Rule<G.SpellNarrowing>((g, ctx) =>
-            g.From is not null ? new CastFrom(ZoneOf(g.From, ctx) ?? new ZoneRef(OpenSlots.Placeholder))
+            g.Ownership is G.SpellOwnership.NotOwned ? new OwnedByController(Negated: true)
+            : g.From is not null ? new CastFrom(ZoneOf(g.From, ctx) ?? new ZoneRef(OpenSlots.Placeholder))
             : g.During is not null ? new CastDuring(TurnOf(g.During.Turn))
             : g.Chosen is { } chosen ? new OfChosen(chosen.ToString())
             : g.FromOtherThanHand is { } otherThan ? new Not(new WasCast(new Reference(null, "it"), null, new ZoneRef(nameof(Zone.Hand), PlayerOf(otherThan.Whose))))

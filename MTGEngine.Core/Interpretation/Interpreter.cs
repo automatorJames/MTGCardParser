@@ -590,6 +590,16 @@ public static class Interpreter
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
+            // "That player loses all unspent mana."
+            case LoseUnspentMana loses:
+                foreach (var player in Resolver.Players(loses.Player, ctx))
+                    game.Emit(new PoolEmptied(player));
+                return ctx;
+
+            // "Except its name is {this}": read where the copy is made (BecomeCopy).
+            case KeepsName:
+                return ctx;
+
             // "For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."
             case AddCounterOfEachKind another:
             {
@@ -1624,9 +1634,12 @@ public static class Interpreter
                 var exceptions = (copy.Exceptions ?? []).Select(x => x is GrantAbility { Ability: SameAbility } same && thisAbility is not null ? same with { Ability = thisAbility } : x).ToList();
                 foreach (var id in copiers)
                 {
-                    game.Emit(new BecameCopy(id, original.Card, until == -1 ? null : until));
+                    // "Except its name is {this}": the copy keeps the name of what became it.
+                    var copied = exceptions.Any(x => x is KeepsName or Sequence { Steps: [KeepsName, ..] }) && state.Object(id) is { } renamed ? original.Card with { Name = (renamed.OriginalCard ?? renamed.Card).Name } : original.Card;
+                    game.Emit(new BecameCopy(id, copied, until == -1 ? null : until));
+                    // "It" in what the copy differs in is the copy, not what the trigger is about.
                     foreach (var exception in exceptions)
-                        Execute(exception, ctx with { Source = id, Last = [TargetRef.Of(id)] });
+                        Execute(exception, ctx with { Source = id, Last = [TargetRef.Of(id)], TriggerSubject = ctx.TriggerSubject is null ? null : TargetRef.Of(id) });
                 }
                 return ctx;
             }
