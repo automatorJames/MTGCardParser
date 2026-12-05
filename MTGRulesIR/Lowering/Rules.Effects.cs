@@ -25,7 +25,7 @@ public sealed partial class Lowerer
                 return new Draw(Actor(ctx), count, g.UpTo == true, g.Additional == true);
 
             var filter = g.Qualifier is null && g.Chosen is null ? null : FilterOf(ctx, qualifiers: g.Qualifier, narrowing: [g.Chosen]);
-            return new Discard(Actor(ctx), count, filter, g.AtRandom);
+            return new Discard(Actor(ctx), count, filter, g.AtRandom, g.UpTo == true);
         });
 
         Rule<G.TapOrUntap>((g, ctx) =>
@@ -116,7 +116,11 @@ public sealed partial class Lowerer
                 PlayerSelector or Reference => ctx.Subject,
                 _ => null,
             };
-            return new CreateTokens(TokenOf(token, ctx, g.Token), count, g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx), creator);
+            var made = TokenOf(token, ctx, g.Token);
+            // "Create a tapped and attacking token that's a copy of it", "… a copy of another target attacking creature and that's tapped and attacking".
+            if (made is TokenCopy copied && (ctx.TextOf(g) ?? "") is var said && System.Text.RegularExpressions.Regex.IsMatch(said, @"\b(that's|that are|and) (tapped and )?attacking\b|\btapped and attacking token"))
+                made = copied with { Attacking = true, Tapped = copied.Tapped || said.Contains("tapped and attacking", StringComparison.OrdinalIgnoreCase) };
+            return new CreateTokens(made, count, g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx), creator);
         });
 
         Rule<G.TokenDescription>((g, ctx) =>
@@ -140,7 +144,8 @@ public sealed partial class Lowerer
                     name is null ? null : ctx.TextOf(name)?.Replace("named ", ""),
                     OrNull(keywords),
                     OrNull(abilities),
-                    g.Tapped is G.EntryState.Tapped or G.EntryState.TappedAndAttacking,
+                    // "Two 1/1 white soldier creature tokens that are tapped and attacking": said after the token too.
+                    g.Tapped is G.EntryState.Tapped or G.EntryState.TappedAndAttacking || g.Attacking is G.EntersAttacking.TappedAndAttacking,
                     g.Tapped is G.EntryState.TappedAndAttacking || g.Attacking is not null),
                 QuantityOf(g.Quantity));
         });

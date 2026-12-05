@@ -85,6 +85,20 @@ public static class Resolver
     /// </summary>
     public static ImmutableList<ObjectId> ForEffect(Selector selector, EffectContext ctx)
     {
+        // "Return up to two lands you control to their owner's hand", "exiles two permanents they control": which ones
+        // is the player's choice, where there are more than are wanted or fewer may be taken.
+        if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Special or Bound), Filter: null or { Zone: null } } counted && ctx.Game is not null
+            && counted.Filter?.Kinds is not [{ Value: nameof(ObjectKind.Pile) }] && PoolOf(counted, ctx) is null && Quantities.Evaluate(counted.Count, ctx) is { } wanted)
+        {
+            var all = Objects(counted with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx);
+            if (all.Count > wanted || counted.UpTo && all.Count > 0)
+            {
+                var some = Choose(all, wanted, counted.UpTo, ctx);
+                if (counted.Binding is { } named)
+                    ctx.Binds[named] = some.Select(TargetRef.Of).ToImmutableList();
+                return some;
+            }
+        }
         var objects = Objects(selector, ctx);
         if (selector is not ObjectSelector { Quantifier: Quantifier.Any } any || objects.Count <= 1 || any.Filter?.Kinds is [{ Value: nameof(ObjectKind.Pile) }])
             return objects;
@@ -139,6 +153,15 @@ public static class Resolver
                 return ctx.Source is { } attachment && (state.Object(attachment) is { Zone: Zone.Battlefield } worn ? worn.AttachedTo : state.LastKnownOf(attachment)?.AttachedTo ?? state.Object(attachment)?.AttachedTo) is { } host ? [host] : [];
             // "One pile": the controller chooses between the piles separated before; "the other" is then the rest.
             case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] } pile:
+                // "Put one onto the battlefield tapped and the other into your hand": with no piles made, one of the cards
+                // the step before found, and the others are the rest.
+                if (pile.Count is not null && ctx.Game is not null && ctx.Bindings?.ContainsKey("#pile1") != true && (ctx.Affected ?? ctx.Last) is { Count: > 0 } found)
+                {
+                    var cards = found.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+                    var one = Choose(cards, Quantities.Evaluate(pile.Count, ctx) ?? 1, false, ctx);
+                    ctx.Binds["#rest"] = cards.Except(one).Select(TargetRef.Of).ToImmutableList();
+                    return one;
+                }
                 return ctx.Game.ChoosePile(ctx, pile.Filter.With?.OfType<ChosenBy>().FirstOrDefault() is { } by ? Players(by.Player, ctx).FirstOrDefault(ctx.Controller) : ctx.Controller);
             case ObjectSelector pooled when PoolOf(pooled, ctx) is { } pool:
             {

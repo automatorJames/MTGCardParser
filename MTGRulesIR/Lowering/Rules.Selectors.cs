@@ -43,7 +43,18 @@ public sealed partial class Lowerer
         Rule<G.AllPermanents>((g, ctx) => Group(g.Permanents, Quantifier.All, ctx, other: g.Other));
         Rule<G.EachPermanents>((g, ctx) => Group(g.Permanents, Quantifier.Each, ctx, other: g.Other));
         Rule<G.OneOrMorePermanents>((g, ctx) => Group(g.Permanents, Quantifier.Any, ctx, other: g.Other, count: new Special("OneOrMore")));
-        Rule<G.CountedPermanents>((g, ctx) => Group(g.Permanents, Quantifier.Count, ctx, count: LowerAs<Quantity>(g.Count, ctx)));
+        // "Up to two lands you control", "two other creatures": the words around the count are the glyph's own.
+        Rule<G.CountedPermanents>((g, ctx) =>
+        {
+            var text = ctx.TextOf(g)?.Trim() ?? "";
+            var upTo = text.StartsWith("up to ", StringComparison.OrdinalIgnoreCase);
+            var rest = text[(upTo ? 6 : 0)..].TrimStart();
+            if (ctx.TextOf(g.Count)?.Trim() is { Length: > 0 } counted && rest.StartsWith(counted, StringComparison.OrdinalIgnoreCase))
+                rest = rest[counted.Length..].TrimStart();
+            if (rest.StartsWith("of ", StringComparison.OrdinalIgnoreCase))
+                rest = rest[3..].TrimStart();
+            return Group(g.Permanents, Quantifier.Count, ctx, other: rest.StartsWith("other ", StringComparison.OrdinalIgnoreCase), count: LowerAs<Quantity>(g.Count, ctx), upTo: upTo);
+        });
 
         Rule<G.EnchantedPermanent>((g, ctx) =>
             new ObjectSelector(Quantifier.Attached, FilterOf(ctx, kinds: g.Kind) with { Qualifiers = [Q(g.Attachment)] }));

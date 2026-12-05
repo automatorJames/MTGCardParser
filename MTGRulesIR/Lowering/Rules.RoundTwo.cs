@@ -8,6 +8,8 @@ public sealed partial class Lowerer
         @"^\s*(draws|discards|loses|gains|sacrifices|shuffles|puts|exiles|reveals|creates|mills|returns|untaps|taps|scries|gets|chooses|searches|looks)\b",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
+    static readonly System.Text.RegularExpressions.Regex _thatMany = new(@"\bthat (many|much)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
     void RegisterRoundTwo()
     {
         // Sentence glue.
@@ -20,6 +22,19 @@ public sealed partial class Lowerer
                 && _goesOn.IsMatch(ctx.TextOf(g.Next) ?? ""))
             {
                 var previous = ctx.Subject;
+                // "Each player discards any number of cards, then draws that many cards": each for themselves, one after
+                // another, or "that many" would be what all of them discarded.
+                if (doer.Kind is PlayerKind.EachPlayer or PlayerKind.EachOpponent or PlayerKind.EachOtherPlayer && _thatMany.IsMatch(ctx.TextOf(g.Next) ?? ""))
+                {
+                    var each = new PlayerSelector(PlayerKind.ThatPlayer);
+                    ctx.Subject = each;
+                    try
+                    {
+                        var theirs = (Effect)SelfReferenceRepair.Rewrite(first, node => node is PlayerSelector { Of: null } same && same.Kind == doer.Kind ? each : node);
+                        return new PlayerDoes(doer, Seq(theirs, LowerAs<Effect>(g.Next, ctx)));
+                    }
+                    finally { ctx.Subject = previous; }
+                }
                 ctx.Subject = doer;
                 try { return Seq(first, ByPlayer(doer, LowerAs<Effect>(g.Next, ctx))); }
                 finally { ctx.Subject = previous; }

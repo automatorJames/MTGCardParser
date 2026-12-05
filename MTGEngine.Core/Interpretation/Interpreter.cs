@@ -631,6 +631,8 @@ public static class Interpreter
                             var token = game.CreateCopyToken(original.Card, creator);
                             if (copy.Tapped)
                                 game.Tap(token);
+                            if (copy.Attacking)
+                                game.Emit(new EnteredAttacking(token));
                             if (copy.Stats is { } stats)
                                 game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(token, 0, 0, [], null, stats), effect, ctx)));
                             foreach (var exception in copy.Exceptions ?? [])
@@ -1056,14 +1058,18 @@ public static class Interpreter
             {
                 var players = Resolver.Players(discard.Player, ctx);
                 var all = discard.Count is Special { Kind: "All" };
-                var count = all ? int.MaxValue : Quantities.Evaluate(discard.Count, ctx) ?? 1;
+                // "Discard up to two cards", "discards any number of cards": as many as the player likes.
+                var upTo = discard.UpTo || discard.Count is Special { Kind: "AnyNumber" };
+                var count = all || discard.Count is Special { Kind: "AnyNumber" } ? int.MaxValue : Quantities.Evaluate(discard.Count, ctx) ?? 1;
                 List<TargetRef> affected = [];
                 foreach (var player in players)
                 {
                     var hand = state.InZone(Zone.Hand, player).Where(x => discard.Filter is null || Resolver.PoolMatches(discard.Filter, x, ctx)).Select(x => x.Id).ToList();
                     var take = Math.Min(count, hand.Count);
                     IEnumerable<ObjectId> chosen;
-                    if (take >= hand.Count)
+                    if (upTo && !discard.AtRandom && take > 0)
+                        chosen = game.Decide(new ChooseTargets(player, "Discard", hand.Select(TargetRef.Of).ToImmutableList(), 0, take)).Targets?.Where(x => x.IsObject && hand.Contains(x.Object.Value)).Select(x => x.Object.Value).Distinct().Take(take) ?? [];
+                    else if (take >= hand.Count)
                         chosen = hand;
                     else if (discard.AtRandom)
                         chosen = hand.OrderBy(_ => game.Rng.Next()).Take(take);

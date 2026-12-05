@@ -8,7 +8,9 @@ public sealed partial class Lowerer
         Rule<G.PutSplitCards>((g, ctx) => Lower(g.Split, ctx));
         Rule<G.SplitLookedAtCards>((g, ctx) =>
             Seq(
-                new ChangeZone(LowerAs<Selector>(g.Cards, ctx), ZoneOf(g.Chosen, ctx) ?? new ZoneRef("?")),
+                // "Put one onto the battlefield tapped and the other into your hand": the state is said with the place.
+                new ChangeZone(LowerAs<Selector>(g.Cards, ctx), ZoneOf(g.Chosen, ctx) ?? new ZoneRef("?"),
+                    Tapped: g.Chosen.GetResolvedValue() is G.ToTheBattlefieldUnderControl && (ctx.TextOf(g.Chosen) ?? "").Contains("tapped", StringComparison.OrdinalIgnoreCase)),
                 new ChangeZone(new ObjectSelector(Quantifier.Rest, new ObjectFilter(Kinds: [Kind("card")])), ZoneOf(g.Rest, ctx) ?? new ZoneRef("?"))));
         Rule<G.CardsFromAmong>((g, ctx) =>
         {

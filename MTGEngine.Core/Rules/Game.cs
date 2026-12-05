@@ -1049,7 +1049,8 @@ public sealed partial class Game
                     if (life.Amount is not Fixed amount || State.Player(player).Life < amount.Value || CantPayLife(player))
                         return false;
                     break;
-                case ActionCost { Action: Sacrifice sacrifice }:
+                // "Sacrifice two other creatures", "sacrifice one or more artifacts" go the general way below, which counts.
+                case ActionCost { Action: Sacrifice sacrifice } when SacrificesOne(sacrifice):
                     if (sacrifice.Objects is Self ? source.Zone != Zone.Battlefield || CantSacrificeAsCost(player, source) : !SacrificeCandidates(sacrifice, player, source.Id).Any())
                         return false;
                     break;
@@ -1287,6 +1288,10 @@ public sealed partial class Game
     static IEnumerable<Cost> Flatten(IEnumerable<Cost> costs) =>
         costs.SelectMany(x => x is CompoundCost compound ? Flatten(compound.Parts) : [KeywordAbilities.CostOf(x)]);
 
+    /// <summary>Whether a sacrifice cost takes one permanent ("sacrifice a creature") and not a number of them ("sacrifice two other creatures").</summary>
+    static bool SacrificesOne(Sacrifice sacrifice) =>
+        sacrifice.Objects is not ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Fixed { Value: 1 }) };
+
     IEnumerable<GameObject> SacrificeCandidates(Sacrifice sacrifice, PlayerId player, ObjectId source)
     {
         var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
@@ -1397,7 +1402,7 @@ public sealed partial class Game
                     Sacrifice(player, source);
                     paid.Add(TargetRef.Of(source));
                     break;
-                case ActionCost { Action: Sacrifice sacrifice }:
+                case ActionCost { Action: Sacrifice sacrifice } when SacrificesOne(sacrifice):
                 {
                     var candidates = SacrificeCandidates(sacrifice, player, source).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                     var chosen = candidates.Count == 1 ? candidates : Decide(new ChooseTargets(player, "Sacrifice", candidates, 1, 1)).Targets ?? candidates.Take(1).ToImmutableList();

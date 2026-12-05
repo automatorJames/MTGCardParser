@@ -27,7 +27,7 @@ public sealed record Delayed(Event When, Effect Effect) : Effect;
 
 public sealed record Draw(Selector Player, Quantity Count, bool UpTo = false, bool Additional = false) : Effect;
 
-public sealed record Discard(Selector Player, Quantity Count, ObjectFilter Filter = null, bool AtRandom = false) : Effect;
+public sealed record Discard(Selector Player, Quantity Count, ObjectFilter Filter = null, bool AtRandom = false, bool UpTo = false) : Effect;
 
 /// <summary>A source dealing damage, to one recipient or several, perhaps divided among them as the controller chooses, perhaps of a kind (combat, noncombat).</summary>
 public sealed record DealDamage(Selector Source, IReadOnlyList<DamagePortion> Portions, string Divided = null, string Kind = null) : Effect;
@@ -136,7 +136,7 @@ public abstract record Token : IrNode;
 public sealed record OpaqueToken(string Text, string Glyph) : Token, IOpaque;
 
 /// <summary>A token that is a copy of another object, with the exceptions the text makes ("except it's a 1/1").</summary>
-public sealed record TokenCopy(Selector Of, bool Tapped = false, StatsMod Stats = null, IReadOnlyList<Effect> Exceptions = null) : Token;
+public sealed record TokenCopy(Selector Of, bool Tapped = false, StatsMod Stats = null, IReadOnlyList<Effect> Exceptions = null, bool Attacking = false) : Token;
 
 /// <summary>The tokens an earlier effect of the card described, made again: "create twelve of those tokens instead".</summary>
 public sealed record ThoseTokens : Token;
