@@ -42,6 +42,9 @@ public sealed record CardDefinition(
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
         var keywords = abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet();
+        // "Spend only black mana on X": the X of the card's cost is paid in that color.
+        if (cost.X > 0 && abilities.OfType<XManaOnly>().FirstOrDefault() is { } only && Enum.TryParse<Color>(only.Color, out var paidIn))
+            cost = cost with { XColor = paidIn };
         // "You may cast this spell as though it had flash" on a permanent card: it has flash for casting purposes.
         if (abilities.Any(a => a is StaticAbility { Effect: CastAsThoughFlash { Spells: Self, Extra: null }, While: null }))
             keywords = keywords.Add("Flash");

@@ -35,6 +35,20 @@ public static class SelfReferenceRepair
                 abilities[i - 1] = countering with { Effect = counter with { To = instead.To, UnderControlOf = instead.UnderControlOf, Only = instead.Only } };
                 abilities.RemoveAt(i);
             }
+        // "{X}, {T}: this creature deals X damage to target creature. Spend only red mana on X": the rule is the cost's.
+        // After anything else (a mode) it has no cost to be a rule of, and stays unread.
+        for (var i = abilities.Count - 1; i > 0; i--)
+            if (abilities[i] is XManaOnly only)
+            {
+                abilities = abilities.ToList();
+                if (abilities[i - 1] is ActivatedAbility { Costs: { } costs } activated && costs.OfType<PayMana>().FirstOrDefault(x => x.Symbols.Contains("{x}")) is { } withX)
+                {
+                    abilities[i - 1] = activated with { Costs = costs.Select(x => ReferenceEquals(x, withX) ? withX with { XColor = only.Color } : x).ToList() };
+                    abilities.RemoveAt(i);
+                }
+                else
+                    abilities[i] = new OpaqueAbility($"spend only {only.Color.ToLowerInvariant()} mana on x", "SpendOnlyManaOnX");
+            }
         var spells = abilities.Select((ability, i) => (ability, i)).Where(x => x.ability is SpellAbility).ToList();
         var result = abilities.ToList();
         if (spells.Count >= 2 && Repaired(spells.Select(x => ((SpellAbility)x.ability).Effect).ToList()) is { } repaired)
@@ -56,6 +70,8 @@ public static class SelfReferenceRepair
                 capped.Where(x => !ReferenceEquals(x, cap)).Select(x => x is PutCounters { Counters: { } spec } put && spec.Kind == cap.Kind ? put with { Counters = spec with { Cap = cap.Limit } } : x).ToList() is var kept && kept.Count == 1
                     ? kept[0]
                     : new Sequence(kept),
+            // "Prevent the next 5 damage that would be dealt this turn to any number of targets, divided as you choose".
+            PreventDamage { To: DividedAmong shared } prevented => prevented with { To = shared.Recipients, Divided = true },
             // "As long as you control exactly one creature, that creature gets +2/+0": the one that is counted.
             StaticAbility { While: CompareCount { Count: CountOf { Of: ObjectSelector counted }, Comparison: Comparison.Equal, Threshold: Fixed { Value: 1 } }, Effect: { } standing } only =>
                 only with { Effect = (Effect)Rewrite(standing, x => x is Reference { Binding: null, Text: "that creature" or "that permanent" } ? counted : x) },

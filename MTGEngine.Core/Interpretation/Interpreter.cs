@@ -1322,7 +1322,10 @@ public static class Interpreter
             case Fight fight:
             {
                 var fighters = Resolver.Objects(fight.Fighter, ctx);
-                var opponents = fight.Opponent is null ? [] : Resolver.Objects(fight.Opponent, ctx);
+                // "Fights target creature an opponent controls chosen at random": one of them, no one choosing.
+                var opponents = fight.Opponent is null ? []
+                    : fight.Opponent is ObjectSelector { Quantifier: Quantifier.Any } random && random.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true ? Resolver.ForEffect(random, ctx)
+                    : Resolver.Objects(fight.Opponent, ctx);
                 if (fight.EachOther && fighters.Count >= 2)
                     opponents = [fighters[1]];
                 if (fighters.Count == 0 || opponents.Count == 0)
@@ -2273,6 +2276,9 @@ public static class Interpreter
                 return new Sequence(sequence.Steps.Select(x => WithDuration(x, duration)).ToList());
             case Optional optional:
                 return optional with { Effect = WithDuration(optional.Effect, duration) };
+            // "Until end of turn, that permanent becomes saddled if it's a mount and becomes an artifact creature if it's a vehicle."
+            case Conditional { Then: not null } conditional:
+                return conditional with { Then = WithDuration(conditional.Then, duration) };
         }
         var property = effect.GetType().GetProperty("Duration");
         if (property is null || !property.CanWrite || property.GetValue(effect) is not null)

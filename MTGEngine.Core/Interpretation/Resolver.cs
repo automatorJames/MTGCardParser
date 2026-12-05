@@ -76,6 +76,18 @@ public static class Resolver
                 return Chosen(targeted, targeted.Binding, ctx);
             case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } players:
                 return ctx.State.PlayersInGame.Where(p => PlayerFilterMatches(players.Filter, p, ctx)).Select(TargetRef.Of).ToImmutableList();
+            // "Any target chosen at random", "a creature an opponent controls chosen at random": one of what could
+            // have been chosen, no one choosing (so nothing is targeted).
+            case ObjectSelector { Quantifier: Quantifier.Any, Filter: { } manner } random when ctx.Game is not null && manner.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true:
+            {
+                var anything = manner.Kinds?.Any(x => x.Value == nameof(ObjectKind.Any)) == true;
+                List<TargetRef> candidates = anything ? [.. ctx.State.PlayersInGame.Select(TargetRef.Of)] : [];
+                candidates.AddRange(Objects(anything ? random with { Filter = manner with { Kinds = [new Term("Creature", "CardType"), new Term("Planeswalker", "CardType"), new Term("Battle", "CardType")] } } : random, ctx).Select(TargetRef.Of));
+                ImmutableList<TargetRef> one = candidates.Count == 0 ? [] : [candidates.OrderBy(_ => ctx.Game.Rng.Next()).First()];
+                if (random.Binding is { } named)
+                    ctx.Binds[named] = one;
+                return one;
+            }
             default:
                 return Objects(selector, ctx).Select(TargetRef.Of).ToImmutableList();
         }
@@ -237,6 +249,15 @@ public static class Resolver
                     if (selector2.Binding is { } topBinding)
                         ctx.Binds[topBinding] = top.Select(TargetRef.Of).ToImmutableList();
                     return top;
+                }
+                // "Put a +1/+1 counter on target creature you control. … also put a +1/+1 counter on each other creature you
+                // control", "create a 2/2 token, then put a counter on each other wizard you control": a spell isn't
+                // among the permanents it names, so the others are other than what it targeted or last acted on.
+                if (selector2 is { Other: true, Quantifier: Quantifier.All or Quantifier.Each } && ctx.Source is { } speaking && state.Object(speaking) is { Zone: Zone.Stack } && matches.Count > 0)
+                {
+                    var spoken = (ctx.Bindings?.Values.SelectMany(x => x) ?? []).Concat(ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToHashSet();
+                    if (spoken.Count > 0)
+                        matches = matches.Where(x => !spoken.Contains(x)).ToImmutableList();
                 }
                 var result = selector2.Quantifier == Quantifier.Count && Quantities.Evaluate(selector2.Count, ctx) is { } count && selector2.Count is not Bound ? matches.Take(count).ToImmutableList() : matches;
                 if (selector2.Binding is { } binding)
@@ -534,6 +555,12 @@ public static class Resolver
         // "At the beginning of your end step, remove a time counter from it": with nothing acted on, the permanent whose ability this is.
         if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is "it" or "its" or "it's" && reference.Antecedent is null && ctx.Source is { } holder && ctx.State.Object(holder) is { Zone: Zone.Battlefield })
             return [TargetRef.Of(holder)];
+        // "At the beginning of combat on your turn, choose up to one target mount or vehicle you control. Until end of
+        // turn, that permanent becomes …": an object phrase in a trigger about a player is the objects just acted on.
+        if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is { } thing && thing.StartsWith("that ", StringComparison.Ordinal)
+            && thing is not ("that player" or "that opponent" or "that player's" or "that much" or "that many")
+            && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } justActedOn)
+            return justActedOn;
         if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
         {
             // "That player" about a spell or ability the trigger is about ("becomes the target of a spell or ability an opponent controls"): its controller.

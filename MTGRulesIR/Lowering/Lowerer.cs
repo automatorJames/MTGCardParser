@@ -41,6 +41,7 @@ public sealed partial class Lowerer
         RegisterRoundTwenty();
         RegisterRoundTwentyOne();
         RegisterRoundTwentyTwo();
+        RegisterRoundTwentyThree();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>

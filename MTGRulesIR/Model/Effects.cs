@@ -223,7 +223,8 @@ public sealed record PayCost(Cost Cost, Selector Player = null, Quantity PerEach
 /// <summary>An effect that happens unless a payment is made.</summary>
 public sealed record UnlessPaid(Effect Effect, PayCost Payment) : Effect;
 
-public sealed record PreventDamage(Quantity Amount, string Kind = null, Selector To = null, Selector Source = null, Duration Duration = null, bool ToAndBy = false) : Effect;
+/// <summary><paramref name="Divided"/>: the amount is shared out among the recipients, each with a shield of its own.</summary>
+public sealed record PreventDamage(Quantity Amount, string Kind = null, Selector To = null, Selector Source = null, Duration Duration = null, bool ToAndBy = false, bool Divided = false) : Effect;
 
 public sealed record Reveal(Selector Player, Selector What) : Effect;
 

@@ -145,7 +145,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _abilities =
     [
         typeof(KeywordLine), typeof(SpellAbility), typeof(TriggeredAbility), typeof(ActivatedAbility), typeof(StaticAbility), typeof(SameAbility),
-        typeof(EffectLine), typeof(EnchantAbility), typeof(LabeledAbility), typeof(FlavorAbility), typeof(ReplacementAbility), typeof(LoyaltyAbility), typeof(ActivationLimits), typeof(Mode),
+        typeof(EffectLine), typeof(EnchantAbility), typeof(LabeledAbility), typeof(FlavorAbility), typeof(ReplacementAbility), typeof(LoyaltyAbility), typeof(ActivationLimits), typeof(XManaOnly), typeof(Mode),
         typeof(ChapterAbility), typeof(AdditionalCost), typeof(AlternativeCost), typeof(DieResultRow), typeof(LevelRange), typeof(StationThresholdRow), typeof(StatsLine),
     ];
 
@@ -199,7 +199,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _predicates =
     [
         typeof(HasKeywords), typeof(HasStats), typeof(CharacteristicBound), typeof(CharacteristicCompared), typeof(HasExtreme), typeof(Distinct), typeof(Related), typeof(ActedOn), typeof(CastFrom), typeof(QualifierChoice), typeof(QualifiedKind), typeof(Compared), typeof(CastDuring),
-        typeof(CastBy), typeof(WithCounters), typeof(Satisfying), typeof(ChosenBy), typeof(OfChosen), typeof(Targeting), typeof(SharesCharacteristic), typeof(SharedController), typeof(Named), typeof(InCombatWith), typeof(RelativeCharacteristic), typeof(WithKeyword), typeof(ManaCostHas),
+        typeof(CastBy), typeof(WithCounters), typeof(Satisfying), typeof(ChosenBy), typeof(OfChosen), typeof(Targeting), typeof(SharesCharacteristic), typeof(ShareAspect), typeof(SharedController), typeof(Named), typeof(InCombatWith), typeof(RelativeCharacteristic), typeof(WithKeyword), typeof(ManaCostHas),
     ];
 
     static readonly HashSet<Type> _durations =

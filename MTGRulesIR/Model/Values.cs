@@ -115,7 +115,8 @@ public abstract record Cost : IrNode;
 
 public sealed record OpaqueCost(string Text, string Glyph) : Cost, IOpaque;
 
-public sealed record PayMana(IReadOnlyList<string> Symbols) : Cost;
+/// <summary><paramref name="XColor"/> is the color the cost's X must be paid in ("spend only red mana on x").</summary>
+public sealed record PayMana(IReadOnlyList<string> Symbols, string XColor = null) : Cost;
 
 /// <summary>"{t}".</summary>
 public sealed record TapSelf : Cost;

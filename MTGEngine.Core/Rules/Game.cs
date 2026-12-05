@@ -1166,6 +1166,9 @@ public sealed partial class Game
     ManaCost ActivationCost(GameObject source, PayMana mana, Effect effect = null, PlayerId? activator = null, ImmutableList<TargetRef> targets = null)
     {
         var cost = ManaCost.Parse(string.Concat(mana.Symbols.Where(x => !IsEnergy(x))));
+        // "Spend only red mana on X".
+        if (cost.X > 0 && mana.XColor is { } only && Enum.TryParse<Color>(only, out var paidIn))
+            cost = cost with { XColor = paidIn };
         // "{x}, {t}: draw a card. x is the number of cards in an opponent's hand": x as the ability defines it.
         if (cost.X > 0 && effect is LetVariable { Name: "X" or "x", Definition: { } definition }
             && Quantities.Evaluate(definition, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } defined)

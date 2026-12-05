@@ -257,6 +257,20 @@ public static class Quantities
 /// <summary>Conditions as true or false in the game now; null when the engine can't evaluate one.</summary>
 public static class Conditions
 {
+    static readonly string[] _permanentTypes = ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"];
+
+    /// <summary>The most of <paramref name="objects"/> that have one color, card type or creature type in common.</summary>
+    static int MostSharing(IEnumerable<GameObject> objects, string aspect, GameState state) =>
+        objects.Select(x => Characteristics.Of(state, x))
+            .SelectMany(traits => aspect switch
+            {
+                "Color" => traits.Colors.Select(x => x.ToString()),
+                "CreatureType" => traits.Types.Contains("Creature") || traits.Types.Contains("Kindred") ? traits.Subtypes : [],
+                "PermanentType" => traits.Types.Where(x => _permanentTypes.Contains(x)),
+                _ => traits.Types,
+            })
+            .GroupBy(x => x).Select(x => x.Count()).DefaultIfEmpty(0).Max();
+
     static int? Ordinal(string ordinal) =>
         ordinal switch { "First" => 1, "Second" => 2, "Third" => 3, "Fourth" => 4, "Fifth" => 5, _ => null };
 
@@ -344,6 +358,10 @@ public static class Conditions
                 var pool = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
                 return affected.Object switch
                 {
+                    // "If two nonland cards that share a color were milled this way": that many of them with one color (or type) in common.
+                    ObjectSelector { Filter: { With: { } with } sharing, Count: var wanted } when with.OfType<ShareAspect>().FirstOrDefault() is { } share =>
+                        MostSharing(pool.Where(x => Resolver.PoolMatches(sharing with { With = with.Where(p => p is not ShareAspect).ToList() }, x, ctx)), share.Aspect, state)
+                            >= Math.Max(2, wanted is null ? 2 : Quantities.Evaluate(wanted, ctx) ?? 2),
                     ObjectSelector { Filter: var filter } => pool.Any(x => Resolver.PoolMatches(filter ?? new ObjectFilter(), x, ctx)),
                     var named => Resolver.Objects(named, ctx).Any(id => pool.Any(x => x.Id == id)),
                 };

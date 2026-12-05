@@ -126,6 +126,9 @@ public sealed record OfChosen(string Characteristic, bool Negated = false) : Pre
 /// <summary>"With {x} in its mana cost": a symbol the mana cost has.</summary>
 public sealed record ManaCostHas(string Symbol) : Predicate;
 
+/// <summary>Sharing a color or a type with the others counted: "two cards that share a color".</summary>
+public sealed record ShareAspect(string Aspect) : Predicate;
+
 /// <summary>Spells cast from a zone: "a spell cast from your graveyard".</summary>
 public sealed record CastFrom(ZoneRef Zone) : Predicate;
 
@@ -193,6 +196,9 @@ public sealed record Reference(string Binding, string Text, string Antecedent = 
 
 /// <summary>Several selectors together: "you and each creature you control", "target player or planeswalker".</summary>
 public sealed record Union(IReadOnlyList<Selector> Members, Connective Conjunction = Connective.And) : Selector;
+
+/// <summary>"Any number of targets, divided as you choose": the recipients of an amount shared out among them; the lowering gives the sharing to the effect (<see cref="PreventDamage.Divided"/>).</summary>
+public sealed record DividedAmong(Selector Recipients) : Selector;
 
 /// <summary>Who chooses which object an effect applies to: "of their choice".</summary>
 public sealed record ChosenBy(Selector Player) : Predicate;
