@@ -329,7 +329,26 @@ public static class Triggers
         switch (trigger)
         {
             case ObjectEvent objectEvent:
+            {
+                // "Whenever you tap a swamp for mana", "whenever an opponent taps a mountain for mana": who tapped it.
+                if (objectEvent.Actor is { } actor && evt is TappedForMana tappedBy && !PlayerIs(actor, tappedBy.Player, source))
+                    return null;
+                // "Whenever a creature is put into your graveyard from the battlefield", "… into an opponent's graveyard":
+                // whose graveyard it is, which is the card's owner's.
+                if (objectEvent.ZoneOwner is PlayerSelector whoseYard && evt is ZoneMoved { To: Zone.Graveyard } buried
+                    && (after.Object(buried.Object) ?? before?.Object(buried.Object)) is { } buriedCard)
+                {
+                    var theirs = whoseYard.Kind switch
+                    {
+                        PlayerKind.You or PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents => PlayerIs(whoseYard, buriedCard.Owner, source),
+                        PlayerKind.EnchantedPlayer => source.AttachedToPlayer == buriedCard.Owner,
+                        _ => true,
+                    };
+                    if (!theirs)
+                        return null;
+                }
                 return MatchObjectEvent(objectEvent, evt, source, after, before);
+            }
 
             // "When this class becomes level 3": its level counters reach that level (a class starts at level 1).
             // "Whenever you expend 4": as the fourth total mana is spent to cast spells this turn (the spell's payment crosses the line).
@@ -371,17 +390,19 @@ public static class Triggers
                 return new Matched(whose, TargetRef.Of(step.Player));
             }
 
-            case SpellCastEvent cast when evt is SpellCast spellCast:
+            // "Whenever you cast or copy an instant or sorcery spell": the copy counts as the cast does.
+            case SpellCastEvent cast when evt is SpellCast || cast.OrCopy && evt is SpellCopied:
             {
+                var castItem = evt is SpellCast { Item: var wasCast } ? wasCast : ((SpellCopied)evt).Item;
                 var caster = cast.Caster switch
                 {
                     null => true,
-                    PlayerSelector { Kind: PlayerKind.You } => spellCast.Item.Controller == source.Controller,
-                    PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent } => spellCast.Item.Controller != source.Controller,
+                    PlayerSelector { Kind: PlayerKind.You } => castItem.Controller == source.Controller,
+                    PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent } => castItem.Controller != source.Controller,
                     PlayerSelector => true,
                     _ => false,
                 };
-                if (!caster || spellCast.Item.Spell is not { } spellId || after.Object(spellId) is not { } spell)
+                if (!caster || castItem.Spell is not { } spellId || after.Object(spellId) is not { } spell)
                     return null;
                 var filter = cast.Spell is ObjectSelector selector ? selector.Filter : null;
                 if (filter is not null && !Filters.Matches(after, filter with { Zone = null }, spell, source.Controller, source.Id, source.Id == spell.Id ? null : null))

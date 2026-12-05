@@ -403,7 +403,8 @@ public static class Conditions
                 var holds = controls.Objects is ObjectSelector { Count: Bound bound } && Quantities.Evaluate(bound.Value, ctx) is { } threshold
                     ? Filters.Compare(count, bound.Comparison, threshold)
                     : controls.Objects is ObjectSelector { Count: Fixed { Value: 0 } } ? count == 0 : count > 0;
-                return holds != controls.Negated;
+                // "Enters tapped unless you control a plains", "can't attack unless defending player controls an island": the condition is that they don't.
+                return holds != (controls.Negated ^ controls.Connective == "Unless");
             }
             case CountCondition counted:
             {

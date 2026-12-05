@@ -1876,7 +1876,7 @@ public sealed partial class Game
                 changed = true;
 
             foreach (var player in State.Players.Where(x => !x.Lost))
-                if ((player.Life <= 0 || player.DrewFromEmptyLibrary || player.Poison >= 10) && !OutcomeBarred(player.Id, "Lose"))
+                if (player.Life <= 0 && !OutcomeBarred(player.Id, "Lose", forLife: true) || (player.DrewFromEmptyLibrary || player.Poison >= 10) && !OutcomeBarred(player.Id, "Lose"))
                 {
                     Emit(new PlayerLost(player.Id, player.Life <= 0 ? "life" : player.Poison >= 10 ? "poison" : "empty library"));
                     changed = true;
@@ -2598,11 +2598,12 @@ public sealed partial class Game
     }
 
     /// <summary>"You can't lose the game and your opponents can't win the game": a standing rule barring that outcome for the player.</summary>
-    bool OutcomeBarred(PlayerId player, string result)
+    /// <remarks>"You don't lose the game for having 0 or less life" bars only that loss (<paramref name="forLife"/>).</remarks>
+    internal bool OutcomeBarred(PlayerId player, string result, bool forLife = false)
     {
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
             foreach (var step in effect is Sequence sequence ? sequence.Steps : [effect])
-                if (step is GameOutcome { Cant: true } barred && barred.Result == result
+                if (step is GameOutcome { Cant: true } barred && barred.Result == result && (forLife || !barred.ForZeroLife)
                     && Resolver.Players(barred.Player, EffectContext.Snapshot(State, source.Controller, source.Id)).Contains(player))
                     return true;
         return false;

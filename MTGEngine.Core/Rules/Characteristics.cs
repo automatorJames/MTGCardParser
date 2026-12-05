@@ -298,6 +298,9 @@ public sealed record Characteristics(
                 case Animate animate:
                     foreach (var keyword in animate.Keywords ?? [])
                         keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
+                    // "Is every creature type": what changeling says.
+                    if (animate.AllCreatureTypes)
+                        keywords.Add("Changeling");
                     break;
                 case CombatRestriction { By: null, If: null, Modifiers: null or { Count: 0 }, Recipient: null } restriction:
                     foreach (var cant in restriction.Cant)

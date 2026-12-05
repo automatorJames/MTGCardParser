@@ -462,6 +462,10 @@ public static class Interpreter
                 var objects = Resolver.ForEffect(exile.Objects, ctx);
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Exile);
+                // "Exile this with three time counters on it."
+                if (exile.WithCounters is { } timed && (Quantities.Evaluate(timed.Count, ctx) ?? 1) is > 0 and var counters)
+                    foreach (var id in objects.Where(id => game.State.Object(id) is { Zone: Zone.Exile }))
+                        game.Emit(new CountersChanged(id, timed.Kind, counters));
                 if (ctx.Source is { } exiler && game.State.Object(exiler) is { } by)
                     foreach (var card in objects.Select(game.State.Object).Where(x => x is { Zone: Zone.Exile }))
                         game.Emit(new ExiledWith(new ExileLink(exiler, by.ZoneChangeCount, card.Id, card.ZoneChangeCount)));
@@ -896,7 +900,7 @@ public static class Interpreter
                 var stats = animate.BaseStats ?? (animate.Power is not null || animate.Toughness is not null ? new StatsMod(Evaluated(animate.Power, ctx), Evaluated(animate.Toughness, ctx)) : null);
                 var change = TypeChange.OfAnimate(animate);
                 foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, (animate.Keywords ?? []).Select(x => x.Keyword).ToImmutableList(), until == -1 ? null : until, stats, TypeChange: change), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, (animate.Keywords ?? []).Select(x => x.Keyword).Concat(animate.AllCreatureTypes ? ["Changeling"] : []).ToImmutableList(), until == -1 ? null : until, stats, TypeChange: change), effect, ctx)));
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
@@ -1260,7 +1264,11 @@ public static class Interpreter
                     if (outcome.Result == "Win" && !outcome.Cant)
                         game.Win(player);
                     else if (outcome.Result == "Lose" && !outcome.Cant)
-                        game.Emit(new PlayerLost(player, "effect"));
+                    {
+                        // "You can't lose the game" stops an effect that says you do.
+                        if (!game.OutcomeBarred(player, "Lose"))
+                            game.Emit(new PlayerLost(player, "effect"));
+                    }
                     else
                         game.Skip(outcome, "outcome");
                 return ctx;
@@ -1883,7 +1891,8 @@ public static class Interpreter
 
             case Delayed delayed:
             {
-                var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } || delayed.When is PhaseEvent { At.Next: false } ? state.Turn : (int?)null;
+                // "When you next cast an instant or sorcery spell this turn": gone with the turn if none is cast.
+                var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } || delayed.When is PhaseEvent { At.Next: false } || delayed.When is SpellCastEvent { NextThisTurn: true } ? state.Turn : (int?)null;
                 // What the trigger is about: what its effect names by a binding, else what was just affected, else what set it off.
                 // "Exile up to one target creature. return that card at the beginning of the next end step" with nothing exiled sets up nothing.
                 var named = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.Effect).OfType<Reference>().Select(r => r.Binding).Where(b => b is not null).Distinct().ToList();
