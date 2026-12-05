@@ -353,18 +353,33 @@ public sealed partial class Game
     /// followed by an additional main phase": the steps are inserted after the phase the effect resolves in (or after the
     /// second main phase when it says so), once or twice.
     /// </summary>
-    /// <summary>The additional steps each source added this turn, by phase name: a source adds a kind of step once per turn ("at the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step" would otherwise never end).</summary>
-    readonly HashSet<(ObjectId? Source, string Phase)> _extraPhasesThisTurn = [];
+    /// <summary>How many additional steps each source added this turn, by phase name (see <see cref="MostExtraPhases"/>).</summary>
+    readonly Dictionary<(ObjectId? Source, string Phase), int> _extraPhasesThisTurn = [];
+
+    /// <summary>The most additional phases of a kind one source may add in a turn: no card needs as many, and a limit an ability's text sets but nothing enforces can't run away.</summary>
+    const int MostExtraPhases = 12;
+
+    /// <summary>How many times <paramref name="step"/> has begun this turn (two for the beginning of combat in an additional combat phase).</summary>
+    public int StepsBegunThisTurn(Step step)
+    {
+        var begun = 0;
+        for (var e = _log.Count - 1; e >= 0 && _log[e] is not TurnBegan; e--)
+            if (_log[e] is StepBegan began && began.Step == step)
+                begun++;
+        return begun;
+    }
 
     public void AddPhase(AdditionalPhase extra, ObjectId? source = null)
     {
         if (_turnSteps is null || _stepIndex >= _turnSteps.Count)
             return;
-        if (!_extraPhasesThisTurn.Add((source, extra.Phase)))
+        var added = _extraPhasesThisTurn.GetValueOrDefault((source, extra.Phase));
+        if (added >= MostExtraPhases)
         {
-            Emit(new Note($"{source} already added a {extra.Phase} this turn"));
+            Emit(new Note($"{source} already added {added} of {extra.Phase} this turn"));
             return;
         }
+        _extraPhasesThisTurn[(source, extra.Phase)] = added + 1;
         List<Step> steps = extra.Phase switch
         {
             "CombatPhase" or "Combat" => [Step.BeginCombat, Step.DeclareAttackers, Step.DeclareBlockers, Step.CombatDamage, Step.EndCombat],

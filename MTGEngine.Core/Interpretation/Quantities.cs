@@ -500,6 +500,14 @@ public static class Conditions
             }
             case DuringCombat:
                 return Game.IsCombatStep(state.Step);
+            // "If it's the first combat phase of the turn": a combat step, with no combat begun before this one.
+            case ItsPhase { First: true } first when StepOf(first.Phase.Phase) is { } firstStep:
+            {
+                var whose = Resolver.Players(first.Phase.Whose, ctx);
+                var inIt = firstStep == Step.BeginCombat ? Game.IsCombatStep(state.Step) : firstStep == state.Step;
+                var holds = (whose.Count == 0 || whose.Contains(state.ActivePlayer)) && inIt && (ctx.Game?.StepsBegunThisTurn(firstStep) ?? 1) <= 1;
+                return holds != first.Negated;
+            }
             case ItsPhase phase:
             {
                 var whose = Resolver.Players(phase.Phase.Whose, ctx);

@@ -188,7 +188,9 @@ public static class Resolver
             case ObjectSelector { Quantifier: Quantifier.Those } those:
             {
                 var pool = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
-                var matched = pool.Where(id => state.Object(id) is { } obj && Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx) || those.Filter?.Kinds is null).ToImmutableList();
+                // "Counter that spell or ability": where a spell set the trigger off, that spell (an ability is found by Abilities).
+                var spellOrAbility = those.Filter?.Kinds?.Any(k => k.Value == "SpellOrAbility") == true;
+                var matched = pool.Where(id => state.Object(id) is { } obj && (spellOrAbility ? obj.Zone == Zone.Stack : Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)) || those.Filter?.Kinds is null).ToImmutableList();
                 // "When this leaves the battlefield, return the exiled card": nothing earlier in the ability was exiled, so it's what this exiled before.
                 if (matched.Count == 0 && those.Filter?.With?.Any(x => x is Related { Relation: Relation.ExiledWith }) == true)
                     matched = state.Objects.Values.Where(obj => Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)).Select(x => x.Id).ToImmutableList();

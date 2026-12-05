@@ -168,7 +168,8 @@ public sealed record HasDesignation(Selector Player, string Designation) : Condi
 public sealed record ChoiceMade(string Choice) : Condition;
 
 /// <summary>Whether it is a player's phase or turn: "it's your turn", "it's not an opponent's turn".</summary>
-public sealed record ItsPhase(PhaseRef Phase, bool Negated = false) : Condition;
+/// <param name="First">"If it's the first combat phase of the turn", "the first upkeep each turn": the first such phase or step of the turn.</param>
+public sealed record ItsPhase(PhaseRef Phase, bool Negated = false, bool First = false) : Condition;
 
 /// <summary>Whether an object has keywords: "that creature has infect", "it doesn't have suspend".</summary>
 public sealed record HasKeywordsCondition(Selector Object, IReadOnlyList<string> Keywords, bool Negated = false) : Condition;

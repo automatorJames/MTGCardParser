@@ -77,6 +77,14 @@ public static class Triggers
                 // "Whenever you cycle another card for the first time each turn".
                 if (ability.Trigger is PlayerEvent { Timing: "FirstTimeEachTurn" } && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
                     continue;
+                // "Whenever this creature attacks for the first time each turn", "… becomes the target of a spell or ability for the first time each turn".
+                if (ability.Trigger is ObjectEvent { Only: "FirstTimeEachTurn" } && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
+                    continue;
+                // "Whenever a mutant you control dies during your turn", "when this creature dies during combat": only then.
+                if (ability.Trigger is ObjectEvent { Only: "YourTurn" or "DuringYourTurn" } && after.ActivePlayer != source.Controller)
+                    continue;
+                if (ability.Trigger is ObjectEvent { Only: "DuringCombat" } && !Game.IsCombatStep(after.Step))
+                    continue;
                 if (ability.Trigger is CombatEncounterEvent encounter)
                 {
                     foreach (var other in Encounters(encounter, evt, source, after))
