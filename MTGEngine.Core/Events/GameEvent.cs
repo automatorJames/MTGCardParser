@@ -29,7 +29,8 @@ public sealed record ManaPaid(PlayerId Player, ManaPool Remaining, ImmutableList
 
 /// <summary>Mana just added to the pool becomes restricted: "add {r}{r}{r}. spend this mana only to cast artifact spells".</summary>
 public sealed record ManaRestricted(PlayerId Player, RestrictedMana Mana) : GameEvent;
-public sealed record PoolEmptied(PlayerId Player) : GameEvent;
+/// <summary>A player's unspent mana is lost, but for what a rule keeps (<c>Keep</c>, <c>KeepRestricted</c>).</summary>
+public sealed record PoolEmptied(PlayerId Player, ManaPool Keep = null, ImmutableList<RestrictedMana> KeepRestricted = null) : GameEvent;
 public sealed record LandPlayed(PlayerId Player, ObjectId Land) : GameEvent;
 public sealed record SpellCast(StackItem Item) : GameEvent;
 public sealed record AbilityActivated(StackItem Item) : GameEvent;
@@ -412,7 +413,7 @@ public static class Reducer
             }
 
             case PoolEmptied emptied:
-                return state.WithPlayer(state.Player(emptied.Player) with { Pool = ManaPool.Empty, Restricted = null });
+                return state.WithPlayer(state.Player(emptied.Player) with { Pool = emptied.Keep ?? ManaPool.Empty, Restricted = emptied.KeepRestricted is { Count: > 0 } ? emptied.KeepRestricted : null });
 
             case ManaKept kept:
                 return state.WithPlayer(state.Player(kept.Player) with { ManaKeptUntilTurn = kept.UntilTurn });

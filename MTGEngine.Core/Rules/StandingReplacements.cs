@@ -49,6 +49,8 @@ public sealed partial class Game
             // "If an opponent would mill one or more cards, they mill that many cards plus four instead."
             (Mill { Player: null or PlayerSelector or Reference }, Mill { Count: not null }) => would.Subject is null or PlayerSelector,
             (GainLife { Player: null or PlayerSelector or Reference }, GainLife or LoseLife or MTGRulesIR.Model.Draw) => would.Subject is null or PlayerSelector,
+            // "If you would lose unspent mana, that mana becomes colorless instead."
+            (LoseUnspentMana { Player: null or PlayerSelector }, ManaBecomes) => would.Subject is null or PlayerSelector,
             (PutCounters { Counters: not null } put, _) => PutInstead(replacement.Instead).Put is { Counters.Count: not null } && CountersGoOn(would, put) is not null,
             (CreateTokens { Token: TokenSpec }, CreateTokens { Token: ThoseTokens, Count: not null }) => would.Subject is null or PlayerSelector,
             // "That many 4/4 white angel creature tokens with flying and vigilance are created instead".
@@ -198,6 +200,57 @@ public sealed partial class Game
         return amount;
     }
 
+    /// <summary>Whether a standing rule keeps counters of <paramref name="kind"/> from being put on <paramref name="permanent"/>.</summary>
+    bool CantHaveCounters(GameObject permanent, string kind) =>
+        Characteristics.ActiveStatics(State).Any(x => x.Effect is CantHaveCounters cant
+            && (cant.Kind is null || string.Equals(cant.Kind, kind, StringComparison.OrdinalIgnoreCase))
+            && (cant.Objects is null or Self ? x.Source.Id == permanent.Id : Characteristics.Covers(State, cant.Objects, x.Source, permanent)));
+
+    /// <summary>Whether a standing rule keeps <paramref name="card"/>, where it is, from entering the battlefield ("creature cards in graveyards and libraries can't enter the battlefield").</summary>
+    bool CantEnter(GameObject card) =>
+        Characteristics.ActiveStatics(State).Any(x => x.Effect is CantEnterBattlefield { Objects: ObjectSelector barred }
+            && Filters.Matches(State, barred.Filter, card, x.Source.Controller, x.Source.Id));
+
+    /// <summary>
+    /// What a player keeps of their unspent mana as a step or phase ends: the colors a rule says they don't lose ("you
+    /// don't lose unspent green mana", "players don't lose unspent mana"), or all of it as one kind ("that mana becomes
+    /// colorless instead"). Null when it's all lost.
+    /// </summary>
+    (ManaPool Pool, ImmutableList<RestrictedMana> Restricted)? UnspentKept(PlayerState player)
+    {
+        // "If you would lose unspent mana, that mana becomes colorless instead": every kind of it, restricted or not.
+        if (Standing<LoseUnspentMana>().FirstOrDefault(x => Resolver.Players(State, x.Would.Subject ?? new PlayerSelector(PlayerKind.You), x.Holder.Controller, x.Holder.Id).Contains(player.Id)) is { Replacement: { } becoming }
+            && Unwrapped(becoming.Instead) is ManaBecomes { Color: var into })
+        {
+            var color = Colors.OfName(into);
+            var total = player.Pool.Total;
+            return (color is { } one ? ManaPool.Empty.Add(one, total) : ManaPool.Empty.AddColorless(total),
+                player.RestrictedList.Select(x => x with { Color = color }).ToImmutableList());
+        }
+        var all = false;
+        HashSet<Color?> kept = [];
+        var statics = Characteristics.ActiveStatics(State).Select(x => (x.Effect, Controller: x.Source.Controller, Source: x.Source.Id))
+            .Concat(State.Temporary.Where(x => x.Standing && x.Abilities is { Count: > 0 } && x.ActiveIn(State) && (State.Object(x.Target) ?? State.LastKnownOf(x.Target)) is not null)
+                .SelectMany(x => x.Abilities.OfType<StaticAbility>().Select(a => (a.Effect, Controller: x.WhileController ?? (State.Object(x.Target) ?? State.LastKnownOf(x.Target)).Controller, Source: x.Target))));
+        foreach (var (effect, controller, source) in statics)
+        {
+            if (effect is not KeepUnspentMana keeps || !Resolver.Players(State, keeps.Player ?? new PlayerSelector(PlayerKind.You), controller, source).Contains(player.Id))
+                continue;
+            if (keeps.Color is null)
+                all = true;
+            else
+                kept.Add(Colors.OfName(keeps.Color));
+        }
+        if (all)
+            return (player.Pool, player.RestrictedList);
+        if (kept.Count == 0)
+            return null;
+        var pool = ManaPool.Empty;
+        foreach (var color in kept)
+            pool = color is { } one ? pool.Add(one, player.Pool.Of(one)) : pool.AddColorless(player.Pool.Colorless);
+        return (pool, player.RestrictedList.Where(x => kept.Contains(x.Color)).ToImmutableList());
+    }
+
     /// <summary>Counter kinds the engine keeps as marks of its own; no card puts them, so nothing replaces them.</summary>
     static bool IsMarkerCounter(string kind) => kind is "class-level" or "monstrous" or "renowned" or "regeneration-shield" or "deathtouch-damage" or "echo-paid";
 
@@ -222,6 +275,9 @@ public sealed partial class Game
         var onObject = evt is CountersChanged { Object: var id } ? State.Object(id) : null;
         if (evt is CountersChanged && onObject is not { Zone: Zone.Battlefield })
             return evt;
+        // "This creature can't have counters put on it", "creatures you control can't have -1/-1 counters put on them."
+        if (onObject is not null && CantHaveCounters(onObject, kind))
+            return null;
         var before = amount;
         foreach (var (replacement, would, holder) in Standing<PutCounters>().OrderBy(x => Multiplies(PutInstead(x.Replacement.Instead).Put.Counters.Count)).ToList())
         {

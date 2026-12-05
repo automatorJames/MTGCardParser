@@ -325,6 +325,11 @@ public static class Interpreter
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(rulesCard, 0, 0, [], anyTimeUntil == -1 ? null : anyTimeUntil, Abilities: [new StaticAbility(anyTime)], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
 
+            // "Until end of turn, you don't lose unspent red mana as steps and phases end": the rule, held for the turn (Game.UnspentKept).
+            case Lasting { Effect: KeepUnspentMana keeps } keeping when ctx.Source is { } keeper && UntilTurn(keeping.Duration, state, ctx.Controller) is { } keptUntil:
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(keeper, 0, 0, [], keptUntil == -1 ? null : keptUntil, Abilities: [new StaticAbility(keeps)], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
@@ -1318,6 +1323,10 @@ public static class Interpreter
                         case ManaAmount amount:
                         {
                             var times = amount.Count is null ? 1 : Quantities.Evaluate(amount.Count, ctx) ?? 1;
+                            // "Add that much {g}": the damage that set the ability off, the lands just sacrificed, or — where
+                            // the effect speaks of excess damage — the excess.
+                            if (add.Amount == "ThatMuch")
+                                times = Math.Max(0, ctx.Excess > 0 ? ctx.Excess : ctx.LastAmount);
                             for (var i = 0; i < times; i++)
                                 foreach (var symbol in amount.Symbols)
                                     game.AddManaSymbol(ctx.Controller, symbol);
@@ -1443,11 +1452,13 @@ public static class Interpreter
                     return ctx;
                 var aTraits = Characteristics.Of(state, a);
                 var bTraits = Characteristics.Of(state, b);
+                // "If the creature the opponent controls is dealt excess damage this way": what the fighter deals it beyond what would be lethal.
+                var beyondLethal = Math.Max(0, aTraits.Power - Math.Max(0, bTraits.Toughness - b.Damage));
                 game.DealDamage(a.Id, TargetRef.Of(b.Id), aTraits.Power, combat: false);
                 game.DealDamage(b.Id, TargetRef.Of(a.Id), bTraits.Power, combat: false);
                 // "Whenever a creature you control fights."
                 game.Emit(new KeywordActionTaken("Fight", ctx.Controller, a.Id, b.Id));
-                return ctx;
+                return ctx with { LastAmount = Math.Max(0, aTraits.Power), Excess = beyondLethal };
             }
 
             // "Unattach {this}" as a cost on the creature it equips: the equipment attached to it comes off (or the object itself, if it is what is attached).
@@ -2161,7 +2172,17 @@ public static class Interpreter
                 if (named.Count > 0 && bound is null && acted is null or { Count: 0 })
                     return ctx;
                 var subject = bound?.FirstOrDefault() ?? acted?.FirstOrDefault() ?? ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
-                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, delayed.Effect, ctx.Controller, ctx.Source, subject, expires)));
+                var later = delayed.Effect;
+                // "Target player draws a card at the beginning of the next turn's upkeep": the player targeted now is the
+                // one the trigger is about then ("that player"); with no target, nothing is set up.
+                if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<PlayerSelector>().FirstOrDefault(x => x.Kind is PlayerKind.TargetPlayer or PlayerKind.TargetOpponent) is { } targeted)
+                {
+                    if (Resolver.Players(targeted, ctx) is not [var chosen, ..])
+                        return ctx;
+                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is PlayerSelector same && same == targeted ? new Reference(null, "that player") : node);
+                    subject = TargetRef.Of(chosen);
+                }
+                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, expires)));
                 return ctx;
             }
 

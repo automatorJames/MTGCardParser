@@ -640,6 +640,8 @@ public sealed record CardDefinition(
         Effect Read(Effect step) =>
             step is Pump { Duration: null, PerEach: null } pump && PerX(pump.Power) is { } power && PerX(pump.Toughness) is { } toughness
                 ? power == 0 && toughness == 0 ? pump : pump with { Power = new Fixed(power), Toughness = new Fixed(toughness), PerEach = let.Definition }
+                // "Has trample, attacks each combat if able, and gets +x/+0": the requirement stands beside the pumps.
+                : step is MustCombat { Period: null or "EachCombat", Objects: ObjectSelector } ? step
                 : null;
         switch (let.Effect)
         {
@@ -649,9 +651,9 @@ public sealed record CardDefinition(
             {
                 // "Enchanted creature has flying …, and it gets +x/+x": "it" is what the step before named.
                 List<Effect> read = [];
-                foreach (var step in steps.Select(Read).Cast<Pump>())
-                    read.Add(step.Objects is Reference { Binding: var binding } && read.OfType<Pump>().LastOrDefault(x => x.Objects is ObjectSelector named && (binding is null || named.Binding == binding)) is { } before
-                        ? step with { Objects = before.Objects }
+                foreach (var step in steps.Select(Read))
+                    read.Add(step is Pump { Objects: Reference { Binding: var binding } } pump && read.OfType<Pump>().LastOrDefault(x => x.Objects is ObjectSelector named && (binding is null || named.Binding == binding)) is { } before
+                        ? pump with { Objects = before.Objects }
                         : step);
                 return sequence with { Steps = read };
             }

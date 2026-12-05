@@ -231,6 +231,24 @@ public sealed record AddCounterOfEachKind(Selector On, bool OrRemove = false) : 
 /// <summary>"That player loses all unspent mana."</summary>
 public sealed record LoseUnspentMana(Selector Player) : Effect;
 
+/// <summary>"You don't lose unspent red mana as steps and phases end": mana of <paramref name="Color"/>, or all of it, stays in the pool.</summary>
+public sealed record KeepUnspentMana(Selector Player, string Color = null) : Effect;
+
+/// <summary>"That mana becomes colorless" in place of losing it: the unspent mana stays, as mana of <paramref name="Color"/>.</summary>
+public sealed record ManaBecomes(string Color) : Effect;
+
+/// <summary>"Can't have counters put on it", "can't have -1/-1 counters put on them": counters of <paramref name="Kind"/>, or of any kind.</summary>
+public sealed record CantHaveCounters(Selector Objects, string Kind = null) : Effect;
+
+/// <summary>
+/// A predicate that states a condition rather than something done ("is 1/1"), where the grammar reads predicates as
+/// effects; asked as a condition ("if that creature is 1/1") it is the condition itself.
+/// </summary>
+public sealed record Holds(Condition Condition) : Effect;
+
+/// <summary>"Creature cards in graveyards and libraries can't enter the battlefield."</summary>
+public sealed record CantEnterBattlefield(Selector Objects) : Effect;
+
 /// <summary>Among what a copy differs in: "except its name is {this}", the copy keeping the name of what became it.</summary>
 public sealed record KeepsName : Effect;
 

@@ -165,6 +165,17 @@ public sealed record Characteristics(
 
         var temporary = state.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(state)).ToList();
         var statics = withStatics ? StaticEffects(state).Where(x => Applies(state, x.Objects, x.Source, obj)).ToList() : [];
+        // Inside a condition or a count, statics are left out so nothing can recurse; but those that state no condition
+        // and only say what a thing is ("each land is a swamp in addition to its other land types", "permanents with ice
+        // counters on them are snow", "equipped creature is every creature type") are still read, so "as long as you
+        // control a swamp" and "the number of snow permanents" see them.
+        List<(Effect Effect, Selector Objects, GameObject Source)> plain = [];
+        if (!withStatics && _judgingCondition > 0 && !_readingPlain && obj.Zone == Zone.Battlefield && PlainStatics(state) is { Count: > 0 } saying)
+        {
+            _readingPlain = true;
+            try { plain = saying.Where(x => Applies(state, x.Objects, x.Source, obj)).ToList(); }
+            finally { _readingPlain = false; }
+        }
 
         // Types, subtypes and colors (layers 4 and 5): statics, then effects for a while in the order they began.
         var loseLandAbilities = false;
@@ -207,6 +218,8 @@ public sealed record Characteristics(
             }
         }
         foreach (var (effect, _, source) in statics)
+            Change(TypeChangeOf(effect, source));
+        foreach (var (effect, _, source) in plain)
             Change(TypeChangeOf(effect, source));
         foreach (var effect in temporary)
             Change(effect.TypeChange);
@@ -301,6 +314,11 @@ public sealed record Characteristics(
                 }
             }
         }
+
+        foreach (var (effect, _, _) in plain)
+            if (effect is Pump { Keywords: { } said })
+                foreach (var keyword in said)
+                    keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
 
         foreach (var (effect, _, source) in statics)
             switch (effect)
@@ -421,6 +439,34 @@ public sealed record Characteristics(
         };
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameState, (Effect Effect, Selector Objects, GameObject Source)[]> _statics = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameState, (Effect Effect, Selector Objects, GameObject Source)[]> _plainStatics = new();
+
+    /// <summary>Set while it is judged which objects a plain static speaks of, where nothing of any static is read.</summary>
+    [ThreadStatic] static bool _readingPlain;
+
+    /// <summary>
+    /// The statics that state no condition and only say what something is — a type, a supertype, a color, or a keyword
+    /// with nothing counted: the ones still read inside a condition or a count (<see cref="Compute"/>).
+    /// </summary>
+    static IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> PlainStatics(GameState state)
+    {
+        if (_plainStatics.TryGetValue(state, out var known))
+            return known;
+        List<(Effect Effect, Selector Objects, GameObject Source)> found = [];
+        foreach (var source in state.Battlefield)
+        {
+            if (source.FaceDown || state.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities))
+                continue;
+            foreach (var ability in source.Card.Abilities.OfType<StaticAbility>())
+                if (ability.While is null)
+                    foreach (var effect in Continuous(ability.Effect))
+                        if (effect is BecomesAspect { Duration: null } or Pump { Duration: null, Remove: false, PerEach: null, Keywords.Count: > 0 } && ObjectsOf(effect) is { } objects)
+                            found.Add((effect, objects, source));
+        }
+        var plain = found.ToArray();
+        _plainStatics.AddOrUpdate(state, plain);
+        return plain;
+    }
 
     /// <summary>
     /// The continuous effects of static abilities on the battlefield whose condition (if any) holds now: each effect with
@@ -573,6 +619,7 @@ public sealed record Characteristics(
             AssignsDamageAsThoughUnblocked { Duration: null } => [effect],
             GainAbilitiesOf { Duration: null } => [effect],
             CantGainLife { Duration: null, RestOfGame: false } => [effect],
+            CantHaveCounters or KeepUnspentMana or CantEnterBattlefield => [effect],
             Sequence sequence => sequence.Steps.SelectMany(Continuous),
             _ => [],
         };
@@ -597,6 +644,8 @@ public sealed record Characteristics(
             RedirectDamage => new Self(),
             // "Players can't gain life" is read by the life rules (Game.ChangeLife).
             CantGainLife => new Self(),
+            // Counters that can't be put (Game.CountersInstead), unspent mana kept (Game.EmptyPools), cards that can't enter (Game.MoveToZone).
+            CantHaveCounters or KeepUnspentMana or CantEnterBattlefield => new Self(),
             // So are permissions to play from elsewhere (Game.StaticPermitted).
             MayPlayFrom => new Self(),
             // And control (Game.UpdateControl).

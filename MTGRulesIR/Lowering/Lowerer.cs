@@ -46,6 +46,7 @@ public sealed partial class Lowerer
         RegisterRoundTwentyFive();
         RegisterRoundTwentySix();
         RegisterRoundTwentySeven();
+        RegisterRoundTwentyEight();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>
@@ -220,6 +221,7 @@ public sealed partial class Lowerer
             AlternativeCost alternative when typeof(T) == typeof(Effect) => (T)(IrNode)new AlternativeCostOffer(alternative),
             // An event is what happens, whoever does it ("whenever a player puts …").
             Effect effect when typeof(T) == typeof(Event) => (T)(IrNode)new EffectEvent(effect is PlayerDoes does ? does.Effect : effect),
+            Holds holds when typeof(T) == typeof(Condition) => (T)(IrNode)holds.Condition,
             Effect effect when typeof(T) == typeof(Condition) => (T)(IrNode)new Did(effect),
             ObjectIs aspect when typeof(T) == typeof(Effect) => (T)(IrNode)new BecomesAspect(aspect.Object, aspect.Aspects, Negated: aspect.Negated, Verb: aspect.Tense),
             Effect effect when typeof(T) == typeof(Ability) => (T)(IrNode)AsAbility(effect, ctx, source),

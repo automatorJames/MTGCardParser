@@ -31,6 +31,8 @@ public sealed partial class Lowerer
             var zone = g.Zone.GetResolvedValue() switch
             {
                 G.AllPlayersZone all => new ZoneRef(ZoneNameOf(all), new PlayerSelector(PlayerKind.EachPlayer)),
+                // "In graveyards and libraries": either zone.
+                ManyOf<G.AllPlayersZone> several => new ZoneRef(string.Join("/", several.Items.Select(ZoneNameOf)), new PlayerSelector(PlayerKind.EachPlayer)),
                 G.PlayersZone players => ZoneOf(players, ctx),
                 _ => null,
             };

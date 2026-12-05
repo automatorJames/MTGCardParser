@@ -674,7 +674,14 @@ public sealed partial class Game
     {
         // "Until end of turn, you don't lose this mana as steps and phases end": the pool is kept for the turn (all of it, an approximation of "this mana").
         foreach (var player in State.Players.Where(x => (!x.Pool.IsEmpty || x.RestrictedList.Count > 0) && x.ManaKeptUntilTurn != State.Turn))
-            Emit(new PoolEmptied(player.Id));
+        {
+            // "You don't lose unspent red mana as steps and phases end", "… that mana becomes colorless instead".
+            if (UnspentKept(player) is not { } kept)
+                Emit(new PoolEmptied(player.Id));
+            else if (kept.Pool.Total != player.Pool.Total || kept.Restricted.Count != player.RestrictedList.Count
+                     || Colors.All.Any(c => kept.Pool.Of(c) != player.Pool.Of(c)) || !kept.Restricted.SequenceEqual(player.RestrictedList))
+                Emit(new PoolEmptied(player.Id, kept.Pool, kept.Restricted));
+        }
     }
 
     // ---- Priority and the stack -------------------------------------------------------------------------------
@@ -2492,6 +2499,9 @@ public sealed partial class Game
             MoveToZone(id, Zone.Graveyard);
             return;
         }
+        // "Creature cards in graveyards and libraries can't enter the battlefield": it stays where it is.
+        if (zone == Zone.Battlefield && obj.Zone != Zone.Battlefield && CantEnter(obj))
+            return;
         var redirect = RedirectWith(obj, zone, countered: false);
         zone = redirect.Zone;
         if (redirect.Position >= 0 && position < 0)
