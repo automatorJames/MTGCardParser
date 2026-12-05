@@ -44,6 +44,9 @@ public sealed partial class Lowerer
         _rules[typeof(T)] = (value, ctx) => rule((T)value, ctx);
 
     /// <summary>Lowers <paramref name="value"/> - a glyph, a vocabulary member, a primitive - to a node, or null for something that means nothing to the engine (reminder text).</summary>
+    /// <summary>With LOWER_TRACE set, each rule applied and the text it covers go to the error stream (for the lowertext tool).</summary>
+    static readonly bool _trace = Environment.GetEnvironmentVariable("LOWER_TRACE") is { Length: > 0 };
+
     public IrNode Lower(object value, LoweringContext ctx)
     {
         if (value is null)
@@ -56,6 +59,8 @@ public sealed partial class Lowerer
 
         if (_rules.TryGetValue(type, out var rule))
         {
+            if (_trace)
+                Console.Error.WriteLine($"rule {type.Name}: {ctx.TextOf(value)}");
             var lowered = Bind(value, rule(value, ctx), ctx);
             ctx.Record(lowered, value);
             return lowered;

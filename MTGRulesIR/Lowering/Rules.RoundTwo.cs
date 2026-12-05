@@ -3,10 +3,29 @@ namespace MTGRulesIR.Lowering;
 /// <summary>The second round of rules, taken from the top of the opaque report after the first: sentence glue, entering the battlefield, searches, prevention, reveals, animation, and the selectors and conditions they use.</summary>
 public sealed partial class Lowerer
 {
+    /// <summary>A predicate in the third person, which goes on about the subject before it: "draws two cards", "puts the rest on the bottom".</summary>
+    static readonly System.Text.RegularExpressions.Regex _goesOn = new(
+        @"^\s*(draws|discards|loses|gains|sacrifices|shuffles|puts|exiles|reveals|creates|mills|returns|untaps|taps|scries|gets|chooses|searches|looks)\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
     void RegisterRoundTwo()
     {
         // Sentence glue.
-        Rule<G.ThenSequence>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Next, ctx)));
+        Rule<G.ThenSequence>((g, ctx) =>
+        {
+            var first = LowerAs<Effect>(g.First, ctx);
+            // "The owner of target nonland permanent shuffles it into their library, then draws two cards": the one who
+            // did the first goes on, which the verb's form says ("then draw two cards" would be you).
+            if (g.First?.Item is G.SubjectDoes clause && ReferenceEquals(ctx.LastClause.Clause, clause) && ctx.LastClause.Subject is PlayerSelector { Kind: not PlayerKind.You } doer
+                && _goesOn.IsMatch(ctx.TextOf(g.Next) ?? ""))
+            {
+                var previous = ctx.Subject;
+                ctx.Subject = doer;
+                try { return Seq(first, ByPlayer(doer, LowerAs<Effect>(g.Next, ctx))); }
+                finally { ctx.Subject = previous; }
+            }
+            return Seq(first, LowerAs<Effect>(g.Next, ctx));
+        });
         Rule<G.PredicatePair>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));
         Rule<G.ImperativePair>((g, ctx) => Lower(g.Actions, ctx));
         Rule<G.BothSubjectsDo>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx)));

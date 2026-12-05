@@ -17,6 +17,9 @@ public sealed class LoweringContext
     /// <summary>The subject of the clause being lowered - "target player" in "target player draws three cards" - or null in an imperative.</summary>
     public Selector Subject { get; set; }
 
+    /// <summary>The last clause lowered that had a subject, and that subject as lowered: for what goes on about it ("…, then draws two cards").</summary>
+    public (object Clause, Selector Subject) LastClause { get; set; }
+
     /// <summary>How many back-references on the line the lowering could not bind to a lowered selector.</summary>
     public int UnboundReferences { get; private set; }
 

@@ -81,6 +81,10 @@ public sealed partial class Lowerer
         Rule<G.TargetsController>((g, ctx) =>
             new PlayerSelector(g.Role == G.PlayerRole.Owner ? PlayerKind.OwnerOf : PlayerKind.ControllerOf, LowerAs<Selector>(g.Target, ctx)));
 
+        // "The owner of target nonland permanent": the "of" form of the same.
+        Rule<G.RoleOfTarget>((g, ctx) =>
+            new PlayerSelector(g.Role == G.PlayerRole.Owner ? PlayerKind.OwnerOf : PlayerKind.ControllerOf, LowerAs<Selector>(g.Target, ctx)));
+
         Rule<G.ThatCardsController>((g, ctx) =>
             new PlayerSelector(g.Role == G.PlayerRole.Owner ? PlayerKind.OwnerOf : PlayerKind.ControllerOf, LowerAs<Selector>(g.Card, ctx)));
 

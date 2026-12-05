@@ -16,7 +16,8 @@ public sealed partial class Lowerer
         // Sequences and wrappers.
         Rule<G.ThreeStepSequence>((g, ctx) => Seq(LowerAs<Effect>(g.First, ctx), LowerAs<Effect>(g.Second, ctx), LowerAs<Effect>(g.Next, ctx)));
         Rule<G.InsteadThenEffect>((g, ctx) => new Instead(LowerAs<Effect>(g.Effect, ctx)));
-        Rule<G.EachOf>((g, ctx) => LowerAs<Selector>(g.Group, ctx) is ObjectSelector objects ? objects with { Quantifier = Quantifier.Each } : LowerAs<Selector>(g.Group, ctx));
+        // "Each of up to two target creatures" stays the targets it is: as a group it would be every creature there is.
+        Rule<G.EachOf>((g, ctx) => LowerAs<Selector>(g.Group, ctx) is ObjectSelector { Quantifier: not Quantifier.Target } objects ? objects with { Quantifier = Quantifier.Each } : LowerAs<Selector>(g.Group, ctx));
 
         // Keywords with costs.
         Rule<G.KeywordWithActionCost>((g, ctx) => new KeywordInstance(g.Keyword.ToString(), Cost: CostsOf(g.Costs, ctx)));

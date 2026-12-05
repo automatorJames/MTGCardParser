@@ -43,7 +43,11 @@ public sealed partial class Lowerer
         Rule<G.ThisWayRider>((g, ctx) => WithSubject(ctx, g.Affected, () => Lower(g.Predicate, ctx)));
         Rule<G.LosesAbilitiesAndBecomes>((g, ctx) =>
             new Sequence([new LoseAllAbilities(ctx.Subject ?? new Self()), LowerAs<Effect>(g.Becomes, ctx)]));
-        Rule<G.Unattach>((g, ctx) => new Attach(LowerAs<Selector>(g.Attachment, ctx), null));
+        // "Unattach all equipment from target creature": those attached to it, not every equipment there is.
+        Rule<G.Unattach>((g, ctx) =>
+            new Attach(g.From is { } from && LowerAs<Selector>(from.Holder, ctx) is { } holder
+                ? Narrow(LowerAs<Selector>(g.Attachment, ctx), Relation.AttachedTo, holder)
+                : LowerAs<Selector>(g.Attachment, ctx), null));
         Rule<G.RepeatedAction>((g, ctx) =>
             new ForEachOf(LowerAs<Effect>(g.Action, ctx), g.Times switch
             {

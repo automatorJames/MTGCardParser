@@ -155,7 +155,11 @@ public sealed partial class Lowerer
                 _ => new Mill(Actor(ctx), count),
             };
         });
-        Rule<G.ShuffleLibrary>((g, ctx) => new Shuffle(g.Library is null ? Actor(ctx) : LowerAs<Selector>(g.Library.Whose, ctx)));
+        // "Target player shuffles their library": "their" is the one who shuffles.
+        Rule<G.ShuffleLibrary>((g, ctx) =>
+            new Shuffle(g.Library is null || ctx.Subject is PlayerSelector && LowerAs<Selector>(g.Library.Whose, ctx) is PlayerSelector { Kind: PlayerKind.ThatPlayer }
+                ? Actor(ctx)
+                : LowerAs<Selector>(g.Library.Whose, ctx)));
         Rule<G.DestroyAll>((g, ctx) =>
             new Destroy(LowerAs<Selector>(g.Destroyed, ctx) is ObjectSelector selector ? selector with { Quantifier = Quantifier.All } : LowerAs<Selector>(g.Destroyed, ctx)));
 

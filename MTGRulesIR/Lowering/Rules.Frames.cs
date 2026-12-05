@@ -39,6 +39,16 @@ public sealed partial class Lowerer
         }
     }
 
+    /// <summary>
+    /// "Target creature you control explores", "whenever a creature you control enters, it explores": the keyword action
+    /// is done by the clause's subject where that is an object other than this one (which an action with no object is about).
+    /// </summary>
+    static Effect BySubject(Selector subject, Effect effect) =>
+        effect is KeywordAction { Objects: null, Actions: [{ Keyword: "Explore" or "Connive" or "Adapt" or "Exert" or "Suspect" or "Endure" or "Flip" }, ..] } action
+        && subject is ObjectSelector or Reference { Text: not ("they" or "that player" or "that opponent") }
+            ? action with { Objects = subject }
+            : effect;
+
     void RegisterFrames()
     {
         Rule<G.SubjectDoes>((g, ctx) =>
@@ -48,10 +58,11 @@ public sealed partial class Lowerer
 
             try
             {
-                return ByPlayer(ctx.Subject, LowerAs<Effect>(g.Predicate, ctx));
+                return ByPlayer(ctx.Subject, BySubject(ctx.Subject, LowerAs<Effect>(g.Predicate, ctx)));
             }
             finally
             {
+                ctx.LastClause = (g, ctx.Subject);
                 ctx.Subject = previous;
             }
         });

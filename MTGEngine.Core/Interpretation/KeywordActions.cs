@@ -121,6 +121,27 @@ public static class KeywordActions
                         game.Emit(new PoisonChanged(player, 1));
                     break;
                 }
+                // "Target creature you control explores", "it explores": the creature named, and its controller's library.
+                case "Explore" when action.Objects is { } exploring:
+                    foreach (var explorer in Resolver.Objects(exploring, ctx).ToList())
+                    {
+                        if (ctx.State.Object(explorer) is not { Zone: Zone.Battlefield } scout)
+                            continue;
+                        actedOn = explorer;
+                        var library = ctx.State.Player(scout.Controller).Library;
+                        if (library.Count == 0)
+                            continue;
+                        var top = library[0];
+                        if (ctx.State.Object(top).Card.IsLand)
+                            game.Emit(new Drew(scout.Controller, top));
+                        else
+                        {
+                            game.Emit(new CountersChanged(explorer, "+1/+1", 1));
+                            if (game.Decide(new YesNo(scout.Controller, "Explore: put the card into your graveyard?")).Yes)
+                                game.MoveToZone(top, Zone.Graveyard);
+                        }
+                    }
+                    break;
                 case "Explore":
                 {
                     var explorer = ctx.Source is { } s && ctx.State.Object(s) is { Zone: Zone.Battlefield } ? s : (ctx.Last?.FirstOrDefault(x => x.IsObject).Object);
