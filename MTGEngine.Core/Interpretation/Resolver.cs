@@ -131,8 +131,9 @@ public static class Resolver
                 return union.Members.SelectMany(x => Objects(x, ctx)).Distinct().ToImmutableList();
             case ObjectSelector { Quantifier: Quantifier.Target } targeted:
                 return Chosen(targeted, targeted.Binding, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+            // "Sacrifice this aura: regenerate enchanted creature": once it has left, what it was last attached to.
             case ObjectSelector { Quantifier: Quantifier.Attached }:
-                return ctx.Source is { } attachment && state.Object(attachment)?.AttachedTo is { } host ? [host] : [];
+                return ctx.Source is { } attachment && (state.Object(attachment) is { Zone: Zone.Battlefield } worn ? worn.AttachedTo : state.LastKnownOf(attachment)?.AttachedTo ?? state.Object(attachment)?.AttachedTo) is { } host ? [host] : [];
             // "One pile": the controller chooses between the piles separated before; "the other" is then the rest.
             case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] } pile:
                 return ctx.Game.ChoosePile(ctx, pile.Filter.With?.OfType<ChosenBy>().FirstOrDefault() is { } by ? Players(by.Player, ctx).FirstOrDefault(ctx.Controller) : ctx.Controller);
@@ -443,6 +444,11 @@ public static class Resolver
         // "If this spell's additional cost was paid": the spell itself.
         if (reference.Text is "ThisSpell")
             return ctx.Source is { } thisSpell ? [TargetRef.Of(thisSpell)] : [];
+        // "At the beginning of the upkeep of enchanted creature's controller, put a -0/-1 counter on that creature": in an
+        // attached permanent's ability about a player, with nothing acted on yet, "that creature" is what it's attached to.
+        if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is { } phrase && phrase.StartsWith("that ", StringComparison.Ordinal) && phrase is not ("that player" or "that opponent" or "that player's" or "that much" or "that many")
+            && !(ctx.Last?.Any(x => x.IsObject) ?? false) && ctx.Source is { } attachment && ctx.State.Object(attachment) is { Zone: Zone.Battlefield, AttachedTo: { } worn })
+            return [TargetRef.Of(worn)];
         // "At the beginning of your upkeep, reveal the top card … its mana value": an object word means the objects just acted on, not the player the trigger is about.
         if (ctx.TriggerSubject is { IsPlayer: true } && reference.Text is "it" or "its" or "it's" && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } acted)
             return acted;
@@ -469,6 +475,11 @@ public static class Resolver
         if (ctx.Last is null or { Count: 0 } && reference.Text is not ("they" or "their" or "them" or "that player")
             && ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Distinct().ToList() is { Count: 1 } onlyTarget)
             return onlyTarget.ToImmutableList();
+        // "Enchanted creature doesn't untap …" / "{u}: enchanted creature's owner shuffles it into their library": an
+        // object word of an attached permanent's ability that nothing else answers is what it's attached to.
+        if (ctx.Last is null or { Count: 0 } && reference.Text is "it" or "its" or "that creature" or "that permanent" or "that land" or "that artifact"
+            && ctx.Source is { } wornBy && ctx.State.Object(wornBy) is { Zone: Zone.Battlefield, AttachedTo: { } wearer })
+            return [TargetRef.Of(wearer)];
         return ctx.Last ?? [];
     }
 }

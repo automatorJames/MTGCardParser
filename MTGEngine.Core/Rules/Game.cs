@@ -2027,7 +2027,8 @@ public sealed partial class Game
             var key = (triggered[i].Source.Id, triggered[i].Ability);
             if (once.TryGetValue(key, out var first))
             {
-                triggered[first] = triggered[first] with { Amount = (triggered[first].Amount ?? 1) + (triggered[i].Amount ?? 1) };
+                TargetRef[] Of(PendingTrigger x) => x.Group?.ToArray() ?? (x.Subject is { } about ? [about] : []);
+                triggered[first] = triggered[first] with { Amount = (triggered[first].Amount ?? 1) + (triggered[i].Amount ?? 1), Group = [.. Of(triggered[first]), .. Of(triggered[i])] };
                 triggered.RemoveAt(i--);
             }
             else
@@ -2056,6 +2057,9 @@ public sealed partial class Game
                 // "Whenever a player taps a land for mana, … that land": the land is what the subject's binding names.
                 if (trigger.Bound is { } bound && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } subjectBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(subjectBinding, [TargetRef.Of(bound)]);
+                // "Whenever one or more creatures you control attack, they gain indestructible": "they" is all of them.
+                else if (trigger.Group is { Count: > 0 } group && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } groupBinding } })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(groupBinding, group);
                 var slots = TargetSlots.Of([effect]).ToList();
                 var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id, about: trigger.Subject, amount: trigger.Amount ?? 0);
                 if (targets is null)

@@ -35,6 +35,9 @@ public static class SelfReferenceRepair
         {
             // "Exile the top card of target player's library. if it's a land card": "it" is a card, not the player.
             ObjectIs { Object: Reference { Antecedent: "player" or "opponent" } } objectIs => objectIs with { Object = _thoseCards },
+            // "All slivers have '{2}, sacrifice this permanent: draw a card'": in an ability a permanent is given, the one
+            // who acts is its controller, not the permanents it's given to (the sentence's subject outside the quotes).
+            GrantAbility { Ability: { } given } grant => (Rewrite(given, ActorIsYou) is var acted && !ReferenceEquals(acted, given) ? grant with { Ability = (Ability)acted } : grant),
             // "Look at target player's hand and choose two cards from it. Put them on top of that player's library": the cards.
             ChangeZone { Objects: Reference { Antecedent: "player" or "opponent", Text: "them" or "it" } } moved => moved with { Objects = _thoseMade },
             IsKind { Object: Reference { Antecedent: "player" or "opponent" } } isKind => isKind with { Object = _thoseCards },
@@ -49,6 +52,18 @@ public static class SelfReferenceRepair
                 }) },
             _ => node,
         })).ToList();
+    }
+
+    /// <summary>An effect whose actor is lowered as permanents (no player, no target) with "you" as its actor instead.</summary>
+    static IrNode ActorIsYou(IrNode node)
+    {
+        if (node is not Effect || node.GetType().GetProperty("Player") is not { CanWrite: true } property
+            || property.GetValue(node) is not ObjectSelector { Quantifier: not Quantifier.Target } actor
+            || actor.Filter?.Kinds?.Any(k => k.Value == nameof(ObjectKind.Player) || k.Vocabulary == "PlayerIdentity") == true)
+            return node;
+        var copy = (IrNode)node.GetType().GetMethod("<Clone>$")!.Invoke(node, null);
+        property.SetValue(copy, new PlayerSelector(PlayerKind.You));
+        return copy;
     }
 
     /// <summary>What an effect acts on, as a condition about "it" would name it: its one target (by binding), or the one permanent it names ("equipped creature").</summary>

@@ -1,7 +1,11 @@
 namespace MTGEngine.Core;
 
 /// <summary>A triggered ability that has triggered: its source, the ability, and what it triggered on.</summary>
-public sealed record PendingTrigger(GameObject Source, TriggeredAbility Ability, TargetRef? Subject, PlayerId Controller, DelayedTrigger Delayed = null, int AbilityIndex = -1, ObjectId? Bound = null, int? Amount = null);
+public sealed record PendingTrigger(GameObject Source, TriggeredAbility Ability, TargetRef? Subject, PlayerId Controller, DelayedTrigger Delayed = null, int AbilityIndex = -1, ObjectId? Bound = null, int? Amount = null)
+{
+    /// <summary>"Whenever one or more creatures you control attack, they …": all the things the one trigger is about.</summary>
+    public ImmutableList<TargetRef> Group { get; init; }
+}
 
 /// <summary>Matches the IR's trigger events against the game's events.</summary>
 public static class Triggers
@@ -80,9 +84,13 @@ public static class Triggers
                 }
                 else if (Match(ability.Trigger, evt, source, after, before) is { } matched && matched.Fires)
                 {
-                    yield return new PendingTrigger(source, ability, matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount);
+                    var together = ability.Trigger is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } };
+                    yield return new PendingTrigger(source, ability, matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount)
+                    {
+                        Group = together && matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
+                    };
                     // "Whenever a creature you control attacks": once for each that did (an ability limited to once each turn, once).
-                    if (matched.Others is { Count: > 0 } others && !(index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits once && once.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))))
+                    if (!together && matched.Others is { Count: > 0 } others && !(index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits once && once.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))))
                         foreach (var other in others)
                             yield return new PendingTrigger(source, ability, other, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount);
                 }
@@ -346,6 +354,10 @@ public static class Triggers
                     PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.AnyPlayer or PlayerKind.Players } => true,
                     // "At the beginning of enchanted player's upkeep": a curse's player.
                     PlayerSelector { Kind: PlayerKind.EnchantedPlayer } => source.AttachedToPlayer == step.Player,
+                    // "At the beginning of the end step": the end step of whoever's turn it is.
+                    PlayerSelector { Kind: PlayerKind.ThatPlayer } => true,
+                    // "At the beginning of the upkeep of enchanted creature's controller": that player's.
+                    PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf } named => Resolver.Players(named, EffectContext.Snapshot(after, source.Controller, source.Id)).Contains(step.Player),
                     _ => false,
                 };
                 return new Matched(whose, TargetRef.Of(step.Player));
@@ -837,8 +849,9 @@ public static class Triggers
         var all = ids.Select(id => Subject(trigger, id, source, after, null)).Where(x => x is { Fires: true }).ToList();
         if (all.Count == 0)
             return null;
+        var rest = all.Skip(1).Where(x => x.Subject is not null).Select(x => x.Subject.Value).ToImmutableList();
         return trigger.Subject is ObjectSelector { Count: Special { Kind: "OneOrMore" } }
-            ? all[0] with { Amount = all.Count }
-            : all[0] with { Others = all.Skip(1).Where(x => x.Subject is not null).Select(x => x.Subject.Value).ToImmutableList() };
+            ? all[0] with { Amount = all.Count, Others = rest }
+            : all[0] with { Others = rest };
     }
 }
