@@ -88,6 +88,12 @@ public sealed record AdditionalPhase(string Phase, string Anchor = null, string 
 /// <summary>A player having no maximum hand size.</summary>
 public sealed record NoMaximumHandSize(Selector Player, Duration Duration = null) : Effect;
 
+/// <summary>
+/// The legend rule not applying: to everything (no <paramref name="Objects"/>), or to some permanents ("permanents
+/// you control"), or to them only while there are exactly <paramref name="Exactly"/> of them.
+/// </summary>
+public sealed record LegendRuleOff(Selector Objects = null, int? Exactly = null) : Effect;
+
 /// <summary>Creatures that must block an attacker if able.</summary>
 public sealed record MustBlock(Selector Blockers, Selector Attacker, Duration Duration = null) : Effect;
 

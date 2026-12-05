@@ -165,7 +165,7 @@ public static class InterpreterSupport
         typeof(LifeTotalFloor), typeof(CombatantLimit), typeof(EventsDontTrigger), typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(PlayerCant), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
         typeof(GainClassLevel), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
-        typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
+        typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(LegendRuleOff), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
     ];
 
     static readonly HashSet<Type> _selectors =
@@ -695,6 +695,8 @@ public static class InterpreterSupport
             PlayWithHandRevealed => true,
             MaximumHandSize { RestOfGame: false } => true,
             NoMaximumHandSize { Duration: null } => true,
+            // Read by the legend rule (Game.LegendRule).
+            LegendRuleOff => true,
             GainAbilitiesOf { Duration: null, Category: "Activated" } => true,
             ProtectionDoesntRemoveThis => true,
             // Read at the untap step (Game): "untap all creatures you control during each other player's untap step".

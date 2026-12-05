@@ -1,0 +1,52 @@
+namespace MTGEngine.Core;
+
+/// <summary>
+/// The legend rule: a player who controls two or more legendary permanents with the same name chooses one of them, and
+/// the rest are put into their owners' graveyards. A state-based action, so nothing is destroyed or sacrificed.
+/// </summary>
+public sealed partial class Game
+{
+    /// <summary>Applies the legend rule for each player; whether anything left the battlefield.</summary>
+    bool LegendRule()
+    {
+        var exempt = LegendRuleExempt();
+        var changed = false;
+        foreach (var player in State.PlayersInGame.ToList())
+        {
+            var namesakes = State.Battlefield
+                .Where(x => x.Controller == player && !x.FaceDown && !x.PhasedOut && !exempt.Contains(x.Id) && Characteristics.Of(State, x).Supertypes?.Contains("Legendary") == true)
+                .GroupBy(x => x.Card.Name, StringComparer.OrdinalIgnoreCase)
+                .Where(x => x.Count() > 1)
+                .Select(x => x.Select(o => TargetRef.Of(o.Id)).ToImmutableList())
+                .ToList();
+            foreach (var group in namesakes)
+            {
+                var kept = Decide(new ChooseTargets(player, "Legend rule: keep one", group, 1, 1)).Targets?.FirstOrDefault(group.Contains) ?? group[0];
+                foreach (var other in group.Where(x => x != kept))
+                    MoveToZone(other.Object.Value, Zone.Graveyard);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>The permanents a standing "the legend rule doesn't apply" covers.</summary>
+    HashSet<ObjectId> LegendRuleExempt()
+    {
+        HashSet<ObjectId> exempt = [];
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State))
+            foreach (var step in effect is Sequence sequence ? sequence.Steps : [effect])
+            {
+                if (step is not LegendRuleOff off)
+                    continue;
+                var covered = off.Objects is null
+                    ? State.Battlefield.Select(x => x.Id).ToList()
+                    : Resolver.Objects(off.Objects, EffectContext.Snapshot(State, source.Controller, source.Id)).ToList();
+                // "If there are exactly two permanents named this on the battlefield, the legend rule doesn't apply to them."
+                if (off.Exactly is { } exactly && covered.Count != exactly)
+                    continue;
+                exempt.UnionWith(covered);
+            }
+        return exempt;
+    }
+}

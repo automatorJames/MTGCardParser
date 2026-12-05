@@ -135,7 +135,8 @@ public sealed record CardDefinition(
         return new CardDefinition(
             name,
             ManaCost.Free,
-            ImmutableHashSet<string>.Empty,
+            // "Create Marit Lage, a legendary 20/20 black avatar creature token."
+            spec.Legendary ? ["Legendary"] : ImmutableHashSet<string>.Empty,
             types.Count == 0 && spec.Predefined is not null ? PredefinedTypes(spec.Predefined) : types,
             subtypes.Count == 0 && spec.Predefined is not null ? PredefinedSubtypes(spec.Predefined) : subtypes,
             Stat(spec.Power),
