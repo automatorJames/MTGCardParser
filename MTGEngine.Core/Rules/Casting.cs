@@ -7,6 +7,10 @@ namespace MTGEngine.Core;
 /// </summary>
 public sealed partial class Game
 {
+    /// <summary>The subtypes of the permanents whose mana abilities made the mana waiting in a player's pool: what was activated since the pool was last empty.</summary>
+    HashSet<string> FloatingManaFrom(PlayerId player) =>
+        State.Player(player).Pool.IsEmpty ? [] : _floatingManaKinds.Where(x => x.Player == player).Select(x => x.Kind).ToHashSet();
+
     void Cast(ObjectId id, PlayerId player, int maxX, bool free = false, int alternative = -1, string also = null)
     {
         // Disturb casts the card transformed, and a modal, split, adventure or omen card may be cast as its back face:
@@ -278,9 +282,15 @@ public sealed partial class Game
             total = CostToCast(obj, player, mana, bySelector);
         }
         _lastSpent = ManaPool.Empty;
+        // "If mana from a Treasure was spent to cast it": the mana waiting in the pool came from one, and the payment took some of it.
+        var manaFrom = total.IsFree ? [] : FloatingManaFrom(player);
+        var floating = State.Player(player).Pool.Total;
         if (!Pay(player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj)))
             return;
         var spent = _lastSpent;
+        if (State.Player(player).Pool.Total < floating)
+            foreach (var kind in manaFrom)
+                options.Add("ManaFrom" + kind);
         options.Add("Cast");
         options.Add("From" + obj.Zone);
 
@@ -822,7 +832,8 @@ public sealed partial class Game
     {
         switch (effect)
         {
-            case Conditional { If: WasCastWith { Spell: Self or Reference { Text: "ThisSpell" }, Twice: false } cast } conditional:
+            // What mana paid for the spell ("if mana from a treasure was spent to cast this spell") isn't known until it's paid for: asked as the spell resolves.
+            case Conditional { If: WasCastWith { Spell: Self or Reference { Text: "ThisSpell" }, Twice: false } cast } conditional when !cast.How.StartsWith("ManaFrom"):
             {
                 var taken = options.Contains(cast.How) != cast.Negated;
                 return Specialize(KeepTargets(taken ? conditional.Then : conditional.Else, taken ? conditional.Else : conditional.Then), options);

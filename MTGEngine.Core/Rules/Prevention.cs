@@ -90,6 +90,16 @@ public sealed partial class Game
             case null:
                 return (null, null);
             case ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each } group:
+                // "Sources of the color of your choice": the color is chosen now, and the shield is for sources of that color.
+                if (group.Filter?.With?.Any(x => x is OfChosen { Characteristic: "OfTheColorOfYourChoice" }) == true && ProcessChoice("Color", ctx) is { } color)
+                    group = group with
+                    {
+                        Filter = group.Filter with
+                        {
+                            With = group.Filter.With.Where(x => x is not OfChosen { Characteristic: "OfTheColorOfYourChoice" }).ToList(),
+                            Qualifiers = [.. group.Filter.Qualifiers ?? [], new Qualifier(color, Vocabulary: "ManaColor")],
+                        },
+                    };
                 return (null, group);
             case PlayerSelector { Kind: PlayerKind.Players or PlayerKind.EachPlayer or PlayerKind.AnyPlayer } players:
                 return (null, players);

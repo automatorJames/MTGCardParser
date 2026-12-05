@@ -153,7 +153,7 @@ public static class InterpreterSupport
     [
         typeof(Sequence), typeof(Optional), typeof(Conditional), typeof(Lasting), typeof(Instead), typeof(WhenDone), typeof(PlayerDoes),
         typeof(DealDamage), typeof(Draw), typeof(GainLife), typeof(LoseLife), typeof(SetLifeTotal), typeof(ExchangeLifeTotals), typeof(ExchangeLifeWithStat), typeof(Destroy), typeof(Exile),
-        typeof(Sacrifice), typeof(Tap), typeof(Untap), typeof(TapOrUntap), typeof(PutCounters), typeof(RemoveCounters), typeof(CreateTokens), typeof(Pump),
+        typeof(Sacrifice), typeof(Tap), typeof(BecomeBlocked), typeof(Untap), typeof(TapOrUntap), typeof(PutCounters), typeof(RemoveCounters), typeof(CreateTokens), typeof(Pump),
         typeof(LoseAllAbilities), typeof(Animate), typeof(ChangeZone), typeof(ShuffleInto), typeof(Shuffle), typeof(Discard), typeof(Mill),
         typeof(CounterSpell), typeof(AddMana), typeof(GainControl), typeof(Fight), typeof(Attach), typeof(GameOutcome), typeof(ExtraTurn),
         typeof(LookAt), typeof(Reveal), typeof(LetVariable), typeof(ForEachOf), typeof(ChoiceOf), typeof(RemoveFromCombat),
@@ -215,7 +215,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _objectEvents =
     [
-        "EntersTheBattlefield", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
+        "EntersTheBattlefield", "ControlLost", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
         "IsPutIntoAGraveyard", "LeavesTheBattlefield", "LeavesTheBattlefieldWithoutDying", "IsPutIntoExileFromTheBattlefield", "Attacks", "AttacksOrBlocks",
         "CrewsAVehicle", "AttacksAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
@@ -234,7 +234,7 @@ public static class InterpreterSupport
     /// <summary>The ways of casting the engine records on a spell (Casting.CastFace), which "if this spell was cast using …" reads.</summary>
     static readonly HashSet<string> _castOptions =
     [
-        "Kicked", "AdditionalCost", "Bargained", "Madness", "Foretell", "Surge", "Spectacle", "Sneak", "Mayhem", "Warped", "Prowl", "WebSlinging", "Teamwork", "Casualty", "Conspired", "Flashback", "Buyback", "Offspring",
+        "Kicked", "AdditionalCost", "Bargained", "Madness", "Foretell", "Surge", "Spectacle", "Sneak", "Mayhem", "Warped", "Prowl", "WebSlinging", "Teamwork", "Casualty", "Conspired", "Flashback", "Buyback", "Offspring", "ManaFromTreasure",
     ];
 
     static readonly HashSet<string> _kindVocabularies =

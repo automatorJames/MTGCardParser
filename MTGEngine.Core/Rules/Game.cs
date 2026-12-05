@@ -207,6 +207,48 @@ public sealed partial class Game
     int _triggersThisTurn;
     int _eventsThisTurn, _decisionsThisTurn;
 
+    // What rules ask of the game's past, kept apart from the log: a copy of a game starts with an empty log, and
+    // must answer these as the original does.
+    readonly List<Step> _stepsBegun = [];
+    readonly Dictionary<ObjectId, int> _timesMutated = [];
+    readonly List<(ObjectId Source, int Mode, int Turn)> _modesSpent = [];
+    readonly HashSet<(PlayerId Player, string Kind)> _floatingManaKinds = [];
+
+    void Remember(GameEvent evt)
+    {
+        switch (evt)
+        {
+            case TurnBegan:
+                _stepsBegun.Clear();
+                break;
+            case StepBegan began:
+                _stepsBegun.Add(began.Step);
+                _floatingManaKinds.Clear();
+                break;
+            case Mutated mutated:
+                _timesMutated[mutated.Object] = _timesMutated.GetValueOrDefault(mutated.Object) + 1;
+                break;
+            case ModesChosen { Source: { } chooser } modes:
+                foreach (var mode in modes.Modes)
+                    _modesSpent.Add((chooser, mode, State.Turn));
+                break;
+            case ZoneMoved { To: Zone.Battlefield } entered:
+                _modesSpent.RemoveAll(x => x.Source == entered.Object);
+                break;
+            // Mana from a kind of permanent ("if mana from a treasure was spent to cast it"): what a player's floating mana came from.
+            case ManaAbilityActivated activated when (State.Object(activated.Source) ?? State.LastKnownOf(activated.Source)) is { } source:
+                foreach (var subtype in source.Card.Subtypes)
+                    _floatingManaKinds.Add((source.Controller, subtype));
+                break;
+            case ManaPaid { Remaining.IsEmpty: true } paid:
+                _floatingManaKinds.RemoveWhere(x => x.Player == paid.Player);
+                break;
+        }
+    }
+
+    /// <summary>How many times <paramref name="creature"/> has mutated.</summary>
+    public int TimesMutated(ObjectId creature) => _timesMutated.GetValueOrDefault(creature);
+
     public void Emit(GameEvent evt)
     {
         // "If one or more +1/+1 counters would be put on a creature you control, that many plus one are put on it instead."
@@ -219,6 +261,7 @@ public sealed partial class Game
         var before = State;
         State = Reducer.Apply(State, evt);
         _log.Add(evt);
+        Remember(evt);
         _pending.Add((evt, before, State));
         _eventsThisTurn = evt is TurnBegan ? 0 : _eventsThisTurn + 1;
         if (evt is TurnBegan)
@@ -360,14 +403,7 @@ public sealed partial class Game
     const int MostExtraPhases = 12;
 
     /// <summary>How many times <paramref name="step"/> has begun this turn (two for the beginning of combat in an additional combat phase).</summary>
-    public int StepsBegunThisTurn(Step step)
-    {
-        var begun = 0;
-        for (var e = _log.Count - 1; e >= 0 && _log[e] is not TurnBegan; e--)
-            if (_log[e] is StepBegan began && began.Step == step)
-                begun++;
-        return begun;
-    }
+    public int StepsBegunThisTurn(Step step) => _stepsBegun.Count(x => x == step);
 
     public void AddPhase(AdditionalPhase extra, ObjectId? source = null)
     {
@@ -988,13 +1024,7 @@ public sealed partial class Game
         // entered or since the turn began.
         HashSet<int> spent = [];
         if (modal.Unchosen is { } unchosen && source is { } chooser)
-            for (var e = _log.Count - 1; e >= 0; e--)
-            {
-                if (_log[e] is ModesChosen { Source: var by, Modes: var before } && by == chooser)
-                    spent.UnionWith(before);
-                else if (unchosen == "NotChosenThisTurn" ? _log[e] is TurnBegan : _log[e] is ZoneMoved { To: Zone.Battlefield } entered && entered.Object == chooser)
-                    break;
-            }
+            spent.UnionWith(_modesSpent.Where(x => x.Source == chooser && (unchosen != "NotChosenThisTurn" || x.Turn == State.Turn)).Select(x => x.Mode));
         var options = modal.Modes.Select(m => Interpreter.Describe(m.Effect)).ToImmutableList();
         var entwined = entwine is not null && Decide(new YesNo(player, $"Pay entwine {entwine}?")).Yes;
         if (entwined)

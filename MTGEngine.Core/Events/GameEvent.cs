@@ -46,6 +46,8 @@ public sealed record AttackersDeclared(PlayerId Player, ImmutableList<ObjectId> 
 /// <summary>Blockers were declared: each (blocker, attacker) pairing; a blocker that may block more than one creature appears more than once.</summary>
 public sealed record BlockersDeclared(PlayerId Player, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks) : GameEvent;
 public sealed record RemovedFromCombat(ObjectId Object) : GameEvent;
+/// <summary>An attacking creature became blocked by an effect, with no creature blocking it.</summary>
+public sealed record BecameBlocked(ObjectId Attacker) : GameEvent;
 public sealed record CombatEnded : GameEvent;
 /// <summary>Banding: these attackers attack as one band this combat.</summary>
 public sealed record BandFormed(ImmutableList<ObjectId> Members) : GameEvent;

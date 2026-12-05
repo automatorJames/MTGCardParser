@@ -28,6 +28,11 @@ public sealed partial class Game
                 continue;
             if (filter.With?.OfType<Targeting>().Any(targeting => !AbilityTargets(item, targeting, ctx)) == true)
                 continue;
+            // "From an artifact source": the permanent the ability is of, as it is or last was.
+            if (filter.With?.OfType<Related>().Any(of => of.Relation == Relation.AbilityOf && of.To is ObjectSelector kind
+                    && !(item.Source is { } from && (State.Object(from) ?? State.LastKnownOf(from)) is { } source
+                        && Filters.Matches(State, (kind.Filter ?? new ObjectFilter()) with { Zone = null }, source with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx))) == true)
+                continue;
             yield return item;
         }
     }

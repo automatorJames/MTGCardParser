@@ -488,6 +488,16 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Target unblocked attacking creature becomes blocked": blocked from here on, with nothing blocking it.
+            case BecomeBlocked blocked:
+            {
+                var attackers = Resolver.ForEffect(blocked.Objects, ctx).Where(id => state.Object(id) is { Zone: Zone.Battlefield, Attacking: true }).ToImmutableList();
+                foreach (var id in attackers)
+                    if (!History.WasBlocked(game.State, id))
+                        game.Emit(new BecameBlocked(id));
+                return ctx with { Last = attackers.Select(TargetRef.Of).ToImmutableList(), Affected = attackers.Select(TargetRef.Of).ToImmutableList() };
+            }
+
             // "Exchange target opponent's life total with this creature's toughness": the life total becomes the toughness and the toughness the life total.
             case ExchangeLifeWithStat exchange:
             {
@@ -1402,7 +1412,8 @@ public static class Interpreter
 
             case Reveal reveal:
             {
-                var shown = Resolver.Objects(reveal.What, ctx).Select(TargetRef.Of).ToImmutableList();
+                // "You may reveal an angel card, a demon card, and/or a dragon card from among them": chosen part by part, "the rest" being what none took.
+                var shown = (reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } ? Resolver.ForEffect(reveal.What, ctx) : Resolver.Objects(reveal.What, ctx)).Select(TargetRef.Of).ToImmutableList();
                 if (shown.Count > 0)
                     game.Emit(new Revealed(shown.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
                 return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown };

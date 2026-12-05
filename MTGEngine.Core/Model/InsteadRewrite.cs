@@ -113,10 +113,23 @@ public static class InsteadRewrite
         return new Sequence(steps);
     }
 
-    static bool IsInstead(Effect effect) => effect is Conditional { Then: Instead, Else: null };
+    static bool IsInstead(Effect effect) => effect is Conditional { Else: null } conditional && InsteadOf(conditional.Then) is not null;
+
+    /// <summary>
+    /// What an "instead" puts in place of the step before: its effect, or where it's the first of several steps
+    /// ("instead that player reveals their hand, you choose a nonland card from it, then that player discards that
+    /// card"), all of them.
+    /// </summary>
+    static Effect InsteadOf(Effect then) =>
+        then switch
+        {
+            Instead instead => instead.Effect,
+            Sequence { Steps: [Instead first, ..] } steps => new Sequence([first.Effect, .. steps.Steps.Skip(1)]),
+            _ => null,
+        };
 
     static Effect Merge(Effect previous, Conditional conditional) =>
-        new Conditional(conditional.If, Fill(((Instead)conditional.Then).Effect, previous), previous);
+        new Conditional(conditional.If, Fill(InsteadOf(conditional.Then), previous), previous);
 
     /// <summary><paramref name="replacement"/> with the parts it leaves out (null properties, damage without a recipient) taken from <paramref name="previous"/> when they're the same kind of effect.</summary>
     public static Effect Fill(Effect replacement, Effect previous)

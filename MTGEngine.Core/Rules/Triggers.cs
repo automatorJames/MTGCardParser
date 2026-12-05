@@ -746,6 +746,11 @@ public static class Triggers
                     Subject(trigger, turnedUp.Object, source, after, before),
                 "Mutates" when evt is Mutated mutated =>
                     Subject(trigger, mutated.Object, source, after, before),
+                // "When you lose control of the creature": it comes under another player's control, or leaves the battlefield.
+                "ControlLost" when evt is ControlChanged lost =>
+                    Subject(trigger, lost.Object, source, after, before),
+                "ControlLost" when evt is ZoneMoved { From: Zone.Battlefield } gone =>
+                    Subject(trigger, gone.Object, source, after, before),
                 // "Whenever an aura becomes attached to this creature": attached after entering, or entering attached.
                 "BecomesAttached" when evt is Attached { To: { } attachedHost } attachedEvt && (trigger.Other is not Self || attachedHost == source.Id) =>
                     Subject(trigger, attachedEvt.Attachment, source, after, before) is { Fires: true } m5 ? m5 with { Bound = attachedHost } : null,

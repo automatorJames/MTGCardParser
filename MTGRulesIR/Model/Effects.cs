@@ -120,6 +120,9 @@ public sealed record Pump(Selector Objects, Quantity Power = null, Quantity Toug
 /// <summary>Objects tapped - or, with <paramref name="During"/>, a standing rule to tap them at a step: "tap all creatures you control during each opponent's untap step".</summary>
 public sealed record Tap(Selector Objects, Duration During = null) : Effect;
 
+/// <summary>"Target unblocked attacking creature becomes blocked": blocked with nothing blocking it.</summary>
+public sealed record BecomeBlocked(Selector Objects) : Effect;
+
 /// <summary>Objects untapped - or, with <paramref name="During"/>, a standing rule to untap them at a step: "untap all permanents you control during each other player's untap step".</summary>
 public sealed record Untap(Selector Objects, Duration During = null) : Effect;
 

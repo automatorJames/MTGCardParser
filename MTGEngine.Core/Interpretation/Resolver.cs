@@ -97,6 +97,14 @@ public static class Resolver
                 ctx.Binds["#rest"] = rest.Where(x => !x.IsObject || !taken.Contains(x.Object.Value)).ToImmutableList();
             return taken;
         }
+        // "A mount creature card or a plains card from among them": one card, of the first kind one is taken of.
+        if (selector is Union { Conjunction: Connective.Or } either && either.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, UpTo: true }))
+        {
+            foreach (var member in either.Members)
+                if (ForEffect(member, ctx) is { Count: > 0 } one)
+                    return one;
+            return [];
+        }
         // "Return up to two lands you control to their owner's hand", "exiles two permanents they control": which ones
         // is the player's choice, where there are more than are wanted or fewer may be taken.
         if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Special or Bound), Filter: null or { Zone: null } } counted && ctx.Game is not null

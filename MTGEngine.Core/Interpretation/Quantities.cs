@@ -163,7 +163,7 @@ public static class Quantities
                 return ctx.Source is { } activating ? ctx.State.Activations.Where(x => x.Key.StartsWith($"{activating}:")).Select(x => x.Value).DefaultIfEmpty(0).Max() : 0;
             // "The number of times this creature has mutated".
             case Special { Kind: "TimesMutated" }:
-                return ctx.Source is { } mutating ? ctx.Game?.Log.OfType<Mutated>().Count(x => x.Object == mutating) ?? 0 : 0;
+                return ctx.Source is { } mutating ? ctx.Game?.TimesMutated(mutating) ?? 0 : 0;
             // "For each time it was kicked": how many times the kicker or multikicker was paid as the spell was cast.
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? ctx.State.Object(kickedSpell)?.CastWith?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;

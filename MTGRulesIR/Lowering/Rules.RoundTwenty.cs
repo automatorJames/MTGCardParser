@@ -26,7 +26,7 @@ public sealed partial class Lowerer
         });
         // "For each creature it devoured".
         Rule<G.PermanentsDevoured>((g, ctx) =>
-            new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term(g.Kind.ToString(), nameof(G.PermanentKind))], With: [new Related(Relation.DevouredBy, new Self())])));
+            new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: Lower(g.Kind, ctx) is Term kind ? [kind] : null, With: [new Related(Relation.DevouredBy, new Self())])));
         // "If it has the same mana value as the revealed card", "if it has the same name as a permanent".
         Rule<G.SharesCharacteristicWith>((g, ctx) =>
             new IsKind(LowerAs<Selector>(g.Subject, ctx), [Kind("card"), Kind("spell"), Kind("permanent")],
