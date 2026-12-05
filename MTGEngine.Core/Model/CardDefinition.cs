@@ -124,7 +124,9 @@ public sealed record CardDefinition(
         var types = (spec.Types ?? []).Select(Normalize).ToImmutableHashSet();
         var subtypes = (spec.Subtypes ?? []).ToImmutableHashSet();
         var colors = (spec.Colors ?? []).Select(MTGEngine.Core.Colors.OfName).Where(x => x is not null).Select(x => x.Value).ToImmutableHashSet();
-        var name = spec.Name?.Trim() ?? (spec.Predefined is not null ? spec.Predefined : string.Join(" ", subtypes.Count > 0 ? subtypes : types));
+        if (colors.Count == 0 && spec.Predefined is not null)
+            colors = PredefinedTokens.ColorsOf(spec.Predefined);
+        var name = spec.Name?.Trim() ?? (spec.Predefined is not null ? PredefinedTokens.NameOf(spec.Predefined) : string.Join(" ", subtypes.Count > 0 ? subtypes : types));
         var abilities = (spec.Abilities ?? []).ToImmutableList();
         if (spec.Keywords is { Count: > 0 })
             abilities = abilities.Add(new KeywordLine(spec.Keywords));
@@ -653,12 +655,13 @@ public sealed record CardDefinition(
     static ImmutableHashSet<string> PredefinedTypes(string predefined) =>
         predefined switch
         {
-            "Treasure" or "Food" or "Clue" or "Blood" or "Powerstone" or "Gold" or "Map" or "Junk" => ["Artifact"],
+            "Treasure" or "Food" or "Clue" or "Blood" or "Powerstone" or "Gold" or "Map" or "Junk" or "Lander" or "Mutagen" or "Heartwood" => ["Artifact"],
             "Role" or "Shard" => ["Enchantment"],
+            "Mutavault" => ["Land"],
             _ => ["Creature"],
         };
 
-    static ImmutableHashSet<string> PredefinedSubtypes(string predefined) => [predefined];
+    static ImmutableHashSet<string> PredefinedSubtypes(string predefined) => predefined == "Mutavault" ? [] : [predefined];
 
     /// <summary>The rules text of the predefined tokens, as IR: treasure, food, clue.</summary>
     static ImmutableList<Ability> PredefinedAbilities(string predefined) =>
@@ -673,7 +676,8 @@ public sealed record CardDefinition(
             ],
             "Food" => [new ActivatedAbility([new PayMana(["{2}"]), new TapSelf(), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new GainLife(new PlayerSelector(PlayerKind.You), new Fixed(3)))],
             "Clue" => [new ActivatedAbility([new PayMana(["{2}"]), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new Draw(new PlayerSelector(PlayerKind.You), new Fixed(1)))],
-            _ => null,
+            // Blood, map, lander, mutagen, gold, shard, heartwood, and the roles.
+            _ => PredefinedTokens.Abilities(predefined),
         };
 
     public static ImmutableHashSet<string> Split(string text) =>

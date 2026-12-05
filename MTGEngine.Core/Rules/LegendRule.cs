@@ -30,6 +30,23 @@ public sealed partial class Game
         return changed;
     }
 
+    /// <summary>
+    /// "If you control another role on it, put that one into the graveyard": of the roles one player controls on one
+    /// permanent, all but the newest are put into their owners' graveyards. A state-based action; whether anything went.
+    /// </summary>
+    bool RoleRule()
+    {
+        var older = State.Battlefield
+            .Where(x => x.AttachedTo is not null && x.Card.Subtypes.Contains("Role"))
+            .GroupBy(x => (x.AttachedTo, x.Controller))
+            .SelectMany(x => x.OrderByDescending(role => role.Id.Value).Skip(1))
+            .Select(x => x.Id)
+            .ToList();
+        foreach (var role in older)
+            MoveToZone(role, Zone.Graveyard);
+        return older.Count > 0;
+    }
+
     /// <summary>The permanents a standing "the legend rule doesn't apply" covers.</summary>
     HashSet<ObjectId> LegendRuleExempt()
     {

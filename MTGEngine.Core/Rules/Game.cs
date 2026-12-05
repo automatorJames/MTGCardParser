@@ -1911,6 +1911,8 @@ public sealed partial class Game
                 changed = true;
             if (LegendRule())
                 changed = true;
+            if (RoleRule())
+                changed = true;
             if (PairSoulbond())
                 changed = true;
 

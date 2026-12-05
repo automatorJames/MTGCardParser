@@ -85,6 +85,8 @@ public sealed class CorpusLowering
         };
     }
 
+    static readonly object _reminderLock = new();
+
     (LineRules Rules, LineOrigins Origins) LowerLineWithOrigins(IDocument document, string types, ProcessedLine line)
     {
         var ctx = new LoweringContext(document, line);
@@ -144,6 +146,19 @@ public sealed class CorpusLowering
                     continue;
             }
 
+        // "Create a royal role token attached to … (… enchanted creature gets +1/+1 and has ward {1}.)", "create a blood
+        // token. (it's an artifact with …)": the reminder after a token known by its name states the token's rules,
+        // which the engine has, and is no ability of the card that makes it.
+        for (var i = abilities.Count - 1; i > 0; i--)
+            if (reminders[i] && abilities.Take(i).Where((_, at) => !reminders[at]).Any(made => NodeWalker.Nodes(made).OfType<TokenSpec>().Any(token => token.Predefined is not null)))
+            {
+                abilities.RemoveAt(i);
+                reminders.RemoveAt(i);
+            }
+        // A list of the reminder text kept as abilities, for review: LOWER_REMINDERS names the file it is added to.
+        if (Environment.GetEnvironmentVariable("LOWER_REMINDERS") is { Length: > 0 } listing)
+            lock (_reminderLock)
+                File.AppendAllLines(listing, abilities.Where((_, at) => reminders[at]).Select(kept => $"{document.Name}	{kept.GetType().Name}	{line.SourceText.FormattedText}"));
         abilities = SelfReferenceRepair.RepairLine(abilities.Select(SelfReferenceRepair.Repair).ToList());
         // A number past twenty is one token with no value; the line's text says which it was (LargerNumbers).
         abilities = LargerNumbers.Restore(abilities, line.SourceText.FormattedText);

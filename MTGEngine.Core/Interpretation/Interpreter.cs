@@ -669,13 +669,26 @@ public static class Interpreter
                     if (spec.ChosenType && (choices.Chosen("CreatureType") ?? choices.Chosen("CardType")) is { } chosenType)
                         spec = spec with { Subtypes = [.. spec.Subtypes ?? [], chosenType] };
                 }
+                // "Create a royal role token attached to target creature you control": it enters attached to that, and with
+                // nothing to be attached to ("up to one target creature", a target that has gone) it isn't made.
+                IReadOnlyList<ObjectId?> hosts = [null];
+                if (spec.AttachedTo is { } attachedTo)
+                {
+                    hosts = Resolver.ForEffect(attachedTo, ctx).Where(x => game.State.Object(x) is { Zone: Zone.Battlefield }).Select(x => (ObjectId?)x).ToList();
+                    if (hosts.Count == 0)
+                        return ctx with { Affected = [], Last = [] };
+                }
                 List<TargetRef> made = [];
                 foreach (var creator in creators)
+                foreach (var host in hosts)
                     for (var i = 0; i < count; i++)
                     {
-                        made.Add(TargetRef.Of(game.CreateToken(spec, creator)));
+                        var token = game.CreateToken(spec, creator);
+                        made.Add(TargetRef.Of(token));
                         // "Twice that many of those tokens are created instead": the further ones are among what was created.
                         made.AddRange(game.ExtraTokens.Select(TargetRef.Of));
+                        if (host is { } attachTo)
+                            game.Emit(new Attached(token, attachTo));
                     }
                 return ctx with { Affected = made.ToImmutableList(), Last = made.ToImmutableList() };
             }
