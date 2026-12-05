@@ -353,10 +353,15 @@ public sealed partial class Game
         // "Creature spells you cast have convoke": a permanent of the caster's gives it to the spells it names.
         var asSpell = spell with { Card = card, Zone = Zone.Stack, Controller = player };
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
-            if (effect is Convoke { Spells: ObjectSelector granted } && source.Controller == player && Filters.Matches(State, granted.Filter, asSpell, source.Controller, source.Id))
+            if ((effect is Convoke { Spells: ObjectSelector granted } || effect is Pump { Objects: ObjectSelector { Filter: not null } gains, Keywords: { } given } && given.Any(x => x.Keyword == "Convoke") && (granted = gains) is not null)
+                && source.Controller == player && Filters.Matches(State, SpellsCast(granted.Filter), asSpell, source.Controller, source.Id))
                 return true;
         return false;
     }
+
+    /// <summary>"Artifact spells you cast": the spells without "you cast", which the caller has checked and which a spell not yet cast doesn't meet.</summary>
+    static ObjectFilter SpellsCast(ObjectFilter filter) =>
+        filter.With is { Count: > 0 } with ? filter with { With = with.Where(x => x is not CastBy).ToList() } : filter;
 
     /// <summary>The ways to cast a card "rather than pay this spell's mana cost", with their conditions.</summary>
     static IEnumerable<(int Index, AlternativeCost Alternative)> Alternatives(CardDefinition card) =>

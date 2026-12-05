@@ -47,7 +47,7 @@ public sealed record CardDefinition(
             keywords = keywords.Add("Flash");
         var colors = keywords.Contains("Devoid") ? ImmutableHashSet<Color>.Empty
             : info.Colors is { } named ? named.Split(',').Select(MTGEngine.Core.Colors.OfSymbol).Where(x => x is not null).Select(x => x.Value).ToImmutableHashSet()
-            : cost.Colored.Keys.Concat(cost.Hybrid.SelectMany(x => x)).ToImmutableHashSet();
+            : cost.Colored.Keys.Concat(cost.Hybrid.SelectMany(x => x)).Concat(cost.TwoOrColors).ToImmutableHashSet();
         // A transforming card's back face has no mana cost of its own: its mana value is the front's. Any other
         // layout's back face (a split card's other half, a modal card's, an adventure) is cast for its own cost.
         var layout = LayoutOf(rules);
@@ -203,6 +203,11 @@ public sealed record CardDefinition(
     /// </summary>
     public static IEnumerable<Ability> WithoutCastingReminders(LineRules line)
     {
+        // The lowering says which abilities came from text in parentheses: exactly those go. What follows is for rules
+        // lowered before it did, and guesses: it took "you lose 2 life" after "scry 2, then draw two cards" for the
+        // reminder that ends the line, and left the reminder of a keyword a token has as an ability of the card.
+        if (line.Reminders is { } marked)
+            return marked.Count == 0 ? line.Abilities : line.Abilities.Where((_, at) => !marked.Contains(at)).ToList();
         var abilities = line.Abilities;
         // "(While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)": the reminder's "unprepares it" is not a static.
         if (line.Text?.Contains("prepared") == true)

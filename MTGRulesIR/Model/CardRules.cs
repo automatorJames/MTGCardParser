@@ -29,9 +29,12 @@ public sealed record CardRules(string Name, string Types, IReadOnlyList<LineRule
 /// One line of a card's text, lowered: the abilities it states (one per top-level glyph, in text order), the glyph
 /// types of whatever in them stayed opaque - empty when the line is fully lowered - and the open slots (see
 /// <see cref="Lowering.OpenSlots"/>): untyped slots holding a node, and placeholders, each named
-/// <c>Record.Property</c> - empty when the line is engine-closed.
+/// <c>Record.Property</c> - empty when the line is engine-closed. <see cref="Reminders"/> are the indexes of the abilities
+/// that were lowered from text in parentheses: reminder text, which restates a rule and is no ability of the card's own
+/// (and is not counted in <see cref="Opaque"/> or <see cref="Open"/>). It is given, if empty, for every line whose text
+/// has parentheses; null on such a line means a lowering from before the indexes were kept.
 /// </summary>
-public sealed record LineRules(int Line, string Text, IReadOnlyList<Ability> Abilities, IReadOnlyList<string> Opaque, IReadOnlyList<string> Open = null)
+public sealed record LineRules(int Line, string Text, IReadOnlyList<Ability> Abilities, IReadOnlyList<string> Opaque, IReadOnlyList<string> Open = null, IReadOnlyList<int> Reminders = null)
 {
     public bool FullyLowered => Opaque.Count == 0;
 

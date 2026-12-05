@@ -234,7 +234,7 @@ public static class Quantities
             case Devotion devotion:
             {
                 var colors = devotion.Colors.Select(Colors.OfName).Where(x => x is not null).Select(x => x.Value).ToList();
-                return ctx.State.Battlefield.Where(x => x.Controller == ctx.Controller).Sum(x => colors.Sum(c => x.Card.ManaCost.Colored.GetValueOrDefault(c)) + x.Card.ManaCost.Hybrid.Count(h => h.Any(colors.Contains)));
+                return ctx.State.Battlefield.Where(x => x.Controller == ctx.Controller).Sum(x => colors.Sum(c => x.Card.ManaCost.Colored.GetValueOrDefault(c)) + x.Card.ManaCost.Hybrid.Count(h => h.Any(colors.Contains)) + x.Card.ManaCost.TwoOrColors.Count(colors.Contains));
             }
             default:
                 return null;

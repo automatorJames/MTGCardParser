@@ -105,7 +105,7 @@ public sealed record Characteristics(
         return card with
         {
             ManaCost = mana,
-            Colors = mana.Colored.Keys.Concat(mana.Hybrid.SelectMany(x => x)).ToImmutableHashSet(),
+            Colors = mana.Colored.Keys.Concat(mana.Hybrid.SelectMany(x => x)).Concat(mana.TwoOrColors).ToImmutableHashSet(),
             Power = prototype.Stats?.Power is Fixed { Value: var power } ? power : card.Power,
             Toughness = prototype.Stats?.Toughness is Fixed { Value: var toughness } ? toughness : card.Toughness,
         };

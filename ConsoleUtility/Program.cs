@@ -74,6 +74,11 @@ internal class Program
                 Interpret.ListBlockedBy(args[1], args[2]);
                 break;
 
+            // reminders rules.jsonl [out.txt]: the abilities lowered from reminder text that the engine keeps as abilities of the card.
+            case "reminders":
+                Interpret.ListReminders(args[1], args.ElementAtOrDefault(2));
+                break;
+
             // simulate rules.jsonl [games] [seed]: random games of the corpus's executable cards; exceptions and run-time skips.
             case "simulate":
                 Simulate.Run(args[1], int.TryParse(args.ElementAtOrDefault(2), out var simulated) ? simulated : 200, int.TryParse(args.ElementAtOrDefault(3), out var simulateSeed) ? simulateSeed : 1);

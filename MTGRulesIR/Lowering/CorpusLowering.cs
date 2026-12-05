@@ -55,6 +55,10 @@ public sealed class CorpusLowering
         LowerLineWithOrigins(document, types, line).Rules;
 
     /// <summary><paramref name="ability"/> with <paramref name="next"/> done after its effect, for the abilities that have one; null for any other.</summary>
+    /// <summary>The keywords that are something done ("scry 1", "investigate") and not something a card has.</summary>
+    static readonly HashSet<string> _keywordActions =
+        ["Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt", "Learn", "Clash", "Incubate", "Earthbend", "Support", "Amass", "Empower", "Venture", "Discover", "ManifestDread"];
+
     static Ability Continue(Ability ability, Effect next)
     {
         static Effect Then(Effect first, Effect then) =>
@@ -85,8 +89,6 @@ public sealed class CorpusLowering
         };
     }
 
-    static readonly object _reminderLock = new();
-
     (LineRules Rules, LineOrigins Origins) LowerLineWithOrigins(IDocument document, string types, ProcessedLine line)
     {
         var ctx = new LoweringContext(document, line);
@@ -103,7 +105,8 @@ public sealed class CorpusLowering
                     var unlowered = new OpaqueAbility(unmatched.CaptureValue, "Unmatched");
                     ctx.Record(unlowered, unmatched);
                     abilities.Add(unlowered);
-                    reminders.Add(false);
+                    // "(Then exile this card. You may cast the creature later from exile.)": text nothing matched is reminder text too when it stands in parentheses.
+                    reminders.Add(ctx.InParentheses(unmatched) || unmatched.CaptureValue?.TrimStart().StartsWith('(') == true);
                     continue;
 
                 case Glyph glyph:
@@ -117,6 +120,17 @@ public sealed class CorpusLowering
                         {
                             ctx.Record(merged, glyph);
                             abilities[^1] = merged;
+                            continue;
+                        }
+                        // "Whenever …, put a +1/+1 counter on this creature. Scry 1.", "• Draw a card. Empower Jace 2.": a keyword
+                        // action after the first sentence of a permanent's ability or of a mode is one of its steps. (After a
+                        // spell's sentence it stays a line of its own, which is carried out as the spell's in its place.)
+                        if (ability is KeywordLine { Keywords: { Count: > 0 } actions } && actions.All(x => _keywordActions.Contains(x.Keyword)) && abilities.Count > 0 && reminders[^1] == reminder && !reminder
+                            && (abilities[^1] is Mode mode ? mode with { Effect = new Sequence([.. mode.Effect is Sequence steps ? steps.Steps : [mode.Effect], new KeywordAction(actions)]) }
+                                : Continue(abilities[^1], new KeywordAction(actions))) is { } acted)
+                        {
+                            ctx.Record(acted, glyph);
+                            abilities[^1] = acted;
                             continue;
                         }
                         // "Flip a coin. When you win the flip, copy that spell." "Regenerate it. When it regenerates this way, …"
@@ -155,19 +169,24 @@ public sealed class CorpusLowering
                 abilities.RemoveAt(i);
                 reminders.RemoveAt(i);
             }
-        // A list of the reminder text kept as abilities, for review: LOWER_REMINDERS names the file it is added to.
-        if (Environment.GetEnvironmentVariable("LOWER_REMINDERS") is { Length: > 0 } listing)
-            lock (_reminderLock)
-                File.AppendAllLines(listing, abilities.Where((_, at) => reminders[at]).Select(kept => $"{document.Name}	{kept.GetType().Name}	{line.SourceText.FormattedText}"));
         abilities = SelfReferenceRepair.RepairLine(abilities.Select(SelfReferenceRepair.Repair).ToList());
         // A number past twenty is one token with no value; the line's text says which it was (LargerNumbers).
         abilities = LargerNumbers.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
+        // Which abilities came from reminder text (the two passes above change no ability's place).
+        var fromReminders = reminders.Select((reminder, at) => (reminder, at)).Where(x => x.reminder).Select(x => x.at).ToList();
         if (_overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written))
+        {
             abilities = written.Abilities.ToList();
-        var opaque = abilities.SelectMany(OpaqueNodes.In).Select(x => x.Glyph).ToList();
-        var open = abilities.SelectMany(OpenSlots.In).ToList();
-        return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, abilities, opaque, open), new LineOrigins(ctx.Origins, ctx.UnboundReferences));
+            fromReminders = [];
+        }
+        // Reminder text restates rules the engine has: what of it stayed opaque or open is nothing the line lacks.
+        var ownAbilities = abilities.Where((_, at) => !fromReminders.Contains(at)).ToList();
+        var opaque = ownAbilities.SelectMany(OpaqueNodes.In).Select(x => x.Glyph).ToList();
+        var open = ownAbilities.SelectMany(OpenSlots.In).ToList();
+        // A line with parentheses always says which of its abilities are reminder text, if only that none is (LineRules.Reminders).
+        var marked = fromReminders.Count > 0 || line.SourceText.FormattedText?.Contains('(') == true ? fromReminders : null;
+        return (new LineRules(line.SourceText.LineIndex, line.SourceText.FormattedText, abilities, opaque, open, marked), new LineOrigins(ctx.Origins, ctx.UnboundReferences));
     }
 
 }

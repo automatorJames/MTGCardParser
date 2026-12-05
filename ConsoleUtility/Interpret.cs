@@ -39,4 +39,38 @@ static class Interpret
             Console.WriteLine($"{card} | {text}");
         Console.WriteLine($"{report.Listed.Select(x => x.Card).Distinct().Count()} cards, {report.Listed.Count} lines blocked only by {kind}");
     }
+
+    /// <summary>
+    /// The abilities lowered from reminder text (<see cref="LineRules.Reminders"/>) that the engine keeps as abilities of
+    /// the card: one line each, "card, ability kind, line text", to <paramref name="outPath"/> or the console.
+    /// </summary>
+    public static void ListReminders(string rulesPath, string outPath)
+    {
+        List<string> kept = [];
+        var lowered = 0;
+        foreach (var json in File.ReadLines(rulesPath))
+        {
+            if (string.IsNullOrWhiteSpace(json))
+                continue;
+            var card = IrJson.Deserialize<CardRules>(json);
+            foreach (var face in card.Back is null ? [card] : new[] { card, card.Back })
+            foreach (var line in face.Lines)
+            {
+                var reminders = line.Reminders ?? [];
+                lowered += reminders.Count;
+                var stay = CardDefinition.WithoutCastingReminders(line).ToList();
+                foreach (var at in reminders.Where(at => at < line.Abilities.Count && stay.Any(x => ReferenceEquals(x, line.Abilities[at]))))
+                    kept.Add($"{face.Name}	{line.Abilities[at].GetType().Name}	{line.Text}");
+                // The other way about: an ability that is not reminder text and that the engine leaves out as if it were.
+                for (var at = 0; at < line.Abilities.Count; at++)
+                    if (!reminders.Contains(at) && !stay.Any(x => ReferenceEquals(x, line.Abilities[at])))
+                        kept.Add($"DROPPED	{face.Name}	{line.Abilities[at].GetType().Name}	{line.Text}");
+            }
+        }
+        if (outPath is not null)
+            File.WriteAllLines(outPath, kept);
+        else
+            kept.ForEach(Console.WriteLine);
+        Console.WriteLine($"{lowered} abilities lowered from reminder text, {kept.Count} kept by the engine");
+    }
 }

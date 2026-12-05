@@ -72,8 +72,8 @@ public sealed class LoweringContext
             _origins[node] = new(trace.Index, trace.Length);
     }
 
-    /// <summary>Whether <paramref name="glyph"/>, a glyph at the top of this line, was captured inside parentheses - reminder text.</summary>
-    public bool InParentheses(Glyph glyph)
+    /// <summary>Whether <paramref name="glyph"/>, a glyph or a stretch of unmatched text at the top of this line, was captured inside parentheses - reminder text.</summary>
+    public bool InParentheses(CaptureUnit glyph)
     {
         var text = Line.SourceText?.FormattedText;
         var trace = glyph.CaptureContext?.RootCaptureTrace;

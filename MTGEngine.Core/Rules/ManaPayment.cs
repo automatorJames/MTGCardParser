@@ -203,6 +203,9 @@ public static class ManaPayment
     /// <summary>The sources to tap, and the color each makes, to pay <paramref name="cost"/> together with the pool; null when it can't be paid.</summary>
     public static ImmutableList<(Source Source, Color? Color)> Plan(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null)
     {
+        // {2/U}: each way the symbols may be taken, the colors first.
+        if (cost.TwoOrColors.Count > 0)
+            return cost.WaysToPay().Select(way => Plan(state, player, way, convoke, purpose)).FirstOrDefault(x => x is not null);
         var pool = Usable(state, player, purpose);
         if (pool.Pay(cost) is not null)
             return [];

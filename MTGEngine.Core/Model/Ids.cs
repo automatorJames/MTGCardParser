@@ -73,9 +73,37 @@ public static class Colors
 /// <summary>
 /// A mana cost: generic mana, colored mana by color, hybrid symbols (any one of their colors), X symbols, and
 /// colorless-only mana ({C}), and snow mana ({S}: one mana from a snow source). Phyrexian symbols count as their color here.
+/// <see cref="TwoOrColor"/> are the symbols like {2/U}: one mana of that color or two of any kind, each two toward the mana value.
 /// </summary>
-public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Colored, ImmutableList<ImmutableArray<Color>> Hybrid, int X = 0, int Colorless = 0, int Snow = 0)
+public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Colored, ImmutableList<ImmutableArray<Color>> Hybrid, int X = 0, int Colorless = 0, int Snow = 0, ImmutableList<Color> TwoOrColor = null)
 {
+    /// <summary>The {2/U}-like symbols; never null.</summary>
+    public ImmutableList<Color> TwoOrColors => TwoOrColor ?? ImmutableList<Color>.Empty;
+
+    /// <summary>
+    /// The ways this cost may be paid once each {2/U}-like symbol is taken as its color or as two generic mana, the ways
+    /// that use the colors first; the cost itself when it has no such symbol.
+    /// </summary>
+    public IEnumerable<ManaCost> WaysToPay()
+    {
+        var symbols = TwoOrColors;
+        if (symbols.Count == 0)
+            return [this];
+        return Enumerable.Range(0, 1 << symbols.Count)
+            .OrderByDescending(asColor => System.Numerics.BitOperations.PopCount((uint)asColor))
+            .Select(asColor =>
+            {
+                var colored = Colored.ToBuilder();
+                var generic = Generic;
+                for (var i = 0; i < symbols.Count; i++)
+                    if ((asColor & 1 << i) != 0)
+                        colored[symbols[i]] = colored.GetValueOrDefault(symbols[i]) + 1;
+                    else
+                        generic += 2;
+                return this with { Generic = generic, Colored = colored.ToImmutable(), TwoOrColor = null };
+            });
+    }
+
     public static readonly ManaCost Free = new(0, ImmutableDictionary<Color, int>.Empty, ImmutableList<ImmutableArray<Color>>.Empty);
 
     static readonly Regex _symbol = new(@"\{([^}]+)\}");
@@ -88,6 +116,7 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
         int generic = 0, x = 0, colorless = 0, snow = 0;
         var colored = ImmutableDictionary.CreateBuilder<Color, int>();
         var hybrid = ImmutableList.CreateBuilder<ImmutableArray<Color>>();
+        var twoOrColor = ImmutableList.CreateBuilder<Color>();
 
         foreach (Match match in _symbol.Matches(text))
         {
@@ -104,7 +133,10 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
             else if (symbol.Contains('/'))
             {
                 var parts = symbol.Split('/').Select(Colors.OfSymbol).Where(c => c is not null).Select(c => c.Value).ToImmutableArray();
-                if (parts.Length == 1)
+                // {2/U}: a blue mana or two of any kind.
+                if (parts.Length == 1 && symbol.StartsWith("2/"))
+                    twoOrColor.Add(parts[0]);
+                else if (parts.Length == 1)
                     colored[parts[0]] = colored.GetValueOrDefault(parts[0]) + 1;
                 else if (parts.Length > 1)
                     hybrid.Add(parts);
@@ -115,15 +147,15 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
                 colored[color] = colored.GetValueOrDefault(color) + 1;
         }
 
-        return new ManaCost(generic, colored.ToImmutable(), hybrid.ToImmutable(), x, colorless, snow);
+        return new ManaCost(generic, colored.ToImmutable(), hybrid.ToImmutable(), x, colorless, snow, twoOrColor.Count > 0 ? twoOrColor.ToImmutable() : null);
     }
 
-    public int ManaValue => Generic + Colorless + Colored.Values.Sum() + Hybrid.Count + Snow;
+    public int ManaValue => Generic + Colorless + Colored.Values.Sum() + Hybrid.Count + Snow + 2 * TwoOrColors.Count;
 
     /// <summary>This cost with its snow symbols as generic mana, for paying from a pool the snow sources have just filled.</summary>
     public ManaCost SnowAsGeneric => Snow == 0 ? this : this with { Generic = Generic + Snow, Snow = 0 };
 
-    public int ColoredCount => Colored.Values.Sum() + Hybrid.Count;
+    public int ColoredCount => Colored.Values.Sum() + Hybrid.Count + TwoOrColors.Count;
 
     public bool IsFree => ManaValue == 0 && X == 0;
 
@@ -136,7 +168,8 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
         var colored = Colored.ToBuilder();
         foreach (var (color, amount) in other.Colored)
             colored[color] = colored.GetValueOrDefault(color) + amount;
-        return new ManaCost(Generic + other.Generic, colored.ToImmutable(), Hybrid.AddRange(other.Hybrid), X + other.X, Colorless + other.Colorless, Snow + other.Snow);
+        return new ManaCost(Generic + other.Generic, colored.ToImmutable(), Hybrid.AddRange(other.Hybrid), X + other.X, Colorless + other.Colorless, Snow + other.Snow,
+            TwoOrColors.Count + other.TwoOrColors.Count > 0 ? TwoOrColors.AddRange(other.TwoOrColors) : null);
     }
 
     /// <summary>This cost with <paramref name="amount"/> more generic mana, or less when negative (never below none: reductions only take generic mana).</summary>
@@ -154,6 +187,8 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
                 parts.Add("{" + Symbol(color) + "}");
         foreach (var option in Hybrid)
             parts.Add("{" + string.Join("/", option.Select(Symbol)) + "}");
+        foreach (var color in TwoOrColors)
+            parts.Add("{2/" + Symbol(color) + "}");
         return parts.Count == 0 ? "{0}" : string.Concat(parts);
     }
 
@@ -186,6 +221,9 @@ public sealed record ManaPool(ImmutableDictionary<Color, int> Colored, int Color
     /// <summary>The pool after paying <paramref name="cost"/>, or null when it can't: colored first, then hybrid, then generic from whatever's left (colorless first).</summary>
     public ManaPool Pay(ManaCost cost)
     {
+        // {2/U}: each way the symbols may be taken, the colors first.
+        if (cost.TwoOrColors.Count > 0)
+            return cost.WaysToPay().Select(Pay).FirstOrDefault(x => x is not null);
         // The pool doesn't remember which mana came from snow sources.
         if (cost.Snow > 0)
             return null;
