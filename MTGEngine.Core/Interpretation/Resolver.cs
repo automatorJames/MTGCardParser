@@ -317,6 +317,17 @@ public static class Resolver
                 return state.PlayersInGame.Where(p => PlayerFilterMatches(players.Filter, p, ctx)).ToImmutableList();
             case ObjectSelector { Quantifier: Quantifier.Target } targeted:
                 return Chosen(targeted, targeted.Binding, ctx).Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList();
+            // "Whenever this creature deals combat damage to a player, they lose half their life": a "they" lowered as the
+            // clause's own subject is the player just named, the player the ability is about, or the one player targeted.
+            case Self:
+            {
+                if (ctx.Last?.Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList() is { Count: > 0 } last)
+                    return last;
+                if (ctx.TriggerSubject is { IsPlayer: true } about)
+                    return [about.Player.Value];
+                var targeted = ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsPlayer).Select(x => x.Player.Value).Distinct().ToImmutableList();
+                return targeted.Count == 1 ? targeted : [];
+            }
             default:
                 return [];
         }
@@ -525,12 +536,14 @@ public static class TargetSlots
     }
 
     /// <summary>What may be chosen for a slot: objects matching its filter in its zone, players for player targets, both for "any target".</summary>
-    public static ImmutableList<TargetRef> Candidates(TargetSlot slot, Game game, PlayerId controller, ObjectId? source, int x = 0, Dictionary<IrNode, ImmutableList<TargetRef>> chosen = null)
+    public static ImmutableList<TargetRef> Candidates(TargetSlot slot, Game game, PlayerId controller, ObjectId? source, int x = 0, Dictionary<IrNode, ImmutableList<TargetRef>> chosen = null, TargetRef? about = null, int amount = 0)
     {
         var state = game.State;
         // "Target creature card with mana value x or less": judged with the x chosen; "target land that player
-        // controls" after "choose target opponent": with the targets chosen before it.
-        var ctx = new EffectContext(game, controller, source, chosen ?? new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x);
+        // controls" after "choose target opponent": with the targets chosen before it; "whenever this creature deals
+        // combat damage to a player, destroy target artifact that player controls": with what the trigger is about.
+        var ctx = new EffectContext(game, controller, source, chosen ?? new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x,
+            TriggerSubject: about, Last: about is { } subject ? [subject] : null, LastAmount: amount);
 
         switch (slot.Selector)
         {

@@ -685,8 +685,9 @@ public static class Triggers
                 "DealsCombatDamage" when evt is DamageDealt { Combat: true, Source: { } dealer2 } combat2 =>
                     Subject(trigger, dealer2, source, after, before) is { Fires: true } m2 ? m2 with { Subject = combat2.Target, Bound = dealer2, Amount = combat2.Amount } : null,
                 "DealsDamage" or "DealsDamageToAPlayer" or "DealsDamageToAnOpponent" or "DealsDamageToACreature" or "DealsDamageToYou" or "DealsDamageToAPlayerOrPlaneswalker"
-                    when evt is DamageDealt { Source: { } dealer3 } any && Recipient(name, any, source, after) =>
-                    Subject(trigger, dealer3, source, after, before) is { Fires: true } m3 ? m3 with { Subject = any.Target, Bound = dealer3, Amount = any.Amount } : null,
+                    when evt is DamageDealt { Source: { } dealer3 } any && Recipient(name, any, source, after) && DealtTo(trigger.Other, any, source) =>
+                    // "Whenever a source deals damage to this creature, that source's controller …": about the source, as the creature is the ability's own.
+                    Subject(trigger, dealer3, source, after, before) is { Fires: true } m3 ? m3 with { Subject = trigger.Other is Self ? TargetRef.Of(dealer3) : any.Target, Bound = dealer3, Amount = any.Amount } : null,
                 "IsDealtDamage" or "IsDealtCombatDamage" when evt is DamageDealt { Target.IsObject: true } hit && (name == "IsDealtDamage" || hit.Combat) =>
                     Subject(trigger, hit.Target.Object.Value, source, after, before) is { Fires: true } m4 ? m4 with { Subject = hit.Source is { } s ? TargetRef.Of(s) : null, Amount = hit.Amount } : null,
                 "Cast" when evt is SpellCast cast && cast.Item.Spell is { } spellId =>
@@ -756,6 +757,16 @@ public static class Triggers
         }
         return true;
     }
+
+    /// <summary>"Whenever a source deals damage to this creature", "… to an opponent": whom the trigger says the damage is dealt to.</summary>
+    static bool DealtTo(Selector other, DamageDealt damage, GameObject source) =>
+        other switch
+        {
+            Self => damage.Target.IsObject && damage.Target.Object == source.Id,
+            PlayerSelector { Kind: PlayerKind.You } => damage.Target.IsPlayer && damage.Target.Player == source.Controller,
+            PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.YourOpponents } => damage.Target.IsPlayer && damage.Target.Player != source.Controller,
+            _ => true,
+        };
 
     static bool Recipient(string name, DamageDealt damage, GameObject source, GameState state) =>
         name switch

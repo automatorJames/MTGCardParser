@@ -134,6 +134,11 @@ internal class Program
                 ArenaWorkers.Status(args.Skip(1));
                 break;
 
+            // abilitycheck rules.jsonl [out.txt|-] [every] [card name]: each executable permanent's triggered and activated abilities run on a full board; what they skip at run time, which change nothing. With a card name, that card only, with the events of each run.
+            case "abilitycheck":
+                AbilityCheck.Run(args[1], args.ElementAtOrDefault(2) is "-" ? null : args.ElementAtOrDefault(2), int.TryParse(args.ElementAtOrDefault(3), out var abilityEvery) ? abilityEvery : 1, args.ElementAtOrDefault(4));
+                break;
+
             // castcheck rules.jsonl [out.txt]: each executable card cast from the hand of a full board; what the engine offers to cast but then doesn't.
             case "castcheck":
                 CastCheck.Run(args[1], args.ElementAtOrDefault(2));

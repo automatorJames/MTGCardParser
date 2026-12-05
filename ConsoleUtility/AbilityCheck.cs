@@ -1,0 +1,379 @@
+using System.Collections.Immutable;
+using MTGEngine.Core;
+using MTGRulesIR.Model;
+using Zone = MTGEngine.Core.Zone;
+
+namespace ConsoleUtility;
+
+/// <summary>
+/// <c>abilitycheck rules.jsonl [out.txt] [every]</c>: puts each executable permanent card (or every Nth) on the
+/// battlefield of the <see cref="CastCheck"/> board and runs its abilities one at a time, each on a board of its own: a
+/// triggered ability by making its event happen (the permanent deals 2 damage, dies, attacks, becomes tapped; a step
+/// begins; a spell is cast; a card is drawn or discarded), or, for an event this tool can't stage, as though it had
+/// just happened (about the permanent itself, a fitting permanent or a player, with 2 as the event's amount); an
+/// activated ability if the engine offers it. Lists what the abilities skipped as they resolved, by kind with the
+/// cards, the abilities that threw, the abilities that resolved and changed nothing, and the triggers a staged event
+/// did not set off. Where <c>castcheck</c> covers spells and what entering triggers, this covers what a permanent
+/// does afterwards. Most of what it lists is the board's doing (an amount that is zero here, a filter nothing
+/// fits): it is a list to read for the ones that aren't.
+/// </summary>
+static class AbilityCheck
+{
+    public static void Run(string rulesPath, string outPath, int every, string only = null)
+    {
+        var cards = File.ReadLines(rulesPath)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(IrJson.Deserialize<CardRules>)
+            .Where(card => card.AllLines.All(line => line.EngineClosed && !line.Abilities.SelectMany(InterpreterSupport.Unsupported).Any()))
+            .Select(CardDefinition.From)
+            .Where(x => x.IsPermanentCard && x.Types.Count > 0)
+            .Where((_, i) => i % Math.Max(1, every) == 0)
+            .Where(x => only is null || x.Name.Equals(only, StringComparison.OrdinalIgnoreCase) || x.Name.StartsWith(only + " //", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var skips = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+        // Abilities that resolved and changed nothing, and triggers that never reached the stack, by what they are.
+        var idle = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+        var unstacked = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+        var silent = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+        List<string> threw = [];
+        int triggers = 0, activations = 0, notOffered = 0;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var you = new PlayerId(0);
+
+        void Note(Game game, int from, string card)
+        {
+            foreach (var skip in game.Log.Skip(from).OfType<EffectSkipped>().Select(x => $"{x.Kind}: {x.Why}").Distinct())
+            {
+                if (!skips.TryGetValue(skip, out var names))
+                    skips[skip] = names = [];
+                if (names.Count == 0 || names[^1] != card)
+                    names.Add(card);
+            }
+        }
+
+        // What happened from the first resolution on: nothing but bookkeeping means the ability did nothing; null when nothing resolved.
+        bool? Idle(Game game, int from)
+        {
+            var log = game.Log.Skip(from).ToList();
+            var began = log.FindIndex(x => x is ResolutionBegan);
+            if (began < 0)
+                return null;
+            return !log.Skip(began + 1).Any(x => x is not (ResolutionBegan or Resolved or PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade or ChoiceRecorded or EffectSkipped));
+        }
+
+        void Add(SortedDictionary<string, List<string>> into, string key, string card)
+        {
+            if (!into.TryGetValue(key, out var names))
+                into[key] = names = [];
+            names.Add(card);
+        }
+
+        // The same for one triggered ability: what its own resolution did; null when it never triggered.
+        bool? IdleTrigger(Game game, int from, ObjectId id, int index)
+        {
+            var log = game.Log.Skip(from).ToList();
+            if (log.OfType<Triggered>().FirstOrDefault(x => x.Item.Source == id && x.Item.AbilityIndex == index) is not { } triggered)
+                return null;
+            var began = log.FindIndex(x => x is ResolutionBegan r && r.StackId == triggered.Item.Id);
+            if (began < 0)
+                return true;
+            var ended = log.FindIndex(began, x => x is Resolved r && r.StackId == triggered.Item.Id);
+            return !log.Skip(began + 1).Take((ended < 0 ? log.Count : ended) - began - 1).Any(x => x is not (ResolutionBegan or Resolved or PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade or ChoiceRecorded or EffectSkipped));
+        }
+
+        (Game Game, ObjectId Id, Func<CardDefinition, int, Zone, ObjectId> Put) Staged(CardDefinition card)
+        {
+            var (game, put) = CastCheck.Board();
+            var (same, id) = Board(card, game, put);
+            return (same, id, put);
+        }
+
+        (Game Game, ObjectId Id) Board(CardDefinition card, Game on = null, Func<CardDefinition, int, Zone, ObjectId> with = null)
+        {
+            var (game, put) = on is null ? CastCheck.Board() : (on, with);
+            var id = put(card, 0, Zone.Battlefield);
+            // An aura or equipment is on something.
+            if (card.Subtypes.Contains("Aura") || card.Subtypes.Contains("Equipment"))
+                if (game.State.Battlefield.FirstOrDefault(x => x.Controller == you && x.Id != id && Characteristics.Of(game.State, x).IsCreature) is { } wearer)
+                    game.Emit(new Attached(id, wearer.Id));
+            game.Emit(new SummoningSicknessCleared(you));
+            game.Emit(new SummoningSicknessCleared(new PlayerId(1)));
+            game.Emit(new TurnBegan(2, you));
+            game.Emit(new StepBegan(Step.Main1, you));
+            game.CheckStateAndTriggers();
+            game.ResolveStack();
+            return (game, id);
+        }
+
+        for (var n = 0; n < cards.Count; n++)
+        {
+            var card = cards[n];
+            if (n % 1000 == 0)
+                Console.Error.WriteLine($"{n:N0} cards, {clock.Elapsed.TotalSeconds:F0}s");
+
+            for (var index = 0; index < card.Abilities.Count; index++)
+            {
+                if (card.Abilities[index] is not TriggeredAbility ability)
+                    continue;
+                // Entering is what castcheck resolves.
+                if (ability.Trigger is ObjectEvent { Subject: null or Self, Events: var events } && events.All(x => x is "EntersTheBattlefield" or "Enters"))
+                    continue;
+                try
+                {
+                    var (game, id, put) = Staged(card);
+                    if (game.State.Object(id) is not { Zone: Zone.Battlefield })
+                        continue;
+                    var from = game.Log.Count;
+                    var staged = Happen(ability.Trigger, game, id, put);
+                    if (!staged)
+                        game.ForceTrigger(id, ability, index, SubjectOf(ability.Trigger, game, id), 2);
+                    game.CheckStateAndTriggers();
+                    game.ResolveStack();
+                    triggers++;
+                    Note(game, from, card.Name);
+                    if (only is not null)
+                    {
+                        Console.WriteLine($"-- trigger {index} ({(staged ? "staged" : "forced")}): {Describe(ability.Trigger)} -> {Describe(ability.Effect)}");
+                        foreach (var evt in game.Log.Skip(from))
+                            Console.WriteLine("   " + evt);
+                    }
+                    var key = $"{Describe(ability.Trigger)} -> {Describe(ability.Effect)}";
+                    if (IdleTrigger(game, from, id, index) is not { } nothing)
+                        Add(staged ? silent : unstacked, key, card.Name);
+                    else if (nothing)
+                        Add(idle, (staged ? "" : "(forced) ") + key, card.Name);
+                }
+                catch (Exception ex)
+                {
+                    threw.Add($"{card.Name} [trigger {index}]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]}");
+                }
+            }
+
+            int offered;
+            try
+            {
+                var (first, firstId) = Board(card);
+                offered = first.LegalActions(you).OfType<ActivateAbility>().Count(x => x.Source == firstId);
+                notOffered += card.Abilities.Count(x => x is ActivatedAbility) > offered ? 1 : 0;
+            }
+            catch (Exception ex)
+            {
+                threw.Add($"{card.Name} [board]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]}");
+                continue;
+            }
+            for (var which = 0; which < offered; which++)
+                try
+                {
+                    var (game, id) = Board(card);
+                    if (game.LegalActions(you).OfType<ActivateAbility>().Where(x => x.Source == id).ElementAtOrDefault(which) is not { } action)
+                        continue;
+                    var from = game.Log.Count;
+                    game.Take(action, you);
+                    game.ResolveStack();
+                    activations++;
+                    Note(game, from, card.Name);
+                    if (only is not null)
+                    {
+                        Console.WriteLine($"-- ability {which}: {action.Text}");
+                        foreach (var evt in game.Log.Skip(from))
+                            Console.WriteLine("   " + evt);
+                    }
+                    if (Idle(game, from) == true)
+                        Add(idle, $"activated -> {action.Text}", card.Name);
+                }
+                catch (Exception ex)
+                {
+                    threw.Add($"{card.Name} [ability {which}]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]}");
+                }
+        }
+
+        var lines = new List<string>
+        {
+            $"{cards.Count:N0} executable permanent cards: {triggers:N0} triggered abilities run, {activations:N0} activated abilities run ({notOffered:N0} cards with one not offered), {skips.Sum(x => x.Value.Count):N0} skips of {skips.Count:N0} kinds, {idle.Sum(x => x.Value.Count):N0} changed nothing, {unstacked.Sum(x => x.Value.Count) + silent.Sum(x => x.Value.Count):N0} triggers never reached the stack, {threw.Count:N0} threw",
+            "",
+            "Threw:",
+        };
+        lines.AddRange(threw.Select(x => "  " + x));
+        lines.Add("");
+        lines.Add("Skipped as it resolved (kind: why, then the cards):");
+        foreach (var (kind, names) in skips.OrderByDescending(x => x.Value.Count))
+        {
+            lines.Add($"  {names.Count,4}  {kind}");
+            lines.Add("        " + string.Join("; ", names.Take(12)) + (names.Count > 12 ? "; …" : ""));
+        }
+        lines.Add("");
+        lines.Add("Triggered abilities that resolved and changed nothing (trigger -> effect, then the cards):");
+        foreach (var (kind, names) in idle.Where(x => !x.Key.StartsWith("activated")).OrderByDescending(x => x.Value.Count))
+        {
+            lines.Add($"  {names.Count,4}  {kind}");
+            lines.Add("        " + string.Join("; ", names.Take(12)) + (names.Count > 12 ? "; …" : ""));
+        }
+        lines.Add("");
+        lines.Add("Activated abilities that resolved and changed nothing:");
+        foreach (var (kind, names) in idle.Where(x => x.Key.StartsWith("activated")).OrderBy(x => x.Value[0], StringComparer.Ordinal))
+            lines.Add($"  {string.Join("; ", names.Distinct())}: {kind["activated -> ".Length..]}");
+        lines.Add("");
+        lines.Add("Triggered abilities that never reached the stack though forced (no target, most often):");
+        foreach (var (kind, names) in unstacked.OrderByDescending(x => x.Value.Count))
+        {
+            lines.Add($"  {names.Count,4}  {kind}");
+            lines.Add("        " + string.Join("; ", names.Take(12)) + (names.Count > 12 ? "; …" : ""));
+        }
+        lines.Add("");
+        lines.Add("Triggered abilities their staged event did not set off (a filter the staging doesn't fit, a condition, no target):");
+        foreach (var (kind, names) in silent.OrderByDescending(x => x.Value.Count))
+        {
+            lines.Add($"  {names.Count,4}  {kind}");
+            lines.Add("        " + string.Join("; ", names.Take(12)) + (names.Count > 12 ? "; …" : ""));
+        }
+        if (outPath is not null)
+            System.IO.File.WriteAllLines(outPath, lines);
+        foreach (var line in lines.Take(1))
+            Console.WriteLine(line);
+        foreach (var (kind, names) in skips.OrderByDescending(x => x.Value.Count).Take(25))
+            Console.WriteLine($"  {names.Count,4}  {kind}  e.g. {string.Join("; ", names.Take(3))}");
+        Console.WriteLine($"threw: {string.Join(" | ", threw.Take(10))}");
+    }
+
+    static string Describe(Event trigger) =>
+        trigger switch
+        {
+            ObjectEvent objects => $"{(objects.Subject is null or Self ? "this" : "one")} {string.Join("|", objects.Events)}",
+            PlayerEvent player => $"player {player.Event}",
+            PlayerAction action => $"player {action.Action}",
+            PhaseEvent phase => $"at {phase.At?.Phase}",
+            EffectEvent effect => $"effect {effect.Effect?.GetType().Name}",
+            _ => trigger?.GetType().Name ?? "none",
+        };
+
+    static string Describe(Effect effect) =>
+        effect switch
+        {
+            Sequence { Steps: [var first, ..] } => Describe(first) + ", …",
+            Optional optional => $"may {Describe(optional.Effect)}",
+            Conditional conditional => $"if {conditional.If?.GetType().Name}: {Describe(conditional.Then)}",
+            LetVariable let => Describe(let.Effect),
+            Lasting lasting => Describe(lasting.Effect),
+            _ => effect?.GetType().Name ?? "none",
+        };
+
+    /// <summary>
+    /// Makes the event a trigger waits for happen; false when this tool has no way to stage it (the trigger is then
+    /// forced).
+    /// </summary>
+    static bool Happen(Event trigger, Game game, ObjectId id, Func<CardDefinition, int, Zone, ObjectId> put)
+    {
+        var you = new PlayerId(0);
+        var opponent = new PlayerId(1);
+        var source = game.State.Object(id);
+        switch (trigger)
+        {
+            case ObjectEvent { Events: [var name, ..] } objects:
+            {
+                var theirsFirst = name.EndsWith("ToYou");
+                ObjectId? about = objects.Subject switch
+                {
+                    null or Self => id,
+                    ObjectSelector { Quantifier: Quantifier.Attached } => source.AttachedTo,
+                    ObjectSelector selector => game.State.Battlefield.Where(x => x.Id != id && !x.IsToken).OrderBy(x => (x.Controller == you) == theirsFirst ? 1 : 0)
+                        .FirstOrDefault(x => Filters.Matches(game.State, selector.Filter is null ? null : selector.Filter with { Zone = null }, x, source.Controller, id))?.Id,
+                    _ => null,
+                };
+                if (about is not { } subject || game.State.Object(subject) is not { } thing)
+                    return false;
+                var other = thing.Controller == you ? opponent : you;
+                var combat = name.Contains("Combat");
+                switch (name)
+                {
+                    case "DealsCombatDamageToAPlayer" or "DealsDamageToAPlayer" or "DealsCombatDamageToAnOpponent" or "DealsDamageToAnOpponent" or "DealsCombatDamage" or "DealsDamage"
+                        or "DealsCombatDamageToAPlayerOrPlaneswalker" or "DealsDamageToAPlayerOrPlaneswalker":
+                        game.DealDamage(subject, TargetRef.Of(other), 2, combat);
+                        return true;
+                    case "DealsCombatDamageToYou" or "DealsDamageToYou":
+                        game.DealDamage(subject, TargetRef.Of(you), 2, combat);
+                        return true;
+                    case "IsDealtDamage" or "IsDealtCombatDamage":
+                        if (game.State.Battlefield.FirstOrDefault(x => x.Controller == opponent && x.Id != subject && Characteristics.Of(game.State, x).IsCreature) is not { } dealer)
+                            return false;
+                        game.DealDamage(dealer.Id, TargetRef.Of(subject), 1, combat);
+                        return true;
+                    case "Dies" or "IsPutIntoAGraveyardFromTheBattlefield" or "LeavesTheBattlefield":
+                        game.MoveToZone(subject, Zone.Graveyard, thing.Owner);
+                        return true;
+                    case "Attacks":
+                        game.Emit(new StepBegan(Step.DeclareAttackers, thing.Controller));
+                        game.Emit(new AttackersDeclared(thing.Controller, [subject]));
+                        return true;
+                    case "BecomesTapped":
+                        game.Tap(subject);
+                        return true;
+                    case "EntersTheBattlefield" or "Enters" when subject != id:
+                        put(thing.Card, thing.Controller == you ? 0 : 1, Zone.Battlefield);
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+            case PhaseEvent { At: { } at } when Conditions.StepOf(at.Phase) is { } step && at.Whose is not PlayerSelector { Kind: PlayerKind.EnchantedPlayer }:
+            {
+                var whose = at.Whose is PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } ? opponent : you;
+                if (whose == opponent)
+                    game.Emit(new TurnBegan(3, opponent));
+                game.Emit(new StepBegan(step, whose));
+                return true;
+            }
+            case SpellCastEvent { Caster: null or PlayerSelector { Kind: PlayerKind.You or PlayerKind.AnyPlayer or PlayerKind.EachPlayer or PlayerKind.Players } } cast:
+            {
+                var offers = game.LegalActions(you).OfType<CastSpell>().Where(x => x.Alternative == -1 && game.State.Object(x.Card) is { Zone: Zone.Hand }).ToList();
+                var fitting = offers.FirstOrDefault(x => cast.Spell is not ObjectSelector { Filter: { } filter } || Filters.Matches(game.State, filter with { Zone = null }, game.State.Object(x.Card), source.Controller, id));
+                if (fitting is null)
+                    return false;
+                game.Take(fitting, you);
+                return true;
+            }
+            case EffectEvent { Effect: Draw }:
+                game.Draw(you, 1);
+                game.Draw(opponent, 1);
+                return true;
+            case EffectEvent { Effect: Discard }:
+            case PlayerEvent { Event: "DiscardsACard" }:
+                foreach (var player in new[] { you, opponent })
+                    if (game.State.Player(player).ZoneList(Zone.Hand) is { Count: > 0 } hand)
+                        game.Discard(player, hand[^1]);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Something for a trigger to be about: the permanent itself, a permanent its subject fits, or a player.</summary>
+    static TargetRef? SubjectOf(Event trigger, Game game, ObjectId id)
+    {
+        var you = new PlayerId(0);
+        var opponent = new PlayerId(1);
+        switch (trigger)
+        {
+            case ObjectEvent { Events: var events } when events.Any(x => x.Contains("ToAPlayer") || x.Contains("ToAnOpponent")):
+                return TargetRef.Of(opponent);
+            case ObjectEvent { Events: var events } when events.Any(x => x.Contains("ToYou")):
+                return TargetRef.Of(you);
+            case ObjectEvent { Subject: ObjectSelector selector }:
+            {
+                var source = game.State.Object(id);
+                var fits = game.State.Battlefield.Where(x => x.Id != id).OrderBy(x => x.Controller == you ? 0 : 1)
+                    .FirstOrDefault(x => Filters.Matches(game.State, selector.Filter is null ? null : selector.Filter with { Zone = null }, x, source.Controller, id));
+                return TargetRef.Of(fits?.Id ?? id);
+            }
+            case ObjectEvent:
+                return TargetRef.Of(id);
+            case PlayerEvent { Player: PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } }:
+            case PlayerAction { Player: PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } }:
+                return TargetRef.Of(opponent);
+            case PlayerEvent or PlayerAction or PhaseEvent:
+                return TargetRef.Of(you);
+            default:
+                return null;
+        }
+    }
+}

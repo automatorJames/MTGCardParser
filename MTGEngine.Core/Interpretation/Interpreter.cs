@@ -437,7 +437,8 @@ public static class Interpreter
 
             case Sacrifice sacrifice:
             {
-                var players = Resolver.Players(sacrifice.Player, ctx);
+                // "Sacrifice this creature" within a quoted ability names the creature as its own subject: its controller does.
+                var players = sacrifice.Player is Self ? [] : Resolver.Players(sacrifice.Player, ctx);
                 if (players.Count == 0)
                     players = [ctx.Controller];
                 List<TargetRef> affected = [];
@@ -1914,7 +1915,10 @@ public static class Interpreter
 
             case PayCost pay:
             {
-                var payer = pay.Player is null ? (ctx.TriggerSubject is { IsPlayer: true } about ? about.Player.Value : ctx.Controller) : Resolver.Players(pay.Player, ctx).FirstOrDefault(ctx.Controller);
+                var payer = pay.Player is null ? (ctx.TriggerSubject is { IsPlayer: true } about ? about.Player.Value : ctx.Controller)
+                    // "Any player may pay 5 life": the one who took it up.
+                    : pay.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent } && ctx.Last is [{ IsPlayer: true } taker] ? taker.Player.Value
+                    : Resolver.Players(pay.Player, ctx).FirstOrDefault(ctx.Controller);
                 // "You may pay {1}{g} any number of times", "you may pay {g} up to three times": paid while the payer can and wants to; "that many" is how often.
                 if (pay.Times is { } times && KeywordAbilities.CostOf(pay.Cost) is PayMana repeated && repeated.Symbols.All(x => !x.Contains('e', StringComparison.OrdinalIgnoreCase)))
                 {

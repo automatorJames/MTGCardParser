@@ -15,7 +15,7 @@ namespace ConsoleUtility;
 static class CastCheck
 {
     /// <summary>Takes as much as it may: every target it can (the opponent's first), yes to every question, the largest number; passes priority.</summary>
-    sealed class EagerAgent : IDecisionMaker
+    internal sealed class EagerAgent : IDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision) =>
             decision switch
@@ -37,6 +37,56 @@ static class CastCheck
     static CardDefinition Vanilla(string name, string cost, IEnumerable<string> types, int? power = null, int? toughness = null) =>
         new(name, ManaCost.Parse(cost), [], [.. types], [], power, toughness, null, [], [], ManaCost.Parse(cost).Colored.Keys.ToImmutableHashSet());
 
+    /// <summary>
+    /// A game with every color of mana and creatures, artifacts, enchantments, graveyard and hand cards on both sides,
+    /// and the way to add a card to it.
+    /// </summary>
+    internal static (Game Game, Func<CardDefinition, int, Zone, ObjectId> Put) Board()
+    {
+        var library = _basics.SelectMany(name => Enumerable.Repeat(Basic(name), 4)).ToImmutableList();
+        var game = Game.Start([new Deck("A", library), new Deck("B", library)], [new EagerAgent(), new EagerAgent()], seed: 1, handSize: 0, shuffle: false);
+        ObjectId Put(CardDefinition definition, int player, Zone zone)
+        {
+            var id = new ObjectId(game.State.NextObjectId);
+            var owner = new PlayerId(player);
+            game.Emit(new ObjectCreated(new GameObject(id, definition, owner, owner, Zone.Hand)));
+            if (zone != Zone.Hand)
+                game.MoveToZone(id, zone, owner);
+            return id;
+        }
+        foreach (var name in _basics)
+            for (var i = 0; i < 3; i++)
+                Put(Basic(name), 0, Zone.Battlefield);
+        for (var player = 0; player < 2; player++)
+        {
+            Put(Vanilla("Bears", "{1}{G}", ["Creature"], 2, 2), player, Zone.Battlefield);
+            Put(Vanilla("Construct", "{3}", ["Artifact", "Creature"], 3, 3), player, Zone.Battlefield);
+            Put(Vanilla("Totem", "{2}", ["Artifact"]), player, Zone.Battlefield);
+            Put(Vanilla("Charm", "{1}{W}", ["Enchantment"]), player, Zone.Battlefield);
+            Put(Basic("Forest"), player == 0 ? 1 : 0, Zone.Graveyard);
+            Put(Vanilla("Fallen", "{2}{B}", ["Creature"], 2, 1), player, Zone.Graveyard);
+            Put(Vanilla("Bolt", "{R}", ["Instant"]), player, Zone.Graveyard);
+            Put(Vanilla("Relic", "{3}", ["Artifact"]), player, Zone.Graveyard);
+            Put(Vanilla("Aura", "{1}{W}", ["Enchantment"]), player, Zone.Graveyard);
+            // Creatures of several colors, types and states: a white flyer, a black goblin with a counter, a tapped blue wizard, a token.
+            Put(new CardDefinition("Skyward", ManaCost.Parse("{1}{W}"), [], ["Creature"], ["Bird"], 1, 1, null, [new KeywordLine([new KeywordInstance("Flying")])], ["Flying"], [Color.White]), player, Zone.Battlefield);
+            var goblin = Put(new CardDefinition("Grunt", ManaCost.Parse("{B}"), [], ["Creature"], ["Goblin", "Warrior"], 1, 1, null, [], [], [Color.Black]), player, Zone.Battlefield);
+            game.Emit(new CountersChanged(goblin, "+1/+1", 1));
+            var wizard = Put(new CardDefinition("Adept", ManaCost.Parse("{2}{U}"), [], ["Creature"], ["Human", "Wizard"], 1, 3, null, [], [], [Color.Blue]), player, Zone.Battlefield);
+            game.Tap(wizard);
+            game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Spirit"], Colors: ["White"], Power: new Fixed(1), Toughness: new Fixed(1)), new PlayerId(player));
+            Put(Vanilla("Nonbasic", "", ["Land"]), player, Zone.Battlefield);
+        }
+        Put(Vanilla("Spare", "{4}", ["Creature"], 4, 4), 0, Zone.Hand);
+        Put(Vanilla("Trick", "{U}", ["Instant"]), 0, Zone.Hand);
+        Put(Basic("Swamp"), 0, Zone.Hand);
+        Put(Vanilla("Their Card", "{4}", ["Creature"], 4, 4), 1, Zone.Hand);
+        Put(Vanilla("Their Sorcery", "{2}{R}", ["Sorcery"]), 1, Zone.Hand);
+        Put(Vanilla("Their Relic", "{2}", ["Artifact"]), 1, Zone.Hand);
+        Put(Basic("Island"), 1, Zone.Hand);
+        return (game, Put);
+    }
+
     public static void Run(string rulesPath, string outPath)
     {
         var cards = File.ReadLines(rulesPath)
@@ -57,49 +107,9 @@ static class CastCheck
             if (n % 1000 == 0)
                 Console.Error.WriteLine($"{n:N0} cards, {clock.Elapsed.TotalSeconds:F0}s");
             var started = clock.Elapsed;
-            var library = _basics.SelectMany(name => Enumerable.Repeat(Basic(name), 4)).ToImmutableList();
-            var game = Game.Start([new Deck("A", library), new Deck("B", library)], [new EagerAgent(), new EagerAgent()], seed: 1, handSize: 0, shuffle: false);
-            ObjectId Put(CardDefinition definition, int player, Zone zone)
-            {
-                var id = new ObjectId(game.State.NextObjectId);
-                var owner = new PlayerId(player);
-                game.Emit(new ObjectCreated(new GameObject(id, definition, owner, owner, Zone.Hand)));
-                if (zone != Zone.Hand)
-                    game.MoveToZone(id, zone, owner);
-                return id;
-            }
+            var (game, Put) = Board();
             try
             {
-                foreach (var name in _basics)
-                    for (var i = 0; i < 3; i++)
-                        Put(Basic(name), 0, Zone.Battlefield);
-                for (var player = 0; player < 2; player++)
-                {
-                    Put(Vanilla("Bears", "{1}{G}", ["Creature"], 2, 2), player, Zone.Battlefield);
-                    Put(Vanilla("Construct", "{3}", ["Artifact", "Creature"], 3, 3), player, Zone.Battlefield);
-                    Put(Vanilla("Totem", "{2}", ["Artifact"]), player, Zone.Battlefield);
-                    Put(Vanilla("Charm", "{1}{W}", ["Enchantment"]), player, Zone.Battlefield);
-                    Put(Basic("Forest"), player == 0 ? 1 : 0, Zone.Graveyard);
-                    Put(Vanilla("Fallen", "{2}{B}", ["Creature"], 2, 1), player, Zone.Graveyard);
-                    Put(Vanilla("Bolt", "{R}", ["Instant"]), player, Zone.Graveyard);
-                    Put(Vanilla("Relic", "{3}", ["Artifact"]), player, Zone.Graveyard);
-                    Put(Vanilla("Aura", "{1}{W}", ["Enchantment"]), player, Zone.Graveyard);
-                    // Creatures of several colors, types and states: a white flyer, a black goblin with a counter, a tapped blue wizard, a token.
-                    Put(new CardDefinition("Skyward", ManaCost.Parse("{1}{W}"), [], ["Creature"], ["Bird"], 1, 1, null, [new KeywordLine([new KeywordInstance("Flying")])], ["Flying"], [Color.White]), player, Zone.Battlefield);
-                    var goblin = Put(new CardDefinition("Grunt", ManaCost.Parse("{B}"), [], ["Creature"], ["Goblin", "Warrior"], 1, 1, null, [], [], [Color.Black]), player, Zone.Battlefield);
-                    game.Emit(new CountersChanged(goblin, "+1/+1", 1));
-                    var wizard = Put(new CardDefinition("Adept", ManaCost.Parse("{2}{U}"), [], ["Creature"], ["Human", "Wizard"], 1, 3, null, [], [], [Color.Blue]), player, Zone.Battlefield);
-                    game.Tap(wizard);
-                    game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Spirit"], Colors: ["White"], Power: new Fixed(1), Toughness: new Fixed(1)), new PlayerId(player));
-                    Put(Vanilla("Nonbasic", "", ["Land"]), player, Zone.Battlefield);
-                }
-                Put(Vanilla("Spare", "{4}", ["Creature"], 4, 4), 0, Zone.Hand);
-                Put(Vanilla("Trick", "{U}", ["Instant"]), 0, Zone.Hand);
-                Put(Basic("Swamp"), 0, Zone.Hand);
-                Put(Vanilla("Their Card", "{4}", ["Creature"], 4, 4), 1, Zone.Hand);
-                Put(Vanilla("Their Sorcery", "{2}{R}", ["Sorcery"]), 1, Zone.Hand);
-                Put(Vanilla("Their Relic", "{2}", ["Artifact"]), 1, Zone.Hand);
-                Put(Basic("Island"), 1, Zone.Hand);
                 var id = Put(card, 0, Zone.Hand);
                 game.Emit(new SummoningSicknessCleared(new PlayerId(0)));
                 game.Emit(new SummoningSicknessCleared(new PlayerId(1)));

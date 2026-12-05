@@ -16,7 +16,25 @@ public sealed partial class Lowerer
         Rule<G.DurationFirstEffect>((g, ctx) => WithSubject(ctx, g.Subject, () => Lasting(LowerAs<Effect>(g.Predicate, ctx), DurationOf(Lower(g.Duration, ctx)))));
         Rule<G.EffectIfCondition>((g, ctx) => WithSubject(ctx, g.Subject, () => new Conditional(LowerAs<Condition>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx))));
         Rule<G.UnlessPaid>((g, ctx) => new UnlessPaid(LowerAs<Effect>(g.Effect, ctx), PaymentOf(Lower(g.Payment, ctx), ctx, g.Payment)));
-        Rule<G.OptionalPayment>((g, ctx) => Lower(g.Payment, ctx) is PayCost pay ? new Optional(pay, pay.Player) : Lower(g.Payment, ctx));
+        Rule<G.OptionalPayment>((g, ctx) =>
+        {
+            if (Lower(g.Payment, ctx) is not PayCost pay)
+                return Lower(g.Payment, ctx);
+            // Who is offered the payment: "you may pay {1}", "that player may pay {4}", "any player may pay 5 life". Left
+            // unsaid, a reader takes it for the player the ability is about, which "you" is not.
+            var payer = pay.Player ?? g.Payment.PayOptionType.GetResolvedValue() switch
+            {
+                G.PayOptionType.YouMay => new PlayerSelector(PlayerKind.You),
+                G.MayPayPlayer may => may.Payer.GetResolvedValue() switch
+                {
+                    G.WhichPlayer which => Player(which),
+                    G.TheyPlayer => new PlayerSelector(PlayerKind.ThatPlayer),
+                    var other => Lower(other, ctx) as Selector,
+                },
+                _ => null,
+            };
+            return new Optional(payer is null ? pay : pay with { Player = payer }, payer);
+        });
         Rule<G.OptionalPayCost>((g, ctx) =>
             new PayCost(
                 g.Cost.GetResolvedValue() is G.EnergyAmount energy ? EnergyCostOf(energy, ctx) : CostOf(Lower(g.Cost, ctx), g.Cost, ctx),

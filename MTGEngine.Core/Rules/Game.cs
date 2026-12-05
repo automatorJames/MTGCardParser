@@ -1488,17 +1488,23 @@ public sealed partial class Game
         Emit(new AbilityActivated(item));
     }
 
-    /// <summary>Targets for each slot, chosen by <paramref name="player"/>; null when a required slot has no legal target.</summary>
-    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0)
+    /// <summary>
+    /// Targets for each slot, chosen by <paramref name="player"/>; null when a required slot has no legal target. A
+    /// triggered ability's targets are judged with what set it off: <paramref name="about"/> ("target creature that
+    /// player controls") and <paramref name="amount"/> ("up to that many target permanents").
+    /// </summary>
+    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, TargetRef? about = null, int amount = 0)
     {
         List<TargetRef> targets = [];
         List<int> counts = [];
         _lastTargetCounts = [];
         var chosenSoFar = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
-        foreach (var slot in slots)
+        foreach (var each in slots)
         {
+            // "Up to that many target permanents": as many as the event's amount.
+            var slot = each.Selector is ObjectSelector { Count: Special { Kind: "ThatMany" } } && about is not null ? each with { Count = Math.Max(0, amount), UpTo = each.UpTo || amount <= 0 } : each;
             // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can.
-            var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosenSoFar).Where(c => c.IsPlayer || !targets.Contains(c)).ToImmutableList();
+            var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosenSoFar, about, amount).Where(c => c.IsPlayer || !targets.Contains(c)).ToImmutableList();
             var max = Math.Min(slot.Count, candidates.Count);
             var min = slot.UpTo ? 0 : Math.Min(1, max);
             if (candidates.Count == 0)
@@ -1978,12 +1984,27 @@ public sealed partial class Game
             _ => false,
         };
 
+    /// <summary>Triggers to put on the stack whatever happened (see <see cref="ForceTrigger"/>).</summary>
+    readonly List<PendingTrigger> _forced = [];
+
+    /// <summary>
+    /// Has a triggered ability of <paramref name="source"/> trigger as though its event had just happened, about
+    /// <paramref name="subject"/> and with <paramref name="amount"/> as the event's amount; it goes on the stack the
+    /// next time triggers do. For tools that exercise abilities one at a time.
+    /// </summary>
+    public void ForceTrigger(ObjectId source, TriggeredAbility ability, int index, TargetRef? subject = null, int? amount = null)
+    {
+        if (State.Object(source) is { } holder)
+            _forced.Add(new PendingTrigger(holder, ability, subject, holder.Controller, AbilityIndex: index, Amount: amount));
+    }
+
     bool PutTriggersOnStack()
     {
         var pending = _pending.ToList();
         _pending.Clear();
 
-        List<PendingTrigger> triggered = [.. StateTriggers()];
+        List<PendingTrigger> triggered = [.. StateTriggers(), .. _forced];
+        _forced.Clear();
         if (pending.Count == 0 && triggered.Count == 0)
             return false;
         foreach (var (evt, before, after) in pending)
@@ -2037,7 +2058,7 @@ public sealed partial class Game
                 if (trigger.Bound is { } bound && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } subjectBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(subjectBinding, [TargetRef.Of(bound)]);
                 var slots = TargetSlots.Of([effect]).ToList();
-                var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id);
+                var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id, about: trigger.Subject, amount: trigger.Amount ?? 0);
                 if (targets is null)
                     continue;
                 var targetCounts = _lastTargetCounts;
