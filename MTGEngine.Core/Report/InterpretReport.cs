@@ -151,7 +151,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _effects =
     [
-        typeof(Sequence), typeof(Optional), typeof(Conditional), typeof(Lasting), typeof(Instead), typeof(WhenDone),
+        typeof(Sequence), typeof(Optional), typeof(Conditional), typeof(Lasting), typeof(Instead), typeof(WhenDone), typeof(PlayerDoes),
         typeof(DealDamage), typeof(Draw), typeof(GainLife), typeof(LoseLife), typeof(SetLifeTotal), typeof(Destroy), typeof(Exile),
         typeof(Sacrifice), typeof(Tap), typeof(Untap), typeof(TapOrUntap), typeof(PutCounters), typeof(RemoveCounters), typeof(CreateTokens), typeof(Pump),
         typeof(LoseAllAbilities), typeof(Animate), typeof(ChangeZone), typeof(ShuffleInto), typeof(Shuffle), typeof(Discard), typeof(Mill),

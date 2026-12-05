@@ -22,6 +22,9 @@ public sealed record EffectContext(
 {
     public GameState State => Frozen ?? Game.State;
 
+    /// <summary>The player doing the effect where the text names one for an effect with no place for it ("target opponent puts a card from their hand …"): "they" and "their" in it are that player.</summary>
+    public PlayerId? Acting { get; init; }
+
     /// <summary>A context over a state alone, for evaluating static conditions and filters where no effect is running.</summary>
     public static EffectContext Snapshot(GameState state, PlayerId controller, ObjectId? source) =>
         new(null, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Frozen: state);
@@ -422,6 +425,9 @@ public static class Resolver
     {
         if (ctx is null)
             return [];
+        // "Target opponent puts a card from their hand on top of their library": in what a player does, that player.
+        if (ctx.Acting is { } acting)
+            return [acting];
         if (ctx.Last?.Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList() is { Count: > 0 } last)
             return last;
         var targeted = ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsPlayer).Select(x => x.Player.Value).Distinct().ToImmutableList();
@@ -444,6 +450,9 @@ public static class Resolver
     {
         if (reference.Binding is { } binding && ctx.Binds.TryGetValue(binding, out var bound))
             return bound;
+        // "Defending player exiles two permanents they control": in what a player does, that player.
+        if (ctx.Acting is { } acting && reference.Text is "they" or "their" or "them" or "that player" or "that player's" or "that opponent")
+            return [TargetRef.Of(acting)];
         if (reference.Text is "who")
             return ctx.Subject is { } who ? [who] : [];
         // "If this spell's additional cost was paid": the spell itself.

@@ -3,6 +3,42 @@ namespace MTGRulesIR.Lowering;
 /// <summary>The ability frames: what a line of card text is - a keyword line, a static, a trigger, an activated ability, a mode - and the sentence-level glue inside their effects.</summary>
 public sealed partial class Lowerer
 {
+    /// <summary>
+    /// <paramref name="effect"/> as done by the clause's subject where that is a player other than you and the effect
+    /// has no place for who does it ("target opponent puts a card from their hand on top of their library" is a
+    /// <see cref="ChangeZone"/>, which names no player): the steps that lack one, each wrapped in a <see cref="PlayerDoes"/>.
+    /// </summary>
+    static Effect ByPlayer(Selector subject, Effect effect)
+    {
+        // "Whenever a player puts …", "any opponent may have you put that card into your hand": "a player" is who an event
+        // is about or who is asked, not someone told to do it.
+        if (effect is null || subject is not (PlayerSelector { Kind: not (PlayerKind.You or PlayerKind.AnyPlayer or PlayerKind.AnyOpponent) } or Reference { Text: "that player" or "that opponent" }))
+            return effect;
+        switch (effect)
+        {
+            case Sequence sequence:
+            {
+                var steps = sequence.Steps.Select(step => ByPlayer(subject, step)).ToList();
+                return steps.Zip(sequence.Steps).All(x => ReferenceEquals(x.First, x.Second)) ? effect : sequence with { Steps = steps };
+            }
+            case Optional { Effect: { } inner } optional:
+                return ByPlayer(subject, inner) is var done && ReferenceEquals(done, inner) ? effect : optional with { Effect = done };
+            case Conditional { Then: { } then } conditional:
+            {
+                var (first, second) = (ByPlayer(subject, then), ByPlayer(subject, conditional.Else));
+                return ReferenceEquals(first, then) && ReferenceEquals(second, conditional.Else) ? effect : conditional with { Then = first, Else = second };
+            }
+            case LetVariable { Effect: { } scoped } let:
+                return ByPlayer(subject, scoped) is var defined && ReferenceEquals(defined, scoped) ? effect : let with { Effect = defined };
+            // "Each player gets a poison counter": the players are what the effect is done to, not who does it.
+            case ChangeZone or Exile or Untap or Tap or TapOrUntap or ShuffleInto or PutCounters or RemoveCounters or Destroy or Attach or KeywordAction
+                when !effect.GetType().GetProperties().Any(property => property.GetValue(effect) is Selector named && (ReferenceEquals(named, subject) || named.Equals(subject))):
+                return new PlayerDoes(subject, effect);
+            default:
+                return effect;
+        }
+    }
+
     void RegisterFrames()
     {
         Rule<G.SubjectDoes>((g, ctx) =>
@@ -12,7 +48,7 @@ public sealed partial class Lowerer
 
             try
             {
-                return LowerAs<Effect>(g.Predicate, ctx);
+                return ByPlayer(ctx.Subject, LowerAs<Effect>(g.Predicate, ctx));
             }
             finally
             {

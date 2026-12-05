@@ -192,7 +192,8 @@ public sealed partial class Lowerer
             Term { Vocabulary: nameof(G.CounterSet) } term when typeof(T) == typeof(Selector) => (T)(IrNode)new Reference(null, term.Value.ToLowerInvariant()),
             Term { Vocabulary: nameof(G.DividedRecipients) } term when typeof(T) == typeof(Selector) => (T)(IrNode)new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [term.Value == nameof(G.DividedRecipients.TargetCreatures) ? new Term(nameof(G.CardType.Creature), nameof(G.CardType)) : new Term(nameof(ObjectKind.Any), nameof(ObjectKind))])),
             AlternativeCost alternative when typeof(T) == typeof(Effect) => (T)(IrNode)new AlternativeCostOffer(alternative),
-            Effect effect when typeof(T) == typeof(Event) => (T)(IrNode)new EffectEvent(effect),
+            // An event is what happens, whoever does it ("whenever a player puts …").
+            Effect effect when typeof(T) == typeof(Event) => (T)(IrNode)new EffectEvent(effect is PlayerDoes does ? does.Effect : effect),
             Effect effect when typeof(T) == typeof(Condition) => (T)(IrNode)new Did(effect),
             ObjectIs aspect when typeof(T) == typeof(Effect) => (T)(IrNode)new BecomesAspect(aspect.Object, aspect.Aspects, Negated: aspect.Negated, Verb: aspect.Tense),
             Effect effect when typeof(T) == typeof(Ability) => (T)(IrNode)AsAbility(effect, ctx, source),

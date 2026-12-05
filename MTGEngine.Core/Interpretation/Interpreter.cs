@@ -596,6 +596,22 @@ public static class Interpreter
                 return ctx with { LastAmount = removed };
             }
 
+            // "Target opponent puts a card from their hand on top of their library", "each player returns a creature they
+            // control to its owner's hand": each such player does it, choosing for themselves.
+            case PlayerDoes does:
+            {
+                List<TargetRef> last = [], affected = [];
+                var any = false;
+                foreach (var player in Resolver.Players(does.Player, ctx))
+                {
+                    var done = Execute(does.Effect, ctx with { Controller = player, Acting = player });
+                    last.AddRange(done.Last ?? []);
+                    affected.AddRange(done.Affected ?? done.Last ?? []);
+                    any = true;
+                }
+                return any ? ctx with { Last = last.ToImmutableList(), Affected = affected.ToImmutableList() } : ctx;
+            }
+
             case CreateTokens create:
             {
                 // "Create twelve of those tokens instead": the tokens the card described earlier.

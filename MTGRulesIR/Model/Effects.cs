@@ -11,6 +11,14 @@ public sealed record Sequence(IReadOnlyList<Effect> Steps) : Effect;
 /// <summary>An effect done only if a condition holds.</summary>
 public sealed record Conditional(Condition If, Effect Then, Effect Else = null) : Effect;
 
+/// <summary>
+/// An effect done by the players named, where the effect itself has no place for who does it: "target opponent puts a
+/// card from their hand on top of their library", "defending player exiles two permanents they control", "each player
+/// returns a creature they control to its owner's hand". Each such player does it in turn: the choices in it are
+/// theirs, and "they" and "their" in it are that player.
+/// </summary>
+public sealed record PlayerDoes(Selector Player, Effect Effect) : Effect;
+
 /// <summary>An effect a player may choose to do ("you may draw a card").</summary>
 public sealed record Optional(Effect Effect, Selector Chooser = null) : Effect;
 
