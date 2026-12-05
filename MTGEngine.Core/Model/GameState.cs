@@ -116,6 +116,13 @@ public sealed record UnpreventableDamage(Selector Source, ObjectId? Holder, Play
 /// </summary>
 public sealed record CostChange(PlayerId Player, CostModification Modification, ObjectId? Source, PlayerId Controller, int X, int? ExpiresAfterTurn, bool NextOnly = false);
 
+/// <summary>
+/// "You control target player during that player's next turn": <paramref name="Controller"/> makes
+/// <paramref name="Player"/>'s decisions for the <paramref name="Period"/> said ("Turn", "CombatPhase") of that
+/// player's next turn. It waits until that turn comes, is <paramref name="Active"/> through the period, and is gone after.
+/// </summary>
+public sealed record PlayerControl(PlayerId Player, PlayerId Controller, string Period, bool Active = false);
+
 public sealed record LifeGainBan(ImmutableList<PlayerId> Players, int? ExpiresAfterTurn, string Action = null);
 
 /// <summary>A card a permanent exiled, for "cards exiled with this artifact".</summary>
@@ -231,8 +238,15 @@ public sealed record GameState(
     ImmutableList<LifeGainBan> LifeGainBans = null,
     string DayNight = null,
     int StartingLife = 20,
-    ImmutableList<CostChange> CostChanges = null)
+    ImmutableList<CostChange> CostChanges = null,
+    ImmutableList<PlayerControl> PlayerControls = null)
 {
+    /// <summary>Players whose decisions another player makes, now or in a turn to come (see <see cref="PlayerControl"/>).</summary>
+    public ImmutableList<PlayerControl> PlayerControlList => PlayerControls ?? ImmutableList<PlayerControl>.Empty;
+
+    /// <summary>Who makes <paramref name="player"/>'s decisions now: the player, or whoever controls them this turn (the one who took control last).</summary>
+    public PlayerId DecidingFor(PlayerId player) => PlayerControls?.LastOrDefault(x => x.Active && x.Player == player)?.Controller ?? player;
+
     /// <summary>The cost changes effects have set up (see <see cref="CostChange"/>).</summary>
     public ImmutableList<CostChange> CostChangeList => CostChanges ?? ImmutableList<CostChange>.Empty;
 

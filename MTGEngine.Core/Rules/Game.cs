@@ -286,7 +286,8 @@ public sealed partial class Game
     {
         if (++_decisionsThisTurn > RunawayDecisions)
             throw Runaway("decisions: last " + decision);
-        var agent = _agents[decision.Player.Value];
+        // "You control target player during that player's next turn": whoever controls the player decides for them.
+        var agent = _agents[State.DecidingFor(decision.Player).Value];
         var response = (agent is IGameDecisionMaker withGame ? withGame.Decide(this, decision) : agent.Decide(State, decision)) ?? new DecisionResponse();
         return response;
     }
@@ -929,7 +930,7 @@ public sealed partial class Game
                 continue;
             if (!TargetsAvailable(SpellSlots(card), player, obj.Id))
                 continue;
-            actions.Add(new CastSpell(obj.Id, !permission.Free && card.ManaCost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, card.ManaCost, null))) : 0, permission.Free));
+            actions.Add(new CastSpell(obj.Id, !permission.Free && !permission.ForLife && card.ManaCost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, card.ManaCost, null))) : 0, permission.Free));
         }
 
         var noActivating = RestrictionsOn(player).Any(x => x.OrActivate);

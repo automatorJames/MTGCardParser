@@ -40,6 +40,7 @@ public sealed partial class Game
         var options = ImmutableHashSet.CreateBuilder<string>();
         if (also is not null)
             options.Add(also);
+        var lifeInstead = 0;
         // Cast under a permission: for the cost it names rather than the mana cost, or with mana of any type.
         if (!free && alternative == -1 && obj.Zone is not Zone.Hand && PermissionFor(id, player) is { } permission)
         {
@@ -50,6 +51,13 @@ public sealed partial class Game
             }
             if (permission.AnyMana)
                 mana = AsGeneric(mana);
+            // "Pay life equal to its mana value rather than pay its mana cost."
+            if (permission.ForLife)
+            {
+                mana = ManaCost.Free;
+                options.Add("Alternative");
+                lifeInstead = card.ManaCost.WithX(0).ManaValue;
+            }
         }
         // Fused, a split card is one spell for both halves' costs; aftermath's second half comes from the graveyard and is exiled after.
         if (alternative == FusedCast && card.Back is { } fusedHalf)
@@ -64,6 +72,8 @@ public sealed partial class Game
         if (State.ActivePlayer == player && State.Step is Step.Main1 or Step.Main2)
             options.Add("DuringMainPhase");
         List<Effect> actions = [];
+        if (lifeInstead > 0 && !PlanAdditional(new PayLife(new Fixed(lifeInstead)), player, id, 0, ref mana, actions, options))
+            return;
 
         if (alternative == FaceDownCast)
         {
@@ -335,6 +345,13 @@ public sealed partial class Game
         var mana = permission?.Cost ?? obj.Card.ManaCost.WithX(0);
         if (permission?.AnyMana == true)
             mana = AsGeneric(mana);
+        // "Pay life equal to its mana value rather than pay its mana cost": the life in place of the mana.
+        if (permission?.ForLife == true)
+        {
+            if (mana.ManaValue > 0 && (CantPayLife(player) || State.Player(player).Life < mana.ManaValue))
+                return false;
+            mana = ManaCost.Free;
+        }
         // "You may cast this spell as though it had flash if you pay {2} more": due at a time it couldn't be cast otherwise (Cast adds it too).
         var card = obj.Card;
         if (PaidFlashExtra(card) is { } flashExtra && !SorceryTimingNow(player) && !(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)))

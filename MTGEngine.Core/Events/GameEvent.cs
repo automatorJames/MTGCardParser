@@ -135,6 +135,9 @@ public sealed record ShieldUsed(int Id, int Amount) : GameEvent;
 public sealed record DamagePrevented(ObjectId? Source, TargetRef Target, int Amount) : GameEvent;
 public sealed record ChoiceRecorded(ObjectId Object, string Kind, string Value) : GameEvent;
 
+/// <summary>"You control target player during that player's next turn": from that turn's beginning (or its combat's) the controller decides for the player.</summary>
+public sealed record PlayerControlGained(PlayerId Player, PlayerId Controller, string Period) : GameEvent;
+
 /// <summary>A play permission for a card now takes mana of any type ("you may spend mana as though it were mana of any type to cast that spell").</summary>
 public sealed record AnyManaAllowed(ObjectId Card, PlayerId Player) : GameEvent;
 
@@ -192,11 +195,26 @@ public static class Reducer
                     DiedThisTurn = ImmutableList<ObjectId>.Empty,
                     ActivationsThisTurn = ImmutableDictionary<string, int>.Empty,
                     AbilityResolutionsThisTurn = ImmutableDictionary<ObjectId, int>.Empty,
+                    // "You control target player during that player's next turn": through this turn where it's theirs; a turn's control ends with it.
+                    PlayerControls = state.PlayerControls is { Count: > 0 } controls
+                        ? controls.Where(x => !x.Active).Select(x => x.Period == "Turn" && x.Player == turn.Player ? x with { Active = true } : x).ToImmutableList()
+                        : state.PlayerControls,
                     Players = state.Players.Select(p => p with { LandsPlayedThisTurn = 0, ExtraLandsThisTurn = 0, LifeGainedThisTurn = 0, LifeLostThisTurn = 0, SpellsCastThisTurn = 0, ManaSpentOnSpellsThisTurn = 0 }).ToImmutableArray(),
                 };
 
             case StepBegan step:
-                return state with { Step = step.Step, Priority = step.Player, ConsecutivePasses = 0 };
+                return state with
+                {
+                    Step = step.Step,
+                    Priority = step.Player,
+                    ConsecutivePasses = 0,
+                    // "You control target opponent during their next combat phase": from its beginning to its end.
+                    PlayerControls = state.PlayerControls is { Count: > 0 } held && held.Any(x => x.Period == "CombatPhase")
+                        ? step.Step is >= Step.BeginCombat and <= Step.EndCombat
+                            ? held.Select(x => x.Period == "CombatPhase" && x.Player == state.ActivePlayer ? x with { Active = true } : x).ToImmutableList()
+                            : held.RemoveAll(x => x.Period == "CombatPhase" && x.Active)
+                        : state.PlayerControls,
+                };
 
             case PriorityGiven given:
                 return state with { Priority = given.Player };
@@ -684,6 +702,9 @@ public static class Reducer
                 var counts = state.AbilityResolutionsThisTurn ?? ImmutableDictionary<ObjectId, int>.Empty;
                 return state with { AbilityResolutionsThisTurn = counts.SetItem(resolving, counts.GetValueOrDefault(resolving) + 1) };
             }
+
+            case PlayerControlGained control:
+                return state with { PlayerControls = state.PlayerControlList.Add(new PlayerControl(control.Player, control.Controller, control.Period)) };
 
             case ChoiceRecorded choice:
                 return state.Object(choice.Object) is { } chooser ? state.WithObject(chooser with { Choices = (chooser.Choices ?? ImmutableDictionary<string, string>.Empty).SetItem(choice.Kind, choice.Value) }) : state;

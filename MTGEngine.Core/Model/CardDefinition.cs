@@ -565,6 +565,8 @@ public sealed record CardDefinition(
             EffectLine { Effect: var effect } when Characteristics.IsContinuous(effect) => new StaticAbility(effect),
             // "You may play an additional land on each of your turns": the "may" is the permission itself.
             EffectLine { Effect: Optional { Effect: ExtraLandPlays extra } } when Characteristics.IsContinuous(extra) => new StaticAbility(extra),
+            // "As long as you control another elf, you may play an additional land on each of your turns": the same, under its condition.
+            StaticAbility { Effect: Optional { Effect: ExtraLandPlays extra } } conditional when Characteristics.IsContinuous(extra) => conditional with { Effect = extra },
             // "You may cast creature spells as though they had flash": likewise; "any player may …" keeps its chooser (Game.RestrictionsOn).
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } anyone } => new StaticAbility(anyone),
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash flash } } => new StaticAbility(flash),

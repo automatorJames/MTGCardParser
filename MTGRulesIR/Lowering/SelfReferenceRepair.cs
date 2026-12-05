@@ -272,6 +272,47 @@ public static class SelfReferenceRepair
     }
 
     /// <summary>The tree with <paramref name="fix"/> applied bottom-up; nodes whose children didn't change are kept as they are.</summary>
+    /// <summary>
+    /// "You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal
+    /// to its mana value rather than pay its mana cost": the cost the permission before it is used for, where it had
+    /// been an offer of its own with nothing to be offered on.
+    /// </summary>
+    public static List<Ability> PaidWithLife(List<Ability> abilities)
+    {
+        static bool Offer(Effect effect) =>
+            effect is Conditional
+            {
+                If: Happened { Event: PlayerAction { Action: "Cast" }, Span: "ThisWay" },
+                Then: AlternativeCostOffer { Alternative: { Cost: PayLife { Amount: CharacteristicOf { Characteristic: "ManaValue" } }, Replaces: "ItsManaCost" } },
+                Else: null,
+            };
+        static bool Permits(IrNode node) => NodeWalker.Nodes(node).Any(n => n is MayPlayFrom { Using: null, Free: false } or PlayCard { ByPaying: null, Free: false });
+        if (!abilities.Any(ability => NodeWalker.Nodes(ability).OfType<Effect>().Any(Offer)))
+            return abilities;
+        Cost life = new PayLife(new CharacteristicOf(new Reference(null, "its"), "ManaValue"));
+        IrNode Paying(IrNode node) =>
+            Rewrite(node, n => n switch
+            {
+                MayPlayFrom { Using: null, Free: false } permission => permission with { Using = life },
+                PlayCard { ByPaying: null, Free: false } play => play with { ByPaying = life },
+                _ => n,
+            });
+        // Said in the same ability: the steps before it.
+        var result = abilities.Select(ability => (Ability)Rewrite(ability, n =>
+            n is Sequence { Steps: { Count: > 1 } steps } && Offer(steps[^1]) && steps.Take(steps.Count - 1).Any(Permits)
+                ? steps.Count == 2 ? Paying(steps[0]) : new Sequence(steps.Take(steps.Count - 1).Select(step => (Effect)Paying(step)).ToList())
+                : n)).ToList();
+        // Said in a sentence of its own: the ability before it.
+        for (var i = 1; i < result.Count; i++)
+            if (result[i] is SpellAbility { Effect: { } said } && Offer(said) || result[i] is EffectLine { Effect: { } stated } && Offer(stated))
+                if (Permits(result[i - 1]))
+                {
+                    result[i - 1] = (Ability)Paying(result[i - 1]);
+                    result.RemoveAt(i--);
+                }
+        return result;
+    }
+
     public static IrNode Rewrite(IrNode node, Func<IrNode, IrNode> fix)
     {
         if (node is null)

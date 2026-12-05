@@ -590,6 +590,13 @@ public static class Interpreter
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
+            // "You control target player during that player's next turn": you make their decisions then (GameState.DecidingFor).
+            case ControlPlayer { Period: "Turn" or "CombatPhase" } control:
+                foreach (var player in Resolver.Players(control.Player, ctx))
+                    if (player != ctx.Controller)
+                        game.Emit(new PlayerControlGained(player, ctx.Controller, control.Period));
+                return ctx;
+
             // "That player loses all unspent mana."
             case LoseUnspentMana loses:
                 foreach (var player in Resolver.Players(loses.Player, ctx))
@@ -2202,6 +2209,19 @@ public static class Interpreter
                     game.LastOptionalTaken = count > 0;
                     return ctx with { LastAmount = count };
                 }
+                // "Pay any amount of life", "pay any amount of mana": as much as the payer says, "that many" after it being how much.
+                if (pay.Cost is PayAnyAmount { Resource: "Life" or "Mana" } any)
+                {
+                    var open = ManaCost.Parse("{X}");
+                    var most = any.Resource == "Life" ? game.CantPayLife(payer) ? 0 : Math.Max(0, state.Player(payer).Life) : ManaPayment.MaxX(state, payer, open);
+                    var amount = most > 0 ? Math.Clamp(game.Decide(new ChooseNumber(payer, $"Pay how much {any.Resource.ToLowerInvariant()}?", 0, most)).Number, 0, most) : 0;
+                    if (amount > 0 && any.Resource == "Life")
+                        game.ChangeLife(payer, -amount, "cost");
+                    else if (amount > 0 && !game.PayMana(payer, open.WithX(amount)))
+                        amount = 0;
+                    game.LastOptionalTaken = amount > 0;
+                    return ctx with { LastAmount = amount };
+                }
                 var paid = false;
                 switch (KeywordAbilities.CostOf(pay.Cost))
                 {
@@ -2542,8 +2562,11 @@ public static class Interpreter
         if (choose.From is [ObjectSelector objects, ..])
         {
             var among = objects.Filter?.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among);
+            // ("Reveals that many cards from their hand. You choose one of them": several just shown, not the one permanent the trigger is about.)
+            var shown = among?.To is Reference { Binding: null, Text: "those" or "them" } && ctx.TriggerSubject is not null && ctx.Affected is { Count: > 0 } affected
+                ? affected.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList() : null;
             var pool = among is not null
-                ? (Resolver.Objects(among.To, ctx) is { Count: > 0 } named ? named : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList())
+                ? shown ?? (Resolver.Objects(among.To, ctx) is { Count: > 0 } named ? named : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList())
                 : Resolver.Objects(objects with { Quantifier = Quantifier.All }, ctx);
             var rest = objects.Filter with { With = objects.Filter.With?.Where(x => x != among).ToList() };
             var candidates = pool.Where(id => state.Object(id) is { } obj && Resolver.PoolMatches(rest with { Zone = null }, obj, ctx)).Select(TargetRef.Of).ToImmutableList();

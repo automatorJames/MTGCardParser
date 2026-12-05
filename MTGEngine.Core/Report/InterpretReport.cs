@@ -164,7 +164,7 @@ public static class InterpreterSupport
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
         typeof(LifeTotalFloor), typeof(CombatantLimit), typeof(EventsDontTrigger), typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(PlayerCant), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
-        typeof(GainClassLevel), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
+        typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(LegendRuleOff), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
     ];
 
@@ -193,7 +193,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _costs =
     [
-        typeof(PayMana), typeof(TapSelf), typeof(UntapSelf), typeof(PayLife), typeof(ActionCost), typeof(CompoundCost), typeof(CostChoice), typeof(KeywordCost),
+        typeof(PayMana), typeof(TapSelf), typeof(UntapSelf), typeof(PayLife), typeof(ActionCost), typeof(CompoundCost), typeof(CostChoice), typeof(KeywordCost), typeof(PayAnyAmount),
     ];
 
     static readonly HashSet<Type> _predicates =
@@ -330,7 +330,7 @@ public static class InterpreterSupport
     public static IEnumerable<string> Unsupported(IrNode root)
     {
         // "If an opponent cast a red spell this turn, you may pay {w} rather than pay this spell's mana cost" is an alternative cost with a condition.
-        if (root is Ability offering && CardDefinition.OfferedAlternative(offering) is { } offered)
+        if ((root is LabeledAbility { Ability: { } labeled } ? labeled : root as Ability) is { } offering && CardDefinition.OfferedAlternative(offering) is { } offered)
             root = offered;
         var replaced = new HashSet<IrNode>(ReferenceEqualityComparer.Instance);
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
@@ -463,7 +463,7 @@ public static class InterpreterSupport
             Related { Relation: not (Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy or Relation.HauntedBy or Relation.DevouredBy or Relation.HostOf or Relation.Convoked or Relation.CreatedWith) } related => $"Related.{related.Relation}",
             Happened happened when !HappenedHandled(happened) => $"Happened[{happened.Event?.GetType().Name}{(happened.Event is NamedEvent named ? "." + named.Kind : "")}]",
             PayCost { Cost: ActionCost { Action: var paid } } when !Game.PayableActions.Contains(paid.GetType()) => $"PayCost[ActionCost.{paid.GetType().Name}]",
-            PayCost { Cost: not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice) } pay => $"PayCost[{pay.Cost?.GetType().Name}]",
+            PayCost { Cost: not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice or PayAnyAmount { Resource: "Life" or "Mana" }) } pay => $"PayCost[{pay.Cost?.GetType().Name}]",
             PayCost { Cost: CostChoice { Options: var choices } } when choices.Any(c => KeywordAbilities.CostOf(c) is not (PayMana or PayLife or ActionCost or CompoundCost)) => "PayCost[CostChoice.Option]",
             PayCost { Cost: CompoundCost { Parts: var parts } } when parts.Any(p => KeywordAbilities.CostOf(p) is not (PayMana or PayLife or ActionCost)) => "PayCost[CompoundCost.Part]",
             PayCost { Cost: PayMana mana } when mana.Symbols.Any(x => x.Contains('e', StringComparison.OrdinalIgnoreCase)) && !mana.Symbols.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)) => "PayCost.Energy",
@@ -543,7 +543,7 @@ public static class InterpreterSupport
             CombatRestriction restriction when restriction.Cant.Any(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles")) => $"CombatRestriction.Cant.{restriction.Cant.First(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles"))}",
             CombatRestriction { Recipient: not (null or "You" or "YouOrYourPlaneswalkers") } restriction => $"CombatRestriction.Recipient.{restriction.Recipient}",
             PlayCard { Duration: { } duration } when !Keeps(duration) => $"PlayCard.Duration[{Describe(duration)}]",
-            PlayCard { ByPaying: not null } => "PlayCard.ByPaying",
+            PlayCard { ByPaying: not null } play when !Game.LifeForMana(play.ByPaying) => "PlayCard.ByPaying",
             PlayCard { From: { } from } when !Enum.TryParse<Zone>(from, out _) => "PlayCard.From",
             MustCombat must when must.Period is not (null or "EachCombat" or "ThisTurn" or "ThisCombat") || must.Actions.Any(x => x is not ("Attack" or "Block")) => "MustCombat.Kind",
             CantBeTargeted cantBe when cantBe.By?.Any(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities" or "Spell" or "Ability" or "Abilities")) == true => $"CantBeTargeted.{cantBe.By.First(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities" or "Spell" or "Ability" or "Abilities"))}",
@@ -647,6 +647,7 @@ public static class InterpreterSupport
             // "As long as …, you may cast this spell as though it had flash", "you may look at the top card of your library any time", "you may play lands from the top of your library": the permission is the static (CardDefinition.AsStatic).
             Optional { Effect: CastAsThoughFlash { Extra: null } or LookAt } => true,
             Optional { Effect: MayPlayFrom permitted } => Game.PlayFromHandled(permitted),
+            Optional { Effect: ExtraLandPlays { EachTurn: true, Duration: null, Count: Fixed or Special { Kind: "AnyNumber" } } } => true,
             // Attack and block taxes, paid as attackers or blockers are declared.
             UnlessPaid { Effect: CombatRestriction { Cant: var taxed, If: null, Modifiers: null or { Count: 0 } }, Payment: { Cost: PayMana or ActionCost, Player: null } } when taxed.All(x => x is "Attack" or "Block" or "BeBlocked") => true,
             MayNotUntap => true,

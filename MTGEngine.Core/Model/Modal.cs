@@ -13,8 +13,8 @@ public static class Modal
         for (var i = 0; i < list.Count; i++)
         {
             var ability = list[i];
-            // Spree: "+ {1} — …" modes, one or more chosen, each adding its cost.
-            if (ability is KeywordLine spree && spree.Keywords.Any(k => CardDefinition.Normalize(k.Keyword) == "Spree"))
+            // Spree: "+ {1} — …" modes, one or more chosen, each adding its cost. Tiered: "• fira — {2} — …", one chosen, adding its cost.
+            if (ability is KeywordLine spree && spree.Keywords.Select(k => CardDefinition.Normalize(k.Keyword)).FirstOrDefault(k => k is "Spree" or "Tiered") is { } costed)
             {
                 yield return ability;
                 var bullets = new List<Mode>();
@@ -26,7 +26,7 @@ public static class Modal
                 }
                 if (bullets.Count > 0)
                 {
-                    yield return new SpellAbility(new ModalEffect("OneOrMore", WithDistinctBindings(bullets)));
+                    yield return new SpellAbility(new ModalEffect(costed == "Tiered" ? "One" : "OneOrMore", WithDistinctBindings(bullets)));
                     i = next - 1;
                 }
                 continue;

@@ -5,7 +5,7 @@ namespace MTGEngine.Core;
 /// turn, you may play that card". Good while the card stays where it was put (its zone-change count is unchanged)
 /// and until the turn it expires after; <see cref="Free"/> casts it without paying its mana cost.
 /// </summary>
-public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null);
+public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false);
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
 public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnlyList<string> Modifiers, string Recipient, ObjectId Source, PlayerId Controller)
@@ -26,6 +26,9 @@ public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnl
 public sealed partial class Game
 {
     /// <summary>"You may play that card this turn": a permission for each card, or for "without paying its mana cost" with no duration, the chance to cast it now.</summary>
+    /// <summary>"If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost": the cost a permission is used for.</summary>
+    public static bool LifeForMana(Cost cost) => cost is PayLife { Amount: CharacteristicOf { Characteristic: "ManaValue" } };
+
     public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false)
     {
         if (play.Free && play.Duration is null)
@@ -46,7 +49,7 @@ public sealed partial class Game
         int? expires = indefinite ? null : until is null or -1 ? State.Turn : until;
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
-                Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free)));
+                Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, ForLife: LifeForMana(play.ByPaying))));
     }
 
     /// <summary>
@@ -74,7 +77,7 @@ public sealed partial class Game
     public static bool PlayFromHandled(MayPlayFrom from) =>
         from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Plays.Count: > 0 }
         && from.Duration is null or While or DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.You } } }
-        && (from.Using is null || from.Using is PayMana && from.Plays.All(x => x.What is Self))
+        && (from.Using is null || LifeForMana(from.Using) || from.Using is PayMana && from.Plays.All(x => x.What is Self))
         && (from.From is { Zone: nameof(Zone.Library), Position: "Top" } && from.Plays.All(x => x.What is ObjectSelector)
             || from.From?.Zone is nameof(Zone.Graveyard) or nameof(Zone.Exile) && from.Plays.All(x => x.What is Self or ObjectSelector)
             // "You may play lands and cast spells from among cards exiled with this creature."
@@ -86,7 +89,7 @@ public sealed partial class Game
     /// "for as long as it remains exiled").
     /// </summary>
     public static bool PlayFromGranted(MayPlayFrom from) =>
-        from is { Player: null or PlayerSelector { Kind: PlayerKind.You }, Using: null, Plays.Count: > 0 }
+        from is { Player: null or PlayerSelector { Kind: PlayerKind.You }, Plays.Count: > 0 } && (from.Using is null || LifeForMana(from.Using))
         // "Without paying their mana costs" with no end stated is an offer to cast now, not a standing permission.
         && !(from.Free && from.Duration is null)
         && (from.Among is Reference or ObjectSelector { Quantifier: Quantifier.Those }
@@ -135,7 +138,7 @@ public sealed partial class Game
             foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
                 if (effect is MayPlayFrom { From.Zone: nameof(Zone.Library) } fromTop && source.Controller == player && PlayFromHandled(fromTop) && fromTop.Plays.Any(x => PlayableBy(x, top, player, source.Id)))
                 {
-                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false), top);
+                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using)), top);
                     break;
                 }
 
@@ -148,7 +151,7 @@ public sealed partial class Game
                 var yours = zone == Zone.Graveyard && elsewhere.From.Owner is null or PlayerSelector { Kind: PlayerKind.You };
                 foreach (var card in State.Objects.Values.Where(x => x.Zone == zone && !x.FaceDown && (!yours || x.Owner == player)).ToList())
                     if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false), card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using)), card);
             }
             else if (effect is MayPlayFrom { From: null } among && source.Controller == player && ExiledWithThis(among.Among) && PlayFromHandled(among) && PermissionTimely(among, player))
             {
