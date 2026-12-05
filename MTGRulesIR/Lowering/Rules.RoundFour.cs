@@ -92,7 +92,13 @@ public sealed partial class Lowerer
         Rule<G.ExcludedKind>((g, ctx) => new TermSet(TermsOf(g.Kinds, ctx)));
         Rule<G.QualifiedCardName>((g, ctx) => new ObjectSelector(Quantifier.Any, FilterOf(ctx, qualifiers: g.Qualifiers) with { Kinds = [Kind("card name")] }));
         Rule<G.TargetPlayerWhoOutnumbers>((g, ctx) =>
-            new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [Kind(g.Player)], Qualifiers: g.Proviso is null ? null : [Q(g.Proviso)], With: [new Compared("More", LowerAs<Selector>(g.Compared, ctx), LowerAs<Selector>(g.Measure, ctx))])));
+        {
+            // "Who has more life than you do" measures life (no measure); "who controls more creatures than you do" counts those.
+            var measure = g.Measure.Life is not null ? null : g.Measure.Controls is { } controls ? LowerAs<Selector>(controls.Permanents, ctx) : LowerAs<Selector>(g.Measure, ctx);
+            var said = ctx.TextOf(g.Measure) ?? "";
+            var comparison = said.Contains("fewer") || said.Contains("less") ? "Fewer" : "More";
+            return new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [Kind(g.Player)], Qualifiers: g.Proviso is null ? null : [Q(g.Proviso)], With: [new Compared(comparison, LowerAs<Selector>(g.Compared, ctx), measure)]));
+        });
         Rule<G.WithQuotedAbility>((g, ctx) => new GrantAbility(null, AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)));
         Rule<G.WithKeywordsAndQuotedAbility>((g, ctx) =>
         {

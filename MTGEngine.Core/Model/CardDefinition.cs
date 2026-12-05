@@ -615,6 +615,8 @@ public sealed record CardDefinition(
             EffectLine { Effect: Conditional { If: var holds, Then: LifeTotalFloor floor, Else: null } } => new StaticAbility(floor, holds),
             // "Your opponents can't cast spells during your turn": the rule, while it's that turn (Game.RestrictionsOn).
             EffectLine { Effect: CantPlay { Duration: DuringPhase { Phase: { Phase: "Turn" } phase } } cant } => new StaticAbility(cant with { Duration = null }, new ItsPhase(phase)),
+            // "During your turn, your opponents can't cast spells or activate abilities of …", "during combat, players can't cast instant spells or …": likewise.
+            EffectLine { Effect: Lasting { Effect: CantPlay { Duration: null } cant, Duration: DuringPhase { Phase: { Phase: "Turn" or "CombatPhase" } phase } } } => new StaticAbility(cant, new ItsPhase(phase)),
             // "Instant and sorcery spells you cast cost {x} less to cast, where x is this creature's power": a standing cost change with its x (Game.CostToCast, Game.AbilityCost).
             EffectLine { Effect: LetVariable { Effect: CostModification { Spells: not (Self or SelfAbility) } } changed } => new StaticAbility(changed),
             // "Skip your upkeep step if you have no cards in hand": the standing skip, under its condition.

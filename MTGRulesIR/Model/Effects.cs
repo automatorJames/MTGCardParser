@@ -250,6 +250,15 @@ public sealed record CantHaveCounters(Selector Objects, string Kind = null) : Ef
 /// </summary>
 public sealed record Holds(Condition Condition) : Effect;
 
+/// <summary>"Can't have or gain flying": the keywords are taken from <paramref name="Objects"/> whatever would give them.</summary>
+public sealed record CantHaveKeywords(Selector Objects, IReadOnlyList<string> Keywords) : Effect;
+
+/// <summary>"Can't be equipped", "can't be enchanted by other auras": <paramref name="By"/> is "Equipment" or "Aura"; <paramref name="OtherOnly"/> spares the aura that says it.</summary>
+public sealed record CantBeAttached(Selector Objects, string By, bool OtherOnly = false) : Effect;
+
+/// <summary>"Count the number of permanents you control": the number the next sentence calls "that number".</summary>
+public sealed record Tally(Quantity Amount) : Effect;
+
 /// <summary>"This equipment can be attached only to a creature with toughness 4 or greater."</summary>
 public sealed record AttachableOnlyTo(Selector Host) : Effect;
 

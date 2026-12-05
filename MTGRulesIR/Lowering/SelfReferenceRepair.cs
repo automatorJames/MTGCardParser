@@ -275,6 +275,55 @@ public static class SelfReferenceRepair
     }
 
     /// <summary>
+    /// "Enchanted creature gets +2/+1, has haste, and attacks each combat if able", "has base power and toughness 0/2, has
+    /// defender, and loses all other abilities": in a standing rule's list of things said of one subject, a later part
+    /// that was left without the subject gets the first part's; and "loses all other abilities" goes before what the same
+    /// sentence gives.
+    /// </summary>
+    public static List<Ability> SharedSubject(List<Ability> abilities, string text)
+    {
+        static Selector SubjectOf(Effect effect) =>
+            effect switch
+            {
+                Pump pump => pump.Objects,
+                BecomesAspect becomes => becomes.Objects,
+                CantBeTargeted cant => cant.Objects,
+                CombatRestriction restriction => restriction.Objects,
+                _ => null,
+            };
+        static Effect WithSubject(Effect effect, ObjectSelector subject) =>
+            effect switch
+            {
+                Pump { Objects: null } pump => pump with { Objects = subject },
+                LoseAllAbilities { Objects: null } lose => lose with { Objects = subject },
+                CantBeAttached { Objects: null } cant => cant with { Objects = subject },
+                CantHaveKeywords { Objects: null } cant => cant with { Objects = subject },
+                SetStats { Objects: null } set => set with { Objects = subject },
+                // What an aura or an equipment says of combat is said of what it's on, not of itself.
+                MustCombat { Objects: null or Self } must when subject is { Quantifier: Quantifier.Attached } => must with { Objects = subject },
+                CombatRestriction { Objects: null or Self } restriction when subject is { Quantifier: Quantifier.Attached } => restriction with { Objects = subject },
+                CanAsThough { Objects: null or Self } asThough when subject is { Quantifier: Quantifier.Attached } => asThough with { Objects = subject },
+                CanBlock { Objects: null or Self } canBlock when subject is { Quantifier: Quantifier.Attached } => canBlock with { Objects = subject },
+                _ => effect,
+            };
+        Effect Shared(Effect effect)
+        {
+            if (effect is not Sequence { Steps: [{ } first, _, ..] } sequence)
+                return effect;
+            var steps = SubjectOf(first) is ObjectSelector { Quantifier: not Quantifier.Target } subject ? sequence.Steps.Select(x => WithSubject(x, subject)).ToList() : sequence.Steps.ToList();
+            if (text?.Contains("all other abilities", StringComparison.OrdinalIgnoreCase) == true && steps.Any(x => x is LoseAllAbilities))
+                steps = [.. steps.Where(x => x is LoseAllAbilities), .. steps.Where(x => x is not LoseAllAbilities)];
+            return steps.SequenceEqual(sequence.Steps) ? effect : sequence with { Steps = steps };
+        }
+        return abilities.Select(x => x switch
+        {
+            EffectLine line => line with { Effect = Shared(line.Effect) },
+            StaticAbility { Effect: Effect stated } standing => standing with { Effect = Shared(stated) },
+            _ => x,
+        }).ToList();
+    }
+
+    /// <summary>
     /// A legend named by the first part of its name, where that word is also a type ("chandra deals 2 damage to any
     /// target", "tyvar gains indestructible", "you may have sarkhan become a copy of it"): the card itself, not every
     /// permanent of the type; "him" or "her" after it likewise.

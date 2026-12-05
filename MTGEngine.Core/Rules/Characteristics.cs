@@ -250,7 +250,8 @@ public sealed record Characteristics(
                 // A characteristic-defining ability: its count is judged without statics, so it can't count itself into a loop.
                 int? value;
                 _judgingCondition++;
-                try { value = Quantities.Evaluate(set.Amount, EffectContext.Snapshot(state, source.Controller, source.Id)); }
+                // "Each other non-aura enchantment … has base power and base toughness each equal to its mana value": "its" is the object given them.
+                try { value = Quantities.Evaluate(set.Amount, EffectContext.Snapshot(state, source.Controller, source.Id) with { TriggerSubject = obj.Id == source.Id ? null : TargetRef.Of(obj.Id) }); }
                 finally { _judgingCondition--; }
                 if (value is { } amount)
                 {
@@ -423,6 +424,11 @@ public sealed record Characteristics(
 
         if (loseCreatureTypes)
             keywords.Remove("Changeling");
+        // "Can't have or gain flying": gone, whatever gave it.
+        foreach (var (effect, _, _) in statics)
+            if (effect is CantHaveKeywords cant)
+                foreach (var keyword in cant.Keywords)
+                    keywords.Remove(CardDefinition.Normalize(keyword));
         return new Characteristics(power, toughness, keywords.ToImmutable(), types, subtypes, colors, lost, restrictions.ToImmutable(), abilities.ToImmutable(), rules.ToImmutable(), supertypes);
     }
 
@@ -620,7 +626,7 @@ public sealed record Characteristics(
             AssignsDamageAsThoughUnblocked { Duration: null } => [effect],
             GainAbilitiesOf { Duration: null } => [effect],
             CantGainLife { Duration: null, RestOfGame: false } => [effect],
-            CantHaveCounters or KeepUnspentMana or CantEnterBattlefield or AttachableOnlyTo or PlayOnlyWhen => [effect],
+            CantHaveCounters or KeepUnspentMana or CantEnterBattlefield or AttachableOnlyTo or PlayOnlyWhen or CantHaveKeywords or CantBeAttached => [effect],
             Sequence sequence => sequence.Steps.SelectMany(Continuous),
             _ => [],
         };
@@ -670,6 +676,9 @@ public sealed record Characteristics(
             CantHaveCounters or KeepUnspentMana or CantEnterBattlefield => new Self(),
             // And what an equipment may be attached to (Game.MayBeAttachedTo), and when spells may be cast (Game.OutOfTime).
             AttachableOnlyTo or PlayOnlyWhen => new Self(),
+            // What can't have or gain a keyword (Compute), and what can't be enchanted or equipped (Game.MayBeAttachedTo).
+            CantHaveKeywords cant => cant.Objects ?? new Self(),
+            CantBeAttached cant => cant.Objects ?? new Self(),
             // So are permissions to play from elsewhere (Game.StaticPermitted).
             MayPlayFrom => new Self(),
             // And control (Game.UpdateControl).

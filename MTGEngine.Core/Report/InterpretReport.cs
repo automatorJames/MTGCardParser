@@ -165,13 +165,13 @@ public static class InterpreterSupport
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
         typeof(LifeTotalFloor), typeof(CombatantLimit), typeof(EventsDontTrigger), typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(PlayerCant), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
-        typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ActivateAnyTime), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(AttachableOnlyTo), typeof(PlayOnlyWhen), typeof(KeepUnspentMana), typeof(ManaBecomes), typeof(CantHaveCounters), typeof(CantEnterBattlefield), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
+        typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ActivateAnyTime), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(AttachableOnlyTo), typeof(PlayOnlyWhen), typeof(CantHaveKeywords), typeof(CantBeAttached), typeof(Tally), typeof(KeepUnspentMana), typeof(ManaBecomes), typeof(CantHaveCounters), typeof(CantEnterBattlefield), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(LegendRuleOff), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
     ];
 
     static readonly HashSet<Type> _selectors =
     [
-        typeof(Self), typeof(Creator), typeof(ObjectSelector), typeof(PlayerSelector), typeof(Reference), typeof(Union), typeof(SelfAbility),
+        typeof(Self), typeof(Creator), typeof(ObjectSelector), typeof(PlayerSelector), typeof(Reference), typeof(Union), typeof(SelfAbility), typeof(AbilitiesOf),
     ];
 
     static readonly HashSet<Type> _quantities =
@@ -230,7 +230,7 @@ public static class InterpreterSupport
     [
         "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "Supertype", "ManaColor",
         "ColorCount", "Colorfulness", "ManaValueParity", "TapState", "CardState", "CombatState", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
-        "LeftoverCards", "AffectedThisWay", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards",
+        "LeftoverCards", "AffectedThisWay", "TargetPlayerProviso", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards",
     ];
 
     /// <summary>The ways of casting the engine records on a spell (Casting.CastFace), which "if this spell was cast using …" reads.</summary>
@@ -501,7 +501,7 @@ public static class InterpreterSupport
             Animate { Duration: { } duration } when !Keeps(duration) && duration is not UntilPhase { Phase.Phase: "EndOfCombatStep" } => $"Animate.Duration[{Describe(duration)}]",
             Animate { Transforms: true } => "Animate.Transforms",
             ObjectSelector { Quantifier: Quantifier.Count, Count: null } => "ObjectSelector.Count",
-            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "AsManyTimesAsChosen" or "TimesKicked" or "TimesMutated" or "DamageDealtToThisThisTurn" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "MostByAPlayer" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo" or "Once" or "AnyNumberOfTimes" or "HighestAmongOpponents" or "MostCardsInAnOpponentsHand" or "XPlusThree" or "XMinusOne" or "LowestAmongPlayers") } special => $"Special.{special.Kind}",
+            Special { Kind: not ("ThatMany" or "ThatMuch" or "ThatNumber" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "AsManyTimesAsChosen" or "TimesKicked" or "TimesMutated" or "DamageDealtToThisThisTurn" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "MostByAPlayer" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo" or "Once" or "AnyNumberOfTimes" or "HighestAmongOpponents" or "MostCardsInAnOpponentsHand" or "XPlusThree" or "XMinusOne" or "LowestAmongPlayers") } special => $"Special.{special.Kind}",
             Term { Vocabulary: "CardAspectWord" } aspect when aspect.Value is not ("Nonbasic" or "Token" or TypeChange.AllCreatureTypes) => $"Term[CardAspectWord.{aspect.Value}]",
             Variable { Name: not ("X" or "x") } variable => $"Variable.{variable.Name}",
             ObjectEvent objectEvent when objectEvent.Events.All(x => !_objectEvents.Contains(x)) => $"ObjectEvent.{objectEvent.Events.FirstOrDefault()}",
@@ -548,7 +548,10 @@ public static class InterpreterSupport
             Exile { Until: not (null or UntilThisLeaves or UntilEvent) } => "Exile.Until",
             CombatEncounterEvent encounter when !Triggers.EncounterKinds.Contains(encounter.Encounter) => $"CombatEncounterEvent.{encounter.Encounter}",
             RevealUntil { Until: not PlayerAction { What: ObjectSelector } } => "RevealUntil.Until",
+            CantPlay { Verb: "Activate", OrActivate: AbilitiesOf } => null,
             CantPlay { Verb: not ("Cast" or "Play") } cantPlay => $"CantPlay.{cantPlay.Verb}",
+            AbilitiesOf { Sources: not (null or ObjectSelector) } => "AbilitiesOf.Sources",
+            Qualifier { Vocabulary: "TargetPlayerProviso", Quality: not "AsYouActivate" } proviso => $"Qualifier[TargetPlayerProviso.{proviso.Quality}]",
             CopySpell { Except: not null } => "CopySpell.Except",
             Union { Members.Count: 0 } => "Union.Empty",
             Phasing { Duration: not (null or UntilThisLeaves) } => "Phasing.Duration",
@@ -758,6 +761,8 @@ public static class InterpreterSupport
             CantGainLife { Duration: null, RestOfGame: false } => true,
             CantHaveCounters { Objects: null or Self or ObjectSelector } => true,
             AttachableOnlyTo { Host: ObjectSelector } => true,
+            CantHaveKeywords { Objects: null or Self or ObjectSelector } => true,
+            CantBeAttached { Objects: null or Self or ObjectSelector } => true,
             PlayOnlyWhen only => Game.PlayTimeRead(only),
             KeepUnspentMana { Player: null or PlayerSelector } => true,
             CantEnterBattlefield { Objects: ObjectSelector } => true,

@@ -194,7 +194,7 @@ public static class Quantities
             // "For each time it was kicked": how many times the kicker or multikicker was paid as the spell was cast.
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? ctx.State.Object(kickedSpell)?.CastWith?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
-            case Special { Kind: "ThatMany" or "ThatMuch" }:
+            case Special { Kind: "ThatMany" or "ThatMuch" or "ThatNumber" }:
                 return ctx.LastAmount;
             case Special { Kind: "HighestAmongPlayers" }:
                 return ctx.State.PlayersInGame.Max(p => ctx.State.Player(p).Life);
@@ -620,7 +620,8 @@ public static class Conditions
             case ItsPhase phase:
             {
                 var whose = Resolver.Players(phase.Phase.Whose, ctx);
-                var holds = (whose.Count == 0 || whose.Contains(state.ActivePlayer)) && (phase.Phase.Phase is null or "Turn" || StepOf(phase.Phase.Phase) == state.Step);
+                var holds = (whose.Count == 0 || whose.Contains(state.ActivePlayer))
+                    && (phase.Phase.Phase is null or "Turn" || (phase.Phase.Phase is "CombatPhase" ? Game.IsCombatStep(state.Step) : StepOf(phase.Phase.Phase) == state.Step));
                 return holds != phase.Negated;
             }
             case Happened history when History.Supported(history):

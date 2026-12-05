@@ -470,7 +470,7 @@ public static class Resolver
         }
     }
 
-    static bool PlayerFilterMatches(ObjectFilter filter, PlayerId player, EffectContext ctx)
+    internal static bool PlayerFilterMatches(ObjectFilter filter, PlayerId player, EffectContext ctx)
     {
         foreach (var qualifier in filter.Qualifiers ?? [])
             if (qualifier.Quality == "Opponent" && (player == ctx.Controller) != qualifier.Negated)
@@ -488,7 +488,8 @@ public static class Resolver
                 int Measure(PlayerId p) => compared.Measure is ObjectSelector counted
                     ? state.Battlefield.Count(x => x.Controller == p && Filters.Matches(state, counted.Filter, x, p, ctx.Source, ctx: ctx))
                     : state.Player(p).Life;
-                var others = Players(compared.Than, ctx with { Controller = player }).Where(o => o != player).ToList();
+                // "Than each other player" is read from the player measured; "than you do" from the one who says it.
+                var others = (compared.Than is PlayerSelector { Kind: PlayerKind.You } ? Players(compared.Than, ctx) : Players(compared.Than, ctx with { Controller = player })).Where(o => o != player).ToList();
                 var mine = Measure(player);
                 var holds = others.Count > 0 && others.All(o => compared.Comparison is "More" or "Greater" ? mine > Measure(o) : compared.Comparison is "Fewer" or "Less" ? mine < Measure(o) : mine == Measure(o));
                 if (!holds)
@@ -707,8 +708,10 @@ public static class TargetSlots
                 var playersToo = anyTarget || filter?.Kinds?.Any(IsPlayerKind) == true;
                 var opponentsOnly = filter?.Qualifiers?.Any(q => q.Quality == "Opponent") == true || filter?.Kinds?.Any(x => x.Vocabulary == "PlayerIdentity" && x.Value == "Opponent") == true;
 
+                // "Target opponent who has more life than you do", "who controls more creatures than you do": only such players.
+                var measured = filter?.With?.OfType<Compared>().ToList() is { Count: > 0 } comparisons ? new ObjectFilter(With: [.. comparisons]) : null;
                 if (playersToo)
-                    candidates.AddRange(state.PlayersInGame.Where(p => !opponentsOnly || p != controller).Select(TargetRef.Of));
+                    candidates.AddRange(state.PlayersInGame.Where(p => (!opponentsOnly || p != controller) && (measured is null || Resolver.PlayerFilterMatches(measured, p, ctx))).Select(TargetRef.Of));
 
                 var objectKinds = filter?.Kinds?.Where(x => !IsPlayerKind(x)).ToList();
                 var objectFilter = anyTarget

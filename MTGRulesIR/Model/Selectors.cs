@@ -14,6 +14,12 @@ public sealed record Creator : Selector;
 /// <summary>The ability this text is part of: "this ability".</summary>
 public sealed record SelfAbility : Selector;
 
+/// <summary>
+/// The activated abilities a rule speaks of: all of them, those "that aren't mana abilities" (or loyalty abilities), or
+/// those "of artifacts, creatures, or enchantments", "of cards in graveyards" (<paramref name="Sources"/>).
+/// </summary>
+public sealed record AbilitiesOf(Selector Sources = null, bool NonMana = false, bool NonLoyalty = false) : Selector;
+
 /// <summary>How objects are picked from those the filter admits.</summary>
 public enum Quantifier
 {

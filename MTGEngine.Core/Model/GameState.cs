@@ -99,7 +99,7 @@ public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, 
 }
 
 /// <summary>"Target player can't cast instant or sorcery spells this turn", "you can't play lands": who, what, judged from whose side, and until when.</summary>
-public sealed record PlayRestriction(PlayerId Player, string Verb, Selector What, ObjectId? Source, PlayerId Controller, int? ExpiresAfterTurn, bool OrActivate = false, Quantity MoreThan = null);
+public sealed record PlayRestriction(PlayerId Player, string Verb, Selector What, ObjectId? Source, PlayerId Controller, int? ExpiresAfterTurn, bool OrActivate = false, Quantity MoreThan = null, Selector Abilities = null);
 
 /// <summary>
 /// Damage that can't be prevented: "damage can't be prevented this turn", "damage dealt by this creature can't be

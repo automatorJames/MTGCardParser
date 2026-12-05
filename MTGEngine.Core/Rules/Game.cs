@@ -789,7 +789,7 @@ public sealed partial class Game
                     if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)
                         continue;
                     if (Resolver.Players(cantPlay.Player, ctx).Contains(player))
-                        yield return new PlayRestriction(player, cantPlay.Verb, cantPlay.What, source.Id, source.Controller, null, cantPlay.OrActivate is not null, cantPlay.MoreThan);
+                        yield return new PlayRestriction(player, cantPlay.Verb, cantPlay.What, source.Id, source.Controller, null, cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true }, cantPlay.MoreThan, cantPlay.OrActivate);
                 }
             }
     }
@@ -1021,6 +1021,9 @@ public sealed partial class Game
             actions.RemoveAll(x => x is CastSpell { Alternative: not (ForetellExile or PlotExile) });
         if (OutOfTime(player, abilities: true, sorcerySpeed))
             actions.RemoveAll(x => x is ActivateAbility);
+        // "Players can't … activate abilities that aren't mana abilities", "… abilities of artifacts, creatures, or enchantments".
+        if (RestrictionsOn(player).Where(x => x.Abilities is not null).ToList() is { Count: > 0 } barring)
+            actions.RemoveAll(x => x is ActivateAbility activate && AbilityBarred(player, activate, barring));
 
         return actions.ToImmutableList();
     }
@@ -2234,6 +2237,12 @@ public sealed partial class Game
                     Emit(new Attached(obj.Id, null));
                     changed = true;
                 }
+                // "Can't be enchanted": an aura on it is put into its owner's graveyard.
+                else if (obj.Card.IsAura && obj.AttachedTo is { } enchantedId && State.Object(enchantedId) is { Zone: Zone.Battlefield } unenchantable && !MayBeAttachedTo(obj, unenchantable))
+                {
+                    MoveToZone(obj.Id, Zone.Graveyard);
+                    changed = true;
+                }
             }
 
             foreach (var token in State.Objects.Values.Where(x => x.IsToken && x.Zone != Zone.Battlefield && x.Zone != Zone.Stack).ToList())
@@ -2892,7 +2901,39 @@ public sealed partial class Game
     /// <summary>Whether an equipment that "can be attached only to a creature with toughness 4 or greater" may be on <paramref name="host"/>; true for any other attachment.</summary>
     public bool MayBeAttachedTo(GameObject attachment, GameObject host) =>
         attachment.Card.Abilities.All(ability => (ability is StaticAbility { Effect: AttachableOnlyTo only } ? only : ability is EffectLine { Effect: AttachableOnlyTo stated } ? stated : null) is not { Host: ObjectSelector wanted }
-            || Filters.Matches(State, wanted.Filter, host, attachment.Controller, attachment.Id));
+            || Filters.Matches(State, wanted.Filter, host, attachment.Controller, attachment.Id))
+        // "Can't be equipped", "can't be enchanted by other auras": a standing rule about the host.
+        && !Characteristics.ActiveStatics(State).Any(x => x.Effect is CantBeAttached cant
+            && (cant.By == "Equipment" ? attachment.Card.IsEquipment : attachment.Card.IsAura)
+            && (!cant.OtherOnly || x.Source.Id != attachment.Id)
+            && Characteristics.Covers(State, cant.Objects ?? new Self(), x.Source, host));
+
+    /// <summary>
+    /// Whether a rule keeps <paramref name="player"/> from activating this ability now: "can't activate abilities that
+    /// aren't mana abilities", "… abilities of artifacts, creatures, or enchantments", "… of cards in graveyards".
+    /// </summary>
+    bool AbilityBarred(PlayerId player, ActivateAbility activate, IReadOnlyList<PlayRestriction> restrictions)
+    {
+        if (restrictions.Count == 0 || State.Object(activate.Source) is not { } source)
+            return false;
+        var ability = (source.Zone == Zone.Battlefield ? Characteristics.AbilitiesOf(State, source) : source.Card.Abilities).ElementAtOrDefault(activate.Index);
+        foreach (var restriction in restrictions)
+        {
+            if (restriction.Abilities is not AbilitiesOf barred)
+                continue;
+            if (barred.NonMana && IsManaAbility(activate) || barred.NonLoyalty && ability is LoyaltyAbility)
+                continue;
+            if (barred.Sources is null)
+                return true;
+            if (barred.Sources is ObjectSelector { Filter: var filter })
+            {
+                if (filter?.Zone is { } where ? source.Zone.ToString() == where.Zone
+                    : source.Zone == Zone.Battlefield && Filters.Matches(State, filter, source, restriction.Controller, restriction.Source))
+                    return true;
+            }
+        }
+        return false;
+    }
 
     /// <summary>
     /// Whether a standing rule keeps <paramref name="player"/> from casting spells (or, with <paramref name="abilities"/>,
