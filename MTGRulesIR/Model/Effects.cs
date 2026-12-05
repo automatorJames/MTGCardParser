@@ -328,6 +328,9 @@ public sealed record SetLifeTotal(Selector Player, Quantity Amount) : Effect;
 /// </summary>
 public sealed record ExchangeLifeTotals(Selector Players, Selector With = null) : Effect;
 
+/// <summary>"Exchange target opponent's life total with this creature's toughness": each becomes what the other was.</summary>
+public sealed record ExchangeLifeWithStat(Selector Player, CharacteristicOf Stat) : Effect;
+
 /// <summary>Control of the objects exchanged: "exchange control of this creature and target creature".</summary>
 public sealed record ExchangeControl(IReadOnlyList<Selector> Objects) : Effect;
 

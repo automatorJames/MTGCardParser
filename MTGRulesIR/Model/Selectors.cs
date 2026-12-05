@@ -109,6 +109,10 @@ public enum Relation
     InPartyOf,
     /// <summary>Haunted by the object (haunt): "the creature it haunts".</summary>
     HauntedBy,
+    /// <summary>Sacrificed to the object as it entered (devour): "each creature it devoured".</summary>
+    DevouredBy,
+    /// <summary>What the object is or was attached to: "that creature" after "if that equipment was attached to a creature".</summary>
+    HostOf,
 }
 
 /// <summary>Objects in a <see cref="Relation"/> to another object or group.</summary>

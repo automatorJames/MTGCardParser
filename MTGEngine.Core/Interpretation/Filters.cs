@@ -391,6 +391,9 @@ public static class Filters
                 return ctx is null ? obj.Id != source : !Resolver.Objects(related.To, ctx).Contains(obj.Id);
             case Related { Relation: Relation.AttachedTo } related:
                 return obj.AttachedTo is { } host && (ctx is null ? host == source : Resolver.Objects(related.To, ctx).Contains(host));
+            // "If that equipment was attached to a creature, … that creature": what it's attached to, or was as it left the battlefield.
+            case Related { Relation: Relation.HostOf } worn:
+                return ctx is not null && Resolver.Objects(worn.To, ctx).Any(id => (state.Object(id) is { Zone: Zone.Battlefield } attached ? attached.AttachedTo : state.LastKnownOf(id)?.AttachedTo) == obj.Id);
             // "The creature it haunts": the one the exiled card (the source) recorded as it left the graveyard.
             case Related { Relation: Relation.HauntedBy }:
                 return source is { } haunter && state.Object(haunter) is { Zone: Zone.Exile } card && card.Chosen("Haunting") == $"{obj.Id.Value}:{obj.ZoneChangeCount}";
@@ -486,6 +489,7 @@ public static class Filters
                     return shares.Characteristic switch
                     {
                         "Name" => other.Card.Name == obj.Card.Name,
+                        "ManaValue" => other.Card.ManaCost.ManaValue == obj.Card.ManaCost.ManaValue,
                         "Color" => traits.Colors.Overlaps(theirs.Colors),
                         "CreatureType" => traits.Subtypes.Where(x => !Characteristics.IsLandType(x)).Any(theirs.Subtypes.Contains),
                         "CardType" => traits.Types.Overlaps(theirs.Types),

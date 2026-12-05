@@ -38,6 +38,9 @@ public static class Quantities
                 return fixedValue.Value;
             case Variable { Name: "X" or "x" }:
                 return ctx.X;
+            // "For each creature it devoured": counted as it entered (Game.EnterBattlefield).
+            case CountOf { Of: ObjectSelector { Filter.With: { } eaten } } when eaten.OfType<Related>().Any(r => r.Relation == Relation.DevouredBy):
+                return ctx.Source is { } devourer && int.TryParse(ctx.State.Object(devourer)?.Chosen("Devoured"), out var devoured) ? devoured : 0;
             // "For each poison counter your opponents have": counters players have; "they have" is the player the ability is about.
             case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], Controller: { Relation: "Has", Player: { } havers } } } had }:
             {
@@ -155,6 +158,9 @@ public static class Quantities
             // "Your starting life total".
             case Special { Kind: "StartingLifeTotal" }:
                 return ctx.State.StartingLife;
+            // "If this ability has been activated four or more times this turn": the most any one ability of the source was.
+            case Special { Kind: "TimesActivatedThisTurn" }:
+                return ctx.Source is { } activating ? ctx.State.Activations.Where(x => x.Key.StartsWith($"{activating}:")).Select(x => x.Value).DefaultIfEmpty(0).Max() : 0;
             // "The number of times this creature has mutated".
             case Special { Kind: "TimesMutated" }:
                 return ctx.Source is { } mutating ? ctx.Game?.Log.OfType<Mutated>().Count(x => x.Object == mutating) ?? 0 : 0;
@@ -430,6 +436,9 @@ public static class Conditions
                     return Filters.Compare(objects.Count, bound.Comparison, threshold);
                 return objects.Count > 0;
             }
+            // "If two or more creatures are tied for least power, you choose one of them": the choice is made where the one with the least is picked.
+            case TiedForExtreme:
+                return false;
             case IsKind kind:
             {
                 var objects = Resolver.Objects(kind.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
@@ -559,6 +568,8 @@ public static class Conditions
                     "OnTheBattlefield" => x.Zone == Zone.Battlefield,
                     "Exiled" => x.Zone == Zone.Exile,
                     "Attached" => x.Zone == Zone.Battlefield && x.AttachedTo is not null,
+                    // "If that equipment was attached to a creature": as it last was on the battlefield.
+                    "WasAttached" => (x.Zone == Zone.Battlefield ? x.AttachedTo : state.LastKnownOf(x.Id)?.AttachedTo) is not null,
                     _ => false,
                 });
             }

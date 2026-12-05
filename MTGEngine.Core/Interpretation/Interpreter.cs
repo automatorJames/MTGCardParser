@@ -488,6 +488,16 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Exchange target opponent's life total with this creature's toughness": the life total becomes the toughness and the toughness the life total.
+            case ExchangeLifeWithStat exchange:
+            {
+                if (Resolver.Players(exchange.Player, ctx) is not [var player] || Quantities.Evaluate(exchange.Stat, ctx) is not { } stat)
+                    return ctx;
+                var life = state.Player(player).Life;
+                game.ChangeLife(player, stat - life, "set");
+                return Execute(new SetStats(exchange.Stat.Of, exchange.Stat.Characteristic, new Fixed(life)), ctx);
+            }
+
             case Destroy destroy:
             {
                 var objects = Resolver.ForEffect(destroy.Objects, ctx);
@@ -873,9 +883,14 @@ public static class Interpreter
                 return ctx;
             case DamageCantBePrevented cantPrevent:
             {
-                // "The damage can't be prevented" on a spell is read where the spell's damage is dealt (Game.IsUnpreventable).
+                // "The damage can't be prevented" on a spell is read where the spell's damage is dealt (Game.IsUnpreventable); said under a
+                // condition ("if this spell was kicked, instead it deals 10 damage … and the damage can't be prevented"), it holds for what the spell deals from here on.
                 if (cantPrevent is { Source: null, Duration: null, Which: null or "The" })
+                {
+                    if (ctx.Source is not null)
+                        game.Emit(new UnpreventableDamageCreated(new UnpreventableDamage(new Self(), ctx.Source, ctx.Controller, false, game.State.Turn)));
                     return ctx;
+                }
                 var until = UntilTurn(cantPrevent.Duration, game.State, ctx.Controller);
                 game.Emit(new UnpreventableDamageCreated(new UnpreventableDamage(cantPrevent.Source, ctx.Source, ctx.Controller, cantPrevent.Which == "Combat", until is null or -1 ? null : until)));
                 return ctx;

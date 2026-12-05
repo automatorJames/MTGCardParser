@@ -265,11 +265,29 @@ public sealed partial class Game
             };
         if (spell.Card.Abilities.Any(a => OwnRule(a)?.Contains("Countered") == true))
             return true;
+        if (OwnRuleUnderCondition(spell, x => x is CantBeTargeted { Objects: Self, By: { } by } && by.Contains("Countered")))
+            return true;
         foreach (var source in State.Battlefield)
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
                 if (ability.Effect is CantBeTargeted { Objects: ObjectSelector selector, By: var by } && by?.Contains("Countered") == true
                     && Filters.Matches(State, selector.Filter, spell, source.Controller, source.Id))
                     return true;
+        return false;
+    }
+
+    /// <summary>
+    /// A rule a spell's own text gives it under a condition ("if X is 5 or more, this spell can't be countered and the
+    /// damage can't be prevented"), judged while the spell is on the stack: the condition is asked as the spell would ask it.
+    /// </summary>
+    bool OwnRuleUnderCondition(GameObject spell, Func<Effect, bool> rule)
+    {
+        if (State.Stack.LastOrDefault(x => x.Kind == StackKind.Spell && x.Spell == spell.Id) is not { } item)
+            return false;
+        foreach (var ability in spell.Card.Abilities)
+            if (CardDefinition.Unwrap(ability) is SpellAbility { Effect: Conditional { Else: null } conditional }
+                && (conditional.Then is Sequence sequence ? sequence.Steps : [conditional.Then]).Any(rule)
+                && Conditions.Evaluate(conditional.If, EffectContext.For(this, item)) == true)
+                return true;
         return false;
     }
 }

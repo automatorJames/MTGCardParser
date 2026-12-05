@@ -152,7 +152,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _effects =
     [
         typeof(Sequence), typeof(Optional), typeof(Conditional), typeof(Lasting), typeof(Instead), typeof(WhenDone), typeof(PlayerDoes),
-        typeof(DealDamage), typeof(Draw), typeof(GainLife), typeof(LoseLife), typeof(SetLifeTotal), typeof(ExchangeLifeTotals), typeof(Destroy), typeof(Exile),
+        typeof(DealDamage), typeof(Draw), typeof(GainLife), typeof(LoseLife), typeof(SetLifeTotal), typeof(ExchangeLifeTotals), typeof(ExchangeLifeWithStat), typeof(Destroy), typeof(Exile),
         typeof(Sacrifice), typeof(Tap), typeof(Untap), typeof(TapOrUntap), typeof(PutCounters), typeof(RemoveCounters), typeof(CreateTokens), typeof(Pump),
         typeof(LoseAllAbilities), typeof(Animate), typeof(ChangeZone), typeof(ShuffleInto), typeof(Shuffle), typeof(Discard), typeof(Mill),
         typeof(CounterSpell), typeof(AddMana), typeof(GainControl), typeof(Fight), typeof(Attach), typeof(GameOutcome), typeof(ExtraTurn),
@@ -183,7 +183,7 @@ public static class InterpreterSupport
     [
         typeof(And), typeof(Not), typeof(HasDesignation), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
         typeof(DrawCircumstance), typeof(HasKeywordsCondition), typeof(HasCountersCondition), typeof(IsInZone), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
-        typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight), typeof(MostCommonColor),
+        typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight), typeof(MostCommonColor), typeof(TiedForExtreme),
     ];
 
     static readonly HashSet<Type> _events =
@@ -442,7 +442,7 @@ public static class InterpreterSupport
             Animate { Duration: { } duration } when !Keeps(duration) => $"Animate.Duration[{Describe(duration)}]",
             Animate { Transforms: true } => "Animate.Transforms",
             ObjectSelector { Quantifier: Quantifier.Count, Count: null } => "ObjectSelector.Count",
-            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "TimesKicked" or "TimesMutated" or "StartingLifeTotal" or "HighestAmongPlayers" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo") } special => $"Special.{special.Kind}",
+            Special { Kind: not ("ThatMany" or "ThatMuch" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "TimesKicked" or "TimesMutated" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo") } special => $"Special.{special.Kind}",
             Term { Vocabulary: "CardAspectWord" } aspect when aspect.Value is not ("Nonbasic" or "Token") => $"Term[CardAspectWord.{aspect.Value}]",
             Variable { Name: not ("X" or "x") } variable => $"Variable.{variable.Name}",
             ObjectEvent objectEvent when objectEvent.Events.All(x => !_objectEvents.Contains(x)) => $"ObjectEvent.{objectEvent.Events.FirstOrDefault()}",
@@ -460,7 +460,7 @@ public static class InterpreterSupport
             Qualifier { Vocabulary: "Manner", Quality: not "AtRandom" } manner => $"Qualifier[Manner.{manner.Quality}]",
             Qualifier { Vocabulary: "Distinction", Quality: not (nameof(Distinction.Other) or nameof(Distinction.NamedThis) or nameof(Distinction.OrTied) or nameof(Distinction.NotOnTheBattlefield) or nameof(Distinction.BeyondTheFirst)) } distinction => $"Qualifier[Distinction.{distinction.Quality}]",
             Term term when term.Vocabulary != "PermanentDesignation" && !_kindVocabularies.Contains(term.Vocabulary ?? "") => $"Term[{term.Vocabulary}]",
-            Related { Relation: not (Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy or Relation.HauntedBy) } related => $"Related.{related.Relation}",
+            Related { Relation: not (Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy or Relation.HauntedBy or Relation.DevouredBy or Relation.HostOf) } related => $"Related.{related.Relation}",
             Happened happened when !HappenedHandled(happened) => $"Happened[{happened.Event?.GetType().Name}{(happened.Event is NamedEvent named ? "." + named.Kind : "")}]",
             PayCost { Cost: ActionCost { Action: var paid } } when !Game.PayableActions.Contains(paid.GetType()) => $"PayCost[ActionCost.{paid.GetType().Name}]",
             PayCost { Cost: not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice) } pay => $"PayCost[{pay.Cost?.GetType().Name}]",
@@ -508,7 +508,7 @@ public static class InterpreterSupport
             CanBlock { Count: not (null or "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber") } => "CanBlock.Count",
             ManaRestriction restriction when restriction.Uses.Any(x => x.Verb is not ("Cast" or "Activate")) => $"ManaRestriction.{restriction.Uses.First(x => x.Verb is not ("Cast" or "Activate")).Verb}",
             CanAsThough asThough when Characteristics.AsThough(asThough) is null => $"CanAsThough.{asThough.Action}.{asThough.Keyword}",
-            Remains remains when remains.State is not ("Tapped" or "Untapped" or "OnTheBattlefield" or "Exiled") => $"Remains.{remains.State}",
+            Remains remains when remains.State is not ("Tapped" or "Untapped" or "OnTheBattlefield" or "Exiled" or "Attached" or "WasAttached") => $"Remains.{remains.State}",
             GameOutcome { Result: not ("Win" or "Lose") } outcome => $"GameOutcome.{outcome.Result}",
             AmountOfManaSpent { Kind: { } spentKind } when spentKind != "Snow" && Colors.OfName(spentKind) is null => $"AmountOfManaSpent.{spentKind}",
             PayCost { Times: not null } repeated when KeywordAbilities.CostOf(repeated.Cost) is not PayMana => "PayCost.Times",
@@ -572,7 +572,7 @@ public static class InterpreterSupport
             ChooseEffect { Kinds: [var kind, ..] } when kind != "Opponent" && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
             OfChosen chosen when !Choices.Supported.Contains(chosen.Characteristic) => $"OfChosen.{chosen.Characteristic}",
-            SharesCharacteristic shares when shares.Characteristic is not ("Name" or "Color" or "CreatureType" or "CardType") => $"SharesCharacteristic.{shares.Characteristic}",
+            SharesCharacteristic shares when shares.Characteristic is not ("Name" or "ManaValue" or "Color" or "CreatureType" or "CardType") => $"SharesCharacteristic.{shares.Characteristic}",
             BecomesAspect { Negated: true } negated when negated.Aspects.Any(x => !TypeChange.Removable([x]) && x is not { Vocabulary: "PermanentDesignation", Value: "Prepared" }) => "BecomesAspect.Negated",
             BecomesAspect { Duration: { } duration } when !Keeps(duration) => $"BecomesAspect.Duration[{Describe(duration)}]",
             BecomesAspect { Negated: false } aspect when aspect.Aspects.FirstOrDefault(x => !AspectHandled(x)) is { } unhandled => $"BecomesAspect[{unhandled.Vocabulary}]",

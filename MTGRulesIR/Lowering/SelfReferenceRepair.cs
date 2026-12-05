@@ -53,6 +53,11 @@ public static class SelfReferenceRepair
             // "As long as you control exactly one creature, that creature gets +2/+0": the one that is counted.
             StaticAbility { While: CompareCount { Count: CountOf { Of: ObjectSelector counted }, Comparison: Comparison.Equal, Threshold: Fixed { Value: 1 } }, Effect: { } standing } only =>
                 only with { Effect = (Effect)Rewrite(standing, x => x is Reference { Binding: null, Text: "that creature" or "that permanent" } ? counted : x) },
+            // "If enchanted equipment is attached to a creature, destroy that creature": the one it's attached to.
+            Conditional { If: Did { Effect: Remains { State: "Attached" or "WasAttached", Objects: { } worn } }, Then: { } hostNamed } hosted =>
+                hosted with { Then = (Effect)Rewrite(hostNamed, x => x is Reference { Binding: null, Text: "that creature" or "that permanent" }
+                    ? new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Permanent), nameof(ObjectKind))], With: [new Related(Relation.HostOf, worn)]))
+                    : x) },
             // "Put a +1/+1 counter on target creature you control if it's legendary", "… on equipped creature if it's
             // white": an "it's" nothing before it named is the object the effect names.
             Conditional { If: { } condition, Then: { } then } conditional when UnboundSubject(condition) && SubjectOf(then) is { } subject =>
@@ -84,7 +89,10 @@ public static class SelfReferenceRepair
         if (TargetOf(effect) is { } target)
             return new Reference(target, "it");
         var named = NodeWalker.Nodes(effect).OfType<ObjectSelector>().Where(x => x.Quantifier is Quantifier.Attached).ToList();
-        return named is [var only] ? only : null;
+        if (named is [var only])
+            return only;
+        // "Counter that spell if it has the same mana value as the revealed card": the spell.
+        return effect is CounterSpell { Objects: ObjectSelector { Quantifier: Quantifier.Those } spell } ? spell : null;
     }
 
     static bool UnboundSubject(Condition condition) =>

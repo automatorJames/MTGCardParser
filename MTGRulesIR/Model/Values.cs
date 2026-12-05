@@ -265,3 +265,6 @@ public sealed record DayNight(string State) : Condition;
 
 /// <summary>"Black is the most common color among all permanents or is tied for most common".</summary>
 public sealed record MostCommonColor(string Color) : Condition;
+
+/// <summary>"If two or more creatures are tied for least power": said before the choice among them, which is made where the one with the least is picked.</summary>
+public sealed record TiedForExtreme(string Which, string Characteristic = null) : Condition;

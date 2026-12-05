@@ -2302,7 +2302,12 @@ public sealed partial class Game
                 var ctx = new EffectContext(this, to, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [TargetRef.Of(id)]);
                 // "Sacrifice any number of creatures. It enters with that many counters": each step reads what the one before did.
                 foreach (var effect in onEntry)
+                {
                     ctx = Interpreter.Execute(effect, ctx);
+                    // "For each creature it devoured": how many it was.
+                    if (effect is Sacrifice)
+                        Emit(new ChoiceRecorded(id, "Devoured", ctx.LastAmount.ToString()));
+                }
             }
             // A room's cast half has its door unlocked as it enters.
             if (obj.Zone == Zone.Stack)

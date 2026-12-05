@@ -24,7 +24,7 @@ public static class History
     public static readonly ImmutableHashSet<string> PlayerActions =
     [
         "Cast", "DidntCast", "Discarded", "Drew", "Sacrificed", "GainedLife", "LostLife", "WasDealtDamage", "WasDealtNoncombatDamage", "WasDealtCombatDamage", "AttackedWith", "CompletedADungeon",
-        "Attacked", "Played", "SearchedLibrary", "CardsLeftGraveyard",
+        "Attacked", "Played", "SearchedLibrary", "CardsLeftGraveyard", "WasDealtDamageAmount", "WasDealtCombatDamageAmount",
     ];
 
     public static readonly ImmutableHashSet<string> ObjectEvents =
@@ -32,7 +32,7 @@ public static class History
         "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "DealtDamage", "DealtDamageToYou",
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard",
-        "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy",
+        "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield",
     ];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
@@ -133,6 +133,9 @@ public static class History
                 var players = action.Player is null ? state.PlayersInGame.ToImmutableList() : Resolver.Players(action.Player, ctx);
                 if (players.Count == 0)
                     players = state.PlayersInGame.ToImmutableList();
+                // "If an opponent was dealt 7 or more damage this turn": the damage dealt to one of them, added up.
+                if (action.Action is "WasDealtDamageAmount" or "WasDealtCombatDamageAmount")
+                    return players.Any(p => Holds(events.OfType<DamageDealt>().Where(x => x.Target.IsPlayer && x.Target.Player == p && (x.Combat || action.Action == "WasDealtDamageAmount")).Sum(x => x.Amount), action.Count, ctx));
                 bool Is(ObjectId id, Zone zone) => action.What is not ObjectSelector selector || state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, selector.Other ? ctx.Source : null, ctx: ctx);
                 var count = action.Action switch
                 {
@@ -192,8 +195,16 @@ public static class History
                 };
                 // "Creatures that blocked or were blocked by it this turn": the other side of the block.
                 var others = objectEvent.Other is null ? null : Resolver.Objects(objectEvent.Other, ctx);
+                // "If a creature card was put into your graveyard from anywhere this turn": the zone is the subject's, and its owner's where one is named.
+                var into = objectEvent.Subject is ObjectSelector { Filter.Zone: { } arrival } && Enum.TryParse<Zone>(arrival.Zone, out var zoneInto) ? zoneInto : (Zone?)null;
+                var intoOwners = objectEvent.Subject is ObjectSelector { Filter.Zone.Owner: { } zoneOwner } ? Resolver.Players(zoneOwner, ctx) : null;
+                bool PutInto(ZoneMoved moved, bool fromBattlefield) =>
+                    moved.To == into && (!fromBattlefield || moved.From == Zone.Battlefield) && about(moved.Object, moved.From == Zone.Battlefield && fromBattlefield ? Zone.Battlefield : moved.To)
+                    && (intoOwners is null || state.Object(moved.Object) is { } put && intoOwners.Contains(put.Owner));
                 var count = objectEvent.Events.Sum(name => name switch
                 {
+                    "PutIntoZone" => events.OfType<ZoneMoved>().Count(x => PutInto(x, false)),
+                    "PutIntoZoneFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => PutInto(x, true)),
                     "WasBlockedBy" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Count(b => about(b.Attacker, Zone.Battlefield) && (others is null || others.Contains(b.Blocker)))),
                     "BlockedOrWasBlockedBy" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Count(b => about(b.Attacker, Zone.Battlefield) && (others is null || others.Contains(b.Blocker))
                         || about(b.Blocker, Zone.Battlefield) && (others is null || others.Contains(b.Attacker)))),

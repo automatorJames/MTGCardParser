@@ -205,6 +205,9 @@ public static class Resolver
                 // "Counter that spell or ability": where a spell set the trigger off, that spell (an ability is found by Abilities).
                 var spellOrAbility = those.Filter?.Kinds?.Any(k => k.Value == "SpellOrAbility") == true;
                 var matched = pool.Where(id => state.Object(id) is { } obj && (spellOrAbility ? obj.Zone == Zone.Stack : Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)) || those.Filter?.Kinds is null).ToImmutableList();
+                // "You may reveal the top card of your library. If you do, counter that spell if …": with something else acted on since, the spell that set the trigger off.
+                if (matched.Count == 0 && those.Filter?.Kinds?.Any(k => k.Value == nameof(ObjectKind.Spell)) == true && ctx.TriggerSubject is { IsObject: true } cast && state.Object(cast.Object.Value) is { Zone: Zone.Stack })
+                    matched = [cast.Object.Value];
                 // "When this leaves the battlefield, return the exiled card": nothing earlier in the ability was exiled, so it's what this exiled before.
                 if (matched.Count == 0 && those.Filter?.With?.Any(x => x is Related { Relation: Relation.ExiledWith }) == true)
                     matched = state.Objects.Values.Where(obj => Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)).Select(x => x.Id).ToImmutableList();

@@ -120,6 +120,8 @@ public sealed partial class Game
         if (dealer is not null && dealer.Card.Abilities.Any(x => CardDefinition.Unwrap(x) is SpellAbility { Effect: DamageCantBePrevented { Source: null, Duration: null, Which: null or "The" } }
             || CardDefinition.Unwrap(x) is EffectLine { Effect: DamageCantBePrevented { Source: null, Duration: null, Which: null or "The" } }))
             return true;
+        if (dealer is { Zone: Zone.Stack } && OwnRuleUnderCondition(dealer, x => x is DamageCantBePrevented { Source: null, Duration: null, Which: null or "The" }))
+            return true;
         foreach (var (effect, _, holder) in Characteristics.StaticEffects(State))
             if (effect is DamageCantBePrevented { Duration: null } standing && (standing.Which != "Combat" || combat))
                 switch (standing.Source)

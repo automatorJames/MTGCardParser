@@ -121,14 +121,20 @@ public static class InsteadRewrite
     /// <summary><paramref name="replacement"/> with the parts it leaves out (null properties, damage without a recipient) taken from <paramref name="previous"/> when they're the same kind of effect.</summary>
     public static Effect Fill(Effect replacement, Effect previous)
     {
+        // "Instead it deals 10 damage to that permanent or player and the damage can't be prevented": the one step of the replaced kind takes what it leaves unsaid.
+        if (replacement is Sequence parts && previous is not Sequence && parts.Steps.Count(x => x.GetType() == previous.GetType()) == 1)
+            return new Sequence(parts.Steps.Select(x => x.GetType() == previous.GetType() ? Fill(x, previous) : x).ToList());
         if (replacement.GetType() != previous.GetType())
             return replacement;
 
+        // "Instead it deals 4 damage to that creature": a recipient left out, or named only as the one the replaced damage had.
         if (replacement is DealDamage damage && previous is DealDamage before)
             return damage with
             {
                 Source = damage.Source ?? before.Source,
-                Portions = damage.Portions.Select((portion, i) => portion.To is null && before.Portions.Count > 0 ? portion with { To = before.Portions[Math.Min(i, before.Portions.Count - 1)].To } : portion).ToList(),
+                Portions = damage.Portions.Select((portion, i) => portion.To is null or Reference { Binding: null, Text: "that permanent or player" or "that creature" or "that permanent" or "that player" } && before.Portions.Count > 0
+                    ? portion with { To = before.Portions[Math.Min(i, before.Portions.Count - 1)].To }
+                    : portion).ToList(),
             };
 
         var clone = (Effect)replacement.GetType().GetMethod("<Clone>$")!.Invoke(replacement, null);
