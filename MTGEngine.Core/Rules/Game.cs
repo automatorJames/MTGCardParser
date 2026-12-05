@@ -862,7 +862,7 @@ public sealed partial class Game
             if (!FreeCastGranted(obj, player) && FreeFromHand(obj, player) is not null)
                 actions.Add(new CastSpell(id, 0, Free: true));
             // Morph and disguise: cast it face down as a 2/2 creature for {3}, at sorcery speed.
-            if (sorcerySpeed && FaceUpKeyword(card) is not null && ManaPayment.CanPay(state, player, ManaCost.Parse("{3}")))
+            if (sorcerySpeed && FaceUpKeyword(card) is not null && ManaPayment.CanPay(state, player, ManaCost.Parse("{3}"), purpose: new ManaPayment.Purpose(Spell: obj with { FaceDown = true })))
                 actions.Add(new CastSpell(id, 0, Alternative: FaceDownCast));
             foreach (var (index, alternative) in Alternatives(card).Concat(GrantedAlternatives(obj, player)))
                 if (CanAffordAlternative(obj, player, alternative))
@@ -906,7 +906,7 @@ public sealed partial class Game
             }
             if (obj.Zone == Zone.Graveyard && FlashbackCostOf(obj) is { } flashback && !Forbidden(player, obj)
                 && (obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash") || sorcerySpeed)
-                && AdditionalPayable(flashback, player, obj.Id, 0) && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0))
+                && KeywordCastPayable(flashback, obj, player) && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0))
                 && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
                 actions.Add(new CastSpell(obj.Id, 0, Alternative: Flashback));
             // Disturb: the back face, a creature or an aura, cast from the graveyard at sorcery speed.
@@ -1283,6 +1283,9 @@ public sealed partial class Game
         && (filter.With ?? []).All(x => x is Related { Relation: Relation.AbilityOf } or Targeting { Target: Self or ObjectSelector });
 
     static readonly PayMana _noMana = new([]);
+
+    /// <summary>What a spell is recorded as cast with when life paid for one of its Phyrexian mana symbols.</summary>
+    public const string PhyrexianLifePaid = "PhyrexianLifePaid";
 
     /// <summary>Whether a "may activate … any time you could cast an instant" rule is one the engine reads: its abilities are named by kind and by whose they are.</summary>
     public static bool AnyTimeRead(ActivateAnyTime rule) =>
@@ -1784,12 +1787,16 @@ public sealed partial class Game
     /// <summary>How many targets each slot took in the last <see cref="ChooseTargetsFor"/>, for the stack item made from it.</summary>
     ImmutableList<int> _lastTargetCounts = [];
 
+    /// <summary>The life the last payment took for Phyrexian symbols ("if life was paid, this planeswalker enters with two fewer loyalty counters").</summary>
+    public int LastLifeForMana { get; private set; }
+
     /// <summary>The creatures the last payment tapped for convoke ("each creature that convoked it").</summary>
     readonly List<ObjectId> _lastConvoked = [];
 
     bool Pay(PlayerId player, ManaCost cost, bool convoke = false, ManaPayment.Purpose purpose = null)
     {
         _lastConvoked.Clear();
+        LastLifeForMana = 0;
         var plan = ManaPayment.Plan(State, player, cost, convoke, purpose);
         if (plan is null)
             return false;
@@ -1806,7 +1813,9 @@ public sealed partial class Game
             }
             Emit(new Tapped(source.Id));
             Emit(new TappedForMana(source.Id, player));
-            Emit(new ManaAdded(player, color, source.Amount));
+            // "Add {r}{g}": each kind it makes; otherwise as many of the color it was tapped for as it makes.
+            foreach (var made in source.Made(color).GroupBy(x => x))
+                Emit(new ManaAdded(player, made.Key, made.Count()));
             // "This land deals 1 damage to you": what else the ability that made this color does.
             if (source.RiderFor(color) is { } rider)
                 foreach (var step in rider)
@@ -1814,9 +1823,14 @@ public sealed partial class Game
         }
 
         var usable = ManaPayment.Usable(State, player, purpose);
-        var remaining = usable.Pay(cost.SnowAsGeneric);
+        // {B/P}: the way the plan was made for, whose life is paid with the mana.
+        var way = ManaPayment.WayPaid(State, player, cost, usable);
+        var remaining = way is null ? null : usable.Pay(way.SnowAsGeneric);
         if (remaining is null)
             return false;
+        LastLifeForMana = way.Life;
+        if (way.Life > 0)
+            Emit(new LifeChanged(player, -way.Life, "cost"));
         // What was spent, by color, comes out of the restricted mana that may pay for this first, then the rest of the pool.
         var spent = Colors.All.ToDictionary(c => c, c => usable.Of(c) - remaining.Of(c));
         var spentColorless = usable.Colorless - remaining.Colorless;
@@ -1873,7 +1887,24 @@ public sealed partial class Game
         return State.Stack.Count == 0;
     }
 
+    /// <summary>The stack item being resolved, whose spell leaves the stack as part of resolving; -1 between resolutions.</summary>
+    int _resolvingItem = -1;
+
     void ResolveTop()
+    {
+        var outer = _resolvingItem;
+        _resolvingItem = State.Stack[^1].Id;
+        try
+        {
+            ResolveTopItem();
+        }
+        finally
+        {
+            _resolvingItem = outer;
+        }
+    }
+
+    void ResolveTopItem()
     {
         var item = State.Stack[^1];
         Emit(new ResolutionBegan(item.Id));
@@ -2475,6 +2506,10 @@ public sealed partial class Game
             tapped = EntryReplacements(obj, to, onEntry, tapped);
 
         Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer));
+        // A spell an effect takes off the stack ("exile target spell", "return target spell to its owner's hand") is gone
+        // from it: it doesn't resolve.
+        if (obj.Zone == Zone.Stack && zone != Zone.Stack && State.Stack.FirstOrDefault(x => x.Spell == id) is { } taken && taken.Id != _resolvingItem)
+            Emit(new Fizzled(taken.Id));
 
         // What a zone replacement adds: "shuffle it into its owner's library", "reveal it", "create a 2/2 zombie", "you gain 2 life".
         if (redirect.Shuffle)
@@ -2494,8 +2529,9 @@ public sealed partial class Game
 
         if (zone == Zone.Battlefield)
         {
+            // Compleated: "if life was paid, this planeswalker enters with two fewer loyalty counters."
             if (obj.Card.IsPlaneswalker && obj.Card.Loyalty is { } loyalty)
-                Emit(new CountersChanged(id, "loyalty", loyalty));
+                Emit(new CountersChanged(id, "loyalty", obj.WasCastWith(PhyrexianLifePaid) && obj.Card.Keywords.Contains("Compleated") ? Math.Max(0, loyalty - 2) : loyalty));
             if (obj.Card.IsSaga)
             {
                 // Read ahead: "choose a chapter and start with that many lore counters" (the skipped chapters don't trigger: Triggers.For).

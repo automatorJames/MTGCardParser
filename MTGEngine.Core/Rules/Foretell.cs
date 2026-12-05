@@ -18,11 +18,13 @@ public sealed partial class Game
 
     /// <summary>Whether <paramref name="player"/> could foretell <paramref name="obj"/> now: in their hand, on their turn, with {2}.</summary>
     bool CanForetell(GameObject obj, PlayerId player) =>
-        obj.Zone == Zone.Hand && State.ActivePlayer == player && ForetellCost(obj.Card) is PayMana && ManaPayment.CanPay(State, player, _foretellFee);
+        obj.Zone == Zone.Hand && State.ActivePlayer == player && ForetellCost(obj.Card) is PayMana && ManaPayment.CanPay(State, player, _foretellFee, purpose: _foretelling);
+
+    static readonly ManaPayment.Purpose _foretelling = new(Special: ManaPayment.Foretell);
 
     void Foretell(ObjectId id, PlayerId player)
     {
-        if (State.Object(id) is not { Zone: Zone.Hand } obj || !CanForetell(obj, player) || !Pay(player, _foretellFee))
+        if (State.Object(id) is not { Zone: Zone.Hand } obj || !CanForetell(obj, player) || !Pay(player, _foretellFee, purpose: _foretelling))
             return;
         MoveToZone(id, Zone.Exile);
         Emit(new TurnedFace(id, FaceDown: true));

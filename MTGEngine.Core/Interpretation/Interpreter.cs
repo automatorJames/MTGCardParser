@@ -1069,6 +1069,22 @@ public static class Interpreter
                 return ctx with { Last = freed.Select(TargetRef.Of).ToImmutableList() };
             }
 
+            // "It becomes plotted": the card just exiled (or the one named), recorded as plotted this turn, for its owner to
+            // cast on a later turn (Game.CanCastPlotted).
+            case BecomesAspect { Aspects: [{ Value: "Plotted" }], Negated: false } plotted:
+            {
+                var named = plotted.Objects is null or Self ? [] : Resolver.Objects(plotted.Objects, ctx);
+                var cards = named.Count > 0 ? named : (ctx.Last ?? ctx.Affected ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+                List<TargetRef> became = [];
+                foreach (var id in cards)
+                    if (game.State.Object(id) is { Zone: Zone.Exile })
+                    {
+                        game.Emit(new ChoiceRecorded(id, "PlottedTurn", game.State.Turn.ToString()));
+                        became.Add(TargetRef.Of(id));
+                    }
+                return ctx with { Last = became.ToImmutableList() };
+            }
+
             // "It becomes renowned": recorded on the permanent (Filters.Designated).
             // A Case becomes solved the same way.
             case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Renowned" or "Solved" } designation], Negated: false } renowned:

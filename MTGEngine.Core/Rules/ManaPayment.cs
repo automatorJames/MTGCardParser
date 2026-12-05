@@ -8,7 +8,29 @@ namespace MTGEngine.Core;
 public static class ManaPayment
 {
     /// <summary>What a payment is for, so mana that can be spent only on some things is used only for those: the spell being cast, or the object whose ability is being activated.</summary>
-    public sealed record Purpose(GameObject Spell = null, GameObject Activating = null);
+    /// <summary>
+    /// What a payment is for: a spell, an ability of a permanent, or a special action (<see cref="Foretell"/>,
+    /// <see cref="TurnFaceUp"/> with the permanent as <c>Activating</c>, <see cref="UnlockDoor"/>).
+    /// </summary>
+    public sealed record Purpose(GameObject Spell = null, GameObject Activating = null, string Special = null);
+
+    public const string Foretell = "Foretell", TurnFaceUp = "TurnFaceUp", UnlockDoor = "UnlockDoor";
+
+    /// <summary>Whether a use a restriction names is one payments tell apart: casting, activating, and the special actions above.</summary>
+    public static bool ReadsUse(Playable use) =>
+        use.Verb is "Cast" or "Activate" or TurnFaceUp or UnlockDoor || use.Verb == "PayKeywordCost" && KeywordPaid(use) == Foretell;
+
+    /// <summary>
+    /// Whether the engine keeps to a mana restriction: "spend this mana only on …" with at least one use it tells apart
+    /// (a use it doesn't — "to pay a disturb cost" — is mana it won't spend there, narrower and legal), or "can't be spent
+    /// on …" with every use told apart.
+    /// </summary>
+    public static bool Reads(ManaRestriction restriction) =>
+        restriction.Rule == "NotFor" ? restriction.Uses.All(x => x.Verb is "Cast" or "Activate") : restriction.Uses.Any(ReadsUse);
+
+    /// <summary>The keyword whose cost a "spend this mana only to pay …" names: the cost's own ("a disturb cost"), or foretell for "to foretell a card".</summary>
+    static string KeywordPaid(Playable use) =>
+        use.What is ObjectSelector { Filter.Qualifiers: [{ Quality: var keyword }, ..] } ? keyword : Foretell;
 
     /// <summary>Whether a mana restriction ("spend this mana only to cast creature spells", "can't be spent to cast nonartifact spells") lets its mana pay for <paramref name="purpose"/>.</summary>
     public static bool Allows(ManaRestriction restriction, Purpose purpose, GameState state, GameObject source) =>
@@ -20,7 +42,12 @@ public static class ManaPayment
         {
             "Cast" => purpose?.Spell is { } spell && (use.What is not ObjectSelector { Filter: var filter } || Filters.Matches(state, filter with { Zone = null }, spell with { Zone = Zone.Stack }, controller, sourceId)),
             // "Activate an ability of an elemental": the ability's source fits.
-            "Activate" => purpose?.Activating is { } activating
+            "PayKeywordCost" => purpose?.Special is { } special && special == KeywordPaid(use),
+            // "To turn creatures face up": the permanent turned up fits.
+            TurnFaceUp => purpose is { Special: TurnFaceUp, Activating: { } turning }
+                && (use.What is not ObjectSelector { Filter: var turned } || Filters.Matches(state, (turned ?? new ObjectFilter()) with { Zone = null }, turning, controller, sourceId)),
+            UnlockDoor => purpose?.Special == UnlockDoor,
+            "Activate" => purpose is { Special: null, Activating: { } activating }
                 && (use.What is not ObjectSelector { Filter.With: { } with } || with.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.AbilityOf) is not { To: ObjectSelector { Filter: { } of } }
                     || Filters.Matches(state, of with { Zone = null }, activating, controller, sourceId)),
             _ => false,
@@ -44,8 +71,23 @@ public static class ManaPayment
     /// an ability that also hurts its controller ("{T}: add {u} or {b}. this land deals 1 damage to you") come after the
     /// others, so the painless ones are used where they'll do, and <see cref="Riders"/> holds what else each does.
     /// </summary>
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false)
+    /// <summary>
+    /// Something a payment can tap for mana: <c>Amount</c> mana of one of its <c>Options</c>, or for a source that makes
+    /// different kinds at once ("add {r}{g}") exactly its <c>Mixed</c> mana.
+    /// </summary>
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default)
     {
+        /// <summary>The mana tapping this for <paramref name="color"/> makes.</summary>
+        public IEnumerable<Color?> Made(Color? color) => Mixed.IsDefault ? Enumerable.Repeat(color, Amount) : Mixed;
+
+        /// <summary>What tapping this for <paramref name="color"/> makes beyond that one mana.</summary>
+        public List<Color?> Beyond(Color? color)
+        {
+            var made = Made(color).ToList();
+            made.Remove(color);
+            return made;
+        }
+
         /// <summary>What else tapping this for <paramref name="color"/> does, or null when it only makes mana.</summary>
         public IReadOnlyList<Effect> RiderFor(Color? color) => Riders.IsDefault ? null : Riders.FirstOrDefault(x => x.Color == color).Rider;
     }
@@ -88,6 +130,8 @@ public static class ManaPayment
         if (!ability.Costs.All(x => x is TapSelf))
             return false;
         var effect = ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect;
+        if (effect is Sequence { Steps: [AddMana restricted, ManaRestriction] })
+            effect = restricted;
         if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(IsPain))
             effect = first;
         return effect is AddMana add && add.Options.All(x => x is ManaAmount { Count: null } or ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" } or ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector, Count: null or Fixed { Value: 1 } } or ManaChoice { Choice: ExiledCardsColors or CommanderColorIdentity, Count: null or Fixed { Value: 1 } });
@@ -119,6 +163,7 @@ public static class ManaPayment
             List<Color?> options = [];
             List<(Color?, IReadOnlyList<Effect>)> painful = [];
             var amount = 1;
+            List<Color?> mixed = null;
 
             foreach (var subtype in traits.Subtypes)
                 if (Colors.OfBasicLandType(subtype) is { } color)
@@ -132,6 +177,13 @@ public static class ManaPayment
                     continue;
                 // "Add x mana in any combination of colors, where x is …": the mana, read as one.
                 var effect = ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect;
+                // "Add {u}. Spend this mana only to …" written as one ability: its mana, where the restriction allows.
+                if (effect is Sequence { Steps: [AddMana restricted, ManaRestriction within] })
+                {
+                    if (!Allows(within, purpose, state, obj))
+                        continue;
+                    effect = restricted;
+                }
                 IReadOnlyList<Effect> rider = null;
                 if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(IsPain))
                     (effect, rider) = (first, steps.Skip(1).ToList());
@@ -149,16 +201,23 @@ public static class ManaPayment
                             var colors = mana.Symbols.Select(SymbolColor).ToList();
                             if (colors.All(x => x.Known))
                             {
-                                amount = Math.Max(amount, colors.Count);
-                                foreach (var c in colors.Where(c => colors.Count == 1))
-                                    made.Add(c.Color);
-                                if (colors.Count > 1 && colors.Select(x => x.Color).Distinct().Count() == 1)
+                                var kinds = colors.Select(x => x.Color).Distinct().Count();
+                                if (kinds == 1)
+                                {
+                                    amount = Math.Max(amount, colors.Count);
                                     made.Add(colors[0].Color);
+                                }
+                                // "Add {r}{g}": both, whichever it's tapped for.
+                                else if (rider is null)
+                                    mixed ??= colors.Select(x => x.Color).ToList();
                             }
                             break;
                         }
-                        case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" }:
+                        case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" } any:
                             made.AddRange(Colors.All.Select(x => (Color?)x));
+                            // "Add two mana of any one color."
+                            if (any is { Choice: "AnyOneColor", Count: Fixed { Value: > 1 } several })
+                                amount = Math.Max(amount, several.Value);
                             break;
                         case ManaChoice fromTheGame when ColorsFromTheGame(fromTheGame):
                             made.AddRange(ColorsOf(state, obj, fromTheGame).Select(x => (Color?)x));
@@ -178,6 +237,8 @@ public static class ManaPayment
 
             if (options.Count > 0)
                 sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default));
+            else if (mixed is not null)
+                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray()));
         }
 
         // Convoke: each untapped creature (summoning sick or not) can pay for {1} or one mana of its color.
@@ -238,12 +299,29 @@ public static class ManaPayment
         return (color is not null, color);
     }
 
+    /// <summary>
+    /// Whether <paramref name="player"/> pays <paramref name="life"/> for Phyrexian symbols: they keep at least 1 life (the
+    /// engine pays life only where the mana isn't there, and never the last of it), and nothing says they can't pay life.
+    /// </summary>
+    public static bool CanPayLife(GameState state, PlayerId player, int life) =>
+        state.Player(player).Life > life
+        && !state.LifeGainBanList.Any(x => x.Action is "PayLifeOrSacrificeCreaturesAsCosts" or "PayLifeOrSacrificeNonlandPermanentsAsCosts" && x.Players.Contains(player))
+        && !Characteristics.ActiveStatics(state).Any(x => x.Effect is PlayerCant { Duration: null, Action: "PayLifeOrSacrificeCreaturesAsCosts" or "PayLifeOrSacrificeNonlandPermanentsAsCosts" } cant
+            && Resolver.Players(state, cant.Player ?? new PlayerSelector(PlayerKind.EachPlayer), x.Source.Controller, x.Source.Id).Contains(player));
+
+    /// <summary>The way of paying <paramref name="cost"/> a pool can pay now, the ways with the least life first; null when none.</summary>
+    public static ManaCost WayPaid(GameState state, PlayerId player, ManaCost cost, ManaPool pool) =>
+        !cost.HasAlternatives ? cost : cost.WaysToPay().FirstOrDefault(way => (way.Life == 0 || CanPayLife(state, player, way.Life)) && pool.Pay(way.SnowAsGeneric) is not null);
+
     /// <summary>The sources to tap, and the color each makes, to pay <paramref name="cost"/> together with the pool; null when it can't be paid.</summary>
     public static ImmutableList<(Source Source, Color? Color)> Plan(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null)
     {
-        // {2/U}: each way the symbols may be taken, the colors first.
-        if (cost.TwoOrColors.Count > 0)
+        // {2/U}, {B/P}: each way the symbols may be taken, the colors first.
+        if (cost.HasAlternatives)
             return cost.WaysToPay().Select(way => Plan(state, player, way, convoke, purpose)).FirstOrDefault(x => x is not null);
+        // 2 life for a Phyrexian symbol: only with life to spare, and not under "players can't pay life".
+        if (cost.Life > 0 && !CanPayLife(state, player, cost.Life))
+            return null;
         var pool = Usable(state, player, purpose);
         if (pool.Pay(cost) is not null)
             return [];
@@ -293,12 +371,12 @@ public static class ManaPayment
         // Snow symbols need snow sources, so the others are paid from non-snow sources where they can be. The permanent
         // whose ability is being paid for goes last: a creature land animating itself would rather stay untapped to attack.
         sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => purpose?.Activating?.Id == x.Id).ToImmutableList();
-        if (remaining.Count + cost.Snow > sources.Count)
+        if (remaining.Count + cost.Snow > sources.Sum(x => x.Amount))
             return null;
         var used = new bool[sources.Count];
         var plan = new List<(Source, Color?)>();
         var ordered = remaining.OrderBy(x => x.Length).ToList();
-        if (!Assign(ordered, 0, sources, used, plan, new int[ordered.Count]))
+        if (!Assign(ordered, 0, sources, used, plan, new int[ordered.Count], []))
             return null;
         for (var snow = 0; snow < cost.Snow; snow++)
         {
@@ -314,15 +392,29 @@ public static class ManaPayment
     /// <summary>
     /// Sources for the requirements from <paramref name="index"/> on, by backtracking. Requirements that are the same
     /// (three generic symbols) take sources in increasing order, so the search doesn't try every ordering of the same
-    /// sources among them, which made a cost that can't be paid take exponentially long to rule out.
+    /// sources among them, which made a cost that can't be paid take exponentially long to rule out. A source that makes
+    /// more than one mana ("add {c}{c}", "add {r}{g}") leaves the rest as <paramref name="spare"/>, which later
+    /// requirements take before another source is tapped.
     /// </summary>
-    static bool Assign(List<ImmutableArray<Color?>> requirements, int index, ImmutableList<Source> sources, bool[] used, List<(Source, Color?)> plan, int[] chosen)
+    static bool Assign(List<ImmutableArray<Color?>> requirements, int index, ImmutableList<Source> sources, bool[] used, List<(Source, Color?)> plan, int[] chosen, List<Color?> spare)
     {
         if (index == requirements.Count)
             return true;
 
         var requirement = requirements[index];
-        var start = index > 0 && requirement.SequenceEqual(requirements[index - 1]) ? chosen[index - 1] + 1 : 0;
+        var same = index > 0 && requirement.SequenceEqual(requirements[index - 1]);
+        var extra = spare.FindIndex(x => requirement.Contains(x));
+        if (extra >= 0)
+        {
+            var kept = spare[extra];
+            spare.RemoveAt(extra);
+            chosen[index] = same ? chosen[index - 1] : -1;
+            if (Assign(requirements, index + 1, sources, used, plan, chosen, spare))
+                return true;
+            spare.Insert(extra, kept);
+            return false;
+        }
+        var start = same ? chosen[index - 1] + 1 : 0;
         for (var i = start; i < sources.Count; i++)
         {
             if (used[i])
@@ -334,8 +426,11 @@ public static class ManaPayment
                 used[i] = true;
                 chosen[index] = i;
                 plan.Add((sources[i], option));
-                if (Assign(requirements, index + 1, sources, used, plan, chosen))
+                var beyond = sources[i].Beyond(option);
+                spare.AddRange(beyond);
+                if (Assign(requirements, index + 1, sources, used, plan, chosen, spare))
                     return true;
+                spare.RemoveRange(spare.Count - beyond.Count, beyond.Count);
                 plan.RemoveAt(plan.Count - 1);
                 used[i] = false;
                 break;

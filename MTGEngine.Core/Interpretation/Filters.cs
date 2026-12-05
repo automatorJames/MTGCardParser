@@ -156,7 +156,19 @@ public static class Filters
         };
 
     /// <summary>The designations the engine tracks: equipped, enchanted, face down, monstrous, modified.</summary>
-    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Enchanted", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained", "Renowned", "Suspected", "Solved"];
+    /// <summary>The places a "cast from …" may name beyond one zone.</summary>
+    public static readonly ImmutableHashSet<string> CastFromPlaces = ["Graveyard", "Exile", "Hand", "Library", "GraveyardOrExile", "GraveyardsOrExile", "AnywhereButHand"];
+
+    /// <summary>Whether a spell was cast from where <paramref name="from"/> names: one zone, "graveyards or exile", "anywhere other than your hand".</summary>
+    static bool SpellCastFrom(GameObject spell, string from) =>
+        from switch
+        {
+            "GraveyardOrExile" or "GraveyardsOrExile" => spell.WasCastWith("FromGraveyard") || spell.WasCastWith("FromExile"),
+            "AnywhereButHand" => spell.CastWith?.Any(x => x.StartsWith("From", StringComparison.Ordinal) && x != "FromHand") == true,
+            _ => spell.WasCastWith("From" + from),
+        };
+
+    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Enchanted", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained", "Renowned", "Suspected", "Solved", "Plotted"];
 
     public static bool Designated(GameState state, GameObject obj, string designation)
     {
@@ -175,6 +187,8 @@ public static class Filters
             "Renowned" => obj.CountersOf("renowned") > 0 || obj.Chosen("Renowned") == "true",
             // A Case that has been solved: recorded on the permanent as it's solved.
             "Solved" => obj.Chosen("Solved") == "true",
+            // A plotted card: in exile, with the turn it was plotted recorded.
+            "Plotted" => obj.Zone == Zone.Exile && obj.Chosen("PlottedTurn") is not null,
             "Suspected" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Suspected") == true && x.ActiveIn(state)),
             "Monstrous" => obj.CountersOf("monstrous") > 0,
             "Modified" => obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous")) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
@@ -447,9 +461,13 @@ public static class Filters
             case CastBy { Relation: "Control", From: null, During: null } cast when obj.Zone == Zone.Stack:
                 return Resolver.Players(state, cast.Player, you, source).Contains(obj.Controller);
             // "Spells you cast this turn cost {1} less": the effect's own duration is the turn, so "this turn" adds nothing.
-            case CastBy { Relation: "Cast", From: { } castFrom, During: null } castFromZone:
-                return obj.Zone == Zone.Stack && obj.WasCastWith("From" + castFrom) && (ctx is not null ? Resolver.Players(castFromZone.Player, ctx) : Resolver.Players(state, castFromZone.Player, you, source)).Contains(obj.Controller);
-            case CastBy { Relation: "Cast", From: null, During: null } cast:
+            // "Spells your opponents cast during your turn": while it's a turn of whose it names.
+            case CastBy { Relation: "Cast", During: { Phase: "Turn", Whose: { } whose } } castDuring
+                when !(ctx is not null ? Resolver.Players(whose, ctx) : Resolver.Players(state, whose, you, source)).Contains(state.ActivePlayer):
+                return false;
+            case CastBy { Relation: "Cast", From: { } castFrom } castFromZone when castFromZone.During is null or { Phase: "Turn", Whose: not null }:
+                return obj.Zone == Zone.Stack && SpellCastFrom(obj, castFrom) && (ctx is not null ? Resolver.Players(castFromZone.Player, ctx) : Resolver.Players(state, castFromZone.Player, you, source)).Contains(obj.Controller);
+            case CastBy { Relation: "Cast", From: null } cast when cast.During is null or { Phase: "Turn", Whose: not null }:
                 return obj.Zone == Zone.Stack && (ctx is not null ? Resolver.Players(cast.Player, ctx) : Resolver.Players(state, cast.Player, you, source)).Contains(obj.Controller);
             // "Creatures with no counters on them".
             case WithCounters { Counters.Count: Fixed { Value: 0 } } none:

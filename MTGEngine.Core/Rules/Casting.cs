@@ -303,9 +303,12 @@ public sealed partial class Game
         // "If mana from a Treasure was spent to cast it": the mana waiting in the pool came from one, and the payment took some of it.
         var manaFrom = total.IsFree ? [] : FloatingManaFrom(player);
         var floating = State.Player(player).Pool.Total;
-        if (!Pay(player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj)))
+        // "Spend this mana only to cast face-down spells": the spell as it is being cast.
+        if (!Pay(player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: options.Contains("FaceDown") ? obj with { FaceDown = true } : obj)))
             return;
         var spent = _lastSpent;
+        if (LastLifeForMana > 0)
+            options.Add(PhyrexianLifePaid);
         if (State.Player(player).Pool.Total < floating)
             foreach (var kind in manaFrom)
                 options.Add("ManaFrom" + kind);
@@ -541,7 +544,13 @@ public sealed partial class Game
     /// </summary>
     public ManaCost CostToCast(GameObject spell, PlayerId player, ManaCost cost, Dictionary<IrNode, ImmutableList<TargetRef>> targets)
     {
-        var asSpell = spell with { Zone = Zone.Stack, Controller = player };
+        // Where it's being cast from is known before the cast is recorded ("spells you cast from your graveyard cost {1} less").
+        var asSpell = spell with
+        {
+            Zone = Zone.Stack,
+            Controller = player,
+            CastWith = spell.Zone == Zone.Stack ? spell.CastWith : (spell.CastWith ?? ImmutableHashSet<string>.Empty).Add("From" + spell.Zone),
+        };
         var reduction = 0;
         var state = State;
 
@@ -622,10 +631,11 @@ public sealed partial class Game
     static ManaCost AsAnyColor(ManaCost cost, bool anyType) =>
         cost with
         {
-            Generic = cost.Generic + cost.Colored.Values.Sum() + cost.Hybrid.Count + cost.TwoOrColors.Count + (anyType ? cost.Colorless + cost.Snow : 0),
+            Generic = cost.Generic + cost.Colored.Values.Sum() + cost.Hybrid.Count + cost.TwoOrColors.Count + cost.Phyrexians.Count + (anyType ? cost.Colorless + cost.Snow : 0),
             Colored = ImmutableDictionary<Color, int>.Empty,
             Hybrid = ImmutableList<ImmutableArray<Color>>.Empty,
             TwoOrColor = null,
+            Phyrexian = null,
             XColor = null,
             Colorless = anyType ? 0 : cost.Colorless,
             Snow = anyType ? 0 : cost.Snow,
@@ -779,6 +789,16 @@ public sealed partial class Game
     }
 
     /// <summary>Whether an additional cost can be paid now: enough to sacrifice, discard, exile, reveal or tap, enough life.</summary>
+    /// <summary>
+    /// Whether a keyword's cost for casting <paramref name="obj"/> from where it is can be paid: a mana cost as the spell
+    /// would cost with what changes it ("spells you cast from your graveyard cost {1} less"), with the mana that may be
+    /// spent on it.
+    /// </summary>
+    bool KeywordCastPayable(Cost cost, GameObject obj, PlayerId player) =>
+        KeywordAbilities.CostOf(cost) is PayMana symbols
+            ? ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaCost.Parse(string.Concat(symbols.Symbols)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))
+            : AdditionalPayable(cost, player, obj.Id, 0);
+
     bool AdditionalPayable(Cost cost, PlayerId player, ObjectId spell, int x)
     {
         var ctx = new EffectContext(this, player, spell, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x);

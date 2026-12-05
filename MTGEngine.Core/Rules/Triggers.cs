@@ -52,6 +52,10 @@ public static class Triggers
         if (evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard, Object: var milled } && after.Object(milled) is { } milledCard && !sources.Any(x => x.Id == milled))
             sources.Add(milledCard);
 
+        // "When this card becomes plotted": the card itself, in exile.
+        if (evt is ChoiceRecorded { Kind: "PlottedTurn", Object: var plotted } && after.Object(plotted) is { Zone: Zone.Exile } plottedCard && !sources.Any(x => x.Id == plotted))
+            sources.Add(plottedCard with { Controller = plottedCard.Owner });
+
         // "Whenever you cast a multicolored spell, you may return this card from your graveyard to your hand", "at the beginning
         // of your upkeep, if this card is in your graveyard, …": cards in graveyards, for the abilities that work there.
         HashSet<ObjectId> inGraveyards = [];
@@ -498,6 +502,10 @@ public static class Triggers
             case PlayerEvent { Event: "GainsControlOfAPermanentFromYou" } takes when evt is ControlChanged taken && before?.Object(taken.Object) is { Zone: Zone.Battlefield } wasMine
                 && wasMine.Controller == source.Controller && taken.Controller != source.Controller:
                 return new Matched(PlayerIs(takes.Player, taken.Controller, source), TargetRef.Of(taken.Controller));
+
+            // "When this card becomes plotted."
+            case EffectEvent { Effect: BecomesAspect { Objects: null or Self, Aspects: [{ Value: "Plotted" }] } } when evt is ChoiceRecorded { Kind: "PlottedTurn" } becamePlotted:
+                return new Matched(becamePlotted.Object == source.Id, TargetRef.Of(source.Id));
 
             // "Whenever you solve a case": the case recorded as solved.
             case PlayerEvent { Event: "SolvesACase" } solves when evt is ChoiceRecorded { Kind: "Solved" } solved && after.Object(solved.Object) is { } solvedCase:

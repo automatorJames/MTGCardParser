@@ -53,7 +53,7 @@ public sealed record CardDefinition(
             keywords = keywords.Add("Flash");
         var colors = keywords.Contains("Devoid") ? ImmutableHashSet<Color>.Empty
             : info.Colors is { } named ? named.Split(',').Select(MTGEngine.Core.Colors.OfSymbol).Where(x => x is not null).Select(x => x.Value).ToImmutableHashSet()
-            : cost.Colored.Keys.Concat(cost.Hybrid.SelectMany(x => x)).Concat(cost.TwoOrColors).ToImmutableHashSet();
+            : cost.Colored.Keys.Concat(cost.Hybrid.SelectMany(x => x)).Concat(cost.TwoOrColors).Concat(cost.Phyrexians.SelectMany(x => x)).ToImmutableHashSet();
         // A transforming card's back face has no mana cost of its own: its mana value is the front's. Any other
         // layout's back face (a split card's other half, a modal card's, an adventure) is cast for its own cost.
         var layout = LayoutOf(rules);
