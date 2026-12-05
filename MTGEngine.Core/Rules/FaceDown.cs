@@ -24,8 +24,17 @@ public sealed partial class Game
         return new CardDefinition("", ManaCost.Free, [], ["Creature"], [], 2, 2, null, abilities, disguised ? ["Ward"] : [], [], card.IsToken);
     }
 
+    /// <summary>The choice recorded on a cloaked permanent: face down it has ward {2}.</summary>
+    public const string Cloaked = "Cloaked";
+
+    /// <summary>A cloaked object's characteristics while face down: the nameless 2/2 with ward {2}.</summary>
+    public static CardDefinition CloakedCard(CardDefinition card) =>
+        new("", ManaCost.Free, [], ["Creature"], [], 2, 2, null,
+            KeywordAbilities.Expand([new KeywordLine([new KeywordInstance("Ward", Cost: new PayMana(["{2}"]))])], false).ToImmutableList(), ["Ward"], [], card.IsToken);
+
     /// <summary>Manifests <paramref name="card"/>: it enters the battlefield face down as a 2/2 creature under <paramref name="controller"/>; a creature card manifested this way can be turned face up for its mana cost.</summary>
-    public ObjectId? Manifest(ObjectId card, PlayerId controller)
+    /// <param name="cloaked">Cloaked rather than manifested: the face-down creature has ward {2}.</param>
+    public ObjectId? Manifest(ObjectId card, PlayerId controller, bool cloaked = false)
     {
         if (State.Object(card) is not { } obj || obj.Zone == Zone.Battlefield)
             return null;
@@ -37,6 +46,8 @@ public sealed partial class Game
         if (!State.Object(card).FaceDown)
             Emit(new TurnedFace(card, FaceDown: true));
         Emit(new ChoiceRecorded(card, "Manifested", "true"));
+        if (cloaked)
+            Emit(new ChoiceRecorded(card, Cloaked, "true"));
         return card;
     }
 

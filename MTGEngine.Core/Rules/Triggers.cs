@@ -38,6 +38,13 @@ public static class Triggers
             sources.Add(leaver);
             leaving = leaver;
         }
+        // "Whenever this creature phases out": what just phased out, as it was.
+        GameObject phasedOut = null;
+        if (evt is PhaseChanged { Out: true, Object: var gone } && before.Object(gone) is { Zone: Zone.Battlefield, PhasedOut: false } wasHere)
+        {
+            sources.Add(wasHere);
+            phasedOut = wasHere;
+        }
         // "When a spell or ability an opponent controls causes you to discard this card": the card itself, now in the graveyard.
         if (evt is Discarded { Card: var thrown } && after.Object(thrown) is { } discardedCard && !sources.Any(x => x.Id == thrown))
             sources.Add(discardedCard);
@@ -59,7 +66,7 @@ public static class Triggers
         foreach (var source in sources)
         {
             // What just left has the abilities it had there, granted ones too ("when it dies or is exiled, return it").
-            var judged = ReferenceEquals(source, leaving) ? before : after;
+            var judged = ReferenceEquals(source, leaving) || ReferenceEquals(source, phasedOut) ? before : after;
             if (judged.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities))
                 continue;
             var abilities = inGraveyards.Contains(source.Id) ? source.Card.Abilities : Characteristics.AbilitiesOf(judged, source);
@@ -607,6 +614,17 @@ public static class Triggers
                 && (actedOn is not ObjectSelector { Filter: var actedFilter } || taken.Object is { } actedId && (after.Object(actedId) ?? before.Object(actedId)) is { } actedObject
                     && Filters.Matches(after, (actedFilter ?? new ObjectFilter()) with { Zone = null }, actedObject with { Zone = Zone.Battlefield }, source.Controller, source.Id)):
                 return taken.Player == source.Controller ? new Matched(true, taken.Object is { } acted ? TargetRef.Of(acted) : TargetRef.Of(taken.Player)) : null;
+
+            // "Whenever this creature phases in", "whenever this creature phases out".
+            case EffectEvent { Effect: Phasing phasing } when evt is PhaseChanged changed && changed.Out == (phasing.Direction == "Out"):
+            {
+                if (phasing.Objects is null or Self)
+                    return new Matched(changed.Object == source.Id, TargetRef.Of(changed.Object));
+                var phased = (changed.Out ? before : after).Object(changed.Object);
+                if (phased is null || phasing.Objects is not ObjectSelector { Filter: var kind } || kind is not null && !Filters.Matches(changed.Out ? before : after, kind with { Zone = null }, phased, source.Controller, source.Id))
+                    return null;
+                return new Matched(true, TargetRef.Of(changed.Object));
+            }
 
             case EffectEvent { Effect: Draw draw } when evt is Drew { Card: not null } drew:
                 return new Matched(PlayerIs(draw.Player, drew.Player, source), TargetRef.Of(drew.Player));

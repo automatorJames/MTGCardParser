@@ -1856,6 +1856,8 @@ public sealed partial class Game
         if (item.Spell is { } giftSpell && State.Object(giftSpell) is { } promised && promised.WasCastWith("GiftPromised"))
             GiveGift(promised);
         var ctx = Interpreter.ExecuteSteps(item.Effects, EffectContext.For(this, item, item.Subject));
+        if (item.Spell is { } epicId && State.Object(epicId) is { } epic && epic.Card.Keywords.Contains("Epic"))
+            BecomeEpic(item, epic.Card.Name);
         if (item.Kind == StackKind.Triggered && item.DelayedId is { } delayedId && State.DelayedTriggers.FirstOrDefault(x => x.Id == delayedId) is not { Repeats: true })
             Emit(new DelayedTriggerRemoved(delayedId));
 
@@ -1900,6 +1902,20 @@ public sealed partial class Game
         var id = new ObjectId(State.NextObjectId);
         Emit(new ObjectCreated(new GameObject(id, card.Card with { IsToken = true }, controller, controller, Zone.Hand)));
         return id;
+    }
+
+    /// <summary>
+    /// Epic: for the rest of the game the spell's controller can't cast spells, and at the beginning of each of their upkeeps
+    /// what the spell did happens again — an ability of an emblem here, where the rules make a copy of the spell.
+    /// </summary>
+    void BecomeEpic(StackItem item, string name)
+    {
+        Emit(new PlayRestricted(new PlayRestriction(item.Controller, "Cast", null, null, item.Controller, null)));
+        var again = item.Effects.Count == 1 ? item.Effects[0] : new Sequence(item.Effects.ToList());
+        var id = new ObjectId(State.NextObjectId);
+        var card = new CardDefinition(name, ManaCost.Free, [], ["Emblem"], [], null, null, null,
+            [new TriggeredAbility(new PhaseEvent(new PhaseRef("Upkeep", "Beginning", new PlayerSelector(PlayerKind.You))), again)], [], [], IsToken: false);
+        Emit(new ObjectCreated(new GameObject(id, card, item.Controller, item.Controller, Zone.Command)));
     }
 
     /// <summary>Rebound: cast from the hand, the spell is exiled as it resolves, and may be cast free at its owner's next upkeep. False for any other spell.</summary>
@@ -2749,6 +2765,11 @@ public sealed partial class Game
         if (TokenSubstituted(controller, original) is { } instead)
             return CreateToken(instead, controller);
         var id = new ObjectId(State.NextObjectId);
+        if (RedirectWith(new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Command), Zone.Battlefield, countered: false).Zone is var elsewhere and not Zone.Battlefield)
+        {
+            Emit(new ObjectCreated(new GameObject(id, original with { IsToken = true }, controller, controller, elsewhere)));
+            return id;
+        }
         Emit(new ObjectCreated(new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Battlefield, EnteredThisTurn: true)));
         Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller));
         CreateExtraTokens(id, controller, () => CreateCopyToken(original, controller));
@@ -2765,6 +2786,12 @@ public sealed partial class Game
             spec = instead with { Tapped = spec.Tapped, Attacking = spec.Attacking };
         var id = new ObjectId(State.NextObjectId);
         var definition = CardDefinition.FromToken(spec);
+        // "If a creature would enter and it wasn't cast, exile it instead": the token is created in exile, and is gone.
+        if (RedirectWith(new GameObject(id, definition, controller, controller, Zone.Command), Zone.Battlefield, countered: false).Zone is var elsewhere and not Zone.Battlefield)
+        {
+            Emit(new ObjectCreated(new GameObject(id, definition, controller, controller, elsewhere)));
+            return id;
+        }
         Emit(new ObjectCreated(new GameObject(id, definition, controller, controller, Zone.Battlefield, Tapped: spec.Tapped, EnteredThisTurn: true, Attacking: spec.Attacking)));
         Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller, spec.Tapped));
         // "Create a tapped and attacking 1/1 red Warrior token": it enters the combat already under way.

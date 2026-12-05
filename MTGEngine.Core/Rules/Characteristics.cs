@@ -94,6 +94,7 @@ public sealed record Characteristics(
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, CardDefinition> _faceDown = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, CardDefinition> _cloaked = new();
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, CardDefinition> _prototyped = new();
 
     /// <summary>A card's prototype: "prototype {1}{w} — 2/2" as its mana cost, the colors of that cost, and that power and toughness.</summary>
@@ -115,7 +116,7 @@ public sealed record Characteristics(
     {
         // A face-down spell or permanent is a nameless, colorless 2/2 creature with no abilities.
         if (obj.FaceDown && obj.Zone is Zone.Battlefield or Zone.Stack)
-            obj = obj with { Card = _faceDown.GetValue(obj.Card, Game.FaceDownCard) };
+            obj = obj with { Card = obj.Chosen(Game.Cloaked) is not null ? _cloaked.GetValue(obj.Card, Game.CloakedCard) : _faceDown.GetValue(obj.Card, Game.FaceDownCard) };
         // Cast for its prototype cost, it has the prototype's mana cost, color, power and toughness.
         else if (obj.WasCastWith("Prototyped") && obj.Zone is Zone.Battlefield or Zone.Stack)
             obj = obj with { Card = _prototyped.GetValue(obj.Card, Prototyped) };
@@ -152,6 +153,7 @@ public sealed record Characteristics(
 
         // Types, subtypes and colors (layers 4 and 5): statics, then effects for a while in the order they began.
         var loseLandAbilities = false;
+        var loseCreatureTypes = false;
         void Change(TypeChange change)
         {
             if (change is null)
@@ -182,6 +184,12 @@ public sealed record Characteristics(
                 subtypes = subtypes.Except(removedSubtypes);
             if (change.RemovesSupertypes is { Count: > 0 } removedSupertypes)
                 supertypes = supertypes.Except(removedSupertypes);
+            // "Loses all creature types": the subtypes that are creature types, and being every one of them (changeling).
+            if (change.RemovesCreatureTypes)
+            {
+                subtypes = subtypes.Where(x => IsLandType(x) || TypeChange.OtherSubtypes.Contains(x)).ToImmutableHashSet();
+                loseCreatureTypes = true;
+            }
         }
         foreach (var (effect, _, source) in statics)
             Change(TypeChangeOf(effect, source));
@@ -379,6 +387,8 @@ public sealed record Characteristics(
                     break;
             }
 
+        if (loseCreatureTypes)
+            keywords.Remove("Changeling");
         return new Characteristics(power, toughness, keywords.ToImmutable(), types, subtypes, colors, lost, restrictions.ToImmutable(), abilities.ToImmutable(), rules.ToImmutable(), supertypes);
     }
 
@@ -701,9 +711,45 @@ public sealed record Characteristics(
     /// <summary>Whether a static's selector, read from <paramref name="source"/>, covers <paramref name="obj"/>.</summary>
     public static bool Covers(GameState state, Selector objects, GameObject source, GameObject obj) => Applies(state, objects, source, obj);
 
+    /// <summary>
+    /// Whether <paramref name="objects"/> names things that aren't on the battlefield in the way a static ability can reach:
+    /// "creature spells you control", "creature cards you own that aren't on the battlefield".
+    /// </summary>
+    public static bool ReachesElsewhere(Selector objects) =>
+        objects switch
+        {
+            Union union => union.Members.Count > 0 && union.Members.All(ReachesElsewhere),
+            ObjectSelector { Quantifier: Quantifier.All, Filter: { With: null or { Count: 0 }, Zone: null, Qualifiers: { Count: > 0 } qualities, Kinds: [{ Value: "Spell" or "Card" } kind], Controller: { Player: PlayerSelector { Kind: PlayerKind.You } } } } =>
+                (kind.Value == "Spell" || qualities.Any(x => x is { Quality: NotOnTheBattlefield, Negated: false }))
+                && qualities.All(x => x.Quality is NotOnTheBattlefield or "Permanent" && !x.Negated || _cardTypes.Contains(x.Quality)),
+            _ => false,
+        };
+
+    const string NotOnTheBattlefield = "NotOnTheBattlefield";
+    static readonly ImmutableHashSet<string> _cardTypes = ["Creature", "Artifact", "Enchantment", "Land", "Planeswalker", "Battle", "Instant", "Sorcery"];
+
+    /// <summary>Whether a spell or a card somewhere else is one <see cref="ReachesElsewhere"/> names, by the types printed on it.</summary>
+    static bool AppliesElsewhere(Selector objects, GameObject source, GameObject obj) =>
+        objects switch
+        {
+            Union union => union.Members.Any(member => AppliesElsewhere(member, source, obj)),
+            ObjectSelector { Filter: { Kinds: [{ Value: var kind }], Qualifiers: var qualities } } when ReachesElsewhere(objects) =>
+                (kind == "Spell" ? obj.Zone == Zone.Stack && obj.Controller == source.Controller : obj.Zone is Zone.Hand or Zone.Library or Zone.Graveyard or Zone.Exile && obj.Owner == source.Controller)
+                && !obj.FaceDown
+                && qualities.All(x => x.Quality switch
+                {
+                    NotOnTheBattlefield => true,
+                    "Permanent" => !obj.Card.Types.Contains("Instant") && !obj.Card.Types.Contains("Sorcery"),
+                    var type => obj.Card.Types.Contains(type) != x.Negated,
+                }),
+            _ => false,
+        };
+
     static bool Applies(GameState state, Selector objects, GameObject source, GameObject obj)
     {
         if (obj.Zone != Zone.Battlefield)
+            return AppliesElsewhere(objects, source, obj);
+        if (ReachesElsewhere(objects))
             return false;
 
         switch (objects)
@@ -727,8 +773,18 @@ public sealed record Characteristics(
 
 /// <summary>A change to an object's card types, subtypes and colors: added to what it has, or instead of it.</summary>
 public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableList<string> Subtypes = null, ImmutableList<Color> Colors = null, bool InAddition = false, ImmutableList<string> Removes = null,
-    ImmutableList<string> RemovesSubtypes = null, ImmutableList<string> RemovesSupertypes = null, ImmutableList<string> Supertypes = null)
+    ImmutableList<string> RemovesSubtypes = null, ImmutableList<string> RemovesSupertypes = null, ImmutableList<string> Supertypes = null, bool RemovesCreatureTypes = false)
 {
+    /// <summary>The aspect "all creature types", as in "loses all creature types".</summary>
+    public const string AllCreatureTypes = "AllCreatureTypes";
+
+    /// <summary>Subtypes of permanents that aren't creature types (land types apart): what "loses all creature types" leaves.</summary>
+    public static readonly ImmutableHashSet<string> OtherSubtypes =
+    [
+        "Equipment", "Vehicle", "Fortification", "Food", "Treasure", "Clue", "Blood", "Gold", "Map", "Powerstone", "Junk", "Incubator", "Contraption", "Attraction", "Spacecraft",
+        "Aura", "Saga", "Shrine", "Curse", "Role", "Class", "Case", "Room", "Cartouche", "Rune", "Background",
+    ];
+
     /// <summary>The subtype vocabularies an aspect can name.</summary>
     public static readonly ImmutableHashSet<string> SubtypeVocabularies = ["CreatureType", "LandType", "ArtifactType", "EnchantmentType", "PlaneswalkerType", "PermanentSubtype", "SpellSubtype"];
 
@@ -739,12 +795,13 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
         return new TypeChange(
             Removes: terms.Where(x => x.Vocabulary == "CardType").Select(x => x.Value).ToImmutableList(),
             RemovesSubtypes: terms.Where(x => SubtypeVocabularies.Contains(x.Vocabulary)).Select(x => x.Value).ToImmutableList(),
-            RemovesSupertypes: terms.Where(x => x.Vocabulary == "Supertype").Select(x => x.Value).ToImmutableList());
+            RemovesSupertypes: terms.Where(x => x.Vocabulary == "Supertype").Select(x => x.Value).ToImmutableList(),
+            RemovesCreatureTypes: terms.Any(x => x.Value == AllCreatureTypes));
     }
 
     /// <summary>Whether every aspect is one <see cref="Removal"/> can take away.</summary>
     public static bool Removable(IEnumerable<Term> aspects) =>
-        aspects.All(x => x.Vocabulary is "CardType" or "Supertype" || SubtypeVocabularies.Contains(x.Vocabulary));
+        aspects.All(x => x.Vocabulary is "CardType" or "Supertype" || SubtypeVocabularies.Contains(x.Vocabulary) || x.Value == AllCreatureTypes);
     /// <summary>The change "is the chosen type", "are mountains", "becomes an artifact" describes; null when an aspect isn't one the engine can apply.</summary>
     public static TypeChange OfAspects(IEnumerable<Term> aspects, bool inAddition, GameObject source)
     {
@@ -769,6 +826,11 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
                     colors ??= ImmutableList.CreateBuilder<Color>();
                     if (MTGEngine.Core.Colors.OfName(aspect.Value) is { } color)
                         colors.Add(color);
+                    break;
+                // "Is all colors."
+                case "SetColor" or "AllColors" when aspect.Value == "AllColors":
+                    colors ??= ImmutableList.CreateBuilder<Color>();
+                    colors.AddRange(MTGEngine.Core.Colors.All);
                     break;
                 case "TypeDesignation" when aspect.Value == "ChosenType" && (source?.Chosen("CreatureType") ?? source?.Chosen("LandType")) is { } chosenType:
                     subtypes.Add(chosenType);

@@ -5,7 +5,7 @@ namespace MTGEngine.Core;
 /// "if that spell is countered this way, exile it instead". Each object is held with its zone-change count, so the
 /// replacement follows the object and not a new one the card becomes after it moves.
 /// </summary>
-public sealed record ZoneReplacement(string Event, ImmutableList<(ObjectId Object, int ZoneChangeCount)> Objects, Zone To, int? ExpiresAfterTurn);
+public sealed record ZoneReplacement(string Event, ImmutableList<(ObjectId Object, int ZoneChangeCount)> Objects, Zone To, int? ExpiresAfterTurn, ObjectFilter Any = null, PlayerId? Controller = null);
 
 /// <summary>"The next time you would draw a card this turn, … instead": what replaces the player's next draw, run as the source's controller's effect.</summary>
 public sealed record DrawReplacement(PlayerId Player, Effect Instead, ObjectId? Source, PlayerId Controller, int? ExpiresAfterTurn, bool Repeats = false);
@@ -89,6 +89,9 @@ public sealed partial class Game
     }
 
     /// <summary>The events a zone replacement can stand in for, as the IR names them.</summary>
+    /// <summary>The event of "would enter and it wasn't cast": a move to the battlefield from anywhere but the stack.</summary>
+    public const string EntersUncast = "EntersUncast";
+
     public static readonly ImmutableHashSet<string> ZoneEvents = ["Die", "Dies", "IsPutIntoAGraveyard", "IsPutIntoAGraveyardFromAnywhere", "LeaveTheBattlefield", "LeavesTheBattlefield", "Countered"];
 
     /// <summary>Sets up a replacement an effect describes: a prevention shield for damage, a zone replacement for dying or leaving. False when it's neither.</summary>
@@ -146,6 +149,13 @@ public sealed partial class Game
             var (from, fromSelector) = Fix(modifier.From, ctx, choose: true);
             Emit(new ShieldCreated(new PreventionShield(0, ctx.Controller, ctx.Source, null, modifier.Kind == "Combat", to, toSelector,
                 from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime, Modifier: modifier.Amount)));
+            return true;
+        }
+
+        // "Until end of turn, if a creature would enter and it wasn't cast, exile it instead": whatever fits, while it lasts.
+        if (ZoneReplacementOf(replacement) is { Event: EntersUncast, Subject: ObjectSelector { Filter: var entering } } uncast)
+        {
+            Emit(new ZoneReplacementCreated(new ZoneReplacement(uncast.Event, [], uncast.To, expires ?? State.Turn, entering ?? new ObjectFilter(), ctx.Controller)));
             return true;
         }
 
@@ -372,7 +382,12 @@ public sealed partial class Game
     /// </summary>
     public static (Selector Subject, string Event, Zone To, int Position, bool Shuffle, Effect Then, bool Optional)? ZoneReplacementOf(Replacement replacement)
     {
-        if (replacement.Would is not ObjectEvent { Events: [var name, ..] } would || !ZoneEvents.Contains(name))
+        if (replacement.Would is not ObjectEvent { Events: [var name, ..] } would)
+            return null;
+        // "If a creature would enter and it wasn't cast, exile it instead."
+        if (name is "EntersTheBattlefield" or "Enters" && would is { While: WasCast { Negated: true }, Subject: ObjectSelector { Quantifier: Quantifier.Any } } && replacement.Instead is Exile { Objects: Reference })
+            return (would.Subject, EntersUncast, Zone.Exile, -1, false, null, false);
+        if (!ZoneEvents.Contains(name))
             return null;
         var optional = replacement.Instead is Optional;
         var stated = InsteadEffect(optional ? ((Optional)replacement.Instead).Effect : replacement.Instead);
@@ -420,11 +435,16 @@ public sealed partial class Game
             "LeaveTheBattlefield" or "LeavesTheBattlefield" => obj.Zone == Zone.Battlefield && zone != Zone.Battlefield,
             "Countered" => countered,
             "LeaveTheStack" => obj.Zone == Zone.Stack,
+            EntersUncast => zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack),
             _ => false,
         };
 
+        // What would enter is judged as the permanent it would be.
+        GameObject Judged(string name) => name == EntersUncast ? obj with { Zone = Zone.Battlefield } : obj;
+
         foreach (var replacement in State.ZoneReplacementList)
-            if (replacement.To != zone && Fits(replacement.Event) && replacement.Objects.Contains((obj.Id, obj.ZoneChangeCount)))
+            if (replacement.To != zone && Fits(replacement.Event)
+                && (replacement.Objects.Contains((obj.Id, obj.ZoneChangeCount)) || replacement.Any is { } any && Filters.Matches(State, any with { Zone = null }, Judged(replacement.Event), replacement.Controller ?? obj.Controller, null)))
                 return new Redirection(replacement.To);
 
         foreach (var source in State.Battlefield.ToList())
@@ -434,7 +454,7 @@ public sealed partial class Game
                     var applies = found.Subject switch
                     {
                         Self => obj.Id == source.Id,
-                        ObjectSelector selector => Filters.Matches(State, selector.Filter with { Zone = null }, obj, source.Controller, source.Id, selector.Other ? source.Id : null),
+                        ObjectSelector selector => Filters.Matches(State, selector.Filter with { Zone = null }, Judged(found.Event), source.Controller, source.Id, selector.Other ? source.Id : null),
                         _ => false,
                     };
                     if (!applies)

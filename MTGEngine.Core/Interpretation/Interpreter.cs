@@ -222,11 +222,12 @@ public static class Interpreter
                 return ExecuteSteps(sequence.Steps, ctx);
 
             // "Repeat this process" (once more, when the condition it sits in held), "repeat this process six more times": asks the outermost run for more passes.
+            // "You may repeat this process any number of times" is one more each time it's taken up; "repeat this process once" is one, said the first time through.
             case Repeat { ForEach: null } repeat:
-                if (repeat.Times is null)
+                if (repeat.Times is null or Special { Kind: "AnyNumberOfTimes" })
                     game.RepeatsRemaining += 1;
                 else if (game.RepeatPass == 0)
-                    game.RepeatsRemaining += Quantities.Evaluate(repeat.Times, ctx) ?? 0;
+                    game.RepeatsRemaining += repeat.Times is Special { Kind: "Once" } ? 1 : Quantities.Evaluate(repeat.Times, ctx) ?? 0;
                 return ctx;
 
             // "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield": each in turn, for themselves.
@@ -1050,6 +1051,15 @@ public static class Interpreter
             case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Suspected" }], Negated: false } suspected:
                 return Execute(new KeywordAction([new KeywordInstance("Suspect")], Objects: suspected.Objects ?? new Self()), ctx);
 
+            // "It's no longer suspected", "all suspected creatures are no longer suspected": what suspecting gave ends (KeywordActions, Suspect).
+            case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Suspected" }], Negated: true } cleared:
+            {
+                var freed = cleared.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(cleared.Objects, ctx);
+                foreach (var held in state.Temporary.Where(x => freed.Contains(x.Target) && x.Restrictions?.Contains("Suspected") == true).ToList())
+                    game.Emit(new TemporaryEffectEnded(held));
+                return ctx with { Last = freed.Select(TargetRef.Of).ToImmutableList() };
+            }
+
             // "It becomes renowned": recorded on the permanent (Filters.Designated).
             // A Case becomes solved the same way.
             case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Renowned" or "Solved" } designation], Negated: false } renowned:
@@ -1156,7 +1166,10 @@ public static class Interpreter
                     if (zone == Zone.Battlefield && !obj.Card.IsPermanentCard)
                         continue;
                     // "On their choice of the top or bottom of their library": the owner chooses.
-                    var at = change.To.Position == "TopOrBottom" ? (game.Decide(new YesNo(obj.Owner, $"Put {obj.Card.Name} on top of your library?")).Yes ? 0 : int.MaxValue) : position;
+                    var at = change.To.Position == "TopOrBottom" ? (game.Decide(new YesNo(obj.Owner, $"Put {obj.Card.Name} on top of your library?")).Yes ? 0 : int.MaxValue)
+                        // "Puts it into their library second from the top or on the bottom."
+                        : change.To.Position == "SecondFromTheTopOrBottom" ? (game.Decide(new YesNo(obj.Owner, $"Put {obj.Card.Name} second from the top of your library?")).Yes ? 1 : int.MaxValue)
+                        : position;
                     var arriving = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield;
                     game.MoveToZone(id, zone, controller ?? (zone == Zone.Battlefield ? ctx.Controller : null), change.Tapped, at, attachTo: host is { } worn && worn != id ? host : null);
                     // "Return it to the battlefield transformed."
@@ -1285,6 +1298,18 @@ public static class Interpreter
                             var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", Colors.All.Select(x => x.ToString()).ToImmutableList()));
                             var color = Colors.All[Math.Clamp(pick.Index, 0, 4)];
                             game.Emit(new ManaAdded(ctx.Controller, color, count));
+                            break;
+                        }
+                        // "Add two mana of different colors": a color for each, none twice.
+                        case ManaChoice { Choice: "DifferentColors" } different:
+                        {
+                            var left = Colors.All.ToList();
+                            for (var n = Math.Min(Quantities.Evaluate(different.Count, ctx) ?? 2, left.Count); n > 0; n--)
+                            {
+                                var color = left[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Choose a color", left.Select(x => x.ToString()).ToImmutableList())).Index, 0, left.Count - 1)];
+                                left.Remove(color);
+                                game.Emit(new ManaAdded(ctx.Controller, color, 1));
+                            }
                             break;
                         }
                         // "Add one mana of the chosen color": the color chosen as the source entered.

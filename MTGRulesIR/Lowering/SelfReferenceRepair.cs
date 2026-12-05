@@ -187,6 +187,9 @@ public static class SelfReferenceRepair
             if (i > 0 && steps[i - 1] is ChooseEffect { From: [ObjectSelector { Binding: { } several }] } && step is ForEachOf { Effect: { } repeated } each
                 && WithObjects(repeated, new Reference(several, "them")) is { } onEach)
                 step = each with { Effect = onEach };
+            // "Cloak the top card of your library, then attach this equipment to it": what was just put onto the battlefield.
+            if (i > 0 && steps[i - 1] is KeywordAction { Actions: [{ Keyword: "Cloak" or "Manifest" }] } && step is Attach { Attachment: Self, To: Self } worn)
+                step = worn with { To = new ObjectSelector(Quantifier.Those, new ObjectFilter()) };
             // "Choose up to one target creature. If it's suspected, exile it. Otherwise, suspect it": each "it" is the one chosen.
             if (i > 0 && steps[i - 1] is ChooseEffect { From: [ObjectSelector { Binding: { } picked }] } && step is Conditional { If: ObjectIs { Object: Reference about }, Then: { } then } judged
                 && about.Binding == picked && WithObjects(then, new Reference(picked, "it")) is { } done)
@@ -311,6 +314,24 @@ public static class SelfReferenceRepair
                     result.RemoveAt(i--);
                 }
         return result;
+    }
+
+    /// <summary>
+    /// "Choose any target. Draw three cards, then discard a card. {this} deals damage … to that permanent or player":
+    /// the choice is a target like any other, and "that permanent or player" is it.
+    /// </summary>
+    public static List<Ability> ChosenAnyTarget(List<Ability> abilities)
+    {
+        if (!abilities.Any(ability => NodeWalker.Nodes(ability).Any(n => n is ChooseEffect { Kinds: ["AnyTarget"], From: null or { Count: 0 } })))
+            return abilities;
+        const string binding = "#any";
+        var target = new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Any), nameof(ObjectKind))]), Binding: binding);
+        return abilities.Select(ability => (Ability)Rewrite(ability, n => n switch
+        {
+            ChooseEffect { Kinds: ["AnyTarget"], From: null or { Count: 0 } } choose => choose with { Kinds = null, From = [target] },
+            Reference { Binding: null, Text: "that permanent or player" } named => named with { Binding = binding },
+            _ => n,
+        })).ToList();
     }
 
     public static IrNode Rewrite(IrNode node, Func<IrNode, IrNode> fix)

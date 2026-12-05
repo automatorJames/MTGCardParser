@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Airbend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
+    public static readonly HashSet<string> Supported = ["Airbend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
     static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
@@ -276,12 +276,13 @@ public static class KeywordActions
                     break;
                 }
                 // Manifest: the top card of your library (or what's named) onto the battlefield face down as a 2/2 creature.
-                case "Manifest":
+                // Cloak: the same, with ward {2} while it's face down.
+                case "Manifest" or "Cloak":
                 {
                     var cards = action.Objects is { } named ? Resolver.Objects(named, ctx) : ctx.State.Player(ctx.Controller).Library.Take(amount).ToImmutableList();
                     List<TargetRef> manifested = [];
                     foreach (var card in cards.ToList())
-                        if (game.Manifest(card, ctx.Controller) is { } id)
+                        if (game.Manifest(card, ctx.Controller, keyword.Keyword == "Cloak") is { } id)
                             manifested.Add(TargetRef.Of(id));
                     ctx = ctx with { Last = manifested.ToImmutableList(), Affected = manifested.ToImmutableList() };
                     break;

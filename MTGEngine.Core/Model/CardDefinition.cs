@@ -298,6 +298,14 @@ public sealed record CardDefinition(
         var list = abilities.ToList();
         for (var i = 1; i < list.Count; i++)
         {
+            // "Creatures you control are the chosen type. The same is true for creature spells you control and creature cards you
+            // own that aren't on the battlefield": the same change, for those.
+            if (list[i] is StaticAbility { Effect: SameIsTrueFor { Keywords: null or { Count: 0 }, Objects: { } elsewhere }, While: null }
+                && list[i - 1] is StaticAbility { Effect: BecomesAspect { Negated: false, Duration: null } aspect } said && Characteristics.ReachesElsewhere(elsewhere))
+            {
+                list[i] = said with { Effect = aspect with { Objects = elsewhere } };
+                continue;
+            }
             if (list[i] is not StaticAbility { Effect: SameIsTrueFor { Keywords: { Count: > 0 } keywords, Objects: null }, While: null })
                 continue;
             switch (list[i - 1])
