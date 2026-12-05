@@ -217,7 +217,7 @@ public static class InterpreterSupport
     static readonly HashSet<string> _objectEvents =
     [
         "EntersTheBattlefield", "CountersRemoved", "BecomesRenowned", "IsReturnedToHand", "DealsCombatDamageToEnchantedPlayer", "IsReturnedToYourHandFromTheBattlefield", "IsReturnedToAPlayersHand",
-        "IsPutIntoAGraveyardFromAnywhereOtherThanTheBattlefield", "PutIntoAnOpponentsGraveyardFromTheirLibrary", "PutIntoExile", "ExiledFromYourGraveyard", "DealsDamageToACreatureOrOpponent", "PutIntoAGraveyardFromAnywhere", "BecomesSaddled", "BlocksTwoOrMoreCreatures", "DealsNoncombatDamageToAnOpponent", "ExiledFromGraveyardsOrTheBattlefield", "ControlLost", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
+        "IsPutIntoAGraveyardFromAnywhereOtherThanTheBattlefield", "PutIntoAnOpponentsGraveyardFromTheirLibrary", "PutIntoExile", "ExiledFromYourGraveyard", "DealsDamageToACreatureOrOpponent", "PutIntoAGraveyardFromAnywhere", "IsReturnedToYourHand", "BecomesSaddled", "BlocksTwoOrMoreCreatures", "DealsNoncombatDamageToAnOpponent", "ExiledFromGraveyardsOrTheBattlefield", "ControlLost", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
         "IsPutIntoAGraveyard", "LeavesTheBattlefield", "LeavesTheBattlefieldWithoutDying", "IsPutIntoExileFromTheBattlefield", "Attacks", "AttacksOrBlocks",
         "CrewsAVehicle", "AttacksAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
@@ -370,6 +370,10 @@ public static class InterpreterSupport
                 foreach (var qualifier in abilities.Qualifiers ?? [])
                     replaced.Add(qualifier);
             }
+        // "Whenever you put one or more counters on a permanent": counters of any kind, read by the trigger.
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is EffectEvent { Effect: PutCounters { Counters.Kind: null } ofAnyKind })
+                replaced.Add(ofAnyKind);
         // "Unless its controller has this deal 5 damage to them": the damage is the payment (Interpreter UnlessPaid).
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is UnlessPaid { Payment: { Cost: ActionCost { Action: DealDamage { Portions: [{ To: null or Reference }] } } } taken })
@@ -488,7 +492,7 @@ public static class InterpreterSupport
             ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "DifferentColors" or ManaPayment.AnyColorAmong or "TheChosenColor" or "ThatColor" or "AnyTypeProduced" or "AnyTypeCouldProduce" or "AnyColorCouldProduce") } choice => $"ManaChoice.{choice.Choice}",
             ManaChoice { Choice: "AnyTypeCouldProduce" or "AnyColorCouldProduce", Producer: null } => "ManaChoice.CouldProduce.Producer",
             Destroy { Manner: not (null or "CantBeRegenerated") } destroy when destroy is not { Manner: "AtRandom", Objects: ObjectSelector { Quantifier: Quantifier.Count } } => $"Destroy.{destroy.Manner}",
-            Exile { Until: not (null or UntilThisLeaves) } => "Exile.Until",
+            Exile { Until: not (null or UntilThisLeaves or UntilEvent) } => "Exile.Until",
             CombatEncounterEvent encounter when !Triggers.EncounterKinds.Contains(encounter.Encounter) => $"CombatEncounterEvent.{encounter.Encounter}",
             RevealUntil { Until: not PlayerAction { What: ObjectSelector } } => "RevealUntil.Until",
             CantPlay { Verb: not ("Cast" or "Play") } cantPlay => $"CantPlay.{cantPlay.Verb}",
@@ -496,7 +500,7 @@ public static class InterpreterSupport
             Union { Members.Count: 0 } => "Union.Empty",
             Phasing { Duration: not (null or UntilThisLeaves) } => "Phasing.Duration",
             AssignsNoCombatDamage { Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "AssignsNoCombatDamage.Duration",
-            ActedOn { Action: not ("Cast" or "Drawn" or "Discarded" or "CycledOrDiscarded" or "Sacrificed") } or ActedOn { Span: not ("ThisTurn" or null) } => "ActedOn",
+            ActedOn { Action: not ("Cast" or "Drawn" or "Discarded" or "CycledOrDiscarded" or "Sacrificed" or "PutIntoAGraveyardFromTheBattlefield") } or ActedOn { Span: not ("ThisTurn" or null) } => "ActedOn",
             DistinctCount { Aspect: not ("Color" or "Colors" or "CardType" or "CardTypes" or "CreatureType" or "CreatureTypes" or "Name" or "Names" or "BasicLandTypes" or "BasicLandType" or "ManaValues" or "ManaValue" or "PermanentTypes" or "Power" or "Powers") } distinct => $"DistinctCount.{distinct.Aspect}",
             DistributeCounters { Among: not ObjectSelector } => "DistributeCounters.Untargeted",
             ExtraLandPlays { EachTurn: false } oneTurn when !(oneTurn.Duration is null or ThisTurn && oneTurn.Count is Fixed) => "ExtraLandPlays.Duration",
@@ -539,7 +543,7 @@ public static class InterpreterSupport
             UnlessPaid { Payment.Cost: ActionCost { Action: var unlessAction } } when !Game.PayableActions.Contains(unlessAction.GetType()) && unlessAction is not DealDamage { Portions: [{ To: null or Reference }] } => $"UnlessPaid[ActionCost.{unlessAction.GetType().Name}]",
             UnlessPaid { Payment.Cost: not (PayMana or PayLife or ActionCost or CostChoice) } unless when KeywordAbilities.CostOf(unless.Payment.Cost) is not (PayMana or PayLife or ActionCost) => $"UnlessPaid[{unless.Payment.Cost?.GetType().Name}]",
             UnlessPaid { Payment.Cost: CostChoice { Options: var unlessChoices } } when unlessChoices.Any(c => KeywordAbilities.CostOf(c) is not (PayMana or PayLife or ActionCost or CompoundCost)) => "UnlessPaid[CostChoice.Option]",
-            UnlessPaid { Payment.PerEach: not null, Payment.Cost: not PayMana } => "UnlessPaid.PerEach",
+            UnlessPaid { Payment.PerEach: not null, Payment.Cost: not PayMana } perEach when !(perEach is { Effect: CombatRestriction, Payment.Cost: ActionCost } && Game.PerCreatureTax(perEach.Payment.PerEach)) => "UnlessPaid.PerEach",
             CombatRestriction { Modifiers: { Count: > 0 } modifiers } when modifiers.Any(x => x is not ("Alone" or "Except")) => "CombatRestriction.Modifiers",
             CombatRestriction { By: not (null or Self or ObjectSelector or Union) } => "CombatRestriction.By",
             CombatRestriction restriction when restriction.Cant.Any(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles")) => $"CombatRestriction.Cant.{restriction.Cant.First(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles"))}",
@@ -553,7 +557,7 @@ public static class InterpreterSupport
             CantBeTargeted { Objects: PlayerSelector } => "CantBeTargeted.Players",
             CantBeTargeted { Objects: Union { Members: var members } } when members.Any(x => x is PlayerSelector) => "CantBeTargeted.Players",
             CantBeTargeted { Duration: { } duration } when !Keeps(duration) => $"CantBeTargeted.Duration[{Describe(duration)}]",
-            EffectEvent { Effect: not (Draw or Sacrifice or Discard or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null or ObjectSelector } or ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector } or Tap { Objects: ObjectSelector } or Phasing { Objects: null or Self or ObjectSelector, Direction: "In" or "Out" }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
+            EffectEvent { Effect: not (Draw or Sacrifice or Discard or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null or ObjectSelector } or ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector } or Tap { Objects: ObjectSelector } or EntersBattlefield { Objects: ObjectSelector, States: ["Tapped"], With: null or { Count: 0 } } or Phasing { Objects: null or Self or ObjectSelector, Direction: "In" or "Out" }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
             EffectEvent { Effect: KeywordAction { Actions: [var acted] } } when !KeywordActions.Supported.Contains(acted.Keyword) => $"EffectEvent.KeywordAction.{acted.Keyword}",
             EffectEvent { Effect: DealDamage { Portions: [{ To: not (null or Self or PlayerSelector or ObjectSelector) } or { Amount: not (null or Bound { Value: Fixed }) }] } } => "EffectEvent.DealDamage.Portion",
             CombatRestriction { Duration: { } duration } when !Keeps(duration) => $"CombatRestriction.Duration[{Describe(duration)}]",
@@ -655,6 +659,10 @@ public static class InterpreterSupport
             Optional { Effect: ExtraLandPlays { EachTurn: true, Duration: null, Count: Fixed or Special { Kind: "AnyNumber" } } } => true,
             // Attack and block taxes, paid as attackers or blockers are declared.
             UnlessPaid { Effect: CombatRestriction { Cant: var taxed, If: null, Modifiers: null or { Count: 0 } }, Payment: { Cost: PayMana or ActionCost, Player: null } } when taxed.All(x => x is "Attack" or "Block" or "BeBlocked") => true,
+            // "… pays {x} for each of those creatures, where x is the number of enchantments you control."
+            LetVariable { Effect: UnlessPaid { Effect: CombatRestriction { Cant: var taxedX, If: null, Modifiers: null or { Count: 0 } }, Payment: { Cost: PayMana, Player: null } } } when taxedX.All(x => x is "Attack" or "Block" or "BeBlocked") => true,
+            // "Gets +x/+0, where x is the number of mountains you control."
+            LetVariable perX when CardDefinition.PumpPerX(perX) is { } pumpPerX => IsStaticHandled(pumpPerX),
             MayNotUntap => true,
             CanBlock { Only: not null, Count: null } => true,
             CanBlock { Count: "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber", Period: null or "EachCombat" } => true,

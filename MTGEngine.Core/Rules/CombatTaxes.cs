@@ -19,7 +19,14 @@ public sealed partial class Game
                 continue;
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
             {
-                if (ability.Effect is not UnlessPaid { Effect: CombatRestriction restriction } tax || !restriction.Cant.Contains(action))
+                var effect = ability.Effect;
+                // "… unless their controller pays {x} for each of those creatures, where x is the number of enchantments you control": the tax with its x as it is now.
+                if (effect is LetVariable { Effect: UnlessPaid { Payment.Cost: PayMana { Symbols: var symbols } } variable, Definition: var definition })
+                {
+                    var x = Math.Max(0, Quantities.Evaluate(definition, Context(source.Controller, source.Id)) ?? 0);
+                    effect = variable with { Payment = variable.Payment with { Cost = new PayMana(symbols.Select(s => s.Equals("{x}", StringComparison.OrdinalIgnoreCase) ? $"{{{x}}}" : s).ToList()) } };
+                }
+                if (effect is not UnlessPaid { Effect: CombatRestriction restriction } tax || !restriction.Cant.Contains(action))
                     continue;
                 if (ability.While is { } condition && Conditions.Evaluate(condition, Context(source.Controller, source.Id)) != true)
                     continue;
@@ -27,6 +34,11 @@ public sealed partial class Game
             }
         }
     }
+
+    /// <summary>Whether a tax's "for each" counts the creatures it is paid for ("for each creature they control that's attacking you", "for each of those creatures").</summary>
+    public static bool PerCreatureTax(Quantity each) =>
+        each is not null && (each is CountOf { Of: Reference }
+            || MTGRulesIR.Lowering.NodeWalker.Nodes(each).Any(x => x is InCombatWith or Qualifier { Quality: "Attacking" or "Blocking" }));
 
     EffectContext Context(PlayerId controller, ObjectId? source) =>
         new(this, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
@@ -90,7 +102,7 @@ public sealed partial class Game
     ImmutableList<ObjectId> PayCombatTax(UnlessPaid tax, GameObject source, PlayerId payer, List<ObjectId> covered, string verb)
     {
         var payment = tax.Payment;
-        var perCreature = payment.PerEach is { } each && (MTGRulesIR.Lowering.NodeWalker.Nodes(each).Any(x => x is InCombatWith) || each is CountOf { Of: Reference });
+        var perCreature = PerCreatureTax(payment.PerEach);
         var times = payment.PerEach is null ? 1 : perCreature ? covered.Count : Math.Max(0, Quantities.Evaluate(payment.PerEach, Context(payer, source.Id)) ?? 1);
         switch (KeywordAbilities.CostOf(payment.Cost))
         {
@@ -112,6 +124,19 @@ public sealed partial class Game
             case ActionCost { Action: var action }:
             {
                 var ctx = Context(payer, source.Id);
+                // "… sacrifices a land of their choice for each green creature they control that's attacking": once for each creature, for as many as are paid for.
+                if (perCreature)
+                {
+                    var paid = ImmutableList.CreateBuilder<ObjectId>();
+                    foreach (var creature in covered)
+                    {
+                        if (!ActionPayable(action, payer, source.Id, 0) || !Decide(new YesNo(payer, $"{Interpreter.Describe(action)} so {State.Object(creature)?.Card.Name} may {verb}?")).Yes)
+                            break;
+                        ctx = Interpreter.Execute(action, ctx);
+                        paid.Add(creature);
+                    }
+                    return paid.ToImmutable();
+                }
                 for (var i = 0; i < times; i++)
                     if (!ActionPayable(action, payer, source.Id, 0))
                         return [];

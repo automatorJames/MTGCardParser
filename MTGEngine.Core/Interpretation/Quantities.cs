@@ -86,6 +86,10 @@ public static class Quantities
                     "Drawn" => events.OfType<Drew>().Count(x => players.Contains(x.Player) && x.Card is not null),
                     "Discarded" or "CycledOrDiscarded" => events.OfType<Discarded>().Count(x => players.Contains(x.Player) && Fits(x.Card)),
                     "Sacrificed" => events.OfType<Sacrificed>().Count(x => players.Contains(x.Player) && Fits(x.Object)),
+                    // "The number of artifacts that were put into graveyards from the battlefield this turn": each as it last was there, tokens too.
+                    "PutIntoAGraveyardFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && x.To == Zone.Graveyard
+                        && (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object)) is { } buried
+                        && Filters.Matches(ctx.State, rest with { Kinds = acted.Filter.Kinds }, (ctx.State.LastKnownOf(x.Object) ?? buried) with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx)),
                     _ => null,
                 };
             }

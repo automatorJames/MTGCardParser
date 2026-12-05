@@ -609,8 +609,43 @@ public sealed record CardDefinition(
             // "Enchanted creature gets -x/-x, where x is …": a pump of -1/-1 for each of what x counts.
             EffectLine { Effect: LetVariable { Effect: Pump { Duration: null, PerEach: null } pump, Definition: var x } } when PerX(pump.Power) is { } power && PerX(pump.Toughness) is { } toughness
                 => new StaticAbility(pump with { Power = new Fixed(power), Toughness = new Fixed(toughness), PerEach = x }),
+            // "Equipped creature has first strike and gets +x/+0, where x is …": each pump of the sequence likewise.
+            EffectLine { Effect: LetVariable { Effect: Sequence } several } when PumpPerX(several) is { } pumps => new StaticAbility(pumps),
+            // "As long as it's your turn …, this creature gets +x/+0, where x is the number of mountains you control": the same, under its condition.
+            StaticAbility { Effect: LetVariable variable } conditional when PumpPerX(variable) is { } pumped => conditional with { Effect = pumped },
+            // "Creatures can't attack you … unless their controller pays {x} for each of those creatures, where x is …": the tax, its x read as it is paid (Game.CombatTaxes).
+            EffectLine { Effect: LetVariable { Effect: UnlessPaid { Effect: CombatRestriction, Payment.Cost: PayMana } } taxed } => new StaticAbility(taxed),
             _ => ability,
         };
+
+    /// <summary>
+    /// "Gets +x/+0, where x is …" as the standing pump it is: +1/+0 for each of what x counts; a sequence of pumps has each
+    /// of its pumps that names x read so and the others left as they are. Null when anything else is in it.
+    /// </summary>
+    public static Effect PumpPerX(LetVariable let)
+    {
+        Effect Read(Effect step) =>
+            step is Pump { Duration: null, PerEach: null } pump && PerX(pump.Power) is { } power && PerX(pump.Toughness) is { } toughness
+                ? power == 0 && toughness == 0 ? pump : pump with { Power = new Fixed(power), Toughness = new Fixed(toughness), PerEach = let.Definition }
+                : null;
+        switch (let.Effect)
+        {
+            case Pump only:
+                return Read(only);
+            case Sequence { Steps: { Count: > 0 } steps } sequence when steps.All(x => Read(x) is not null):
+            {
+                // "Enchanted creature has flying …, and it gets +x/+x": "it" is what the step before named.
+                List<Effect> read = [];
+                foreach (var step in steps.Select(Read).Cast<Pump>())
+                    read.Add(step.Objects is Reference { Binding: var binding } && read.OfType<Pump>().LastOrDefault(x => x.Objects is ObjectSelector named && (binding is null || named.Binding == binding)) is { } before
+                        ? step with { Objects = before.Objects }
+                        : step);
+                return sequence with { Steps = read };
+            }
+            default:
+                return null;
+        }
+    }
 
     /// <summary>A pump amount as a multiple of x: x is 1, -x is -1, 0 is 0; null for any other.</summary>
     static int? PerX(Quantity amount) =>

@@ -600,6 +600,12 @@ public static class Triggers
                     Filter = cast.Filter with { Kinds = cast.Filter.Kinds?.Select(x => x.Value == nameof(ObjectKind.Card) ? new Term(nameof(ObjectKind.Spell), nameof(ObjectKind)) : x).ToList() },
                 }), evt, source, after, before);
 
+            // "Whenever a permanent you control enters tapped, untap it."
+            case EffectEvent { Effect: EntersBattlefield { Objects: ObjectSelector entering, States: ["Tapped"] } } when evt is ZoneMoved { To: Zone.Battlefield, Tapped: true } tappedIn:
+                return after.Object(tappedIn.Object) is { Zone: Zone.Battlefield } cameTapped && Filters.Matches(after, entering.Filter, cameTapped, source.Controller, source.Id, entering.Other ? source.Id : null)
+                    ? new Matched(true, TargetRef.Of(tappedIn.Object), Bound: tappedIn.Object)
+                    : null;
+
             // "Whenever you put one or more -1/-1 counters on a creature", "whenever you put one or more +1/+1 counters on this creature":
             // counters put by this controller's effects (or, where no one put them, on something they control); "that many" is how many.
             case EffectEvent { Effect: PutCounters put } when evt is CountersChanged { Delta: > 0 } placed:
@@ -774,7 +780,7 @@ public static class Triggers
                     Subject(trigger, burner, source, after, before) is { Fires: true } burn ? burn with { Subject = burned.Target, Bound = burner, Amount = burned.Amount } : null,
                 "ExiledFromGraveyardsOrTheBattlefield" when evt is ZoneMoved { From: Zone.Graveyard or Zone.Battlefield, To: Zone.Exile } away =>
                     Subject(trigger, away.Object, source, after, before, judgedIn: Zone.Exile),
-                "IsReturnedToYourHandFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } toMine && after.Object(toMine.Object)?.Owner == source.Controller =>
+                "IsReturnedToYourHandFromTheBattlefield" or "IsReturnedToYourHand" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } toMine && after.Object(toMine.Object)?.Owner == source.Controller =>
                     Subject(trigger, toMine.Object, source, after, before),
                 // "Whenever a permanent is returned to a player's hand, that player discards a card": the ability is about the player.
                 "IsReturnedToAPlayersHand" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } toTheirs && after.Object(toTheirs.Object) is { } returned =>
