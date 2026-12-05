@@ -342,7 +342,15 @@ public static class Resolver
                 return result;
             }
             case Reference reference:
-                return Referenced(reference, ctx).Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList();
+            {
+                var named = Referenced(reference, ctx).Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList();
+                if (named.Count > 0 || reference.Text is not ("that player" or "the player"))
+                    return named;
+                // "Choose two target creatures controlled by the same opponent. That player chooses and sacrifices one of
+                // those creatures": no player was named, so it is the one who controls what was.
+                var controllers = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)?.Controller).Where(x => x is not null).Select(x => x.Value).Distinct().ToImmutableList();
+                return controllers.Count == 1 ? controllers : [];
+            }
             case Union union:
                 return union.Members.SelectMany(x => Players(x, ctx)).Distinct().ToImmutableList();
             case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } players:

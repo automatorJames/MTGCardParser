@@ -2335,6 +2335,15 @@ public static class Interpreter
             return ctx;
         }
 
+        // "Choose target creature", "choose two target creatures controlled by the same player", "choose any number of
+        // target creatures": the targets were chosen as the spell was cast or the ability put on the stack; what follows
+        // ("that creature", "those creatures", "one of them") is about them.
+        if (choose.From is [ObjectSelector { Quantifier: Quantifier.Target }, ..])
+        {
+            var targeted = choose.From.SelectMany(x => Resolver.Targets(x, ctx)).Distinct().ToImmutableList();
+            return ctx with { Affected = targeted, Last = targeted };
+        }
+
         if (choose.From is [PlayerSelector players, ..])
             return ctx with { Last = Resolver.Players(players, ctx).Select(TargetRef.Of).ToImmutableList() };
 

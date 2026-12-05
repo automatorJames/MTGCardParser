@@ -136,10 +136,10 @@ public static class Quantities
                     return null;
                 return scaled.Factor switch
                 {
-                    "Half" => scaled.Rounding == "Up" ? (value.Value + 1) / 2 : value.Value / 2,
+                    "Half" => scaled.Rounding is "Up" or "RoundedUp" ? (value.Value + 1) / 2 : value.Value / 2,
                     "Twice" => value * 2,
                     "ThreeTimes" => value * 3,
-                    "AThird" => scaled.Rounding == "Up" ? (value.Value + 2) / 3 : value.Value / 3,
+                    "AThird" => scaled.Rounding is "Up" or "RoundedUp" ? (value.Value + 2) / 3 : value.Value / 3,
                     _ => null,
                 };
             }

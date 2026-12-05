@@ -75,7 +75,10 @@ public static class Triggers
                     && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
                     continue;
                 // "Whenever you cycle another card for the first time each turn".
-                if (ability.Trigger is PlayerEvent { Timing: "FirstTimeEachTurn" } && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
+                // "Whenever you gain life during your turn", "… for the first time during each of your turns".
+                if (ability.Trigger is PlayerEvent { Timing: "DuringYourTurn" or "FirstTimeDuringEachOfYourTurns" } && after.ActivePlayer != source.Controller)
+                    continue;
+                if (ability.Trigger is PlayerEvent { Timing: "FirstTimeEachTurn" or "FirstTimeDuringEachOfYourTurns" } && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
                     continue;
                 // "Whenever this creature attacks for the first time each turn", "… becomes the target of a spell or ability for the first time each turn".
                 if (ability.Trigger is ObjectEvent { Only: "FirstTimeEachTurn" } && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)

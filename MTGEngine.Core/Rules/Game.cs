@@ -1535,9 +1535,15 @@ public sealed partial class Game
             var slot = each.Selector is ObjectSelector { Count: Special { Kind: "ThatMany" } } && about is not null ? each with { Count = Math.Max(0, amount), UpTo = each.UpTo || amount <= 0 } : each;
             // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can.
             var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosenSoFar, about, amount).Where(c => c.IsPlayer || !targets.Contains(c)).ToImmutableList();
+            var shared = slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates } ? predicates.OfType<SharedController>().FirstOrDefault()?.Which : null;
+            // "Two target creatures controlled by the same opponent": none of the chooser's own.
+            if (shared == "SameOpponent")
+                candidates = candidates.Where(c => c.IsObject && State.Object(c.Object.Value)?.Controller != player).ToImmutableList();
             var max = Math.Min(slot.Count, candidates.Count);
-            var min = slot.UpTo ? 0 : Math.Min(1, max);
-            if (candidates.Count == 0)
+            // "Two target creatures" is two: with fewer there is no legal choice ("one or two" and "any number" say so themselves).
+            var exactly = !slot.UpTo && slot.Selector is ObjectSelector { Quantifier: Quantifier.Target, UpTo: false, Count: Fixed { Value: > 1 } } ? slot.Count : 0;
+            var min = slot.UpTo ? 0 : exactly > 0 ? exactly : Math.Min(1, max);
+            if (candidates.Count == 0 || candidates.Count < exactly)
             {
                 if (slot.UpTo)
                 {
@@ -1546,14 +1552,45 @@ public sealed partial class Game
                 }
                 return null;
             }
-            // "Two target creatures controlled by the same player": the first chosen settles whose the rest must be.
-            if (slot.Count > 1 && candidates.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates } && predicates.Any(p => p is SharedController { Which: "SamePlayer" }))
+            // "Two target creatures controlled by different players": one at a time, each from a player none of the others is from.
+            if (shared == "DifferentPlayers")
             {
+                List<TargetRef> apart = [];
+                var left = candidates.Where(c => c.IsObject).ToImmutableList();
+                while (apart.Count < slot.Count && left.Count > 0)
+                {
+                    var picked = Decide(new ChooseTargets(player, "Choose a target", left, Math.Min(min, 1), 1, source, slot.Selector)).Targets?.Where(left.Contains).Take(1).ToList() ?? [];
+                    if (picked.Count == 0 && min == 0)
+                        break;
+                    apart.Add(picked.Count > 0 ? picked[0] : left[0]);
+                    var controllers = apart.Select(c => State.Object(c.Object.Value)?.Controller).ToHashSet();
+                    left = left.Where(c => !controllers.Contains(State.Object(c.Object.Value)?.Controller)).ToImmutableList();
+                }
+                // Two are asked for and only one player has any: no legal choice of targets.
+                if (apart.Count < exactly)
+                    return null;
+                targets.AddRange(apart);
+                if (apart.Count > 0)
+                    chosenSoFar[slot.Selector] = apart.ToImmutableList();
+                counts.Add(apart.Count);
+                continue;
+            }
+            // "Two target creatures controlled by the same player": the first chosen settles whose the rest must be.
+            if (candidates.Count > 1 && shared is "SamePlayer" or "SameOpponent")
+            {
+                // Only a player with enough of them can be the one, where a number is asked for.
+                if (exactly > 0)
+                {
+                    var enough = candidates.Where(c => c.IsObject).GroupBy(c => State.Object(c.Object.Value)?.Controller).Where(g => g.Count() >= exactly).SelectMany(g => g).ToImmutableList();
+                    if (enough.Count == 0)
+                        return null;
+                    candidates = enough;
+                }
                 var first = Decide(new ChooseTargets(player, "Choose a target", candidates, 1, 1, source, slot.Selector)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
                 var whose = first.IsObject ? State.Object(first.Object.Value)?.Controller : null;
                 candidates = candidates.Where(c => c.Equals(first) || c.IsObject && State.Object(c.Object.Value)?.Controller == whose).ToImmutableList();
                 max = Math.Min(slot.Count, candidates.Count);
-                min = slot.UpTo ? 0 : Math.Min(1, max);
+                min = slot.UpTo ? 0 : exactly > 0 ? exactly : Math.Min(1, max);
             }
             var chosen = Decide(new ChooseTargets(player, "Choose a target", candidates, min, max, source, slot.Selector)).Targets?.Where(candidates.Contains).Distinct().Take(max).ToList() ?? [];
             if (chosen.Count < min)
