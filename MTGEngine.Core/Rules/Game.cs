@@ -2626,6 +2626,9 @@ public sealed partial class Game
                 // "Whenever one or more creatures you control attack, they gain indestructible": "they" is all of them.
                 else if (trigger.Group is { Count: > 0 } group && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } groupBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(groupBinding, group);
+                // A delayed trigger set up for several objects ("return those cards at the beginning of the next end step") is about all of them.
+                if (trigger.Delayed is { Subjects: { Count: > 1 } several })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.DelayedSubjects, several);
                 var slots = TargetSlots.Of([effect]).ToList();
                 // "When this creature enters, draw x cards", "tap x target creatures", "when you cast this spell, …": the x it was cast with.
                 var paidX = State.Object(trigger.Source.Id) is { Zone: Zone.Battlefield or Zone.Stack } cast && cast.ZoneChangeCount == trigger.Source.ZoneChangeCount ? cast.XPaid : 0;

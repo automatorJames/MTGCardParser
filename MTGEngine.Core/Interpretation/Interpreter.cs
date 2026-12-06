@@ -94,6 +94,10 @@ public static class Interpreter
         return ctx;
     }
 
+    /// <summary>A zone an "exchange your … and …" names: a hand, a graveyard or a library.</summary>
+    public static Zone? ExchangedZone(string name) =>
+        name switch { "Hand" => Zone.Hand, "Graveyard" => Zone.Graveyard, "Library" => Zone.Library, _ => null };
+
     public static EffectContext Execute(Effect effect, EffectContext ctx)
     {
         // Steps leave what they found under bindings ("the rest" after "put one of them into your hand"), so there's always somewhere to put it.
@@ -1253,6 +1257,26 @@ public static class Interpreter
                 return ctx with { LastAmount = objects.Count };
             }
 
+            // "Exchange your graveyard and library": what was in each goes to the other, all at once.
+            case ExchangeZones exchange when ExchangedZone(exchange.First) is { } first && ExchangedZone(exchange.Second) is { } second && first != second:
+            {
+                foreach (var player in exchange.Player is null ? [ctx.Controller] : Resolver.Players(exchange.Player, ctx))
+                {
+                    ImmutableList<ObjectId> In(Zone zone) => zone switch
+                    {
+                        Zone.Hand => state.Player(player).Hand,
+                        Zone.Graveyard => state.Player(player).Graveyard,
+                        _ => state.Player(player).Library,
+                    };
+                    var (toSecond, toFirst) = (In(first), In(second));
+                    foreach (var card in toSecond)
+                        game.MoveToZone(card, second, player);
+                    foreach (var card in toFirst)
+                        game.MoveToZone(card, first, player);
+                }
+                return ctx;
+            }
+
             case Shuffle shuffle:
             {
                 var players = shuffle.Player is null ? [ctx.Controller] : Resolver.Players(shuffle.Player, ctx);
@@ -1805,9 +1829,10 @@ public static class Interpreter
             case RollDice roll:
             {
                 var count = Quantities.Evaluate(roll.Count, ctx) ?? 1;
-                var total = 0;
-                for (var i = 0; i < count; i++)
-                    total += game.Rng.Next(1, Math.Max(2, roll.Faces) + 1);
+                // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll."
+                var ignored = game.DiceIgnored(ctx.Controller);
+                var rolls = Enumerable.Range(0, count + ignored).Select(_ => game.Rng.Next(1, Math.Max(2, roll.Faces) + 1)).OrderByDescending(x => x).ToList();
+                var total = rolls.Take(count).Sum();
                 game.LastDieRoll = total;
                 game.Emit(new ChoiceMade(ctx.Controller, $"d{roll.Faces}", total.ToString()));
                 return ctx with { LastAmount = total };
@@ -2234,7 +2259,9 @@ public static class Interpreter
                     later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is PlayerSelector same && same == targeted ? new Reference(null, "that player") : node);
                     subject = TargetRef.Of(chosen);
                 }
-                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, expires)));
+                // "Exile each creature that crewed it this turn. Return them … at the beginning of the next end step": "those" is all of them.
+                var all = bound is null && acted is { Count: > 1 } && MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<ObjectSelector>().Any(x => x.Quantifier == Quantifier.Those) ? acted : null;
+                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, expires, Subjects: all)));
                 return ctx;
             }
 

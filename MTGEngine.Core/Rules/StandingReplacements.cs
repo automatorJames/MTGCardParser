@@ -44,6 +44,8 @@ public sealed partial class Game
         {
             // "If you would proliferate, proliferate twice instead."
             (KeywordAction { Actions: [{ Keyword: "Proliferate" }] }, KeywordAction { Actions: [{ Keyword: "Proliferate" }] }) => would.Subject is null or PlayerSelector,
+            // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll."
+            (RollDice, RollDice { IgnoreLowest: > 0 }) => would.Subject is null or PlayerSelector,
             // "If an opponent would lose life during your turn, they lose twice that much life instead."
             (LoseLife { Player: null or PlayerSelector or Reference }, LoseLife { Amount: not null }) => would.Subject is null or PlayerSelector,
             // "If an opponent would mill one or more cards, they mill that many cards plus four instead."
@@ -202,6 +204,12 @@ public sealed partial class Game
         }
         return amount;
     }
+
+    /// <summary>How many more dice <paramref name="roller"/> rolls than a roll asks for, the lowest of them ignored: one for each standing rule that says so.</summary>
+    public int DiceIgnored(PlayerId roller) =>
+        Standing<RollDice>().Where(x => Unwrapped(x.Replacement.Instead) is RollDice { IgnoreLowest: > 0 }
+                && Resolver.Players(State, x.Would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), x.Holder.Controller, x.Holder.Id).Contains(roller))
+            .Sum(x => ((RollDice)Unwrapped(x.Replacement.Instead)).IgnoreLowest);
 
     /// <summary>Whether a standing rule keeps counters of <paramref name="kind"/> from being put on <paramref name="permanent"/>.</summary>
     bool CantHaveCounters(GameObject permanent, string kind) =>

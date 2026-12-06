@@ -395,11 +395,14 @@ public sealed record ExchangeLifeWithStat(Selector Player, CharacteristicOf Stat
 /// <summary>Control of the objects exchanged: "exchange control of this creature and target creature".</summary>
 public sealed record ExchangeControl(IReadOnlyList<Selector> Objects) : Effect;
 
+/// <summary>"Exchange your graveyard and library", "exchange your hand and graveyard": every card in each of a player's two zones goes to the other.</summary>
+public sealed record ExchangeZones(Selector Player, string First, string Second) : Effect;
+
 /// <summary>Damage that can't be prevented: the damage just dealt (<paramref name="Which"/>), or any damage a source would deal.</summary>
 public sealed record DamageCantBePrevented(string Which = null, Selector Source = null, Duration Duration = null) : Effect;
 
 /// <summary>Dice rolled: "roll a d20".</summary>
-public sealed record RollDice(Selector Player, Quantity Count, int Faces) : Effect;
+public sealed record RollDice(Selector Player, Quantity Count, int Faces, int IgnoreLowest = 0) : Effect;
 
 /// <summary>Players who can't gain life: "your opponents can't gain life this turn".</summary>
 public sealed record CantGainLife(Selector Player, Duration Duration = null, bool RestOfGame = false) : Effect;

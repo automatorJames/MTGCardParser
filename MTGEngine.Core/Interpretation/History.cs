@@ -34,6 +34,7 @@ public static class History
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard",
         "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
+        "SaddlesAMount",
     ];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
@@ -168,6 +169,19 @@ public static class History
                     "LostLife" => events.OfType<LifeChanged>().Where(x => players.Contains(x.Player) && x.Delta < 0).Sum(x => -x.Delta),
                     "WasDealtDamage" or "WasDealtNoncombatDamage" or "WasDealtCombatDamage" => events.OfType<DamageDealt>().Count(x =>
                         x.Target.IsPlayer && players.Contains(x.Target.Player.Value) && (action.Action == "WasDealtDamage" || x.Combat == (action.Action == "WasDealtCombatDamage"))),
+                    // "If you attacked with creatures with total power 6 or greater this combat": the attackers' power added up,
+                    // not asked of each of them.
+                    "AttackedWith" when action.What is ObjectSelector { Filter: { With: { } with } pack } && with.OfType<CharacteristicBound>().FirstOrDefault(b => b.Total) is { } bound =>
+                        Quantities.Evaluate(bound.Value, ctx) is { } packBound
+                        && Filters.Compare(events.OfType<AttackersDeclared>().Where(x => players.Contains(x.Player)).SelectMany(x => x.Attackers).Distinct()
+                            .Select(id => state.Object(id) is { Zone: Zone.Battlefield } there ? there : state.LastKnownOf(id))
+                            .Where(x => x is not null && Filters.Matches(state, pack with { Zone = null, With = with.Where(p => p != bound).ToList() }, x with { Zone = Zone.Battlefield }, you, ctx.Source, ctx: ctx))
+                            .Sum(x => bound.Characteristics.Sum(c => c switch
+                            {
+                                "Power" => Characteristics.Of(state, x).Power,
+                                "Toughness" => Characteristics.Of(state, x).Toughness,
+                                _ => 0,
+                            })), bound.Comparison, packBound) ? 1 : 0,
                     "AttackedWith" => events.OfType<AttackersDeclared>().Where(x => players.Contains(x.Player)).Sum(x => x.Attackers.Count(id => Is(id, Zone.Battlefield))),
                     _ => 0,
                 };
@@ -260,6 +274,8 @@ public static class History
                     "Discarded" => events.OfType<Discarded>().Count(x => about(x.Card, Zone.Graveyard)),
                     // "Each creature that crewed it this turn": the vehicle is the source.
                     "CrewsAVehicle" => events.OfType<Crewed>().Count(x => !x.Saddle && x.Vehicle == ctx.Source && about(x.Creature, Zone.Battlefield)),
+                    // "Target creature that saddled it this turn": the mount is the source.
+                    "SaddlesAMount" => events.OfType<Crewed>().Count(x => x.Saddle && x.Vehicle == ctx.Source && about(x.Creature, Zone.Battlefield)),
                     _ => 0,
                 });
                 return objectEvent.Subject is ObjectSelector { Count: { } wanted } ? Holds(count, wanted, ctx) : count > 0;

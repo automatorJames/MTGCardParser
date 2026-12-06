@@ -34,6 +34,9 @@ public sealed record EffectContext(
 
     public Dictionary<string, ImmutableList<TargetRef>> Binds => Bindings ?? new();
 
+    /// <summary>The binding a delayed trigger set up for several objects carries them under (see <see cref="DelayedTrigger.Subjects"/>).</summary>
+    public const string DelayedSubjects = "#delayed-subjects";
+
     public static EffectContext For(Game game, StackItem item, TargetRef? triggerSubject = null)
     {
         var slots = TargetSlots.Of(item.Effects).ToList();
@@ -47,7 +50,7 @@ public sealed record EffectContext(
                 bindings[binding] = chosen;
 
         // A trigger's "that much" / "that many": the amount of the event that set it off.
-        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0);
+        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: bindings.TryGetValue(DelayedSubjects, out var several) ? several : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0);
     }
 }
 
