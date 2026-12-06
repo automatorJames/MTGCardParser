@@ -237,6 +237,9 @@ public sealed record Extreme(string Characteristic, Selector Among, string Which
 /// <summary>An amount computed from two others: "the number of cards in their hand minus 4".</summary>
 public sealed record Arithmetic(Quantity Left, string Operator, Quantity Right) : Quantity;
 
+/// <summary>"Your first, second, or third turn of the game": how many turns of their own a player has begun, this one included.</summary>
+public sealed record TurnsTaken(Selector Player = null) : Quantity;
+
 /// <summary>"Unlocked doors among Rooms you control": two for a Room with both doors unlocked, one for a Room with one.</summary>
 public sealed record UnlockedDoors(Selector Rooms) : Quantity;
 

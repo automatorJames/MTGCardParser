@@ -85,6 +85,18 @@ public sealed record Characteristics(
             _ => null,
         };
 
+    /// <summary>
+    /// A protection another permanent gives, by the choice made for that permanent: "enchanted creature has protection from
+    /// the chosen color", "Humans you control have protection from creatures of the chosen type".
+    /// </summary>
+    static string ChosenBySource(string named, GameObject source, GameObject affected) =>
+        source is null || source.Id == affected.Id ? named : named switch
+        {
+            "ProtectionFromTheChosenColor" when global::MTGEngine.Core.Colors.OfName(source.Chosen("Color")) is { } color => global::MTGEngine.Core.Keywords.ProtectionFrom + color,
+            "ProtectionFromCreaturesOfTheChosenType" when source.Chosen("CreatureType") is { } type => global::MTGEngine.Core.Keywords.ProtectionFrom + global::MTGEngine.Core.Keywords.OfType + type,
+            _ => named,
+        };
+
     /// <summary>Runs a condition judged inside characteristics (a lasting effect's "for as long as"), where nested characteristics leave statics out so it can't recurse.</summary>
     public static T Judging<T>(Func<T> judge)
     {
@@ -352,7 +364,7 @@ public sealed record Characteristics(
                     toughness += factor * Amount(pump.Toughness);
                     foreach (var keyword in pump.Keywords ?? [])
                     {
-                        foreach (var named in KeywordAbilities.NamesOf(keyword))
+                        foreach (var named in KeywordAbilities.NamesOf(keyword).Select(x => ChosenBySource(x, source, obj)))
                             if (pump.Remove)
                                 keywords.Remove(named);
                             else

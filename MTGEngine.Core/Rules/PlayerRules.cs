@@ -56,6 +56,35 @@ public sealed partial class Game
         return false;
     }
 
+    /// <summary>
+    /// Whether <paramref name="player"/> has protection from <paramref name="source"/>: "you have protection from the
+    /// chosen card name", "from each of your opponents" as a permanent's standing rule, or gained for a time ("you gain
+    /// protection from the color of your choice until end of turn"). The player can't be targeted or dealt damage by it.
+    /// </summary>
+    public static bool PlayerProtectedFrom(GameState state, PlayerId player, GameObject source)
+    {
+        if (source is null)
+            return false;
+        Characteristics theirs = null;
+        bool Covers(string named, GameObject holder) =>
+            named.StartsWith(Keywords.ProtectionFrom, StringComparison.Ordinal)
+            && Keywords.QualityCovers(state, named[Keywords.ProtectionFrom.Length..], source, theirs ??= Characteristics.Of(state, source, withStatics: false), player, holder, null);
+        foreach (var ban in state.LifeGainBanList)
+            if (ban.Action is { } held && held.StartsWith(PlayerKeyword + Keywords.ProtectionFrom, StringComparison.Ordinal) && ban.Players.Contains(player) && Covers(held[PlayerKeyword.Length..], null))
+                return true;
+        foreach (var (effect, holder) in Characteristics.ActiveStatics(state))
+            if (effect is Pump { Objects: PlayerSelector who, Remove: false, Keywords: { Count: > 0 } keywords }
+                && keywords.Any(k => k.Parameter is not null && CardDefinition.Normalize(k.Keyword) == "Protection")
+                && Resolver.Players(state, who, holder.Controller, holder.Id).Contains(player)
+                && keywords.Where(k => k.Parameter is not null).SelectMany(KeywordAbilities.NamesOf).Any(named => Covers(named, holder)))
+                return true;
+        return false;
+    }
+
+    /// <summary>Whether <paramref name="player"/> can be the target of a spell or ability <paramref name="by"/> controls from <paramref name="source"/>: as below, and not one they have protection from.</summary>
+    public static bool Targetable(GameState state, PlayerId player, PlayerId by, ObjectId? source) =>
+        Targetable(state, player, by) && !(source is { } from && state.Object(from) is { } origin && PlayerProtectedFrom(state, player, origin));
+
     /// <summary>Whether <paramref name="player"/> can be the target of a spell or ability <paramref name="by"/> controls: not with shroud, and with hexproof only their own.</summary>
     public static bool Targetable(GameState state, PlayerId player, PlayerId by) =>
         !PlayerHas(state, player, "Shroud") && (player == by || !PlayerHas(state, player, "Hexproof"));

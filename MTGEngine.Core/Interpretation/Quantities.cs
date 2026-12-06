@@ -125,6 +125,8 @@ public static class Quantities
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));
             case LifeTotal life:
                 return Resolver.Players(life.Player, ctx) is [var player, ..] ? ctx.State.Player(player).Life : null;
+            case TurnsTaken turns:
+                return (turns.Player is null ? ctx.Controller : Resolver.Players(turns.Player, ctx) is [var taker, ..] ? taker : (PlayerId?)null) is { } turnTaker ? ctx.State.Player(turnTaker).TurnsBegun : null;
             case UnlockedDoors doors:
                 return Resolver.Objects(doors.Rooms, ctx).Select(ctx.State.Object).Where(x => x is { Zone: Zone.Battlefield }).Sum(x => Game.UnlockedDoorsOf(x));
             case Speed speed:
@@ -151,6 +153,8 @@ public static class Quantities
                     "Minus" or "-" => left - right,
                     // "The difference between your life total and target player's life total."
                     "Difference" => left is { } a && right is { } b ? Math.Abs(a - b) : null,
+                    // "2 or the greatest power among Dinosaurs you control, whichever is greater."
+                    "Max" => left is null ? right : right is null ? left : Math.Max(left.Value, right.Value),
                     // "For every seven cards in your graveyard": whole sevens.
                     "DividedBy" => left is { } whole && right is > 0 and var parts ? whole / parts : null,
                     // "Draws 2ˣ cards."

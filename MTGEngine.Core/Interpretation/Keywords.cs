@@ -40,26 +40,109 @@ public static class Keywords
         if (source is null || !traits.HasKeyword("Protection"))
             return false;
         var theirs = Characteristics.Of(state, source, withStatics: false);
-        foreach (var keyword in traits.Keywords.Where(x => x.StartsWith("ProtectionFrom", StringComparison.Ordinal)))
-        {
-            var quality = keyword["ProtectionFrom".Length..];
-            var holds = quality switch
-            {
-                "Everything" => true,
-                "AllColors" or "EachColor" => theirs.Colors.Count > 0,
-                "Multicolored" => theirs.Colors.Count > 1,
-                "Monocolored" => theirs.Colors.Count == 1,
-                "Colorless" => theirs.Colors.Count == 0,
-                "TheChosenColor" => Colors.OfName(protectedObj.Chosen("Color")) is { } chosen && theirs.Colors.Contains(chosen),
-                _ when Colors.OfName(quality) is { } color => theirs.Colors.Contains(color),
-                // "From zombies" is a zombie's, "from faeries" a faerie's, "from mercenaries" a mercenary's: either reading of "-ies".
-                _ => Singular(quality) is var kind && (theirs.Types.Contains(kind) || theirs.Subtypes.Contains(kind))
-                    || quality.EndsWith("ies") && theirs.Subtypes.Contains(quality[..^1]),
-            };
-            if (holds)
+        foreach (var keyword in traits.Keywords.Where(x => x.StartsWith(ProtectionFrom, StringComparison.Ordinal)))
+            if (QualityCovers(state, keyword[ProtectionFrom.Length..], source, theirs, protectedObj.Controller, protectedObj, traits))
                 return true;
-        }
         return false;
+    }
+
+    /// <summary>What a protection's quality is named under in a keyword set: "ProtectionFromRed", "ProtectionFromArtifacts".</summary>
+    public const string ProtectionFrom = "ProtectionFrom";
+
+    /// <summary>A quality that names one subtype exactly, as a choice made in play gives it ("ProtectionFromType:Elf").</summary>
+    public const string OfType = "Type:";
+
+    /// <summary>
+    /// Whether <paramref name="source"/> has the quality a protection names. <paramref name="controller"/> is who has the
+    /// protection or controls what has it ("from each of your opponents"); <paramref name="holder"/> is the object whose
+    /// choices "the chosen color" and "the chosen card name" read, and <paramref name="holderTraits"/> what "its colors" are.
+    /// </summary>
+    public static bool QualityCovers(GameState state, string quality, GameObject source, Characteristics theirs, PlayerId controller, GameObject holder, Characteristics holderTraits) =>
+        quality switch
+        {
+            "Everything" => true,
+            "AllColors" or "EachColor" => theirs.Colors.Count > 0,
+            "Multicolored" => theirs.Colors.Count > 1,
+            "Monocolored" => theirs.Colors.Count == 1,
+            "Colorless" => theirs.Colors.Count == 0,
+            "TheChosenColor" => Colors.OfName(holder?.Chosen("Color")) is { } chosen && theirs.Colors.Contains(chosen),
+            "TheChosenCardName" => holder?.Chosen("CardName") is { } name && string.Equals(source.Card.Name, name, StringComparison.OrdinalIgnoreCase),
+            // "From each of your opponents": whatever they control.
+            "EachOfYourOpponents" => source.Controller != controller,
+            "CreaturesYourOpponentsControl" => theirs.IsCreature && source.Controller != controller,
+            // "Each creature has protection from its colors."
+            "EachOfItsColors" or "ItsColors" => holderTraits is not null && holderTraits.Colors.Any(theirs.Colors.Contains),
+            "EachColorAmongPermanentsYouControl" => state.Battlefield.Where(x => x.Controller == controller).SelectMany(x => Characteristics.Of(state, x, withStatics: false).Colors).Any(theirs.Colors.Contains),
+            // "From spells that are one or more colors": a colored spell (on the stack, or being cast), not a colored permanent.
+            "SpellsThatAreOneOrMoreColors" => source.Zone != Zone.Battlefield && theirs.Colors.Count > 0,
+            "InstantSpells" => theirs.Types.Contains("Instant"),
+            "SorcerySpells" => theirs.Types.Contains("Sorcery"),
+            _ when quality.StartsWith(OfType, StringComparison.Ordinal) => theirs.Subtypes.Contains(quality[OfType.Length..]),
+            _ when Colors.OfName(quality) is { } color => theirs.Colors.Contains(color),
+            // "From mana value 3 or greater."
+            _ when quality.StartsWith("ManaValue", StringComparison.Ordinal) && quality.EndsWith("OrGreater", StringComparison.Ordinal) && int.TryParse(quality["ManaValue".Length..^"OrGreater".Length], out var least) => source.Card.ManaCost.ManaValue >= least,
+            _ when quality.StartsWith("ManaValue", StringComparison.Ordinal) && quality.EndsWith("OrLess", StringComparison.Ordinal) && int.TryParse(quality["ManaValue".Length..^"OrLess".Length], out var most) => source.Card.ManaCost.ManaValue <= most,
+            // "From non-Human creatures", "from non-Spirit creatures".
+            _ when quality.StartsWith("Non", StringComparison.Ordinal) && quality.EndsWith("Creatures", StringComparison.Ordinal) && quality.Length > 12 =>
+                theirs.IsCreature && quality[3..^9] is var excluded && !theirs.Subtypes.Contains(excluded) && !theirs.Types.Contains(excluded) && theirs.Supertypes?.Contains(excluded) != true,
+            // "From legendary creatures", "from God creatures".
+            _ when quality.EndsWith("Creatures", StringComparison.Ordinal) && quality.Length > 9 =>
+                theirs.IsCreature && quality[..^9] is var sort && (theirs.Subtypes.Contains(sort) || theirs.Supertypes?.Contains(sort) == true || theirs.Types.Contains(sort)),
+            // "From zombies" is a zombie's, "from faeries" a faerie's, "from mercenaries" a mercenary's: either reading of "-ies"; "from snow" is a supertype.
+            _ => Singular(quality) is var kind && (theirs.Types.Contains(kind) || theirs.Subtypes.Contains(kind))
+                || quality.EndsWith("ies") && theirs.Subtypes.Contains(quality[..^1])
+                || theirs.Supertypes?.Contains(quality) == true,
+        };
+
+    /// <summary>
+    /// A protection keyword's names as an effect gives them, the choices it leaves made now: "the color of your choice",
+    /// "the color of its controller's choice", "artifacts or the color of your choice" are chosen by <paramref name="chooser"/>;
+    /// "the chosen color" is the color chosen for the effect's source. Other keywords' names are as written.
+    /// </summary>
+    public static IEnumerable<string> NamesChosenNow(KeywordInstance keyword, EffectContext ctx, PlayerId chooser)
+    {
+        foreach (var named in KeywordAbilities.NamesOf(keyword))
+        {
+            if (!named.StartsWith(ProtectionFrom, StringComparison.Ordinal))
+            {
+                yield return named;
+                continue;
+            }
+            var quality = named[ProtectionFrom.Length..];
+            string other = null;
+            if (quality.EndsWith("OrFromTheColorOfYourChoice", StringComparison.Ordinal))
+                (other, quality) = (quality[..^"OrFromTheColorOfYourChoice".Length], "TheColorOfYourChoice");
+            else if (quality.EndsWith("OrTheColorOfYourChoice", StringComparison.Ordinal))
+                (other, quality) = (quality[..^"OrTheColorOfYourChoice".Length], "TheColorOfYourChoice");
+            switch (quality)
+            {
+                case "TheColorOfYourChoice" or "TheColorOfItsControllerSChoice" or "AColorOfYourChoice" when ctx.Game is { } game:
+                {
+                    var options = ColorsToGuardAgainst(ctx.State, chooser);
+                    if (other is not null)
+                        options = options.Add(other);
+                    var pick = game.Decide(new ChooseOne(chooser, "Choose what to have protection from", options)).Index;
+                    yield return ProtectionFrom + options[Math.Clamp(pick, 0, options.Count - 1)];
+                    break;
+                }
+                // The color chosen for the effect's source, which may have been sacrificed to pay for it.
+                case "TheChosenColor" when ctx.Source is { } source && Colors.OfName(ctx.State.Object(source)?.Chosen("Color") ?? ctx.State.LastKnownOf(source)?.Chosen("Color")) is { } chosen:
+                    yield return ProtectionFrom + chosen;
+                    break;
+                default:
+                    yield return named;
+                    break;
+            }
+        }
+    }
+
+    /// <summary>The colors, the likeliest wanted first: those of opposing spells on the stack, then of opposing permanents, by how many.</summary>
+    static ImmutableList<string> ColorsToGuardAgainst(GameState state, PlayerId chooser)
+    {
+        int Weight(Color color) =>
+            state.Objects.Values.Where(x => x.Controller != chooser && x.Zone is Zone.Stack or Zone.Battlefield && Characteristics.Of(state, x, withStatics: false).Colors.Contains(color))
+                .Sum(x => x.Zone == Zone.Stack ? 100 : 1);
+        return Colors.All.OrderByDescending(Weight).Select(x => x.ToString()).ToImmutableList();
     }
 
     static string Singular(string plural) =>

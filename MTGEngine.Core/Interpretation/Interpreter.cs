@@ -838,6 +838,18 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "You gain protection from the color of your choice until end of turn", "from everything until your next turn":
+            // the player's protection, held for the time under what it is from (Game.PlayerProtectedFrom).
+            case Pump { Objects: PlayerSelector guarded, Remove: false, Keywords: { Count: > 0 } wards, Duration: not null } wardPump
+                when wards.All(k => k.Parameter is not null && CardDefinition.Normalize(k.Keyword) == "Protection") && UntilTurn(wardPump.Duration, state, ctx.Controller) is { } wardedUntil:
+            {
+                var players = Resolver.Players(guarded, ctx);
+                if (players.Count > 0)
+                    foreach (var named in wards.SelectMany(k => Keywords.NamesChosenNow(k, ctx, ctx.Controller)).Where(x => x.StartsWith(Keywords.ProtectionFrom, StringComparison.Ordinal)).ToList())
+                        game.Emit(new LifeGainBanned(new LifeGainBan(players, wardedUntil == -1 ? null : wardedUntil, Game.PlayerKeyword + named)));
+                return ctx;
+            }
+
             case Pump pump:
             {
                 var objects = pump.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(pump.Objects, ctx);
@@ -855,7 +867,9 @@ public static class Interpreter
                     power = -power;
                     toughness = -toughness;
                 }
-                var keywords = (pump.Keywords ?? []).SelectMany(KeywordAbilities.NamesOf).ToImmutableList();
+                // "Gains protection from the color of your choice": the color is chosen now, once for all it's given to.
+                var chooser = (pump.Keywords ?? []).Any(k => k.Parameter?.Contains("its controller's choice") == true) && objects.Count > 0 && state.Object(objects[0]) is { } first ? first.Controller : ctx.Controller;
+                var keywords = (pump.Keywords ?? []).SelectMany(k => Keywords.NamesChosenNow(k, ctx, chooser)).ToImmutableList();
                 if (pump.ChoiceOf is { Count: > 0 } options)
                 {
                     var choice = game.Decide(new ChooseOne(ctx.Controller, "Choose a keyword", options.Select(x => x.Keyword).ToImmutableList()));

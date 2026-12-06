@@ -185,6 +185,12 @@ public sealed partial class Game
             Emit(new DamagePrevented(source, target, amount));
             return 0;
         }
+        // A player's protection: "you have protection from the chosen card name", "from each of your opponents".
+        if (target.IsPlayer && source is { } origin && State.Object(origin) is { } harmful && PlayerProtectedFrom(State, target.Player.Value, harmful))
+        {
+            Emit(new DamagePrevented(source, target, amount));
+            return 0;
+        }
         var redirected = new List<(TargetRef To, int Amount, int Shield)>();
         // Shields set up by effects first (they can be used up), then those permanents state.
         foreach (var shield in State.ShieldList.ToList().Concat(StaticShields()).Concat(ReplacementShields()))

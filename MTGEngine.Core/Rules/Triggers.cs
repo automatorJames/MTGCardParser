@@ -470,6 +470,9 @@ public static class Triggers
                 && exhaustLimits.Timings.Any(x => x.Kind == "Exhaust"):
                 return new Matched(PlayerIs(exhausts.Player, exhaustItem.Controller, source), TargetRef.Of(exhaustItem.Controller));
 
+            case PlayerEvent { Event: "DrawsFirstCardEachTurn" } firstDraw when evt is Drew { Card: not null } opening:
+                return new Matched(PlayerIs(firstDraw.Player, opening.Player, source) && after.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == opening.Player && x.Card is not null) == 1, TargetRef.Of(opening.Player));
+
             case PlayerEvent { Event: "DrawsSecondCardEachTurn" } second when evt is Drew { Card: not null } drew:
                 return new Matched(PlayerIs(second.Player, drew.Player, source) && after.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == drew.Player && x.Card is not null) == 2, TargetRef.Of(drew.Player));
 
@@ -691,6 +694,8 @@ public static class Triggers
                 var bySource = dealing.Source switch
                 {
                     null or Self => dealerId == source.Id,
+                    // "Is dealt 3 or more damage", "by a single source": whatever dealt it.
+                    ObjectSelector { Filter.Kinds: [{ Value: "Source" }] } => true,
                     ObjectSelector selector => dealer is not null && Filters.Matches(after, selector.Filter, dealer, source.Controller, source.Id, selector.Other ? source.Id : null),
                     _ => false,
                 };
@@ -820,6 +825,9 @@ public static class Triggers
                 // "Whenever a land card is put into your graveyard from anywhere": judged as the card it now is in the graveyard.
                 "PutIntoYourGraveyardFromAnywhere" when evt is ZoneMoved { To: Zone.Graveyard } intoMine && after.Object(intoMine.Object)?.Owner == source.Controller =>
                     Subject(trigger, intoMine.Object, source, after, before, judgedIn: Zone.Graveyard),
+                // "Whenever … a creature card is put into a graveyard from a library": any player's.
+                "PutIntoAGraveyardFromALibrary" when evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard } milled =>
+                    Subject(trigger, milled.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "PutIntoYourGraveyardFromYourLibrary" when evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard } fromLibrary && after.Object(fromLibrary.Object)?.Owner == source.Controller =>
                     Subject(trigger, fromLibrary.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "PutIntoAnOpponentsGraveyardFromAnywhere" when evt is ZoneMoved { To: Zone.Graveyard } intoTheirs && after.Object(intoTheirs.Object) is { } theirCard && theirCard.Owner != source.Controller =>
@@ -889,6 +897,9 @@ public static class Triggers
                 // "Whenever this creature crews a vehicle, that vehicle …": the vehicle is what the ability is about.
                 "CrewsAVehicle" when evt is Crewed { Saddle: false } crewed =>
                     Subject(trigger, crewed.Creature, source, after, before) is { Fires: true } ? new Matched(true, TargetRef.Of(crewed.Vehicle)) : null,
+                // "Whenever this creature saddles a Mount": the Mount is what the ability is about.
+                "SaddlesAMount" when evt is Crewed { Saddle: true } saddled =>
+                    Subject(trigger, saddled.Creature, source, after, before) is { Fires: true } ? new Matched(true, TargetRef.Of(saddled.Vehicle)) : null,
                 "BecomesTapped" when evt is Tapped tapped => Subject(trigger, tapped.Object, source, after, before),
                 "BecomesUntapped" when evt is Untapped untapped => Subject(trigger, untapped.Object, source, after, before),
                 "DealsCombatDamageToAPlayer" or "DealsCombatDamageToAPlayerOrPlaneswalker" or "DealsCombatDamageToAPlayerOrBattle" or "DealsCombatDamageToAnOpponent" or "DealsCombatDamageToYou"
@@ -944,7 +955,9 @@ public static class Triggers
                 "Transforms" or "EntersOrTransforms" or "TransformsInto" when evt is Transformed transformed =>
                     Subject(trigger, transformed.Object, source, after, before),
                 // "When this creature exploits a creature": the exploit sacrificed something; "that creature" is what was sacrificed.
-                "ExploitsACreature" when evt is KeywordActionTaken { Keyword: "Exploit", Object: { } exploiter, Other: { } eaten } =>
+                // "Whenever a creature you control exploits a nontoken creature": what was sacrificed, as it last was.
+                "ExploitsACreature" when evt is KeywordActionTaken { Keyword: "Exploit", Object: { } exploiter, Other: { } eaten }
+                    && (trigger.Other is not ObjectSelector { Filter: { } eatenKind } || (before.Object(eaten) ?? after.Object(eaten) ?? after.LastKnownOf(eaten)) is { } meal && Filters.Matches(before, eatenKind with { Zone = null }, meal with { Zone = Zone.Battlefield }, source.Controller, source.Id)) =>
                     Subject(trigger, exploiter, source, after, before) is { Fires: true } exploited ? exploited with { Bound = eaten } : null,
                 "IsTappedForMana" when evt is TappedForMana tappedForMana =>
                     Subject(trigger, tappedForMana.Object, source, after, before) is { Fires: true } forMana ? forMana with { Subject = TargetRef.Of(tappedForMana.Player), Bound = tappedForMana.Object } : null,

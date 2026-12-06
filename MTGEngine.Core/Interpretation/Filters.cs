@@ -22,7 +22,7 @@ public static class Filters
         // "The second spell you cast each turn": count what its controller cast before it this turn that fits the rest of the filter.
         if (filter.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "SpellOrdinal") is { } ordinal)
         {
-            var wanted = ordinal.Quality switch { "First" => 1, "Second" => 2, "Third" => 3, _ => 0 };
+            var wanted = ordinal.Quality switch { "First" => 1, "Second" => 2, "Third" => 3, "Fourth" => 4, _ => 0 };
             var rest = filter with { Qualifiers = filter.Qualifiers.Where(q => q != ordinal).ToList() };
             if (!Matches(state, rest, obj, you, source, other, withStatics, ctx))
                 return false;
@@ -594,6 +594,8 @@ public static class Filters
             "Power" => traits.Power,
             "Toughness" => traits.Toughness,
             "ManaValue" => obj.Card.ManaCost.ManaValue,
+            // "Deals damage equal to its loyalty."
+            "Loyalty" => obj.CountersOf("loyalty"),
             _ => 0,
         };
 

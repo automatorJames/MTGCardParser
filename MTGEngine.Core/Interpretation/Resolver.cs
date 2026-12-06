@@ -700,9 +700,9 @@ public static class TargetSlots
         {
             // A player with shroud can't be a target, nor one with hexproof an opponent's.
             case PlayerSelector { Kind: PlayerKind.TargetOpponent }:
-                return state.OpponentsOf(controller).Where(p => Game.Targetable(state, p, controller)).Select(TargetRef.Of).ToImmutableList();
+                return state.OpponentsOf(controller).Where(p => Game.Targetable(state, p, controller, source)).Select(TargetRef.Of).ToImmutableList();
             case PlayerSelector:
-                return state.PlayersInGame.Where(p => Game.Targetable(state, p, controller)).Select(TargetRef.Of).ToImmutableList();
+                return state.PlayersInGame.Where(p => Game.Targetable(state, p, controller, source)).Select(TargetRef.Of).ToImmutableList();
             case ObjectSelector objects:
             {
                 var filter = objects.Filter;
@@ -725,7 +725,7 @@ public static class TargetSlots
                 // "That player chooses target player who controls more creatures than they do and is their opponent": an opponent of the player the ability is about, who chooses.
                 var chooser = filter?.Qualifiers?.Any(q => q is { Vocabulary: "TargetPlayerProviso", Quality: "IsTheirOpponent" }) == true && about is { IsPlayer: true } theirs ? theirs.Player.Value : controller;
                 if (playersToo)
-                    candidates.AddRange(state.PlayersInGame.Where(p => (!opponentsOnly || p != controller) && (chooser == controller || p != chooser) && Game.Targetable(state, p, chooser) && (measured is null || Resolver.PlayerFilterMatches(measured, p, ctx))).Select(TargetRef.Of));
+                    candidates.AddRange(state.PlayersInGame.Where(p => (!opponentsOnly || p != controller) && (chooser == controller || p != chooser) && Game.Targetable(state, p, chooser, source) && (measured is null || Resolver.PlayerFilterMatches(measured, p, ctx))).Select(TargetRef.Of));
 
                 var objectKinds = filter?.Kinds?.Where(x => !IsPlayerKind(x)).ToList();
                 var objectFilter = anyTarget

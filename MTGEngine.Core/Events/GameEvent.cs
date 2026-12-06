@@ -200,7 +200,8 @@ public static class Reducer
                     PlayerControls = state.PlayerControls is { Count: > 0 } controls
                         ? controls.Where(x => !x.Active).Select(x => x.Period == "Turn" && x.Player == turn.Player ? x with { Active = true } : x).ToImmutableList()
                         : state.PlayerControls,
-                    Players = state.Players.Select(p => p with { LandsPlayedThisTurn = 0, ExtraLandsThisTurn = 0, LifeGainedThisTurn = 0, LifeLostThisTurn = 0, SpellsCastThisTurn = 0, ManaSpentOnSpellsThisTurn = 0 }).ToImmutableArray(),
+                    // Each player's own turns are counted ("your first, second, or third turn of the game").
+                    Players = state.Players.Select(p => p with { LandsPlayedThisTurn = 0, ExtraLandsThisTurn = 0, LifeGainedThisTurn = 0, LifeLostThisTurn = 0, SpellsCastThisTurn = 0, ManaSpentOnSpellsThisTurn = 0, TurnsBegun = p.TurnsBegun + (p.Id == turn.Player ? 1 : 0) }).ToImmutableArray(),
                 };
 
             case StepBegan step:
