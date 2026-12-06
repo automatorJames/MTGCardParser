@@ -113,7 +113,9 @@ public static class Filters
         {
             var rest = filter with { With = filter.With.Where(x => x is not HasExtreme).ToList() };
             var among = extreme.Among is ObjectSelector { Filter: var amongFilter } ? amongFilter : rest;
-            var values = state.Battlefield.Where(x => Matches(state, among, x, you, source, ctx: ctx)).Select(x => CharacteristicValue(extreme.Characteristic, x, Characteristics.Of(state, x))).ToList();
+            // "The creature card in your graveyard with the greatest power": measured among the cards where it is.
+            var pool = obj.Zone == Zone.Battlefield ? state.Battlefield : state.Objects.Values.Where(x => x.Zone == obj.Zone);
+            var values = pool.Where(x => Matches(state, among, x, you, source, ctx: ctx)).Select(x => CharacteristicValue(extreme.Characteristic, x, Characteristics.Of(state, x))).ToList();
             var mine = CharacteristicValue(extreme.Characteristic, obj, traits);
             if (values.Count == 0)
                 return true;

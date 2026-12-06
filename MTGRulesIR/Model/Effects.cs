@@ -438,6 +438,15 @@ public sealed record ChooseOption(Selector Chooser, IReadOnlyList<Term> Options)
 /// <summary>Crewing or saddling with power counted as greater: "crews vehicles as though its power were 2 greater".</summary>
 public sealed record CrewsAsThoughPowerGreater(Selector Objects, string Action, Quantity Amount) : Effect;
 
+/// <summary>"This creature crews Vehicles using its toughness rather than its power", "saddles Mounts and crews Vehicles using its toughness".</summary>
+public sealed record CrewsUsingToughness(Selector Objects, string Action) : Effect;
+
+/// <summary>"Unlock a locked door of target Room you control", without paying; <see cref="OrLock"/> for "lock or unlock a door of".</summary>
+public sealed record UnlockDoors(Selector Rooms, bool OrLock = false) : Effect;
+
+/// <summary>"Permanents your opponents control can't be turned face up", "it can't be turned face up".</summary>
+public sealed record CantBeTurnedFaceUp(Selector Objects) : Effect;
+
 /// <summary>The preceding ability extended to more keywords or more objects: "the same is true for fear, first strike, …".</summary>
 public sealed record SameIsTrueFor(IReadOnlyList<KeywordInstance> Keywords = null, Selector Objects = null) : Effect;
 
@@ -487,7 +496,8 @@ public sealed record EndTheTurn : Effect;
 public sealed record PlayWithHandRevealed(Selector Player) : Effect;
 
 /// <summary>Events of some objects not causing abilities to trigger: "creatures entering don't cause abilities to trigger".</summary>
-public sealed record EventsDontTrigger(Selector Objects, IReadOnlyList<string> Events) : Effect;
+/// <param name="Holders">"… of permanents your opponents control": whose abilities don't trigger; everyone's when null.</param>
+public sealed record EventsDontTrigger(Selector Objects, IReadOnlyList<string> Events, Selector Holders = null) : Effect;
 
 /// <summary>Exerting a permanent: it won't untap during its controller's next untap step.</summary>
 public sealed record Exert(Selector Objects) : Effect;

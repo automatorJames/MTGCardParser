@@ -1517,8 +1517,10 @@ public static class Interpreter
                         continue;
                     if (obj.AttachedTo is not null)
                         game.Emit(new Attached(id, null));
-                    else if (game.State.Battlefield.FirstOrDefault(x => x.AttachedTo == id && x.Card.IsEquipment) is { } equipment)
-                        game.Emit(new Attached(equipment.Id, null));
+                    else
+                        // "Unattach all Equipment from them."
+                        foreach (var equipment in game.State.Battlefield.Where(x => x.AttachedTo == id && x.Card.IsEquipment).ToList())
+                            game.Emit(new Attached(equipment.Id, null));
                 }
                 return ctx;
             }
@@ -2018,6 +2020,18 @@ public static class Interpreter
                 var times = Quantities.Evaluate(forEach.Count, ctx) ?? 0;
                 for (var i = 0; i < times; i++)
                     ctx = Execute(forEach.Effect, ctx);
+                return ctx;
+            }
+
+            // "Unlock a locked door of up to one target Room you control", "lock or unlock a door of target Room you control":
+            // one Room, a locked door of it opening; with both open and "lock or" said, one is locked again.
+            case UnlockDoors doors:
+            {
+                var rooms = Resolver.Objects(doors.Rooms, ctx).Select(game.State.Object).Where(x => x is { Zone: Zone.Battlefield }).ToList();
+                if (rooms.FirstOrDefault(x => Game.LockedDoor(x) is not null) is { } locked)
+                    game.UnlockFree(locked.Id, ctx.Controller);
+                else if (doors.OrLock && rooms.FirstOrDefault(Game.FullyUnlocked) is { } open)
+                    game.LockDoor(open.Id);
                 return ctx;
             }
 

@@ -1543,7 +1543,10 @@ public sealed partial class Game
     /// <summary>A creature's power as it crews or saddles: its power, and more where it "crews vehicles as though its power were 2 greater".</summary>
     int CrewPower(GameObject creature, TapCreaturesWithPower cost)
     {
-        var power = Characteristics.Of(State, creature).Power;
+        // "This creature crews Vehicles using its toughness rather than its power."
+        bool Covers(string action) => action == "SaddlesAndCrews" || action == (cost.Saddle ? "Saddles" : "Crews");
+        var traits = Characteristics.Of(State, creature);
+        var power = traits.Abilities.Any(x => x is StaticAbility { Effect: CrewsUsingToughness { Objects: null or Self } uses, While: null } && Covers(uses.Action)) ? traits.Toughness : traits.Power;
         foreach (var ability in Characteristics.AbilitiesOf(State, creature))
             if (ability is StaticAbility { Effect: CrewsAsThoughPowerGreater { Objects: null or Self } greater, While: null }
                 && (greater.Action == "SaddlesAndCrews" || greater.Action == (cost.Saddle ? "Saddles" : "Crews")))
@@ -2552,7 +2555,9 @@ public sealed partial class Game
         foreach (var (evt, before, after) in pending)
         {
             // "Creatures entering don't cause abilities to trigger."
-            var fromEvent = CausesNoTriggers(evt, before, after) ? [] : Triggers.For(evt, after, before).ToList();
+            // "… don't cause abilities of permanents your opponents control to trigger": only those permanents' abilities.
+            var silencers = TriggerSilencers(evt, before, after);
+            var fromEvent = silencers.Any(x => x.Rule.Holders is null) ? [] : Triggers.For(evt, after, before).Where(x => silencers.Count == 0 || !Silenced(x, silencers, after)).ToList();
             triggered.AddRange(fromEvent);
             triggered.AddRange(AdditionalTriggersFor(evt, fromEvent, after));
             // "Until a player casts a creature spell", "until this card is cast from exile": a lasting effect ends on its event.

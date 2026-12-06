@@ -42,6 +42,26 @@ public sealed partial class Game
         Emit(new DoorUnlocked(roomId, Back: !room.Transformed, Fully: true, player));
     }
 
+    /// <summary>How many of a room's doors are unlocked.</summary>
+    public static int UnlockedDoorsOf(GameObject room) =>
+        (room.FrontFace ?? room.Card).Layout != CardLayout.Room ? 0 : FullyUnlocked(room) ? 2 : room.Chosen(DoorsChoice) is null ? 0 : 1;
+
+    /// <summary>"Unlock a locked door of target Room you control": the locked door opens without its cost being paid.</summary>
+    public void UnlockFree(ObjectId roomId, PlayerId player)
+    {
+        if (State.Object(roomId) is not { Zone: Zone.Battlefield } room || LockedDoor(room) is null)
+            return;
+        Emit(new ChoiceRecorded(roomId, DoorsChoice, "Both"));
+        Emit(new DoorUnlocked(roomId, Back: !room.Transformed, Fully: true, player));
+    }
+
+    /// <summary>"Lock … a door of target Room": of a Room with both doors unlocked, the door that wasn't cast is locked again.</summary>
+    public void LockDoor(ObjectId roomId)
+    {
+        if (State.Object(roomId) is { Zone: Zone.Battlefield } room && FullyUnlocked(room))
+            Emit(new ChoiceRecorded(roomId, DoorsChoice, room.Transformed ? "Back" : "Front"));
+    }
+
     /// <summary>As a room enters from the stack, the door of the half that was cast is unlocked.</summary>
     void UnlockEnteringDoor(ObjectId id)
     {

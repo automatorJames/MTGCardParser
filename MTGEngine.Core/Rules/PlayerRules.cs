@@ -110,22 +110,34 @@ public sealed partial class Game
     /// whether this event is such a permanent's entering or dying while a permanent says so. What entered is judged as it
     /// is on the battlefield, and what died as it last was there (as are the permanents saying so).
     /// </summary>
-    bool CausesNoTriggers(GameEvent evt, GameState before, GameState after)
+    bool CausesNoTriggers(GameEvent evt, GameState before, GameState after) =>
+        TriggerSilencers(evt, before, after).Any(x => x.Rule.Holders is null);
+
+    /// <summary>
+    /// "Permanents entering don't cause abilities of permanents your opponents control to trigger": whether the trigger
+    /// this event set off is one a standing rule keeps from triggering, being an ability of a permanent the rule names.
+    /// </summary>
+    bool Silenced(PendingTrigger trigger, IReadOnlyList<(EventsDontTrigger Rule, GameObject Source)> silencers, GameState after) =>
+        silencers.Any(x => x.Rule.Holders is ObjectSelector holders && Filters.Matches(after, holders.Filter, trigger.Source, x.Source.Controller, x.Source.Id));
+
+    /// <summary>The standing rules that keep this event (a permanent entering or dying) from causing abilities to trigger, each with its source.</summary>
+    List<(EventsDontTrigger Rule, GameObject Source)> TriggerSilencers(GameEvent evt, GameState before, GameState after)
     {
+        List<(EventsDontTrigger, GameObject)> found = [];
         if (evt is not ZoneMoved moved)
-            return false;
+            return found;
         var entering = moved.To == Zone.Battlefield && moved.From != Zone.Battlefield;
         var dying = moved.From == Zone.Battlefield && moved.To == Zone.Graveyard;
         if (!entering && !dying)
-            return false;
+            return found;
         var state = entering ? after : before;
         if (state.Object(moved.Object) is not { } subject)
-            return false;
+            return found;
         foreach (var (effect, source) in Characteristics.ActiveStatics(state))
             if (effect is EventsDontTrigger silence && silence.Events.Contains(entering ? "Entering" : "Dying")
                 && SilencedKinds(silence.Objects).Any(kind => Filters.Matches(state, kind.Filter, subject, source.Controller, source.Id)))
-                return true;
-        return false;
+                found.Add((silence, source));
+        return found;
     }
 
     /// <summary>The kinds of permanent an "… entering don't cause abilities to trigger" names; none when it isn't understood.</summary>

@@ -204,6 +204,9 @@ public sealed record IsInZone(Selector Object, ZoneRef Place) : Condition;
 
 public sealed record Not(Condition Condition) : Condition;
 
+/// <summary>"Unless you have max speed", "each player who doesn't have max speed": whether a player's speed is 4.</summary>
+public sealed record HasMaxSpeed(Selector Player = null) : Condition;
+
 /// <summary>Something a player does that a trigger watches for: "you gain life", "an opponent draws their second card each turn".</summary>
 public sealed record PlayerEvent(Selector Player, string Event, string Timing = null) : Event;
 
@@ -233,6 +236,12 @@ public sealed record Extreme(string Characteristic, Selector Among, string Which
 
 /// <summary>An amount computed from two others: "the number of cards in their hand minus 4".</summary>
 public sealed record Arithmetic(Quantity Left, string Operator, Quantity Right) : Quantity;
+
+/// <summary>"Unlocked doors among Rooms you control": two for a Room with both doors unlocked, one for a Room with one.</summary>
+public sealed record UnlockedDoors(Selector Rooms) : Quantity;
+
+/// <summary>"Where X is your speed": a player's speed, 0 before it starts.</summary>
+public sealed record Speed(Selector Player = null) : Quantity;
 
 /// <summary>"For each unspent green mana you have": the mana in a player's pool, of one color or of any.</summary>
 public sealed record UnspentMana(Selector Player = null, string Color = null) : Quantity;

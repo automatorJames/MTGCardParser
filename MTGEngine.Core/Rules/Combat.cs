@@ -84,7 +84,7 @@ public sealed partial class Game
     {
         var defender = _defender;
         var attackers = State.Battlefield.Where(x => x.Attacking).ToList();
-        var blockers = State.Battlefield.Where(x => x.Controller == defender && !x.Tapped && Characteristics.Of(State, x).IsCreature).ToList();
+        var blockers = State.Battlefield.Where(x => x.Controller == defender && Characteristics.Of(State, x) is { IsCreature: true } able && (!x.Tapped || able.Cant("BlockTapped"))).ToList();
 
         List<(ObjectId Blocker, ObjectId Attacker)> legal = [];
         foreach (var blocker in blockers)

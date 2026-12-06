@@ -62,7 +62,7 @@ public sealed partial class Game
     public void TurnUp(ObjectId id, bool pay)
     {
         var obj = State.Object(id);
-        if (obj is not { FaceDown: true })
+        if (obj is not { FaceDown: true } || CantBeTurnedFaceUp(obj))
             return;
         var keyword = FaceUpKeyword(obj.Card);
         if (pay)
@@ -82,6 +82,6 @@ public sealed partial class Game
     /// <summary>The face-down permanents <paramref name="player"/> could turn face up now.</summary>
     IEnumerable<LegalAction> FaceUpActions(PlayerId player) =>
         State.Battlefield
-            .Where(x => x.Controller == player && x.FaceDown && FaceUpMana(x) is { } cost && ManaPayment.CanPay(State, player, cost, purpose: new ManaPayment.Purpose(Activating: x, Special: ManaPayment.TurnFaceUp)))
+            .Where(x => x.Controller == player && x.FaceDown && !CantBeTurnedFaceUp(x) && FaceUpMana(x) is { } cost && ManaPayment.CanPay(State, player, cost, purpose: new ManaPayment.Purpose(Activating: x, Special: ManaPayment.TurnFaceUp)))
             .Select(x => new TurnFaceUp(x.Id));
 }

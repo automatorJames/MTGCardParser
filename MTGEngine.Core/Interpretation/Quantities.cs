@@ -125,6 +125,10 @@ public static class Quantities
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));
             case LifeTotal life:
                 return Resolver.Players(life.Player, ctx) is [var player, ..] ? ctx.State.Player(player).Life : null;
+            case UnlockedDoors doors:
+                return Resolver.Objects(doors.Rooms, ctx).Select(ctx.State.Object).Where(x => x is { Zone: Zone.Battlefield }).Sum(x => Game.UnlockedDoorsOf(x));
+            case Speed speed:
+                return (speed.Player is null ? ctx.Controller : Resolver.Players(speed.Player, ctx) is [var racer, ..] ? racer : (PlayerId?)null) is { } driver ? ctx.State.Player(driver).Speed : null;
             case UnspentMana unspent:
             {
                 var manaHolder = unspent.Player is null ? ctx.Controller : Resolver.Players(unspent.Player, ctx) is [var first, ..] ? first : (PlayerId?)null;
@@ -147,6 +151,10 @@ public static class Quantities
                     "Minus" or "-" => left - right,
                     // "The difference between your life total and target player's life total."
                     "Difference" => left is { } a && right is { } b ? Math.Abs(a - b) : null,
+                    // "For every seven cards in your graveyard": whole sevens.
+                    "DividedBy" => left is { } whole && right is > 0 and var parts ? whole / parts : null,
+                    // "Draws 2ˣ cards."
+                    "Power" => left is { } raised && right is >= 0 and <= 30 and var exponent ? (int)Math.Min(int.MaxValue, Math.Pow(raised, exponent)) : null,
                     _ => null,
                 };
             }
@@ -336,6 +344,9 @@ public static class Conditions
                 return ctx.Source is { } tappedSource && ctx.State.Object(tappedSource) is { Tapped: true };
             case AtMaxSpeed:
                 return ctx.State.Player(ctx.Controller).Speed >= 4;
+            // "Each player who doesn't have max speed": the player judged, where one is.
+            case HasMaxSpeed max:
+                return (max.Player is null ? [ctx.Subject is { IsPlayer: true } who ? who.Player.Value : ctx.Controller] : Resolver.Players(max.Player, ctx)) is { Count: > 0 } racers && racers.All(x => ctx.State.Player(x).Speed >= 4);
             case IsSolved:
                 return ctx.Source is { } solvable && (ctx.State.Object(solvable) is not { Zone: Zone.Battlefield } theCase || Filters.Designated(ctx.State, theCase, "Solved"));
             case AbilityResolvedNthTime nth when Ordinal(nth.Ordinal) is { } wanted:

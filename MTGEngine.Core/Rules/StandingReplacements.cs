@@ -217,6 +217,10 @@ public sealed partial class Game
         Characteristics.ActiveStatics(State).Any(x => x.Effect is DamageDealtAsThough rule && rule.Keyword == keyword
             && (rule.To is null || target.IsPlayer && rule.To is PlayerSelector to && Resolver.Players(State, to, x.Source.Controller, x.Source.Id).Contains(target.Player.Value)));
 
+    /// <summary>Whether a standing rule keeps <paramref name="permanent"/> from being turned face up ("permanents your opponents control can't be turned face up during your turn").</summary>
+    bool CantBeTurnedFaceUp(GameObject permanent) =>
+        Characteristics.ActiveStatics(State).Any(x => x.Effect is CantBeTurnedFaceUp cant && Characteristics.Covers(State, cant.Objects, x.Source, permanent));
+
     /// <summary>Whether a standing rule keeps <paramref name="permanent"/> from transforming ("non-Human Werewolves you control can't transform").</summary>
     bool CantTransform(GameObject permanent) =>
         Characteristics.ActiveStatics(State).Any(x => x.Effect is CantTransform cant && Characteristics.Covers(State, cant.Objects, x.Source, permanent));
