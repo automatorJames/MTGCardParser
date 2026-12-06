@@ -363,8 +363,10 @@ public static class Filters
             // "A creature spell that has an adventure": a feature of the card, not a keyword.
             case HasKeywords { Keywords: ["Adventure"] } adventure:
                 return (obj.Card.Layout == CardLayout.Adventure) != adventure.Negated;
+            // "With flying or reach", "with deathtouch, hexproof, reach, or trample": any of them; "without flying or
+            // islandwalk": none of them. No card asks for all of several.
             case HasKeywords has:
-                return has.Keywords.All(traits.HasKeyword) != has.Negated;
+                return has.Keywords.Any(traits.HasKeyword) != has.Negated;
             // "A spell cast during an opponent's turn", "a blue spell cast during your turn": judged from the caster's own-turn record,
             // relative to whoever "you" is here (with two players, the other's turn is an opponent's).
             case CastDuring { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: var whose } } }:

@@ -33,6 +33,9 @@ public sealed partial class Game
         // "No more than two creatures can attack each combat."
         if (CombatantLimitFor("Attack", _defender) is { } mostAttackers && attackers.Count > mostAttackers)
             attackers = attackers.Take(Math.Max(0, mostAttackers)).ToImmutableList();
+        // "Can only attack alone": named first it attacks by itself, otherwise it stays home while others attack.
+        if (attackers.Count > 1 && attackers.Where(AttacksOnlyAlone).ToList() is { Count: > 0 } loners)
+            attackers = loners.Contains(attackers[0]) ? [attackers[0]] : attackers.RemoveAll(loners.Contains);
         // "Can't attack alone."
         if (attackers.Count == 1 && Characteristics.Of(State, State.Object(attackers[0])).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r)))
             attackers = [];
@@ -243,6 +246,10 @@ public sealed partial class Game
     /// that attacks "if a creature you control attacks" or "if this creature attacks, all creatures you control" joins; judged
     /// against the set provisionally declared, again after each change, until nothing changes (or once per candidate).
     /// </summary>
+    /// <summary>"This creature can only attack alone."</summary>
+    bool AttacksOnlyAlone(ObjectId id) =>
+        Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("OnlyAlone") == true && RuleHolds(r));
+
     ImmutableList<ObjectId> SettleAttackers(ImmutableList<ObjectId> attackers, ImmutableList<ObjectId> candidates, PlayerId active)
     {
         for (var round = 0; round <= candidates.Count; round++)

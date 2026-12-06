@@ -393,7 +393,8 @@ public static class Triggers
             case PhaseEvent phase when evt is StepBegan step:
             {
                 var at = phase.At;
-                if (Conditions.StepOf(at.Phase) is not { } wanted || wanted != step.Step)
+                // "At the beginning of your next main phase": whichever main phase comes first, the second of this turn too.
+                if ((Conditions.StepOf(at.Phase) is not { } wanted || wanted != step.Step) && !(at is { Phase: "MainPhase", Next: true } && step.Step == Step.Main2))
                     return null;
                 var whose = at.Whose switch
                 {

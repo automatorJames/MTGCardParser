@@ -166,7 +166,7 @@ public static class InterpreterSupport
         typeof(LifeTotalFloor), typeof(CombatantLimit), typeof(EventsDontTrigger), typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(PlayerCant), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RollDice), typeof(DamageDealtAsThough), typeof(CantTransform), typeof(CrewsUsingToughness), typeof(CantBeTurnedFaceUp), typeof(UnlockDoors), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
         typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ActivateAnyTime), typeof(ActivateTwice), typeof(ManaProductionChange), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(AttachableOnlyTo), typeof(PlayOnlyWhen), typeof(CantHaveKeywords), typeof(CantBeAttached), typeof(Tally), typeof(KeepUnspentMana), typeof(ManaBecomes), typeof(CantHaveCounters), typeof(CantEnterBattlefield), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
-        typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(LegendRuleOff), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
+        typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(LegendRuleOff), typeof(KeywordActionBonus), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
     ];
 
     static readonly HashSet<Type> _selectors =
@@ -177,7 +177,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _quantities =
     [
         typeof(Fixed), typeof(Variable), typeof(CountOf), typeof(MostInCommon), typeof(TotalOf), typeof(LifeTotal), typeof(DamageOrLifeTotal), typeof(Negated), typeof(Product), typeof(Arithmetic), typeof(UnspentMana), typeof(Speed), typeof(UnlockedDoors), typeof(TurnsTaken),
-        typeof(Adjusted), typeof(Scaled), typeof(CharacteristicOf), typeof(Special), typeof(Bound), typeof(AnyOf), typeof(Extreme), typeof(DistinctCount), typeof(SpentToCast), typeof(Devotion), typeof(AmountThisWay), typeof(AmountOfManaSpent),
+        typeof(Adjusted), typeof(Scaled), typeof(CharacteristicOf), typeof(Special), typeof(Bound), typeof(AnyOf), typeof(Extreme), typeof(DistinctCount), typeof(SpentToCast), typeof(Devotion), typeof(TimesAttacked), typeof(AmountThisWay), typeof(AmountOfManaSpent),
     ];
 
     static readonly HashSet<Type> _conditions =
@@ -614,7 +614,7 @@ public static class InterpreterSupport
             UnlessPaid { Payment.Cost: not (PayMana or PayLife or ActionCost or CostChoice or CompoundCost or PayManaCostOf) } unless when KeywordAbilities.CostOf(unless.Payment.Cost) is not (PayMana or PayLife or ActionCost) => $"UnlessPaid[{unless.Payment.Cost?.GetType().Name}]",
             UnlessPaid { Payment.Cost: CostChoice { Options: var unlessChoices } } when unlessChoices.Any(c => KeywordAbilities.CostOf(c) is not (PayMana or PayLife or ActionCost or CompoundCost)) => "UnlessPaid[CostChoice.Option]",
             UnlessPaid { Payment.PerEach: not null, Payment.Cost: not PayMana } perEach when !(perEach is { Effect: CombatRestriction, Payment.Cost: ActionCost } && Game.PerCreatureTax(perEach.Payment.PerEach)) => "UnlessPaid.PerEach",
-            CombatRestriction { Modifiers: { Count: > 0 } modifiers } when modifiers.Any(x => x is not ("Alone" or "Except")) => "CombatRestriction.Modifiers",
+            CombatRestriction { Modifiers: { Count: > 0 } modifiers } when modifiers.Any(x => x is not ("Alone" or "OnlyAlone" or "Except")) => "CombatRestriction.Modifiers",
             CombatRestriction { By: not (null or Self or ObjectSelector or Union) } => "CombatRestriction.By",
             CombatRestriction restriction when restriction.Cant.Any(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles")) => $"CombatRestriction.Cant.{restriction.Cant.First(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles"))}",
             CombatRestriction { Recipient: not (null or "You" or "YouOrYourPlaneswalkers") } restriction => $"CombatRestriction.Recipient.{restriction.Recipient}",
@@ -665,7 +665,7 @@ public static class InterpreterSupport
             ManaDoesntEmpty { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "ManaDoesntEmpty.Duration",
             Repeat { ForEach: not null } => "Repeat.ForEach",
             SpendManaAsThough { For: null or { Count: 0 } } => "SpendManaAsThough.For",
-            DamageOrLifeTotal total when !(total is { Unit: "Damage", Change: "Prevented", When: "ThisWay" } || total is { Unit: "Life", Change: "Lost" or "Gained", When: null } || total is { When: "ThisTurn", Player: not null } && (total.Unit == "Life" && total.Change is "Gained" or "Lost" || total.Unit == "Damage" && total.Change == "Dealt")) => $"DamageOrLifeTotal.{total.Unit}{total.Change}{total.When}",
+            DamageOrLifeTotal total when !(total is { Unit: "Damage", Change: "Prevented", When: "ThisWay" } || total is { Unit: "Damage", Change: "Dealt", When: "ThisTurn" } && (total.By is not null || total.To is not null) || total is { Unit: "Life", Change: "Lost" or "Gained", When: null } || total is { When: "ThisTurn", Player: not null } && (total.Unit == "Life" && total.Change is "Gained" or "Lost" || total.Unit == "Damage" && total.Change == "Dealt")) => $"DamageOrLifeTotal.{total.Unit}{total.Change}{total.When}",
             RedirectDamage { Duration: { } redirectFor } when !Keeps(redirectFor) => $"RedirectDamage.Duration[{Describe(redirectFor)}]",
             PreventDamage { Duration: { } duration } when !Keeps(duration) => $"PreventDamage.Duration[{Describe(duration)}]",
             CostModification { Action: "Activate", Spells: SelfAbility } => null,
@@ -812,6 +812,8 @@ public static class InterpreterSupport
             NoMaximumHandSize { Duration: null } => true,
             // Read by the legend rule (Game.LegendRule).
             LegendRuleOff => true,
+            // Read as the action is taken (KeywordActions.Bonus).
+            KeywordActionBonus { Action: "Surveil" } => true,
             GainAbilitiesOf { Duration: null, Category: "Activated" } => true,
             ProtectionDoesntRemoveThis => true,
             // Read at the untap step (Game): "untap all creatures you control during each other player's untap step".

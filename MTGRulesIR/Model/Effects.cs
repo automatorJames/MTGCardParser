@@ -57,7 +57,7 @@ public sealed record CantPlay(Selector Player, string Verb, Selector What = null
 public sealed record CreateEmblem(Selector Player, Ability Ability) : Effect;
 
 /// <param name="Ignored">"Flip two coins and ignore one": how many more coins are flipped, the flipper keeping the one they like.</param>
-public sealed record FlipCoin(Selector Player, int Ignored = 0) : Effect;
+public sealed record FlipCoin(Selector Player, int Ignored = 0, bool UntilLost = false) : Effect;
 
 /// <summary>Spells castable as though they had flash, perhaps for a period, perhaps for more mana.</summary>
 public sealed record CastAsThoughFlash(Selector Spells, Duration Duration = null, PayMana Extra = null) : Effect;
@@ -66,7 +66,7 @@ public sealed record CastAsThoughFlash(Selector Spells, Duration Duration = null
 public sealed record MayNotUntap(Selector Objects, PhaseRef Step) : Effect;
 
 /// <summary>Abilities that can't be activated, perhaps excepting mana abilities.</summary>
-public sealed record CantBeActivated(Selector Abilities, bool ExceptMana = false) : Effect;
+public sealed record CantBeActivated(Selector Abilities, bool ExceptMana = false, bool TapCostOnly = false) : Effect;
 
 /// <summary>Objects phasing out or in.</summary>
 public sealed record Phasing(Selector Objects, string Direction, Duration Duration = null) : Effect;
@@ -94,6 +94,9 @@ public sealed record NoMaximumHandSize(Selector Player, Duration Duration = null
 /// you control"), or to them only while there are exactly <paramref name="Exactly"/> of them.
 /// </summary>
 public sealed record LegendRuleOff(Selector Objects = null, int? Exactly = null) : Effect;
+
+/// <summary>"You may look at an additional two cards each time you surveil": a keyword action its controller takes is for that many more.</summary>
+public sealed record KeywordActionBonus(string Action, Quantity Extra) : Effect;
 
 /// <summary>Creatures that must block an attacker if able.</summary>
 public sealed record MustBlock(Selector Blockers, Selector Attacker, Duration Duration = null) : Effect;
@@ -427,7 +430,7 @@ public sealed record TurnFace(Selector Objects, string Direction) : Effect;
 public sealed record SeparateIntoPiles(Selector Objects, int Piles, bool FaceDown = false) : Effect;
 
 /// <summary>Power and/or toughness doubled: "double target creature's power until end of turn".</summary>
-public sealed record DoubleStats(Selector Objects, string Which, Duration Duration = null) : Effect;
+public sealed record DoubleStats(Selector Objects, string Which, Duration Duration = null, int Factor = 2) : Effect;
 
 /// <summary>Mana spendable as though it were another kind: "you may spend mana as though it were mana of any color to cast that spell".</summary>
 public sealed record SpendManaAsThough(Selector Player, string Spent = null, string AsThough = null, IReadOnlyList<Playable> For = null) : Effect;

@@ -215,7 +215,7 @@ public static class ManaPayment
             var traits = Characteristics.Of(state, obj);
             if (traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))
                 continue;
-            if (traits.Cant("Activate"))
+            if (traits.Cant("Activate") || traits.Cant("ActivateTapCost"))
                 continue;
 
             List<Color?> options = [];

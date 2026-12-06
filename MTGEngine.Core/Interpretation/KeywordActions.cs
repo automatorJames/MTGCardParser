@@ -88,7 +88,7 @@ public static class KeywordActions
                     break;
                 }
                 case "Surveil":
-                    Scry(game, ctx.Controller, amount, toGraveyard: true);
+                    Scry(game, ctx.Controller, amount + Bonus(game, ctx, "Surveil"), toGraveyard: true);
                     break;
                 // Incubate N: an Incubator artifact token with N +1/+1 counters and "{2}: transform this artifact", whose back is a 0/0 Phyrexian artifact creature.
                 case "Incubate":
@@ -533,6 +533,13 @@ public static class KeywordActions
         }
         return ctx;
     }
+
+    /// <summary>"You may look at an additional two cards each time you surveil": what the controller's permanents add to an action's amount.</summary>
+    static int Bonus(Game game, EffectContext ctx, string action) =>
+        Characteristics.ActiveStatics(game.State).Where(x => x.Source.Controller == ctx.Controller)
+            .SelectMany(x => (x.Effect is Sequence sequence ? sequence.Steps : [x.Effect]).OfType<KeywordActionBonus>().Where(b => b.Action == action)
+                .Select(b => Quantities.Evaluate(b.Extra, EffectContext.Snapshot(game.State, x.Source.Controller, x.Source.Id)) ?? 0))
+            .Sum();
 
     public static void Scry(Game game, PlayerId player, int count, bool toGraveyard, PlayerId? chooser = null)
     {

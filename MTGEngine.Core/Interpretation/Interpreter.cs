@@ -341,6 +341,16 @@ public static class Interpreter
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(keeper, 0, 0, [], keptUntil == -1 ? null : keptUntil, Abilities: [new StaticAbility(keeps)], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
 
+            // "Until end of turn, target creature gains trample and '…'": the ability, and the keywords said beside it, end with their time.
+            case Lasting { Effect: GrantAbility timed } lasting:
+            {
+                var until = UntilTurn(lasting.Duration, state, ctx.Controller) ?? -1;
+                foreach (var id in timed.Objects is null ? (ctx.Source is { } holder ? [holder] : []) : Resolver.Objects(timed.Objects, ctx))
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, (timed.Alongside ?? []).Select(x => x.Keyword).ToImmutableList(), until == -1 ? null : until,
+                        Abilities: timed.Limits is null ? [timed.Ability] : [timed.Ability, timed.Limits]), lasting, ctx)));
+                return ctx;
+            }
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
@@ -1058,8 +1068,9 @@ public static class Interpreter
                 foreach (var obj in objects.Select(state.Object).Where(x => x is { Zone: Zone.Battlefield }).ToList())
                 {
                     var traits = Characteristics.Of(state, obj);
-                    var (power, toughness) = effect is DoubleStats { Which: var which }
-                        ? (which is "Power" or "PowerAndToughness" ? Math.Max(0, traits.Power) : 0, which is "Toughness" or "PowerAndToughness" ? Math.Max(0, traits.Toughness) : 0)
+                    // "Triple target creature's power and toughness": twice over what it has.
+                    var (power, toughness) = effect is DoubleStats { Which: var which, Factor: var times }
+                        ? (which is "Power" or "PowerAndToughness" ? (times - 1) * Math.Max(0, traits.Power) : 0, which is "Toughness" or "PowerAndToughness" ? (times - 1) * Math.Max(0, traits.Toughness) : 0)
                         : (traits.Toughness - traits.Power, traits.Power - traits.Toughness);
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(obj.Id, power, toughness, [], until == -1 ? null : until), effect, ctx)));
                 }
@@ -1249,8 +1260,10 @@ public static class Interpreter
                     var arriving = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield;
                     game.MoveToZone(id, zone, controller ?? (zone == Zone.Battlefield ? ctx.Controller : null), change.Tapped, at, attachTo: host is { } worn && worn != id ? host : null);
                     // "Return it to the battlefield transformed."
-                    if (zone == Zone.Battlefield && change.States?.Contains("Transformed") == true)
-                        game.Transform(id, toBack: true);
+                    // It enters as its back face: a planeswalker there with that face's loyalty.
+                    if (zone == Zone.Battlefield && change.States?.Contains("Transformed") == true && game.Transform(id, toBack: true)
+                        && arriving && game.State.Object(id) is { Zone: Zone.Battlefield, Card: { IsPlaneswalker: true, Loyalty: { } loyalty } } turned && turned.CountersOf("loyalty") == 0)
+                        game.Emit(new CountersChanged(id, "loyalty", loyalty));
                     // "Return it to the battlefield with a finality counter on it", "… with two stun counters on it": on what arrived.
                     if (arriving && game.State.Object(id) is { Zone: Zone.Battlefield })
                         foreach (var counters in change.With?.OfType<PutCounters>() ?? [])
@@ -1567,6 +1580,9 @@ public static class Interpreter
                         if (!game.OutcomeBarred(player, "Lose"))
                             game.Emit(new PlayerLost(player, "effect"));
                     }
+                    // "You can't lose the game this turn and your opponents can't win the game this turn": held for the turn (Game.OutcomeBarred).
+                    else if (outcome is { Cant: true, ThisTurn: true, Result: "Win" or "Lose" })
+                        game.Emit(new LifeGainBanned(new LifeGainBan([player], state.Turn, Game.OutcomeBar + outcome.Result)));
                     else
                         game.Skip(outcome, "outcome");
                 return ctx;
@@ -1838,13 +1854,20 @@ public static class Interpreter
                 var flipper = flip.Player is null ? ctx.Controller : Resolver.Players(flip.Player, ctx).FirstOrDefault(ctx.Controller);
                 // "If you would flip a coin, instead flip two coins and ignore one": the flipper keeps a flip they won, if any.
                 var coins = 1 << Math.Min(game.CoinsIgnored(flipper), 8);
-                var won = false;
-                for (var i = 0; i < coins; i++)
-                    won |= game.Rng.Next(2) == 0;
-                game.WonLastFlip = won;
-                game.LastOptionalTaken = game.WonLastFlip;
-                game.Emit(new ChoiceMade(flipper, "flip", game.WonLastFlip ? "won" : "lost"));
-                return ctx;
+                // "Flip a coin until you lose a flip": "for each flip you won" is the amount the next step reads.
+                var wins = 0;
+                while (true)
+                {
+                    var won = false;
+                    for (var i = 0; i < coins; i++)
+                        won |= game.Rng.Next(2) == 0;
+                    game.WonLastFlip = won;
+                    game.LastOptionalTaken = game.WonLastFlip;
+                    game.Emit(new ChoiceMade(flipper, "flip", game.WonLastFlip ? "won" : "lost"));
+                    if (!flip.UntilLost || !won || ++wins >= 64)
+                        break;
+                }
+                return flip.UntilLost ? ctx with { LastAmount = wins } : ctx;
             }
 
             case RollDice roll:
@@ -2611,6 +2634,9 @@ public static class Interpreter
             // "Until end of turn, that permanent becomes saddled if it's a mount and becomes an artifact creature if it's a vehicle."
             case Conditional { Then: not null } conditional:
                 return conditional with { Then = WithDuration(conditional.Then, duration) };
+            // A granted ability has no time of its own: it is held under the one it is given for.
+            case GrantAbility grant when duration is not null:
+                return new Lasting(grant, duration);
         }
         var property = effect.GetType().GetProperty("Duration");
         if (property is null || !property.CanWrite || property.GetValue(effect) is not null)

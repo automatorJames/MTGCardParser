@@ -402,7 +402,8 @@ public sealed record Characteristics(
                     restrictions.Add(BlockAllowance(howMany));
                     break;
                 case CantBeActivated cantActivate:
-                    restrictions.Add(cantActivate.ExceptMana ? "ActivateNonMana" : "Activate");
+                    // "Its activated abilities with {t} in their costs can't be activated": only those.
+                    restrictions.Add(cantActivate.TapCostOnly ? "ActivateTapCost" : cantActivate.ExceptMana ? "ActivateNonMana" : "Activate");
                     break;
                 case MustCombat must:
                     foreach (var action in must.Actions)

@@ -32,13 +32,13 @@ public static class History
     [
         "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "DealtDamage", "DealtDamageToYou",
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
-        "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard",
+        "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
         "SaddlesAMount",
     ];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
-    public static readonly ImmutableHashSet<string> ThisWayObjectEvents = ["Died", "Destroyed", "Entered", "EntersTheBattlefield", "DealtDamageToYou", "EnteredFromYourGraveyard", "EntersFromYourGraveyard"];
+    public static readonly ImmutableHashSet<string> ThisWayObjectEvents = ["Died", "Destroyed", "Entered", "EntersTheBattlefield", "DealtDamageToYou", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary"];
 
     /// <summary>Whether <see cref="Evaluate"/> can answer this condition.</summary>
     public static readonly ImmutableHashSet<string> ThisWayActions = ["Discard", "Discarded", "Sacrifice", "Sacrificed", "Cast", "Exile", "Exiled", "Mill", "Milled", "Reveal", "Revealed", "SearchedLibrary"];
@@ -100,7 +100,7 @@ public static class History
         }
 
         // "Creatures that died this way", "forests put onto the battlefield this way": among what the step before affected.
-        if (happened is { Span: "ThisWay", Event: ObjectEvent way } && !way.Events.Any(x => x is "EnteredFromYourGraveyard" or "EntersFromYourGraveyard"))
+        if (happened is { Span: "ThisWay", Event: ObjectEvent way } && !way.Events.Any(x => x is "EnteredFromYourGraveyard" or "EntersFromYourGraveyard" or "EntersFromYourLibrary"))
         {
             var affected = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToList();
             var subjects = way.Subject is null ? (ctx.Subject is { IsObject: true } tested ? [tested.Object.Value] : affected) : Subjects(way.Subject, ctx).ToList();
@@ -242,6 +242,8 @@ public static class History
                     "WasntDealtDamage" => events.OfType<DamageDealt>().Any(x => x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)) ? 0 : 1,
                     "DidntEnter" => events.OfType<ZoneMoved>().Any(x => x.To == Zone.Battlefield && about(x.Object, Zone.Battlefield)) ? 0 : 1,
                     "EnteredFromYourGraveyard" or "EntersFromYourGraveyard" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Graveyard, To: Zone.Battlefield } && about(x.Object, Zone.Battlefield) && state.Object(x.Object)?.Owner == you),
+                    // "If it entered from your library."
+                    "EntersFromYourLibrary" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Library, To: Zone.Battlefield } && about(x.Object, Zone.Battlefield) && state.Object(x.Object)?.Owner == you),
                     "DealsCombatDamageToAnOpponent" => events.OfType<DamageDealt>().Count(x => x.Combat && x.Source is { } dealer && x.Target.IsPlayer && x.Target.Player != you && about(dealer, Zone.Battlefield)),
                     "IsPutIntoExile" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Exile && about(x.Object, Zone.Exile)),
                     "Died" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Battlefield, To: Zone.Graveyard } && state.Object(x.Object)?.Card.IsCreature == true && about(x.Object, Zone.Battlefield)

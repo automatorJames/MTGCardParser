@@ -985,6 +985,8 @@ public sealed partial class Game
                         // "add {g} for each elf", which payment doesn't count) are activated for the pool.
                         if (activated.Effect is AddMana && ManaPayment.PaysAutomatically(activated))
                             continue;
+                        if (traits.Cant("ActivateTapCost") && Flatten(activated.Costs).Any(c => c is TapSelf))
+                            continue;
                         if (sorceryOnly && !sorcerySpeed && !ActivatesAnyTime(player, obj, activated.Effect))
                             continue;
                         // "Max speed — {ability}" can be activated only at max speed.
@@ -1009,7 +1011,8 @@ public sealed partial class Game
                     {
                         // Once each turn for all its loyalty abilities together (its other abilities' triggerings aren't counted); twice under a rule that says so.
                         if (!sorcerySpeed && !ActivatesAnyTime(player, obj, loyalty.Effect)
-                            || abilities.Select((x, i) => x is LoyaltyAbility ? state.Activations.GetValueOrDefault($"{obj.Id}:{i}") : 0).Sum() >= LoyaltyActivationsAllowed(player, obj))
+                            || abilities.Select((x, i) => x is LoyaltyAbility ? state.Activations.GetValueOrDefault($"{obj.Id}:{i}") : 0).Sum() + state.Activations.GetValueOrDefault(Reducer.LoyaltyUsesKey(obj.Id))
+                                >= LoyaltyActivationsAllowed(player, obj))
                             continue;
                         // "Players can't activate planeswalkers' loyalty abilities."
                         if (Barred(player, "ActivateLoyaltyAbilities"))
@@ -3301,8 +3304,14 @@ public sealed partial class Game
 
     /// <summary>"You can't lose the game and your opponents can't win the game": a standing rule barring that outcome for the player.</summary>
     /// <remarks>"You don't lose the game for having 0 or less life" bars only that loss (<paramref name="forLife"/>).</remarks>
+    /// <summary>What a player is held under while a spell's "can't lose the game this turn" or "can't win the game this turn" lasts, before the result barred.</summary>
+    public const string OutcomeBar = "Cant";
+
     internal bool OutcomeBarred(PlayerId player, string result, bool forLife = false)
     {
+        // Said by a spell for the turn.
+        if (State.LifeGainBanList.Any(x => x.Action == OutcomeBar + result && x.Players.Contains(player)))
+            return true;
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
             foreach (var step in effect is Sequence sequence ? sequence.Steps : [effect])
                 if (step is GameOutcome { Cant: true } barred && barred.Result == result && (forLife || !barred.ForZeroLife)

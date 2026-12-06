@@ -125,6 +125,28 @@ public static class Quantities
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));
             case LifeTotal life:
                 return Resolver.Players(life.Player, ctx) is [var player, ..] ? ctx.State.Player(player).Life : null;
+            // "For each time it has attacked this turn."
+            case TimesAttacked times:
+            {
+                var attacker = times.Of is null or Reference
+                    ? (ctx.TriggerSubject is { IsObject: true } counted ? counted.Object : ctx.Source)
+                    : Resolver.Objects(times.Of, ctx) is [var named, ..] ? named : null;
+                return attacker is { } who ? ctx.State.ThisTurnEventList.OfType<AttackersDeclared>().Count(x => x.Attackers.Contains(who)) : 0;
+            }
+            // "The damage already dealt to it this turn", "the damage dealt to you this turn by artifacts": this turn's
+            // damage to those objects or players, from sources of a kind where one is named (as they are now, or last were).
+            case DamageOrLifeTotal { Unit: "Damage", Change: "Dealt", When: "ThisTurn" } tally when tally.By is not null || tally.To is not null:
+            {
+                var players = tally.Player is null ? null : Resolver.Players(tally.Player, ctx).ToHashSet();
+                var objects = tally.To is null ? null : Resolver.Objects(tally.To, ctx).ToHashSet();
+                bool From(ObjectId? dealer) =>
+                    tally.By is not ObjectSelector by
+                    || dealer is { } id && (ctx.State.Object(id) is { Zone: Zone.Battlefield or Zone.Stack } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)) is { } source
+                        && Filters.Matches(ctx.State, by.Filter, source, ctx.Controller, ctx.Source, ctx: ctx);
+                return ctx.State.ThisTurnEventList.OfType<DamageDealt>()
+                    .Where(x => (x.Target.IsPlayer ? players?.Contains(x.Target.Player.Value) == true : x.Target.IsObject && objects?.Contains(x.Target.Object.Value) == true) && From(x.Source))
+                    .Sum(x => x.Amount);
+            }
             case TurnsTaken turns:
                 return (turns.Player is null ? ctx.Controller : Resolver.Players(turns.Player, ctx) is [var taker, ..] ? taker : (PlayerId?)null) is { } turnTaker ? ctx.State.Player(turnTaker).TurnsBegun : null;
             case UnlockedDoors doors:
@@ -155,6 +177,8 @@ public static class Quantities
                     "Difference" => left is { } a && right is { } b ? Math.Abs(a - b) : null,
                     // "2 or the greatest power among Dinosaurs you control, whichever is greater."
                     "Max" => left is null ? right : right is null ? left : Math.Max(left.Value, right.Value),
+                    // "For each of its creature types, to a maximum of 10."
+                    "Min" => left is { } capped && right is { } cap ? Math.Min(capped, cap) : null,
                     // "For every seven cards in your graveyard": whole sevens.
                     "DividedBy" => left is { } whole && right is > 0 and var parts ? whole / parts : null,
                     // "Draws 2ˣ cards."
@@ -296,7 +320,9 @@ public static class Quantities
                 {
                     "Color" or "Colors" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Colors).Distinct().Count(),
                     "CardType" or "CardTypes" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Types).Distinct().Count(),
-                    "CreatureType" or "CreatureTypes" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Subtypes).Distinct().Count(),
+                    // A creature with changeling is every creature type.
+                    "CreatureType" or "CreatureTypes" => objects.Any(x => Characteristics.Of(ctx.State, x).HasKeyword("Changeling")) ? 300
+                        : objects.SelectMany(x => Characteristics.Of(ctx.State, x).Subtypes).Where(x => !Characteristics.IsLandType(x)).Distinct().Count(),
                     "Name" or "Names" => objects.Select(x => x.Card.Name).Distinct().Count(),
                     // Domain: Plains, Island, Swamp, Mountain and Forest among them.
                     "BasicLandTypes" or "BasicLandType" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Subtypes).Where(_basicLandTypes.Contains).Distinct().Count(),
@@ -309,7 +335,13 @@ public static class Quantities
             case Devotion devotion:
             {
                 var colors = devotion.Colors.Select(Colors.OfName).Where(x => x is not null).Select(x => x.Value).ToList();
-                return ctx.State.Battlefield.Where(x => x.Controller == ctx.Controller).Sum(x => colors.Sum(c => x.Card.ManaCost.Colored.GetValueOrDefault(c)) + x.Card.ManaCost.Hybrid.Count(h => h.Any(colors.Contains)) + x.Card.ManaCost.TwoOrColors.Count(colors.Contains) + x.Card.ManaCost.Phyrexians.Count(p => p.Any(colors.Contains)));
+                // "For each white mana symbol in its mana cost": one object's cost — the one a static ability is counting
+                // for, or the ability's own.
+                var counted = devotion.Of is null
+                    ? ctx.State.Battlefield.Where(x => x.Controller == ctx.Controller)
+                    : (devotion.Of is Reference ? (ctx.TriggerSubject is { IsObject: true } its ? [its.Object.Value] : ctx.Source is { } own ? [own] : []) : Resolver.Objects(devotion.Of, ctx))
+                        .Select(ctx.State.Object).Where(x => x is not null);
+                return counted.Sum(x => colors.Sum(c => x.Card.ManaCost.Colored.GetValueOrDefault(c)) + x.Card.ManaCost.Hybrid.Count(h => h.Any(colors.Contains)) + x.Card.ManaCost.TwoOrColors.Count(colors.Contains) + x.Card.ManaCost.Phyrexians.Count(p => p.Any(colors.Contains)));
             }
             default:
                 return null;

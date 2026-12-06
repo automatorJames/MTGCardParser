@@ -240,6 +240,9 @@ public sealed record Arithmetic(Quantity Left, string Operator, Quantity Right) 
 /// <summary>"Your first, second, or third turn of the game": how many turns of their own a player has begun, this one included.</summary>
 public sealed record TurnsTaken(Selector Player = null) : Quantity;
 
+/// <summary>"For each time it has attacked this turn": the declarations of attackers this turn that named the object (the one a static ability is counting for, when none is given).</summary>
+public sealed record TimesAttacked(Selector Of = null) : Quantity;
+
 /// <summary>"Unlocked doors among Rooms you control": two for a Room with both doors unlocked, one for a Room with one.</summary>
 public sealed record UnlockedDoors(Selector Rooms) : Quantity;
 
@@ -250,7 +253,7 @@ public sealed record Speed(Selector Player = null) : Quantity;
 public sealed record UnspentMana(Selector Player = null, string Color = null) : Quantity;
 
 /// <summary>A player's devotion to colors: the mana symbols of those colors among permanents they control.</summary>
-public sealed record Devotion(IReadOnlyList<string> Colors) : Quantity;
+public sealed record Devotion(IReadOnlyList<string> Colors, Selector Of = null) : Quantity;
 
 /// <summary>A player controlling more or fewer of some permanents than another: "an opponent controls more lands than you".</summary>
 public sealed record CompareControl(Selector Player, Selector Objects, string Bound, Selector ComparedTo) : Condition;
@@ -265,7 +268,7 @@ public sealed record ConditionEvent(Condition Condition) : Event;
 public sealed record IsPaired(Selector Object, Selector With = null) : Condition;
 
 /// <summary>Damage or life changed over a span, as an amount: "1 damage dealt to you this turn", "1 life they gained".</summary>
-public sealed record DamageOrLifeTotal(string Unit, string Change, Selector Player = null, string When = null) : Quantity;
+public sealed record DamageOrLifeTotal(string Unit, string Change, Selector Player = null, string When = null, Selector By = null, Selector To = null) : Quantity;
 
 /// <summary>A keyword action as a cost: "waterbend {3}", "sunburst".</summary>
 public sealed record KeywordCost(KeywordInstance Keyword) : Cost;
