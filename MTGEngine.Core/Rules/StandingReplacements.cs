@@ -373,7 +373,10 @@ public sealed partial class Game
                 continue;
             var players = Resolver.Players(State, would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id);
             var types = ((CreateTokens)would.What).Token is TokenSpec { Types: { Count: > 0 } wanted } ? wanted : null;
-            var controllers = created.Select(State.Object).Where(x => x is not null && players.Contains(x.Controller) && (types is null || types.All(x.Card.Types.Contains))).Select(x => x.Controller).Distinct().ToList();
+            // "One or more treasure tokens": the kind of token, by its subtype.
+            var subtypes = ((CreateTokens)would.What).Token is TokenSpec { Subtypes: { Count: > 0 } kinds } ? kinds : null;
+            var controllers = created.Select(State.Object).Where(x => x is not null && players.Contains(x.Controller) && (types is null || types.All(x.Card.Types.Contains))
+                && (subtypes is null || subtypes.All(x.Card.Subtypes.Contains))).Select(x => x.Controller).Distinct().ToList();
             foreach (var controller in controllers)
             {
                 _addingTokens = true;

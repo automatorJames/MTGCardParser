@@ -103,7 +103,7 @@ public sealed partial class Game
     IEnumerable<LegalAction> KeywordCastActions(GameObject obj, PlayerId player)
     {
         foreach (var (keyword, index, _) in _keywordCasts)
-            if (KeywordCost(obj.Card, keyword) is { } cost && (index == EmergeCast ? EmergeFodder(obj, player, cost).Count > 0 : AdditionalPayable(cost, player, obj.Id, 0) && KeywordCastPayable(obj, player, cost))
+            if (KeywordCostFor(KeywordCost(obj.Card, keyword), player, keyword) is { } cost && (index == EmergeCast ? EmergeFodder(obj, player, cost).Count > 0 : AdditionalPayable(cost, player, obj.Id, 0) && KeywordCastPayable(obj, player, cost))
                 && (index != BestowCast || TargetsAvailable([_bestowSlot], player, obj.Id)) && (index != MutateCast || TargetsAvailable([_mutateSlot], player, obj.Id))
                 && (index != WebSlingingCast || AdditionalPayable(_webSlingingReturn, player, obj.Id, 0)) && KeywordCastAllowed(index, player, obj.Card))
                 yield return new CastSpell(obj.Id, 0, Alternative: index);
@@ -150,11 +150,11 @@ public sealed partial class Game
 
     /// <summary>Whether <paramref name="player"/> could plot <paramref name="obj"/> now: in their hand, at sorcery speed, with its plot cost.</summary>
     bool CanPlot(GameObject obj, PlayerId player, bool sorcerySpeed) =>
-        sorcerySpeed && obj.Zone == Zone.Hand && PlotCost(obj.Card) is { } cost && AdditionalPayable(cost, player, obj.Id, 0);
+        sorcerySpeed && obj.Zone == Zone.Hand && KeywordCostFor(PlotCost(obj.Card), player, "Plot") is { } cost && AdditionalPayable(cost, player, obj.Id, 0);
 
     void Plot(ObjectId id, PlayerId player)
     {
-        if (State.Object(id) is not { Zone: Zone.Hand } obj || PlotCost(obj.Card) is not { } cost || !AdditionalPayable(cost, player, id, 0))
+        if (State.Object(id) is not { Zone: Zone.Hand } obj || KeywordCostFor(PlotCost(obj.Card), player, "Plot") is not { } cost || !AdditionalPayable(cost, player, id, 0))
             return;
         var mana = ManaCost.Free;
         List<Effect> actions = [];

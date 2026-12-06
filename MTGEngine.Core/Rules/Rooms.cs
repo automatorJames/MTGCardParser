@@ -26,7 +26,7 @@ public sealed partial class Game
         if (!sorcerySpeed)
             yield break;
         foreach (var room in State.Battlefield.Where(x => x.Controller == player).ToList())
-            if (LockedDoor(room) is { } locked && ManaPayment.CanPay(State, player, locked.ManaCost, purpose: new ManaPayment.Purpose(Activating: room, Special: ManaPayment.UnlockDoor)))
+            if (LockedDoor(room) is { } locked && ManaPayment.CanPay(State, player, locked.ManaCost.AdjustGeneric(KeywordCostChange(player, "Unlock")), purpose: new ManaPayment.Purpose(Activating: room, Special: ManaPayment.UnlockDoor)))
                 yield return new UnlockDoor(room.Id);
     }
 
@@ -35,7 +35,8 @@ public sealed partial class Game
     {
         if (State.Object(roomId) is not { Zone: Zone.Battlefield } room || LockedDoor(room) is not { } locked)
             return;
-        if (!Pay(player, locked.ManaCost, purpose: new ManaPayment.Purpose(Activating: room, Special: ManaPayment.UnlockDoor)))
+        // "Unlock costs you pay cost {1} less."
+        if (!Pay(player, locked.ManaCost.AdjustGeneric(KeywordCostChange(player, "Unlock")), purpose: new ManaPayment.Purpose(Activating: room, Special: ManaPayment.UnlockDoor)))
             return;
         Emit(new ChoiceRecorded(roomId, DoorsChoice, "Both"));
         Emit(new DoorUnlocked(roomId, Back: !room.Transformed, Fully: true, player));

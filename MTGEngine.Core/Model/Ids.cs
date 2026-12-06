@@ -201,7 +201,7 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
     /// <summary>This cost with each X worth <paramref name="x"/> generic mana, or that much of the one color X must be paid in ("spend only black mana on x").</summary>
     public ManaCost WithX(int x) =>
         XColor is { } only
-            ? this with { Colored = Colored.SetItem(only, Colored.GetValueOrDefault(only) + X * x), X = 0, XColor = null }
+            ? this with { Colored = X * x > 0 ? Colored.SetItem(only, Colored.GetValueOrDefault(only) + X * x) : Colored, X = 0, XColor = null }
             : this with { Generic = Generic + X * x, X = 0 };
 
     /// <summary>This cost and <paramref name="other"/> together: kicker, additional costs.</summary>
@@ -277,6 +277,9 @@ public sealed record ManaPool(ImmutableDictionary<Color, int> Colored, int Color
 
         foreach (var (color, amount) in cost.Colored)
         {
+            // An X of zero paid in one color leaves that color in the cost with nothing owed.
+            if (amount <= 0)
+                continue;
             if (colored.GetValueOrDefault(color) < amount)
                 return null;
             colored[color] = colored[color] - amount;

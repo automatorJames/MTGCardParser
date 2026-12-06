@@ -13,7 +13,17 @@ public sealed partial class Game
     [
         "DrawCards", "DrawMoreThanOne", "SearchLibraries", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
         "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts",
+        BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects,
     ];
+
+    /// <summary>"Spells and abilities your opponents control can't cause you to sacrifice permanents": what another player's effect can't have this player do.</summary>
+    public const string BeMadeToSacrifice = "BeMadeToSacrifice";
+
+    /// <summary>"… can't cause you to discard cards."</summary>
+    public const string BeMadeToDiscard = "BeMadeToDiscard";
+
+    /// <summary>"Spells and abilities your opponents control can't cause their controller to search their library": a player's own effect, their own library.</summary>
+    public const string SearchOwnLibraryByOwnEffects = "SearchOwnLibraryByOwnEffects";
 
     /// <summary>Whether <paramref name="player"/> can't do <paramref name="action"/> now: a permanent's standing rule, or one an effect set up that hasn't run out.</summary>
     public bool Barred(PlayerId player, string action)

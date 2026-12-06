@@ -140,7 +140,7 @@ public sealed record CounterSpec(string Kind, Quantity Count, bool Additional = 
 public sealed record CounterCap(string Kind, Selector Holder, Quantity Limit) : Effect;
 
 /// <summary>"Players can't untap more than one artifact during their untap steps": of their permanents of the kind, each player untaps at most that many in their untap step.</summary>
-public sealed record UntapLimit(ObjectFilter Kind, Quantity Max) : Effect;
+public sealed record UntapLimit(ObjectFilter Kind, Quantity Max, Selector Players = null) : Effect;
 
 /// <summary>Creating tokens: the token, how many, and a per-each multiplier.</summary>
 /// <summary>Creating tokens. <see cref="Player"/> is who creates them where the text says so ("its controller creates", "target opponent creates"); null is "you".</summary>

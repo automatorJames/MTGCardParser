@@ -657,7 +657,7 @@ public static class InterpreterSupport
             MayPlayFrom from when !Game.PlayFromHandled(from) => "MayPlayFrom",
             // "You may spend white mana as though it were mana of any color" (a kind of mana) and the static form aren't read; the permission form is.
             SpendManaAsThough { Spent: not (null or "AnyType") } => "SpendManaAsThough.Spent",
-            ActivateAnyTime anyTime when !Game.AnyTimeRead(anyTime) => "ActivateAnyTime",
+            ActivateAnyTime anyTime when !Game.AnyTimeRead(anyTime) && !Game.ForetellAnyTurnRead(anyTime) => "ActivateAnyTime",
             ActivateTwice twice when !Game.TwiceRead(twice) => "ActivateTwice",
             ManaProductionChange change when !ManaPayment.ProductionRead(change) => "ManaProductionChange",
             CostModification { Action: "Pay" } keywordCost when Game.KeywordCostRead(keywordCost) => null,
@@ -721,7 +721,7 @@ public static class InterpreterSupport
             // "You may spend mana as though it were mana of any color": read where costs are worked out (Game.SpendsAsAny).
             SpendManaAsThough spend => Game.SpendRuleRead(spend),
             // "You may activate equip abilities any time you could cast an instant": read where abilities are offered (Game.ActivatesAnyTime).
-            ActivateAnyTime anyTime => Game.AnyTimeRead(anyTime),
+            ActivateAnyTime anyTime => Game.AnyTimeRead(anyTime) || Game.ForetellAnyTurnRead(anyTime),
             Optional { Effect: ActivateAnyTime anyTime } => Game.AnyTimeRead(anyTime),
             // "You may activate the loyalty abilities of planeswalkers you control twice each turn": read where they're offered (Game.LoyaltyActivationsAllowed).
             ActivateTwice { Duration: null } twice => Game.TwiceRead(twice),

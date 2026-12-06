@@ -598,6 +598,9 @@ public sealed partial class Game
         foreach (var (effect, source) in Characteristics.ActiveStatics(State).Where(x => x.Effect is UntapLimit).ToList())
         {
             var limit = (UntapLimit)effect;
+            // "You can't untap more than one land during your untap step": only the players it names.
+            if (limit.Players is { } limitedPlayers && !Resolver.Players(State, limitedPlayers, source.Controller, source.Id).Contains(active))
+                continue;
             var most = Quantities.Evaluate(limit.Max, EffectContext.Snapshot(State, source.Controller, source.Id)) ?? 1;
             var limited = State.Battlefield.Where(x => x.Controller == active && x.Tapped && !held.Contains(x.Id) && !DoesntUntap(x) && Filters.Matches(State, limit.Kind, x, source.Controller, source.Id))
                 .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
@@ -955,7 +958,7 @@ public sealed partial class Game
 
         var noActivating = RestrictionsOn(player).Any(x => x.OrActivate);
         // "Any player may activate this ability" lets others activate it too.
-        foreach (var obj in state.Battlefield.Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == "AnyPlayer")))))
+        foreach (var obj in state.Battlefield.Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly)))))
         {
             var traits = Characteristics.Of(state, obj);
             if (traits.LostAbilities || traits.Cant("Activate") || traits.Cant("ActivateNonMana"))
@@ -973,8 +976,11 @@ public sealed partial class Game
                 var timesEachTurn = limits.FirstOrDefault(t => t.Kind == "TimesEachTurn")?.Times is Fixed { Value: var cap } ? cap : (int?)null;
                 switch (ability)
                 {
+                    // "Only your opponents may activate this ability": not its controller.
+                    case ActivatedAbility when limits.Any(t => t.Kind == OpponentsOnly) && !State.OpponentsOf(obj.Controller).Contains(player):
+                        break;
                     case ActivatedAbility activated when obj.Controller == player
-                        || limits.Any(t => t.Kind == "AnyPlayer") && !Flatten(activated.Costs).Any(c => c is TapSelf or UntapSelf or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: Self } }):
+                        || limits.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly) && !Flatten(activated.Costs).Any(c => c is TapSelf or UntapSelf or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: Self } }):
                         // Mana abilities that only tap are used as payment needs them; others ("{1}: add {r}", "sacrifice this: add {c}",
                         // "add {g} for each elf", which payment doesn't count) are activated for the pool.
                         if (activated.Effect is AddMana && ManaPayment.PaysAutomatically(activated))
@@ -1231,14 +1237,33 @@ public sealed partial class Game
             {
                 if (modification.Spells is not SelfAbility || modification.Action != "Activate")
                     continue;
-                var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
-                if (variable is { } let && Quantities.Evaluate(let.Definition, ctx) is { } value)
-                    ctx = ctx with { X = value };
-                if (condition is not null && Conditions.Evaluate(condition, ctx) != true || modification.Condition is not null && Conditions.Evaluate(modification.Condition, ctx) != true)
-                    continue;
-                var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
-                var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X)).Generic * times;
-                reduction += modification.Change == "Less" ? amount : -amount;
+                // What the cost changes by with these targets chosen ("costs {2} less to activate if it targets a colorless
+                // creature", "for each +1/+1 counter on the creature it targets").
+                int ChangeWith(ImmutableList<TargetRef> aimed)
+                {
+                    var aimedAt = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
+                    if (aimed is { Count: > 0 })
+                        aimedAt[mana] = aimed;
+                    var ctx = new EffectContext(this, source.Controller, source.Id, aimedAt);
+                    if (aimed is { Count: > 0 })
+                        ctx = ctx with { Last = aimed, Affected = aimed };
+                    if (variable is { } let && Quantities.Evaluate(let.Definition, ctx) is { } value)
+                        ctx = ctx with { X = value };
+                    if (condition is not null && Conditions.Evaluate(condition, ctx) != true || modification.Condition is not null && Conditions.Evaluate(modification.Condition, ctx) != true)
+                        return 0;
+                    var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
+                    var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X)).Generic * times;
+                    return modification.Change == "Less" ? amount : -amount;
+                }
+
+                // Before targets are chosen, a change that reads them is the one the kindest single target would earn, so a
+                // choice that makes the ability affordable counts; the cost is judged again with the targets chosen.
+                var readsTargets = targets is null && effect is not null
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(modification).Any(n => n is Targets or Reference { Text: "that creature" or "that permanent" or "it" });
+                if (readsTargets && TargetSlots.Of([effect]).FirstOrDefault() is { } aimedSlot)
+                    reduction += TargetSlots.Candidates(aimedSlot, this, activator ?? source.Controller, source.Id).Select(x => ChangeWith([x])).DefaultIfEmpty(0).Max();
+                else
+                    reduction += ChangeWith(targets);
             }
 
         // "Activated abilities of creatures you control cost {2} less to activate", "activated abilities of creature cards
@@ -1257,9 +1282,26 @@ public sealed partial class Game
                     // "Abilities you activate", "abilities your opponents activate".
                     if (filter.Controller is { Player: { } whose } by && Resolver.Players(State, whose, holder.Controller, holder.Id).Contains(activator ?? source.Controller) == by.Negated)
                         continue;
+                    // "The first activated ability of an artifact you activate each turn": none of them activated yet this turn.
+                    var first = filter.Qualifiers?.Any(q => q is { Vocabulary: "SpellOrdinal", Quality: "First" }) == true;
                     // "Equip abilities", "cycling abilities", "that aren't mana abilities".
-                    if (filter.Qualifiers?.Any(q => AbilityIs(q, source, effect) == q.Negated) == true)
+                    if (filter.Qualifiers?.Any(q => q.Vocabulary is not ("SpellOrdinal" or "SpellTurnScope") && AbilityIs(q, source, effect) == q.Negated) == true)
                         continue;
+                    if (first)
+                    {
+                        var activating = activator ?? source.Controller;
+                        var holders = filter.With?.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.AbilityOf)?.To;
+                        bool Held(ObjectId? id) => id is { } known && (State.Object(known) ?? State.LastKnownOf(known)) is { } was && was.Controller == activating
+                            && (holders is not ObjectSelector { Filter: { } held } || Filters.Matches(State, held with { Zone = null }, was with { Zone = Zone.Battlefield }, holder.Controller, holder.Id));
+                        if (State.ThisTurnEventList.Any(e => e switch
+                            {
+                                AbilityActivated done => done.Item.Controller == activating && Held(done.Item.Source),
+                                ManaAbilityActivated mana => Held(mana.Source),
+                                TappedForMana tapped => Held(tapped.Object),
+                                _ => false,
+                            }))
+                            continue;
+                    }
                     var belongs = true;
                     foreach (var with in filter.With ?? [])
                         belongs &= with switch
@@ -1323,6 +1365,7 @@ public sealed partial class Game
             { Vocabulary: "AbilityCategory" or "AbilityKindWord", Quality: "Mana", Negated: true } => true,
             { Vocabulary: "Keyword", Quality: "Equip" or "Cycling" or "Ninjutsu" or "Boast" or "Exhaust", Negated: false } => true,
             { Vocabulary: "AbilityWord", Quality: "PowerUp", Negated: false } => true,
+            { Vocabulary: "SpellOrdinal", Quality: "First", Negated: false } or { Vocabulary: "SpellTurnScope", Quality: "EachTurn", Negated: false } => true,
             _ => false,
         })
         && (filter.With ?? []).All(x => x is Related { Relation: Relation.AbilityOf } or Targeting { Target: Self or ObjectSelector });
@@ -1340,8 +1383,14 @@ public sealed partial class Game
         modification is
         {
             Action: "Pay", PerEach: null, Condition: null,
-            Spells: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Ability) }], With: null or { Count: 0 }, Zone: null, Qualifiers: [{ Vocabulary: "Keyword", Negated: false, Quality: "Flashback" or "Morph" or "Buyback" }] } },
+            Spells: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Ability) }], With: null or { Count: 0 }, Zone: null, Qualifiers: [{ Vocabulary: "Keyword", Negated: false, Quality: "Flashback" or "Morph" or "Buyback" or "Plot" or "Dash" or "Unlock" or Foretelling }] } },
         };
+
+    /// <summary>The keyword a rule about the {2} paid to foretell a card names ("foretelling cards from your hand costs {1} less"), as against the foretell cost a foretold card is later cast for.</summary>
+    public const string Foretelling = "Foretelling";
+
+    /// <summary>The activation limit of "only your opponents may activate this ability".</summary>
+    public const string OpponentsOnly = "OpponentsOnly";
 
     /// <summary>The generic mana the cost of <paramref name="keyword"/> changes by for <paramref name="payer"/> under the standing rules about that keyword's costs (more is positive).</summary>
     internal int KeywordCostChange(PlayerId payer, string keyword)
@@ -3122,6 +3171,9 @@ public sealed partial class Game
     public void Discard(PlayerId player, ObjectId id, PlayerId? causedBy = null)
     {
         if (State.Object(id)?.Zone != Zone.Hand)
+            return;
+        // "Spells and abilities your opponents control can't cause you to discard cards."
+        if (causedBy is { } other && other != player && Barred(player, BeMadeToDiscard))
             return;
         Emit(new Discarded(player, id, causedBy));
         // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead of

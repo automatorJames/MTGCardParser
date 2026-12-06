@@ -206,7 +206,8 @@ public static class Filters
             "CreatureType" => traits.Subtypes.Contains(qualifier.Quality) || traits.HasKeyword("Changeling"),
             "LandType" or "PermanentSubtype" or "PlaneswalkerType" or "ArtifactType" or "EnchantmentType" => traits.Subtypes.Contains(qualifier.Quality),
             "Supertype" => (traits.Supertypes ?? obj.Card.Supertypes).Contains(qualifier.Quality),
-            "ManaColor" => Colors.OfName(qualifier.Quality) is { } color && traits.Colors.Contains(color),
+            // "Colorless creature", "permanents that are one or more colors" (not colorless): no color at all.
+            "ManaColor" => Colors.OfName(qualifier.Quality) is { } color ? traits.Colors.Contains(color) : qualifier.Quality == "Colorless" && traits.Colors.Count == 0,
             "ColorCount" or "Colorfulness" => qualifier.Quality switch
             {
                 "Colorless" => traits.Colors.Count == 0,

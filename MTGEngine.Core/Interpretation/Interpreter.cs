@@ -570,6 +570,10 @@ public static class Interpreter
                 List<TargetRef> affected = [];
                 foreach (var player in players)
                 {
+                    // "Spells and abilities your opponents control can't cause you to sacrifice permanents."
+                    // Whose spell or ability this is: the controller of its source, whoever the text has doing the sacrificing.
+                    if ((ctx.Source is { } causing && (state.Object(causing) ?? state.LastKnownOf(causing)) is { } cause ? cause.Controller : ctx.Controller) != player && game.Barred(player, Game.BeMadeToSacrifice))
+                        continue;
                     // "Each opponent sacrifices a creature with the greatest power among creatures that player controls": "that player" is the one sacrificing.
                     var chosen = ChooseFromSelector(sacrifice.Objects, player, players.Count > 1 || sacrifice.Player is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(player)] } : ctx, "Sacrifice", mustControl: true);
                     foreach (var id in chosen)
@@ -2248,7 +2252,9 @@ public static class Interpreter
                 else if (search.Optional && !game.Decide(new YesNo(ctx.Controller, "Search your library?")).Yes)
                     return ctx;
                 // "Players can't search libraries": nothing is looked for or found; whatever follows the search (a shuffle) still happens.
-                var searching = searchers.Where(x => !game.Barred(x, "SearchLibraries")).ToImmutableList();
+                // "… can't cause their controller to search their library": the effect's own controller, in a library of their own.
+                var searching = searchers.Where(x => !game.Barred(x, "SearchLibraries")
+                    && !(x == ctx.Controller && search.Searcher is null or PlayerSelector { Kind: PlayerKind.You } && game.Barred(x, Game.SearchOwnLibraryByOwnEffects))).ToImmutableList();
                 game.SearchedThisWay = searching.Count > 0;
                 foreach (var searcher in searching)
                     game.Emit(new LibrarySearched(searcher));

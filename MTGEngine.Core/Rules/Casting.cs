@@ -124,8 +124,10 @@ public sealed partial class Game
                 return;
         }
 
-        if (KeywordCast(card, alternative) is var (keywordCost, keywordOption))
+        if (KeywordCast(card, alternative) is var (printedCost, keywordOption))
         {
+            // "Dash costs you pay cost {2} less."
+            var keywordCost = alternative == DashCast ? KeywordCostFor(printedCost, player, "Dash") : printedCost;
             options.Add(keywordOption);
             if (alternative == EmergeCast)
             {
