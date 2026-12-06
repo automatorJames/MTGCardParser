@@ -349,11 +349,17 @@ public sealed record Characteristics(
                     power += factor * Amount(pump.Power);
                     toughness += factor * Amount(pump.Toughness);
                     foreach (var keyword in pump.Keywords ?? [])
+                    {
                         foreach (var named in KeywordAbilities.NamesOf(keyword))
                             if (pump.Remove)
                                 keywords.Remove(named);
                             else
                                 keywords.Add(named);
+                        // "Has ward {2}", "Equipment you control have equip {0}": a keyword with a cost is an ability of its own,
+                        // as it is where a card prints it.
+                        if (!pump.Remove && keyword is { Cost: not null, Keyword: "Ward" or "Equip" })
+                            abilities.AddRange(KeywordAbilities.Expand([new KeywordLine([keyword])], false).Skip(1));
+                    }
                     break;
                 }
                 case Animate animate:
@@ -630,6 +636,8 @@ public sealed record Characteristics(
             GainAbilitiesOf { Duration: null } => [effect],
             CantGainLife { Duration: null, RestOfGame: false } => [effect],
             CantHaveCounters or KeepUnspentMana or CantEnterBattlefield or AttachableOnlyTo or PlayOnlyWhen or CantHaveKeywords or CantBeAttached or ManaProductionChange or ActivateTwice { Duration: null } => [effect],
+            // Damage dealt as though its source had wither or infect (Game.DealDamage), permanents that can't transform (Game.Transform).
+            DamageDealtAsThough or CantTransform => [effect],
             Sequence sequence => sequence.Steps.SelectMany(Continuous),
             _ => [],
         };
@@ -676,7 +684,7 @@ public sealed record Characteristics(
             // "Players can't gain life" is read by the life rules (Game.ChangeLife).
             CantGainLife => new Self(),
             // Counters that can't be put (Game.CountersInstead), unspent mana kept (Game.EmptyPools), cards that can't enter (Game.MoveToZone).
-            CantHaveCounters or KeepUnspentMana or CantEnterBattlefield => new Self(),
+            CantHaveCounters or KeepUnspentMana or CantEnterBattlefield or DamageDealtAsThough or CantTransform => new Self(),
             // And what an equipment may be attached to (Game.MayBeAttachedTo), and when spells may be cast (Game.OutOfTime).
             AttachableOnlyTo or PlayOnlyWhen or ManaProductionChange or ActivateTwice => new Self(),
             // What can't have or gain a keyword (Compute), and what can't be enchanted or equipped (Game.MayBeAttachedTo).

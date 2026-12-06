@@ -56,7 +56,8 @@ public sealed record CantPlay(Selector Player, string Verb, Selector What = null
 /// <summary>A player getting an emblem with an ability.</summary>
 public sealed record CreateEmblem(Selector Player, Ability Ability) : Effect;
 
-public sealed record FlipCoin(Selector Player) : Effect;
+/// <param name="Ignored">"Flip two coins and ignore one": how many more coins are flipped, the flipper keeping the one they like.</param>
+public sealed record FlipCoin(Selector Player, int Ignored = 0) : Effect;
 
 /// <summary>Spells castable as though they had flash, perhaps for a period, perhaps for more mana.</summary>
 public sealed record CastAsThoughFlash(Selector Spells, Duration Duration = null, PayMana Extra = null) : Effect;
@@ -394,6 +395,12 @@ public sealed record ExchangeLifeWithStat(Selector Player, CharacteristicOf Stat
 
 /// <summary>Control of the objects exchanged: "exchange control of this creature and target creature".</summary>
 public sealed record ExchangeControl(IReadOnlyList<Selector> Objects) : Effect;
+
+/// <summary>"All damage is dealt as though its source had wither", "all damage is dealt to you as though its source had infect": what damage does, whatever its source has.</summary>
+public sealed record DamageDealtAsThough(string Keyword, Selector To = null) : Effect;
+
+/// <summary>"Non-Human Werewolves you control can't transform."</summary>
+public sealed record CantTransform(Selector Objects) : Effect;
 
 /// <summary>"Exchange your graveyard and library", "exchange your hand and graveyard": every card in each of a player's two zones goes to the other.</summary>
 public sealed record ExchangeZones(Selector Player, string First, string Second) : Effect;

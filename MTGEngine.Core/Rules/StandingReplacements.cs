@@ -46,6 +46,8 @@ public sealed partial class Game
             (KeywordAction { Actions: [{ Keyword: "Proliferate" }] }, KeywordAction { Actions: [{ Keyword: "Proliferate" }] }) => would.Subject is null or PlayerSelector,
             // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll."
             (RollDice, RollDice { IgnoreLowest: > 0 }) => would.Subject is null or PlayerSelector,
+            // "If you would flip a coin, instead flip two coins and ignore one."
+            (FlipCoin, FlipCoin { Ignored: > 0 }) => would.Subject is null or PlayerSelector,
             // "If an opponent would lose life during your turn, they lose twice that much life instead."
             (LoseLife { Player: null or PlayerSelector or Reference }, LoseLife { Amount: not null }) => would.Subject is null or PlayerSelector,
             // "If an opponent would mill one or more cards, they mill that many cards plus four instead."
@@ -204,6 +206,20 @@ public sealed partial class Game
         }
         return amount;
     }
+
+    /// <summary>How many standing rules have <paramref name="flipper"/> flip two coins for one and ignore one of them: each doubles the coins flipped.</summary>
+    public int CoinsIgnored(PlayerId flipper) =>
+        Standing<FlipCoin>().Count(x => Unwrapped(x.Replacement.Instead) is FlipCoin { Ignored: > 0 }
+            && Resolver.Players(State, x.Would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), x.Holder.Controller, x.Holder.Id).Contains(flipper));
+
+    /// <summary>Whether a standing rule has damage dealt to <paramref name="target"/> as though its source had <paramref name="keyword"/> ("all damage is dealt as though its source had wither").</summary>
+    bool DealtAsThough(string keyword, TargetRef target) =>
+        Characteristics.ActiveStatics(State).Any(x => x.Effect is DamageDealtAsThough rule && rule.Keyword == keyword
+            && (rule.To is null || target.IsPlayer && rule.To is PlayerSelector to && Resolver.Players(State, to, x.Source.Controller, x.Source.Id).Contains(target.Player.Value)));
+
+    /// <summary>Whether a standing rule keeps <paramref name="permanent"/> from transforming ("non-Human Werewolves you control can't transform").</summary>
+    bool CantTransform(GameObject permanent) =>
+        Characteristics.ActiveStatics(State).Any(x => x.Effect is CantTransform cant && Characteristics.Covers(State, cant.Objects, x.Source, permanent));
 
     /// <summary>How many more dice <paramref name="roller"/> rolls than a roll asks for, the lowest of them ignored: one for each standing rule that says so.</summary>
     public int DiceIgnored(PlayerId roller) =>

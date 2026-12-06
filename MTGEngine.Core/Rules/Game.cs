@@ -2694,6 +2694,8 @@ public sealed partial class Game
             return false;
         if (toBack == obj.Transformed || !obj.Transformed && obj.Card.Back is null)
             return false;
+        if (obj.Zone == Zone.Battlefield && CantTransform(obj))
+            return false;
         // Only a transforming card turns over: a modal or split card, an adventure or a room has two faces but never transforms.
         if ((obj.FrontFace ?? obj.Card).Layout is not (CardLayout.Transform or CardLayout.Single))
             return false;
@@ -3004,8 +3006,8 @@ public sealed partial class Game
         var given = dealer is { Zone: Zone.Stack } ? GrantedKeywords(State, dealer, dealer.Controller).Select(x => CardDefinition.Normalize(x.Keyword)).ToList() : [];
         var lifelink = traits?.HasKeyword("Lifelink") == true || given.Contains("Lifelink");
         var deathtouch = traits?.HasKeyword("Deathtouch") == true || given.Contains("Deathtouch");
-        var infect = traits?.HasKeyword("Infect") == true;
-        var wither = infect || traits?.HasKeyword("Wither") == true;
+        var infect = traits?.HasKeyword("Infect") == true || DealtAsThough("Infect", target);
+        var wither = infect || traits?.HasKeyword("Wither") == true || DealtAsThough("Wither", target);
         var toxic = traits?.Keywords.Where(x => x.StartsWith("Toxic:", StringComparison.Ordinal)).Sum(x => int.TryParse(x[6..], out var n) ? n : 0) ?? 0;
 
         if (target.IsPlayer)

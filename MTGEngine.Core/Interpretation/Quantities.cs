@@ -125,6 +125,14 @@ public static class Quantities
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));
             case LifeTotal life:
                 return Resolver.Players(life.Player, ctx) is [var player, ..] ? ctx.State.Player(player).Life : null;
+            case UnspentMana unspent:
+            {
+                var manaHolder = unspent.Player is null ? ctx.Controller : Resolver.Players(unspent.Player, ctx) is [var first, ..] ? first : (PlayerId?)null;
+                if (manaHolder is not { } who)
+                    return null;
+                var unspentPool = ctx.State.Player(who).Pool;
+                return unspent.Color is null ? unspentPool.Total : Colors.OfName(unspent.Color) is { } color ? unspentPool.Of(color) : unspent.Color == "Colorless" ? unspentPool.Colorless : 0;
+            }
             case Negated negated:
                 return -Evaluate(negated.Of, ctx);
             case Product product:
@@ -137,6 +145,8 @@ public static class Quantities
                 {
                     "Plus" or "+" => left + right,
                     "Minus" or "-" => left - right,
+                    // "The difference between your life total and target player's life total."
+                    "Difference" => left is { } a && right is { } b ? Math.Abs(a - b) : null,
                     _ => null,
                 };
             }
@@ -533,6 +543,9 @@ public static class Conditions
             case ObjectIs aspect:
             {
                 var objects = Resolver.Objects(aspect.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
+                // "When this creature dies, if it isn't a token, …" of a token that died: it is gone as only a token goes, so a token it was.
+                if (objects.Count == 0 && aspect is { Object: Self, Aspects: [{ Value: "Token" }] })
+                    return !aspect.Negated;
                 // "If it's white" about the equipped creature when nothing is equipped: it isn't.
                 if (objects.Count == 0)
                     return aspect.Object is ObjectSelector { Quantifier: Quantifier.Those or Quantifier.Attached } or Reference ? aspect.Negated : null;

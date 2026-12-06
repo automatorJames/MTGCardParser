@@ -427,7 +427,13 @@ public static class Resolver
 
     /// <summary>Players of a selector outside an effect: for static filters ("creatures you control").</summary>
     public static ImmutableList<PlayerId> Players(GameState state, Selector selector, PlayerId you, ObjectId? source) =>
-        selector is PlayerSelector player ? PlayersOf(state, player, you, source, null) : [];
+        selector switch
+        {
+            PlayerSelector player => PlayersOf(state, player, you, source, null),
+            // "Each opponent who cast a spell this turn", in a standing rule: the players the state's history picks out.
+            ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } => Players(selector, EffectContext.Snapshot(state, you, source)),
+            _ => [],
+        };
 
     static ImmutableList<PlayerId> PlayersOf(GameState state, PlayerSelector player, PlayerId you, ObjectId? source, EffectContext ctx)
     {

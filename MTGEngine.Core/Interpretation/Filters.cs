@@ -28,8 +28,15 @@ public static class Filters
                 return false;
             if (wanted == 0)
                 return true;
+            // "If it was the second spell you cast this turn", of a permanent: it was cast this turn at all.
+            if (obj.Zone != Zone.Stack && !state.ThisTurnEventList.OfType<SpellCast>().Any(x => x.Item.Spell == obj.Id))
+                return ordinal.Negated;
+            // "The second spell cast this turn": counted among every player's.
+            var anyone = filter.Qualifiers.Any(q => q is { Vocabulary: "SpellTurnScope", Quality: "ThisTurnByAnyone" });
             var before = state.ThisTurnEventList.OfType<SpellCast>().TakeWhile(x => x.Item.Spell != obj.Id)
-                .Count(x => x.Item.Controller == obj.Controller && x.Item.Spell is { } earlier && state.Object(earlier) is { } spell && Matches(state, rest with { Zone = null }, spell with { Zone = Zone.Stack }, you, source, null, withStatics, ctx));
+                .Count(x => (anyone || x.Item.Controller == obj.Controller) && x.Item.Spell is { } earlier && state.Object(earlier) is { } spell
+                    // Of a permanent that was a spell, every spell before it counts; of a spell, those the rest of the filter fits.
+                    && (obj.Zone != Zone.Stack || Matches(state, rest with { Zone = null }, spell with { Zone = Zone.Stack }, you, source, null, withStatics, ctx)));
             return before + 1 == wanted != ordinal.Negated;
         }
 

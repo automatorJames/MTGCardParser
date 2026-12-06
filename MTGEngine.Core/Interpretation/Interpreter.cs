@@ -1820,7 +1820,12 @@ public static class Interpreter
             case FlipCoin flip:
             {
                 var flipper = flip.Player is null ? ctx.Controller : Resolver.Players(flip.Player, ctx).FirstOrDefault(ctx.Controller);
-                game.WonLastFlip = game.Rng.Next(2) == 0;
+                // "If you would flip a coin, instead flip two coins and ignore one": the flipper keeps a flip they won, if any.
+                var coins = 1 << Math.Min(game.CoinsIgnored(flipper), 8);
+                var won = false;
+                for (var i = 0; i < coins; i++)
+                    won |= game.Rng.Next(2) == 0;
+                game.WonLastFlip = won;
                 game.LastOptionalTaken = game.WonLastFlip;
                 game.Emit(new ChoiceMade(flipper, "flip", game.WonLastFlip ? "won" : "lost"));
                 return ctx;

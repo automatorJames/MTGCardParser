@@ -98,6 +98,20 @@ public static class KeywordAbilities
     static readonly ImmutableHashSet<string> _basicLandTypes = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
 
     /// <summary>What a typecycling keyword searches for: "basic land" a basic land card, "plains" a Plains card, "sliver" a Sliver card.</summary>
+    /// <summary>What an equip ability may attach its Equipment to: a creature you control, or what the keyword names ("equip Knight {1}", "equip legendary creature {3}", "equip planeswalker {1}", "equip creature token {1}").</summary>
+    static ObjectFilter EquipFilter(string what)
+    {
+        var creature = new Term("Creature", "CardType");
+        return what?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "creature" => new ObjectFilter(Kinds: [creature], Controller: new Controlled(You)),
+            "legendary creature" => new ObjectFilter(Kinds: [creature], Qualifiers: [new Qualifier("Legendary", Vocabulary: "Supertype")], Controller: new Controlled(You)),
+            "creature token" => new ObjectFilter(Kinds: [new Term("Token", "TokenWord")], Qualifiers: [new Qualifier("Creature", Vocabulary: "CardType")], Controller: new Controlled(You)),
+            "planeswalker" => new ObjectFilter(Kinds: [new Term("Planeswalker", "CardType")], Controller: new Controlled(You)),
+            var type => new ObjectFilter(Kinds: [creature], Qualifiers: [new Qualifier(char.ToUpperInvariant(type[0]) + type[1..], Vocabulary: "CreatureType")], Controller: new Controlled(You)),
+        };
+    }
+
     static ObjectFilter CycledFilter(string type)
     {
         if (string.IsNullOrWhiteSpace(type))
@@ -148,7 +162,7 @@ public static class KeywordAbilities
                     new Attach(new Self(), new ObjectSelector(Quantifier.Those, new ObjectFilter()))]));
                 break;
             case "Equip" when keyword.Cost is { } cost:
-                yield return new ActivatedAbility([cost], new Attach(new Self(), new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You)))));
+                yield return new ActivatedAbility([cost], new Attach(new Self(), new ObjectSelector(Quantifier.Target, EquipFilter(keyword.Parameter))));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 break;
             case "Cycling" when keyword.Cost is { } cost:

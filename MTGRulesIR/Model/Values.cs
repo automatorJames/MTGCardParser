@@ -234,6 +234,9 @@ public sealed record Extreme(string Characteristic, Selector Among, string Which
 /// <summary>An amount computed from two others: "the number of cards in their hand minus 4".</summary>
 public sealed record Arithmetic(Quantity Left, string Operator, Quantity Right) : Quantity;
 
+/// <summary>"For each unspent green mana you have": the mana in a player's pool, of one color or of any.</summary>
+public sealed record UnspentMana(Selector Player = null, string Color = null) : Quantity;
+
 /// <summary>A player's devotion to colors: the mana symbols of those colors among permanents they control.</summary>
 public sealed record Devotion(IReadOnlyList<string> Colors) : Quantity;
 
