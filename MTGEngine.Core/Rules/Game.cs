@@ -1175,7 +1175,7 @@ public sealed partial class Game
                         return false;
                     break;
                 case PayMana mana:
-                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect, player), purpose: new ManaPayment.Purpose(Activating: source)))
+                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect, player), purpose: new ManaPayment.Purpose(Activating: source, Ability: effect)))
                         return false;
                     break;
                 case PayLife life:
@@ -1639,7 +1639,7 @@ public sealed partial class Game
         if (Flatten(ability.Costs).OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
         {
             xInCost = true;
-            var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj));
+            var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect));
             x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most)).Number, 0, most) : 0;
         }
         var slots = TargetSlots.Of([effect]).ToList();
@@ -1662,7 +1662,7 @@ public sealed partial class Game
                 case PayMana mana:
                     if (EnergyIn(mana) is > 0 and var energy)
                         Emit(new EnergyChanged(player, -energy));
-                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), purpose: new ManaPayment.Purpose(Activating: obj)))
+                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), purpose: new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect)))
                         return;
                     break;
                 case PayLife { Amount: Fixed life }:
@@ -2166,6 +2166,9 @@ public sealed partial class Game
     /// <summary>What a paradigm emblem records the exiled card under.</summary>
     public const string ParadigmCard = "Paradigm";
 
+    /// <summary>What a trigger on an ability being activated binds that ability as, for "copy that ability".</summary>
+    public const string ActivatedAbilityBinding = "that ability";
+
     /// <summary>
     /// Paradigm: "then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from
     /// exile without paying its mana cost at the beginning of each of your first main phases." The spell is exiled as
@@ -2563,6 +2566,14 @@ public sealed partial class Game
                 // player whose step it is stays who the step's binding names, whatever the steps between act on.
                 else if (trigger.Subject is { IsPlayer: true } stepPlayer && trigger.Ability.Trigger is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.EachPlayer, Binding: { } stepBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(stepBinding, [stepPlayer]);
+                // "Whenever you activate an ability of an artifact, … copy that ability": the ability is what the trigger's
+                // binding names, and "that ability" where nothing names it.
+                if (trigger.Activated is { } activatedAbility)
+                {
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(ActivatedAbilityBinding, [activatedAbility]);
+                    if (trigger.Ability.Trigger is PlayerAction { What: ObjectSelector { Binding: { } activatedBinding } })
+                        bindings = bindings.SetItem(activatedBinding, [activatedAbility]);
+                }
                 // "Whenever one or more creatures you control attack, they gain indestructible": "they" is all of them.
                 else if (trigger.Group is { Count: > 0 } group && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } groupBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(groupBinding, group);
@@ -3181,7 +3192,7 @@ public sealed partial class Game
     }
 
     /// <summary>Pays a mana cost from the pool and untapped sources; false (and nothing paid) when it can't be.</summary>
-    public bool PayMana(PlayerId player, ManaCost cost) => Pay(player, cost);
+    public bool PayMana(PlayerId player, ManaCost cost, ManaPayment.Purpose purpose = null) => Pay(player, cost, purpose: purpose);
 
     public ObjectId CreateToken(TokenSpec spec, PlayerId controller)
     {

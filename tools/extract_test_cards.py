@@ -1,11 +1,19 @@
 """Copies named cards' lowered rules (one CardRules per line) out of a rules.jsonl into a fixture file for the engine tests.
 
 usage: python extract_test_cards.py <rules.jsonl> <out.jsonl> <name> [<name> ...]
-Picks the earliest printing (first occurrence) of each name.
+Picks the earliest printing (first occurrence) of each name. A name written @<file> stands for the names in that file,
+one to a line (a long list doesn't fit on a command line).
 """
 import json, sys
 
-source, out, *names = sys.argv[1:]
+source, out, *given = sys.argv[1:]
+names = []
+for name in given:
+    if name.startswith("@"):
+        with open(name[1:], encoding="utf-8") as listed:
+            names += [line.rstrip("\n") for line in listed if line.strip()]
+    else:
+        names.append(name)
 wanted = {n.lower(): n for n in names}
 found = {}
 with open(source, encoding="utf-8") as f:

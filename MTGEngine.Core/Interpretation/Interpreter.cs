@@ -1708,7 +1708,11 @@ public static class Interpreter
                 List<TargetRef> copies = [];
                 foreach (var spell in spells.Where(id => state.Object(id)?.Zone == Zone.Stack))
                     copies.AddRange(game.CopySpell(spell, ctx.Controller, times, copy.NewTargets).Select(TargetRef.Of));
-                foreach (var ability in Resolver.Abilities(copy.Spell, ctx))
+                var abilities = Resolver.Abilities(copy.Spell, ctx);
+                // "Copy that ability" after a payment between: the ability whose activation set the trigger off.
+                if (abilities.Count == 0 && copies.Count == 0 && ctx.Binds.TryGetValue(Game.ActivatedAbilityBinding, out var activated))
+                    abilities = activated.Where(x => x.IsAbility).Select(x => x.Ability.Value).ToImmutableList();
+                foreach (var ability in abilities)
                     copies.AddRange(game.CopyAbility(ability, ctx.Controller, times, copy.NewTargets).Select(TargetRef.OfAbility));
                 return ctx with { Last = copies.ToImmutableList(), Affected = copies.ToImmutableList() };
             }
@@ -1903,6 +1907,20 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "You may pay {x}, where x is less than or equal to the amount of life you gained. If you do, draw x cards.": X is chosen
+            // now, up to that amount and to what can be paid, and stays X for the steps after.
+            case LetVariable { Name: "X", Definition: Bound { Comparison: Comparison.LessOrEqual, Value: var limit }, Effect: Optional { Effect: PayCost { Cost: PayMana { Symbols: ["{x}"] } } bounded } }:
+            {
+                var payer = bounded.Player is null ? ctx.Controller : Resolver.Players(bounded.Player, ctx).FirstOrDefault(ctx.Controller);
+                var open = ManaCost.Parse("{X}");
+                var most = Math.Min(Quantities.Evaluate(limit, ctx) ?? 0, ManaPayment.MaxX(state, payer, open));
+                var chosen = most > 0 ? Math.Clamp(game.Decide(new ChooseNumber(payer, "Pay how much for X?", 0, most)).Number, 0, most) : 0;
+                if (chosen > 0 && !game.PayMana(payer, open.WithX(chosen)))
+                    chosen = 0;
+                game.LastOptionalTaken = chosen > 0;
+                return ctx with { X = chosen, LastAmount = chosen };
+            }
+
             case LetVariable let:
             {
                 var value = Quantities.Evaluate(let.Definition, ctx);
@@ -2008,8 +2026,11 @@ public static class Interpreter
                             // "… plus an additional {1} for each faerie you control."
                             if (unless.Payment.More is { Cost: PayMana more, PerEach: { } forEach })
                                 cost = Enumerable.Repeat(ManaCost.Parse(string.Concat(more.Symbols)), Math.Max(0, Quantities.Evaluate(forEach, ctx) ?? 0)).Aggregate(cost, (sum, one) => sum.Plus(one));
-                            if (ManaPayment.CanPay(state, who, cost) && game.Decide(new YesNo(who, $"Pay {cost} to prevent: {Describe(unless.Effect)}?")).Yes)
-                                paid = game.PayMana(who, cost);
+                            // Cumulative upkeep's payment, for each age counter: what "spend this mana only to pay cumulative upkeep costs" may pay.
+                            var purpose = unless.Payment.PerEach is CountOf { Of: ObjectSelector { Filter.Qualifiers: [{ Quality: "age", Vocabulary: "CounterKind" }] } }
+                                ? new ManaPayment.Purpose(Special: ManaPayment.CumulativeUpkeep) : null;
+                            if (ManaPayment.CanPay(state, who, cost, purpose: purpose) && game.Decide(new YesNo(who, $"Pay {cost} to prevent: {Describe(unless.Effect)}?")).Yes)
+                                paid = game.PayMana(who, cost, purpose);
                             break;
                         }
                         case PayLife life:

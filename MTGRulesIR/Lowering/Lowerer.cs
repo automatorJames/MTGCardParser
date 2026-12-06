@@ -50,6 +50,7 @@ public sealed partial class Lowerer
         RegisterRoundTwentyNine();
         RegisterRoundThirty();
         RegisterRoundThirtyOne();
+        RegisterRoundThirtyTwo();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>
@@ -240,6 +241,13 @@ public sealed partial class Lowerer
             Term { Vocabulary: nameof(G.PermanentDesignation) or nameof(G.TapState) or nameof(G.CombatState) } term when typeof(T) == typeof(Condition) => (T)(IrNode)new ObjectIs(ctx.Subject ?? new Self(), [term]),
             // "On the bottom of that library": the library of the player just spoken of, as "the library" is.
             Term { Vocabulary: "LibraryNamedEarlier" } when typeof(T) == typeof(Selector) => (T)(IrNode)new PlayerSelector(PlayerKind.ThatPlayer),
+            // "Where X is Nissa's loyalty": the loyalty counters on it.
+            Self when typeof(T) == typeof(Quantity) && ctx.TextOf(source)?.TrimEnd().EndsWith("'s loyalty", StringComparison.Ordinal) == true =>
+                (T)(IrNode)new CountOf(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind(ObjectKind.Counter)], Qualifiers: [new Qualifier("loyalty", Vocabulary: "CounterKind")], With: [new Related(Relation.On, new Self())]))),
+            // "With mana value less than or equal to that damage": the damage just dealt.
+            Term { Vocabulary: nameof(G.DamageReference), Value: nameof(G.DamageReference.ThatDamage) or nameof(G.DamageReference.DamageDealt) } when typeof(T) == typeof(Quantity) => (T)(IrNode)new AmountThisWay("DamageDealt"),
+            // "Copy that spell an additional time": once more, beside the copy another sentence makes.
+            Term { Vocabulary: nameof(G.CopyRepetition), Value: nameof(G.CopyRepetition.AnAdditionalTime) } when typeof(T) == typeof(Quantity) => (T)(IrNode)new Fixed(1),
             Term term => (T)Opaque(typeof(T), ctx.TextOf(source) ?? term.Value, $"{source?.GetType().Name}→Term[{term.Vocabulary}] as {typeof(T).Name}"),
             _ => (T)Opaque(typeof(T), ctx.TextOf(source) ?? node.ToString(), $"{source?.GetType().Name}→{node.GetType().Name} as {typeof(T).Name}"),
         };

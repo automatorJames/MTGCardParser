@@ -119,9 +119,17 @@ public sealed partial class Lowerer
         });
         Rule<G.AllAbilities>((g, ctx) => new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind(ObjectKind.Ability)])));
         Rule<G.AbilitiesOf>((g, ctx) =>
-            g.Chosen is not null || g.Source.GetResolvedValue() is G.IndefiniteDeterminer
-                ? new OpaquePredicate(ctx.TextOf(g), nameof(G.AbilitiesOf))
-                : new Related(Relation.AbilityOf, LowerAs<Selector>(g.Source, ctx)));
+        {
+            if (g.Chosen is null && g.Source.GetResolvedValue() is not G.IndefiniteDeterminer)
+                return new Related(Relation.AbilityOf, LowerAs<Selector>(g.Source, ctx));
+            // "Of a source of the chosen type", "of a creature source of the chosen type": whatever is of what was chosen.
+            var source = g.Source.GetResolvedValue() is G.IndefiniteDeterminer or null ? new ObjectSelector(Quantifier.Any, new ObjectFilter()) : Lower(g.Source, ctx);
+            return g.Chosen is { } chosen && source is ObjectSelector objects
+                ? new Related(Relation.AbilityOf, objects with { Filter = (objects.Filter ?? new ObjectFilter()) with { With = [.. objects.Filter?.With ?? [], new OfChosen(chosen.ToString())] } })
+                : new OpaquePredicate(ctx.TextOf(g), nameof(G.AbilitiesOf));
+        });
+        // "Equip abilities", "an equip ability": abilities of that keyword.
+        Rule<G.KeywordAbilities>((g, ctx) => Q(g.Keyword));
         Rule<G.SameCharacteristicAs>((g, ctx) => new SharesCharacteristic(g.Characteristic.ToString(), LowerAs<Selector>(g.Other, ctx)));
         Rule<G.WithCharacteristicComparedTo>((g, ctx) =>
             new CharacteristicCompared(

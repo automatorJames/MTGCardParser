@@ -12,13 +12,16 @@ public static class ManaPayment
     /// What a payment is for: a spell, an ability of a permanent, or a special action (<see cref="Foretell"/>,
     /// <see cref="TurnFaceUp"/> with the permanent as <c>Activating</c>, <see cref="UnlockDoor"/>).
     /// </summary>
-    public sealed record Purpose(GameObject Spell = null, GameObject Activating = null, string Special = null);
+    public sealed record Purpose(GameObject Spell = null, GameObject Activating = null, string Special = null, Effect Ability = null);
+
+    /// <summary>What paying a cumulative upkeep cost is recorded as, for mana that may only be spent on that.</summary>
+    public const string CumulativeUpkeep = "CumulativeUpkeep";
 
     public const string Foretell = "Foretell", TurnFaceUp = "TurnFaceUp", UnlockDoor = "UnlockDoor";
 
     /// <summary>Whether a use a restriction names is one payments tell apart: casting, activating, and the special actions above.</summary>
     public static bool ReadsUse(Playable use) =>
-        use.Verb is "Cast" or "Activate" or TurnFaceUp or UnlockDoor || use.Verb == "PayKeywordCost" && KeywordPaid(use) == Foretell;
+        use.Verb is "Cast" or "Activate" or TurnFaceUp or UnlockDoor || use.Verb == "PayKeywordCost" && KeywordPaid(use) is Foretell or CumulativeUpkeep;
 
     /// <summary>
     /// Whether the engine keeps to a mana restriction: "spend this mana only on …" with at least one use it tells apart
@@ -48,6 +51,9 @@ public static class ManaPayment
                 && (use.What is not ObjectSelector { Filter: var turned } || Filters.Matches(state, (turned ?? new ObjectFilter()) with { Zone = null }, turning, controller, sourceId)),
             UnlockDoor => purpose?.Special == UnlockDoor,
             "Activate" => purpose is { Special: null, Activating: { } activating }
+                // "Activate equip abilities": the ability attaches its equipment.
+                && (use.What is not ObjectSelector { Filter.Qualifiers: { } kinds } || kinds.Where(q => q.Vocabulary == "Keyword").All(q =>
+                    q.Quality == "Equip" && purpose.Ability is Attach { Attachment: Self } && Characteristics.Of(state, activating).Subtypes.Contains("Equipment")))
                 && (use.What is not ObjectSelector { Filter.With: { } with } || with.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.AbilityOf) is not { To: ObjectSelector { Filter: { } of } }
                     || Filters.Matches(state, of with { Zone = null }, activating, controller, sourceId)),
             _ => false,

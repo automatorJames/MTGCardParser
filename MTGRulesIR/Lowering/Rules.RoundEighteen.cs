@@ -50,9 +50,6 @@ public sealed partial class Lowerer
             _ => Opaque(typeof(Quantity), ctx.TextOf(g), nameof(G.DamageDealtThisTurn)),
         });
         // "A spell with {x} in its mana cost".
-        Rule<G.SymbolInManaCost>((g, ctx) => g.Symbol.Items.Select(SymbolText).ToList() is ["{x}"]
-            ? new ManaCostHas("{x}")
-            : Opaque(typeof(Predicate), ctx.TextOf(g), nameof(G.SymbolInManaCost)));
         // "At the beginning of the chosen player's upkeep".
         Rule<G.ChosenPlayers>((g, ctx) => new PlayerSelector(PlayerKind.Chosen));
         // "If that spell is countered this way, put it on top of its owner's library instead of into that player's

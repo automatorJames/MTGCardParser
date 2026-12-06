@@ -5,6 +5,9 @@ public sealed record PendingTrigger(GameObject Source, TriggeredAbility Ability,
 {
     /// <summary>"Whenever one or more creatures you control attack, they …": all the things the one trigger is about.</summary>
     public ImmutableList<TargetRef> Group { get; init; }
+
+    /// <summary>"Whenever you activate an ability, … copy that ability": the ability on the stack that set this off.</summary>
+    public TargetRef? Activated { get; init; }
 }
 
 /// <summary>Matches the IR's trigger events against the game's events.</summary>
@@ -110,6 +113,7 @@ public static class Triggers
                     yield return new PendingTrigger(source, ability, matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount)
                     {
                         Group = together && matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
+                        Activated = matched.Activated,
                     };
                     // "Whenever a creature you control attacks": once for each that did (an ability limited to once each turn, once).
                     if (!together && matched.Others is { Count: > 0 } others && !(index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits once && once.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))))
@@ -238,7 +242,7 @@ public static class Triggers
     /// and, where one event is several things happening ("whenever a creature you control attacks", of a declaration
     /// of three), the other things it fires for.
     /// </summary>
-    internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null, ImmutableList<TargetRef> Others = null);
+    internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null, ImmutableList<TargetRef> Others = null, TargetRef? Activated = null);
 
     internal static bool Victim(TargetRef target, PlayerId criminal, GameState state) =>
         target.IsPlayer ? target.Player != criminal
@@ -606,15 +610,28 @@ public static class Triggers
                 var fits = Characteristics.AbilityHolders(activated.What) switch
                 {
                     Self => holder?.Id == source.Id,
-                    ObjectSelector { Filter: var filter } => holder is not null && Filters.Matches(after, filter, holder, source.Controller, source.Id),
+                    // "An ability of equipped creature": the one this is attached to.
+                    ObjectSelector { Quantifier: Quantifier.Attached } => holder is not null && source.AttachedTo == holder.Id,
+                    ObjectSelector { Filter: var filter } => holder is not null
+                        && Filters.Matches(after, filter is null ? null : filter with { With = filter.With?.Where(x => x is not Targeting).ToList() is { Count: > 0 } rest ? rest : null }, holder, source.Controller, source.Id),
                     _ => true,
                 };
+                // "An ability that targets a creature or player": one of its targets is such a thing.
+                foreach (var aimed in (activated.What as ObjectSelector)?.Filter?.With?.OfType<Targeting>() ?? [])
+                    if (!(ability.Item.Targets ?? []).Any(target => aimed.Target switch
+                        {
+                            Self => target.IsObject && target.Object == source.Id,
+                            ObjectSelector { Filter: var at } => target.IsPlayer ? at?.Kinds?.Any(k => k.Value == nameof(ObjectKind.Player)) == true
+                                : target.IsObject && after.Object(target.Object.Value) is { } hit && Filters.Matches(after, at, hit, source.Controller, source.Id),
+                            _ => true,
+                        }))
+                        fits = false;
                 // "An ability that isn't a mana ability" (abilities on the stack never are), "a loyalty ability".
                 var loyalty = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex) is LoyaltyAbility;
                 foreach (var kind in (activated.What as ObjectSelector)?.Filter?.Qualifiers?.Where(q => q.Vocabulary == "AbilityKindWord") ?? [])
                     if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, _ => true }) == kind.Negated)
                         fits = false;
-                return new Matched(fits, TargetRef.Of(ability.Item.Controller));
+                return new Matched(fits, TargetRef.Of(ability.Item.Controller), Activated: TargetRef.OfAbility(ability.Item.Id));
             }
 
             // "When you play another land", "whenever you play an island".
@@ -884,9 +901,9 @@ public static class Triggers
                 "DealsCombatDamage" when evt is DamageDealt { Combat: true, Source: { } dealer2 } combat2 =>
                     Subject(trigger, dealer2, source, after, before) is { Fires: true } m2 ? m2 with { Subject = combat2.Target, Bound = dealer2, Amount = combat2.Amount } : null,
                 "DealsDamage" or "DealsDamageToAPlayer" or "DealsDamageToAnOpponent" or "DealsDamageToACreature" or "DealsDamageToYou" or "DealsDamageToAPlayerOrPlaneswalker"
-                    when evt is DamageDealt { Source: { } dealer3 } any && Recipient(name, any, source, after) && DealtTo(trigger.Other, any, source) =>
+                    when evt is DamageDealt { Source: { } dealer3 } any && Recipient(name, any, source, after) && DealtTo(trigger.Other, any, source, after) =>
                     // "Whenever a source deals damage to this creature, that source's controller …": about the source, as the creature is the ability's own.
-                    Subject(trigger, dealer3, source, after, before) is { Fires: true } m3 ? m3 with { Subject = trigger.Other is Self ? TargetRef.Of(dealer3) : any.Target, Bound = dealer3, Amount = any.Amount } : null,
+                    Subject(trigger, dealer3, source, after, before) is { Fires: true } m3 ? m3 with { Subject = trigger.Other is Self or Union ? TargetRef.Of(dealer3) : any.Target, Bound = dealer3, Amount = any.Amount } : null,
                 "IsDealtDamage" or "IsDealtCombatDamage" when evt is DamageDealt { Target.IsObject: true } hit && (name == "IsDealtDamage" || hit.Combat) =>
                     Subject(trigger, hit.Target.Object.Value, source, after, before) is { Fires: true } m4 ? m4 with { Subject = hit.Source is { } s ? TargetRef.Of(s) : null, Amount = hit.Amount } : null,
                 "Cast" when evt is SpellCast cast && cast.Item.Spell is { } spellId =>
@@ -977,9 +994,12 @@ public static class Triggers
     }
 
     /// <summary>"Whenever a source deals damage to this creature", "… to an opponent": whom the trigger says the damage is dealt to.</summary>
-    static bool DealtTo(Selector other, DamageDealt damage, GameObject source) =>
+    static bool DealtTo(Selector other, DamageDealt damage, GameObject source, GameState state) =>
         other switch
         {
+            // "To you or a permanent you control": to either.
+            Union { Members: var members } => members.Any(x => DealtTo(x, damage, source, state)),
+            ObjectSelector { Filter: { } filter } => damage.Target.Object is { } hit && state.Object(hit) is { } permanent && Filters.Matches(state, filter, permanent, source.Controller, source.Id),
             Self => damage.Target.IsObject && damage.Target.Object == source.Id,
             PlayerSelector { Kind: PlayerKind.You } => damage.Target.IsPlayer && damage.Target.Player == source.Controller,
             PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.YourOpponents } => damage.Target.IsPlayer && damage.Target.Player != source.Controller,

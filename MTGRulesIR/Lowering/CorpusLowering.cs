@@ -193,13 +193,22 @@ public sealed class CorpusLowering
         // "Would be put into your graveyard": whose graveyard, which the event doesn't keep (GraveyardOwners).
         abilities = GraveyardOwners.Restore(abilities, line.SourceText.FormattedText);
         abilities = WhichKicker.Restore(abilities, line.SourceText.FormattedText);
+        // "Whenever you activate an ability, if it isn't a mana ability, …": said of the trigger's abilities (ManaAbilityCondition).
+        abilities = ManaAbilityCondition.Restore(abilities);
+        // "For each color, return up to one target card of that color": five targets (ForEachColor).
+        abilities = ForEachColor.Restore(abilities);
+        // "Round up each time": every half in the line (HalfRounding).
+        abilities = HalfRounding.Restore(abilities, line.SourceText.FormattedText);
         // "The second player" after "chooses target player": the one targeted (SecondPlayer).
         abilities = SecondPlayer.Restore(abilities);
         // "… has '{t}: … activate only as a sorcery.'": the limit goes with the quoted ability (QuotedLimits).
         abilities = QuotedLimits.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
-        // Which abilities came from reminder text (the two passes above change no ability's place).
+        // Which abilities came from reminder text (the passes above change no ability's place).
         var fromReminders = reminders.Select((reminder, at) => (reminder, at)).Where(x => x.reminder).Select(x => x.at).ToList();
+        // "When you next cast an instant or sorcery spell this turn, …" standing alone: the delayed trigger of the spell
+        // or of the ability before it (NextCast). It joins abilities, so not where some are told apart as reminder text.
+        abilities = NextCast.Restore(abilities, merge: fromReminders.Count == 0);
         if (_overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written))
         {
             abilities = QuotedLimits.Restore(written.Abilities.ToList(), line.SourceText.FormattedText);

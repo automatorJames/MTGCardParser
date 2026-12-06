@@ -347,6 +347,9 @@ public static class Filters
             // "A spell with {x} in its mana cost".
             case ManaCostHas { Symbol: "{x}" }:
                 return obj.Card.ManaCost is { X: > 0 };
+            // "A spell with {h} in its mana cost": a phyrexian mana symbol.
+            case ManaCostHas { Symbol: "{h}" }:
+                return obj.Card.ManaCost is { Phyrexian.Count: > 0 };
             // "A creature spell that has an adventure": a feature of the card, not a keyword.
             case HasKeywords { Keywords: ["Adventure"] } adventure:
                 return (obj.Card.Layout == CardLayout.Adventure) != adventure.Negated;
