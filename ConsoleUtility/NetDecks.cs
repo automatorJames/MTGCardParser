@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 using MTGEngine.Core;
@@ -116,7 +116,7 @@ static class VanillaCards
 {
     public static void Write(Glyphotype.GlobalSettings settings, string path)
     {
-        using var conn = new Microsoft.Data.SqlClient.SqlConnection(settings.SqlConnString);
+        using var conn = new Microsoft.Data.SqlClient.SqlConnection(MTGGlyphs.Data.CardDatabaseSettings.Current.ConnectionString);
         var cards = Dapper.SqlMapper.Query<MTGGlyphs.Data.Card>(conn, "select * from Card where Text is null and Types is not null").ToList();
         var lines = cards.GroupBy(x => x.Name).Select(x => x.First()).OrderBy(x => x.Name, StringComparer.Ordinal).Select(card =>
             IrJson.Serialize(new CardRules(card.Name, card.Types, [], new CardInfo(

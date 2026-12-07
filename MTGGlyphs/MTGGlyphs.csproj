@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Library</OutputType>
@@ -19,6 +19,12 @@
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.66" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The card database's settings, read beside whatever app runs this (see CardDatabaseSettings). -->
+    <None Include="MTGGlyphs.settings*.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="WorkspaceGuidance.md" LogicalName="MTGGlyphs.WorkspaceGuidance.md" />
   </ItemGroup>
 
   <ItemGroup>

@@ -13,7 +13,7 @@ public class CardDataGetter : IDocumentRepository
 
     public CardDataGetter(GlobalSettings settings)
     {
-        _sqlConnString = settings.SqlConnString;
+        _sqlConnString = CardDatabaseSettings.Current.ConnectionString;
         _includeEmptyDocuments = settings.IncludeEmptyDocuments;
         _volumes = new(ReadVolumes, LazyThreadSafetyMode.PublicationOnly);
         _volumeNames = new(ReadVolumeNames, LazyThreadSafetyMode.PublicationOnly);
