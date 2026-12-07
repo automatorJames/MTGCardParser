@@ -1,0 +1,178 @@
+import { useState } from 'react'
+import { useDuel, useDuelActions } from '../store'
+import { STEPS } from '../types'
+import { RulesLine } from './Symbols'
+
+/** What the game is asking the player, MTGO's prompt box: the question and the buttons to answer it. */
+export function PromptBox() {
+  const prompt = useDuel((s) => s.prompt)
+  const ui = useDuel((s) => s.ui)
+  const view = useDuel((s) => s.view)
+  const status = useDuel((s) => s.status)
+  const actions = useDuelActions()
+  const [number, setNumber] = useState<number | null>(null)
+
+  if (!prompt) {
+    const waitingFor = view && !view.over ? view.players.find((p) => p.id === view.priorityPlayer) : undefined
+    return (
+      <div className="prompt-box waiting">
+        {status?.phase === 'playing' && waitingFor && waitingFor.id !== view?.viewer ? `Waiting for ${waitingFor.name}…` : status?.phase === 'starting' ? 'Starting…' : ''}
+      </div>
+    )
+  }
+
+  const objectName = (id: number | null | undefined) => view?.objects.find((o) => o.id === id)?.name
+  switch (prompt.kind) {
+    case 'action': {
+      // Actions with no card to click (rare: a granted ability) are listed as buttons.
+      const loose = (prompt.actions ?? []).filter((x) => x.kind !== 'pass' && x.object == null)
+      return (
+        <div className="prompt-box">
+          <div className="prompt-text">{prompt.text}</div>
+          {loose.map((x) => <button key={x.index} onClick={() => actions.choose(x)}>{x.text}</button>)}
+          <div className="prompt-buttons">
+            <button className="primary" onClick={actions.pass} title="F2">{view?.stack.length ? 'OK (resolve)' : 'Pass'}</button>
+          </div>
+        </div>
+      )
+    }
+    case 'mulligan':
+      return (
+        <div className="prompt-box">
+          <div className="prompt-text">{prompt.text}</div>
+          <div className="prompt-buttons">
+            <button className="primary" onClick={() => actions.yes(true)}>Keep</button>
+            <button onClick={() => actions.yes(false)}>Mulligan</button>
+          </div>
+        </div>
+      )
+    case 'bottom':
+    case 'targets': {
+      const count = ui.selected.length
+      const ok = count >= prompt.min && count <= prompt.max
+      const source = objectName(prompt.source)
+      return (
+        <div className="prompt-box">
+          {source ? <div className="prompt-source">{source}</div> : null}
+          <div className="prompt-text">{prompt.text}</div>
+          <div className="prompt-hint">{prompt.min === prompt.max ? `Choose ${prompt.min}` : `Choose ${prompt.min} to ${prompt.max}`} ({count} chosen)</div>
+          <div className="prompt-buttons">
+            {prompt.min === 1 && prompt.max === 1 ? null : <button className="primary" disabled={!ok} onClick={actions.submit}>Done</button>}
+          </div>
+        </div>
+      )
+    }
+    case 'attackers':
+      return (
+        <div className="prompt-box">
+          <div className="prompt-text">Declare attackers: click creatures to attack with.</div>
+          <div className="prompt-buttons">
+            <button className="primary" onClick={actions.submit}>{ui.attackers.length ? `Attack with ${ui.attackers.length}` : 'No attack'}</button>
+            <button onClick={actions.attackWithAll}>All</button>
+          </div>
+        </div>
+      )
+    case 'blockers':
+      return (
+        <div className="prompt-box">
+          <div className="prompt-text">Declare blockers: click one of your creatures, then the attacker it blocks.</div>
+          {ui.blocker != null ? <div className="prompt-hint">{objectName(ui.blocker)} blocks…</div> : null}
+          <div className="prompt-buttons">
+            <button className="primary" onClick={actions.submit}>{ui.blocks.length ? `Block (${ui.blocks.length})` : 'No blocks'}</button>
+          </div>
+        </div>
+      )
+    case 'yesno':
+      return (
+        <div className="prompt-box">
+          <div className="prompt-text"><RulesLine text={prompt.text} /></div>
+          <div className="prompt-buttons">
+            <button className="primary" onClick={() => actions.yes(true)}>Yes</button>
+            <button onClick={() => actions.yes(false)}>No</button>
+          </div>
+        </div>
+      )
+    case 'choose':
+      return (
+        <div className="prompt-box">
+          <div className="prompt-text">{prompt.text}</div>
+          <div className="prompt-choices">
+            {(prompt.choices ?? []).map((c, i) => <button key={i} onClick={() => actions.chooseIndex(i)}><RulesLine text={c} /></button>)}
+          </div>
+        </div>
+      )
+    case 'number': {
+      const value = number ?? prompt.min
+      return (
+        <div className="prompt-box">
+          <div className="prompt-text">{prompt.text}</div>
+          <div className="prompt-number">
+            <input type="range" min={prompt.min} max={prompt.max} value={value} onChange={(e) => setNumber(Number(e.target.value))} />
+            <span>{value}</span>
+          </div>
+          <div className="prompt-buttons">
+            <button className="primary" onClick={() => { actions.chooseNumber(value); setNumber(null) }}>OK</button>
+          </div>
+        </div>
+      )
+    }
+    default:
+      return (
+        <div className="prompt-box">
+          <div className="prompt-text">{prompt.text}</div>
+          <button onClick={() => actions.chooseIndex(0)}>OK</button>
+        </div>
+      )
+  }
+}
+
+/** A card's actions when it has more than one (cast it, or one of its abilities). */
+export function ActionMenu() {
+  const menu = useDuel((s) => s.ui.menu)
+  const prompt = useDuel((s) => s.prompt)
+  const actions = useDuelActions()
+  if (!menu || prompt?.kind !== 'action') return null
+  const options = (prompt.actions ?? []).filter((x) => x.object === menu.object)
+  return (
+    <div className="action-menu-backdrop" onClick={actions.closeMenu}>
+      <div className="action-menu" style={{ left: menu.x, top: menu.y }} onClick={(e) => e.stopPropagation()}>
+        {options.map((x) => (
+          <button key={x.index} className={`action-${x.kind}`} onClick={() => actions.choose(x)}><RulesLine text={x.text} /></button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The turn's steps, MTGO's phase bar: the current step lit, and for each step two stop toggles, the upper for the
+ * opponent's turn, the lower for yours. Priority at a step with no stop is passed for you.
+ */
+export function PhaseBar() {
+  const view = useDuel((s) => s.view)
+  const stops = useDuel((s) => s.stops)
+  const passMode = useDuel((s) => s.passMode)
+  const prompt = useDuel((s) => s.prompt)
+  const actions = useDuelActions()
+  const active = view?.players.find((p) => p.id === view.activePlayer)
+  const myTurn = view?.activePlayer === view?.viewer
+  return (
+    <div className="phase-bar">
+      <div className="phase-turn">Turn {view?.turn ?? 0}: {active?.name ?? ''}</div>
+      <div className="phase-steps">
+        {STEPS.map(({ step, label }) => (
+          <div key={step} className={`phase-step ${view?.step === step ? 'current' : ''} ${view?.step === step && myTurn ? 'mine' : ''}`}>
+            <button className={`stop theirs ${stops?.theirTurn.includes(step) ? 'on' : ''}`} title={`Stop here on the opponent's turn`} onClick={() => actions.toggleStop(step, false)} />
+            <span className="phase-label">{label}</span>
+            <button className={`stop mine ${stops?.myTurn.includes(step) ? 'on' : ''}`} title={`Stop here on your turn`} onClick={() => actions.toggleStop(step, true)} />
+          </div>
+        ))}
+      </div>
+      <div className="phase-pass">
+        <button disabled={prompt?.kind !== 'action'} onClick={actions.pass} title="Pass priority (F2)">F2</button>
+        <button className={passMode === 'UntilNextTurn' ? 'on' : ''} disabled={prompt?.kind !== 'action'} onClick={() => actions.passUntil('UntilNextTurn')} title="Pass until next turn, stopping for the opponent's spells (F4)">F4</button>
+        <button className={passMode === 'PassTurn' ? 'on' : ''} disabled={prompt?.kind !== 'action'} onClick={() => actions.passUntil('PassTurn')} title="Pass everything until next turn (F6)">F6</button>
+      </div>
+    </div>
+  )
+}

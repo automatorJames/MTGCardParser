@@ -1,0 +1,371 @@
+using System.Diagnostics;
+using MTGDuel.Server.Decks;
+using MTGDuel.Server.Logs;
+using MTGDuel.Server.Views;
+using MTGEngine.Core;
+
+namespace MTGDuel.Server.Play;
+
+/// <summary>Where a match's updates go: the hub sends them to the seat's connections; tests collect them.</summary>
+public interface IMatchSink
+{
+    void View(Match match, int seat, SeatView view);
+    void Prompt(Match match, int seat, PromptView prompt);
+    void Log(Match match, int seat, IReadOnlyList<LogLine> lines);
+    void Status(Match match, MatchStatus status);
+}
+
+/// <summary>How a game of the match ended.</summary>
+public sealed record GameResult(int GameNumber, int? WinnerSeat, string Reason, int Turns, string LogPath);
+
+public sealed record SeatStatus(int Index, string Name, bool Human, string Bot, string DeckId, string Archetype, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, bool Submitted);
+
+/// <summary>The match as everyone sees it between and around games. <see cref="Phase"/>: starting, playing, sideboarding, over, error.</summary>
+public sealed record MatchStatus(string Id, string Phase, int GameNumber, int BestOf, IReadOnlyList<int> Score, IReadOnlyList<SeatStatus> Seats, IReadOnlyList<GameResult> Games, string Error);
+
+/// <summary>A seat as the setup screen asks for it: a human, or a bot of some kind; and a net deck or a pasted list.</summary>
+public sealed record SeatSetup(string Name, bool Human, Bots.BotSpec Bot, string DeckId, string DeckText = null);
+
+public sealed record MatchSetup(IReadOnlyList<SeatSetup> Seats, int BestOf = 1, int? ClockMinutes = null, int? Seed = null, bool Mulligans = true, int StartingLife = 20);
+
+/// <summary>
+/// A match of one or three games between two seats. Runs on a thread of its own (the engine is synchronous: a human
+/// seat blocks it while waiting for an answer). Before every decision the game is published to the human seats -
+/// their views, the new log lines - and every decision is written to the game's log.
+/// </summary>
+public sealed class Match
+{
+    readonly DeckCatalog _catalog;
+    readonly DuelSettings _settings;
+    readonly IMatchSink _sink;
+    readonly MatchSetup _setup;
+    readonly Seat[] _seats;
+    readonly DeckList[] _decks;
+    readonly List<DeckEntry>[] _main;
+    readonly List<DeckEntry>[] _side;
+    readonly bool[] _submitted;
+    readonly int[] _score = new int[2];
+    readonly List<GameResult> _games = [];
+    readonly ManualResetEventSlim _sideboarded = new(false);
+    readonly string _engineCommit;
+    Thread _thread;
+    string _phase = "starting";
+    string _error;
+    int _gameNumber;
+
+    // The game being played.
+    Game _game;
+    int[] _seatOfPlayer = [0, 1];
+    GameLogWriter _writer;
+    int _published;
+    long _logSeq;
+    readonly Dictionary<ObjectId, List<string>> _skipped = new();
+    readonly Dictionary<int, ObjectId> _stackSources = new();
+    int? _resolving;
+    readonly Dictionary<int, List<LogLine>> _lines = new();
+    readonly Dictionary<int, SeatView> _views = new();
+    readonly IReadOnlyList<Deck> _botDeckModel;
+
+    public string Id { get; } = Guid.NewGuid().ToString("N")[..10];
+    public IReadOnlyList<Seat> Seats => _seats;
+
+    public Match(MatchSetup setup, DeckCatalog catalog, DuelSettings settings, IMatchSink sink, string engineCommit)
+    {
+        if (setup.Seats.Count != 2)
+            throw new ArgumentException("A duel has two seats.");
+        (_setup, _catalog, _settings, _sink, _engineCommit) = (setup, catalog, settings, sink, engineCommit);
+        _decks = setup.Seats.Select((s, i) => s.DeckText is { Length: > 0 } text
+                ? catalog.Parse(text, $"pasted/{Id}/{i}")
+                : catalog.NetDecks.FirstOrDefault(x => x.Id == s.DeckId) ?? throw new ArgumentException($"No deck {s.DeckId}"))
+            .ToArray();
+        foreach (var deck in _decks)
+            if (!deck.Playable)
+                throw new ArgumentException($"{deck.Archetype} can't be played: {(deck.MainCount < 40 ? $"{deck.MainCount} cards" : "the engine can't run " + string.Join(", ", deck.Missing))}");
+        _main = _decks.Select(x => x.Main.ToList()).ToArray();
+        _side = _decks.Select(x => x.Sideboard.ToList()).ToArray();
+        _submitted = new bool[2];
+        // A searching bot guesses its opponent's deck from the format's playable lists (it isn't told the list).
+        var format = _decks.FirstOrDefault(x => x.Format != "pasted")?.Format;
+        _botDeckModel = catalog.NetDecks.Where(x => x.Format == format && x.Playable).Select(x => new Deck(x.Archetype, catalog.Cards(x.Main))).ToList();
+
+        var seed = setup.Seed ?? Random.Shared.Next();
+        _seats = setup.Seats.Select((s, i) => s.Human
+            ? (Seat)new HumanSeat(i, s.Name)
+            : new BotSeat(i, s.Name, () => Bots.BotFactory.Create(s.Bot, seed + 7919 * (i + 1) + _gameNumber, _botDeckModel), s.Bot.ToString()))
+            .ToArray();
+        foreach (var seat in _seats)
+            seat.Match = this;
+        Seed = seed;
+    }
+
+    public int Seed { get; }
+
+    /// <summary>The turn of the game being played (read from another thread: a reference read of the immutable state).</summary>
+    public int CurrentTurn => _game?.State.Turn ?? 0;
+
+    public void Start()
+    {
+        _thread = new Thread(Run, 64 * 1024 * 1024) { IsBackground = true, Name = $"match {Id}" };
+        _thread.Start();
+    }
+
+    public MatchStatus Status() => new(Id, _phase, _gameNumber, _setup.BestOf, _score.ToList(),
+        _seats.Select(s => new SeatStatus(s.Index, s.Name, s.IsHuman, (s as BotSeat)?.Spec, _decks[s.Index].Id, _decks[s.Index].Archetype, _main[s.Index], _side[s.Index], _submitted[s.Index])).ToList(),
+        _games.ToList(), _error);
+
+    /// <summary>A human's deck for the next game: the same cards as the list they registered, moved between main deck and sideboard.</summary>
+    public string SubmitDeck(int seat, IReadOnlyList<DeckEntry> main, IReadOnlyList<DeckEntry> side)
+    {
+        if (_phase != "sideboarding")
+            return "Not sideboarding now.";
+        static Dictionary<string, int> Count(IEnumerable<DeckEntry> entries) => entries.GroupBy(x => x.Name).ToDictionary(x => x.Key, x => x.Sum(e => e.Count));
+        var registered = Count(_decks[seat].Main.Concat(_decks[seat].Sideboard));
+        var given = Count(main.Concat(side));
+        if (registered.Count != given.Count || registered.Any(x => given.GetValueOrDefault(x.Key) != x.Value))
+            return "The main deck and sideboard must hold the same cards as the registered list.";
+        if (main.Sum(x => x.Count) < 40)
+            return "The main deck needs at least 40 cards.";
+        if (main.Any(x => _catalog.Definition(x.Name) is null))
+            return "The engine can't run some of the main deck's cards.";
+        (_main[seat], _side[seat], _submitted[seat]) = (main.ToList(), side.ToList(), true);
+        if (_seats.Where(s => s.IsHuman).All(s => _submitted[s.Index]))
+            _sideboarded.Set();
+        _sink.Status(this, Status());
+        return null;
+    }
+
+    /// <summary>The views, prompt and log a seat's connection needs to pick up where the game is (after a reload).</summary>
+    public (SeatView View, PromptView Prompt, IReadOnlyList<LogLine> Lines) Snapshot(int seat)
+    {
+        lock (_lines)
+            return (_views.GetValueOrDefault(seat), (_seats[seat] as HumanSeat)?.Pending, _lines.TryGetValue(seat, out var lines) ? lines.ToList() : []);
+    }
+
+    void Run()
+    {
+        var rng = new Random(Seed);
+        var needed = _setup.BestOf / 2 + 1;
+        int? first = null;
+        try
+        {
+            while (_score.Max() < needed && _phase != "over")
+            {
+                _gameNumber++;
+                if (_gameNumber > 1 && _seats.Any(s => s.IsHuman))
+                {
+                    Array.Clear(_submitted);
+                    _sideboarded.Reset();
+                    _phase = "sideboarding";
+                    _sink.Status(this, Status());
+                    _sideboarded.Wait();
+                }
+                // Game one's first player is chosen at random; after that the loser of the last game goes first.
+                var last = _games.LastOrDefault();
+                first = last is null ? rng.Next(2) : last.WinnerSeat is { } w ? 1 - w : first;
+                var result = PlayGame(first.Value, rng.Next());
+                _games.Add(result);
+                if (result.WinnerSeat is { } winner)
+                    _score[winner]++;
+                if (_games.Count >= _setup.BestOf * 2)
+                    break;
+            }
+            _phase = "over";
+        }
+        catch (Exception ex)
+        {
+            _phase = "error";
+            _error = ex.ToString();
+        }
+        _sink.Status(this, Status());
+    }
+
+    GameResult PlayGame(int firstSeat, int seed)
+    {
+        _seatOfPlayer = [firstSeat, 1 - firstSeat];
+        _published = 0;
+        _game = null;
+        _skipped.Clear();
+        _stackSources.Clear();
+        lock (_lines)
+        {
+            _lines.Clear();
+            _views.Clear();
+        }
+        var order = _seatOfPlayer.Select(i => _seats[i]).ToList();
+        var decks = order.Select(s => new Deck(s.Name, _catalog.Cards(_main[s.Index]))).ToList();
+        foreach (var seat in _seats)
+        {
+            (seat as BotSeat)?.NewGame();
+            seat.Clock = _setup.ClockMinutes is { } minutes ? new ChessClock(TimeSpan.FromMinutes(minutes)) : null;
+        }
+        var header = new GameHeader(1, Id, _gameNumber, seed, _engineCommit, _settings.RulesPath, DateTime.UtcNow, _setup.StartingLife, 7, _setup.Mulligans, _settings.MaxTurns,
+            order.Select((s, p) => new PlayerHeader(p, s.Index, s.Name, s.IsHuman ? "human" : "bot", (s as BotSeat)?.Spec, _decks[s.Index].Id, decks[p].Cards.Select(c => c.Name).ToList())).ToList());
+        _writer = new GameLogWriter(_settings.LogsFolder, header);
+        _phase = "playing";
+        _sink.Status(this, Status());
+
+        int? winnerSeat = null;
+        string reason;
+        try
+        {
+            // Start already asks for decisions (mulligans), which hand the seats the game before it's returned here.
+            _game = Game.Start(decks, order, seed, startingLife: _setup.StartingLife, mulligans: _setup.Mulligans);
+            _game.Run(_settings.MaxTurns);
+            var ended = _game?.Log.OfType<GameEnded>().LastOrDefault();
+            winnerSeat = _game?.State.Winner is { } w ? _seatOfPlayer[w.Value] : null;
+            reason = ended?.Reason ?? "ended";
+        }
+        catch (GameAbandoned abandoned)
+        {
+            winnerSeat = 1 - abandoned.LoserSeat;
+            reason = $"{_seats[abandoned.LoserSeat].Name} {abandoned.Message}";
+        }
+        catch (Exception ex)
+        {
+            reason = "engine error: " + ex.Message;
+            _error = ex.ToString();
+        }
+        if (_game is not null)
+        {
+            Publish(_game, null, final: true);
+            _writer.Events(_game.Log);
+        }
+        _writer.End(winnerSeat is { } ws ? Array.IndexOf(_seatOfPlayer, ws) : null, winnerSeat, reason, _game?.State.Turn ?? 0);
+        _writer.Dispose();
+        foreach (var seat in _seats)
+            seat.Clock?.Stop();
+        return new GameResult(_gameNumber, winnerSeat, reason, _game?.State.Turn ?? 0, _writer.Path);
+    }
+
+    /// <summary>Ends the match: a human seat abandons the game it's in (a concession when <paramref name="seat"/> is given).</summary>
+    public void Concede(int seat, string reason = "conceded")
+    {
+        if (_seats[seat] is HumanSeat human)
+            human.Abandon(reason);
+    }
+
+    public void Close()
+    {
+        _phase = "over";
+        _sideboarded.Set();
+        foreach (var human in _seats.OfType<HumanSeat>())
+            human.Abandon("left the match");
+    }
+
+    // ---- Called on the game's thread by the seats -------------------------------------------------------------
+
+    internal void BeforeDecision(Game game, Seat seat)
+    {
+        _game = game;
+        Publish(game, seat);
+    }
+
+    internal void AfterDecision(Game game, Seat seat, Decision decision, DecisionResponse response, long ms, bool automatic)
+    {
+        var state = game.State;
+        var player = decision.Player;
+        var prompt = Prompts.ToPrompt(++_logSeq, state, decision);
+        var choices = prompt.Actions?.Count ?? prompt.Candidates?.Count ?? prompt.Choices?.Count ?? prompt.Attackers?.Count ?? prompt.Blocks?.Count ?? 2;
+        var observation = !automatic && choices > 1 ? ViewProjector.Project(state, player, Context()) : null;
+        _writer.Events(game.Log);
+        _writer.Decision(player.Value, seat.Index, prompt, response, ms, automatic, observation);
+        if (seat.IsHuman && !automatic)
+            _writer.Flush();
+    }
+
+    internal void SendPrompt(HumanSeat seat, PromptView prompt) => _sink.Prompt(this, seat.Index, prompt);
+
+    ViewProjector.Context Context() => new(Id, _gameNumber, p => _seatOfPlayer[p.Value], p => _seats[_seatOfPlayer[p.Value]].Clock?.View(), _skipped);
+
+    PlayerId PlayerOf(int seat) => new(Array.IndexOf(_seatOfPlayer, seat));
+
+    /// <summary>The game to the humans: the log lines since last time and their views. When a bot did something they should see, the screen holds a moment.</summary>
+    void Publish(Game game, Seat deciding, bool final = false)
+    {
+        var log = game.Log;
+        if (log.Count == _published && !final)
+            return;
+        var state = game.State;
+        var botActed = false;
+        var humans = _seats.OfType<HumanSeat>().ToList();
+        var newLines = humans.ToDictionary(h => h.Index, _ => new List<LogLine>());
+        for (var i = _published; i < log.Count; i++)
+        {
+            var e = log[i];
+            Track(e);
+            botActed |= e switch
+            {
+                SpellCast c => !_seats[_seatOfPlayer[c.Item.Controller.Value]].IsHuman,
+                AbilityActivated a => !_seats[_seatOfPlayer[a.Item.Controller.Value]].IsHuman,
+                LandPlayed l => !_seats[_seatOfPlayer[l.Player.Value]].IsHuman,
+                AttackersDeclared a => !_seats[_seatOfPlayer[a.Player.Value]].IsHuman,
+                BlockersDeclared b => b.Blocks.Count > 0 && !_seats[_seatOfPlayer[b.Player.Value]].IsHuman,
+                _ => false,
+            };
+            foreach (var human in humans)
+                if (LogFormatter.Format(i, e, state, PlayerOf(human.Index), human.RevealAll, i > 0 ? log[i - 1] : null) is { } line)
+                    newLines[human.Index].Add(line);
+        }
+        _published = log.Count;
+        foreach (var human in humans)
+        {
+            var view = ViewProjector.Project(state, PlayerOf(human.Index), Context(), human.RevealAll);
+            lock (_lines)
+            {
+                _views[human.Index] = view;
+                if (!_lines.TryGetValue(human.Index, out var all))
+                    _lines[human.Index] = all = [];
+                all.AddRange(newLines[human.Index]);
+            }
+            if (newLines[human.Index].Count > 0)
+                _sink.Log(this, human.Index, newLines[human.Index]);
+            _sink.View(this, human.Index, view);
+        }
+        if (botActed && humans.Count > 0 && !final && _settings.BotActionDelayMs > 0)
+            Thread.Sleep(_settings.BotActionDelayMs);
+    }
+
+    /// <summary>What resolves where, so an effect the engine skips is pinned to the card it came from.</summary>
+    void Track(GameEvent e)
+    {
+        switch (e)
+        {
+            case SpellCast c:
+                Remember(c.Item);
+                break;
+            case AbilityActivated a:
+                Remember(a.Item);
+                break;
+            case Triggered t:
+                Remember(t.Item);
+                break;
+            case ResolutionBegan r:
+                _resolving = r.StackId;
+                break;
+            case Resolved:
+                _resolving = null;
+                break;
+            case EffectSkipped s when _resolving is { } id && _stackSources.TryGetValue(id, out var source):
+                if (!_skipped.TryGetValue(source, out var list))
+                    _skipped[source] = list = [];
+                if (!list.Contains(s.Kind))
+                    list.Add(s.Kind);
+                break;
+        }
+
+        void Remember(StackItem item)
+        {
+            if ((item.Spell ?? item.Source) is { } source)
+                _stackSources[item.Id] = source;
+        }
+    }
+
+    /// <summary>Debug: show a seat every hidden card from now on (the bot is unaffected).</summary>
+    public void SetRevealAll(int seat, bool on)
+    {
+        if (_seats[seat] is HumanSeat human)
+            human.RevealAll = on;
+    }
+
+    public HumanSeat Human(int seat) => _seats.ElementAtOrDefault(seat) as HumanSeat;
+}

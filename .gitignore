@@ -368,3 +368,6 @@ AllPrintings.json
 
 # A local choice of corpus for the grammar app (see DocumentAnalysisInterface.csproj)
 DocumentAnalysisInterface/CorpusProjects.props
+
+# The duel client is built into the server (npm run build in MTGDuel.Client).
+MTGDuel.Server/wwwroot/

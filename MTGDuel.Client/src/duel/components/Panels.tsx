@@ -1,0 +1,174 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { prefetchCards } from '../cards'
+import { useDuel, useDuelActions } from '../store'
+import type { DeckEntry, ObjectView } from '../types'
+import { Card } from './Card'
+import { CardSlot } from './Board'
+
+/** The game log, MTGO style: one line per thing that happened, newest at the bottom; hover a line to see its card. */
+export function LogPanel() {
+  const log = useDuel((s) => s.log)
+  const show = useDuel((s) => s.ui.showLog)
+  const actions = useDuelActions()
+  const end = useRef<HTMLDivElement>(null)
+  // Braces: scrollIntoView returns a promise in newer browsers, and an effect may only return a cleanup function.
+  useEffect(() => { void end.current?.scrollIntoView({ block: 'end' }) }, [log.length, show])
+  if (!show) return null
+  return (
+    <div className="log-panel">
+      <div className="rail-heading">Game log <button className="link" onClick={actions.toggleLog}>hide</button></div>
+      <div className="log-lines">
+        {log.map((line) => (
+          <div key={line.index} className={`log-line log-${line.kind}`}
+            onMouseEnter={() => line.objects?.length ? actions.hover({ object: line.objects[0] }) : undefined}
+            onMouseLeave={() => actions.hover(null)}>
+            {line.kind === 'turn' ? <b>{line.text}</b> : line.text}
+          </div>
+        ))}
+        <div ref={end} />
+      </div>
+    </div>
+  )
+}
+
+/** A graveyard, exile or the known part of a library, opened from a player's panel. */
+export function ZoneViewer() {
+  const zone = useDuel((s) => s.ui.zone)
+  const view = useDuel((s) => s.view)
+  const actions = useDuelActions()
+  if (!zone || !view) return null
+  const player = view.players.find((p) => p.id === zone.player)
+  const ids = zone.zone === 'Graveyard' ? player?.graveyard : zone.zone === 'Exile' ? player?.exile : player?.libraryKnown
+  const cards = (ids ?? []).map((id) => view.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x)
+  return (
+    <div className="modal-backdrop" onClick={() => actions.openZone(null)}>
+      <div className="modal zone-viewer" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-title">{player?.name}: {zone.zone === 'Library' ? 'known library cards' : zone.zone.toLowerCase()} ({cards.length})</div>
+        <div className="zone-cards">
+          {cards.length === 0 ? <div className="empty">Empty</div> : [...cards].reverse().map((o) => <CardSlot key={o.id} object={o} width={140} />)}
+        </div>
+        <button onClick={() => actions.openZone(null)}>Close</button>
+      </div>
+    </div>
+  )
+}
+
+/** Between games and at the end: the score, how each game ended, and sideboarding. */
+export function MatchOverlay({ seat, onExit }: { seat: number; onExit?: () => void }) {
+  const status = useDuel((s) => s.status)
+  const view = useDuel((s) => s.view)
+  const [dismissed, setDismissed] = useState<number | null>(null)
+  if (!status) return null
+  const last = status.games[status.games.length - 1]
+  const name = (s: number | null) => (s == null ? 'nobody' : status.seats[s]?.name)
+  if (status.phase === 'sideboarding') return <Sideboard seat={seat} />
+  if (status.phase === 'error') {
+    return (
+      <div className="modal-backdrop"><div className="modal">
+        <div className="modal-title">The match stopped with an error</div>
+        <pre className="error-text">{status.error}</pre>
+        {onExit ? <button onClick={onExit}>Back to setup</button> : null}
+      </div></div>
+    )
+  }
+  const gameOver = view?.over || status.phase === 'over'
+  if (!gameOver || !last || dismissed === status.games.length) return null
+  return (
+    <div className="modal-backdrop"><div className="modal match-over">
+      <div className="modal-title">{last.winnerSeat === seat ? 'You won' : last.winnerSeat == null ? 'Draw' : 'You lost'} game {last.gameNumber}</div>
+      <div>{name(last.winnerSeat)} won: {last.reason} (turn {last.turns})</div>
+      {status.bestOf > 1 ? <div className="score">Match score: {status.seats.map((s) => `${s.name} ${status.score[s.index]}`).join(' – ')}</div> : null}
+      {last.winnerSeat != null && status.games.some((g) => g.reason.startsWith('engine error')) ? <pre className="error-text">{status.error}</pre> : null}
+      <div className="modal-buttons">
+        <button onClick={() => setDismissed(status.games.length)}>Look at the board</button>
+        {status.phase === 'over' && onExit ? <button className="primary" onClick={onExit}>New match</button> : null}
+      </div>
+      {status.phase !== 'over' ? <div className="hint">Next game starting…</div> : null}
+    </div></div>
+  )
+}
+
+/** Moving cards between main deck and sideboard before the next game. */
+function Sideboard({ seat }: { seat: number }) {
+  const status = useDuel((s) => s.status)
+  const actions = useDuelActions()
+  const me = status?.seats[seat]
+  const [main, setMain] = useState<DeckEntry[]>(me?.main ?? [])
+  const [side, setSide] = useState<DeckEntry[]>(me?.sideboard ?? [])
+  const [error, setError] = useState<string | null>(null)
+  useLayoutEffect(() => prefetchCards([...main, ...side].map((x) => x.name)), [main, side])
+  if (!me) return null
+  const move = (name: string, from: DeckEntry[], to: DeckEntry[], setFrom: (x: DeckEntry[]) => void, setTo: (x: DeckEntry[]) => void) => {
+    setFrom(from.flatMap((x) => (x.name !== name ? [x] : x.count > 1 ? [{ ...x, count: x.count - 1 }] : [])))
+    setTo(to.some((x) => x.name === name) ? to.map((x) => (x.name === name ? { ...x, count: x.count + 1 } : x)) : [...to, { name, count: 1 }])
+  }
+  const count = (list: DeckEntry[]) => list.reduce((n, x) => n + x.count, 0)
+  const submit = async () => setError(await actions.transport.submitDeck(main, side))
+  return (
+    <div className="modal-backdrop"><div className="modal sideboard">
+      <div className="modal-title">Sideboarding for game {(status?.gameNumber ?? 0) + 1} — click a card to move it</div>
+      {me.submitted ? <div className="hint">Submitted. Waiting for the next game…</div> : null}
+      <div className="sideboard-columns">
+        <DeckColumn title={`Main deck (${count(main)})`} list={main} onPick={(n) => move(n, main, side, setMain, setSide)} />
+        <DeckColumn title={`Sideboard (${count(side)})`} list={side} onPick={(n) => move(n, side, main, setSide, setMain)} />
+      </div>
+      {error ? <div className="error-text">{error}</div> : null}
+      <div className="modal-buttons"><button className="primary" onClick={submit}>Ready</button></div>
+    </div></div>
+  )
+}
+
+function DeckColumn({ title, list, onPick }: { title: string; list: DeckEntry[]; onPick: (name: string) => void }) {
+  const actions = useDuelActions()
+  return (
+    <div className="deck-column">
+      <div className="rail-heading">{title}</div>
+      {list.map((x) => (
+        <div key={x.name} className="deck-line" onClick={() => onPick(x.name)}
+          onMouseEnter={() => actions.hover({ cardName: x.name })} onMouseLeave={() => actions.hover(null)}>
+          {x.count} {x.name}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Lines from blockers to what they block, and from the top of the stack to its targets. */
+export function Arrows() {
+  const view = useDuel((s) => s.view)
+  const ui = useDuel((s) => s.ui)
+  const [lines, setLines] = useState<{ x1: number; y1: number; x2: number; y2: number; kind: string }[]>([])
+  useLayoutEffect(() => {
+    const center = (selector: string) => {
+      const el = document.querySelector(selector)
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    }
+    const next: typeof lines = []
+    const link = (from: string, to: string, kind: string) => {
+      const a = center(from)
+      const b = center(to)
+      if (a && b) next.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, kind })
+    }
+    for (const o of view?.objects ?? []) for (const attacker of o.blocking ?? []) link(`[data-oid="${o.id}"]`, `[data-oid="${attacker}"]`, 'block')
+    for (const b of ui.blocks) link(`[data-oid="${b.blocker}"]`, `[data-oid="${b.attacker}"]`, 'block')
+    const top = view?.stack[0]
+    if (top) for (const t of top.targets) link(`[data-sid="${top.id}"]`, t.player != null ? `[data-pid="${t.player}"]` : `[data-oid="${t.object}"]`, 'target')
+    setLines(next)
+  }, [view, ui.blocks])
+  if (lines.length === 0) return null
+  return (
+    <svg className="arrows">
+      <defs>
+        <marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" /></marker>
+      </defs>
+      {lines.map((l, i) => <line key={i} className={`arrow arrow-${l.kind}`} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} markerEnd="url(#arrowhead)" />)}
+    </svg>
+  )
+}
+
+/** A card shown by name, at a size (decklists, previews). */
+export function NamedCard({ name, width }: { name: string; width: number }) {
+  return <Card cardName={name} width={width} />
+}

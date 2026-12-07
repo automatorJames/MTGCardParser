@@ -1,0 +1,72 @@
+using MTGEngine.Core;
+
+namespace MTGDuel.Server.Play;
+
+/// <summary>
+/// Where a human wants to be asked for priority, MTGO style: steps of their own turn and of the opponent's turn
+/// (the phase bar's stops), and how much the server passes for them otherwise.
+/// </summary>
+public sealed record StopSettings(
+    IReadOnlyList<string> MyTurn,
+    IReadOnlyList<string> TheirTurn,
+    bool AutoPassOwnSpells = true,
+    bool SkipWhenNothingToDo = true)
+{
+    public static readonly StopSettings Default = new(
+        [nameof(Step.Main1), nameof(Step.Main2)],
+        [nameof(Step.DeclareAttackers), nameof(Step.End)]);
+
+    public bool StopsAt(Step step, bool myTurn) => (myTurn ? MyTurn : TheirTurn).Contains(step.ToString());
+}
+
+/// <summary>Passing ahead, MTGO's function keys: until the turn ends but stopping for the opponent's spells (F4-like), or through everything until the next turn (F6-like).</summary>
+public enum PassMode { None, UntilNextTurn, PassTurn }
+
+/// <summary>
+/// Decides whether a human's priority is passed for them. Asked only for <see cref="ChooseAction"/>: every other
+/// decision (targets, attackers, blockers, modes, mulligans) always goes to the player.
+/// </summary>
+public sealed class StopPolicy
+{
+    public StopSettings Settings { get; set; } = StopSettings.Default;
+    PassMode _mode;
+    int _modeTurn;
+    int? _lastSeenTop;
+    bool _justActed;
+
+    public void SetMode(PassMode mode, int turn) => (_mode, _modeTurn) = (mode, turn);
+
+    public PassMode Mode => _mode;
+
+    /// <summary>Whether to pass for the player at this priority.</summary>
+    public bool AutoPass(GameState state, ChooseAction decision)
+    {
+        if (_mode != PassMode.None && state.Turn != _modeTurn)
+            _mode = PassMode.None;
+        var me = decision.Player;
+        var top = state.Stack.Count > 0 ? state.Stack[^1] : null;
+        var newTop = top is not null && top.Id != _lastSeenTop;
+        var onlyPass = decision.Options.All(x => x is PassPriority || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a));
+
+        if (_mode == PassMode.PassTurn)
+            return true;
+        if (top is not null && top.Controller != me && newTop)
+            return Settings.SkipWhenNothingToDo && onlyPass;
+        if (_mode == PassMode.UntilNextTurn)
+            return true;
+        if (top is not null && top.Controller == me)
+            return newTop && _justActed ? Settings.AutoPassOwnSpells : !_justActed;
+        if (_justActed)
+            return false;
+        if (top is not null)
+            return true;
+        return !Settings.StopsAt(state.Step, state.ActivePlayer == me) || Settings.SkipWhenNothingToDo && onlyPass;
+    }
+
+    /// <summary>After any answer to a <see cref="ChooseAction"/>: what the player saw, and whether they did something (and so want priority back).</summary>
+    public void Answered(GameState state, LegalAction chosen)
+    {
+        _lastSeenTop = state.Stack.Count > 0 ? state.Stack[^1].Id : null;
+        _justActed = chosen is not PassPriority;
+    }
+}

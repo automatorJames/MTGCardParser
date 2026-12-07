@@ -1,0 +1,71 @@
+using MTGEngine.Core;
+
+namespace MTGDuel.Server.Views;
+
+/// <summary>
+/// The game log as a player reads it: events worded as MTGO's log does ("Alice casts Lightning Bolt targeting Bob"),
+/// naming only cards the reader can see. Bookkeeping events (priority, mana, effects expiring) are left out.
+/// </summary>
+public static class LogFormatter
+{
+    public static LogLine Format(int index, GameEvent e, GameState state, PlayerId viewer, bool revealAll, GameEvent previous = null)
+    {
+        string P(PlayerId p) => p == viewer ? "You" : state.Player(p).Name;
+        string Obj(ObjectId id, bool shown = true)
+        {
+            var obj = state.Object(id) ?? state.LastKnownOf(id);
+            if (obj is null)
+                return "a card";
+            return shown || revealAll || ViewProjector.Visible(state, obj, viewer) ? obj.Card.Name : "a card";
+        }
+        string Target(TargetRef t) => t.Player is { } p ? P(p) : t.Object is { } o ? Obj(o) : "an ability";
+        string Targets(StackItem item) => item.Targets.Count == 0 ? "" : " targeting " + string.Join(", ", item.Targets.Select(Target));
+        string Item(StackItem item) => item.Spell is { } spell ? Obj(spell) : item.Source is { } source ? Obj(source) : item.Description ?? "an ability";
+        bool Public(Zone zone) => zone is Zone.Battlefield or Zone.Graveyard or Zone.Stack or Zone.Exile or Zone.Command;
+        // The engine's own description of a trigger or ability, unless it only repeats the card's name ("X trigger").
+        string Said(StackItem item) => item.Description is { } d && !d.EndsWith(" trigger", StringComparison.Ordinal) && !d.EndsWith(" ability", StringComparison.Ordinal) ? $": {d}" : "";
+        List<int> Ids(params ObjectId?[] ids) => ids.Where(x => x is not null).Select(x => x.Value.Value).ToList();
+
+        (string Kind, string Text, List<int> Objects) line = e switch
+        {
+            TurnBegan t => ("turn", $"Turn {t.Turn}: {state.Player(t.Player).Name}", null),
+            LandPlayed l => ("play", $"{P(l.Player)} played {Obj(l.Land)}", Ids(l.Land)),
+            SpellCast c => ("cast", $"{P(c.Item.Controller)} cast {Item(c.Item)}{Targets(c.Item)}", Ids(c.Item.Spell ?? c.Item.Source)),
+            AbilityActivated a => ("activate", $"{P(a.Item.Controller)} activated {Item(a.Item)}{Said(a.Item)}{Targets(a.Item)}", Ids(a.Item.Source)),
+            Triggered t => ("trigger", $"{Item(t.Item)} triggered{Said(t.Item)}{Targets(t.Item)}", Ids(t.Item.Source)),
+            Countered c => ("counter", $"Stack item {c.StackId} was countered", null),
+            Fizzled f => ("counter", $"Stack item {f.StackId} fizzled (its targets are gone)", null),
+            AttackersDeclared a => ("combat", $"{P(a.Player)} attacked with {string.Join(", ", a.Attackers.Select(x => Obj(x)))}", a.Attackers.Select(x => x.Value).ToList()),
+            BlockersDeclared b when b.Blocks.Count > 0 => ("combat", $"{P(b.Player)} blocked: {string.Join("; ", b.Blocks.Select(x => $"{Obj(x.Blocker)} blocks {Obj(x.Attacker)}"))}", b.Blocks.SelectMany(x => new[] { x.Blocker.Value, x.Attacker.Value }).ToList()),
+            DamageDealt d when d.Amount > 0 => ("damage", $"{(d.Source is { } s ? Obj(s) : "Something")} dealt {d.Amount} damage to {Target(d.Target)}", Ids(d.Source, d.Target.Object)),
+            LifeChanged l when l.Delta > 0 => ("life", $"{P(l.Player)} gained {l.Delta} life ({state.Player(l.Player).Life})", null),
+            LifeChanged l when l.Delta < 0 => ("life", $"{P(l.Player)} lost {-l.Delta} life ({state.Player(l.Player).Life})", null),
+            PoisonChanged p => ("life", $"{P(p.Player)} got {p.Delta} poison counter{(p.Delta == 1 ? "" : "s")}", null),
+            Drew d => ("draw", d.Card is { } card && (d.Player == viewer || revealAll) ? $"{P(d.Player)} drew {Obj(card)}" : $"{P(d.Player)} drew a card", null),
+            Discarded d => ("zone", $"{P(d.Player)} discarded {Obj(d.Card)}", Ids(d.Card)),
+            Destroyed d => ("zone", $"{Obj(d.Object)} was destroyed", Ids(d.Object)),
+            Sacrificed s => ("zone", $"{P(s.Player)} sacrificed {Obj(s.Object)}", Ids(s.Object)),
+            Exiled x => ("zone", $"{Obj(x.Object)} was exiled", Ids(x.Object)),
+            Milled m => ("zone", $"{P(m.Player)} milled {Obj(m.Card)}", Ids(m.Card)),
+            ZoneMoved z when z.To == Zone.Battlefield && z.From != Zone.Stack => ("zone", $"{Obj(z.Object)} entered the battlefield", Ids(z.Object)),
+            // Said already: "was destroyed", "sacrificed".
+            ZoneMoved z when z.To == Zone.Graveyard && (previous is Destroyed { Object: var d } && d == z.Object || previous is Sacrificed { Object: var s } && s == z.Object) => (null, null, null),
+            ZoneMoved z when z.From == Zone.Battlefield && z.To == Zone.Graveyard => ("zone", $"{Obj(z.Object)} was put into a graveyard", Ids(z.Object)),
+            ZoneMoved z when z.From == Zone.Battlefield && z.To is Zone.Hand or Zone.Library => ("zone", $"{Obj(z.Object)} was returned to its owner's {z.To.ToString().ToLowerInvariant()}", Ids(z.Object)),
+            ZoneMoved z when Public(z.From) && z.To == Zone.Battlefield => (null, null, null),
+            CountersChanged c => ("counters", $"{Obj(c.Object)} {(c.Delta > 0 ? "got" : "lost")} {Math.Abs(c.Delta)} {c.Kind} counter{(Math.Abs(c.Delta) == 1 ? "" : "s")}", Ids(c.Object)),
+            ControlChanged c => ("control", $"{P(c.Controller)} gained control of {Obj(c.Object)}", Ids(c.Object)),
+            Revealed r => ("reveal", r.To is { } to && to != viewer && !revealAll ? $"{P(to)} looked at {r.Objects.Count} card{(r.Objects.Count == 1 ? "" : "s")}" : $"Revealed: {string.Join(", ", r.Objects.Select(x => Obj(x)))}", r.Objects.Select(x => x.Value).ToList()),
+            LibraryShuffled s => ("zone", $"{P(s.Player)} shuffled", null),
+            Scryed s => ("zone", $"{P(s.Player)} {(s.Surveil ? "surveilled" : "scried")} {s.Top.Count + s.Bottom.Count}", null),
+            ChoiceMade c => ("choice", $"{P(c.Player)} chose {c.Choice}", null),
+            Transformed t => ("zone", $"{Obj(t.Object)} transformed", Ids(t.Object)),
+            PlayerLost l => ("end", $"{P(l.Player)} lost ({l.Reason})", null),
+            GameEnded g => ("end", g.Winner is { } w ? $"{P(w)} won ({g.Reason})" : $"The game was drawn ({g.Reason})", null),
+            EffectSkipped s => ("skipped", $"Engine skipped {s.Kind}: {s.Why}", null),
+            Note n => ("note", n.Text, null),
+            _ => (null, null, null),
+        };
+        return line.Text is null ? null : new LogLine(index, state.Turn, line.Kind, line.Text, line.Objects);
+    }
+}

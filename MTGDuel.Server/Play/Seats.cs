@@ -1,0 +1,138 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using MTGDuel.Server.Views;
+using MTGEngine.Core;
+
+namespace MTGDuel.Server.Play;
+
+/// <summary>Thrown out of a seat's decision to end the game there: a concession, a clock run out, the match closed.</summary>
+public sealed class GameAbandoned(int loserSeat, string reason) : Exception(reason)
+{
+    public int LoserSeat { get; } = loserSeat;
+}
+
+/// <summary>
+/// A player at the table for the whole match (its <see cref="Index"/> is fixed, while its engine <see cref="PlayerId"/>
+/// follows the turn order of each game). The engine asks it for decisions; it lets the match publish the game to
+/// the humans first, runs its clock while it decides, and has the decision logged.
+/// </summary>
+public abstract class Seat(int index, string name) : IGameDecisionMaker
+{
+    public int Index { get; } = index;
+    public string Name { get; } = name;
+    public ChessClock Clock { get; set; }
+    public abstract bool IsHuman { get; }
+    internal Match Match { get; set; }
+
+    public DecisionResponse Decide(GameState state, Decision decision) => throw new InvalidOperationException("A seat is asked with the game.");
+
+    public DecisionResponse Decide(Game game, Decision decision)
+    {
+        Match.BeforeDecision(game, this);
+        var watch = Stopwatch.StartNew();
+        var (response, automatic) = Choose(game, decision);
+        watch.Stop();
+        Match.AfterDecision(game, this, decision, response, watch.ElapsedMilliseconds, automatic);
+        return response;
+    }
+
+    protected abstract (DecisionResponse Response, bool Automatic) Choose(Game game, Decision decision);
+}
+
+/// <summary>A bot: the agent decides, with the game itself when it looks ahead.</summary>
+public sealed class BotSeat(int index, string name, Func<IDecisionMaker> create, string spec) : Seat(index, name)
+{
+    IDecisionMaker _agent;
+    public string Spec { get; } = spec;
+    public override bool IsHuman => false;
+
+    /// <summary>A fresh agent for each game, so nothing it learned carries over.</summary>
+    public void NewGame() => _agent = create();
+
+    protected override (DecisionResponse, bool) Choose(Game game, Decision decision)
+    {
+        Clock?.Start();
+        try
+        {
+            var response = _agent is IGameDecisionMaker withGame ? withGame.Decide(game, decision) : _agent.Decide(game.State, decision);
+            return (response ?? new DecisionResponse(), false);
+        }
+        finally
+        {
+            Clock?.Stop();
+            if (Clock?.Expired == true)
+                throw new GameAbandoned(Index, "ran out of time");
+        }
+    }
+}
+
+/// <summary>
+/// A person in a browser. Priority they don't want (by their stops) is passed for them; anything else is sent as a
+/// prompt and the game waits here, on its own thread, for the answer with the same sequence number.
+/// </summary>
+public sealed class HumanSeat(int index, string name) : Seat(index, name)
+{
+    readonly BlockingCollection<PromptAnswer> _answers = new();
+    long _seq;
+    volatile string _abandon;
+
+    public override bool IsHuman => true;
+    public StopPolicy Stops { get; } = new();
+
+    /// <summary>The prompt waiting for an answer, resent when the player reconnects.</summary>
+    public PromptView Pending { get; private set; }
+
+    /// <summary>Debug: see every hidden card.</summary>
+    public bool RevealAll { get; set; }
+
+    public void Answer(PromptAnswer answer) => _answers.Add(answer);
+
+    /// <summary>Ends the game at this seat's next decision (or the one it's waiting on): a concession, or the match being closed.</summary>
+    public void Abandon(string reason)
+    {
+        _abandon = reason;
+        _answers.Add(null);
+    }
+
+    protected override (DecisionResponse, bool) Choose(Game game, Decision decision)
+    {
+        var state = game.State;
+        if (_abandon is { } early)
+            throw new GameAbandoned(Index, early);
+        if (decision is ChooseAction action && Stops.AutoPass(state, action))
+        {
+            Stops.Answered(state, new PassPriority());
+            return (DecisionResponse.Choose(action.Options.FindIndex(x => x is PassPriority)), true);
+        }
+        if (decision is ChooseBlockers { LegalBlocks.Count: 0 })
+            return (new DecisionResponse(Blocks: []), true);
+
+        var prompt = Prompts.ToPrompt(Interlocked.Increment(ref _seq), state, decision);
+        Pending = prompt;
+        Match.SendPrompt(this, prompt);
+        Clock?.Start();
+        try
+        {
+            while (true)
+            {
+                var wait = Clock is null ? Timeout.Infinite : (int)Math.Clamp(Clock.RemainingMs, 0, int.MaxValue);
+                if (!_answers.TryTake(out var answer, wait))
+                    throw new GameAbandoned(Index, "ran out of time");
+                if (_abandon is { } reason)
+                    throw new GameAbandoned(Index, reason);
+                if (answer is null || answer.Seq != prompt.Seq)
+                    continue;
+                var response = Prompts.ToResponse(decision, answer);
+                if (decision is ChooseAction choose)
+                    Stops.Answered(state, choose.Options[response.Index]);
+                return (response, false);
+            }
+        }
+        finally
+        {
+            Clock?.Stop();
+            Pending = null;
+            Match.SendPrompt(this, null);
+        }
+    }
+}
