@@ -37,6 +37,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MTGBotWorker", "MTGBotWorke
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArenaMonitor", "ArenaMonitor\ArenaMonitor.csproj", "{19F93BA0-0931-4190-99AC-BD82640D7E2C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Glyphotype.Samples.Forecasts", "Glyphotype.Samples.Forecasts\Glyphotype.Samples.Forecasts.csproj", "{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -203,6 +205,18 @@ Global
 		{19F93BA0-0931-4190-99AC-BD82640D7E2C}.Release|x64.Build.0 = Release|Any CPU
 		{19F93BA0-0931-4190-99AC-BD82640D7E2C}.Release|x86.ActiveCfg = Release|Any CPU
 		{19F93BA0-0931-4190-99AC-BD82640D7E2C}.Release|x86.Build.0 = Release|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Debug|x64.Build.0 = Debug|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Debug|x86.Build.0 = Debug|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Release|x64.ActiveCfg = Release|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Release|x64.Build.0 = Release|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Release|x86.ActiveCfg = Release|Any CPU
+		{D0DE4D94-72A8-469D-B822-D75F7C93BBCF}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
