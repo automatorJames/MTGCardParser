@@ -549,6 +549,11 @@ public static class Resolver
             return [TargetRef.Of(acting)];
         if (reference.Text is "who")
             return ctx.Subject is { } who ? [who] : [];
+        // "Create a 0/0 Fractal creature token, then put this creature's counters on that token": the tokens just made, not
+        // what a trigger is about.
+        if (reference.Text is "that token" or "that token's" or "those tokens" or "the token" or "the tokens"
+            && ctx.Last?.Where(x => x.IsObject && ctx.State.Object(x.Object.Value) is { IsToken: true }).ToImmutableList() is { Count: > 0 } made)
+            return made;
         // "If this spell's additional cost was paid": the spell itself.
         if (reference.Text is "ThisSpell")
             return ctx.Source is { } thisSpell ? [TargetRef.Of(thisSpell)] : [];

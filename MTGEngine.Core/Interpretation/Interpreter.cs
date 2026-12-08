@@ -1037,13 +1037,19 @@ public static class Interpreter
                     return ctx;
                 var count = move.Counters.Count is Special { Kind: "All" or "AnyNumber" } ? int.MaxValue : Quantities.Evaluate(move.Counters.Count, ctx) ?? 1;
                 var moved = 0;
-                foreach (var holder in from.Where(x => !to.Contains(x) || from.Count > 1).Select(x => game.State.Object(x)).Where(x => x is { Zone: Zone.Battlefield }).ToList())
+                // "When this creature dies, … put this creature's counters on that token": one that has left has the counters it
+                // last had, put on the other without being taken from anything.
+                var holders = from.Where(x => !to.Contains(x) || from.Count > 1)
+                    .Select(x => game.State.Object(x) is { Zone: Zone.Battlefield } live ? (Holder: live, Live: true) : (Holder: game.State.LastKnownOf(x), Live: false))
+                    .Where(x => x.Holder is not null).ToList();
+                foreach (var (holder, live) in holders)
                     foreach (var (kind, have) in holder.CounterMap.Where(x => x.Value > 0 && x.Key is not ("deathtouch-damage" or "regeneration-shield") && (move.Counters.Kind is null || x.Key == move.Counters.Kind)).ToList())
                     {
                         var amount = Math.Min(have, count - moved);
                         if (amount <= 0 || to[0] == holder.Id)
                             continue;
-                        game.Emit(new CountersChanged(holder.Id, kind, -amount));
+                        if (live)
+                            game.Emit(new CountersChanged(holder.Id, kind, -amount));
                         game.Emit(new CountersChanged(to[0], kind, amount));
                         moved += amount;
                     }

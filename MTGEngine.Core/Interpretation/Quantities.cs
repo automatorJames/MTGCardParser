@@ -4,6 +4,14 @@ namespace MTGEngine.Core;
 public static class Quantities
 {
     static readonly ImmutableHashSet<string> _basicLandTypes = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
+
+    /// <summary>A mana cost as a value: the same symbols in any order are the same cost.</summary>
+    static string CostKey(ManaCost cost) =>
+        string.Join("|", cost.Generic, cost.X, cost.Colorless, cost.Snow, cost.Life,
+            string.Join(",", (cost.Colored ?? ImmutableDictionary<Color, int>.Empty).Where(x => x.Value > 0).OrderBy(x => x.Key).Select(x => $"{x.Key}{x.Value}")),
+            string.Join(",", (cost.Hybrid ?? []).Select(x => string.Concat(x.OrderBy(c => c))).Order()),
+            string.Join(",", cost.TwoOrColors.Order()),
+            string.Join(",", cost.Phyrexians.Select(x => string.Concat(x.OrderBy(c => c))).Order()));
     static readonly ImmutableHashSet<string> _permanentTypes = ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"];
 
     static readonly string[] _partyRoles = ["Cleric", "Rogue", "Warrior", "Wizard"];
@@ -59,6 +67,19 @@ public static class Quantities
                 return players.Distinct().Sum(p => kind switch { "poison" => ctx.State.Player(p).Poison, "energy" => ctx.State.Player(p).Energy, _ => 0 });
             }
             // "For each storage counter removed this way", "the number of aim counters removed this way": what the cost or the step took.
+            // "For each +1/+1 counter you've put on creatures under your control this turn": the counters put this turn, on what
+            // the "on" names as it is or last was.
+            case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], Qualifiers: { } putThisTurn } putFilter } }
+                when putThisTurn.Any(q => q is { Vocabulary: "History", Quality: "PutThisTurn" }):
+            {
+                var putKind = putThisTurn.FirstOrDefault(q => q.Vocabulary == "CounterKind")?.Quality;
+                var onto = putFilter.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.On)?.To as ObjectSelector;
+                return ctx.State.ThisTurnEventList.OfType<CountersChanged>()
+                    .Where(x => x.Delta > 0 && (putKind is null || x.Kind == putKind) && (x.By is null || x.By == ctx.Controller)
+                        && (onto is null || (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object)) is { } given
+                            && Filters.Matches(ctx.State, (onto.Filter ?? new ObjectFilter()) with { Zone = null }, given with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx)))
+                    .Sum(x => x.Delta);
+            }
             case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], Qualifiers: { } removedThisWay } } }
                 when removedThisWay.Any(q => q is { Vocabulary: "AffectedThisWay", Quality: "RemovedThisWay" }):
                 return ctx.Source is { } remover && int.TryParse((ctx.State.Object(remover) ?? ctx.State.LastKnownOf(remover))?.Chosen(Game.CountersRemoved), out var removedCount) ? removedCount : ctx.LastAmount;
@@ -339,6 +360,8 @@ public static class Quantities
                     // Domain: Plains, Island, Swamp, Mountain and Forest among them.
                     "BasicLandTypes" or "BasicLandType" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Subtypes).Where(_basicLandTypes.Contains).Distinct().Count(),
                     "ManaValues" or "ManaValue" => objects.Select(x => x.Card.ManaCost.ManaValue).Distinct().Count(),
+                    // "Each different mana cost among nonland cards": {2}{B} and {1}{B}{B} are different, the order of symbols isn't.
+                    "ManaCosts" or "ManaCost" => objects.Select(x => CostKey(x.Card.ManaCost)).Distinct().Count(),
                     "Power" or "Powers" => objects.Select(x => Characteristics.Of(ctx.State, x).Power).Distinct().Count(),
                     "PermanentTypes" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Types).Where(_permanentTypes.Contains).Distinct().Count(),
                     _ => null,
