@@ -71,7 +71,8 @@ public sealed record Attached(ObjectId Attachment, ObjectId? To) : GameEvent;
 /// <summary>A player discarded a card; <see cref="By"/> is the controller of the spell or ability that made them, when one did.</summary>
 public sealed record Discarded(PlayerId Player, ObjectId Card, PlayerId? By = null) : GameEvent;
 public sealed record Sacrificed(PlayerId Player, ObjectId Object) : GameEvent;
-public sealed record Destroyed(ObjectId Object) : GameEvent;
+/// <summary>A permanent destroyed; <paramref name="By"/> controls the spell or ability that destroyed it, when one was resolving.</summary>
+public sealed record Destroyed(ObjectId Object, PlayerId? By = null) : GameEvent;
 public sealed record Exiled(ObjectId Object) : GameEvent;
 public sealed record Milled(PlayerId Player, ObjectId Card) : GameEvent;
 public sealed record PoisonChanged(PlayerId Player, int Delta) : GameEvent;

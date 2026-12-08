@@ -223,7 +223,7 @@ public static class InterpreterSupport
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
         "DealsCombatDamage", "DealsDamage", "DealsDamageToAPlayer", "DealsDamageToAnOpponent", "DealsDamageToAnOpponentOrBattle", "DealsDamageToACreature", "DealsDamageToYou",
         "DealsDamageToAPlayerOrPlaneswalker", "IsDealtDamage", "IsDealtCombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp",
-        "DealsCombatDamageToACreature", "LeaveYourGraveyard", "LeavesYourGraveyard", "LeaveAnOpponentsGraveyard", "PutIntoYourHandFromYourGraveyard",
+        "DealsCombatDamageToACreature", "LeaveYourGraveyard", "LeavesYourGraveyard", "LeaveAnOpponentsGraveyard", "PutIntoYourHandFromYourGraveyard", "Destroyed", "IsDestroyed",
     ];
 
     static readonly HashSet<string> _qualifierVocabularies =
@@ -790,6 +790,8 @@ public static class InterpreterSupport
             // "Players can't cycle cards": read where the action happens (Game.Barred).
             PlayerCant { Duration: null } cant => Game.BarredActions.Contains(cant.Action),
             RedirectDamage { Duration: null, Amount: Special { Kind: "All" } or Fixed, To: Self or ObjectSelector { Quantifier: Quantifier.Attached } or PlayerSelector { Kind: PlayerKind.You } } => true,
+            // "All damage that would be dealt to enchanted creature is dealt to its controller instead."
+            RedirectDamage { Duration: null, Amount: Special { Kind: "All" } or Fixed, From: ObjectSelector { Quantifier: Quantifier.Attached }, To: PlayerSelector { Kind: PlayerKind.ControllerOf } } => true,
             CantGainLife { Duration: null, RestOfGame: false } => true,
             CantHaveCounters { Objects: null or Self or ObjectSelector } => true,
             DamageDealtAsThough { Keyword: "Wither" or "Infect", To: null or PlayerSelector } => true,

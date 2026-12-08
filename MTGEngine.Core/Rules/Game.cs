@@ -3168,7 +3168,7 @@ public sealed partial class Game
             Emit(new DamageRemovedFrom(id));
             return true;
         }
-        Emit(new Destroyed(id));
+        Emit(new Destroyed(id, State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { } destroyer ? destroyer.Controller : null));
         MoveToZone(id, Zone.Graveyard);
         return true;
     }

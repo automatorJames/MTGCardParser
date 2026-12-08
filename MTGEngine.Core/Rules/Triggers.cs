@@ -924,6 +924,12 @@ public static class Triggers
                     Subject(trigger, left.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "PutIntoYourHandFromYourGraveyard" when evt is ZoneMoved { From: Zone.Graveyard, To: Zone.Hand } raisedUp && after.Object(raisedUp.Object)?.Owner == source.Controller =>
                     Subject(trigger, raisedUp.Object, source, after, before, judgedIn: Zone.Hand),
+                // "Whenever a spell or ability an opponent controls destroys a noncreature permanent you control": as it's destroyed.
+                "Destroyed" or "IsDestroyed" when evt is Destroyed destroyed
+                    && (trigger.ByController is not { } destroyer || destroyed.By is { } by && Resolver.Players(after, destroyer.Player, source.Controller, source.Id).Contains(by) != destroyer.Negated) =>
+                    // "… you may destroy target permanent that opponent controls": the one who destroyed it is who the trigger is about.
+                    Subject(trigger, destroyed.Object, source, after, before) is { Fires: true } wrecked && trigger.ByController is not null && destroyed.By is { } wrecker
+                        ? wrecked with { Subject = TargetRef.Of(wrecker), Bound = destroyed.Object } : Subject(trigger, destroyed.Object, source, after, before),
                 "LeaveAnOpponentsGraveyard" when evt is ZoneMoved { From: Zone.Graveyard } leftTheirs && before.Object(leftTheirs.Object) is { } theirs
                     && theirs.Owner != source.Controller =>
                     Subject(trigger, leftTheirs.Object, source, after, before, judgedIn: Zone.Graveyard),
