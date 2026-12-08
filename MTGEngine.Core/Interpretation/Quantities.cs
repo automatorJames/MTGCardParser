@@ -119,6 +119,8 @@ public static class Quantities
                     "Drawn" => events.OfType<Drew>().Count(x => players.Contains(x.Player) && x.Card is not null),
                     "Discarded" or "CycledOrDiscarded" => events.OfType<Discarded>().Count(x => players.Contains(x.Player) && Fits(x.Card)),
                     "Sacrificed" => events.OfType<Sacrificed>().Count(x => players.Contains(x.Player) && Fits(x.Object)),
+                    // "The number of times you descended this turn": permanent cards put into your graveyard from anywhere.
+                    "Descended" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Graveyard && ctx.State.Object(x.Object) is { } card && players.Contains(card.Owner) && card.Card.IsPermanentCard && !card.IsToken),
                     // "The number of artifacts that were put into graveyards from the battlefield this turn": each as it last was there, tokens too.
                     "PutIntoAGraveyardFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && x.To == Zone.Graveyard
                         && (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object)) is { } buried
