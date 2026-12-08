@@ -547,6 +547,11 @@ public static class KeywordAbilities
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]),
                     new Sequence([new AddMana([new ManaAmount(Enumerable.Repeat("{r}", amount).ToList())]), new ManaDoesntEmpty()]));
                 break;
+            // "Firebending X, where X is this creature's power": the amount counted as the trigger resolves.
+            case "Firebending" when keyword.Amount is not null:
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]),
+                    new Sequence([new ForEachOf(new AddMana([new ManaAmount(["{r}"])]), keyword.Amount), new ManaDoesntEmpty()]));
+                break;
             case "Afflict" when keyword.Amount is Fixed:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["BecomesBlocked"]), new LoseLife(new PlayerSelector(PlayerKind.DefendingPlayer), new Fixed(amount)));
                 break;
