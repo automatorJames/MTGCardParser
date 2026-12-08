@@ -393,6 +393,9 @@ public sealed record Characteristics(
                     foreach (var cant in restriction.Cant)
                         rules.Add(new CombatRule(cant, restriction.By, restriction.If, restriction.Modifiers, restriction.Recipient, source.Id, source.Controller));
                     break;
+                case CantBeRegenerated:
+                    restrictions.Add("BeRegenerated");
+                    break;
                 case CanAsThough asThough when AsThough(asThough) is { } allowance:
                     restrictions.Add(allowance);
                     break;
@@ -638,6 +641,8 @@ public sealed record Characteristics(
             CantBeTargeted { Duration: null } => [effect],
             SetStats => [effect],
             CanAsThough { Duration: null } => [effect],
+            // "Creatures dealt damage by this creature this turn can't be regenerated this turn."
+            CantBeRegenerated { Duration: null or ThisTurn } => [effect],
             CanBlock { Only: not null, Count: null } or CanBlock { Count: not null, Period: null or "EachCombat" } => [effect],
             CantBeActivated => [effect],
             GrantAbility => [effect],
@@ -696,6 +701,7 @@ public sealed record Characteristics(
             CantBeTargeted cantBe => cantBe.Objects ?? new Self(),
             SetStats set => set.Objects ?? new Self(),
             CanAsThough asThough => asThough.Objects ?? new Self(),
+            CantBeRegenerated cantRegenerate => cantRegenerate.Objects ?? new Self(),
             CanBlock canBlock => canBlock.Objects ?? new Self(),
             CantBeActivated cantActivate => AbilityHolders(cantActivate.Abilities),
             Animate animate => animate.Objects ?? new Self(),

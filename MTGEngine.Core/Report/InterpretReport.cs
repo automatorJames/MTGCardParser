@@ -713,6 +713,7 @@ public static class InterpreterSupport
         effect switch
         {
             Pump { Duration: null } => true,
+            CantBeRegenerated { Duration: null or ThisTurn } => true,
             // "Players can't untap more than one artifact during their untap steps": read in the untap step (Game.HeldByUntapLimits).
             UntapLimit => true,
             Skip { Phase: { } skipped, Turns: null, Event: null } when Game.SkippableStep(skipped.Phase) is not null => true,
