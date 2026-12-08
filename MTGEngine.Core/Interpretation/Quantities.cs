@@ -837,13 +837,13 @@ public static class Conditions
     public static Step? StepOf(string phase) =>
         phase switch
         {
-            "Upkeep" => Step.Upkeep,
+            "Upkeep" or "UpkeepStep" => Step.Upkeep,
             "Draw" or "DrawStep" => Step.Draw,
             "EndStep" or "End" or "EndOfTurn" => Step.End,
             "Combat" or "BeginningOfCombat" or "CombatPhase" or "BeginningOfCombatStep" => Step.BeginCombat,
-            "DeclareAttackers" => Step.DeclareAttackers,
-            "DeclareBlockers" => Step.DeclareBlockers,
-            "CombatDamage" => Step.CombatDamage,
+            "DeclareAttackers" or "DeclareAttackersStep" => Step.DeclareAttackers,
+            "DeclareBlockers" or "DeclareBlockersStep" => Step.DeclareBlockers,
+            "CombatDamage" or "CombatDamageStep" => Step.CombatDamage,
             "EndOfCombat" or "EndOfCombatStep" or "CombatEnd" => Step.EndCombat,
             "NextEndStep" or "TheNextEndStep" => Step.End,
             "Untap" or "UntapStep" => Step.Untap,

@@ -1273,6 +1273,11 @@ public static class Interpreter
                     if (zone == Zone.Battlefield && change.States?.Contains("Transformed") == true && game.Transform(id, toBack: true)
                         && arriving && game.State.Object(id) is { Zone: Zone.Battlefield, Card: { IsPlaneswalker: true, Loyalty: { } loyalty } } turned && turned.CountersOf("loyalty") == 0)
                         game.Emit(new CountersChanged(id, "loyalty", loyalty));
+                    // "Put it onto the battlefield tapped and attacking", "return it … tapped and attacking": attacking in the combat
+                    // under way; outside combat it just arrives.
+                    if (arriving && change.States?.Contains("Attacking") == true && Game.IsCombatStep(game.State.Step)
+                        && game.State.Object(id) is { Zone: Zone.Battlefield } && game.State.Object(id) is var attacker && Characteristics.Of(game.State, attacker).IsCreature)
+                        game.Emit(new EnteredAttacking(id));
                     // "Return it to the battlefield with a finality counter on it", "… with two stun counters on it": on what arrived.
                     if (arriving && game.State.Object(id) is { Zone: Zone.Battlefield })
                         foreach (var counters in change.With?.OfType<PutCounters>() ?? [])

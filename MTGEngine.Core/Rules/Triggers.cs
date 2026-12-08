@@ -55,6 +55,11 @@ public static class Triggers
         if (evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard, Object: var milled } && after.Object(milled) is { } milledCard && !sources.Any(x => x.Id == milled))
             sources.Add(milledCard);
 
+        // "When this card is put into your hand from your graveyard": the card itself, now in hand.
+        GameObject raisedUp = null;
+        if (evt is ZoneMoved { From: Zone.Graveyard, To: Zone.Hand, Object: var raised } && after.Object(raised) is { } raisedCard && !sources.Any(x => x.Id == raised))
+            sources.Add(raisedUp = raisedCard with { Controller = raisedCard.Owner });
+
         // "When this card becomes plotted": the card itself, in exile.
         if (evt is ChoiceRecorded { Kind: "PlottedTurn", Object: var plotted } && after.Object(plotted) is { Zone: Zone.Exile } plottedCard && !sources.Any(x => x.Id == plotted))
             sources.Add(plottedCard with { Controller = plottedCard.Owner });
@@ -80,6 +85,9 @@ public static class Triggers
             for (var index = 0; index < abilities.Count; index++)
             {
                 if (abilities[index] is not TriggeredAbility ability)
+                    continue;
+                // A card just returned to its owner's hand: only its "when this card is put into your hand from your graveyard".
+                if (ReferenceEquals(source, raisedUp) && ability.Trigger is not ObjectEvent { Events: ["PutIntoYourHandFromYourGraveyard"] })
                     continue;
                 // An ability about "this card in your graveyard" works there and nowhere else.
                 if (WorksFromGraveyard(ability) != inGraveyards.Contains(source.Id) && (inGraveyards.Contains(source.Id) || source.Zone == Zone.Battlefield))
@@ -885,8 +893,8 @@ public static class Triggers
                     Subject(trigger, assailant, source, after, before) is { Fires: true } hit ? hit with { Bound = assailant, Amount = cursed.Amount } : null,
                 "IsPutIntoExileFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile } exiled =>
                     Subject(trigger, exiled.Object, source, after, before),
-                "Attacks" or "AttacksOrBlocks" or "AttacksAlone" or "AttacksYou" or "AttacksAPlayer" when evt is AttackersDeclared attackers =>
-                    name == "AttacksAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
+                "Attacks" or "AttacksOrBlocks" or "AttacksAlone" or "AttacksAPlayerAlone" or "AttacksYou" or "AttacksAPlayer" when evt is AttackersDeclared attackers =>
+                    name is "AttacksAlone" or "AttacksAPlayerAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
                 // "Whenever a creature attacks you or a planeswalker you control": an opponent's attack (there is no one else to attack).
                 "AttacksYouOrAPlaneswalkerYouControl" when evt is AttackersDeclared attackingMe && attackingMe.Player != source.Controller =>
                     AnySubject(trigger, attackingMe.Attackers, source, after),
@@ -914,6 +922,8 @@ public static class Triggers
                     Subject(trigger, dealer5, source, after, before) is { Fires: true } m5 ? m5 with { Subject = combat5.Target, Bound = dealer5, Amount = combat5.Amount } : null,
                 "LeaveYourGraveyard" or "LeavesYourGraveyard" when evt is ZoneMoved { From: Zone.Graveyard } left && before.Object(left.Object)?.Owner == source.Controller =>
                     Subject(trigger, left.Object, source, after, before, judgedIn: Zone.Graveyard),
+                "PutIntoYourHandFromYourGraveyard" when evt is ZoneMoved { From: Zone.Graveyard, To: Zone.Hand } raisedUp && after.Object(raisedUp.Object)?.Owner == source.Controller =>
+                    Subject(trigger, raisedUp.Object, source, after, before, judgedIn: Zone.Hand),
                 "LeaveAnOpponentsGraveyard" when evt is ZoneMoved { From: Zone.Graveyard } leftTheirs && before.Object(leftTheirs.Object) is { } theirs
                     && theirs.Owner != source.Controller =>
                     Subject(trigger, leftTheirs.Object, source, after, before, judgedIn: Zone.Graveyard),

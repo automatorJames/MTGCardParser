@@ -552,6 +552,13 @@ public sealed partial class Game
                 DeclareAttackers();
                 if (_attackersThisCombat)
                     Priority();
+                // With none declared, an "at the beginning of the declare attackers step" trigger still goes on the stack;
+                // what it puts onto the battlefield attacking keeps the rest of combat (rule 508.8).
+                else if (PutTriggersOnStack() && State.Stack.Count > 0)
+                {
+                    Priority();
+                    _attackersThisCombat = State.Battlefield.Any(x => x.Attacking);
+                }
                 return;
 
             case Step.DeclareBlockers:
