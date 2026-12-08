@@ -518,7 +518,8 @@ public static class Interpreter
                 var (first, second) = (state.Player(players[0]).Life, state.Player(players[1]).Life);
                 game.ChangeLife(players[0], second - first, "set");
                 game.ChangeLife(players[1], first - second, "set");
-                return ctx;
+                // "If you lost life this way, draw that many cards": what the first player lost.
+                return ctx with { LastAmount = Math.Max(0, first - game.State.Player(players[0]).Life) };
             }
 
             // "Target unblocked attacking creature becomes blocked": blocked from here on, with nothing blocking it.

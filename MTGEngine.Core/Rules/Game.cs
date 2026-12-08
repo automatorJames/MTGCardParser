@@ -1892,7 +1892,9 @@ public sealed partial class Game
             return;
         }
 
-        var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, x, Description: $"{obj.Card.Name}: {Interpreter.Describe(effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts);
+        var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, x, Description: $"{obj.Card.Name}: {Interpreter.Describe(effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts,
+            // "Remove any number of charge counters: it deals that much damage": what the cost took is "that much".
+            Amount: ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removedByCost) ? removedByCost : null);
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
             Emit(new ChoiceRecorded(source, $"Exhausted:{index}", "1"));
         Emit(new AbilityActivated(item));

@@ -9,7 +9,7 @@ public static class History
 {
     /// <summary>The events the state keeps as the turn's history.</summary>
     public static bool Kept(GameEvent evt) =>
-        evt is SpellCast or BlockersDeclared or BecameBlocked or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed;
+        evt is SpellCast or BlockersDeclared or BecameBlocked or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed or Countered;
 
     /// <summary>Whether an attacking creature was blocked this combat, even if its blockers have since left.</summary>
     public static bool WasBlocked(GameState state, ObjectId attacker) =>
@@ -34,7 +34,7 @@ public static class History
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
-        "SaddlesAMount",
+        "SaddlesAMount", "Countered",
     ];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
@@ -238,6 +238,12 @@ public static class History
                         || about(b.Blocker, Zone.Battlefield) && (others is null || others.Contains(b.Attacker)))),
                     // "If this creature was cast this turn", "if you haven't cast the card".
                     "Cast" => events.OfType<SpellCast>().Count(x => x.Item.Spell is { } spell && about(spell, Zone.Stack)),
+                    // "If a creature spell you cast this turn was countered by a spell or ability an opponent controlled": the spell
+                    // as it was cast, whose caster is the one "under the control of", and who countered it the one "by".
+                    "Countered" => events.OfType<Countered>().Count(x => events.OfType<SpellCast>().FirstOrDefault(c => c.Item.Id == x.StackId) is { Item: { Spell: { } spell } cast }
+                        && about(spell, Zone.Stack)
+                        && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(cast.Controller))
+                        && (objectEvent.ByController is not { } by || x.By is { } counterer && Resolver.Players(by.Player, ctx).Contains(counterer) != by.Negated)),
                     "DidntDealCombatDamageToACreature" => events.OfType<DamageDealt>().Any(x => x.Combat && x.Target.IsObject && x.Source is { } dealer && about(dealer, Zone.Battlefield)) ? 0 : 1,
                     "WasntDealtDamage" => events.OfType<DamageDealt>().Any(x => x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)) ? 0 : 1,
                     "DidntEnter" => events.OfType<ZoneMoved>().Any(x => x.To == Zone.Battlefield && about(x.Object, Zone.Battlefield)) ? 0 : 1,
