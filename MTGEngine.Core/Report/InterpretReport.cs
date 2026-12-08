@@ -223,7 +223,7 @@ public static class InterpreterSupport
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
         "DealsCombatDamage", "DealsDamage", "DealsDamageToAPlayer", "DealsDamageToAnOpponent", "DealsDamageToACreature", "DealsDamageToYou",
         "DealsDamageToAPlayerOrPlaneswalker", "IsDealtDamage", "IsDealtCombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp",
-        "DealsCombatDamageToACreature", "LeaveYourGraveyard", "LeavesYourGraveyard",
+        "DealsCombatDamageToACreature", "LeaveYourGraveyard", "LeavesYourGraveyard", "LeaveAnOpponentsGraveyard",
     ];
 
     static readonly HashSet<string> _qualifierVocabularies =
@@ -584,7 +584,7 @@ public static class InterpreterSupport
             ChangeTargets { To: not (null or Self) } => "ChangeTargets.To",
             CanBlock { Count: not (null or "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber") } counted when Characteristics.AdditionalBlocks(counted.Count) < 2 => "CanBlock.Count",
             ManaRestriction restriction when !ManaPayment.Reads(restriction) => $"ManaRestriction.{restriction.Uses.First(x => x.Verb is not ("Cast" or "Activate")).Verb}",
-            CanAsThough asThough when Characteristics.AsThough(asThough) is null => $"CanAsThough.{asThough.Action}.{asThough.Keyword}",
+            CanAsThough asThough when Characteristics.AsThough(asThough) is null && asThough is not { Action: "Block", Keyword: "Reach" } => $"CanAsThough.{asThough.Action}.{asThough.Keyword}",
             Remains remains when remains.State is not ("Tapped" or "Untapped" or "OnTheBattlefield" or "Exiled" or "Attached" or "WasAttached") => $"Remains.{remains.State}",
             GameOutcome { Result: not ("Win" or "Lose") } outcome => $"GameOutcome.{outcome.Result}",
             AmountOfManaSpent { Kind: { } spentKind } when spentKind != "Snow" && Colors.OfName(spentKind) is null => $"AmountOfManaSpent.{spentKind}",

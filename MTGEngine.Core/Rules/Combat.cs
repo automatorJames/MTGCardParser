@@ -277,6 +277,10 @@ public sealed partial class Game
                     // "Legendary landwalk", "nonbasic landwalk": a land of the supertype, or a land without the basic one.
                     || land.Types.Contains("Land") && (land.Supertypes.Contains(landType) || landType == "Nonbasic" && !land.Supertypes.Contains("Basic")))))
                 return false;
+        // "Can block Dragons as though it had reach": only the fliers the rule names.
+        if (attackerTraits.HasKeyword("Flying") && !blockerTraits.HasKeyword("Flying") && !blockerTraits.HasKeyword("Reach")
+            && !blockerTraits.Rules.Any(r => r.Cant == Characteristics.BlockAsThoughReach && (r.By is null || RuleNames(r, attacker))))
+            return false;
         // "Can block only creatures with flying."
         foreach (var rule in blockerTraits.Rules.Where(r => r.Cant == "BlockOnly"))
             if (!RuleNames(rule, attacker))
@@ -299,7 +303,8 @@ public sealed partial class Game
     {
         if (blocker.Cant("Block") || attacker.Cant("BeBlocked"))
             return false;
-        if (attacker.HasKeyword("Flying") && !blocker.HasKeyword("Flying") && !blocker.HasKeyword("Reach"))
+        // Blocking some fliers as though it had reach is checked against the attacker in RulesAllowBlock.
+        if (attacker.HasKeyword("Flying") && !blocker.HasKeyword("Flying") && !blocker.HasKeyword("Reach") && !blocker.Rules.Any(r => r.Cant == Characteristics.BlockAsThoughReach))
             return false;
         if (attacker.HasKeyword("Shadow") != blocker.HasKeyword("Shadow") && !(attacker.HasKeyword("Shadow") && blocker.Cant("BlockShadow")))
             return false;

@@ -72,6 +72,8 @@ public sealed record Characteristics(
     /// defender or as though it had haste, blocking creatures with shadow. Being blockable as though a creature didn't
     /// have landwalk is what the engine already does, so it grants nothing. Null for one the engine doesn't know.
     /// </summary>
+    public const string BlockAsThoughReach = "BlockAsThoughReach";
+
     public static string AsThough(CanAsThough asThough) =>
         (asThough.Action, asThough.Keyword) switch
         {
@@ -393,6 +395,10 @@ public sealed record Characteristics(
                     break;
                 case CanAsThough asThough when AsThough(asThough) is { } allowance:
                     restrictions.Add(allowance);
+                    break;
+                // "Can block Dragons as though it had reach": a rule naming the attackers it may block despite flying.
+                case CanAsThough { Action: "Block", Keyword: "Reach" } reach:
+                    rules.Add(new CombatRule(BlockAsThoughReach, reach.Blocked, null, null, null, source.Id, source.Controller));
                     break;
                 case CanBlock { Only: { } only, Count: null }:
                     rules.Add(new CombatRule("BlockOnly", only, null, null, null, source.Id, source.Controller));
