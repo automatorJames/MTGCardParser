@@ -236,7 +236,8 @@ public static class Filters
                 "Blocking" => obj.Blocking is not null,
                 "Blocked" => state is not null && History.WasBlocked(state, obj.Id),
                 "Unblocked" => obj.Attacking && (state is null || !History.WasBlocked(state, obj.Id)),
-                "AttackingAlone" => obj.Attacking,
+                // "As long as it's attacking alone": attacking, and no other creature is.
+                "AttackingAlone" => obj.Attacking && (state is null || !state.Battlefield.Any(x => x.Attacking && x.Id != obj.Id)),
                 _ => false,
             },
             nameof(ObjectKind) => qualifier.Quality switch

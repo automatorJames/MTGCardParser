@@ -57,7 +57,8 @@ public sealed record CantPlay(Selector Player, string Verb, Selector What = null
 public sealed record CreateEmblem(Selector Player, Ability Ability) : Effect;
 
 /// <param name="Ignored">"Flip two coins and ignore one": how many more coins are flipped, the flipper keeping the one they like.</param>
-public sealed record FlipCoin(Selector Player, int Ignored = 0, bool UntilLost = false) : Effect;
+/// <param name="Count">"Flip five coins": how many coins, each a flip of its own; the flips won ("the coins that came up heads") are the amount the next step reads.</param>
+public sealed record FlipCoin(Selector Player, int Ignored = 0, bool UntilLost = false, Quantity Count = null) : Effect;
 
 /// <summary>Spells castable as though they had flash, perhaps for a period, perhaps for more mana.</summary>
 public sealed record CastAsThoughFlash(Selector Spells, Duration Duration = null, PayMana Extra = null) : Effect;
@@ -285,7 +286,8 @@ public sealed record Reveal(Selector Player, Selector What) : Effect;
 public sealed record LookAt(Selector Player, Selector What, bool AnyTime = false) : Effect;
 
 /// <summary>A player taking an extra turn.</summary>
-public sealed record ExtraTurn(Selector Player, bool AfterThisOne = false) : Effect;
+/// <param name="Count">"An extra turn after this one for each coin that comes up heads": how many; one when absent.</param>
+public sealed record ExtraTurn(Selector Player, bool AfterThisOne = false, Quantity Count = null) : Effect;
 
 /// <summary>Additional land plays: "play an additional land this turn", "play two additional lands on each of your turns".</summary>
 public sealed record ExtraLandPlays(Selector Player, Quantity Count, bool EachTurn = false, Duration Duration = null) : Effect;

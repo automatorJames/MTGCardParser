@@ -111,11 +111,15 @@ public static class ManaPayment
     /// </summary>
     public const string CommanderColorIdentity = "CommanderColorIdentity";
 
-    /// <summary>The colors a mana ability may choose among when they depend on the game: among permanents, of the cards exiled with its source, of a commander.</summary>
+    /// <summary>"Add one mana of any of this creature's colors": the colors the ability's source has now.</summary>
+    public const string ItsColors = "ItsColors";
+
+    /// <summary>The colors a mana ability may choose among when they depend on the game: among permanents, of the cards exiled with its source, of a commander, of the source itself.</summary>
     public static IEnumerable<Color> ColorsOf(GameState state, GameObject source, ManaChoice choice) =>
         choice switch
         {
             { Choice: AnyColorAmong, Producer: ObjectSelector among } => ColorsAmong(state, source, among),
+            { Choice: ItsColors } => Characteristics.Of(state, source).Colors.OrderBy(x => x),
             { Choice: ExiledCardsColors } => state.ExileLinkList.Where(x => x.Source == source.Id && x.SourceZoneChanges == source.ZoneChangeCount)
                 .Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Exile })
                 .SelectMany(x => Characteristics.Of(state, x).Colors).Distinct().OrderBy(x => x),
@@ -124,7 +128,7 @@ public static class ManaPayment
 
     /// <summary>Whether the colors of a mana choice are read from the game as the mana is made (ColorsOf).</summary>
     public static bool ColorsFromTheGame(ManaChoice choice) =>
-        choice is { Choice: AnyColorAmong, Producer: ObjectSelector } or { Choice: ExiledCardsColors or CommanderColorIdentity };
+        choice is { Choice: AnyColorAmong, Producer: ObjectSelector } or { Choice: ExiledCardsColors or CommanderColorIdentity or ItsColors };
 
     /// <summary>The colors among the permanents <paramref name="among"/> names, from <paramref name="source"/>'s side.</summary>
     public static IEnumerable<Color> ColorsAmong(GameState state, GameObject source, ObjectSelector among) =>
@@ -140,7 +144,7 @@ public static class ManaPayment
             effect = restricted;
         if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(IsPain))
             effect = first;
-        return effect is AddMana add && add.Options.All(x => x is ManaAmount { Count: null } or ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" } or ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector, Count: null or Fixed { Value: 1 } } or ManaChoice { Choice: ExiledCardsColors or CommanderColorIdentity, Count: null or Fixed { Value: 1 } });
+        return effect is AddMana add && add.Options.All(x => x is ManaAmount { Count: null } or ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" } or ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector, Count: null or Fixed { Value: 1 } } or ManaChoice { Choice: ExiledCardsColors or CommanderColorIdentity or ItsColors, Count: null or Fixed { Value: 1 } });
     }
 
     /// <summary>An effect a mana ability may have besides the mana for payment to use it: harm to its own controller alone, done as it's tapped.</summary>

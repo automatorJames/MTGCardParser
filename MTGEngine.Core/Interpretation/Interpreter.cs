@@ -1594,8 +1594,11 @@ public static class Interpreter
 
             case ExtraTurn extra:
             {
+                // "Take an extra turn after this one for each coin that comes up heads": that many, none for none.
+                var extraTurns = extra.Count is null ? 1 : Math.Clamp(Quantities.Evaluate(extra.Count, ctx) ?? 0, 0, 64);
                 foreach (var player in Resolver.Players(extra.Player, ctx))
-                    game.ExtraTurns.Enqueue(player);
+                    for (var i = 0; i < extraTurns; i++)
+                        game.ExtraTurns.Enqueue(player);
                 return ctx;
             }
 
@@ -1856,6 +1859,22 @@ public static class Interpreter
                 var coins = 1 << Math.Min(game.CoinsIgnored(flipper), 8);
                 // "Flip a coin until you lose a flip": "for each flip you won" is the amount the next step reads.
                 var wins = 0;
+                // "Flip five coins": each coin a flip of its own, "the coins that came up heads" the flips won.
+                if (flip.Count is not null)
+                {
+                    var flips = Math.Clamp(Quantities.Evaluate(flip.Count, ctx) ?? 0, 0, 64);
+                    for (var n = 0; n < flips; n++)
+                    {
+                        var won = false;
+                        for (var i = 0; i < coins; i++)
+                            won |= game.Rng.Next(2) == 0;
+                        game.WonLastFlip = won;
+                        game.LastOptionalTaken = won;
+                        game.Emit(new ChoiceMade(flipper, "flip", won ? "won" : "lost"));
+                        wins += won ? 1 : 0;
+                    }
+                    return ctx with { LastAmount = wins };
+                }
                 while (true)
                 {
                     var won = false;
@@ -1953,6 +1972,10 @@ public static class Interpreter
                     return Skipped(game, cantBe, "duration", ctx);
                 foreach (var id in Resolver.Objects(cantBe.Objects, ctx))
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: [restriction]), effect, ctx)));
+                // "Spells you control can't be countered this turn": the spells cast later this turn too, a rule held for the
+                // player (Game.CantBeCountered), not only for the spells on the stack now.
+                if (restriction == "BeCountered" && Game.EveryOwnSpell(cantBe.Objects))
+                    game.Emit(new LifeGainBanned(new LifeGainBan([ctx.Controller], until == -1 ? null : until, Game.SpellsUncounterable)));
                 return ctx;
             }
 

@@ -358,6 +358,16 @@ public sealed partial class Game
         };
 
     /// <summary>Whether the uncounterable rule protects a spell: "this spell can't be countered" on it, or "creature spells can't be countered" on a permanent.</summary>
+    /// <summary>A rule held for a player for a time: "spells you control can't be countered this turn".</summary>
+    public const string SpellsUncounterable = "SpellsUncounterable";
+
+    /// <summary>
+    /// Whether a selector names every spell its controller controls (or casts), with nothing narrowing it but "other": "spells
+    /// you control", "other spells you control". Such a rule reaches the spells cast later too.
+    /// </summary>
+    public static bool EveryOwnSpell(Selector spells) =>
+        spells is ObjectSelector { Quantifier: Quantifier.All, Filter: { Kinds: [{ Value: "Spell" }], Qualifiers: null or { Count: 0 }, With: [CastBy { Player: PlayerSelector { Kind: PlayerKind.You } }], Controller: null } };
+
     bool CantBeCountered(GameObject spell)
     {
         static IReadOnlyList<string> OwnRule(Ability ability) =>
@@ -371,6 +381,8 @@ public sealed partial class Game
         if (spell.Card.Abilities.Any(a => OwnRule(a)?.Contains("Countered") == true))
             return true;
         if (OwnRuleUnderCondition(spell, x => x is CantBeTargeted { Objects: Self, By: { } by } && by.Contains("Countered")))
+            return true;
+        if (State.LifeGainBanList.Any(x => x.Action == SpellsUncounterable && x.Players.Contains(spell.Controller)))
             return true;
         foreach (var source in State.Battlefield)
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())

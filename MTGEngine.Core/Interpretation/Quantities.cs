@@ -604,7 +604,8 @@ public static class Conditions
                     return aspect.Aspects.GroupBy(term => term.Vocabulary is "CardType" or "CreatureType" ? "Type" : term.Vocabulary ?? term.Value).All(alike => alike.Any(term => term.Vocabulary switch
                     {
                         "TapState" => term.Value == "Tapped" ? obj.Tapped : !obj.Tapped,
-                        "CombatState" => term.Value == "Attacking" ? obj.Attacking : term.Value == "Blocking" ? obj.Blocking is not null : false,
+                        // Attacking, blocking, blocked, unblocked, attacking alone: read as a description's qualifier is.
+                        "CombatState" => Filters.QualifierMatches(new Qualifier(term.Value, Vocabulary: term.Vocabulary), obj, traits, ctx.Source, state),
                         _ => Filters.KindMatches(term, obj, traits, state) || Filters.QualifierMatches(new Qualifier(term.Value, Vocabulary: term.Vocabulary), obj, traits, ctx.Source, state),
                     }));
                 });
