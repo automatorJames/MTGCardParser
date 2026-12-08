@@ -138,7 +138,9 @@ public static class Resolver
         if (selector is not ObjectSelector { Quantifier: Quantifier.Any } any || objects.Count <= 1 || any.Filter?.Kinds is [{ Value: nameof(ObjectKind.Pile) }])
             return objects;
         var atRandom = any.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true;
-        var picked = atRandom && ctx.Game is not null ? objects.OrderBy(_ => ctx.Game.Rng.Next()).Take(1).ToImmutableList() : Choose(objects, 1, any.UpTo, ctx);
+        // "Return a nonland card of an opponent's choice from your graveyard": that player picks.
+        var chooser = any.Filter?.With?.OfType<ChosenBy>().FirstOrDefault() is { } by ? Players(by.Player, ctx).FirstOrDefault(ctx.Controller) : ctx.Controller;
+        var picked = atRandom && ctx.Game is not null ? objects.OrderBy(_ => ctx.Game.Rng.Next()).Take(1).ToImmutableList() : Choose(objects, 1, any.UpTo, ctx with { Controller = chooser });
         if (any.Binding is { } binding)
             ctx.Binds[binding] = picked.Select(TargetRef.Of).ToImmutableList();
         return picked;
