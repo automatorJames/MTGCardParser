@@ -86,8 +86,9 @@ public static class Filters
         }
         else if (filter.Kinds is null || filter.Kinds.All(x => x.Vocabulary != nameof(ObjectKind) || x.Value is nameof(ObjectKind.Permanent) or nameof(ObjectKind.Any)))
         {
-            // A filter with no zone describes permanents, unless it names cards or spells.
-            if (obj.Zone != Zone.Battlefield && !(filter.Kinds?.Any(x => x.Value is nameof(ObjectKind.Spell) or nameof(ObjectKind.Card) or nameof(ObjectKind.Source)) ?? false))
+            // A filter with no zone describes permanents, unless it names cards or spells, or says it isn't one ("a creature card not on the battlefield").
+            if (obj.Zone != Zone.Battlefield && !(filter.Kinds?.Any(x => x.Value is nameof(ObjectKind.Spell) or nameof(ObjectKind.Card) or nameof(ObjectKind.Source)) ?? false)
+                && filter.Qualifiers?.Any(x => x is { Quality: nameof(Distinction.NotOnTheBattlefield), Negated: false }) != true)
                 return false;
         }
 
