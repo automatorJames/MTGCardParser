@@ -164,7 +164,7 @@ public static class InterpreterSupport
         typeof(PlayCard), typeof(CantBeRegenerated), typeof(CantBeTargeted), typeof(MustCombat), typeof(SetStats), typeof(Replacement),
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
         typeof(LifeTotalFloor), typeof(CombatantLimit), typeof(EventsDontTrigger), typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(PlayerCant), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
-        typeof(FlipCoin), typeof(RollDice), typeof(DamageDealtAsThough), typeof(CantTransform), typeof(CrewsUsingToughness), typeof(CantBeTurnedFaceUp), typeof(UnlockDoors), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
+        typeof(FlipCoin), typeof(RevealFirstDraw), typeof(RollDice), typeof(DamageDealtAsThough), typeof(CantTransform), typeof(CrewsUsingToughness), typeof(CantBeTurnedFaceUp), typeof(UnlockDoors), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
         typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ActivateAnyTime), typeof(ActivateTwice), typeof(ManaProductionChange), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(AttachableOnlyTo), typeof(PlayOnlyWhen), typeof(CantHaveKeywords), typeof(CantBeAttached), typeof(Tally), typeof(KeepUnspentMana), typeof(ManaBecomes), typeof(CantHaveCounters), typeof(CantEnterBattlefield), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(ChooseOption), typeof(AdditionalTriggers),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(LegendRuleOff), typeof(KeywordActionBonus), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
     ];
@@ -182,7 +182,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _conditions =
     [
-        typeof(And), typeof(Not), typeof(HasMaxSpeed), typeof(HasDesignation), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
+        typeof(And), typeof(Not), typeof(HasMaxSpeed), typeof(ItsAnExtraTurn), typeof(HasDesignation), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
         typeof(DrawCircumstance), typeof(HasKeywordsCondition), typeof(HasCountersCondition), typeof(IsInZone), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
         typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight), typeof(MostCommonColor), typeof(SharesMostCommonColor), typeof(TiedForExtreme),
     ];
@@ -520,7 +520,7 @@ public static class InterpreterSupport
             ObjectEvent { By: not null } byEvent when byEvent.Events.Any(x => x is not ("BecomesTarget" or "Discarded")) || !Triggers.TargetedByKinds.Contains(byEvent.By) => "ObjectEvent.By",
             PhaseEvent phase when Conditions.StepOf(phase.At.Phase) is null => $"PhaseEvent.{phase.At.Phase}",
             TriggeredAbility { Trigger: PlayerAction { Action: "AttackedWith" or "Activate" or "SearchedLibrary" } or PlayerAction { Action: "Sacrifice", What: null or ObjectSelector } } => null,
-            TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor" or "DayNightChanged") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
+            TriggeredAbility { Trigger: (PlayerAction and not PlayerAction { Action: "Discard" or "Exile" or "Reveal", FromHand: false } and not PlayerAction { Action: "Activate" }) or NamedEvent { Kind: not ("ClassBecomesLevel" or "LastCounterRemoved" or "UnlockThisDoor" or "DayNightChanged") } and not NamedEvent { Kind: "Expend", Amount: Fixed } } trigger => $"TriggeredAbility[{trigger.Trigger.GetType().Name}]",
             Delayed { When: PlayerAction or NamedEvent } delayed => $"Delayed[{delayed.When.GetType().Name}]",
             PlayerEvent playerEvent when playerEvent.Event is not ("GainsLife" or "LosesLife" or "GainsOrLosesLife" or "IsDealtDamage" or "Attacks" or "DiscardsACard" or "CyclesOrDiscardsACard" or "CyclesACard" or "CyclesThisCard" or "DrawsFirstCardEachTurn" or "DrawsSecondCardEachTurn" or "ActivatesExhaustAbility" or "SacrificesAnotherPermanent" or "ScriesOrSurveils" or "CommitsACrime" or "CompletesADungeon" or "FullyUnlocksARoom" or "PlaysALand" or "PlaysALandOrCastsASpell" or "IsDealtNoncombatDamage" or "Surveils" or "CyclesAnotherCard" or "Scries" or "GetsEnergy" or "IsDealtCombatDamage" or "ShufflesLibrary" or "SearchesLibrary" or "DrawsThirdCardEachTurn" or "TurnsAPermanentFaceUp" or "PaysLife" or "Investigates" or "ClashesAndWins" or "ActivatesBoastAbility" or "GivesAGift" or "GainsControlOfAPermanentFromYou" or "SolvesACase" or "KicksASpell" or "RollsOneOrMoreDice" or "WinsACoinFlip" or "LosesACoinFlip") => $"PlayerEvent.{playerEvent.Event}",
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
@@ -578,7 +578,7 @@ public static class InterpreterSupport
             BecomeCopy { Duration: { } duration } when !Keeps(duration) => $"BecomeCopy.Duration[{Describe(duration)}]",
             CastAsThoughFlash { Extra: not null, Spells: not (null or Self) } => "CastAsThoughFlash.Extra",
             KeywordCostIsManaCost { Keyword: not "Flashback" } keywordCost => $"KeywordCostIsManaCost.{keywordCost.Keyword}",
-            Skip skip when skip.Event is not "ThatDraw" && (skip.Event is not null || skip.Phase?.Phase != "Turn" && Game.SkippableStep(skip.Phase?.Phase) is null) => $"Skip.{skip.Phase?.Phase ?? skip.Event}",
+            Skip skip when skip.Event is not ("ThatDraw" or "ExtraTurn") && (skip.Event is not null || skip.Phase?.Phase != "Turn" && Game.SkippableStep(skip.Phase?.Phase) is null) => $"Skip.{skip.Phase?.Phase ?? skip.Event}",
             ChangeTargets { To: not (null or Self) } => "ChangeTargets.To",
             CanBlock { Count: not (null or "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber") } counted when Characteristics.AdditionalBlocks(counted.Count) < 2 => "CanBlock.Count",
             ManaRestriction restriction when !ManaPayment.Reads(restriction) => $"ManaRestriction.{restriction.Uses.First(x => x.Verb is not ("Cast" or "Activate")).Verb}",
@@ -714,6 +714,10 @@ public static class InterpreterSupport
             // "Players can't untap more than one artifact during their untap steps": read in the untap step (Game.HeldByUntapLimits).
             UntapLimit => true,
             Skip { Phase: { } skipped, Turns: null, Event: null } when Game.SkippableStep(skipped.Phase) is not null => true,
+            // "If a player would begin an extra turn, that player skips that turn instead": read as turns begin (Game.ExtraTurnSkipped).
+            Skip { Event: "ExtraTurn" } => true,
+            // "Reveal the first card you draw each turn": read as cards are drawn (Game.RevealFirstDraw).
+            RevealFirstDraw => true,
             GameOutcome { Cant: true, Result: "Win" or "Lose" } => true,
             EntersBattlefield { Objects: ObjectSelector or Union, If: null, With.Count: > 0 } => true,
             CombatRestriction { Duration: null } => true,

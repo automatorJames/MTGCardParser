@@ -358,15 +358,27 @@ public sealed partial class Game
         };
 
     /// <summary>Whether the uncounterable rule protects a spell: "this spell can't be countered" on it, or "creature spells can't be countered" on a permanent.</summary>
-    /// <summary>A rule held for a player for a time: "spells you control can't be countered this turn".</summary>
+    /// <summary>
+    /// A rule held for a player for a time: "spells you control can't be countered this turn", "creature spells you cast
+    /// this turn can't be countered" — the action is this, then ":" and the card types it covers, if only some.
+    /// </summary>
     public const string SpellsUncounterable = "SpellsUncounterable";
 
     /// <summary>
-    /// Whether a selector names every spell its controller controls (or casts), with nothing narrowing it but "other": "spells
-    /// you control", "other spells you control". Such a rule reaches the spells cast later too.
+    /// The held rule for a selector that names its controller's spells, every one or those of some card types ("spells
+    /// you control", "other spells you control", "creature spells you cast this turn"), or null for any other selector.
+    /// Such a rule reaches the spells cast later too.
     /// </summary>
-    public static bool EveryOwnSpell(Selector spells) =>
-        spells is ObjectSelector { Quantifier: Quantifier.All, Filter: { Kinds: [{ Value: "Spell" }], Qualifiers: null or { Count: 0 }, With: [CastBy { Player: PlayerSelector { Kind: PlayerKind.You } }], Controller: null } };
+    public static string UncounterableRule(Selector spells) =>
+        spells is ObjectSelector { Quantifier: Quantifier.All, Filter: { Kinds: [{ Value: "Spell" }], With: [CastBy { Player: PlayerSelector { Kind: PlayerKind.You } }], Controller: null, Qualifiers: var qualifiers } }
+        && (qualifiers ?? []).All(q => q is { Vocabulary: "CardType", Negated: false })
+            ? qualifiers is { Count: > 0 } ? SpellsUncounterable + ":" + string.Join(',', qualifiers.Select(q => q.Quality)) : SpellsUncounterable
+            : null;
+
+    /// <summary>Whether a held "can't be countered" rule covers <paramref name="spell"/>.</summary>
+    bool UncounterableHeld(GameObject spell) =>
+        State.LifeGainBanList.Any(x => x.Players.Contains(spell.Controller) && x.Action is { } held && held.StartsWith(SpellsUncounterable, StringComparison.Ordinal)
+            && (held.Length == SpellsUncounterable.Length || held[(SpellsUncounterable.Length + 1)..].Split(',').Any(Characteristics.Of(State, spell).Types.Contains)));
 
     bool CantBeCountered(GameObject spell)
     {
@@ -382,7 +394,7 @@ public sealed partial class Game
             return true;
         if (OwnRuleUnderCondition(spell, x => x is CantBeTargeted { Objects: Self, By: { } by } && by.Contains("Countered")))
             return true;
-        if (State.LifeGainBanList.Any(x => x.Action == SpellsUncounterable && x.Players.Contains(spell.Controller)))
+        if (UncounterableHeld(spell))
             return true;
         foreach (var source in State.Battlefield)
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())

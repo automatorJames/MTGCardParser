@@ -654,9 +654,13 @@ public sealed partial class Game
             Snow = anyType ? 0 : cost.Snow,
         };
 
-    /// <summary>Whether a standing "spend mana as though" rule is one the engine reads: mana of any color or type, for everything or for the spells it names.</summary>
+    /// <summary>
+    /// Whether a standing "spend mana as though" rule is one the engine reads: mana of any color or type, for everything,
+    /// for the spells it names, or for activating the abilities of the permanents it names ("to activate abilities of
+    /// creatures you control").
+    /// </summary>
     public static bool SpendRuleRead(SpendManaAsThough rule) =>
-        rule.Spent is null or "AnyType" && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast", What: ObjectSelector { Quantifier: Quantifier.All } }));
+        rule.Spent is null or "AnyType" && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast" or "Activate", What: ObjectSelector { Quantifier: Quantifier.All } }));
 
     /// <summary>
     /// Whether <paramref name="player"/> may spend mana as though it were mana of any color on <paramref name="spell"/>
@@ -664,7 +668,7 @@ public sealed partial class Game
     /// spend mana as though it were mana of any color", "… to cast planeswalker spells", "you can spend mana of any type
     /// to cast creature spells").
     /// </summary>
-    bool? SpendsAsAny(PlayerId player, GameObject spell)
+    bool? SpendsAsAny(PlayerId player, GameObject spell, GameObject activating = null)
     {
         bool? found = null;
         foreach (var source in State.Battlefield)
@@ -680,8 +684,10 @@ public sealed partial class Game
                     continue;
                 if (!Resolver.Players(rule.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(player))
                     continue;
+                // A spell the rule names, or an ability of a permanent it names ("to activate abilities of creatures you control").
                 if (rule.For is { Count: > 0 } purposes
-                    && (spell is null || !purposes.Any(x => x.What is ObjectSelector { Filter: var filter } && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, spell, source.Controller, source.Id))))
+                    && !purposes.Any(x => x.What is ObjectSelector { Filter: var filter } && (x.Verb == "Activate" ? activating : spell) is { } named
+                        && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, named, source.Controller, source.Id)))
                     continue;
                 var anyType = rule.Spent == "AnyType" || rule.AsThough == "Type";
                 found = found == true || anyType;

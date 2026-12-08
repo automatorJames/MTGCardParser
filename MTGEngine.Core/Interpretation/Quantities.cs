@@ -39,8 +39,16 @@ public static class Quantities
             case Variable { Name: "X" or "x" }:
                 return ctx.X;
             // "For each creature it devoured": counted as it entered (Game.EnterBattlefield).
-            case CountOf { Of: ObjectSelector { Filter.With: { } eaten } } when eaten.OfType<Related>().Any(r => r.Relation == Relation.DevouredBy):
-                return ctx.Source is { } devourer && int.TryParse(ctx.State.Object(devourer)?.Chosen("Devoured"), out var devoured) ? devoured : 0;
+            case CountOf { Of: ObjectSelector { Filter.With: { } eaten } eatenOf } when eaten.OfType<Related>().Any(r => r.Relation == Relation.DevouredBy):
+            {
+                if (ctx.Source is not { } devourer || ctx.State.Object(devourer) is not { } eater)
+                    return 0;
+                // "The number of goblins it devoured": those of the creatures it devoured that fit, as they last were.
+                if (eatenOf.Filter is { Kinds: { Count: > 0 } eatenKinds } && !eatenKinds.All(k => k.Value == "Creature") && eater.Chosen("DevouredIds") is { } ids)
+                    return ids.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => ctx.State.LastKnownOf(new ObjectId(int.Parse(x))) ?? ctx.State.Object(new ObjectId(int.Parse(x))))
+                        .Count(x => x is not null && Filters.Matches(ctx.State, eatenOf.Filter with { With = null, Zone = null }, x, ctx.Controller, devourer));
+                return int.TryParse(eater.Chosen("Devoured"), out var devoured) ? devoured : 0;
+            }
             // "For each poison counter your opponents have": counters players have; "they have" is the player the ability is about.
             case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], Controller: { Relation: "Has", Player: { } havers } } } had }:
             {
@@ -50,6 +58,10 @@ public static class Quantities
                     : Resolver.Players(havers, ctx);
                 return players.Distinct().Sum(p => kind switch { "poison" => ctx.State.Player(p).Poison, "energy" => ctx.State.Player(p).Energy, _ => 0 });
             }
+            // "For each storage counter removed this way", "the number of aim counters removed this way": what the cost or the step took.
+            case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Counter) }], Qualifiers: { } removedThisWay } } }
+                when removedThisWay.Any(q => q is { Vocabulary: "AffectedThisWay", Quality: "RemovedThisWay" }):
+                return ctx.Source is { } remover && int.TryParse((ctx.State.Object(remover) ?? ctx.State.LastKnownOf(remover))?.Chosen(Game.CountersRemoved), out var removedCount) ? removedCount : ctx.LastAmount;
             case CountOf { Of: ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Counter) }] } counters }:
             {
                 var kind = counters.Filter.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "CounterKind")?.Quality;
@@ -383,6 +395,8 @@ public static class Conditions
             // "Each player who doesn't have max speed": the player judged, where one is.
             case HasMaxSpeed max:
                 return (max.Player is null ? [ctx.Subject is { IsPlayer: true } who ? who.Player.Value : ctx.Controller] : Resolver.Players(max.Player, ctx)) is { Count: > 0 } racers && racers.All(x => ctx.State.Player(x).Speed >= 4);
+            case ItsAnExtraTurn extraTurn:
+                return ctx.State.ExtraTurn != extraTurn.Negated;
             case IsSolved:
                 return ctx.Source is { } solvable && (ctx.State.Object(solvable) is not { Zone: Zone.Battlefield } theCase || Filters.Designated(ctx.State, theCase, "Solved"));
             case AbilityResolvedNthTime nth when Ordinal(nth.Ordinal) is { } wanted:

@@ -93,7 +93,7 @@ public sealed partial class Game
     /// <summary>The event of "would enter and it wasn't cast": a move to the battlefield from anywhere but the stack.</summary>
     public const string EntersUncast = "EntersUncast";
 
-    public static readonly ImmutableHashSet<string> ZoneEvents = ["Die", "Dies", "IsPutIntoAGraveyard", "IsPutIntoAGraveyardFromAnywhere", "LeaveTheBattlefield", "LeavesTheBattlefield", "Countered"];
+    public static readonly ImmutableHashSet<string> ZoneEvents = ["Die", "Dies", "IsPutIntoAGraveyard", "IsPutIntoAGraveyardFromAnywhere", "IsPutIntoAGraveyardFromTheBattlefield", "LeaveTheBattlefield", "LeavesTheBattlefield", "Countered"];
 
     /// <summary>Sets up a replacement an effect describes: a prevention shield for damage, a zone replacement for dying or leaving. False when it's neither.</summary>
     public bool CreateReplacement(Replacement replacement, EffectContext ctx)
@@ -444,7 +444,7 @@ public sealed partial class Game
             }
             then.Add(step is WhenDone done ? done.Effect : step);
         }
-        if (to is null || then.Any(x => x is not (Reveal or CreateTokens or GainLife or LoseLife or MTGRulesIR.Model.Draw or PutCounters)))
+        if (to is null || then.Any(x => x is not (Reveal or CreateTokens or GainLife or LoseLife or MTGRulesIR.Model.Draw or PutCounters or ExtraTurn)))
             return null;
         return (would.Subject ?? new Self(), name, to.Value, position, shuffle, then.Count == 0 ? null : then.Count == 1 ? then[0] : new Sequence(then), optional);
     }
@@ -461,6 +461,7 @@ public sealed partial class Game
         {
             "Die" or "Dies" => obj.Zone == Zone.Battlefield && zone == Zone.Graveyard && Characteristics.Of(State, obj).IsCreature,
             "IsPutIntoAGraveyard" or "IsPutIntoAGraveyardFromAnywhere" => zone == Zone.Graveyard,
+            "IsPutIntoAGraveyardFromTheBattlefield" => obj.Zone == Zone.Battlefield && zone == Zone.Graveyard,
             "LeaveTheBattlefield" or "LeavesTheBattlefield" => obj.Zone == Zone.Battlefield && zone != Zone.Battlefield,
             "Countered" => countered,
             "LeaveTheStack" => obj.Zone == Zone.Stack,

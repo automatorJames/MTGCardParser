@@ -721,6 +721,7 @@ public static class Interpreter
                         game.Emit(new CountersChanged(id, kind, -take));
                         removed += take;
                     }
+                RecordRemoved(game, ctx, removed);
                 return ctx with { LastAmount = removed };
             }
 
@@ -739,6 +740,7 @@ public static class Interpreter
                         removed += count;
                     }
                 }
+                RecordRemoved(game, ctx, removed);
                 return ctx with { LastAmount = removed };
             }
 
@@ -1390,7 +1392,21 @@ public static class Interpreter
 
             case AddMana add:
             {
-                foreach (var option in add.Options)
+                // "Add {r} or {g}", "add {b}{b} or {g}{g}": one of them, chosen by who adds it. (Payment taps a source for the
+                // option it needs without coming here; this is a triggered, loyalty or spell ability's mana, or an activated
+                // one with other costs.)
+                var addOptions = add.Options;
+                if (addOptions.Count > 1)
+                {
+                    var described = addOptions.Select(x => x switch
+                    {
+                        ManaAmount amount => string.Concat(amount.Symbols),
+                        ManaChoice choice => choice.Choice,
+                        _ => x.GetType().Name,
+                    }).ToImmutableList();
+                    addOptions = [addOptions[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Choose the mana to add", described)).Index, 0, addOptions.Count - 1)]];
+                }
+                foreach (var option in addOptions)
                     switch (option)
                     {
                         case ManaAmount amount:
@@ -1974,8 +1990,8 @@ public static class Interpreter
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: [restriction]), effect, ctx)));
                 // "Spells you control can't be countered this turn": the spells cast later this turn too, a rule held for the
                 // player (Game.CantBeCountered), not only for the spells on the stack now.
-                if (restriction == "BeCountered" && Game.EveryOwnSpell(cantBe.Objects))
-                    game.Emit(new LifeGainBanned(new LifeGainBan([ctx.Controller], until == -1 ? null : until, Game.SpellsUncounterable)));
+                if (restriction == "BeCountered" && Game.UncounterableRule(cantBe.Objects) is { } held)
+                    game.Emit(new LifeGainBanned(new LifeGainBan([ctx.Controller], until == -1 ? null : until, held)));
                 return ctx;
             }
 
@@ -2601,6 +2617,13 @@ public static class Interpreter
         if (ctx.Last?.FirstOrDefault(x => x.IsPlayer) is { IsPlayer: true } last)
             return last.Player;
         return ctx.State.OpponentsOf(ctx.Controller).FirstOrDefault();
+    }
+
+    /// <summary>"For each counter removed this way": how many an ability's cost or step took, kept on its source (Quantities).</summary>
+    static void RecordRemoved(Game game, EffectContext ctx, int removed)
+    {
+        if (ctx.Source is { } source && game.State.Object(source) is not null)
+            game.Emit(new ChoiceRecorded(source, Game.CountersRemoved, removed.ToString()));
     }
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)

@@ -285,6 +285,12 @@ public sealed record Reveal(Selector Player, Selector What) : Effect;
 
 public sealed record LookAt(Selector Player, Selector What, bool AnyTime = false) : Effect;
 
+/// <summary>
+/// "Reveal the first card you draw each turn", "… on each of your turns": a standing rule; the card is revealed by the
+/// permanent as it's drawn, which "whenever you reveal a land card this way" reads.
+/// </summary>
+public sealed record RevealFirstDraw(Selector Player = null, bool YourTurnsOnly = false) : Effect;
+
 /// <summary>A player taking an extra turn.</summary>
 /// <param name="Count">"An extra turn after this one for each coin that comes up heads": how many; one when absent.</param>
 public sealed record ExtraTurn(Selector Player, bool AfterThisOne = false, Quantity Count = null) : Effect;

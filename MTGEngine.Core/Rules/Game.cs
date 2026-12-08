@@ -342,16 +342,24 @@ public sealed partial class Game
                 return;
             }
 
-            var next = ExtraTurns.Count > 0 ? ExtraTurns.Dequeue()
+            var extra = ExtraTurns.Count > 0;
+            var next = extra ? ExtraTurns.Dequeue()
                 : State.Turn == 0 ? new PlayerId(0)
                 : State.NextInTurnOrder(State.ActivePlayer);
+            // "If a player would begin an extra turn, that player skips that turn instead."
+            if (extra && ExtraTurnSkipped(next))
+            {
+                Emit(new ChoiceMade(next, "skip turn", "extra"));
+                continue;
+            }
             // "Skip your next turn": the turn goes to the next player instead (one skip per turn passed over).
             for (var passes = 0; TurnsToSkip.GetValueOrDefault(next) > 0 && passes < State.Players.Length; passes++)
             {
                 TurnsToSkip[next]--;
                 next = State.NextInTurnOrder(next);
+                extra = false;
             }
-            PlayTurn(next);
+            PlayTurn(next, extra);
         }
     }
 
@@ -373,10 +381,18 @@ public sealed partial class Game
             _stepIndex = Math.Max(_stepIndex, _turnSteps.LastIndexOf(Step.Cleanup) - 1);
     }
 
-    public void PlayTurn(PlayerId player)
+    /// <summary>Whether a standing rule has <paramref name="player"/> skip an extra turn they would begin (Ugin's Nexus).</summary>
+    bool ExtraTurnSkipped(PlayerId player) =>
+        Characteristics.ActiveStatics(State).Any(x => x.Effect is Skip { Event: "ExtraTurn" } skip
+            && Resolver.Players(State, skip.Player ?? new PlayerSelector(PlayerKind.EachPlayer), x.Source.Controller, x.Source.Id).Contains(player));
+
+    /// <summary>The counters an ability's cost or step removed, recorded on its source for "for each counter removed this way".</summary>
+    public const string CountersRemoved = "CountersRemoved";
+
+    public void PlayTurn(PlayerId player, bool extra = false)
     {
         var spellsLastTurn = State.Turn == 0 ? -1 : State.ThisTurnEventList.OfType<SpellCast>().Count(x => x.Item.Controller == State.ActivePlayer);
-        Emit(new TurnBegan(State.Turn + 1, player));
+        Emit(new TurnBegan(State.Turn + 1, player, extra));
         if (spellsLastTurn >= 0)
             DayNightAtTurnStart(spellsLastTurn);
         _attackersThisCombat = false;
@@ -1211,8 +1227,9 @@ public sealed partial class Game
                     if (State.Player(player).Hand.Count < ((discard.Count as Fixed)?.Value ?? 1))
                         return false;
                     break;
+                // "Remove all charge counters", "remove any number of storage counters": payable with none.
                 case ActionCost { Action: RemoveCounters { Objects: null or Self } remove } when remove.Counters.Kind is not null:
-                    if (source.CountersOf(remove.Counters.Kind) < ((remove.Counters.Count as Fixed)?.Value ?? 1))
+                    if (remove.Counters.Count is not Special { Kind: "All" or "AnyNumber" } && source.CountersOf(remove.Counters.Kind) < ((remove.Counters.Count as Fixed)?.Value ?? 1))
                         return false;
                     break;
                 case DiscardThis discardThis:
@@ -1357,7 +1374,7 @@ public sealed partial class Game
             cost = (cost with { Colored = colored.Where(x => x.Value > 0).ToImmutableDictionary() }).AdjustGeneric(-generic);
         }
         // "You may spend mana as though it were mana of any color."
-        if (SpendsAsAny(activator ?? source.Controller, null) is { } anyType)
+        if (SpendsAsAny(activator ?? source.Controller, null, source) is { } anyType)
             cost = AsAnyColor(cost, anyType);
         return cost;
     }
@@ -1788,8 +1805,21 @@ public sealed partial class Game
                     break;
                 }
                 case ActionCost { Action: RemoveCounters { Objects: null or Self } remove } when remove.Counters.Kind is not null:
-                    Emit(new CountersChanged(source, remove.Counters.Kind, -((remove.Counters.Count as Fixed)?.Value ?? 1)));
+                {
+                    // "Remove all …" takes every one; "any number of …" as many as the player chooses; "for each counter
+                    // removed this way" reads what was taken (Game.CountersRemoved).
+                    var have = obj.CountersOf(remove.Counters.Kind);
+                    var taken = remove.Counters.Count switch
+                    {
+                        Special { Kind: "All" } => have,
+                        Special { Kind: "AnyNumber" } => have == 0 ? 0 : Math.Clamp(Decide(new ChooseNumber(player, $"Remove how many {remove.Counters.Kind} counters", 0, have)).Number, 0, have),
+                        _ => (remove.Counters.Count as Fixed)?.Value ?? 1,
+                    };
+                    if (taken > 0)
+                        Emit(new CountersChanged(source, remove.Counters.Kind, -taken));
+                    Emit(new ChoiceRecorded(source, CountersRemoved, taken.ToString()));
                     break;
+                }
                 case ActionCost { Action: var action }:
                 {
                     var costCtx = AsCost(() => Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))));
@@ -2845,7 +2875,11 @@ public sealed partial class Game
                     ctx = Interpreter.Execute(effect, ctx);
                     // "For each creature it devoured": how many it was.
                     if (effect is Sacrifice)
+                    {
                         Emit(new ChoiceRecorded(id, "Devoured", ctx.LastAmount.ToString()));
+                        // "The number of goblins it devoured": which they were, judged as they last were.
+                        Emit(new ChoiceRecorded(id, "DevouredIds", string.Join(',', (ctx.Affected ?? []).Where(x => x.IsObject).Select(x => x.Object.Value.Value))));
+                    }
                 }
             }
             // A room's cast half has its door unlocked as it enters.
@@ -2984,7 +3018,10 @@ public sealed partial class Game
             var drawn = library.Count > 0 ? library[0] : (ObjectId?)null;
             Emit(new Drew(player, drawn));
             if (drawn is { } card)
+            {
+                RevealFirstDraw(card, player);
                 Miracle(card, player);
+            }
         }
     }
 

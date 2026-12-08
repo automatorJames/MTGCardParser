@@ -214,6 +214,7 @@ public sealed record GameState(
     PlayerId? Winner = null,
     int ConsecutivePasses = 0,
     bool CombatDamageDealt = false,
+    bool ExtraTurn = false,
     ImmutableList<ObjectId> AttackedThisTurn = null,
     ImmutableList<ImmutableList<ObjectId>> Bands = null,
     ImmutableList<ObjectId> DiedThisTurn = null,

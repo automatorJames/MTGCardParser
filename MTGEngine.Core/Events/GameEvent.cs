@@ -8,7 +8,8 @@ namespace MTGEngine.Core;
 public abstract record GameEvent;
 
 public sealed record GameStarted(int Seed, ImmutableArray<string> PlayerNames) : GameEvent;
-public sealed record TurnBegan(int Turn, PlayerId Player) : GameEvent;
+/// <param name="Extra">An extra turn ("take an extra turn after this one"), not the one turn order gave.</param>
+public sealed record TurnBegan(int Turn, PlayerId Player, bool Extra = false) : GameEvent;
 public sealed record StepBegan(Step Step, PlayerId Player) : GameEvent;
 public sealed record PriorityGiven(PlayerId Player) : GameEvent;
 public sealed record Passed(PlayerId Player) : GameEvent;
@@ -35,7 +36,8 @@ public sealed record LandPlayed(PlayerId Player, ObjectId Land) : GameEvent;
 public sealed record SpellCast(StackItem Item) : GameEvent;
 public sealed record AbilityActivated(StackItem Item) : GameEvent;
 /// <summary>Hidden cards were shown: to <paramref name="To"/> only ("look at"), or to every player.</summary>
-public sealed record Revealed(ImmutableList<ObjectId> Objects, PlayerId? To = null) : GameEvent;
+/// <param name="By">The permanent whose standing rule revealed them ("reveal the first card you draw each turn"), for "whenever you reveal … this way".</param>
+public sealed record Revealed(ImmutableList<ObjectId> Objects, PlayerId? To = null, ObjectId? By = null) : GameEvent;
 /// <summary>A mana ability was activated (it doesn't use the stack): counted for "activate only once each turn".</summary>
 public sealed record ManaAbilityActivated(ObjectId Source, int AbilityIndex) : GameEvent;
 public sealed record Triggered(StackItem Item) : GameEvent;
@@ -200,6 +202,7 @@ public static class Reducer
                 {
                     Turn = turn.Turn,
                     ActivePlayer = turn.Player,
+                    ExtraTurn = turn.Extra,
                     Step = Step.Untap,
                     Priority = turn.Player,
                     ConsecutivePasses = 0,

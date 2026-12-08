@@ -41,6 +41,20 @@ public sealed partial class Game
     static readonly (string Keyword, int Index, string Option)[] _otherZoneCasts = [("Escape", EscapeCast, "Escaped"), ("Sneak", SneakCast, "Sneak"), ("Miracle", MiracleCast, "Miracle"), ("Mayhem", MayhemCast, "Mayhem"), ("Harmonize", HarmonizeCast, "Harmonized")];
 
     /// <summary>Miracle: the first card a player draws in a turn, if it has miracle, may be cast right away for its miracle cost.</summary>
+    /// <summary>
+    /// "Reveal the first card you draw each turn": each permanent with that rule over the drawing player reveals the card
+    /// as it's drawn, the first of the turn (or of the player's own turn), for its "whenever you reveal … this way".
+    /// </summary>
+    void RevealFirstDraw(ObjectId card, PlayerId player)
+    {
+        if (State.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == player && x.Card is not null) != 1)
+            return;
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State))
+            if (effect is RevealFirstDraw reveal && (!reveal.YourTurnsOnly || State.ActivePlayer == player)
+                && Resolver.Players(State, reveal.Player ?? new PlayerSelector(PlayerKind.You), source.Controller, source.Id).Contains(player))
+                Emit(new Revealed([card], By: source.Id));
+    }
+
     void Miracle(ObjectId card, PlayerId player)
     {
         if (State.Object(card) is not { Zone: Zone.Hand } obj || KeywordCost(WithGranted(obj), "Miracle") is not { } cost)

@@ -207,6 +207,9 @@ public sealed record Not(Condition Condition) : Condition;
 /// <summary>"Unless you have max speed", "each player who doesn't have max speed": whether a player's speed is 4.</summary>
 public sealed record HasMaxSpeed(Selector Player = null) : Condition;
 
+/// <summary>"Medomai can't attack during extra turns": whether the turn being played is an extra one.</summary>
+public sealed record ItsAnExtraTurn(bool Negated = false) : Condition;
+
 /// <summary>Something a player does that a trigger watches for: "you gain life", "an opponent draws their second card each turn".</summary>
 public sealed record PlayerEvent(Selector Player, string Event, string Timing = null) : Event;
 
