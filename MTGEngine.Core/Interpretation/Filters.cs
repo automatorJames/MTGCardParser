@@ -287,6 +287,10 @@ public static class Filters
             "PermanentDesignation" => Designated(state, obj, qualifier.Quality),
             // Leftovers and "… this way" name a pool the resolver supplies; within it they hold.
             "CastFrom" => CastFrom(obj, qualifier.Quality),
+            // "Each creature you control that you've put one or more +1/+1 counters on this turn" (as the turn's count does,
+            // counters put with no one named count as yours).
+            "History" when qualifier.Quality == "PlusOneCountersPutOnThisTurn" => state is not null && state.ThisTurnEventList.OfType<CountersChanged>()
+                .Any(x => x.Object == obj.Id && x.Kind == "+1/+1" && x.Delta > 0 && (x.By is null || source is { } putter && x.By == state.Object(putter)?.Controller)),
             // "Each creature dealt damage this turn".
             "DamageHistory" when qualifier.Quality == "DealtDamageThisTurn" => state is null || state.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Target.IsObject && x.Target.Object == obj.Id),
             "LeftoverCards" or "AffectedThisWay" or "DamageHistory" or "ThisWayAction" => true,
