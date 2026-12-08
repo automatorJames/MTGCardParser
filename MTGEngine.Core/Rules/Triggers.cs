@@ -929,10 +929,10 @@ public static class Triggers
                     Subject(trigger, leftTheirs.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "DealsCombatDamage" when evt is DamageDealt { Combat: true, Source: { } dealer2 } combat2 =>
                     Subject(trigger, dealer2, source, after, before) is { Fires: true } m2 ? m2 with { Subject = combat2.Target, Bound = dealer2, Amount = combat2.Amount } : null,
-                "DealsDamage" or "DealsDamageToAPlayer" or "DealsDamageToAnOpponent" or "DealsDamageToACreature" or "DealsDamageToYou" or "DealsDamageToAPlayerOrPlaneswalker"
+                "DealsDamage" or "DealsDamageToAPlayer" or "DealsDamageToAnOpponent" or "DealsDamageToAnOpponentOrBattle" or "DealsDamageToACreature" or "DealsDamageToYou" or "DealsDamageToAPlayerOrPlaneswalker"
                     when evt is DamageDealt { Source: { } dealer3 } any && Recipient(name, any, source, after) && DealtTo(trigger.Other, any, source, after) =>
                     // "Whenever a source deals damage to this creature, that source's controller …": about the source, as the creature is the ability's own.
-                    Subject(trigger, dealer3, source, after, before) is { Fires: true } m3 ? m3 with { Subject = trigger.Other is Self or Union ? TargetRef.Of(dealer3) : any.Target, Bound = dealer3, Amount = any.Amount } : null,
+                    Subject(trigger, dealer3, source, after, before, judgedIn: DealerZone(dealer3, after)) is { Fires: true } m3 ? m3 with { Subject = trigger.Other is Self or Union ? TargetRef.Of(dealer3) : any.Target, Bound = dealer3, Amount = any.Amount } : null,
                 "IsDealtDamage" or "IsDealtCombatDamage" when evt is DamageDealt { Target.IsObject: true } hit && (name == "IsDealtDamage" || hit.Combat) =>
                     Subject(trigger, hit.Target.Object.Value, source, after, before) is { Fires: true } m4 ? m4 with { Subject = hit.Source is { } s ? TargetRef.Of(s) : null, Amount = hit.Amount } : null,
                 "Cast" when evt is SpellCast cast && cast.Item.Spell is { } spellId =>
@@ -1037,11 +1037,20 @@ public static class Triggers
             _ => true,
         };
 
+    /// <summary>
+    /// Where a source that deals damage is judged: "whenever an instant or sorcery spell you control deals damage" is
+    /// about a spell, on the stack as it resolves; anything else, as a permanent.
+    /// </summary>
+    static Zone DealerZone(ObjectId dealer, GameState state) =>
+        state.Object(dealer)?.Zone == Zone.Stack ? Zone.Stack : Zone.Battlefield;
+
     static bool Recipient(string name, DamageDealt damage, GameObject source, GameState state) =>
         name switch
         {
             "DealsDamageToAPlayer" or "DealsDamageToAPlayerOrPlaneswalker" => damage.Target.IsPlayer,
             "DealsDamageToAnOpponent" => damage.Target.IsPlayer && damage.Target.Player != source.Controller,
+            "DealsDamageToAnOpponentOrBattle" => damage.Target.IsPlayer ? damage.Target.Player != source.Controller
+                : state.Object(damage.Target.Object.Value)?.Card.Types.Contains("Battle") == true,
             "DealsDamageToYou" => damage.Target.Player == source.Controller,
             "DealsDamageToACreature" => damage.Target.IsObject && state.Object(damage.Target.Object.Value)?.Card.IsCreature == true,
             _ => true,

@@ -235,6 +235,11 @@ public static class Interpreter
                     game.RepeatsRemaining += repeat.Times is Special { Kind: "Once" } ? 1 : Quantities.Evaluate(repeat.Times, ctx) ?? 0;
                 return ctx;
 
+            // "Whenever a spell you control deals damage to an opponent, you may pay {r}": the one who may is the one who pays, not the
+            // player the trigger is about.
+            case Optional { Chooser: PlayerSelector { Kind: PlayerKind.You } chooser, Effect: PayCost { Player: null } unnamed } youMay:
+                return Execute(youMay with { Effect = unnamed with { Player = chooser } }, ctx);
+
             // "You may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once": the
             // rule, held for the turn by the card that says it (Game.LoyaltyActivationsAllowed).
             case Optional { Effect: ActivateTwice { Duration: ThisTurn } twice } when Game.TwiceRead(twice) && ctx.Source is { } twiceCard:
