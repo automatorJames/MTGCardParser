@@ -32,9 +32,12 @@ public sealed class Corpus
 public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClassFixture<Corpus>
 {
     /// <summary>Answers each prompt as a careless human would: plays things at random, attacks with everything, never blocks.</summary>
-    sealed class ScriptedHuman(int seed) : IMatchSink
+    sealed class ScriptedHuman(int seed, bool tapFirst = false) : IMatchSink
     {
         readonly Random _rng = new(seed);
+        /// <summary>Times it tapped a land by hand and then cast a spell with that mana in the pool.</summary>
+        public int CastFromPool;
+        bool _tapped;
         public readonly ConcurrentQueue<MatchStatus> Statuses = new();
         public readonly ConcurrentQueue<SeatView> Views = new();
         public readonly ConcurrentQueue<LogLine> Lines = new();
@@ -62,6 +65,11 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
             Prompts++;
             var answer = prompt.Kind switch
             {
+                // Tapping by hand: one land, then a spell if there is one (paid from the pool first, the rest tapped for it).
+                "action" when tapFirst && !_tapped && prompt.Actions.Any(x => x.Kind == "cast") && prompt.Actions.FirstOrDefault(x => x.Kind == "mana") is { } tap
+                    => Tapping(prompt.Seq, tap.Index),
+                "action" when tapFirst && _tapped && prompt.Actions.FirstOrDefault(x => x.Kind == "cast") is { } cast
+                    => Casting(prompt.Seq, cast.Index),
                 "action" => new PromptAnswer(prompt.Seq, Index: _rng.NextDouble() < 0.3 ? prompt.Actions.First(x => x.Kind == "pass").Index : prompt.Actions[_rng.Next(prompt.Actions.Count)].Index),
                 "mulligan" => new PromptAnswer(prompt.Seq, Yes: true),
                 "targets" or "bottom" => new PromptAnswer(prompt.Seq, Targets: prompt.Candidates.Take(prompt.Min).ToList()),
@@ -72,6 +80,19 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
                 _ => new PromptAnswer(prompt.Seq),
             };
             match.Human(seat).Answer(answer);
+        }
+
+        PromptAnswer Tapping(long seq, int index)
+        {
+            _tapped = true;
+            return new PromptAnswer(seq, Index: index);
+        }
+
+        PromptAnswer Casting(long seq, int index)
+        {
+            _tapped = false;
+            CastFromPool++;
+            return new PromptAnswer(seq, Index: index);
         }
     }
 
@@ -119,6 +140,28 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
         Assert.Equal("game over", frames[^1].Description);
         Assert.Contains(frames, f => f.View.Objects.Any(o => o.Zone == "Hand" && o.Owner != f.View.Viewer && o.Hidden));
         Assert.DoesNotContain(ReplayFrames.Build(game.LogPath, corpus.Catalog, 0, reveal: true), f => f.View.Objects.Any(o => o.Hidden && o.Zone == "Hand"));
+    }
+
+    [Fact]
+    public void Lands_tapped_by_hand_pay_for_the_next_spell_and_replay()
+    {
+        var sink = new ScriptedHuman(4, tapFirst: true);
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, Deck("premodern/goblins")), new SeatSetup("Bot", false, new BotSpec("heuristic"), Deck("premodern/white-weenie"))], Seed: 12);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test");
+        match.Start();
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(3)), "the match didn't finish");
+        var game = Assert.Single(sink.Statuses.Last().Games);
+        output.WriteLine($"{sink.CastFromPool} casts after tapping by hand; won by seat {game.WinnerSeat} on turn {game.Turns}");
+        Assert.True(sink.CastFromPool > 0);
+        var lines = File.ReadAllLines(game.LogPath).Select(x => JsonNode.Parse(x)!).ToList();
+        // A tap by hand puts mana in the pool, and the spell cast next spends it.
+        var events = lines.Where(x => (string)x["type"] == "events").SelectMany(x => x["events"]!.AsArray()).Select(x => (string)x!["$type"]).ToList();
+        Assert.Contains("ManaAdded", events);
+        Assert.Contains("ManaPaid", events);
+        var replay = GameReplay.Read(game.LogPath);
+        var replayed = replay.Run(corpus.Catalog);
+        Assert.Equal((int)replay.End["turns"], replayed.State.Turn);
+        Assert.Equal((int?)replay.End["winner"], replayed.State.Winner?.Value);
     }
 
     [Fact]

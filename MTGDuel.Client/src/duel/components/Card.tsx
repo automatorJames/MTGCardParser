@@ -3,7 +3,7 @@ import { artOf, faceOf, useCard } from '../cards'
 import type { CardEntry, CardFace, ObjectView } from '../types'
 import { ManaCost, RulesText } from './Symbols'
 
-export type Highlight = 'playable' | 'candidate' | 'selected' | 'attacker' | 'blocker' | 'pending' | null
+export type Highlight = 'playable' | 'mana' | 'candidate' | 'selected' | 'attacker' | 'blocker' | 'pending' | null
 
 interface CardProps {
   /** A game object, or (for previews and decklists) just a card name. */

@@ -1,9 +1,10 @@
-import { Component, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Component, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createDuelStore, DuelContext, useDuel, useDuelActions } from './store'
 import type { DuelTransport } from './transport'
 import { Battlefield, Hand } from './components/Board'
 import { ActionMenu, PhaseBar, PromptBox } from './components/Prompt'
-import { PlayerPanel, Preview, StackPanel } from './components/Rail'
+import { PlayerPanel, Preview } from './components/Rail'
+import { StackView } from './components/Stack'
 import { Arrows, LogPanel, MatchOverlay, ZoneViewer } from './components/Panels'
 import './duel.css'
 
@@ -50,26 +51,71 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
   const opponent = view.players.find((p) => p.id !== me.id) ?? view.players[1]
   return (
     <div className={`duel ${showLog ? 'with-log' : ''}`} onClick={actions.closeMenu}>
+      {/* MTGO's rail: the opponent at the top, you at the bottom, what to do now in the middle. */}
       <div className="rail">
         <PlayerPanel player={opponent} me={false} />
-        <StackPanel />
+        <div className="rail-room"><Preview /></div>
         <PromptBox />
+        <div className="rail-room" />
         <PlayerPanel player={me} me />
-        <Preview />
         <RailFooter onExit={onExit} />
       </div>
-      <div className="table">
-        <Battlefield player={opponent.id} mirrored />
-        <Battlefield player={me.id} mirrored={false} />
-        <PhaseBar />
-        <Hand player={me.id} />
-      </div>
+      <TableArea me={me.id} opponent={opponent.id} />
       <LogPanel />
       <Arrows />
       <ActionMenu />
       <ZoneViewer />
       <MatchOverlay seat={seat} onExit={onExit} />
       {error ? <div className="toast error" onClick={actions.clearError}>{error}</div> : null}
+    </div>
+  )
+}
+
+const HAND_HEIGHT = 'mtgduel.handHeight'
+
+/** The battlefields over the hand, split where the player last dragged it (kept in this browser between sessions). */
+function TableArea({ me, opponent }: { me: number; opponent: number }) {
+  const table = useRef<HTMLDivElement>(null)
+  const [hand, setHand] = useState(() => Number(localStorage.getItem(HAND_HEIGHT)) || 230)
+  const [fields, setFields] = useState(600)
+  const fieldsBox = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = fieldsBox.current
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => setFields(entry.contentRect.height))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const drag = (e: PointerEvent<HTMLDivElement>) => {
+    // No text selection or native drag while resizing; the window's listeners follow the pointer from here.
+    e.preventDefault()
+    const box = table.current
+    if (!box) return
+    const bottom = box.getBoundingClientRect().bottom
+    const limit = box.clientHeight * 0.6
+    let latest = hand
+    const move = (m: globalThis.PointerEvent) => {
+      latest = Math.round(Math.max(90, Math.min(limit, bottom - m.clientY)))
+      setHand(latest)
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      localStorage.setItem(HAND_HEIGHT, String(latest))
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+  return (
+    <div className="table" ref={table} style={{ gridTemplateRows: `1fr auto 6px ${hand}px` }}>
+      <div className="fields" ref={fieldsBox}>
+        <Battlefield player={opponent} mirrored />
+        <Battlefield player={me} mirrored={false} />
+        <StackView height={fields} />
+      </div>
+      <PhaseBar />
+      <div className="splitter" onPointerDown={drag} title="Drag to resize the hand" />
+      <Hand player={me} height={hand} />
     </div>
   )
 }

@@ -37,6 +37,7 @@ public static class Prompts
         CastSpell cast => new ActionOption(index, "cast", cast.Card.Value, CastText(state, cast), cast.MaxX, cast.Free, cast.Alternative),
         ActivateAbility activate => new ActionOption(index, IsManaAbility(state, activate) ? "mana" : "activate", activate.Source.Value,
             string.IsNullOrWhiteSpace(activate.Text) ? $"Activate {Name(state, activate.Source)}" : activate.Text, AbilityIndex: activate.Index),
+        TapForMana tap => new ActionOption(index, "mana", tap.Source.Value, "Add {" + (tap.Color is { } c ? ManaCost.Symbol(c) : "C") + "}"),
         _ => new ActionOption(index, "other", null, action.ToString()),
     };
 

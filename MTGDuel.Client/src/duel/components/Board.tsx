@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { sameTarget, useDuel, useDuelActions, type UiState } from '../store'
 import type { ObjectView, PromptView } from '../types'
 import { Card, type Highlight } from './Card'
@@ -8,7 +8,9 @@ export function highlightOf(object: ObjectView, prompt: PromptView | null, ui: U
   if (!prompt) return null
   switch (prompt.kind) {
     case 'action':
-      return prompt.actions?.some((x) => x.object === object.id && x.kind !== 'pass') ? 'playable' : null
+      // Tapping for mana is always there for an untapped land; only other things to do light a card up.
+      if (prompt.actions?.some((x) => x.object === object.id && x.kind !== 'pass' && x.kind !== 'mana')) return 'playable'
+      return prompt.actions?.some((x) => x.object === object.id && x.kind === 'mana') ? 'mana' : null
     case 'targets':
     case 'bottom':
       if (ui.selected.some((x) => sameTarget(x, { object: object.id }))) return 'selected'
@@ -50,7 +52,7 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
   )
 }
 
-/** Permanents grouped as MTGO lays them out: lands, creatures, everything else; matching untapped plain lands stacked. */
+/** Permanents in MTGO's two rows: lands at the back, everything else in front; attachments ride on their host. */
 function rows(objects: ObjectView[]) {
   const attached = new Map<number, ObjectView[]>()
   const loose: ObjectView[] = []
@@ -59,10 +61,10 @@ function rows(objects: ObjectView[]) {
     else loose.push(o)
   }
   const isCreature = (o: ObjectView) => o.types?.includes('Creature') || (o.faceDown && o.hidden)
-  const lands = loose.filter((o) => o.types?.includes('Land') && !isCreature(o))
-  const creatures = loose.filter(isCreature)
-  const others = loose.filter((o) => !lands.includes(o) && !creatures.includes(o))
-  return { lands, creatures, others, attached }
+  const isLand = (o: ObjectView) => o.types?.includes('Land') && !isCreature(o)
+  // Creatures first, then the other permanents, each in the order they arrived.
+  const front = [...loose.filter(isCreature), ...loose.filter((o) => !isLand(o) && !isCreature(o))]
+  return { lands: loose.filter(isLand), front, attached }
 }
 
 /** Lands with the same name and state, nothing on them, in one pile. */
@@ -77,16 +79,35 @@ function pile(lands: ObjectView[], attached: Map<number, ObjectView[]>) {
   return groups
 }
 
-function Row({ objects, attached, width, piles }: { objects: ObjectView[]; attached: Map<number, ObjectView[]>; width: number; piles?: boolean }) {
-  const groups = piles ? pile(objects, attached) : objects.map((x) => [x])
+const TALL = 1.395
+const GAP = 8
+const PILE_STEP = 14
+const ATTACH_STEP = 12
+
+function groupsOf(objects: ObjectView[], attached: Map<number, ObjectView[]>, piles: boolean) {
+  return piles ? pile(objects, attached) : objects.map((x) => [x])
+}
+
+/** A row's width as a + b * cardWidth, so the card width that fits the table can be solved for. */
+function rowWidth(groups: ObjectView[][], attached: Map<number, ObjectView[]>) {
+  let a = Math.max(0, groups.length - 1) * GAP
+  let b = 0
+  for (const group of groups) {
+    b += group[0].tapped ? TALL : 1
+    a += (group.length - 1) * PILE_STEP + (attached.get(group[0].id)?.length ?? 0) * ATTACH_STEP
+  }
+  return { a, b }
+}
+
+function Row({ groups, attached, width }: { groups: ObjectView[][]; attached: Map<number, ObjectView[]>; width: number }) {
   return (
     <div className="bf-row">
       {groups.map((group) => (
         <div key={group[0].id} className="bf-group">
           {group.map((o, i) => (
-            <div key={o.id} className="bf-host" style={{ marginLeft: i === 0 ? 0 : -(o.tapped ? width * 1.395 : width) + 14 }}>
+            <div key={o.id} className="bf-host" style={{ marginLeft: i === 0 ? 0 : -(o.tapped ? width * TALL : width) + PILE_STEP }}>
               {(attached.get(o.id) ?? []).map((a, j) => (
-                <div key={a.id} className="bf-attachment" style={{ marginBottom: -width * 1.15, marginLeft: (j + 1) * 12 }}>
+                <div key={a.id} className="bf-attachment" style={{ marginBottom: -width * 1.15, marginLeft: (j + 1) * ATTACH_STEP }}>
                   <CardSlot object={a} width={width} />
                 </div>
               ))}
@@ -99,43 +120,85 @@ function Row({ objects, attached, width, piles }: { objects: ObjectView[]; attac
   )
 }
 
-/** One player's half of the table. The opponent's is mirrored: their lands at the far edge, creatures toward the middle. */
+/**
+ * Cards glide to their new places when the layout changes (a card arrives, leaves, taps or the row re-centres):
+ * each slot remembers where it was drawn and animates from there.
+ */
+function useGlide(box: RefObject<HTMLDivElement | null>) {
+  const last = useRef(new Map<string, DOMRect>())
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const next = new Map<string, DOMRect>()
+    for (const slot of el.querySelectorAll<HTMLElement>('.card-slot[data-oid]')) {
+      const id = slot.dataset.oid!
+      const now = slot.getBoundingClientRect()
+      next.set(id, now)
+      const was = last.current.get(id)
+      if (!was || (Math.abs(was.left - now.left) < 1 && Math.abs(was.top - now.top) < 1)) continue
+      slot.animate([{ transform: `translate(${was.left - now.left}px, ${was.top - now.top}px)` }, { transform: 'none' }], { duration: 220, easing: 'ease-out' })
+    }
+    last.current = next
+  })
+}
+
+/** One player's half of the table, in two centred rows. The opponent's is mirrored: their lands at the far edge. */
 export function Battlefield({ player, mirrored }: { player: number; mirrored: boolean }) {
   const objects = useDuel((s) => s.view?.objects)
   const mine = useMemo(() => (objects ?? []).filter((o) => o.zone === 'Battlefield' && o.controller === player && !o.phasedOut), [objects, player])
-  const { lands, creatures, others, attached } = rows(mine)
+  const { lands, front, attached } = rows(mine)
   const box = useRef<HTMLDivElement>(null)
-  const [height, setHeight] = useState(400)
+  const [size, setSize] = useState({ width: 1000, height: 400 })
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height))
+    const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height }))
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-  // Two rows of cards fill the half; a crowded row would shrink further (a later refinement).
-  const width = Math.max(60, Math.min(170, Math.floor((height - 24) / 2 / 1.395)))
-  const front = <Row objects={creatures} attached={attached} width={width} />
-  const back = (
-    <div className="bf-back">
-      <Row objects={lands} attached={attached} width={width} piles />
-      <Row objects={others} attached={attached} width={width} />
-    </div>
-  )
+  useGlide(box)
+  const landGroups = groupsOf(lands, attached, true)
+  const frontGroups = groupsOf(front, attached, false)
+  // As tall as two rows allow, then narrower until the wider row fits across.
+  const byHeight = (size.height - 14) / 2 / TALL
+  const byWidth = Math.min(...[landGroups, frontGroups].map((g) => {
+    const { a, b } = rowWidth(g, attached)
+    return b > 0 ? (size.width - 8 - a) / b : Infinity
+  }))
+  const width = Math.floor(Math.max(36, Math.min(170, byHeight, byWidth)))
+  const frontRow = <Row groups={frontGroups} attached={attached} width={width} />
+  const landRow = <Row groups={landGroups} attached={attached} width={width} />
   return (
     <div className={`battlefield ${mirrored ? 'opponent' : 'mine'}`} ref={box} data-pid-zone={player}>
-      {mirrored ? <>{back}{front}</> : <>{front}{back}</>}
+      {mirrored ? <>{landRow}{frontRow}</> : <>{frontRow}{landRow}</>}
     </div>
   )
 }
 
-export function Hand({ player }: { player: number }) {
+/** The hand: cards as tall as the pane (its height is the player's to drag), overlapping when there are too many to fit. */
+export function Hand({ player, height }: { player: number; height: number }) {
   const view = useDuel((s) => s.view)
   const ids = view?.players.find((p) => p.id === player)?.hand ?? []
   const cards = ids.map((id) => view?.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x)
+  const box = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState(1000)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => setRoom(entry.contentRect.width))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  useGlide(box)
+  const width = Math.max(40, Math.floor((height - 20) / TALL))
+  const step = cards.length > 1 ? Math.min(width + 6, (room - width) / (cards.length - 1)) : width
   return (
-    <div className="hand">
-      {cards.map((o) => <CardSlot key={o.id} object={o} width={150} />)}
+    <div className="hand" ref={box}>
+      {cards.map((o, i) => (
+        <div key={o.id} className="hand-card" style={{ marginLeft: i === 0 ? 0 : step - width }}>
+          <CardSlot object={o} width={width} />
+        </div>
+      ))}
     </div>
   )
 }

@@ -199,7 +199,8 @@ public sealed class Match
             seat.Clock = _setup.ClockMinutes is { } minutes ? new ChessClock(TimeSpan.FromMinutes(minutes)) : null;
         }
         var header = new GameHeader(1, Id, _gameNumber, seed, _engineCommit, _settings.RulesPath, DateTime.UtcNow, _setup.StartingLife, 7, _setup.Mulligans, _settings.MaxTurns,
-            order.Select((s, p) => new PlayerHeader(p, s.Index, s.Name, s.IsHuman ? "human" : "bot", (s as BotSeat)?.Spec, _decks[s.Index].Id, decks[p].Cards.Select(c => c.Name).ToList())).ToList());
+            order.Select((s, p) => new PlayerHeader(p, s.Index, s.Name, s.IsHuman ? "human" : "bot", (s as BotSeat)?.Spec, _decks[s.Index].Id, decks[p].Cards.Select(c => c.Name).ToList())).ToList(),
+            order.Select((s, p) => (s, p)).Where(x => x.s.IsHuman).Select(x => x.p).ToList());
         _writer = new GameLogWriter(_settings.LogsFolder, header);
         _phase = "playing";
         _sink.Status(this, Status());
@@ -210,6 +211,7 @@ public sealed class Match
         {
             // Start already asks for decisions (mulligans), which hand the seats the game before it's returned here.
             _game = Game.Start(decks, order, seed, startingLife: _setup.StartingLife, mulligans: _setup.Mulligans);
+            _game.TapsForManaByHand = header.TapsForManaByHand.Select(p => new PlayerId(p)).ToImmutableHashSet();
             _game.Run(_settings.MaxTurns);
             var ended = _game?.Log.OfType<GameEnded>().LastOrDefault();
             winnerSeat = _game?.State.Winner is { } w ? _seatOfPlayer[w.Value] : null;

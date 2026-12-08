@@ -46,7 +46,7 @@ public sealed class StopPolicy
         var me = decision.Player;
         var top = state.Stack.Count > 0 ? state.Stack[^1] : null;
         var newTop = top is not null && top.Id != _lastSeenTop;
-        var onlyPass = decision.Options.All(x => x is PassPriority || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a));
+        var onlyPass = decision.Options.All(x => x is PassPriority || x is TapForMana || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a));
 
         if (_mode == PassMode.PassTurn)
             return true;

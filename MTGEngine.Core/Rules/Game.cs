@@ -1042,6 +1042,11 @@ public sealed partial class Game
         // "Players can't … activate abilities that aren't mana abilities", "… abilities of artifacts, creatures, or enchantments".
         if (RestrictionsOn(player).Where(x => x.Abilities is not null).ToList() is { Count: > 0 } barring)
             actions.RemoveAll(x => x is ActivateAbility activate && AbilityBarred(player, activate, barring));
+        // Tapping for mana by hand (TapsForManaByHand): each source payment could tap, once for each kind of mana it can make.
+        if (TapsForManaByHand.Contains(player))
+            foreach (var source in ManaPayment.Sources(state, player).Where(x => !x.Delve && !x.Convoke))
+                foreach (var color in source.Options.Distinct())
+                    actions.Add(new TapForMana(source.Id, color));
 
         return actions.ToImmutableList();
     }
@@ -1168,6 +1173,12 @@ public sealed partial class Game
         }
         return true;
     }
+
+    /// <summary>
+    /// Players offered <see cref="TapForMana"/> actions, so they can tap their mana sources by hand before paying; payment spends
+    /// the pool first and taps the rest as usual. Off for everyone unless set (agents leave mana to payment).
+    /// </summary>
+    public ImmutableHashSet<PlayerId> TapsForManaByHand { get; set; } = ImmutableHashSet<PlayerId>.Empty;
 
     bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player, Effect effect = null)
     {
@@ -1616,6 +1627,16 @@ public sealed partial class Game
     {
         switch (action)
         {
+            // As payment taps a source: the same events, so "whenever this is tapped for mana" and pain riders happen alike.
+            case TapForMana tap when ManaPayment.Sources(State, player).FirstOrDefault(x => x.Id == tap.Source) is { } source:
+                Emit(new Tapped(source.Id));
+                Emit(new TappedForMana(source.Id, player));
+                foreach (var made in source.Made(tap.Color).GroupBy(x => x))
+                    Emit(new ManaAdded(player, made.Key, made.Count()));
+                if (source.RiderFor(tap.Color) is { } rider)
+                    foreach (var step in rider)
+                        Interpreter.Execute(step, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+                return;
             case PlayLand land:
                 // A modal card's back-face land is played as that face.
                 if (land.Back && State.Object(land.Card) is { Transformed: false, Card.Back: not null })

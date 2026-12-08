@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { faceOf, scanOf, useCard } from '../cards'
 import { sameTarget, useDuel, useDuelActions } from '../store'
-import type { ClockView, ObjectView, PlayerView, StackItemView } from '../types'
+import type { ClockView, ObjectView, PlayerView } from '../types'
 import { Card } from './Card'
-import { ManaSymbol, RulesLine } from './Symbols'
+import { ManaSymbol } from './Symbols'
 
 function Clock({ clock }: { clock: ClockView | null }) {
   // The server sends the time left when the view was made; the running clock counts down here between views.
@@ -55,35 +55,6 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
       <div className="player-pool">
         {MANA.filter(([k]) => player.pool[k] > 0).map(([k, s]) => <span key={k}><ManaSymbol symbol={s} />{player.pool[k]}</span>)}
       </div>
-    </div>
-  )
-}
-
-function StackEntry({ item }: { item: StackItemView }) {
-  const view = useDuel((s) => s.view)
-  const actions = useDuelActions()
-  const mine = item.controller === view?.viewer
-  const named = (t: { object?: number | null; player?: number | null }) =>
-    t.player != null ? view?.players.find((p) => p.id === t.player)?.name : view?.objects.find((o) => o.id === t.object)?.name ?? 'a card'
-  return (
-    <div className={`stack-item ${mine ? 'mine' : 'theirs'}`} data-sid={item.id}
-      onMouseEnter={() => actions.hover(item.source != null ? { object: item.source } : item.cardName ? { cardName: item.cardName } : null)}
-      onMouseLeave={() => actions.hover(null)}>
-      <div className="stack-kind">{item.kind === 'Spell' ? item.sourceName : `${item.kind === 'Triggered' ? 'Trigger' : 'Ability'}: ${item.sourceName ?? ''}`}</div>
-      {item.kind !== 'Spell' ? <div className="stack-text"><RulesLine text={item.text} /></div> : null}
-      {item.x ? <div className="stack-x">X = {item.x}</div> : null}
-      {item.targets.length ? <div className="stack-targets">→ {item.targets.map(named).join(', ')}</div> : null}
-    </div>
-  )
-}
-
-export function StackPanel() {
-  const stack = useDuel((s) => s.view?.stack)
-  if (!stack?.length) return null
-  return (
-    <div className="stack-panel">
-      <div className="rail-heading">Stack</div>
-      {stack.map((item) => <StackEntry key={item.id} item={item} />)}
     </div>
   )
 }
