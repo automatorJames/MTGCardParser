@@ -1,12 +1,15 @@
 """Copies named cards' lowered rules (one CardRules per line) out of a rules.jsonl into a fixture file for the engine tests.
 
-usage: python extract_test_cards.py <rules.jsonl> <out.jsonl> <name> [<name> ...]
+usage: python extract_test_cards.py <rules.jsonl> <out.jsonl> [--also=<more.jsonl> ...] <name> [<name> ...]
 Picks the earliest printing (first occurrence) of each name. A name written @<file> stands for the names in that file,
-one to a line (a long list doesn't fit on a command line).
+one to a line (a long list doesn't fit on a command line). A name not in <rules.jsonl> is looked for in each --also
+file in turn (decks/vanilla.jsonl: the cards with no rules text, which the corpus leaves out).
 """
 import json, sys
 
 source, out, *given = sys.argv[1:]
+sources = [source] + [x[len("--also="):] for x in given if x.startswith("--also=")]
+given = [x for x in given if not x.startswith("--also=")]
 names = []
 for name in given:
     if name.startswith("@"):
@@ -16,12 +19,15 @@ for name in given:
         names.append(name)
 wanted = {n.lower(): n for n in names}
 found = {}
-with open(source, encoding="utf-8") as f:
-    for row in f:
-        card = json.loads(row)
-        key = card["Name"].lower()
-        if key in wanted and key not in found:
-            found[key] = row.rstrip("\n")
+for path in sources:
+    with open(path, encoding="utf-8") as f:
+        for row in f:
+            if not row.strip():
+                continue
+            card = json.loads(row)
+            key = card["Name"].lower()
+            if key in wanted and key not in found:
+                found[key] = row.rstrip("\n")
 missing = [wanted[k] for k in wanted if k not in found]
 with open(out, "w", encoding="utf-8") as f:
     for k in wanted:

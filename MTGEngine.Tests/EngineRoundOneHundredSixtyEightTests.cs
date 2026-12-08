@@ -129,7 +129,7 @@ public sealed class EngineRoundOneHundredSixtyEightTests
         // Found on the way: "put … onto the battlefield tapped and attacking" put it there tapped but never attacking.
         var game = Started();
         var captain = Put(game, Cards.Named("Preeminent Captain"), 0);
-        var soldier = Put(game, Cards.Vanilla("Footsoldier", "{W}", 2, 1, "Soldier"), 0, Zone.Hand);
+        var soldier = Put(game, Cards.Named("Elite Vanguard"), 0, Zone.Hand);
 
         game.Emit(new StepBegan(Step.DeclareAttackers, P0));
         game.Emit(new AttackersDeclared(P0, [captain]));
