@@ -1,0 +1,113 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MTGDuel.Server.Views;
+using MTGEngine.Core;
+
+namespace MTGDuel.Server.Logs;
+
+/// <summary>A player as the log's header records them: <see cref="Cards"/> is the deck in the order it went to <see cref="Game.Start"/>, which the shuffle starts from.</summary>
+public sealed record PlayerHeader(int Player, int Seat, string Name, string Kind, string Bot, string DeckId, IReadOnlyList<string> Cards);
+
+/// <summary>Everything needed to play the game again: engine version, rules, seed, settings, and each player's deck.</summary>
+public sealed record GameHeader(int Version, string MatchId, int GameNumber, int Seed, string EngineCommit, string RulesPath, DateTime StartedUtc, int StartingLife, int HandSize, bool Mulligans, int MaxTurns, IReadOnlyList<PlayerHeader> Players,
+    // Players who were offered tapping for mana by hand (Game.TapsForManaByHand): their action lists are longer, so a replay needs the same.
+    IReadOnlyList<int> TapsForManaByHand = null);
+
+/// <summary>An engine response exactly as given, so a replay can give it again.</summary>
+public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> Targets = null, IReadOnlyList<int> Objects = null, IReadOnlyList<BlockOption> Blocks = null, bool Yes = false, int Number = 0)
+{
+    public static RecordedResponse From(DecisionResponse r) => new(
+        r.Index,
+        r.Targets?.Select(ViewProjector.Target).ToList(),
+        r.Objects?.Select(x => x.Value).ToList(),
+        r.Blocks?.Select(x => new BlockOption(x.Blocker.Value, x.Attacker.Value)).ToList(),
+        r.Yes,
+        r.Number);
+
+    public DecisionResponse ToResponse() => new(
+        Index,
+        Targets?.Select(x => new TargetRef(x.Object is { } o ? new ObjectId(o) : null, x.Player is { } p ? new PlayerId(p) : null, x.Ability)).ToImmutableList(),
+        Objects?.Select(x => new ObjectId(x)).ToImmutableList(),
+        Blocks?.Select(x => (new ObjectId(x.Blocker), new ObjectId(x.Attacker))).ToImmutableList(),
+        Yes,
+        Number);
+}
+
+/// <summary>
+/// One game's log, a JSON object a line: "game" (the <see cref="GameHeader"/>), then as the game goes "events" (the
+/// events since the last line) and "decision" (who was asked what, what they could see, what they answered and how
+/// long it took), and last "end". The engine is deterministic given the header and the answers, so the decisions
+/// alone replay the game; the rest is for reading and training without the engine.
+/// </summary>
+public sealed class GameLogWriter : IDisposable
+{
+    static readonly JsonSerializerOptions Json = EventJson.Options;
+    readonly StreamWriter _writer;
+    int _eventsWritten;
+    int _decisions;
+
+    public string Path { get; }
+
+    public GameLogWriter(string folder, GameHeader header)
+    {
+        Directory.CreateDirectory(folder);
+        Path = System.IO.Path.Combine(folder, $"{header.StartedUtc:yyyyMMdd-HHmmss}-{header.MatchId}-g{header.GameNumber}.jsonl");
+        _writer = new StreamWriter(Path, append: false, new UTF8Encoding(false)) { AutoFlush = false };
+        Write("game", JsonSerializer.SerializeToNode(header, Json));
+    }
+
+    /// <summary>The events the game has logged since the last call.</summary>
+    public void Events(IReadOnlyList<GameEvent> log)
+    {
+        if (log.Count <= _eventsWritten)
+            return;
+        var events = new JsonArray();
+        for (var i = _eventsWritten; i < log.Count; i++)
+            events.Add(EventJson.Event(log[i]));
+        Write("events", new JsonObject { ["from"] = _eventsWritten, ["events"] = events });
+        _eventsWritten = log.Count;
+    }
+
+    /// <summary>A decision and its answer; <paramref name="observation"/> is what the deciding player could see (left out for answers given automatically).</summary>
+    public void Decision(int player, int seat, PromptView prompt, DecisionResponse response, long ms, bool automatic, SeatView observation)
+    {
+        var line = new JsonObject
+        {
+            ["n"] = _decisions++,
+            ["player"] = player,
+            ["seat"] = seat,
+            ["kind"] = prompt.Kind,
+            ["auto"] = automatic,
+            ["ms"] = ms,
+            ["prompt"] = JsonSerializer.SerializeToNode(prompt, Json),
+            ["response"] = JsonSerializer.SerializeToNode(RecordedResponse.From(response), Json),
+        };
+        if (observation is not null)
+            line["observation"] = JsonSerializer.SerializeToNode(observation, Json);
+        Write("decision", line);
+    }
+
+    public void End(int? winnerPlayer, int? winnerSeat, string reason, int turns)
+    {
+        Write("end", new JsonObject { ["winner"] = winnerPlayer, ["winnerSeat"] = winnerSeat, ["reason"] = reason, ["turns"] = turns, ["endedUtc"] = DateTime.UtcNow });
+        _writer.Flush();
+    }
+
+    void Write(string type, JsonNode body)
+    {
+        var line = body as JsonObject ?? new JsonObject { ["value"] = body };
+        var typed = new JsonObject { ["type"] = type };
+        foreach (var (key, value) in line.ToList())
+        {
+            line.Remove(key);
+            typed[key] = value;
+        }
+        _writer.WriteLine(typed.ToJsonString(Json));
+        // Flushed at each decision a human makes (through Flush) and at the end; a crash loses at most a turn of bot play.
+    }
+
+    public void Flush() => _writer.Flush();
+
+    public void Dispose() => _writer.Dispose();
+}

@@ -371,3 +371,5 @@ DocumentAnalysisInterface/CorpusProjects.props
 
 # The duel client is built into the server (npm run build in MTGDuel.Client).
 MTGDuel.Server/wwwroot/
+# Source, not log output (the [Ll]ogs/ rule above would hide it).
+!MTGDuel.Server/Logs/
