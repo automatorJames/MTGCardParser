@@ -292,6 +292,8 @@ public static class InterpreterSupport
             Conditional { If: OutcomeCondition { Result: "Did" }, Then: Delayed, Else: null } => true,
             // "You may exert this creature as it attacks": asked as attackers are declared (Game.AsTheyAttack); its "when you do" follows as a trigger.
             Optional { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["Attacks"] } } } => true,
+            // "If this creature hasn't been exerted this turn, you may exert it as it attacks": likewise, under its condition.
+            Conditional { Else: null, Then: Optional { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["Attacks"] } } } } => true,
             _ => false,
         };
         if (!read)

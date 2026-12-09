@@ -140,9 +140,13 @@ public static class Triggers
         {
             var lines = Characteristics.AbilitiesOf(after, exerted);
             for (var i = 0; i + 1 < lines.Count; i++)
-                if (lines[i] is EffectLine { Effect: Optional { Effect: AsEventHappens { When: ObjectEvent { Events: var asIt }, Effect: KeywordAction { Actions: [{ Keyword: "Exert" }] } } } } && asIt.Contains("Attacks")
+            {
+                // (Also under a condition: "if this creature hasn't been exerted this turn, you may exert it as it attacks".)
+                var offered = lines[i] is EffectLine { Effect: Conditional { Else: null, Then: Optional conditioned } } ? conditioned : (lines[i] as EffectLine)?.Effect as Optional;
+                if (offered is { Effect: AsEventHappens { When: ObjectEvent { Events: var asIt }, Effect: KeywordAction { Actions: [{ Keyword: "Exert" }] } } } && asIt.Contains("Attacks")
                     && lines[i + 1] is EffectLine { Effect: WhenDone done })
                     yield return new PendingTrigger(exerted, new TriggeredAbility(new NamedEvent("Exerted"), done.Effect), TargetRef.Of(exertedId), exerted.Controller, AbilityIndex: i + 1);
+            }
         }
 
         // "When you cycle this card" works from wherever the card went.

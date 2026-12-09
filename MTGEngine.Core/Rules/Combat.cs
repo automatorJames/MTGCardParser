@@ -74,7 +74,12 @@ public sealed partial class Game
                 continue;
             foreach (var ability in Characteristics.AbilitiesOf(State, attacker))
             {
-                if (ability is not EffectLine { Effect: Optional { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: var events }, Effect: var happens } } } || !events.Contains("Attacks"))
+                // "If this creature hasn't been exerted this turn, you may exert it as it attacks": the condition, as it attacks.
+                var offered = ability is EffectLine { Effect: Conditional { If: { } unless, Then: Optional asked, Else: null } } ? asked : (ability as EffectLine)?.Effect as Optional;
+                if (offered is not { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: var events }, Effect: var happens } } || !events.Contains("Attacks"))
+                    continue;
+                if (ability is EffectLine { Effect: Conditional { If: { } condition } }
+                    && Conditions.Evaluate(condition, new EffectContext(this, active, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) != true)
                     continue;
                 if (!Decide(new YesNo(active, $"{Interpreter.Describe(happens)} {attacker.Card.Name} as it attacks?")).Yes)
                     continue;
