@@ -671,6 +671,8 @@ public static class InterpreterSupport
             PlayCard { ByPaying: not null } play when !Game.PaidInstead(play.ByPaying) => "PlayCard.ByPaying",
             PlayCard { From: { } from } when !Enum.TryParse<Zone>(from, out _) => "PlayCard.From",
             MustCombat must when must.Period is not (null or "EachCombat" or "ThisTurn" or "ThisCombat") || must.Actions.Any(x => x is not ("Attack" or "Block")) => "MustCombat.Kind",
+            // "Must attack you … with at least one creature each combat if able": a standing count of attackers (Game.WithAttackMinimums).
+            MustCombat { Objects: ObjectSelector { Quantifier: Quantifier.Count } } counted when counted.Period is not (null or "EachCombat") || counted.Actions is not ["Attack"] => "MustCombat.Counted",
             CantBeTargeted { Objects: Self, By: ["Copied"], Duration: null } => null,
             CantBeTargeted cantBe when cantBe.By?.Any(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities" or "Spell" or "Ability" or "Abilities")) == true => $"CantBeTargeted.{cantBe.By.First(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities" or "Spell" or "Ability" or "Abilities"))}",
             // Players aren't kept from being targeted yet ("players and permanents can't be the targets of …").

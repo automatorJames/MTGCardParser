@@ -2455,7 +2455,9 @@ public static class Interpreter
                 var until = must.Period is "ThisTurn" or "ThisCombat" ? state.Turn : (int?)null;
                 foreach (var id in objects)
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until, Restrictions: must.Actions.Select(x => "Must" + x).ToImmutableList()), effect, ctx)));
-                return ctx;
+                // "Non-wall creatures the active player controls attack this turn if able. At the beginning of the next end step,
+                // destroy each of those creatures …": "those" are the creatures the requirement was put on.
+                return objects.Count > 0 ? ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() } : ctx;
             }
 
             case SetStats set:
@@ -3036,6 +3038,9 @@ public static class Interpreter
                     case PayMana mana when mana.Symbols.All(x => !x.Contains('e', StringComparison.OrdinalIgnoreCase)):
                     {
                         var cost = ManaCost.Parse(string.Concat(mana.Symbols));
+                        // "That player may pay {x}, where x is that creature's mana value": x as the effect defined it, not nothing.
+                        if (cost.X > 0)
+                            cost = cost.WithX(ctx.X);
                         if (pay.PerEach is not null)
                             cost = cost with { Generic = cost.Generic * (Quantities.Evaluate(pay.PerEach, ctx) ?? 1) };
                         paid = ManaPayment.CanPay(state, payer, cost) && game.PayMana(payer, cost);

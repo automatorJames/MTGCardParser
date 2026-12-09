@@ -29,12 +29,17 @@ public sealed partial class Game
 
         var response = Decide(new ChooseAttackers(active, candidates, opponents.Select(TargetRef.Of).ToImmutableList()));
         var attackers = (response.Objects ?? ImmutableList<ObjectId>.Empty).Where(candidates.Contains).Distinct().ToImmutableList();
+        var declared = attackers;
         // Creatures that attack each combat if able do.
         attackers = attackers.AddRange(candidates.Where(id => !attackers.Contains(id) && Characteristics.Of(State, State.Object(id)).Cant("MustAttack")));
         attackers = SettleAttackers(attackers, candidates, active);
-        // "No more than two creatures can attack each combat."
+        attackers = WithAttackMinimums(attackers, candidates, active);
+        // What a requirement made attack: the creatures that must, and those the engine added to the declaration.
+        var required = attackers.Where(id => !declared.Contains(id) || Characteristics.Of(State, State.Object(id)).Cant("MustAttack")).ToHashSet();
+        // "No more than two creatures can attack each combat": as many requirements obeyed as the limit allows, so the
+        // creatures that must attack are kept before those merely chosen (508.1d).
         if (CombatantLimitFor("Attack", _defender) is { } mostAttackers && attackers.Count > mostAttackers)
-            attackers = attackers.Take(Math.Max(0, mostAttackers)).ToImmutableList();
+            attackers = attackers.OrderBy(id => required.Contains(id) ? 0 : 1).Take(Math.Max(0, mostAttackers)).ToImmutableList();
         // "Can only attack alone": named first it attacks by itself, otherwise it stays home while others attack.
         if (attackers.Count > 1 && attackers.Where(AttacksOnlyAlone).ToList() is { Count: > 0 } loners)
             attackers = loners.Contains(attackers[0]) ? [attackers[0]] : attackers.RemoveAll(loners.Contains);
@@ -142,16 +147,33 @@ public sealed partial class Game
             else if (effect is MustBeBlocked { Duration: null })
                 foreach (var attacker in attackers.Where(x => Characteristics.Covers(State, objects, source, x)))
                     required.Add((null, attacker.Id));
-        foreach (var (mustBlock, attacker) in required)
+        // As many requirements obeyed as can be (509.1c): a creature told to block an attacker blocks it, as many of those
+        // attackers as it may block ("it blocks each attacking creature this turn if able" with "can block any number"), and
+        // a block the defender chose for it that obeys none of its requirements gives way to one that does.
+        foreach (var named in required.Where(x => x.Blocker is not null).GroupBy(x => x.Blocker.Value))
         {
-            if (mustBlock is { } blocker)
+            var blocker = named.Key;
+            var asked = named.Select(x => x.Attacker).Distinct().Where(attacker => legal.Contains((blocker, attacker))).ToList();
+            var allowed = BlocksAllowed(State.Object(blocker));
+            foreach (var attacker in asked)
             {
-                if (chosen.All(x => x.Blocker != blocker) && legal.Contains((blocker, attacker)))
-                    chosen.Add((blocker, attacker));
+                if (chosen.Contains((blocker, attacker)))
+                    continue;
+                var mine = chosen.Where(x => x.Blocker == blocker).ToList();
+                if (mine.Count >= allowed)
+                {
+                    var unasked = mine.Where(x => !asked.Contains(x.Attacker)).ToList();
+                    if (unasked.Count == 0)
+                        break;
+                    chosen.Remove(unasked[^1]);
+                }
+                chosen.Add((blocker, attacker));
             }
-            else if (chosen.All(x => x.Attacker != attacker) && legal.FirstOrDefault(x => x.Attacker == attacker && chosen.All(y => y.Blocker != x.Blocker)) is { Blocker.Value: > 0 } any)
-                chosen.Add(any);
         }
+        // "Must be blocked if able": by any creature not blocking already.
+        foreach (var (mustBlock, attacker) in required)
+            if (mustBlock is null && chosen.All(x => x.Attacker != attacker) && legal.FirstOrDefault(x => x.Attacker == attacker && chosen.All(y => y.Blocker != x.Blocker)) is { Blocker.Value: > 0 } any)
+                chosen.Add(any);
 
         // Creatures that block each combat if able do.
         foreach (var blocker in blockers)
@@ -259,6 +281,42 @@ public sealed partial class Game
     /// <summary>"This creature can only attack alone."</summary>
     bool AttacksOnlyAlone(ObjectId id) =>
         Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("OnlyAlone") == true && RuleHolds(r));
+
+    /// <summary>
+    /// "Each opponent must attack you or a planeswalker you control with at least one creature each combat if able": a
+    /// requirement on how many of the creatures it names attack, not on which. Where the declaration falls short, the
+    /// attacking player picks the rest among those that can attack without a cost to pay (paying to attack is never
+    /// required, 508.1d), and a creature that can't attack alone isn't picked to attack by itself. Attacking "you" is
+    /// attacking the rule's controller, so the rule asks nothing while another player is the one attacked.
+    /// </summary>
+    ImmutableList<ObjectId> WithAttackMinimums(ImmutableList<ObjectId> attackers, ImmutableList<ObjectId> candidates, PlayerId active)
+    {
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State).ToList())
+        {
+            if (effect is not MustCombat { Objects: ObjectSelector { Quantifier: Quantifier.Count } counted, Period: null or "EachCombat" } must || !must.Actions.Contains("Attack") || source.Controller != _defender)
+                continue;
+            var ctx = EffectContext.Snapshot(State, source.Controller, source.Id);
+            var least = Quantities.Evaluate(counted.Count is Bound { Value: var bound } ? bound : counted.Count, ctx) ?? 1;
+            bool Named(ObjectId id) => State.Object(id) is { } creature && Filters.Matches(State, counted.Filter, creature, source.Controller, source.Id, counted.Other ? source.Id : null, ctx: ctx);
+            var shortBy = least - attackers.Count(Named);
+            if (shortBy <= 0)
+                continue;
+            var taxes = CombatTaxes("Attack").ToList();
+            var eligible = candidates.Where(id => !attackers.Contains(id) && Named(id) && !taxes.Any(t => Taxed(t.Restriction, t.Source, State.Object(id), attacking: true))).ToList();
+            if (attackers.Count == 0 && shortBy == 1)
+                eligible.RemoveAll(id => Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r)));
+            var take = Math.Min(shortBy, eligible.Count);
+            if (take == 0)
+                continue;
+            var picked = take == eligible.Count ? eligible
+                : (Decide(new ChooseTargets(active, $"{source.Card.Name}: choose {take} more creature(s) to attack with", eligible.Select(TargetRef.Of).ToImmutableList(), take, take)).Targets ?? [])
+                    .Where(x => x.IsObject && eligible.Contains(x.Object.Value)).Select(x => x.Object.Value).Distinct().Take(take).ToList();
+            if (picked.Count < take)
+                picked.AddRange(eligible.Except(picked).Take(take - picked.Count));
+            attackers = attackers.AddRange(picked);
+        }
+        return attackers;
+    }
 
     ImmutableList<ObjectId> SettleAttackers(ImmutableList<ObjectId> attackers, ImmutableList<ObjectId> candidates, PlayerId active)
     {

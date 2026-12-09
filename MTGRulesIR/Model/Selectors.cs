@@ -203,6 +203,8 @@ public enum PlayerKind
     OwnerOf,
     /// <summary>A player chosen earlier, or of someone's choice.</summary>
     Chosen,
+    /// <summary>The player whose turn it is: "creatures the active player controls attack this turn if able".</summary>
+    ActivePlayer,
 }
 
 public sealed record PlayerSelector(PlayerKind Kind, Selector Of = null, string Binding = null, Condition Where = null) : Selector;

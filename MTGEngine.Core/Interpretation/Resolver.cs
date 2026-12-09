@@ -545,7 +545,7 @@ public static class Resolver
             }
             case PlayerKind.DefendingPlayer:
                 return state.PlayersInGame.Where(p => p != state.ActivePlayer).Take(1).ToImmutableList();
-            case PlayerKind.AttackingPlayer:
+            case PlayerKind.AttackingPlayer or PlayerKind.ActivePlayer:
                 return [state.ActivePlayer];
             case PlayerKind.ThatPlayer:
                 return ThatPlayer(ctx);

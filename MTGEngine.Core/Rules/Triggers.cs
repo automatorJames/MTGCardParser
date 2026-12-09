@@ -255,6 +255,16 @@ public static class Triggers
                 if (about is { } aboutPlayer)
                     matchSource = source with { Controller = aboutPlayer };
             }
+            // "That creature attacks during its controller's next combat phase if able": the player who controls what the trigger
+            // was set up for, as that phase comes.
+            else if (when is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.ControllerOf } } itsController && delayed.Subject is { IsObject: true } thing)
+            {
+                when = itsController with { At = itsController.At with { Whose = new PlayerSelector(PlayerKind.You) } };
+                if ((after.Object(thing.Object.Value) ?? before.Object(thing.Object.Value)) is { Zone: Zone.Battlefield } held)
+                    matchSource = source with { Controller = held.Controller };
+                else
+                    continue;
+            }
             // "when that creature dies" names what the effect bound; the subject matched is the one the trigger was set up for.
             if (when is ObjectEvent { Subject: ObjectSelector { Quantifier: Quantifier.Target } or Reference } objectEvent && delayed.Subject is { IsObject: true } bound)
                 when = objectEvent with { Subject = new Self() };
