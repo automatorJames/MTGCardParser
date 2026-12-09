@@ -479,6 +479,13 @@ public sealed record SameIsTrueFor(IReadOnlyList<KeywordInstance> Keywords = nul
 /// <summary>Playing with the top card of a library revealed.</summary>
 public sealed record PlayWithTopCardRevealed(Selector Player) : Effect;
 
+/// <summary>
+/// "Change the text of target spell or permanent by replacing all instances of one color word with another": the kinds of
+/// word that may be replaced ("Color", "BasicLandType", "CreatureType"; one is chosen when there are several), words the new
+/// one can't be ("the new creature type can't be wall"), and how long ("until end of turn"; indefinitely when null).
+/// </summary>
+public sealed record ChangeText(Selector Objects, IReadOnlyList<string> Words, Duration Duration = null, IReadOnlyList<string> NotTo = null) : Effect;
+
 /// <summary>"You may pay {w} to end this effect": the closing step of an ability whose lasting effects hold until their controller pays to end them.</summary>
 public sealed record PayToEnd(Cost Cost) : Effect;
 

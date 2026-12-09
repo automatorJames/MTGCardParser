@@ -1547,6 +1547,33 @@ public static class Interpreter
                     game.RestrictRecentMana(ctx.Controller, restriction, maker);
                 return ctx;
 
+            // "Change the text of target spell or permanent by replacing all instances of one color word with another."
+            case ChangeText change when change.Words is { Count: > 0 }:
+            {
+                var until = change.Duration is null ? -1 : UntilTurn(change.Duration, state);
+                if (until is null)
+                    return Skipped(game, change, $"duration {change.Duration.GetType().Name}", ctx);
+                foreach (var id in Resolver.Objects(change.Objects, ctx))
+                {
+                    if (state.Object(id) is not { Zone: Zone.Battlefield or Zone.Stack } changed)
+                        continue;
+                    // Which kind of word, among those the text has; then which word of it, and what it becomes.
+                    var kinds = change.Words.Where(kind => Game.WordsIn(changed.Card, kind).Count > 0).ToImmutableList();
+                    if (kinds.Count == 0)
+                        continue;
+                    var kind = kinds.Count == 1 ? kinds[0] : kinds[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Change which kind of word?", kinds)).Index, 0, kinds.Count - 1)];
+                    var words = Game.WordsIn(changed.Card, kind);
+                    var from = words.Count == 1 ? words[0] : words[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Replace which word?", words)).Index, 0, words.Count - 1)];
+                    var options = (Choices.Options(kind, ctx.Controller, ctx, [from, .. change.NotTo ?? []]) ?? [])
+                        .Where(x => !x.Equals(from, StringComparison.OrdinalIgnoreCase) && !(change.NotTo ?? []).Contains(x, StringComparer.OrdinalIgnoreCase)).ToImmutableList();
+                    if (options.Count == 0)
+                        continue;
+                    var to = options[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, $"Replace {from} with?", options)).Index, 0, options.Count - 1)];
+                    game.ChangeText(id, from, to, kind, until == -1 ? null : until);
+                }
+                return ctx;
+            }
+
             // "You may pay {w} to end this effect": the cost is recorded on the permanent (Game.EndEffectByPaying).
             case PayToEnd { Cost: PayMana endCost }:
                 if (ctx.Source is { } ending && state.Object(ending) is { Zone: Zone.Battlefield })

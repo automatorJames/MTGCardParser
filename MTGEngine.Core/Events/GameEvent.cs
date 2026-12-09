@@ -103,6 +103,8 @@ public sealed record ModesChosen(PlayerId Player, ImmutableList<int> Modes, Obje
 public sealed record CastOptionsChosen(ObjectId Spell, ImmutableHashSet<string> Options, ManaPool Spent = null, ImmutableList<ManaOrigin> SpentFrom = null) : GameEvent;
 public sealed record SpellCopied(StackItem Item) : GameEvent;
 public sealed record TargetsChanged(int StackId, ImmutableList<TargetRef> Targets, ImmutableList<int> Counts = null) : GameEvent;
+/// <summary>A spell's effects rewritten on the stack: its text changed (Game.ChangeText).</summary>
+public sealed record StackEffectsChanged(int StackId, ImmutableList<Effect> Effects) : GameEvent;
 public sealed record BecameCopy(ObjectId Object, CardDefinition Copy, int? UntilTurn) : GameEvent;
 /// <param name="KnownBy">"Exile it face down": the one player who knows the card (the one who exiled it).</param>
 public sealed record TurnedFace(ObjectId Object, bool FaceDown, PlayerId? KnownBy = null) : GameEvent;
@@ -505,6 +507,9 @@ public static class Reducer
 
             case TargetsChanged changed:
                 return state with { Stack = state.Stack.Select(x => x.Id == changed.StackId ? x with { Targets = changed.Targets, TargetCounts = changed.Counts ?? x.TargetCounts } : x).ToImmutableList() };
+
+            case StackEffectsChanged rewritten:
+                return state with { Stack = state.Stack.Select(x => x.Id == rewritten.StackId ? x with { Effects = rewritten.Effects } : x).ToImmutableList() };
 
             case Triggered triggered:
             {

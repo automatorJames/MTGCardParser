@@ -1,0 +1,118 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MTGRulesIR.Model;
+
+namespace MTGEngine.Core;
+
+/// <summary>
+/// "Change the text of target spell or permanent by replacing all instances of one color word with another", "… one basic
+/// land type with another", "… one creature type with another". The object's card is rewritten: every word of that kind
+/// in its abilities, including landwalk keywords ("swampwalk") and type-line subtypes for land and creature types. Its
+/// colors are not text, so they stay. Applied as the object becoming a copy of its rewritten self (<see cref="BecameCopy"/>),
+/// indefinitely or until end of turn. A spell's stack item has its effects rewritten too.
+/// </summary>
+public sealed partial class Game
+{
+    public const string ColorWord = "Color", BasicLandTypeWord = "BasicLandType", CreatureTypeWord = "CreatureType";
+
+    static readonly string[] _colorWords = ["White", "Blue", "Black", "Red", "Green"];
+    static readonly string[] _basicLandWords = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
+
+    /// <summary>The words of <paramref name="kind"/> in a card's text and, for types, its type line: what could be replaced.</summary>
+    public static ImmutableList<string> WordsIn(CardDefinition card, string kind)
+    {
+        HashSet<string> found = new(StringComparer.OrdinalIgnoreCase);
+        void Walk(JsonNode node, string vocabulary)
+        {
+            switch (node)
+            {
+                case JsonObject obj:
+                    var vocab = obj["Vocabulary"]?.GetValueKind() == JsonValueKind.String ? obj["Vocabulary"].GetValue<string>() : null;
+                    foreach (var (_, child) in obj)
+                        Walk(child, vocab);
+                    break;
+                case JsonArray array:
+                    foreach (var child in array)
+                        Walk(child, vocabulary);
+                    break;
+                case JsonValue value when value.GetValueKind() == JsonValueKind.String:
+                    var text = value.GetValue<string>();
+                    if (kind == ColorWord && _colorWords.Contains(text, StringComparer.OrdinalIgnoreCase))
+                        found.Add(text);
+                    else if (kind == BasicLandTypeWord && _basicLandWords.FirstOrDefault(x => text.Equals(x, StringComparison.OrdinalIgnoreCase) || text.Equals(x + "walk", StringComparison.OrdinalIgnoreCase)) is { } land)
+                        found.Add(land);
+                    else if (kind == CreatureTypeWord && vocabulary == "CreatureType")
+                        found.Add(text);
+                    break;
+            }
+        }
+        Walk(JsonSerializer.SerializeToNode(card.Abilities.ToList(), IrJson.Options), null);
+        if (kind == BasicLandTypeWord)
+            found.UnionWith(card.Subtypes.Where(x => _basicLandWords.Contains(x)));
+        if (kind == CreatureTypeWord && (card.Types.Contains("Creature") || card.Types.Contains("Kindred")))
+            found.UnionWith(card.Subtypes);
+        return found.Select(x => kind == ColorWord || kind == BasicLandTypeWord ? Capitalized(x) : x).Distinct().Order(StringComparer.Ordinal).ToImmutableList();
+    }
+
+    static string Capitalized(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..].ToLowerInvariant();
+
+    /// <summary>A word replaced by another as the original was written: "black" by "blue", "Black" by "Blue", "Swampwalk" by "Islandwalk".</summary>
+    static string Replaced(string text, string from, string to, string kind)
+    {
+        string Cased(string word) => text.Length > 0 && char.IsLower(text[0]) ? word.ToLowerInvariant() : word;
+        if (text.Equals(from, kind == CreatureTypeWord ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
+            return Cased(to);
+        if (kind == BasicLandTypeWord && text.Equals(from + "walk", StringComparison.OrdinalIgnoreCase))
+            return Cased(to + "walk");
+        return null;
+    }
+
+    /// <summary>The effects (or abilities) with every <paramref name="from"/> word of <paramref name="kind"/> replaced by <paramref name="to"/>.</summary>
+    static ImmutableList<T> WithWordReplaced<T>(IEnumerable<T> nodes, string from, string to, string kind) where T : IrNode
+    {
+        var root = JsonSerializer.SerializeToNode(nodes.ToList(), IrJson.Options);
+        void Walk(JsonNode node)
+        {
+            switch (node)
+            {
+                case JsonObject obj:
+                    foreach (var key in obj.Select(x => x.Key).ToList())
+                        if (obj[key] is JsonValue value && value.GetValueKind() == JsonValueKind.String && key != "$kind" && key != "Vocabulary" && Replaced(value.GetValue<string>(), from, to, kind) is { } replaced)
+                            obj[key] = replaced;
+                        else if (obj[key] is { } child)
+                            Walk(child);
+                    break;
+                case JsonArray array:
+                    for (var i = 0; i < array.Count; i++)
+                        if (array[i] is JsonValue value && value.GetValueKind() == JsonValueKind.String && Replaced(value.GetValue<string>(), from, to, kind) is { } replaced)
+                            array[i] = replaced;
+                        else if (array[i] is { } child)
+                            Walk(child);
+                    break;
+            }
+        }
+        Walk(root);
+        return root.Deserialize<List<T>>(IrJson.Options).ToImmutableList();
+    }
+
+    /// <summary>A card with its text changed: abilities, keywords, and (for types) its type line's subtypes.</summary>
+    public static CardDefinition WithTextChanged(CardDefinition card, string from, string to, string kind)
+    {
+        var abilities = WithWordReplaced(card.Abilities, from, to, kind);
+        ImmutableHashSet<string> KeywordsOf(IEnumerable<Ability> of) => of.OfType<KeywordLine>().SelectMany(x => x.Keywords).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet();
+        var keywords = card.Keywords.Except(KeywordsOf(card.Abilities)).Union(KeywordsOf(abilities));
+        var subtypes = kind is BasicLandTypeWord or CreatureTypeWord && card.Subtypes.Contains(from) ? card.Subtypes.Remove(from).Add(to) : card.Subtypes;
+        return card with { Abilities = abilities, Keywords = keywords, Subtypes = subtypes };
+    }
+
+    /// <summary>Changes the text of <paramref name="id"/>, a permanent or a spell, until <paramref name="untilTurn"/> (indefinitely when null).</summary>
+    public void ChangeText(ObjectId id, string from, string to, string kind, int? untilTurn)
+    {
+        if (State.Object(id) is not { Zone: Zone.Battlefield or Zone.Stack } obj)
+            return;
+        Emit(new BecameCopy(id, WithTextChanged(obj.Card, from, to, kind), untilTurn));
+        if (obj.Zone == Zone.Stack && State.Stack.LastOrDefault(x => x.Spell == id) is { } item)
+            Emit(new StackEffectsChanged(item.Id, WithWordReplaced(item.Effects, from, to, kind)));
+    }
+}

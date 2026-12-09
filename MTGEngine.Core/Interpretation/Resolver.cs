@@ -371,8 +371,9 @@ public static class Resolver
             return [];
         if (filter?.Zone is { } zone && Filters.ZonesOf(zone) is { Count: > 0 } wanted)
             return wanted.SelectMany(state.InZone);
+        // "Target spell or permanent": the stack and the battlefield both, when the kinds name something besides spells.
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Spell)) == true)
-            return state.InZone(Zone.Stack);
+            return filter.Kinds.Any(x => x.Value == nameof(ObjectKind.Permanent)) ? state.InZone(Zone.Stack).Concat(state.Battlefield) : state.InZone(Zone.Stack);
         if (filter?.Kinds?.Any(x => x.Value == nameof(ObjectKind.Card)) == true)
             return state.Objects.Values.Where(x => x.Zone != Zone.Battlefield && x.Zone != Zone.Stack);
         return state.Battlefield;
