@@ -2615,9 +2615,35 @@ public sealed partial class Game
         Emit(new Mutated(host.Id, spell.Id));
     }
 
-    /// <summary>"Enter as a copy of any creature, except … it has '…'": the copy as it enters followed only by abilities it is given.</summary>
+    /// <summary>
+    /// "Enter as a copy of any creature, except … it has '…'": the copy as it enters followed only by abilities it is given,
+    /// and "… when you do, exile that card" (what the copy was made of).
+    /// </summary>
     public static bool EntersAsCopyThenGains(Effect effect) =>
-        effect is Sequence { Steps: [BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } }, _, ..] } copying && copying.Steps.Skip(1).All(x => x is GrantAbility);
+        effect is Sequence { Steps: [BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } }, _, ..] } copying && copying.Steps.Skip(1).All(x => x is GrantAbility or WhenDone);
+
+    /// <summary>
+    /// "You may have this creature enter as a copy of any creature on the battlefield, except it's an illusion … and it has
+    /// '…'": the abilities given after the copy are among what it differs in (707.9b), so it has them only as a copy, and
+    /// a copy of it has them too.
+    /// </summary>
+    static Effect GainsAsExceptions(Effect effect)
+    {
+        if (effect is not Sequence { Steps: [var first, ..] } sequence || !EntersAsCopyThenGains(effect))
+            return effect;
+        var gains = sequence.Steps.Skip(1).OfType<GrantAbility>().ToList();
+        if (gains.Count == 0)
+            return effect;
+        BecomeCopy With(BecomeCopy copy) => copy with { Exceptions = [.. copy.Exceptions ?? [], .. gains] };
+        var copying = first switch
+        {
+            Optional { Effect: BecomeCopy copy } optional => optional with { Effect = With(copy) },
+            BecomeCopy copy => With(copy),
+            _ => first,
+        };
+        var after = sequence.Steps.Skip(1).Where(x => x is not GrantAbility).ToList();
+        return after.Count == 0 ? copying : new Sequence([copying, .. after]);
+    }
 
     /// <summary>Ascend on a permanent: its controller gets the city's blessing for the rest of the game once they control ten or more permanents.</summary>
     bool Ascend()
@@ -2641,6 +2667,8 @@ public sealed partial class Game
         {
             var changed = PhaseInWhenSourcesLeave();
             UpdateControl();
+            if (EndLapsedCopies())
+                changed = true;
             RevealStandingCards();
             StartEngines();
             if (Ascend())
@@ -2903,6 +2931,9 @@ public sealed partial class Game
                 // "Whenever a player taps a land for mana, … that land": the land is what the subject's binding names.
                 if (trigger.Bound is { } bound && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } subjectBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(subjectBinding, [TargetRef.Of(bound)]);
+                // "Whenever this equipment becomes attached to a creature, … that creature": the creature is what the other binding names.
+                else if (trigger.Bound is { } host && trigger.Ability.Trigger is ObjectEvent { Subject: Self, Events: ["BecomesAttached" or "BecomesUnattached"], Other: ObjectSelector { Binding: { } hostBinding } })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(hostBinding, [TargetRef.Of(host)]);
                 // "Whenever a creature blocks a black or red creature, the blocking creature gets +1/+1": each of the two
                 // is what its binding names.
                 else if (trigger.Bound is { } dealer && trigger.Ability.Trigger is EffectEvent { Effect: DealDamage { Source: ObjectSelector { Binding: { } dealerBinding } } })
@@ -3252,7 +3283,7 @@ public sealed partial class Game
         // "You may have this creature enter as a copy of any creature on the battlefield."
         foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
             if (line.Effect is BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } } || EntersAsCopyThenGains(line.Effect))
-                onEntry.Add(line.Effect);
+                onEntry.Add(GainsAsExceptions(line.Effect));
             // "You may have this land enter tapped as a copy of any land on the battlefield": asked as it enters, and tapped if so.
             else if (line.Effect is Optional { Effect: BecomeCopy { Verb: "EntersTappedAs" } tappedCopy }
                 && Decide(new YesNo(controller, $"Have {obj.Card.Name} enter tapped as a copy?")).Yes)

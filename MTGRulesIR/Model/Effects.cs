@@ -286,6 +286,9 @@ public sealed record KeepsName : Effect;
 /// </summary>
 public sealed record CountsAsNamed(string Name) : Effect;
 
+/// <summary>Among what a copy differs in: "except it doesn't copy that creature's color", the copy keeping the color of what became it.</summary>
+public sealed record KeepsColor : Effect;
+
 public sealed record PreventDamage(Quantity Amount, string Kind = null, Selector To = null, Selector Source = null, Duration Duration = null, bool ToAndBy = false, bool Divided = false) : Effect;
 
 public sealed record Reveal(Selector Player, Selector What) : Effect;

@@ -30,8 +30,11 @@ public sealed record GameObject(
     ObjectId? PairedWith = null,
     ImmutableHashSet<PlayerId> KnownTo = null,
     int Timestamp = 0,
-    ImmutableDictionary<string, int> CounterStamps = null)
+    ImmutableDictionary<string, int> CounterStamps = null,
+    ImmutableList<CopyLayer> CopyLayers = null)
 {
+    // CopyLayers: the copy effects on it that still last (layer 1), oldest first; Card is the latest one's copy, and
+    // OriginalCard what it is under them all (Copies.cs).
     // Timestamp: when the permanent entered the battlefield or was last attached (613.7), from GameState.Clock; the
     // order its static abilities' effects apply in among others of the same layer. CounterStamps: when a keyword
     // counter of each kind was last put on it ("put a flying counter on that creature" after it lost all abilities).

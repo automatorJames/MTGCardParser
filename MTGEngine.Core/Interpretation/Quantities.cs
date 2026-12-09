@@ -915,6 +915,8 @@ public static class Conditions
                     "OnTheBattlefield" => x.Zone == Zone.Battlefield,
                     "Exiled" => x.Zone == Zone.Exile,
                     "Attached" => x.Zone == Zone.Battlefield && x.AttachedTo is not null,
+                    // "For as long as this equipment remains attached to it": to the object the effect is about (a copy's, Game.CopyHolds).
+                    "AttachedToIt" => x.Zone == Zone.Battlefield && x.AttachedTo is { } on && ctx.TriggerSubject is { IsObject: true } it && it.Object == on,
                     // "If that equipment was attached to a creature": as it last was on the battlefield.
                     "WasAttached" => (x.Zone == Zone.Battlefield ? x.AttachedTo : state.LastKnownOf(x.Id)?.AttachedTo) is not null,
                     _ => false,

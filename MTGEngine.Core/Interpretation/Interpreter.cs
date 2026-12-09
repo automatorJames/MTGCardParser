@@ -766,8 +766,8 @@ public static class Interpreter
                     game.Emit(new PoolEmptied(player));
                 return ctx;
 
-            // "Except its name is {this}": read where the copy is made (BecomeCopy).
-            case KeepsName:
+            // "Except its name is {this}", "except it doesn't copy that creature's color": read where the copy is made (Game.WithExceptions).
+            case KeepsName or KeepsColor:
                 return ctx;
 
             // "For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."
@@ -921,16 +921,18 @@ public static class Interpreter
                     foreach (var original in originals.Select(state.Object).Where(x => x is not null))
                         for (var i = 0; i < count; i++)
                         {
-                            var token = game.CreateCopyToken(original.Card, creator);
+                            // "Except it's a 1/1", "except it has haste": what the token copy differs in is part of its copiable values (707.9b).
+                            var (copied, rest) = Game.WithExceptions(original.Card, null, copy.Stats is { Power: null or Fixed, Toughness: null or Fixed } fixedStats ? [new Animate(null, BaseStats: fixedStats), .. copy.Exceptions ?? []] : copy.Exceptions);
+                            var token = game.CreateCopyToken(copied, creator);
                             CreatedWith(game, ctx, [token, .. game.ExtraTokens]);
                             if (copy.Tapped)
                                 game.Tap(token);
                             if (copy.Attacking)
                                 game.Emit(new EnteredAttacking(token));
-                            if (copy.Stats is { } stats)
+                            if (copy.Stats is { } stats && stats is not { Power: null or Fixed, Toughness: null or Fixed })
                                 game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(token, 0, 0, [], null, stats), effect, ctx)));
                             // "It" in what the copy differs in is the token, whatever the trigger making it is about.
-                            foreach (var exception in copy.Exceptions ?? [])
+                            foreach (var exception in rest)
                                 Execute(exception, ctx with { Source = token, Last = [TargetRef.Of(token)], TriggerSubject = TargetRef.Of(token) });
                             copies.Add(TargetRef.Of(token));
                             copies.AddRange(game.ExtraTokens.Select(TargetRef.Of));
@@ -2114,6 +2116,18 @@ public static class Interpreter
                 if (until is null)
                     return Skipped(game, copy, "copy duration", ctx);
                 var copiers = copy.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Objects, ctx);
+                // "Until this aura leaves the battlefield", "for as long as this equipment remains attached to it": the copy
+                // lasts while its source stays where it is and the condition holds (Game.EndLapsedCopies); one whose source
+                // has already left does nothing.
+                CopyLayer lasts = null;
+                if (copy.Duration is While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } })
+                {
+                    var holder = ctx.Source is { } held ? state.Object(held) : null;
+                    if (copy.Duration is not While && holder is not { Zone: Zone.Battlefield })
+                        return ctx;
+                    lasts = new CopyLayer(null, While: (copy.Duration as While)?.Condition, Source: holder?.Id, SourceController: ctx.Controller,
+                        SourceZoneChanges: holder is { Zone: Zone.Battlefield } ? holder.ZoneChangeCount : -1);
+                }
                 // "Any creature on the battlefield" is chosen now; a target or reference is what it names.
                 var originals = copy.Of switch
                 {
@@ -2132,16 +2146,23 @@ public static class Interpreter
                 // "Except it enters with a shield counter on it if you control that creature": "that creature" is what was copied.
                 if (copy.Of is ObjectSelector { Binding: { } copiedBinding })
                     ctx = ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [copiedBinding] = [picked] } };
+                // "Each other creature you control becomes a copy of it": not the one copied.
+                if (copy.Objects is ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All, Other: true })
+                    copiers = copiers.Remove(original.Id);
                 foreach (var id in copiers)
                 {
-                    // "Except its name is {this}": the copy keeps the name of what became it.
-                    var copied = exceptions.Any(x => x is KeepsName or Sequence { Steps: [KeepsName, ..] }) && state.Object(id) is { } renamed ? original.Card with { Name = (renamed.OriginalCard ?? renamed.Card).Name } : original.Card;
-                    game.Emit(new BecameCopy(id, copied, until == -1 ? null : until));
+                    if (state.Object(id) is not { } copier)
+                        continue;
+                    // What the copy differs in is part of the copy (707.9b): "except its name is {this}", "it isn't legendary".
+                    var (copied, rest) = Game.WithExceptions(original.Card, copier, exceptions);
+                    if (lasts is not null && !game.CopyHolds(lasts, id))
+                        continue;
+                    game.Emit(new BecameCopy(id, copied, until == -1 ? null : until, lasts));
                     // A planeswalker entering as a copy enters with the copied loyalty (it entered as what it was, with none).
                     if (copy.Verb == "EntersAs" && copied.IsPlaneswalker && copied.Loyalty is { } startingLoyalty && game.State.Object(id)?.CountersOf("loyalty") == 0)
                         game.Emit(new CountersChanged(id, "loyalty", startingLoyalty));
                     // "It" in what the copy differs in is the copy, not what the trigger is about.
-                    foreach (var exception in exceptions)
+                    foreach (var exception in rest)
                         Execute(exception, ctx with { Source = id, Last = [TargetRef.Of(id)], TriggerSubject = ctx.TriggerSubject is null ? null : TargetRef.Of(id) });
                 }
                 return ctx;

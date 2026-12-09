@@ -123,7 +123,10 @@ public sealed record SpellCopied(StackItem Item) : GameEvent;
 public sealed record TargetsChanged(int StackId, ImmutableList<TargetRef> Targets, ImmutableList<int> Counts = null) : GameEvent;
 /// <summary>A spell's effects rewritten on the stack: its text changed (Game.ChangeText).</summary>
 public sealed record StackEffectsChanged(int StackId, ImmutableList<Effect> Effects) : GameEvent;
-public sealed record BecameCopy(ObjectId Object, CardDefinition Copy, int? UntilTurn) : GameEvent;
+/// <summary>An object becoming a copy (layer 1) until a turn ends, for good, or for as long as <paramref name="Lasts"/> says (Copies.cs).</summary>
+public sealed record BecameCopy(ObjectId Object, CardDefinition Copy, int? UntilTurn, CopyLayer Lasts = null) : GameEvent;
+/// <summary>A copy effect that lasted "for as long as …" or "until this leaves the battlefield" ending: the object is what the copies under it make it.</summary>
+public sealed record CopyEnded(ObjectId Object, CopyLayer Layer) : GameEvent;
 /// <param name="KnownBy">"Exile it face down": the one player who knows the card (the one who exiled it).</param>
 public sealed record TurnedFace(ObjectId Object, bool FaceDown, PlayerId? KnownBy = null) : GameEvent;
 /// <summary>A two-faced object turned to its other face: a transforming card's back face, a flip card's flipped half, or back to the front.</summary>
@@ -345,6 +348,7 @@ public static class Reducer
                     Transformed = keepsFace && obj.Transformed,
                     FrontFace = keepsFace ? obj.FrontFace : null,
                     CopyUntilTurn = null,
+                    CopyLayers = null,
                     Zone = moved.To,
                     Controller = moved.Controller,
                     Tapped = entering && moved.Tapped,
@@ -621,13 +625,18 @@ public static class Reducer
             case TemporaryEffectEnded ended:
                 return state with { Temporary = state.Temporary.Remove(ended.Effect) };
 
-            case TemporaryEffectsExpired expired when state.Objects.Values.Any(x => x.CopyUntilTurn is { } until && until <= expired.Turn):
+            // A copy effect "until end of turn" ends: the object is what the copy effects still lasting make it (a clone
+            // made a copy of something else until end of turn is the clone's copy again, not the clone).
+            case TemporaryEffectsExpired expired when state.Objects.Values.Any(x => x.CopyLayers?.Any(layer => layer.UntilTurn is { } until && until <= expired.Turn) == true):
             {
                 var reverted = state;
-                foreach (var copy in state.Objects.Values.Where(x => x.CopyUntilTurn is { } until && until <= expired.Turn))
-                    reverted = reverted.WithObject(copy with { Card = copy.OriginalCard ?? copy.Card, OriginalCard = null, CopyUntilTurn = null });
+                foreach (var copy in state.Objects.Values.Where(x => x.CopyLayers?.Any(layer => layer.UntilTurn is { } until && until <= expired.Turn) == true))
+                    reverted = reverted.WithObject(CopyLayer.Without(copy, layer => layer.UntilTurn is { } until && until <= expired.Turn));
                 return ApplyCore(reverted, expired);
             }
+
+            case CopyEnded ended:
+                return state.Object(ended.Object) is { CopyLayers: not null } layered ? state.WithObject(CopyLayer.Without(layered, layer => layer == ended.Layer)) : state;
 
             case TemporaryEffectsExpired expired:
                 return state with
@@ -647,9 +656,14 @@ public static class Reducer
                 };
 
             case BecameCopy copied:
-                return state.Object(copied.Object) is { } copier
-                    ? state.WithObject(copier with { OriginalCard = copier.OriginalCard ?? copier.Card, Card = copied.Copy with { IsToken = copier.Card.IsToken }, CopyUntilTurn = copied.UntilTurn })
-                    : state;
+            {
+                if (state.Object(copied.Object) is not { } copier)
+                    return state;
+                var layer = (copied.Lasts ?? new CopyLayer(null)) with { Copy = copied.Copy with { IsToken = copier.Card.IsToken }, UntilTurn = copied.UntilTurn };
+                // The latest copy effect sets every copiable value (613.2a, timestamps): one with no end leaves nothing under it to return to.
+                var layers = layer.Ends ? (copier.CopyLayers ?? []).Add(layer) : [layer];
+                return state.WithObject(copier with { OriginalCard = copier.OriginalCard ?? copier.Card, Card = layer.Copy, CopyUntilTurn = copied.UntilTurn, CopyLayers = layers });
+            }
 
             case Paired paired:
             {

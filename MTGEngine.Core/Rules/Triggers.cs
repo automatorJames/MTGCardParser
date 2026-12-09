@@ -912,6 +912,9 @@ public static class Triggers
                     Subject(trigger, fromGraveyard.Object, source, after, before: null, under: trigger.UnderControlOf),
                 "EntersFromYourGraveyard" when evt is ZoneMoved { To: Zone.Battlefield, From: Zone.Graveyard } fromYours && after.Object(fromYours.Object)?.Owner == source.Controller =>
                     Subject(trigger, fromYours.Object, source, after, before: null, under: trigger.UnderControlOf),
+                // "When this creature enters from your hand": put onto the battlefield from there (ninjutsu), not cast.
+                "EntersFromYourHand" when evt is ZoneMoved { To: Zone.Battlefield, From: Zone.Hand } fromHand && after.Object(fromHand.Object)?.Owner == source.Controller =>
+                    Subject(trigger, fromHand.Object, source, after, before: null, under: trigger.UnderControlOf),
                 "Dies" or "Die" or "IsPutIntoAGraveyardFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } died =>
                     Subject(trigger, died.Object, source, after, before),
                 "IsPutIntoAGraveyardFromAnywhere" or "IsPutIntoAGraveyard" when evt is ZoneMoved { To: Zone.Graveyard } toGraveyard =>
@@ -1070,13 +1073,15 @@ public static class Triggers
                 "ControlGained" when evt is ControlChanged gained && gained.Controller == source.Controller =>
                     Subject(trigger, gained.Object, source, after, before),
                 // "Whenever an aura becomes attached to this creature": attached after entering, or entering attached.
+                // "Whenever this equipment becomes attached to a creature, tap that creature": of this permanent's own attaching,
+                // the trigger is about what it became attached to (as "that creature" and "another target creature" read it).
                 "BecomesAttached" when evt is Attached { To: { } attachedHost } attachedEvt && (trigger.Other is not Self || attachedHost == source.Id) =>
-                    Subject(trigger, attachedEvt.Attachment, source, after, before) is { Fires: true } m5 ? m5 with { Bound = attachedHost } : null,
+                    Subject(trigger, attachedEvt.Attachment, source, after, before) is { Fires: true } m5 ? m5 with { Bound = attachedHost, Subject = trigger.Subject is Self ? TargetRef.Of(attachedHost) : m5.Subject } : null,
                 "BecomesAttached" when evt is ZoneMoved { To: Zone.Battlefield, AttachTo: { } enteringHost } enteringAttached && (trigger.Other is not Self || enteringHost == source.Id) =>
-                    Subject(trigger, enteringAttached.Object, source, after, before) is { Fires: true } m6 ? m6 with { Bound = enteringHost } : null,
-                // "Whenever this equipment becomes unattached from a permanent": what it was attached to is bound.
+                    Subject(trigger, enteringAttached.Object, source, after, before) is { Fires: true } m6 ? m6 with { Bound = enteringHost, Subject = trigger.Subject is Self ? TargetRef.Of(enteringHost) : m6.Subject } : null,
+                // "Whenever this equipment becomes unattached from a permanent, destroy that permanent": what it was attached to is bound, and what it's about.
                 "BecomesUnattached" when evt is Attached { To: null } detached && before.Object(detached.Attachment)?.AttachedTo is { } wasOn =>
-                    Subject(trigger, detached.Attachment, source, after, before) is { Fires: true } m7 ? m7 with { Bound = wasOn } : null,
+                    Subject(trigger, detached.Attachment, source, after, before) is { Fires: true } m7 ? m7 with { Bound = wasOn, Subject = trigger.Subject is Self ? TargetRef.Of(wasOn) : m7.Subject } : null,
                 "Transforms" or "EntersOrTransforms" or "TransformsInto" when evt is Transformed transformed =>
                     Subject(trigger, transformed.Object, source, after, before),
                 // "When this creature exploits a creature": the exploit sacrificed something; "that creature" is what was sacrificed.
