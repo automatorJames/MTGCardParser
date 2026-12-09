@@ -281,8 +281,14 @@ public static class Reducer
 
             case ObjectCreated created:
             {
-                var next = state with { Objects = state.Objects.SetItem(created.Object.Id, created.Object), NextObjectId = Math.Max(state.NextObjectId, created.Object.Id.Value + 1) };
                 var obj = created.Object;
+                // A permanent or emblem created where it works gets its timestamp as it's created.
+                if (obj.Zone is Zone.Battlefield or Zone.Command)
+                {
+                    obj = obj with { Timestamp = state.Clock + 1 };
+                    state = state with { Clock = state.Clock + 1 };
+                }
+                var next = state with { Objects = state.Objects.SetItem(obj.Id, obj), NextObjectId = Math.Max(state.NextObjectId, obj.Id.Value + 1) };
                 if (obj.Zone is Zone.Library or Zone.Hand or Zone.Graveyard or Zone.Exile)
                 {
                     var owner = next.Player(obj.Owner);
@@ -319,6 +325,9 @@ public static class Reducer
                     next = next with { LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
                 // A two-faced card keeps its face from the stack to the battlefield; anywhere else it's front face up.
                 var keepsFace = moved.To is Zone.Battlefield or Zone.Stack;
+                // A permanent gets a new timestamp as it enters (613.7d).
+                if (entering)
+                    next = next with { Clock = next.Clock + 1 };
                 next = next.WithObject(obj with
                 {
                     // A copy is a copy only while it stays where it became one.
@@ -333,6 +342,7 @@ public static class Reducer
                     Damage = 0,
                     EnteredThisTurn = entering,
                     Counters = entering ? obj.Counters : null,
+                    CounterStamps = entering ? obj.CounterStamps : null,
                     AttachedTo = entering ? moved.AttachTo : null,
                     // A curse enchants a player.
                     AttachedToPlayer = entering ? moved.AttachToPlayer : null,
@@ -354,6 +364,7 @@ public static class Reducer
                     KnownTo = moved.To is Zone.Hand or Zone.Library
                         ? moved.From is Zone.Hand or Zone.Library ? obj.KnownTo : [.. state.PlayerIds]
                         : null,
+                    Timestamp = entering ? next.Clock : 0,
                 });
                 // Attachments to something that left come off.
                 foreach (var attached in next.Objects.Values.Where(x => x.AttachedTo == obj.Id))
@@ -455,6 +466,12 @@ public static class Reducer
                 if (obj is null)
                     return state;
                 var amount = obj.CountersOf(counters.Kind) + counters.Delta;
+                // A keyword counter put on a permanent gives it the keyword from then on: its timestamp is when it was put (613.7).
+                if (counters.Delta > 0 && Characteristics.KeywordCounters.Contains(counters.Kind))
+                {
+                    state = state with { Clock = state.Clock + 1 };
+                    obj = obj with { CounterStamps = (obj.CounterStamps ?? ImmutableDictionary<string, int>.Empty).SetItem(counters.Kind, state.Clock) };
+                }
                 return state.WithObject(obj with { Counters = amount <= 0 ? obj.CounterMap.Remove(counters.Kind) : obj.CounterMap.SetItem(counters.Kind, amount) });
             }
 
@@ -588,8 +605,9 @@ public static class Reducer
             case BandFormed band:
                 return state with { Bands = state.BandList.Add(band.Members) };
 
+            // An effect gets its timestamp as it begins.
             case TemporaryEffectAdded temporary:
-                return state with { Temporary = state.Temporary.Add(temporary.Effect) };
+                return state with { Temporary = state.Temporary.Add(temporary.Effect with { Timestamp = state.Clock + 1 }), Clock = state.Clock + 1 };
 
             case TemporaryEffectEnded ended:
                 return state with { Temporary = state.Temporary.Remove(ended.Effect) };
@@ -772,8 +790,11 @@ public static class Reducer
             case ControlChanged control:
                 return state.Object(control.Object) is { } controlled ? state.WithObject(controlled with { Controller = control.Controller, EnteredThisTurn = true }) : state;
 
+            // An aura or equipment attached to an object gets a new timestamp (613.7e).
             case Attached attached:
-                return state.Object(attached.Attachment) is { } attachment ? state.WithObject(attachment with { AttachedTo = attached.To }) : state;
+                return state.Object(attached.Attachment) is { } attachment
+                    ? state.WithObject(attachment with { AttachedTo = attached.To, Timestamp = attached.To is null ? attachment.Timestamp : state.Clock + 1 }) with { Clock = attached.To is null ? state.Clock : state.Clock + 1 }
+                    : state;
 
             case CastOptionsChosen options:
             {

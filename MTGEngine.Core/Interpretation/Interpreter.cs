@@ -1021,11 +1021,12 @@ public static class Interpreter
                 if (until is null && pump.Duration is not null)
                     return Skipped(game, pump, $"duration {pump.Duration.GetType().Name}", ctx);
                 var granted = pump.Remove ? null : GrantedNow(given);
+                // "Target creature loses flying until end of turn": the keywords taken away, in their turn among the effects that give them (Characteristics).
                 foreach (var id in objects)
-                    // "Target creature loses flying until end of turn": the keywords taken away, marked so (Characteristics.LosesKeyword).
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, power, toughness, pump.Remove ? keywords.Select(x => Characteristics.LosesKeyword + x).ToImmutableList() : keywords, until == -1 ? null : until, pump.BaseStats,
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, power, toughness, pump.Remove ? [] : keywords, until == -1 ? null : until, pump.BaseStats,
                         Abilities: granted,
-                        KeywordCosts: pump.Remove || pump.Keywords is null || !pump.Keywords.Any(x => x.Cost is not null) ? null : pump.Keywords.Where(x => x.Cost is not null).ToImmutableList()), effect, ctx)));
+                        KeywordCosts: pump.Remove || pump.Keywords is null || !pump.Keywords.Any(x => x.Cost is not null) ? null : pump.Keywords.Where(x => x.Cost is not null).ToImmutableList(),
+                        LosesKeywords: pump.Remove && keywords.Count > 0 ? keywords : null), effect, ctx)));
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
@@ -1222,8 +1223,9 @@ public static class Interpreter
             case LoseAllAbilities lose:
             {
                 var objects = Resolver.Objects(lose.Objects, ctx);
+                // "… except mana abilities": those stay (Characteristics).
                 foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], null, LosesAbilities: true), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], null, LosesAbilities: true, KeepsManaAbilities: lose.Except == Characteristics.ManaAbilities), effect, ctx)));
                 return ctx;
             }
 
@@ -3311,6 +3313,21 @@ public static class Interpreter
             var options = Choices.Options(kind, chooser, ctx, choose.Except);
             if (options is not { Count: > 0 })
                 return Skipped(game, choose, $"choice of {kind}", ctx);
+            // "As this enchantment enters, choose two basic land types": two different ones, the first and the second.
+            if (kind == Choices.TwoBasicLandTypes)
+            {
+                var first = options[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose the first basic land type", options)).Index, 0, options.Count - 1)];
+                var rest = options.Remove(first);
+                var second = rest[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose the second basic land type", rest)).Index, 0, rest.Count - 1)];
+                game.Emit(new ChoiceMade(chooser, Choices.FirstLandType, first));
+                game.Emit(new ChoiceMade(chooser, Choices.SecondLandType, second));
+                if (ctx.Source is { } holder)
+                {
+                    game.Emit(new ChoiceRecorded(holder, Choices.FirstLandType, first));
+                    game.Emit(new ChoiceRecorded(holder, Choices.SecondLandType, second));
+                }
+                return ctx;
+            }
             var value = options[Math.Clamp(game.Decide(new ChooseOne(chooser, $"Choose a {kind}", options)).Index, 0, options.Count - 1)];
             game.Emit(new ChoiceMade(chooser, kind, value));
             if (ctx.Source is { } source)

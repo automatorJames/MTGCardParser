@@ -102,8 +102,8 @@ public sealed record KeywordActionBonus(string Action, Quantity Extra) : Effect;
 /// <summary>Creatures that must block an attacker if able.</summary>
 public sealed record MustBlock(Selector Blockers, Selector Attacker, Duration Duration = null) : Effect;
 
-/// <summary>Objects losing all abilities.</summary>
-public sealed record LoseAllAbilities(Selector Objects) : Effect;
+/// <summary>Objects losing all abilities; <paramref name="Except"/> names what they keep ("ManaAbilities": "all lands lose all abilities except mana abilities").</summary>
+public sealed record LoseAllAbilities(Selector Objects, string Except = null) : Effect;
 
 /// <summary>Damage dealt to one recipient: the amount (null for damage of no stated amount, as a replacement's condition speaks of it) and, when the portion says so, its kind (combat, noncombat).</summary>
 public sealed record DamagePortion(Quantity Amount, Selector To, string Kind = null) : IrNode;

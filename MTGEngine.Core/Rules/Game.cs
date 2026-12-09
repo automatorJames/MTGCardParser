@@ -2642,7 +2642,9 @@ public sealed partial class Game
                     }
                 }
                 // A saga is sacrificed once its last chapter has triggered and left the stack: not while that chapter is on the stack, nor before its lore counters have been read for triggers.
+                // (Only a saga with chapter abilities now: one that lost them, "all lands lose all abilities except mana abilities", stays, 714.4.)
                 if (obj.Card.IsSaga && obj.Card.FinalChapter is { } final && obj.CountersOf("lore") >= final && !State.Stack.Any(x => x.Source == obj.Id && x.Kind == StackKind.Triggered)
+                    && Characteristics.AbilitiesOf(State, obj).Any(x => x is ChapterAbility)
                     && !_pending.Any(x => x.Event is CountersChanged { Kind: "lore", Delta: > 0 } lore && lore.Object == obj.Id))
                 {
                     Sacrifice(obj.Controller, obj.Id);

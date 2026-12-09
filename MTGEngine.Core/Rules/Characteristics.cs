@@ -3,7 +3,8 @@ namespace MTGEngine.Core;
 /// <summary>
 /// An object's characteristics as they are now: printed values, then counters, temporary effects, and the static
 /// abilities of permanents on the battlefield. A light version of the layer system: type, subtype and color changes
-/// first, then abilities, then power and toughness - enough for anthems, pumps, +1/+1 counters, keyword grants,
+/// first, then abilities, then power and toughness, the type changes and the abilities given and taken each in timestamp
+/// order (613.7) - enough for anthems, pumps, +1/+1 counters, keyword grants,
 /// granted abilities, combat restrictions, losing all abilities, animation and "nonbasic lands are mountains".
 /// </summary>
 public sealed record Characteristics(
@@ -19,8 +20,11 @@ public sealed record Characteristics(
     ImmutableList<CombatRule> CombatRules = null,
     ImmutableHashSet<string> Supertypes = null,
     int? BasePower = null,
-    int? BaseToughness = null)
+    int? BaseToughness = null,
+    bool NoIntrinsicMana = false)
 {
+    // NoIntrinsicMana: it lost all abilities, the mana ability its basic land types give it (305.6) among them.
+
     public ImmutableList<CombatRule> Rules => CombatRules ?? ImmutableList<CombatRule>.Empty;
 
     /// <remarks>"Hexproof from [quality]" is a hexproof ability, so what asks for hexproof finds it ("creatures with hexproof");
@@ -120,9 +124,6 @@ public sealed record Characteristics(
             _ => named,
         };
 
-    /// <summary>How a lasting effect's keyword list names a keyword it takes away ("-Flying"): "loses flying until end of turn".</summary>
-    public const string LosesKeyword = "-";
-
     /// <summary>
     /// A keyword taken away: "loses hexproof" its hexproof from a quality too (a hexproof ability), "loses all landwalk
     /// abilities" each landwalk; "loses protection from black" leaves any other protection it has.
@@ -220,7 +221,10 @@ public sealed record Characteristics(
         var lost = false;
 
         var temporary = state.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(state)).ToList();
-        var statics = withStatics ? StaticEffects(state).Where(x => Applies(state, x.Objects, x.Source, obj)).ToList() : [];
+        // A type change whose reach depends on the types an object has ("basic lands of the first chosen type are …") is
+        // judged on the types as the other changes leave them, after them (613.8).
+        var dependent = withStatics && obj.Zone == Zone.Battlefield ? StaticEffects(state).Where(x => ReadsTypes(x.Objects) && TypeChangeOf(x.Effect, x.Source) is not null).ToList() : [];
+        var statics = withStatics ? StaticEffects(state).Where(x => (dependent.Count == 0 || !dependent.Contains(x)) && Applies(state, x.Objects, x.Source, obj)).ToList() : [];
         // Inside a condition or a count, statics are left out so nothing can recurse; but those that state no condition
         // and only say what a thing is ("each land is a swamp in addition to its other land types", "permanents with ice
         // counters on them are snow", "equipped creature is every creature type") are still read, so "as long as you
@@ -233,7 +237,8 @@ public sealed record Characteristics(
             finally { _readingPlain = false; }
         }
 
-        // Types, subtypes and colors (layers 4 and 5): statics, then effects for a while in the order they began.
+        // Types, subtypes and colors (layers 4 and 5): statics and effects for a while in timestamp order (613.7) — a
+        // static's from when its source entered or was attached, an effect's from when it began; on a tie, statics first.
         var loseLandAbilities = false;
         var loseCreatureTypes = false;
         void Change(TypeChange change)
@@ -273,12 +278,27 @@ public sealed record Characteristics(
                 loseCreatureTypes = true;
             }
         }
-        foreach (var (effect, _, source) in statics)
-            Change(TypeChangeOf(effect, source));
-        foreach (var (effect, _, source) in plain)
-            Change(TypeChangeOf(effect, source));
+        List<(int Stamp, int Order, TypeChange Change)> typeChanges = [];
+        foreach (var (effect, _, source) in statics.Concat(plain))
+            if (TypeChangeOf(effect, source) is { } change)
+                typeChanges.Add((source.Timestamp, typeChanges.Count, change));
         foreach (var effect in temporary)
-            Change(effect.TypeChange);
+            if (effect.TypeChange is { } change)
+                typeChanges.Add((effect.Timestamp, typeChanges.Count, change));
+        foreach (var (_, _, change) in typeChanges.OrderBy(x => x.Stamp).ThenBy(x => x.Order))
+            Change(change);
+        // The dependent ones, each once, the first in timestamp order that reaches the object as it is by then: one that
+        // a later one makes reach it ("forests are islands" after "islands are swamps"… made a forest) still applies.
+        if (dependent.Count > 0)
+        {
+            var pending = dependent.OrderBy(x => x.Source.Timestamp).ToList();
+            for (var at = pending.FindIndex(Reaches); at >= 0; at = pending.FindIndex(Reaches))
+            {
+                Change(TypeChangeOf(pending[at].Effect, pending[at].Source));
+                pending.RemoveAt(at);
+            }
+            bool Reaches((Effect Effect, Selector Objects, GameObject Source) x) => ReachesNow(((ObjectSelector)x.Objects).Filter, x.Source, types, subtypes, supertypes);
+        }
         if (loseLandAbilities)
             foreach (var printed in card.Abilities)
                 abilities.Remove(printed);
@@ -289,12 +309,6 @@ public sealed record Characteristics(
             {
                 if (stats.Power is Fixed p) power = p.Value;
                 if (stats.Toughness is Fixed t) toughness = t.Value;
-            }
-            if (effect.LosesAbilities)
-            {
-                lost = true;
-                keywords.Clear();
-                abilities.Clear();
             }
         }
 
@@ -337,15 +351,17 @@ public sealed record Characteristics(
         var baseToughness = toughness;
 
         // Every +X/+Y counter counts, not only +1/+1 and -1/-1: Wall of Roots' -0/-1, a +1/+0 or a +0/+2.
+        List<(int Stamp, string Keyword)> counted = [];
         foreach (var (kind, count) in obj.CounterMap)
             if (StatCounter(kind) is var (dp, dt))
             {
                 power += dp * count;
                 toughness += dt * count;
             }
-            // "Put a flying counter on it": a permanent has the keyword of a keyword counter on it.
+            // "Put a flying counter on it": a permanent has the keyword of a keyword counter on it, from when it was put
+            // (with the other abilities given and taken, below).
             else if (count > 0 && KeywordCounters.Contains(kind))
-                keywords.Add(kind.ToLowerInvariant() switch { "firststrike" => "FirstStrike", "doublestrike" => "DoubleStrike", _ => CardDefinition.Normalize(kind) });
+                counted.Add((obj.CounterStamps?.GetValueOrDefault(kind) ?? 0, kind.ToLowerInvariant() switch { "firststrike" => "FirstStrike", "doublestrike" => "DoubleStrike", _ => CardDefinition.Normalize(kind) }));
 
         // "Each creature card in your graveyard has unearth {2}{b}": what permanents give a card where it is.
         if (withStatics && obj.Zone is Zone.Hand or Zone.Graveyard)
@@ -360,31 +376,133 @@ public sealed record Characteristics(
         {
             power += effect.Power;
             toughness += effect.Toughness;
-            foreach (var keyword in effect.Keywords)
-                // "Target creature loses flying until end of turn": a keyword the effect takes away.
-                if (keyword.StartsWith(LosesKeyword, StringComparison.Ordinal))
-                    Lose(keywords, keyword[LosesKeyword.Length..]);
-                else
-                    keywords.Add(CardDefinition.Normalize(keyword));
             foreach (var restriction in effect.Restrictions ?? [])
                 restrictions.Add(restriction);
             rules.AddRange(effect.CombatRules ?? []);
-            foreach (var ability in effect.Abilities ?? [])
+        }
+
+        // Abilities (layer 6): what statics and effects for a while give and take away, in timestamp order — "all
+        // creatures lose all abilities" takes what an older effect gave, not what a newer one gives.
+        var noIntrinsicMana = false;
+        List<(int Stamp, int Order, Effect Static, GameObject Source, TemporaryEffect Temporary, string Counter)> layer6 = [];
+        foreach (var (stamp, keyword) in counted)
+            layer6.Add((stamp, layer6.Count, null, null, null, keyword));
+        foreach (var (effect, _, source) in statics.Concat(plain))
+            if (effect is Pump { Keywords.Count: > 0 } or Animate or GrantAbility or GainAbilitiesOf or LoseAllAbilities)
+                layer6.Add((source.Timestamp, layer6.Count, effect, source, null, null));
+        foreach (var effect in temporary)
+            if (effect.Keywords.Count > 0 || effect.Abilities is { Count: > 0 } || effect.LosesAbilities || effect.LosesKeywords is { Count: > 0 })
+                layer6.Add((effect.Timestamp, layer6.Count, null, null, effect, null));
+        foreach (var (_, _, effect, source, held, counter) in layer6.OrderBy(x => x.Stamp).ThenBy(x => x.Order))
+        {
+            if (counter is not null)
             {
-                abilities.Add(ability);
-                if (ability is KeywordLine line)
+                keywords.Add(counter);
+                continue;
+            }
+            if (held is not null)
+            {
+                if (held.LosesAbilities)
+                    LoseAll(held.KeepsManaAbilities);
+                // "Target creature loses flying until end of turn": a keyword the effect takes away.
+                foreach (var keyword in held.LosesKeywords ?? [])
+                    Lose(keywords, CardDefinition.Normalize(keyword));
+                foreach (var keyword in held.Keywords)
+                    keywords.Add(CardDefinition.Normalize(keyword));
+                foreach (var ability in held.Abilities ?? [])
                 {
-                    foreach (var keyword in line.Keywords)
-                        keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
-                    abilities.AddRange(KeywordAbilities.Expand([line], false).Skip(1));
+                    abilities.Add(ability);
+                    if (ability is KeywordLine line)
+                    {
+                        foreach (var keyword in line.Keywords)
+                            keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
+                        abilities.AddRange(KeywordAbilities.Expand([line], false).Skip(1));
+                    }
                 }
+                if (held.Keywords.Count > 0 || held.Abilities is { Count: > 0 })
+                    lost = false;
+                continue;
+            }
+            switch (effect)
+            {
+                case Pump pump:
+                    foreach (var keyword in pump.Keywords)
+                    {
+                        foreach (var named in KeywordAbilities.NamesOf(keyword).Select(x => ChosenBySource(x, source, obj)))
+                            if (pump.Remove)
+                                Lose(keywords, named);
+                            else
+                                keywords.Add(named);
+                        // "Has ward {2}", "Equipment you control have equip {0}": a keyword with a cost is an ability of its own,
+                        // as it is where a card prints it.
+                        if (!pump.Remove && keyword is { Cost: not null, Keyword: "Ward" or "Equip" })
+                            abilities.AddRange(KeywordAbilities.Expand([new KeywordLine([keyword])], false).Skip(1));
+                        // "Enchanted creature has trample and annihilator 2", "has flanking", "other creatures you control have
+                        // exalted": what the keyword does comes with it, as where a card prints it. A permanent's only: a card
+                        // elsewhere gets its granted keywords' abilities where it is (Game.GrantedInZone), a spell its affinity as it's cast.
+                        else if (!pump.Remove && obj.Zone == Zone.Battlefield)
+                            abilities.AddRange(Game.GrantedAbilities(keyword));
+                    }
+                    if (!pump.Remove)
+                        lost = false;
+                    break;
+                case Animate animate:
+                    foreach (var keyword in animate.Keywords ?? [])
+                        keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
+                    // "Is every creature type": what changeling says.
+                    if (animate.AllCreatureTypes)
+                        keywords.Add("Changeling");
+                    break;
+                case GrantAbility grant:
+                    abilities.Add(grant.Ability);
+                    // "… has '{t}: … activate only as a sorcery.'": the limit follows the ability it limits, as on a card.
+                    if (grant.Limits is not null)
+                        abilities.Add(grant.Limits);
+                    if (grant.Ability is KeywordLine line)
+                    {
+                        foreach (var keyword in line.Keywords)
+                            keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
+                        abilities.AddRange(KeywordAbilities.Expand([line], false).Skip(1));
+                    }
+                    foreach (var keyword in grant.Alongside ?? [])
+                        keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
+                    lost = false;
+                    break;
+                case GainAbilitiesOf gained:
+                    abilities.AddRange(GainedAbilities(state, gained, EffectContext.Snapshot(state, source.Controller, source.Id)));
+                    break;
+                case LoseAllAbilities lose:
+                    LoseAll(lose.Except == ManaAbilities);
+                    break;
             }
         }
 
-        foreach (var (effect, _, _) in plain)
-            if (effect is Pump { Keywords: { } said })
-                foreach (var keyword in said)
-                    keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
+        // "Loses all abilities": every one, and the mana ability its land types give it (305.6) with them; "… except mana
+        // abilities": its mana abilities stay, each with the rules that follow it ("spend this mana only to …").
+        void LoseAll(bool exceptMana)
+        {
+            keywords.Clear();
+            if (!exceptMana)
+            {
+                lost = true;
+                noIntrinsicMana = true;
+                abilities.Clear();
+                return;
+            }
+            var kept = new List<Ability>();
+            var keeping = false;
+            foreach (var ability in abilities)
+            {
+                if (ability is ActivatedAbility { Effect: var made })
+                    keeping = Game.IsManaEffect(made);
+                else if (ability is not (ActivationLimits or StaticAbility { Effect: ManaRestriction }))
+                    keeping = false;
+                if (keeping)
+                    kept.Add(ability);
+            }
+            abilities.Clear();
+            abilities.AddRange(kept);
+        }
 
         foreach (var (effect, _, source) in statics)
             switch (effect)
@@ -412,32 +530,8 @@ public sealed record Characteristics(
                     }
                     power += factor * Amount(pump.Power);
                     toughness += factor * Amount(pump.Toughness);
-                    foreach (var keyword in pump.Keywords ?? [])
-                    {
-                        foreach (var named in KeywordAbilities.NamesOf(keyword).Select(x => ChosenBySource(x, source, obj)))
-                            if (pump.Remove)
-                                Lose(keywords, named);
-                            else
-                                keywords.Add(named);
-                        // "Has ward {2}", "Equipment you control have equip {0}": a keyword with a cost is an ability of its own,
-                        // as it is where a card prints it.
-                        if (!pump.Remove && keyword is { Cost: not null, Keyword: "Ward" or "Equip" })
-                            abilities.AddRange(KeywordAbilities.Expand([new KeywordLine([keyword])], false).Skip(1));
-                        // "Enchanted creature has trample and annihilator 2", "has flanking", "other creatures you control have
-                        // exalted": what the keyword does comes with it, as where a card prints it. A permanent's only: a card
-                        // elsewhere gets its granted keywords' abilities where it is (Game.GrantedInZone), a spell its affinity as it's cast.
-                        else if (!pump.Remove && obj.Zone == Zone.Battlefield)
-                            abilities.AddRange(Game.GrantedAbilities(keyword));
-                    }
                     break;
                 }
-                case Animate animate:
-                    foreach (var keyword in animate.Keywords ?? [])
-                        keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
-                    // "Is every creature type": what changeling says.
-                    if (animate.AllCreatureTypes)
-                        keywords.Add("Changeling");
-                    break;
                 case CombatRestriction { By: null, If: null, Modifiers: null or { Count: 0 }, Recipient: null } restriction:
                     foreach (var cant in restriction.Cant)
                         restrictions.Add(cant);
@@ -492,33 +586,11 @@ public sealed record Characteristics(
                 case CantBeTargeted cantBe when TargetingBar(cantBe) is { } bar:
                     restrictions.Add(bar);
                     break;
-                case GrantAbility grant:
-                    abilities.Add(grant.Ability);
-                    // "… has '{t}: … activate only as a sorcery.'": the limit follows the ability it limits, as on a card.
-                    if (grant.Limits is not null)
-                        abilities.Add(grant.Limits);
-                    if (grant.Ability is KeywordLine line)
-                    {
-                        foreach (var keyword in line.Keywords)
-                            keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
-                        abilities.AddRange(KeywordAbilities.Expand([line], false).Skip(1));
-                    }
-                    foreach (var keyword in grant.Alongside ?? [])
-                        keywords.UnionWith(KeywordAbilities.NamesOf(keyword));
-                    break;
                 case AssignsDamageByToughness:
                     restrictions.Add("AssignsDamageByToughness");
                     break;
                 case AssignsDamageAsThoughUnblocked:
                     restrictions.Add("AssignsDamageAsThoughUnblocked");
-                    break;
-                case GainAbilitiesOf gained:
-                    abilities.AddRange(GainedAbilities(state, gained, EffectContext.Snapshot(state, source.Controller, source.Id)));
-                    break;
-                case LoseAllAbilities:
-                    lost = true;
-                    keywords.Clear();
-                    abilities.Clear();
                     break;
             }
 
@@ -529,7 +601,32 @@ public sealed record Characteristics(
             if (effect is CantHaveKeywords cant)
                 foreach (var keyword in cant.Keywords)
                     keywords.Remove(CardDefinition.Normalize(keyword));
-        return new Characteristics(power, toughness, keywords.ToImmutable(), types, subtypes, colors, lost, restrictions.ToImmutable(), abilities.ToImmutable(), rules.ToImmutable(), supertypes, BasePower: basePower, BaseToughness: baseToughness);
+        return new Characteristics(power, toughness, keywords.ToImmutable(), types, subtypes, colors, lost, restrictions.ToImmutable(), abilities.ToImmutable(), rules.ToImmutable(), supertypes, BasePower: basePower, BaseToughness: baseToughness, NoIntrinsicMana: noIntrinsicMana);
+    }
+
+    /// <summary>What "all lands lose all abilities except mana abilities" keeps.</summary>
+    public const string ManaAbilities = "ManaAbilities";
+
+    /// <summary>
+    /// Whether a static's selector reaches objects by the types they have in a way <see cref="ReachesNow"/> judges as the
+    /// type changes go: "basic lands of the first chosen type".
+    /// </summary>
+    static bool ReadsTypes(Selector objects) =>
+        objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Other: false, Filter: { Controller: null, Zone: null, With: [OfChosen { Characteristic: Choices.OfTheFirstChosenType, Negated: false }] } filter }
+        && (filter.Kinds ?? []).All(x => x.Vocabulary is "CardType" or "LandType")
+        && (filter.Qualifiers ?? []).All(x => x.Vocabulary is "Supertype" or "CardType" or "LandType");
+
+    /// <summary>Whether an object with these types, subtypes and supertypes is one a <see cref="ReadsTypes"/> filter speaks of.</summary>
+    static bool ReachesNow(ObjectFilter filter, GameObject source, ImmutableHashSet<string> types, ImmutableHashSet<string> subtypes, ImmutableHashSet<string> supertypes)
+    {
+        bool Has(string value, string vocabulary) => vocabulary switch
+        {
+            "Supertype" => supertypes.Contains(value),
+            "CardType" => types.Contains(value),
+            _ => subtypes.Contains(value),
+        };
+        return (filter.Kinds ?? []).All(x => Has(x.Value, x.Vocabulary)) && (filter.Qualifiers ?? []).All(x => Has(x.Quality, x.Vocabulary) != x.Negated)
+            && source.Chosen(Choices.FirstLandType) is { } first && subtypes.Contains(first);
     }
 
     /// <summary>The abilities an object has now: printed, granted for a while, and granted by statics on the battlefield.</summary>
@@ -560,15 +657,24 @@ public sealed record Characteristics(
         if (_plainStatics.TryGetValue(state, out var known))
             return known;
         List<(Effect Effect, Selector Objects, GameObject Source)> found = [];
+        List<(Effect Effect, Selector Objects, GameObject Source)> losses = [];
         foreach (var source in state.Battlefield)
         {
-            if (source.FaceDown || state.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities))
+            if (source.FaceDown)
                 continue;
             foreach (var ability in source.Card.Abilities.OfType<StaticAbility>())
                 if (ability.While is null)
                     foreach (var effect in Continuous(ability.Effect))
-                        if (effect is BecomesAspect { Duration: null } or Pump { Duration: null, Remove: false, PerEach: null, Keywords.Count: > 0 } && ObjectsOf(effect) is { } objects)
-                            found.Add((effect, objects, source));
+                        if (effect is BecomesAspect { Duration: null } or Pump { Duration: null, Remove: false, PerEach: null, Keywords.Count: > 0 } or LoseAllAbilities && ObjectsOf(effect) is { } objects)
+                            (effect is LoseAllAbilities ? losses : found).Add((effect, objects, source));
+        }
+        // What a source that lost its abilities says no more (see LostWith), judged where nothing of any static is read.
+        if (found.Count > 0 && (losses.Count > 0 || state.Temporary.Any(x => x.LosesAbilities)))
+        {
+            var reading = _readingPlain;
+            _readingPlain = true;
+            try { found = found.Where(x => !LostWith(state, x.Source, x.Effect, losses)).ToList(); }
+            finally { _readingPlain = reading; }
         }
         var plain = found.ToArray();
         _plainStatics.AddOrUpdate(state, plain);
@@ -585,16 +691,31 @@ public sealed record Characteristics(
         if (_statics.TryGetValue(state, out var known))
             return known;
         var found = FindStaticEffects(state).ToArray();
+        // What a source that lost its abilities says no more.
+        if (found.Any(x => x.Effect is LoseAllAbilities) || state.Temporary.Any(x => x.LosesAbilities))
+        {
+            var losses = found.Where(x => x.Effect is LoseAllAbilities).ToList();
+            found = found.Where(x => !LostWith(state, x.Source, x.Effect, losses)).ToArray();
+        }
         _statics.AddOrUpdate(state, found);
         return found;
     }
+
+    /// <summary>
+    /// Whether a static effect of <paramref name="source"/> is gone because the source lost its abilities, to an effect
+    /// for a while ("target creature loses all abilities until end of turn") or to a static among <paramref name="losses"/>
+    /// ("all lands lose all abilities except mana abilities": a static isn't a mana ability). A change of types or colors
+    /// still applies, in layer 4 or 5 before abilities are lost in layer 6 (613.6: "each land is a swamp" stays), and so
+    /// does a loss of abilities itself.
+    /// </summary>
+    static bool LostWith(GameState state, GameObject source, Effect effect, IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> losses) =>
+        effect is not (LoseAllAbilities or BecomesAspect or Animate or ManaRestriction)
+        && (state.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities && x.ActiveIn(state)) || losses.Any(x => Applies(state, x.Objects, x.Source, source)));
 
     static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> FindStaticEffects(GameState state)
     {
         foreach (var source in state.Battlefield.Concat(state.Emblems))
         {
-            if (state.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities))
-                continue;
             if (source.FaceDown)
                 continue;
             // Printed and temporarily granted statics; statics granted by other statics would recurse, so only those.
@@ -849,6 +970,12 @@ public sealed record Characteristics(
         if (_active.TryGetValue(state, out var known))
             return known;
         var found = FindActiveStatics(state).ToArray();
+        // "Reliquary Tower" under "all lands lose all abilities except mana abilities": its rule is gone with it.
+        if (found.Any(x => x.Effect is LoseAllAbilities) || state.Temporary.Any(x => x.LosesAbilities))
+        {
+            var losses = found.Where(x => x.Effect is LoseAllAbilities).Select(x => (x.Effect, ObjectsOf(x.Effect), x.Source)).ToList();
+            found = found.Where(x => x.Source.Zone != Zone.Battlefield || !LostWith(state, x.Source, x.Effect, losses)).ToArray();
+        }
         _active.AddOrUpdate(state, found);
         return found;
     }
@@ -859,7 +986,7 @@ public sealed record Characteristics(
     {
         foreach (var source in state.Battlefield.Concat(state.Emblems))
         {
-            if (state.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities) || source.FaceDown)
+            if (source.FaceDown)
                 continue;
             var abilities = source.Card.Abilities.Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []));
             foreach (var ability in abilities.OfType<StaticAbility>())
@@ -1003,6 +1130,9 @@ public sealed record Characteristics(
 public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableList<string> Subtypes = null, ImmutableList<Color> Colors = null, bool InAddition = false, ImmutableList<string> Removes = null,
     ImmutableList<string> RemovesSubtypes = null, ImmutableList<string> RemovesSupertypes = null, ImmutableList<string> Supertypes = null, bool RemovesCreatureTypes = false)
 {
+    /// <summary>The aspect "the second chosen type", of two land types chosen.</summary>
+    public const string SecondChosenType = "SecondChosenType";
+
     /// <summary>The aspect "all creature types", as in "loses all creature types".</summary>
     public const string AllCreatureTypes = "AllCreatureTypes";
 
@@ -1067,6 +1197,12 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
                     colors ??= ImmutableList.CreateBuilder<Color>();
                     colors.Add(chosenColor);
                     break;
+                // "Basic lands of the first chosen type are the second chosen type."
+                case "TypeDesignation" when aspect.Value == SecondChosenType && source?.Chosen(Choices.SecondLandType) is { } second:
+                    subtypes.Add(second);
+                    break;
+                case "TypeDesignation" when aspect.Value == SecondChosenType:
+                    return new TypeChange(InAddition: true);
                 case "TypeDesignation" when aspect.Value == "EveryBasicLandType":
                     subtypes.AddRange(["Plains", "Island", "Swamp", "Mountain", "Forest"]);
                     break;

@@ -8,6 +8,15 @@ public static class Choices
 {
     static readonly ImmutableList<string> _basicLandTypes = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
 
+    /// <summary>"Choose two basic land types": the choice of two different ones, recorded as <see cref="FirstLandType"/> and <see cref="SecondLandType"/>.</summary>
+    public const string TwoBasicLandTypes = "TwoBasicLandTypes";
+
+    public const string FirstLandType = "FirstLandType";
+    public const string SecondLandType = "SecondLandType";
+
+    /// <summary>"Basic lands of the first chosen type": of the first of two land types chosen.</summary>
+    public const string OfTheFirstChosenType = "OfTheFirstChosenType";
+
     static readonly ImmutableList<string> _cardTypes = ["Artifact", "Creature", "Enchantment", "Instant", "Land", "Planeswalker", "Sorcery", "Battle", "Kindred"];
 
     static readonly ImmutableList<string> _commonCreatureTypes = ["Human", "Elf", "Goblin", "Zombie", "Soldier", "Wizard", "Warrior", "Knight", "Spirit", "Merfolk", "Vampire", "Dragon", "Angel", "Beast", "Elemental", "Cleric", "Rogue", "Shaman", "Faerie", "Sliver"];
@@ -33,7 +42,7 @@ public static class Choices
         IEnumerable<string> options = kind switch
         {
             "Color" => Colors.All.Select(x => x.ToString()),
-            "BasicLandType" => _basicLandTypes,
+            "BasicLandType" or TwoBasicLandTypes => _basicLandTypes,
             "LandType" => _basicLandTypes.Concat(state.Objects.Values.Where(x => x.Card.IsLand).SelectMany(x => x.Card.Subtypes).Distinct().Order(StringComparer.Ordinal)),
             "CardType" => _cardTypes,
             "PermanentType" => ["Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"],
@@ -74,6 +83,8 @@ public static class Choices
                 var chosen = holder?.Chosen("CreatureType") ?? holder?.Chosen("LandType") ?? holder?.Chosen("CardType");
                 return chosen is not null && (traits.Subtypes.Contains(chosen) || traits.Types.Contains(chosen));
             }
+            case OfTheFirstChosenType:
+                return holder?.Chosen(FirstLandType) is { } first && traits.Subtypes.Contains(first);
             case "OfTheChosenColor" or "OfThatColor":
                 return Colors.OfName(holder?.Chosen("Color")) is { } color && traits.Colors.Contains(color);
             case "Name" or "WithTheChosenName" or "OfTheChosenName":
@@ -87,5 +98,5 @@ public static class Choices
     }
 
     /// <summary>The "of the chosen …" characteristics <see cref="Matches"/> understands.</summary>
-    public static readonly ImmutableHashSet<string> Supported = ["OfTheChosenType", "OfThatType", "OfTheChosenCreatureType", "OfTheChosenColor", "OfThatColor", "Name", "WithTheChosenName", "OfTheChosenName", "OfTheCreatureTypeOfYourChoice", "OfTheColorOfYourChoice", "OfTheChosenQuality"];
+    public static readonly ImmutableHashSet<string> Supported = ["OfTheChosenType", "OfThatType", "OfTheChosenCreatureType", "OfTheChosenColor", "OfThatColor", "Name", "WithTheChosenName", "OfTheChosenName", "OfTheCreatureTypeOfYourChoice", "OfTheColorOfYourChoice", "OfTheChosenQuality", OfTheFirstChosenType];
 }

@@ -28,8 +28,14 @@ public sealed record GameObject(
     PlayerId? AttachedToPlayer = null,
     ImmutableList<ObjectId> AlsoBlocking = null,
     ObjectId? PairedWith = null,
-    ImmutableHashSet<PlayerId> KnownTo = null)
+    ImmutableHashSet<PlayerId> KnownTo = null,
+    int Timestamp = 0,
+    ImmutableDictionary<string, int> CounterStamps = null)
 {
+    // Timestamp: when the permanent entered the battlefield or was last attached (613.7), from GameState.Clock; the
+    // order its static abilities' effects apply in among others of the same layer. CounterStamps: when a keyword
+    // counter of each kind was last put on it ("put a flying counter on that creature" after it lost all abilities).
+
     /// <summary>Whether <paramref name="player"/> knows what this card is while it's in a hidden zone: it was revealed or looked at, or it went to a hand or library from a public zone. The owner always knows their own hand.</summary>
     public bool IsKnownTo(PlayerId player) => KnownTo?.Contains(player) == true || Zone == Zone.Hand && Owner == player;
 
@@ -90,8 +96,11 @@ public enum StackKind { Spell, Activated, Triggered }
 /// <remarks><see cref="KeywordCosts"/>: the keywords given with a cost of their own ("that card gains flashback {0} until end of turn").</remarks>
 public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, ImmutableList<string> Keywords, int? UntilEndOfTurn, StatsMod BaseStats = null, bool LosesAbilities = false, ImmutableList<string> Restrictions = null, ImmutableList<Ability> Abilities = null, bool DoesntUntap = false, TypeChange TypeChange = null, ImmutableList<CombatRule> CombatRules = null,
     Condition While = null, ObjectId? WhileSource = null, PlayerId? WhileController = null, int WhileSourceZoneChanges = -1, Event Until = null, bool Standing = false,
-    ImmutableList<KeywordInstance> KeywordCosts = null)
+    ImmutableList<KeywordInstance> KeywordCosts = null, ImmutableList<string> LosesKeywords = null, bool KeepsManaAbilities = false, int Timestamp = 0)
 {
+    // LosesKeywords: "target creature loses flying until end of turn". KeepsManaAbilities: a loss of all abilities "except
+    // mana abilities". Timestamp: when the effect began (GameState.Clock), its place among the other effects of its layer.
+
     /// <summary>Whether a lasting effect is in force: "for as long as you control this creature" holds, and "until this leaves the battlefield" hasn't happened.</summary>
     public bool ActiveIn(GameState state)
     {
@@ -254,8 +263,10 @@ public sealed record GameState(
     int StartingLife = 20,
     ImmutableList<CostChange> CostChanges = null,
     ImmutableList<PlayerControl> PlayerControls = null,
-    ImmutableList<GameEvent> GameEvents = null)
+    ImmutableList<GameEvent> GameEvents = null,
+    int Clock = 0)
 {
+    // Clock: the last timestamp given (a permanent entering or being attached, an effect beginning); see GameObject.Timestamp.
     /// <summary>
     /// What the game has kept of its whole course: the events <see cref="History.Kept"/> keeps, with each turn's and step's
     /// beginning, for "since your last upkeep" and "an opponent previously dealt damage by it" (see <see cref="History"/>).

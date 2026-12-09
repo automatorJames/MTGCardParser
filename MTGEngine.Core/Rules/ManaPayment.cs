@@ -308,7 +308,8 @@ public static class ManaPayment
             var amount = 1;
             List<Color?> mixed = null;
 
-            foreach (var subtype in traits.Subtypes)
+            // A basic land type's mana ability, unless it lost all its abilities.
+            foreach (var subtype in traits.NoIntrinsicMana ? [] : traits.Subtypes)
                 if (Colors.OfBasicLandType(subtype) is { } color)
                     options.Add(color);
 
@@ -430,7 +431,7 @@ public static class ManaPayment
     {
         var traits = Characteristics.Of(state, obj);
         var kinds = ImmutableHashSet.CreateBuilder<Color?>();
-        foreach (var subtype in traits.Subtypes)
+        foreach (var subtype in traits.NoIntrinsicMana ? [] : traits.Subtypes)
             if (Colors.OfBasicLandType(subtype) is { } basic)
                 kinds.Add(basic);
         foreach (var ability in traits.Abilities.OfType<ActivatedAbility>())

@@ -690,7 +690,9 @@ public static class InterpreterSupport
             AlternativeCost { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } => null,
             AlternativeCost { Replaces: not "ThisSpellsManaCost" } alternative when !(alternative.Replaces is "Mana" or "ItsManaCost" && alternative.Spells is ObjectSelector) => $"AlternativeCost.{alternative.Replaces}",
             Convoke { Spells: not (null or Self or ObjectSelector) } => "Convoke.Spells",
-            ChooseEffect { Kinds: [var kind, ..] } when kind is not ("Opponent" or "OneOfYourOpponents" or "Player" or "Number") && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
+            // "All lands lose all abilities except mana abilities": the one exception kept (Characteristics).
+            LoseAllAbilities { Except: not (null or Characteristics.ManaAbilities) } => "LoseAllAbilities.Except",
+            ChooseEffect { Kinds: [var kind, ..] } when kind is not ("Opponent" or "OneOfYourOpponents" or "Player" or "Number" or Choices.TwoBasicLandTypes) && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
             OfChosen chosen when !Choices.Supported.Contains(chosen.Characteristic) => $"OfChosen.{chosen.Characteristic}",
             SharesCharacteristic shares when shares.Characteristic is not ("Name" or "ManaValue" or "Color" or "CreatureType" or "CardType" or "PermanentType" or "TotalPowerAndToughness") => $"SharesCharacteristic.{shares.Characteristic}",
@@ -887,7 +889,7 @@ public static class InterpreterSupport
         aspect.Vocabulary switch
         {
             "CardType" or "CreatureType" or "LandType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype" or "ManaColor" => true,
-            "TypeDesignation" => aspect.Value is "ChosenType" or "ChosenColor" or "EveryBasicLandType",
+            "TypeDesignation" => aspect.Value is "ChosenType" or "ChosenColor" or "EveryBasicLandType" or TypeChange.SecondChosenType,
             "Supertype" => aspect.Value is "Snow" or "Legendary",
             "SetColor" or "AllColors" => aspect.Value == "AllColors",
             "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared" or "Renowned" or "Suspected" or "Solved" or "Plotted",
