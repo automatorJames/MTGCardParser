@@ -175,6 +175,19 @@ public static class Resolver
                 ctx.Binds[named] = some.Select(TargetRef.Of).ToImmutableList();
             return some;
         }
+        // "Return any number of mountains you control to their owner's hand", "exile any number of them and put the rest
+        // back": which ones, from none to all, is the player's choice.
+        if (selector is ObjectSelector { Quantifier: Quantifier.Count or Quantifier.Any, Count: Special { Kind: "AnyNumber" } } anyNumber && ctx.Game is not null
+            && anyNumber.Filter?.Kinds is not [{ Value: nameof(ObjectKind.Pile) }])
+        {
+            var every = Objects(anyNumber with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx);
+            var some = Choose(every, every.Count, true, ctx);
+            if (PoolOf(anyNumber, ctx) is { } pool)
+                ctx.Binds["#rest"] = pool.Except(some).Select(TargetRef.Of).ToImmutableList();
+            if (anyNumber.Binding is { } named)
+                ctx.Binds[named] = some.Select(TargetRef.Of).ToImmutableList();
+            return some;
+        }
         // "Return up to two lands you control to their owner's hand", "exiles two permanents they control": which ones
         // is the player's choice, where there are more than are wanted or fewer may be taken.
         if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Special or Bound), Filter: null or { Zone: null } } counted && ctx.Game is not null

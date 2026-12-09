@@ -517,6 +517,22 @@ public static class Conditions
             _ => selector,
         };
 
+    /// <summary>The object an ability on the stack under <paramref name="stackId"/> is from: on the stack still, or, once countered, as it was put there.</summary>
+    static GameObject AbilitySource(EffectContext ctx, int stackId)
+    {
+        var source = ctx.State.Stack.FirstOrDefault(x => x.Id == stackId)?.Source;
+        if (source is null && ctx.Game is { } game)
+            for (var i = game.Log.Count - 1; i >= 0 && source is null; i--)
+                source = game.Log[i] switch
+                {
+                    Triggered { Item: var item } when item.Id == stackId => item.Source,
+                    AbilityActivated { Item: var item } when item.Id == stackId => item.Source,
+                    SpellCopied { Item: var item } when item.Id == stackId => item.Source,
+                    _ => null,
+                };
+        return source is { } id ? ctx.State.Object(id) : null;
+    }
+
     static List<GameObject> Bound(ObjectSelector selector, List<GameObject> found, EffectContext ctx)
     {
         if (selector.Binding is { } binding)
@@ -623,6 +639,12 @@ public static class Conditions
                 var pool = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
                 return affected.Object switch
                 {
+                    // "If a permanent's ability is countered this way, destroy that permanent", "if an ability of an artifact,
+                    // creature, or planeswalker is countered this way, that permanent loses all abilities": the abilities
+                    // the step before countered, by their sources, and "that permanent" is the source.
+                    ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Ability) }], With: [Related { Relation: Relation.AbilityOf, To: ObjectSelector source }] } } =>
+                        Bound(source, (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsAbility).Select(x => AbilitySource(ctx, x.Ability.Value)).Where(x => x is not null).Distinct()
+                            .Where(x => Filters.Matches(state, source.Filter ?? new ObjectFilter(), x, ctx.Controller, ctx.Source, ctx: ctx)).ToList(), ctx).Count > 0,
                     // "If two nonland cards that share a color were milled this way": that many of them with one color (or type) in common.
                     ObjectSelector { Filter: { With: { } with } sharing, Count: var wanted } when with.OfType<ShareAspect>().FirstOrDefault() is { } share =>
                         MostSharing(pool.Where(x => Resolver.PoolMatches(sharing with { With = with.Where(p => p is not ShareAspect).ToList() }, x, ctx)), share.Aspect, state)

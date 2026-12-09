@@ -140,9 +140,20 @@ public static class KeywordAbilities
             yield return line;
             foreach (var keyword in line.Keywords)
                 foreach (var expanded in Of(keyword, spell, list.Skip(i + 1).ToList()))
+                {
+                    _standsFor.AddOrUpdate(expanded, CardDefinition.Normalize(keyword.Keyword));
                     yield return expanded;
+                }
         }
     }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Ability, string> _standsFor = new();
+
+    /// <summary>
+    /// The keyword an ability was expanded from: flanking for "whenever a creature without flanking blocks this creature
+    /// …". A permanent that loses the keyword loses that ability with it (702.25a: flanking is the triggered ability).
+    /// </summary>
+    public static string StandsFor(Ability ability) => _standsFor.TryGetValue(ability, out var keyword) ? keyword : null;
 
     static IEnumerable<Ability> Of(KeywordInstance keyword, bool spell, IReadOnlyList<Ability> following)
     {

@@ -427,7 +427,7 @@ public sealed record Characteristics(
                     LoseAll(held.KeepsManaAbilities);
                 // "Target creature loses flying until end of turn": a keyword the effect takes away.
                 foreach (var keyword in held.LosesKeywords ?? [])
-                    Lose(keywords, CardDefinition.Normalize(keyword));
+                    LoseWithAbilities(CardDefinition.Normalize(keyword));
                 foreach (var keyword in held.Keywords)
                     keywords.Add(CardDefinition.Normalize(keyword));
                 foreach (var ability in held.Abilities ?? [])
@@ -451,7 +451,7 @@ public sealed record Characteristics(
                     {
                         foreach (var named in KeywordAbilities.NamesOf(keyword).Select(x => ChosenBySource(x, source, obj)))
                             if (pump.Remove)
-                                Lose(keywords, named);
+                                LoseWithAbilities(named);
                             else
                                 keywords.Add(named);
                         // "Has ward {2}", "Equipment you control have equip {0}": a keyword with a cost is an ability of its own,
@@ -496,6 +496,14 @@ public sealed record Characteristics(
                     LoseAll(lose.Except == ManaAbilities);
                     break;
             }
+        }
+
+        // "Attacking creatures lose flanking": the keyword, and the abilities it stands for that the permanent has so far
+        // (printed, or given by an older effect); one given later is had again.
+        void LoseWithAbilities(string named)
+        {
+            Lose(keywords, named);
+            abilities.RemoveAll(x => KeywordAbilities.StandsFor(x) == named);
         }
 
         // "Loses all abilities": every one, and the mana ability its land types give it (305.6) with them; "… except mana

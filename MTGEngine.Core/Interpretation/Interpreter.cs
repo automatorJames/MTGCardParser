@@ -448,6 +448,17 @@ public static class Interpreter
                     game.Emit(new TemporaryEffectAdded(new TemporaryEffect(producer, 0, 0, [], producingUntil == -1 ? null : producingUntil, Abilities: [new StaticAbility(madeInstead)], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
 
+            // "Until end of turn, target creature loses all abilities", "that permanent loses all abilities for as long as this
+            // creature remains on the battlefield": the loss has no time of its own, so it's held for the one it's given
+            // (it had been held for good).
+            case Lasting { Effect: LoseAllAbilities lose } lostFor:
+            {
+                var until = UntilTurn(lostFor.Duration, state, ctx.Controller) ?? -1;
+                foreach (var id in Resolver.Objects(lose.Objects, ctx))
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, LosesAbilities: true, KeepsManaAbilities: lose.Except == Characteristics.ManaAbilities), lostFor, ctx)));
+                return ctx;
+            }
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
@@ -1557,6 +1568,9 @@ public static class Interpreter
                             _ => -1,
                         };
                         game.CounterSpell(id, instead, position, counter.UnderControlOf is null ? null : Resolver.Players(counter.UnderControlOf, ctx).FirstOrDefault(ctx.Controller), ctx.Controller, ctx.Source);
+                        // "Exile it with three time counters on it instead of putting it into its owner's graveyard."
+                        if (to.WithCounters is { } timed && game.State.Object(id) is { Zone: Zone.Exile } && (Quantities.Evaluate(timed.Count, ctx) ?? 1) is > 0 and var counters)
+                            game.Emit(new CountersChanged(id, timed.Kind, counters));
                     }
                     else
                         game.CounterSpell(id, by: ctx.Controller, counterer: ctx.Source);
@@ -3087,6 +3101,8 @@ public static class Interpreter
             // A granted ability has no time of its own: it is held under the one it is given for.
             case GrantAbility grant when duration is not null:
                 return new Lasting(grant, duration);
+            case LoseAllAbilities lose when duration is not null:
+                return new Lasting(lose, duration);
         }
         var property = effect.GetType().GetProperty("Duration");
         if (property is null || !property.CanWrite || property.GetValue(effect) is not null)
