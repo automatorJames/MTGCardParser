@@ -646,9 +646,16 @@ public static class TargetSlots
             foreach (var let in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<LetVariable>().Where(x => x.Name is "X" or "x" && x.Definition is not null))
                 foreach (var sized in MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect, x => x is not Ability).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target, Count: Variable { Name: "X" or "x" } }))
                     defined.TryAdd(sized, let.Definition);
+        // "Until end of turn, whenever a creature you control attacks and isn't blocked, you may have it deal damage … to a
+        // target creature": a trigger that lasts for a time chooses its targets each time it triggers, not as it's set up.
+        var later = new HashSet<IrNode>(ReferenceEqualityComparer.Instance);
+        foreach (var root in roots)
+            foreach (var lasting in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<Lasting>())
+                if (lasting.Effect is Delayed { Effect: { } fires })
+                    later.UnionWith(MTGRulesIR.Lowering.NodeWalker.Nodes(fires, x => x is not Ability));
         foreach (var root in roots)
             // An ability the effect grants or a token has ("gains '{t}: this creature fights another target creature'") chooses its targets when it's used.
-            foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability))
+            foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability && !later.Contains(x)))
                 switch (node)
                 {
                     case ObjectSelector { Quantifier: Quantifier.Target } objects when Fresh(node, objects.Binding):

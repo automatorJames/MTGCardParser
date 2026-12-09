@@ -168,6 +168,9 @@ public sealed partial class Game
             foreach (var rule in Characteristics.Of(State, attacker).Rules.Where(r => r.Cant == "BeBlocked" && !r.LimitsWhich && RuleHolds(r)))
             {
                 var (least, most) = rule.BlockerCount;
+                // "Can't be blocked unless all creatures defending player controls block it": except by as many as they control.
+                if (rule.By is ObjectSelector { Count: CountOf all })
+                    least = Quantities.Evaluate(all, new EffectContext(this, rule.Controller, rule.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) ?? 0;
                 var count = chosen.Count(x => x.Attacker == attacker.Id);
                 if (count > 0 && count < least)
                     chosen.RemoveAll(x => x.Attacker == attacker.Id);

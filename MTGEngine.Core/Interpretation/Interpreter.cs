@@ -315,7 +315,25 @@ public static class Interpreter
                 var expires = UntilTurn(lasting.Duration, state, ctx.Controller);
                 if (expires is null)
                     return Skipped(game, lasting, "duration not understood", ctx);
-                var targets = scoped.When is ObjectEvent { Subject: ObjectSelector { Quantifier: Quantifier.Target } targeted } ? Resolver.Targets(targeted, ctx) : [];
+                // "Whenever that creature is dealt damage by an attacking creature this turn": the target may be the other
+                // party to the event rather than its subject.
+                var targeted = scoped.When switch
+                {
+                    ObjectEvent { Subject: ObjectSelector { Quantifier: Quantifier.Target } subjectTarget } => subjectTarget,
+                    ObjectEvent { Other: ObjectSelector { Quantifier: Quantifier.Target } otherTarget } => otherTarget,
+                    _ => null,
+                };
+                var targets = targeted is null ? [] : Resolver.Targets(targeted, ctx);
+                // "Choose up to two target creatures. Until your next turn, whenever either of those creatures deals combat
+                // damage, …": one trigger for each, and none with none chosen.
+                if (targeted is not null && targets.Count == 0)
+                    return ctx;
+                if (targets.Count > 1)
+                {
+                    foreach (var each in targets)
+                        game.Emit(new DelayedTriggerCreated(new DelayedTrigger(game.State.NextDelayedId, scoped.When, scoped.Effect, ctx.Controller, ctx.Source, each, expires == -1 ? null : expires, Repeats: true)));
+                    return ctx;
+                }
                 TargetRef? subject = targets.Count > 0 ? targets[0] : ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
                 game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, scoped.When, scoped.Effect, ctx.Controller, ctx.Source, subject, expires == -1 ? null : expires, Repeats: true)));
                 return ctx;

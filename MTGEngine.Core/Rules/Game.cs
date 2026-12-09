@@ -2777,6 +2777,22 @@ public sealed partial class Game
                 triggered[i] = triggered[i] with { Amount = triggered[i].Amount ?? 1 };
             }
         }
+        // "Whenever this creature deals combat damage": combat damage a creature deals to several creatures and players at
+        // once is one event, so it triggers once, for all of it.
+        var dealt = new Dictionary<(ObjectId, TriggeredAbility, ObjectId?, int?), int>();
+        for (var i = 0; i < triggered.Count; i++)
+        {
+            if (triggered[i].Ability.Trigger is not ObjectEvent { Events: ["DealsCombatDamage"] } || triggered[i] is { Bound: null, Delayed: null })
+                continue;
+            var key = (triggered[i].Source.Id, triggered[i].Ability, triggered[i].Bound, triggered[i].Delayed?.Id);
+            if (dealt.TryGetValue(key, out var first))
+            {
+                triggered[first] = triggered[first] with { Amount = (triggered[first].Amount ?? 0) + (triggered[i].Amount ?? 0) };
+                triggered.RemoveAt(i--);
+            }
+            else
+                dealt[key] = i;
+        }
 
         if (triggered.Count == 0)
             return false;

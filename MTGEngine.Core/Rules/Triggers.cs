@@ -248,6 +248,9 @@ public static class Triggers
             // "when that creature dies" names what the effect bound; the subject matched is the one the trigger was set up for.
             if (when is ObjectEvent { Subject: ObjectSelector { Quantifier: Quantifier.Target } or Reference } objectEvent && delayed.Subject is { IsObject: true } bound)
                 when = objectEvent with { Subject = new Self() };
+            // "Whenever that creature is dealt damage by an attacking creature this turn": the other party named is it.
+            else if (when is ObjectEvent { Other: ObjectSelector { Quantifier: Quantifier.Target } or Reference } otherEvent && delayed.Subject is { IsObject: true })
+                when = otherEvent with { Other = new Self() };
             var matched = when is ObjectEvent && delayed.Subject is { IsObject: true } subject
                 ? Match(when, evt, (after.Object(subject.Object.Value) ?? before.Object(subject.Object.Value) ?? source) with { Controller = delayed.Controller }, after, before)
                 : Match(when, evt, matchSource, after, before);
