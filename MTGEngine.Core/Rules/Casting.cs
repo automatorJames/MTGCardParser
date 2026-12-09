@@ -1028,7 +1028,54 @@ public sealed partial class Game
     [
         typeof(Optional), typeof(PayCost), typeof(ChoiceOf), typeof(Sequence), typeof(Sacrifice), typeof(Discard), typeof(Exile), typeof(Reveal), typeof(Tap), typeof(Attach),
         typeof(Untap), typeof(ChangeZone), typeof(PutCounters), typeof(RemoveCounters), typeof(Mill), typeof(ChooseEffect), typeof(CollectEvidence), typeof(Exert), typeof(GainLife),
+        typeof(AddMana), typeof(FlipCoin), typeof(Draw),
     ];
+
+    /// <summary>
+    /// Whether <see cref="ActionPayable"/> has a case for this shape of action, so it can be paid when the resources are
+    /// there; an action of any other shape is never paid, and the report blocks it as a cost.
+    /// </summary>
+    public static bool PayableShape(Effect action) =>
+        action switch
+        {
+            Optional or ChooseEffect or GainLife or MTGRulesIR.Model.Discard or Mill or CollectEvidence or AddMana or FlipCoin or MTGRulesIR.Model.Draw => true,
+            PayCost pay => KeywordAbilities.CostOf(pay.Cost) is not ActionCost { Action: var inner } || PayableShape(inner),
+            ChoiceOf choice => choice.Options.All(PayableShape),
+            Sequence sequence => sequence.Steps.All(PayableShape),
+            Attach { To: null } => true,
+            Sacrifice { Objects: ObjectSelector or Self } => true,
+            Sacrifice { Objects: Union { Conjunction: Connective.And, Members: var parts } } => parts.All(x => x is Self or ObjectSelector),
+            Exile { Objects: ObjectSelector or Reference or Self } or ChangeZone { Objects: ObjectSelector or Reference or Self } => true,
+            Exile { Objects: Union { Conjunction: Connective.And, Members: var parts } } => parts.All(x => x is Self or ObjectSelector { Quantifier: not Quantifier.Any }),
+            Reveal { What: ObjectSelector or Self } => true,
+            Tap { Objects: ObjectSelector or Self } or Untap { Objects: ObjectSelector or Self } => true,
+            PutCounters { Objects: null or Self or ObjectSelector or PlayerSelector } => true,
+            RemoveCounters { Objects: null or Self or ObjectSelector } => true,
+            Exert { Objects: null or Self } => true,
+            KeywordAction { Actions: [{ Keyword: "Behold" }], Objects: ObjectSelector } => true,
+            KeywordAction { Actions: [{ Keyword: "Blight" or "CollectEvidence" }] } => true,
+            _ => false,
+        };
+
+    /// <summary>
+    /// Whether each slot can have an object of its own: slot i takes one of <paramref name="slots"/>[i], none taken twice
+    /// and none in <paramref name="used"/> ("sacrifice a creature and a swamp" with one swamp creature is one or the other).
+    /// </summary>
+    internal static bool Assignable(IReadOnlyList<IReadOnlyList<ObjectId>> slots, ISet<ObjectId> used, int from = 0)
+    {
+        if (from == slots.Count)
+            return true;
+        foreach (var candidate in slots[from])
+        {
+            if (!used.Add(candidate))
+                continue;
+            var fits = Assignable(slots, used, from + 1);
+            used.Remove(candidate);
+            if (fits)
+                return true;
+        }
+        return false;
+    }
 
     /// <summary>Whether <paramref name="player"/> can do <paramref name="action"/> as a cost now: enough to sacrifice, discard, exile, reveal, tap, return, mill, or counters to remove.</summary>
     public bool ActionPayable(Effect action, PlayerId player, ObjectId? source, int x)
@@ -1041,9 +1088,43 @@ public sealed partial class Game
         int Wanted(ObjectSelector objects) =>
             objects.Count is Special { Kind: "AnyNumber" } ? 0 : objects.Quantifier == Quantifier.Count ? Count(objects.Count) : 1;
         var self = source is { } id ? State.Object(id) : null;
+        // Each part of "… and …" with objects of its own: "this" once, a selector as many times as it asks for.
+        bool Parts(Union union, Func<GameObject, bool> also)
+        {
+            List<IReadOnlyList<ObjectId>> slots = [];
+            foreach (var part in union.Members)
+                switch (part)
+                {
+                    case Self:
+                        if (self is null || also is not null && !also(self))
+                            return false;
+                        slots.Add([self.Id]);
+                        break;
+                    case ObjectSelector objects:
+                    {
+                        var candidates = Resolver.Candidates(objects.Filter, ctx).Where(o => (o.Id != spell || o.Zone == Zone.Battlefield)
+                            && Filters.Matches(State, objects.Filter, o, player, source, objects.Other ? source : null, ctx: ctx) && (also?.Invoke(o) ?? true)).Select(o => o.Id).ToList();
+                        for (var i = 0; i < Wanted(objects); i++)
+                            slots.Add(candidates);
+                        break;
+                    }
+                    default:
+                        return false;
+                }
+            return Assignable(slots, new HashSet<ObjectId>());
+        }
 
         switch (action)
         {
+                    // "Put two cards from a single graveyard on the bottom of their owner's library": enough in one graveyard. With
+                    // two age counters, done twice (Interpreter.Times): each time from one graveyard, not necessarily the same one.
+                    case ChangeZone or Exile or Sequence when OneOwner(action is Sequence { Steps: [var once, ..] } ? once : action) is { } objects
+                        && (action is not Sequence repeated || repeated.Steps.All(s => ReferenceEquals(s, repeated.Steps[0]))):
+                    {
+                        var owners = Resolver.Candidates(objects.Filter, ctx).Where(o => o.Id != spell && Filters.Matches(State, objects.Filter, o, player, source, objects.Other ? source : null, ctx: ctx)).GroupBy(o => o.Owner);
+                        var each = Math.Max(1, Wanted(objects));
+                        return owners.Sum(x => x.Count() / each) >= (action is Sequence times ? times.Steps.Count : 1);
+                    }
                     case Optional:
                         return true;
                     // "Rather than pay this spell's mana cost, you may have an opponent gain 3 life": there is someone to gain it.
@@ -1060,6 +1141,19 @@ public sealed partial class Game
                         return sequence.Steps.All(s => ActionPayable(s, player, source, x));
                     case Sacrifice { Objects: ObjectSelector objects }:
                         return Matching(objects, o => o.Controller == player && o.Zone == Zone.Battlefield && !CantSacrificeAsCost(player, o)) >= Wanted(objects);
+                    // "Sacrifice a creature and a swamp", "sacrifice this creature and a creature named spitting drake": a permanent of the payer's for each part, none for two.
+                    case Sacrifice { Objects: Union { Conjunction: Connective.And } parts }:
+                        return Parts(parts, o => o.Controller == player && o.Zone == Zone.Battlefield && !CantSacrificeAsCost(player, o));
+                    // "Exile two cards from your graveyard and this creature".
+                    case Exile { Objects: Union { Conjunction: Connective.And } parts }:
+                        return Parts(parts, null);
+                    // "Cumulative upkeep—add {r}", "—flip a coin", "—draw a card": things a player can always do (drawing from an
+                    // empty library too, losing the game for it).
+                    case AddMana or FlipCoin or MTGRulesIR.Model.Draw:
+                        return true;
+                    // "Ward—get five poison counters": a player to get them.
+                    case PutCounters { Objects: PlayerSelector getting }:
+                        return Resolver.Players(getting, ctx).Count > 0;
                     case Discard discard:
                         return State.Player(player).Hand.Count(h => h != spell && (discard.Filter is null || State.Object(h) is { } card && Resolver.PoolMatches(discard.Filter, card, ctx)))
                             >= (discard.Count is Special { Kind: "All" } ? 0 : Count(discard.Count));
@@ -1112,6 +1206,10 @@ public sealed partial class Game
                         return false;
         }
     }
+
+    /// <summary>The objects an action moves when they must all have one owner ("two cards from a single graveyard"); null otherwise.</summary>
+    internal static ObjectSelector OneOwner(Effect action) =>
+        (action switch { ChangeZone change => change.Objects, Exile exile => exile.Objects, _ => null }) is ObjectSelector { Filter.With: { } with } objects && with.Any(x => x is ShareAspect { Aspect: "Owner" }) ? objects : null;
 
     static string BindingOf(Effect action) =>
         action switch

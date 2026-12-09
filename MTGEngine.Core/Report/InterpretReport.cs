@@ -437,8 +437,11 @@ public static class InterpreterSupport
                 replaced.Add(ofAnyKind);
         // "Unless its controller has this deal 5 damage to them": the damage is the payment (Interpreter UnlessPaid).
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
-            if (node is UnlessPaid { Payment: { Cost: ActionCost { Action: DealDamage { Portions: [{ To: null or Reference }] } } } taken })
+            if (node is UnlessPaid { Payment: { Cost: ActionCost { Action: DealDamage { Portions: [{ To: null or Reference }] } } damage } taken })
+            {
                 replaced.Add(taken);
+                replaced.Add(damage);
+            }
         // "You may spend mana as though it were mana of any color" with nothing it's for: the standing rule of a permanent (Game.SpendsAsAny).
         if ((root is Ability stated0 ? CardDefinition.AsStatic(CardDefinition.Unwrap(stated0)) : null) is StaticAbility { Effect: SpendManaAsThough { For: null or { Count: 0 } } everything } && Game.SpendRuleRead(everything))
             replaced.Add(everything);
@@ -557,6 +560,11 @@ public static class InterpreterSupport
             Related { Relation: not (Relation.SharesCreatureTypeWith or Relation.SharesColorWith or Relation.SharesNameWith or Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy or Relation.HauntedBy or Relation.DevouredBy or Relation.HostOf or Relation.Convoked or Relation.CreatedWith or Relation.Above or Relation.DirectlyAbove) } related => $"Related.{related.Relation}",
             Happened happened when !HappenedHandled(happened) => $"Happened[{happened.Event?.GetType().Name}{(happened.Event is NamedEvent named ? "." + named.Kind : "")}]",
             PayCost { Cost: ActionCost { Action: var paid } } when !Game.PayableActions.Contains(paid.GetType()) => $"PayCost[ActionCost.{paid.GetType().Name}]",
+            // Any action paid as a cost, wherever it is (a keyword's "cumulative upkeep—…", "ward—…", a part of "… and …"):
+            // one Game.ActionPayable can't judge is never paid.
+            ActionCost actionCost when KeywordAbilities.CostOf(actionCost) is ActionCost { Action: var costAction } && !Game.PayableShape(costAction) => $"ActionCost[{costAction.GetType().Name}]",
+            // "Unless any opponent has you draw a card": the payer chooses, someone else acts; the payment is done by the payer (Interpreter UnlessPaid).
+            UnlessPaid { Payment: { Player: PlayerSelector { Kind: not PlayerKind.You }, Cost: ActionCost { Action: var hadDone } } } when hadDone is not DealDamage && hadDone.GetType().GetProperty("Player")?.GetValue(hadDone) is PlayerSelector { Kind: PlayerKind.You } => "UnlessPaid.HasYouAct",
             // "Unless you waterbend {2}": a keyword cost is paid as the cost it stands for (KeywordAbilities.CostOf).
             PayCost pay when KeywordAbilities.CostOf(pay.Cost) is not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice or PayManaCostOf or PayEnergy or PayAnyAmount { Resource: "Life" or "Mana" or "Energy" }) => $"PayCost[{pay.Cost?.GetType().Name}]",
             PayCost { Cost: CostChoice { Options: var choices } } when choices.Any(c => KeywordAbilities.CostOf(c) is not (PayMana or PayLife or ActionCost or CompoundCost)) => "PayCost[CostChoice.Option]",

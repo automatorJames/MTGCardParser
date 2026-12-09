@@ -144,6 +144,22 @@ public static class Resolver
                     return one;
             return [];
         }
+        // "Put two cards from a single graveyard on the bottom of their owner's library": all from one player's, whose is
+        // the controller's choice among those with enough, and which ones too.
+        if (selector is ObjectSelector { Quantifier: Quantifier.Count or Quantifier.Any, Filter.With: { } shared } single && shared.Any(x => x is ShareAspect { Aspect: "Owner" }) && ctx.Game is not null)
+        {
+            var enough = single.Quantifier == Quantifier.Any ? 1 : Quantities.Evaluate(single.Count, ctx) ?? 1;
+            var owners = Objects(single with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx)
+                .GroupBy(id => ctx.State.Object(id)?.Owner).Where(x => x.Key is not null && (single.UpTo || x.Count() >= enough)).ToList();
+            if (owners.Count == 0)
+                return [];
+            var whose = owners.Count == 1 ? 0 : ctx.Game.Decide(new ChooseOne(ctx.Controller, "Choose whose cards", owners.Select(x => ctx.State.Player(x.Key.Value).Name).ToImmutableList())).Index;
+            var cards = owners[Math.Clamp(whose, 0, owners.Count - 1)].ToImmutableList();
+            var some = cards.Count <= enough && !single.UpTo ? cards : Choose(cards, enough, single.UpTo, ctx);
+            if (single.Binding is { } named)
+                ctx.Binds[named] = some.Select(TargetRef.Of).ToImmutableList();
+            return some;
+        }
         // "Return up to two lands you control to their owner's hand", "exiles two permanents they control": which ones
         // is the player's choice, where there are more than are wanted or fewer may be taken.
         if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Special or Bound), Filter: null or { Zone: null } } counted && ctx.Game is not null
@@ -213,8 +229,15 @@ public static class Resolver
             case ObjectSelector { Quantifier: Quantifier.Target } targeted:
                 return Chosen(targeted, targeted.Binding, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             // "Sacrifice this aura: regenerate enchanted creature": once it has left, what it was last attached to.
-            case ObjectSelector { Quantifier: Quantifier.Attached }:
-                return ctx.Source is { } attachment && (state.Object(attachment) is { Zone: Zone.Battlefield } worn ? worn.AttachedTo : state.LastKnownOf(attachment)?.AttachedTo ?? state.Object(attachment)?.AttachedTo) is { } host ? [host] : [];
+            case ObjectSelector { Quantifier: Quantifier.Attached } attached:
+            {
+                ImmutableList<ObjectId> host = ctx.Source is { } attachment && (state.Object(attachment) is { Zone: Zone.Battlefield } worn ? worn.AttachedTo : state.LastKnownOf(attachment)?.AttachedTo ?? state.Object(attachment)?.AttachedTo) is { } on ? [on] : [];
+                // "Put a +1/+1 counter on enchanted creature if it attacked …", "if enchanted creature is red, tap it": named
+                // where a condition reads it, so what the branch names as "it" is this one (as any other selector binds).
+                if (attached.Binding is { } binding)
+                    ctx.Binds[binding] = host.Select(TargetRef.Of).ToImmutableList();
+                return host;
+            }
             // "One pile": the controller chooses between the piles separated before; "the other" is then the rest.
             case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Pile) }] } pile:
                 // "Put one onto the battlefield tapped and the other into your hand": with no piles made, one of the cards
@@ -327,7 +350,10 @@ public static class Resolver
             return (ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         if (filter.Qualifiers?.Any(q => q.Vocabulary == "AffectedThisWay") == true)
         {
-            var affected = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value);
+            // "Sacrifice this artifact and any number of creatures: … the total power of the creatures sacrificed this way":
+            // what the ability's cost sacrificed, where it did (as "the sacrificed creature" reads it).
+            var paid = filter.Qualifiers.Any(q => q.Quality == "SacrificedThisWay") && ctx.Bindings?.TryGetValue("#cost", out var cost) == true && cost.Count > 0 ? cost : null;
+            var affected = (paid ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value);
             // "All other cards revealed this way": the revealed cards except what the step before took from among them.
             if (filter.Qualifiers.Any(q => q is { Vocabulary: "Distinction", Quality: nameof(Distinction.Other) }) && ctx.Affected is not null && ctx.Last is not null && !ReferenceEquals(ctx.Affected, ctx.Last))
                 affected = affected.Except(ctx.Last.Where(x => x.IsObject).Select(x => x.Object.Value));

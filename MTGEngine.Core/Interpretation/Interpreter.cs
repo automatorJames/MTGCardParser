@@ -2886,6 +2886,8 @@ public static class Interpreter
         times <= 1 ? action
         : action switch
         {
+            // "Two cards from a single graveyard", twice over: two payments, each from one graveyard (Game.ActionPayable).
+            ChangeZone or Exile when Game.OneOwner(action) is not null => new Sequence(Enumerable.Repeat(action, times).ToList()),
             Sacrifice { Objects: ObjectSelector selector } sacrifice => sacrifice with { Objects = Many(selector, times) },
             Exile { Objects: ObjectSelector selector } exile => exile with { Objects = Many(selector, times) },
             ChangeZone { Objects: ObjectSelector selector } move => move with { Objects = Many(selector, times) },
@@ -3043,8 +3045,17 @@ public static class Interpreter
     }
 
     /// <summary>Objects for a selector where a player chooses them ("sacrifice a creature"): the filter's matches narrowed to the player's own, chosen down to the count.</summary>
-    static ImmutableList<ObjectId> ChooseFromSelector(Selector selector, PlayerId player, EffectContext ctx, string prompt, bool mustControl)
+    static ImmutableList<ObjectId> ChooseFromSelector(Selector selector, PlayerId player, EffectContext ctx, string prompt, bool mustControl, IReadOnlyCollection<ObjectId> taken = null, IReadOnlyList<Selector> later = null)
     {
+        // "Sacrifice a creature and a swamp", "sacrifice this creature and any number of other creatures": each part in
+        // turn, none chosen twice, and each choice one that leaves the parts after it something of their own.
+        if (selector is Union { Conjunction: Connective.And } parts)
+        {
+            List<ObjectId> chosen = [];
+            for (var i = 0; i < parts.Members.Count; i++)
+                chosen.AddRange(ChooseFromSelector(parts.Members[i], player, ctx, prompt, mustControl, chosen, parts.Members.Skip(i + 1).ToList()));
+            return chosen.ToImmutableList();
+        }
         if (selector is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } objects)
         {
             var anyNumber = objects.Count is Special { Kind: "AnyNumber" };
@@ -3053,6 +3064,7 @@ public static class Interpreter
                 .Where(obj => (!mustControl || obj.Controller == player) && Filters.Matches(ctx.State, objects.Filter, obj, ctx.Controller, ctx.Source, objects.Other ? ctx.Source : null, ctx: ctx))
                 // "Players can't sacrifice creatures to cast spells or activate abilities": not among what a cost may take.
                 .Where(obj => !(mustControl && ctx.Game is { PayingCosts: true } paying && paying.CantSacrificeAsCost(player, obj)))
+                .Where(obj => taken?.Contains(obj.Id) != true && (later is not { Count: > 0 } || LeavesEnough(obj.Id, taken, later, player, ctx, mustControl)))
                 .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
             if (candidates.Count == 0)
                 return [];
@@ -3069,7 +3081,31 @@ public static class Interpreter
             return chosen.Where(x => x.IsObject).Select(x => x.Object.Value).Take(take).ToImmutableList();
         }
 
-        return Resolver.Objects(selector, ctx).Where(id => !mustControl || ctx.State.Object(id)?.Controller == player).ToImmutableList();
+        return Resolver.Objects(selector, ctx).Where(id => (!mustControl || ctx.State.Object(id)?.Controller == player) && taken?.Contains(id) != true).ToImmutableList();
+    }
+
+    /// <summary>Whether, with <paramref name="candidate"/> taken too, each of the parts still to choose has objects of its own.</summary>
+    static bool LeavesEnough(ObjectId candidate, IReadOnlyCollection<ObjectId> taken, IReadOnlyList<Selector> later, PlayerId player, EffectContext ctx, bool mustControl)
+    {
+        List<IReadOnlyList<ObjectId>> slots = [];
+        foreach (var part in later)
+            switch (part)
+            {
+                case Self:
+                    slots.Add(ctx.Source is { } self && (!mustControl || ctx.State.Object(self)?.Controller == player) ? [self] : []);
+                    break;
+                case ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } objects when objects.Count is not Special { Kind: "AnyNumber" }:
+                {
+                    var matching = Resolver.Candidates(objects.Filter, ctx)
+                        .Where(obj => (!mustControl || obj.Controller == player) && Filters.Matches(ctx.State, objects.Filter, obj, ctx.Controller, ctx.Source, objects.Other ? ctx.Source : null, ctx: ctx))
+                        .Select(x => x.Id).ToList();
+                    var wanted = objects.Quantifier == Quantifier.Any ? 1 : Quantities.Evaluate(objects.Count, ctx) ?? 1;
+                    for (var i = 0; i < wanted; i++)
+                        slots.Add(matching);
+                    break;
+                }
+            }
+        return Game.Assignable(slots, new HashSet<ObjectId>([.. taken ?? [], candidate]));
     }
 
     /// <summary>Pays a cost of several parts ("{2}, pay 2 life") all at once, if every part can be paid (and, with a <paramref name="ask"/> prompt, the payer agrees).</summary>

@@ -1284,7 +1284,8 @@ public sealed partial class Game
                     if (life.Amount is not Fixed amount || State.Player(player).Life < amount.Value || CantPayLife(player))
                         return false;
                     break;
-                // "Sacrifice two other creatures", "sacrifice one or more artifacts" go the general way below, which counts.
+                // "Sacrifice two other creatures", "sacrifice one or more artifacts", "sacrifice a creature and a swamp" go the
+                // general way below, which counts.
                 case ActionCost { Action: Sacrifice sacrifice } when SacrificesOne(sacrifice):
                     if (sacrifice.Objects is Self ? source.Zone != Zone.Battlefield || CantSacrificeAsCost(player, source) : !SacrificeCandidates(sacrifice, player, source.Id).Any())
                         return false;
@@ -1741,7 +1742,7 @@ public sealed partial class Game
 
     /// <summary>Whether a sacrifice cost takes one permanent ("sacrifice a creature") and not a number of them ("sacrifice two other creatures").</summary>
     static bool SacrificesOne(Sacrifice sacrifice) =>
-        sacrifice.Objects is not ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Fixed { Value: 1 }) };
+        sacrifice.Objects is not (ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Fixed { Value: 1 }) } or Union);
 
     IEnumerable<GameObject> SacrificeCandidates(Sacrifice sacrifice, PlayerId player, ObjectId source)
     {

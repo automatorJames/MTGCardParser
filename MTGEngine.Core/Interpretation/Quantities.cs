@@ -473,6 +473,26 @@ public static class Conditions
     static int? Ordinal(string ordinal) =>
         ordinal switch { "First" => 1, "Second" => 2, "Third" => 3, "Fourth" => 4, "Fifth" => 5, _ => null };
 
+    /// <summary>
+    /// "If a creature is dealt damage this way, it gets +5/+0", "if a werewolf is dealt damage this way, destroy it": what
+    /// the condition found, under the name the branch reads it by (an unread name otherwise falls back to guesses).
+    /// </summary>
+    /// <summary>"A black permanent", "an artifact and an enchantment" as a test of what one controls: the same selector with no name bound.</summary>
+    static Selector Unnamed(Selector selector) =>
+        selector switch
+        {
+            ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Binding: not null } some => some with { Binding = null },
+            Union union when union.Members.Select(Unnamed).ToList() is var members && !members.SequenceEqual(union.Members) => union with { Members = members },
+            _ => selector,
+        };
+
+    static List<GameObject> Bound(ObjectSelector selector, List<GameObject> found, EffectContext ctx)
+    {
+        if (selector.Binding is { } binding)
+            ctx.Binds[binding] = found.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        return found;
+    }
+
     public static bool? Evaluate(Condition condition, EffectContext ctx)
     {
         var state = ctx.State;
@@ -576,7 +596,7 @@ public static class Conditions
                     ObjectSelector { Filter: { With: { } with } sharing, Count: var wanted } when with.OfType<ShareAspect>().FirstOrDefault() is { } share =>
                         MostSharing(pool.Where(x => Resolver.PoolMatches(sharing with { With = with.Where(p => p is not ShareAspect).ToList() }, x, ctx)), share.Aspect, state)
                             >= Math.Max(2, wanted is null ? 2 : Quantities.Evaluate(wanted, ctx) ?? 2),
-                    ObjectSelector { Filter: var filter } => pool.Any(x => Resolver.PoolMatches(filter ?? new ObjectFilter(), x, ctx)),
+                    ObjectSelector { Filter: var filter } selector => Bound(selector, pool.Where(x => Resolver.PoolMatches(filter ?? new ObjectFilter(), x, ctx)).ToList(), ctx).Count > 0,
                     var named => Resolver.Objects(named, ctx).Any(id => pool.Any(x => x.Id == id)),
                 };
             }
@@ -636,6 +656,11 @@ public static class Conditions
                     return any ? others.Any(o => Beats(Count(subject), Count(o))) : others.All(o => Beats(Count(subject), Count(o)));
                 });
             }
+            case Controls named when Unnamed(named.Objects) is var unnamed && !ReferenceEquals(unnamed, named.Objects):
+                // "If you control a black permanent, destroy the creature instead", "tap x target creatures. if you control a
+                // creature with power 4 or greater, those creatures don't untap": a test of what's there that names none of it,
+                // so what the branch names (the target) isn't overwritten by the permanents the test found.
+                return Evaluate(named with { Objects = unnamed }, ctx);
             case Controls controls:
             {
                 var players = Resolver.Players(controls.Player, ctx);
