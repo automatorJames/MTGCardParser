@@ -145,6 +145,13 @@ public sealed partial class Game
                 return;
         }
 
+        if (alternative == OfferingCast)
+        {
+            options.Add("Offering");
+            if (!PlanOffering(obj, player, ref mana))
+                return;
+        }
+
         if (alternative == MadnessCast && KeywordCost(card, "Madness") is { } madness)
         {
             options.Add("Madness");

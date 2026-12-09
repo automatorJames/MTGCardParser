@@ -891,6 +891,8 @@ public sealed partial class Game
                 continue;
             }
 
+            // Offering: any time an instant could be cast, by sacrificing a creature of the named type.
+            actions.AddRange(OfferingActions(obj, player));
             var instantSpeed = card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj) || PaidFlashExtra(card) is not null;
             if (!instantSpeed && !sorcerySpeed)
                 continue;
