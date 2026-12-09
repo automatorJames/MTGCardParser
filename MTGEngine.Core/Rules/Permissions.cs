@@ -7,7 +7,8 @@ namespace MTGEngine.Core;
 /// </summary>
 /// <param name="Extra">A cost paid in addition to the spell's others: "by paying 1 life in addition to their other costs".</param>
 /// <param name="Once">The permanent whose permission this is, when it may be used only once each turn.</param>
-public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false, Cost Extra = null, ObjectId? Once = null);
+/// <param name="If">"… if you control a kavu": what must hold for it to be used, judged from <paramref name="Source"/>.</param>
+public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false, Cost Extra = null, ObjectId? Once = null, Condition If = null, ObjectId? Source = null);
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
 public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnlyList<string> Modifiers, string Recipient, ObjectId Source, PlayerId Controller)
@@ -52,7 +53,7 @@ public sealed partial class Game
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: InsteadOfManaCost(play.ByPaying),
-                    ForLife: LifeForMana(play.ByPaying), Extra: play.ByPaying is ActionCost ? play.ByPaying : null)));
+                    ForLife: LifeForMana(play.ByPaying), Extra: play.ByPaying is ActionCost ? play.ByPaying : null, If: play.If, Source: ctx.Source)));
     }
 
     /// <summary>
@@ -85,7 +86,8 @@ public sealed partial class Game
         State.PermissionList
             .Where(x => x.Player == player)
             .Select(x => (Permission: x, Card: State.Object(x.Card)))
-            .Where(x => x.Card is not null && x.Card.ZoneChangeCount == x.Permission.ZoneChangeCount && x.Card.Zone is not (Zone.Hand or Zone.Battlefield or Zone.Stack));
+            .Where(x => x.Card is not null && x.Card.ZoneChangeCount == x.Permission.ZoneChangeCount && x.Card.Zone is not (Zone.Hand or Zone.Battlefield or Zone.Stack))
+            .Where(x => x.Permission.If is not { } condition || Conditions.Evaluate(condition, EffectContext.Snapshot(State, player, x.Permission.Source ?? x.Card.Id)) == true);
 
     /// <summary>
     /// Whether the engine carries out a static "you may play from": yours, of cards from the top of your library ("you may
