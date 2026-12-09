@@ -685,9 +685,11 @@ public sealed partial class Game
                 if (!Resolver.Players(rule.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(player))
                     continue;
                 // A spell the rule names, or an ability of a permanent it names ("to activate abilities of creatures you control").
+                // A spell is judged as cast and, for "those spells" among cards exiled with it, as the card where it is now.
                 if (rule.For is { Count: > 0 } purposes
                     && !purposes.Any(x => x.What is ObjectSelector { Filter: var filter } && (x.Verb == "Activate" ? activating : spell) is { } named
-                        && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, named, source.Controller, source.Id)))
+                        && (Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, named, source.Controller, source.Id)
+                            || x.Verb == "Cast" && State.Object(named.Id) is { Zone: not Zone.Stack } where && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, where, source.Controller, source.Id))))
                     continue;
                 var anyType = rule.Spent == "AnyType" || rule.AsThough == "Type";
                 found = found == true || anyType;

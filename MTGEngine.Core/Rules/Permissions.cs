@@ -275,9 +275,10 @@ public sealed partial class Game
             }
             else if (effect is MayPlayFrom { From: null } among && source.Controller == player && ExiledWithThis(among.Among) && PlayFromHandled(among) && PermissionTimely(among, player))
             {
-                // The cards this permanent exiled, still in exile ("… pay life equal to its mana value rather than pay its mana cost").
+                // The cards this permanent exiled, still in exile, face down too ("exile the top card of that player's library face
+                // down … you may play cards exiled with this class"); "… pay life equal to its mana value rather than pay its mana cost".
                 foreach (var link in State.ExileLinkList.Where(x => x.Source == source.Id).ToList())
-                    if (State.Object(link.Card) is { Zone: Zone.Exile, FaceDown: false } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
+                    if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
                         yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(among.Using)), card);
             }
 
