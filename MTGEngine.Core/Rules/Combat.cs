@@ -285,7 +285,9 @@ public sealed partial class Game
             if (Keywords.Landwalk(keyword) is { } landType && !attackerTraits.Cant("Landwalk")
                 && State.Battlefield.Any(x => x.Controller == blocker.Controller && Characteristics.Of(State, x) is var land && (land.Subtypes.Contains(landType)
                     // "Legendary landwalk", "nonbasic landwalk": a land of the supertype, or a land without the basic one.
-                    || land.Types.Contains("Land") && (land.Supertypes.Contains(landType) || landType == "Nonbasic" && !land.Supertypes.Contains("Basic")))))
+                    || land.Types.Contains("Land") && (land.Supertypes.Contains(landType) || landType == "Nonbasic" && !land.Supertypes.Contains("Basic"))
+                    // "Snow swampwalk": a land of the type with the supertype ("SnowSwamp").
+                    || land.Supertypes?.Any(super => landType.Length > super.Length && landType.StartsWith(super, StringComparison.Ordinal) && land.Subtypes.Contains(landType[super.Length..])) == true)))
                 return false;
         // "Can block Dragons as though it had reach": only the fliers the rule names.
         if (attackerTraits.HasKeyword("Flying") && !blockerTraits.HasKeyword("Flying") && !blockerTraits.HasKeyword("Reach")

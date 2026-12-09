@@ -1010,7 +1010,8 @@ public static class Interpreter
                 }
                 // "Gains protection from the color of your choice": the color is chosen now, once for all it's given to.
                 var chooser = (pump.Keywords ?? []).Any(k => k.Parameter?.Contains("its controller's choice") == true) && objects.Count > 0 && state.Object(objects[0]) is { } first ? first.Controller : ctx.Controller;
-                var keywords = (pump.Keywords ?? []).SelectMany(k => Keywords.NamesChosenNow(k, ctx, chooser)).ToImmutableList();
+                var given = KeywordsNow(pump.Keywords, ctx);
+                var keywords = given.SelectMany(k => Keywords.NamesChosenNow(k, ctx, chooser)).ToImmutableList();
                 if (pump.ChoiceOf is { Count: > 0 } options)
                 {
                     var choice = game.Decide(new ChooseOne(ctx.Controller, "Choose a keyword", options.Select(x => x.Keyword).ToImmutableList()));
@@ -1019,8 +1020,11 @@ public static class Interpreter
                 var until = UntilTurn(pump.Duration, state);
                 if (until is null && pump.Duration is not null)
                     return Skipped(game, pump, $"duration {pump.Duration.GetType().Name}", ctx);
+                var granted = pump.Remove ? null : GrantedNow(given);
                 foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, power, toughness, pump.Remove ? [] : keywords, until == -1 ? null : until, pump.BaseStats,
+                    // "Target creature loses flying until end of turn": the keywords taken away, marked so (Characteristics.LosesKeyword).
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, power, toughness, pump.Remove ? keywords.Select(x => Characteristics.LosesKeyword + x).ToImmutableList() : keywords, until == -1 ? null : until, pump.BaseStats,
+                        Abilities: granted,
                         KeywordCosts: pump.Remove || pump.Keywords is null || !pump.Keywords.Any(x => x.Cost is not null) ? null : pump.Keywords.Where(x => x.Cost is not null).ToImmutableList()), effect, ctx)));
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
@@ -1233,8 +1237,13 @@ public static class Interpreter
                 var objects = animate.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(animate.Objects, ctx);
                 var stats = animate.BaseStats ?? (animate.Power is not null || animate.Toughness is not null ? new StatsMod(Evaluated(animate.Power, ctx), Evaluated(animate.Toughness, ctx)) : null);
                 var change = TypeChange.OfAnimate(animate);
+                // "Becomes a 3/4 Gargoyle creature with flying and protection from red", "a 7/7 Giant creature with ward {3}":
+                // the keywords with what they're from and what they do, as a pump gives them.
+                var given = KeywordsNow(animate.Keywords, ctx);
+                var named = given.SelectMany(k => Keywords.NamesChosenNow(k, ctx, ctx.Controller)).Concat(animate.AllCreatureTypes ? ["Changeling"] : []).ToImmutableList();
+                var granted = GrantedNow(given);
                 foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, (animate.Keywords ?? []).Select(x => x.Keyword).Concat(animate.AllCreatureTypes ? ["Changeling"] : []).ToImmutableList(), until == -1 ? null : until, stats, TypeChange: change), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, named, until == -1 ? null : until, stats, TypeChange: change, Abilities: granted), effect, ctx)));
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
@@ -1315,6 +1324,11 @@ public static class Interpreter
                 }
                 var source = ctx.Source is { } sourceId ? state.Object(sourceId) : null;
                 var aspects = aspect.Aspects.Select(term => ChosenNow(term, ctx)).ToList();
+                // "This creature becomes the color of your choice and gains hexproof from that color": the color it became is
+                // what "that color" reads (Keywords.NamesChosenNow), recorded as the source's choice when it is what changes.
+                if (aspect.Objects is null or Self && source is not null && aspect.Aspects.Any(x => x is { Value: "ColorOfYourChoice", Vocabulary: nameof(ChosenCharacteristic) })
+                    && aspects.FirstOrDefault(x => x.Vocabulary == "ManaColor") is { } became)
+                    game.Emit(new ChoiceRecorded(source.Id, "Color", became.Value));
                 if (TypeChange.OfAspects(aspects, aspect.InAddition, source) is not { } change)
                     return Skipped(game, aspect, "aspect", ctx);
                 var objects = aspect.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(aspect.Objects, ctx);
@@ -3175,6 +3189,17 @@ public static class Interpreter
     /// <summary>A quantity as a fixed number now, for effects that keep it ("becomes an X/X creature").</summary>
     static Quantity Evaluated(Quantity quantity, EffectContext ctx) =>
         quantity is null or Fixed ? quantity : Quantities.Evaluate(quantity, ctx) is { } value ? new Fixed(value) : quantity;
+
+    /// <summary>Keywords an effect gives, their counted amounts fixed now ("gains bushido x, where x is …").</summary>
+    static IReadOnlyList<KeywordInstance> KeywordsNow(IReadOnlyList<KeywordInstance> keywords, EffectContext ctx) =>
+        (keywords ?? []).Select(k => k.Amount is null or Fixed ? k : k with { Amount = Evaluated(k.Amount, ctx) }).ToList();
+
+    /// <summary>
+    /// What keywords an effect gives do, as abilities held with them: "gains flanking until end of turn" the flanking
+    /// trigger, "becomes a 7/7 creature with ward {3}" the ward trigger (KeywordAbilities). Null when none does more than its name.
+    /// </summary>
+    static ImmutableList<Ability> GrantedNow(IReadOnlyList<KeywordInstance> keywords) =>
+        keywords.SelectMany(Game.GrantedAbilities).ToImmutableList() is { Count: > 0 } granted ? granted : null;
 
     /// <summary>"Becomes the color of your choice": the choice made now, as the aspect it names.</summary>
     static Term ChosenNow(Term aspect, EffectContext ctx)

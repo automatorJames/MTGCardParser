@@ -627,7 +627,7 @@ public sealed record CardDefinition(
             EffectLine { Effect: Skip { Phase: { } phase, Turns: null, Event: null } skip } when Game.SkippableStep(phase.Phase) is not null => new StaticAbility(skip),
             // "Enchanted creature gets -x/-x, where x is …": a pump of -1/-1 for each of what x counts.
             EffectLine { Effect: LetVariable { Effect: Pump { Duration: null, PerEach: null } pump, Definition: var x } } when PerX(pump.Power) is { } power && PerX(pump.Toughness) is { } toughness
-                => new StaticAbility(pump with { Power = new Fixed(power), Toughness = new Fixed(toughness), PerEach = x }),
+                => new StaticAbility(pump with { Power = new Fixed(power), Toughness = new Fixed(toughness), PerEach = x, Keywords = KeywordsWithX(pump.Keywords, x) }),
             // "Equipped creature has first strike and gets +x/+0, where x is …": each pump of the sequence likewise.
             EffectLine { Effect: LetVariable { Effect: Sequence } several } when PumpPerX(several) is { } pumps => new StaticAbility(pumps),
             // "As long as it's your turn …, this creature gets +x/+0, where x is the number of mountains you control": the same, under its condition.
@@ -669,6 +669,10 @@ public sealed record CardDefinition(
     }
 
     /// <summary>A pump amount as a multiple of x: x is 1, -x is -1, 0 is 0; null for any other.</summary>
+    /// <summary>"Fumiko has bushido x, where x is the number of attacking creatures": the keyword's amount is what x counts, counted as the keyword's ability resolves.</summary>
+    static IReadOnlyList<KeywordInstance> KeywordsWithX(IReadOnlyList<KeywordInstance> keywords, Quantity x) =>
+        keywords?.Select(k => k.Amount is Variable { Name: "X" or "x" } ? k with { Amount = x } : k).ToList();
+
     static int? PerX(Quantity amount) =>
         amount switch
         {

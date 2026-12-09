@@ -340,9 +340,13 @@ public static class KeywordAbilities
                     new CombatEncounterEvent(new Self(), "BecomesBlockedBy", Creatures(new ObjectFilter(Kinds: [new Term("Creature", "CardType")], With: [new HasKeywords(["Flanking"], true)]))),
                     new Pump(new Reference(null, "that creature"), new Fixed(-1), new Fixed(-1), Duration: EndOfTurn));
                 break;
+            // Bushido N; "bushido x, where x is the number of attacking creatures" counts x as the trigger resolves.
             case "Bushido":
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["BlocksOrBecomesBlocked"]), new Pump(new Self(), new Fixed(amount), new Fixed(amount), Duration: EndOfTurn));
+            {
+                var bonus = keyword.Amount is null or Fixed ? new Fixed(amount) : keyword.Amount;
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["BlocksOrBecomesBlocked"]), new Pump(new Self(), bonus, bonus, Duration: EndOfTurn));
                 break;
+            }
             // Rampage N: whenever it becomes blocked, +N/+N until end of turn for each creature blocking it beyond the first.
             case "Rampage":
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["BecomesBlocked"]), new Pump(new Self(), new Fixed(amount), new Fixed(amount), PerEach: new BlockersBeyondFirst(), Duration: EndOfTurn));
@@ -614,9 +618,9 @@ public static class KeywordAbilities
                     new Optional(new MoveCounters(new CounterSpec("+1/+1", new Fixed(1)), new Self(), new Reference(null, "it"))),
                     new HasCountersCondition(new Self(), new CounterSpec("+1/+1", null)));
                 break;
-            case "Affinity" when AffinityKind(keyword.Parameter) is { } kind:
+            case "Affinity" when AffinityFilter(keyword.Parameter) is { } counted:
                 yield return new StaticAbility(new CostModification(new Self(), new PayMana(["{1}"]), "Less", "Cast",
-                    new CountOf(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [kind], Controller: new Controlled(You))))));
+                    new CountOf(new ObjectSelector(Quantifier.All, counted))));
                 break;
             case var action when spell && Actions.Contains(action):
                 yield return new SpellAbility(new KeywordAction([keyword]));
@@ -649,30 +653,60 @@ public static class KeywordAbilities
     /// <summary>The keyword costs <see cref="CostOf"/> turns into costs the engine pays.</summary>
     public static bool CostHandled(KeywordCost cost) => CostOf(cost) is not KeywordCost;
 
-    /// <summary>The kind "affinity for artifacts / equipment / forests" counts, read from the keyword's parameter.</summary>
-    static Term AffinityKind(string parameter)
+    /// <summary>
+    /// What "affinity for artifacts / equipment / forests / elves / outlaws / snow lands" counts, read from the keyword's
+    /// parameter (the keyword's text, or only what follows "for"): permanents of that kind you control.
+    /// </summary>
+    static ObjectFilter AffinityFilter(string parameter)
     {
         if (parameter is null)
             return null;
         var at = parameter.IndexOf("affinity for ", StringComparison.OrdinalIgnoreCase);
-        if (at < 0)
+        var words = new string(parameter[(at < 0 ? 0 : at + "affinity for ".Length)..].TakeWhile(x => char.IsLetter(x) || x == ' ').ToArray())
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length is 0 or > 2)
             return null;
-        var word = new string(parameter[(at + "affinity for ".Length)..].TakeWhile(char.IsLetter).ToArray());
-        var single = word.EndsWith("ies") ? word[..^3] + "y" : word.EndsWith('s') ? word[..^1] : word;
+        // "Elves", "wolves": -ves is -f; "allies", "-ies" -y; "plains" and "equipment" are already singular.
+        var word = words[^1];
+        var single = word is "plains" or "Plains" ? word : word.EndsWith("ves") ? word[..^3] + "f" : word.EndsWith("ies") ? word[..^3] + "y" : word.EndsWith('s') ? word[..^1] : word;
         var value = CardDefinition.Normalize(single);
-        return value switch
+        var kind = value switch
         {
             "Artifact" or "Creature" or "Enchantment" or "Land" or "Planeswalker" => new Term(value, "CardType"),
             "Plains" or "Island" or "Swamp" or "Mountain" or "Forest" => new Term(value, "LandType"),
             "Equipment" => new Term(value, "ArtifactType"),
+            // "Affinity for outlaws": each Assassin, Mercenary, Pirate, Rogue, and/or Warlock.
+            "Outlaw" => new Term(value, "CreatureTypeGroup"),
             _ => new Term(value, "CreatureType"),
         };
+        // "Affinity for snow lands": of the supertype too.
+        var supertype = words.Length == 2 ? CardDefinition.Normalize(words[0]) : null;
+        if (supertype is not (null or "Snow" or "Legendary" or "Basic"))
+            return null;
+        return new ObjectFilter(Kinds: [kind], Qualifiers: supertype is null ? null : [new Qualifier(supertype, Vocabulary: "Supertype")], Controller: new Controlled(You));
     }
+
+    /// <summary>What a hexproof's quality is named under in a keyword set: "HexproofFromBlack", "HexproofFromPlaneswalkers".</summary>
+    public const string HexproofFrom = "HexproofFrom";
 
     /// <summary>A keyword's names in a characteristics' keyword set: the keyword, and for protection or toxic its parameter ("ProtectionFromRed", "Toxic:2").</summary>
     public static IEnumerable<string> NamesOf(KeywordInstance keyword)
     {
         var name = CardDefinition.Normalize(keyword.Keyword);
+        // "Hexproof from black", "hexproof from monocolored": only from that quality ("HexproofFromBlack"), never plain
+        // hexproof, which would keep every spell and ability of an opponent's off it (see Resolver.Protected).
+        if (name == "Hexproof" && keyword.Parameter is { Length: > 0 } hexproofFrom)
+        {
+            foreach (var part in hexproofFrom.Split([" and from ", " and ", ", from ", ","], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                yield return HexproofFrom + CardDefinition.Normalize(part.Replace("from ", ""));
+            yield break;
+        }
+        // "Snow swampwalk", "snow forestwalk": a land of the type with the supertype ("SnowSwampwalk"), not any swamp.
+        if (name.EndsWith("walk", StringComparison.Ordinal) && name != "Landwalk" && keyword.Parameter is { Length: > 0 } supertype)
+        {
+            yield return CardDefinition.Normalize(supertype) + name;
+            yield break;
+        }
         yield return name;
         if (name == "Protection" && keyword.Parameter is { } from)
             foreach (var part in from.Split([" and from ", " and ", ", from ", ","], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

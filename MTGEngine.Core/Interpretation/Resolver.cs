@@ -788,9 +788,26 @@ public static class TargetSlots
         // "Can't be the target of spells" leaves abilities free to target it, and the other way round.
         var kind = targeter is null || IsSpell(targeter) ? "BeTargetedBySpells" : "BeTargetedByAbilities";
         // "Can be the target of spells and abilities you control as though it didn't have hexproof", "… shroud": for that player.
+        // A hexproof from a quality is a hexproof ability, so it gives way too.
         bool Despite(string keyword) => traits.Restrictions.Contains(Characteristics.TargetableBy("TargetableDespite" + keyword, by));
         return traits.HasKeyword("Shroud") && !Despite("Shroud") || traits.Cant("BeTargeted") || traits.Cant(kind)
-            || (traits.HasKeyword("Hexproof") && !Despite("Hexproof") || traits.Cant("BeTargetedByOpponents") || traits.Cant(kind + "OfOpponents")) && obj.Controller != by;
+            || ((traits.Keywords.Contains("Hexproof") || HexproofFrom(state, obj, traits, targeter)) && !Despite("Hexproof") || traits.Cant("BeTargetedByOpponents") || traits.Cant(kind + "OfOpponents")) && obj.Controller != by;
+    }
+
+    /// <summary>
+    /// "Hexproof from black": black spells, and abilities from black sources, can't target it (of an opponent's, which
+    /// the caller judges); "hexproof from planeswalkers", "from instants", "from monocolored", "from each of its colors" likewise.
+    /// </summary>
+    static bool HexproofFrom(GameState state, GameObject obj, Characteristics traits, GameObject targeter)
+    {
+        if (targeter is null)
+            return false;
+        Characteristics theirs = null;
+        foreach (var keyword in traits.Keywords)
+            if (keyword.StartsWith(KeywordAbilities.HexproofFrom, StringComparison.Ordinal)
+                && Keywords.QualityCovers(state, keyword[KeywordAbilities.HexproofFrom.Length..], targeter, theirs ??= Characteristics.Of(state, targeter, withStatics: false), obj.Controller, obj, traits))
+                return true;
+        return false;
     }
 
     /// <summary>

@@ -115,12 +115,30 @@ public static class Keywords
                     yield return landType + "walk";
                 continue;
             }
+            // "Choose a color. … gains hexproof from that color", "becomes the color of your choice and gains hexproof from
+            // that color": the color chosen for the effect's source.
+            if (named == KeywordAbilities.HexproofFrom + "ThatColor")
+            {
+                if (ctx.Source is { } chooserOf && Colors.OfName(ctx.State.Object(chooserOf)?.Chosen("Color")) is { } thatColor)
+                    yield return KeywordAbilities.HexproofFrom + thatColor;
+                continue;
+            }
             if (!named.StartsWith(ProtectionFrom, StringComparison.Ordinal))
             {
                 yield return named;
                 continue;
             }
             var quality = named[ProtectionFrom.Length..];
+            // "Gain protection from each of that permanent's colors" (the one chosen), "becomes a 4/4 Giant creature with
+            // protection from each of that spell's colors" (the one that set the trigger off): its colors now, each by name.
+            if (quality is "EachOfThatPermanentSColors" or "EachOfThatSpellSColors")
+            {
+                var those = ctx.Chosen ?? (ctx.TriggerSubject is { IsObject: true } subject ? [subject] : ctx.Last) ?? [];
+                foreach (var that in those.Where(x => x.IsObject).Select(x => ctx.State.Object(x.Object.Value) ?? ctx.State.LastKnownOf(x.Object.Value)).Where(x => x is not null))
+                    foreach (var color in Characteristics.Of(ctx.State, that).Colors)
+                        yield return ProtectionFrom + color;
+                continue;
+            }
             string other = null;
             if (quality.EndsWith("OrFromTheColorOfYourChoice", StringComparison.Ordinal))
                 (other, quality) = (quality[..^"OrFromTheColorOfYourChoice".Length], "TheColorOfYourChoice");

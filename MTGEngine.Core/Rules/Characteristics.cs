@@ -23,7 +23,11 @@ public sealed record Characteristics(
 {
     public ImmutableList<CombatRule> Rules => CombatRules ?? ImmutableList<CombatRule>.Empty;
 
-    public bool HasKeyword(string keyword) => Keywords.Contains(CardDefinition.Normalize(keyword));
+    /// <remarks>"Hexproof from [quality]" is a hexproof ability, so what asks for hexproof finds it ("creatures with hexproof");
+    /// targeting reads the quality instead (Resolver.Protected).</remarks>
+    public bool HasKeyword(string keyword) =>
+        CardDefinition.Normalize(keyword) is var named && (Keywords.Contains(named)
+            || named == "Hexproof" && Keywords.Any(x => x.StartsWith(KeywordAbilities.HexproofFrom, StringComparison.Ordinal)));
 
     public bool IsCreature => Types.Contains("Creature");
 
@@ -115,6 +119,24 @@ public sealed record Characteristics(
             "ProtectionFromCreaturesOfTheChosenType" when source.Chosen("CreatureType") is { } type => global::MTGEngine.Core.Keywords.ProtectionFrom + global::MTGEngine.Core.Keywords.OfType + type,
             _ => named,
         };
+
+    /// <summary>How a lasting effect's keyword list names a keyword it takes away ("-Flying"): "loses flying until end of turn".</summary>
+    public const string LosesKeyword = "-";
+
+    /// <summary>
+    /// A keyword taken away: "loses hexproof" its hexproof from a quality too (a hexproof ability), "loses all landwalk
+    /// abilities" each landwalk; "loses protection from black" leaves any other protection it has.
+    /// </summary>
+    static void Lose(ImmutableHashSet<string>.Builder keywords, string named)
+    {
+        keywords.Remove(named);
+        if (named == "Hexproof")
+            keywords.ExceptWith(keywords.Where(x => x.StartsWith(KeywordAbilities.HexproofFrom, StringComparison.Ordinal)).ToList());
+        if (named == "Landwalk")
+            keywords.ExceptWith(keywords.Where(x => global::MTGEngine.Core.Keywords.Landwalk(x) is not null).ToList());
+        if (named.StartsWith(global::MTGEngine.Core.Keywords.ProtectionFrom, StringComparison.Ordinal) && keywords.Any(x => x.StartsWith(global::MTGEngine.Core.Keywords.ProtectionFrom, StringComparison.Ordinal)))
+            keywords.Add("Protection");
+    }
 
     /// <summary>Runs a condition judged inside characteristics (a lasting effect's "for as long as"), where nested characteristics leave statics out so it can't recurse.</summary>
     public static T Judging<T>(Func<T> judge)
@@ -339,7 +361,11 @@ public sealed record Characteristics(
             power += effect.Power;
             toughness += effect.Toughness;
             foreach (var keyword in effect.Keywords)
-                keywords.Add(CardDefinition.Normalize(keyword));
+                // "Target creature loses flying until end of turn": a keyword the effect takes away.
+                if (keyword.StartsWith(LosesKeyword, StringComparison.Ordinal))
+                    Lose(keywords, keyword[LosesKeyword.Length..]);
+                else
+                    keywords.Add(CardDefinition.Normalize(keyword));
             foreach (var restriction in effect.Restrictions ?? [])
                 restrictions.Add(restriction);
             rules.AddRange(effect.CombatRules ?? []);
@@ -390,13 +416,18 @@ public sealed record Characteristics(
                     {
                         foreach (var named in KeywordAbilities.NamesOf(keyword).Select(x => ChosenBySource(x, source, obj)))
                             if (pump.Remove)
-                                keywords.Remove(named);
+                                Lose(keywords, named);
                             else
                                 keywords.Add(named);
                         // "Has ward {2}", "Equipment you control have equip {0}": a keyword with a cost is an ability of its own,
                         // as it is where a card prints it.
                         if (!pump.Remove && keyword is { Cost: not null, Keyword: "Ward" or "Equip" })
                             abilities.AddRange(KeywordAbilities.Expand([new KeywordLine([keyword])], false).Skip(1));
+                        // "Enchanted creature has trample and annihilator 2", "has flanking", "other creatures you control have
+                        // exalted": what the keyword does comes with it, as where a card prints it. A permanent's only: a card
+                        // elsewhere gets its granted keywords' abilities where it is (Game.GrantedInZone), a spell its affinity as it's cast.
+                        else if (!pump.Remove && obj.Zone == Zone.Battlefield)
+                            abilities.AddRange(Game.GrantedAbilities(keyword));
                     }
                     break;
                 }
@@ -1045,7 +1076,8 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
                     return null;
             }
         // Adding a creature type to a creature is always "in addition"; a type word alone ("is an artifact") adds to what it is.
-        return new TypeChange(types.ToImmutable(), subtypes.ToImmutable(), colors?.ToImmutable(), inAddition || types.Count > 0 && subtypes.Count == 0 || subtypes.Count > 0 && subtypes.All(x => !Characteristics.IsLandType(x)) && types.Count == 0 || types.Count == 0 && subtypes.Count == 0,
+        // A color alone ("becomes the color of your choice", "becomes red") is the object's color instead of its others.
+        return new TypeChange(types.ToImmutable(), subtypes.ToImmutable(), colors?.ToImmutable(), inAddition || types.Count > 0 && subtypes.Count == 0 || subtypes.Count > 0 && subtypes.All(x => !Characteristics.IsLandType(x)) && types.Count == 0 || types.Count == 0 && subtypes.Count == 0 && colors is null,
             Supertypes: supertypes.Count > 0 ? supertypes.ToImmutable() : null);
     }
 
