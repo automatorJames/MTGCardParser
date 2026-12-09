@@ -545,6 +545,14 @@ public static class Filters
             }
             case Named named:
                 return string.Equals(obj.Card.Name, named.Name, StringComparison.OrdinalIgnoreCase);
+            // "If it's paired with a creature, that creature also gets +2/+2": the one paired with it, while both are on the battlefield.
+            case PairedWith paired:
+            {
+                if (obj.PairedWith is not { } partner || state.Object(partner) is not { Zone: Zone.Battlefield })
+                    return false;
+                var others = paired.Other is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(paired.Other, ctx) : [];
+                return others.Contains(partner);
+            }
             // "Each creature attacking you": attacking, and not on that player's side (the defending player is the one not attacking, Resolver).
             case InCombatWith { Other: PlayerSelector defender, Relation: "Attacking" }:
                 return obj.Attacking && (ctx is not null ? Resolver.Players(defender, ctx) : Resolver.Players(state, defender, you, source)).Any(p => p != obj.Controller);
