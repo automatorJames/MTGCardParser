@@ -1943,6 +1943,7 @@ public sealed partial class Game
                         Emit(new Tapped(creature.Id));
                         Emit(new Crewed(creature.Id, obj.Id, crew.Saddle));
                     }
+                    Emit(new BecameCrewed(obj.Id, crew.Saddle));
                     break;
                 }
             }

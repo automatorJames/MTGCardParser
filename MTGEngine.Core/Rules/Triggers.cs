@@ -964,6 +964,8 @@ public static class Triggers
                 // "Whenever this creature saddles a Mount": the Mount is what the ability is about.
                 "SaddlesAMount" when evt is Crewed { Saddle: true } saddled =>
                     Subject(trigger, saddled.Creature, source, after, before) is { Fires: true } ? new Matched(true, TargetRef.Of(saddled.Vehicle)) : null,
+                // "Whenever this vehicle becomes crewed": once for each crew ability, however many creatures crewed it.
+                "BecomesCrewed" when evt is BecameCrewed { Saddle: false } crewedVehicle => Subject(trigger, crewedVehicle.Vehicle, source, after, before),
                 "BecomesTapped" when evt is Tapped tapped => Subject(trigger, tapped.Object, source, after, before),
                 "BecomesUntapped" when evt is Untapped untapped => Subject(trigger, untapped.Object, source, after, before),
                 "DealsCombatDamageToAPlayer" or "DealsCombatDamageToAPlayerOrPlaneswalker" or "DealsCombatDamageToAPlayerOrBattle" or "DealsCombatDamageToAnOpponent" or "DealsCombatDamageToYou"

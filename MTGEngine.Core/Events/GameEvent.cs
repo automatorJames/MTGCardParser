@@ -21,6 +21,9 @@ public sealed record Drew(PlayerId Player, ObjectId? Card) : GameEvent;
 public sealed record Tapped(ObjectId Object, PlayerId? By = null) : GameEvent;
 /// <summary>A creature was tapped to crew a vehicle or saddle a mount.</summary>
 public sealed record Crewed(ObjectId Creature, ObjectId Vehicle, bool Saddle = false) : GameEvent;
+
+/// <summary>"Whenever this vehicle becomes crewed": once for each crew ability, however many creatures crewed it.</summary>
+public sealed record BecameCrewed(ObjectId Vehicle, bool Saddle = false) : GameEvent;
 public sealed record Untapped(ObjectId Object) : GameEvent;
 
 /// <summary>The active player's untap step untapped these many permanents ("whenever you untap one or more permanents during your untap step").</summary>
