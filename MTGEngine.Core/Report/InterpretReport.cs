@@ -622,7 +622,7 @@ public static class InterpreterSupport
             CombatRestriction restriction when restriction.Cant.Any(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles")) => $"CombatRestriction.Cant.{restriction.Cant.First(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles"))}",
             CombatRestriction { Recipient: not (null or "You" or "YouOrYourPlaneswalkers") } restriction => $"CombatRestriction.Recipient.{restriction.Recipient}",
             PlayCard { Duration: { } duration } when !Keeps(duration) => $"PlayCard.Duration[{Describe(duration)}]",
-            PlayCard { ByPaying: not null } play when !Game.LifeForMana(play.ByPaying) => "PlayCard.ByPaying",
+            PlayCard { ByPaying: not null } play when !Game.PaidInstead(play.ByPaying) => "PlayCard.ByPaying",
             PlayCard { From: { } from } when !Enum.TryParse<Zone>(from, out _) => "PlayCard.From",
             MustCombat must when must.Period is not (null or "EachCombat" or "ThisTurn" or "ThisCombat") || must.Actions.Any(x => x is not ("Attack" or "Block")) => "MustCombat.Kind",
             CantBeTargeted { Objects: Self, By: ["Copied"], Duration: null } => null,

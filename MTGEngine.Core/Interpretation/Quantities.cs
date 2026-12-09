@@ -622,7 +622,8 @@ public static class Conditions
                     var asked = kind.Qualified is { Kinds: null } && obj.Zone != Zone.Battlefield
                         ? kind.Qualified with { Kinds = [new Term(obj.Zone == Zone.Stack ? nameof(ObjectKind.Spell) : nameof(ObjectKind.Card), nameof(ObjectKind))] }
                         : kind.Qualified;
-                    return kind.Kinds.Any(k => Filters.KindMatches(k, obj, traits, state)) && (asked is null || Filters.Matches(state, asked with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx));
+                    // "If it's a nonland card": no kind named, only what qualifies it.
+                    return (kind.Kinds.Count == 0 && asked is not null || kind.Kinds.Any(k => Filters.KindMatches(k, obj, traits, state))) && (asked is null || Filters.Matches(state, asked with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx));
                 });
                 return holds != kind.Negated;
             }

@@ -51,8 +51,24 @@ public sealed partial class Game
         int? expires = indefinite ? null : until is null or -1 ? State.Turn : until;
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
-                Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, ForLife: LifeForMana(play.ByPaying))));
+                Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: InsteadOfManaCost(play.ByPaying),
+                    ForLife: LifeForMana(play.ByPaying), Extra: play.ByPaying is ActionCost ? play.ByPaying : null)));
     }
+
+    /// <summary>
+    /// "You may cast the copy by paying {1} rather than paying its mana cost": the mana paid instead; "by discarding a card rather
+    /// than paying its mana cost": no mana, the discard paid as the permission's further cost.
+    /// </summary>
+    static ManaCost InsteadOfManaCost(Cost cost) =>
+        cost switch
+        {
+            PayMana { Symbols: var symbols } => ManaCost.Parse(string.Concat(symbols)),
+            ActionCost => ManaCost.Free,
+            _ => null,
+        };
+
+    /// <summary>The "rather than paying its mana cost" costs <see cref="GrantPlay"/> carries out.</summary>
+    public static bool PaidInstead(Cost cost) => LifeForMana(cost) || cost is PayMana || cost is ActionCost { Action: Discard { Count: Fixed, AtRandom: false, UpTo: false } };
 
     /// <summary>
     /// "You may cast spells from your hand without paying their mana costs" (Omniscience), "you may cast dragon spells without paying
