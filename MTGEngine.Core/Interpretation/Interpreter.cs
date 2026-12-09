@@ -20,6 +20,10 @@ public static class Interpreter
         index > 0 && index < steps.Count && steps[index - 1] is DealDamage
         && steps[index] is PreventDamage { To: null, Source: null, Duration: null, Divided: false, ToAndBy: false, Amount: not (null or Special) };
 
+    /// <summary>Whether step <paramref name="index"/> is "the damage can't be prevented" right after the damage it speaks of.</summary>
+    static bool CantPreventThatDamage(IReadOnlyList<Effect> steps, int index) =>
+        index > 0 && index < steps.Count && steps[index - 1] is DealDamage && steps[index] is DamageCantBePrevented { Which: "The", Source: null, Duration: null };
+
     /// <summary>
     /// Damage with "prevent x of that damage" on it: a shield of x made just before it is dealt and gone once it has been,
     /// so it stops x of that damage and of nothing else (and none of it where damage can't be prevented).
@@ -56,6 +60,17 @@ public static class Interpreter
         if (game is not null && PreventsOfThatDamage(steps, index + 1))
             return DealWithPrevention((DealDamage)step, (PreventDamage)steps[index + 1], ctx);
         if (game is not null && PreventsOfThatDamage(steps, index))
+            return ctx;
+        // "It deals an amount of damage of your choice to you and target creature. The damage can't be prevented": the rule
+        // holds while that damage is dealt (Game.Unpreventable), and is then done with.
+        if (game is not null && CantPreventThatDamage(steps, index + 1))
+        {
+            var outer = game.TheDamageCantBePrevented;
+            game.TheDamageCantBePrevented = ((DamageCantBePrevented)steps[index + 1], ctx.Controller, ctx.Source);
+            try { return Execute(step, ctx); }
+            finally { game.TheDamageCantBePrevented = outer; }
+        }
+        if (game is not null && CantPreventThatDamage(steps, index))
             return ctx;
         if (game is null || index + 1 >= steps.Count || !AsksWhetherDone(steps[index + 1]))
             return Execute(step, ctx);
@@ -1162,14 +1177,22 @@ public static class Interpreter
             {
                 // "The damage can't be prevented" on a spell is read where the spell's damage is dealt (Game.IsUnpreventable); said under a
                 // condition ("if this spell was kicked, instead it deals 10 damage … and the damage can't be prevented"), it holds for what the spell deals from here on.
+                // "Damage that would be dealt to that creature this turn can't be prevented": that recipient's, fixed now; "to a creature": read as damage is dealt.
+                var (to, toSelector) = cantPrevent.To switch
+                {
+                    null => ((ImmutableList<TargetRef>)null, (Selector)null),
+                    ObjectSelector { Quantifier: Quantifier.Any or Quantifier.All or Quantifier.Each } group => (null, group),
+                    PlayerSelector { Kind: PlayerKind.Players or PlayerKind.EachPlayer or PlayerKind.AnyPlayer } players => (null, players),
+                    var named => (Resolver.Targets(named, ctx), null),
+                };
                 if (cantPrevent is { Source: null, Duration: null, Which: null or "The" })
                 {
                     if (ctx.Source is not null)
-                        game.Emit(new UnpreventableDamageCreated(new UnpreventableDamage(new Self(), ctx.Source, ctx.Controller, false, game.State.Turn)));
+                        game.Emit(new UnpreventableDamageCreated(new UnpreventableDamage(new Self(), ctx.Source, ctx.Controller, false, game.State.Turn, to, toSelector, cantPrevent.NoRedirect)));
                     return ctx;
                 }
                 var until = UntilTurn(cantPrevent.Duration, game.State, ctx.Controller);
-                game.Emit(new UnpreventableDamageCreated(new UnpreventableDamage(cantPrevent.Source, ctx.Source, ctx.Controller, cantPrevent.Which == "Combat", until is null or -1 ? null : until)));
+                game.Emit(new UnpreventableDamageCreated(new UnpreventableDamage(cantPrevent.Source, ctx.Source, ctx.Controller, cantPrevent.Which == "Combat", until is null or -1 ? null : until, to, toSelector, cantPrevent.NoRedirect)));
                 return ctx;
             }
             // "Simultaneously, all phased-out creatures phase in and all creatures with phasing phase out."

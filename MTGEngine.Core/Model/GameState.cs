@@ -124,9 +124,12 @@ public sealed record PlayRestriction(PlayerId Player, string Verb, Selector What
 /// <summary>
 /// Damage that can't be prevented: "damage can't be prevented this turn", "damage dealt by this creature can't be
 /// prevented", "combat damage dealt by creatures can't be prevented this turn". A null source means any source;
-/// <see cref="Self"/> means the holder.
+/// <see cref="Self"/> means the holder. Only damage to a recipient it names, where it names one: fixed as it's made
+/// (<see cref="To"/>: "damage that would be dealt to that creature this turn") or read as damage is dealt
+/// (<see cref="ToSelector"/>); with <see cref="NoRedirect"/> that damage can't be dealt instead to anything else either.
 /// </summary>
-public sealed record UnpreventableDamage(Selector Source, ObjectId? Holder, PlayerId Controller, bool CombatOnly, int? ExpiresAfterTurn);
+public sealed record UnpreventableDamage(Selector Source, ObjectId? Holder, PlayerId Controller, bool CombatOnly, int? ExpiresAfterTurn,
+    ImmutableList<TargetRef> To = null, Selector ToSelector = null, bool NoRedirect = false);
 
 /// <summary>Players who can't gain life, from a one-shot effect: "players can't gain life this turn", "that player can't gain life for the rest of the game".</summary>
 /// <summary>

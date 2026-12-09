@@ -276,6 +276,8 @@ public static class Reducer
                             ? held.Select(x => x.Period == "CombatPhase" && x.Player == state.ActivePlayer ? x with { Active = true } : x).ToImmutableList()
                             : held.RemoveAll(x => x.Period == "CombatPhase" && x.Active)
                         : state.PlayerControls,
+                    // "… this combat": a shield made for the combat ends with it.
+                    Shields = step.Step == Step.EndCombat && state.Shields is { Count: > 0 } shields ? shields.RemoveAll(x => x.ThisCombat) : state.Shields,
                 };
 
             case PriorityGiven given:

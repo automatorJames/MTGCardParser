@@ -3404,7 +3404,7 @@ public sealed partial class Game
     {
         if (amount <= 0)
             return;
-        amount = Modify(source, target, amount, combat);
+        // The replacement and prevention effects that apply, in the order the affected player chooses (Prevention.cs).
         amount = Prevent(source, target, amount, combat);
         if (amount <= 0)
             return;
@@ -3439,12 +3439,6 @@ public sealed partial class Game
             var victim = State.Object(target.Object.Value);
             if (victim is null || victim.Zone != Zone.Battlefield)
                 return;
-            // "If damage would be dealt to a permanent with a shield counter on it, prevent that damage and remove a shield counter from it."
-            if (victim.CountersOf(ShieldCounter) > 0)
-            {
-                Emit(new CountersChanged(victim.Id, ShieldCounter, -1));
-                return;
-            }
             var asCounters = wither && Characteristics.Of(State, victim).IsCreature;
             Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, asCounters));
             if (victim.Card.IsPlaneswalker)

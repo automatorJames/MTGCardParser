@@ -5,7 +5,10 @@ namespace MTGEngine.Core;
 /// "prevent all combat damage that would be dealt this turn". What it protects and whose damage it stops are either
 /// fixed when it's made (the target, the chosen source) or a selector read when damage would be dealt ("creatures you
 /// control"); none means any. <see cref="Remaining"/> null prevents all of it. A shield with
-/// <see cref="RedirectTo"/> deals the damage it stops to that instead ("is dealt to this creature instead").
+/// <see cref="RedirectTo"/> deals the damage it stops to that instead ("is dealt to this creature instead"). A shield a
+/// permanent states may hold only under a condition (<see cref="Holds"/>: "while it has a +1/+1 counter on it"), and
+/// <see cref="Origin"/> is the ability it comes from, so it's known as the same one from one damage to the next. A
+/// <see cref="ThisCombat"/> shield ends with the combat it was made in.
 /// </summary>
 public sealed record PreventionShield(
     int Id,
@@ -27,7 +30,10 @@ public sealed record PreventionShield(
     Quantity Modifier = null,
     Bound Threshold = null,
     string Half = null,
-    bool NoncombatOnly = false)
+    bool NoncombatOnly = false,
+    Condition Holds = null,
+    IrNode Origin = null,
+    bool ThisCombat = false)
 {
     /// <summary>Where a redirecting shield sends damage from <paramref name="source"/>: a fixed recipient, the source itself ("deals that damage to itself"), or the source's controller.</summary>
     public TargetRef? RedirectedTo(GameState state, ObjectId? source) =>
@@ -41,6 +47,9 @@ public sealed record PreventionShield(
 
 public sealed partial class Game
 {
+    /// <summary>The question for the affected player (or the affected permanent's controller) when several replacement and prevention effects would apply to damage (rule 616.1).</summary>
+    public const string DamageOrderPrompt = "Apply which effect to the damage first?";
+
     /// <summary>The redirection shields whose damage is being dealt now, so two can't send damage back and forth.</summary>
     readonly HashSet<int> _redirecting = [];
 
@@ -52,6 +61,16 @@ public sealed partial class Game
     /// </summary>
     int _damageEventDepth;
     readonly HashSet<int> _spentThisDamageEvent = [];
+
+    /// <summary>
+    /// The shields that have applied to a recipient in the damage event open now, with the damage they prevented. A
+    /// replacement applies once to all of the event's damage to that recipient: "if damage would be dealt to this
+    /// creature while it has a +1/+1 counter on it, prevent that damage and remove a +1/+1 counter" meeting two blockers'
+    /// damage prevents both and removes one counter. What it does besides preventing is done as the event ends.
+    /// </summary>
+    readonly Dictionary<(int Id, ObjectId? Source, IrNode Origin, TargetRef Target), (PreventionShield Shield, int Prevented)> _appliedThisDamageEvent = [];
+
+    static (int, ObjectId?, IrNode, TargetRef) KeyOf(PreventionShield shield, TargetRef target) => (shield.Id, shield.Source, shield.Origin, target);
 
     /// <summary>Opens a simultaneous damage event, closed when the result is disposed.</summary>
     public DamageEventScope DamageEvent()
@@ -72,8 +91,32 @@ public sealed partial class Game
         _damageEventDepth = 0;
         var spent = _spentThisDamageEvent.ToList();
         _spentThisDamageEvent.Clear();
+        var applied = _appliedThisDamageEvent.ToList();
+        _appliedThisDamageEvent.Clear();
         foreach (var id in spent)
             Emit(new ShieldUsed(id, int.MaxValue));
+        foreach (var (key, (shield, prevented)) in applied)
+            if (prevented > 0)
+                AfterPreventing(shield, key.Target, prevented);
+    }
+
+    /// <summary>
+    /// Whether a shield applies to a damage event as a whole rather than to each source's damage in it: "if damage would be
+    /// dealt to this creature" names no source, so two blockers' damage is one thing it replaces; "if a source would deal
+    /// damage to you, prevent 1 of that damage" applies to each source's.
+    /// </summary>
+    static bool EventWide(PreventionShield shield) => shield.From is null && shield.FromSelector is null;
+
+    /// <summary>Notes what a shield prevented: done with at once outside a damage event or for one source's damage, else added to what it prevented in the event open now.</summary>
+    void Prevented(PreventionShield shield, TargetRef target, int prevented)
+    {
+        if (_damageEventDepth <= 0 || !EventWide(shield))
+        {
+            AfterPreventing(shield, target, prevented);
+            return;
+        }
+        var key = KeyOf(shield, target);
+        _appliedThisDamageEvent[key] = _appliedThisDamageEvent.TryGetValue(key, out var before) ? (before.Shield, before.Prevented + prevented) : (shield, prevented);
     }
 
     /// <summary>Uses up what a shield made by an effect prevented: its amount, or all of a "next time" one (at the end of the damage event it met).</summary>
@@ -103,6 +146,8 @@ public sealed partial class Game
         var until = Interpreter.UntilTurn(prevent.Duration, State);
         var expires = until is null or -1 ? State.Turn : until;
         var combat = prevent.Kind == "Combat";
+        // "Prevent all combat damage that would be dealt to and dealt by that creature this combat."
+        var thisCombat = prevent.Duration is ThisTurn { Period: "Combat" };
         var (to, toSelector) = Fix(prevent.To, ctx, choose: false);
         var (from, fromSelector) = Fix(prevent.Source, ctx, choose: true);
 
@@ -118,9 +163,9 @@ public sealed partial class Game
             return;
         }
 
-        Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, to, toSelector, from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires)));
+        Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, to, toSelector, from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires, ThisCombat: thisCombat)));
         if (prevent.ToAndBy)
-            Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, null, null, to?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), toSelector, expires)));
+            Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, null, null, to?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), toSelector, expires, ThisCombat: thisCombat)));
     }
 
     /// <summary>
@@ -181,29 +226,51 @@ public sealed partial class Game
         }
     }
 
-    /// <summary>The damage left after prevention shields and static prevention abilities: what would be dealt by <paramref name="source"/> to <paramref name="target"/>.</summary>
     /// <summary>
-    /// Whether damage from <paramref name="source"/> can't be prevented: by an effect this turn ("damage can't be prevented
-    /// this turn"), or because the source is a spell whose text says its damage can't be ("the damage can't be prevented").
+    /// "The damage can't be prevented" said of the damage the step before deals ("it deals an amount of damage of your choice
+    /// to you and target creature. The damage can't be prevented"): the rule, its controller and source, while that damage is dealt.
     /// </summary>
-    bool IsUnpreventable(ObjectId? source, bool combat)
+    internal (DamageCantBePrevented Rule, PlayerId Controller, ObjectId? Source)? TheDamageCantBePrevented { get; set; }
+
+    /// <summary>
+    /// Whether damage from <paramref name="source"/> to <paramref name="target"/> can't be prevented: by an effect this turn
+    /// ("damage can't be prevented this turn"), a permanent's rule, or because the source is a spell whose text says its
+    /// damage can't be ("the damage can't be prevented"); and whether it can't be redirected either ("that damage can't be
+    /// prevented or dealt instead to another permanent or player"). Damage that can't be prevented can otherwise still be
+    /// dealt instead to something else: that's a replacement, not prevention.
+    /// </summary>
+    (bool CantPrevent, bool CantRedirect) Unpreventable(ObjectId? source, TargetRef target, bool combat)
     {
+        var cantPrevent = false;
+        var cantRedirect = false;
+        // "Damage that would be dealt to that creature this turn …", "if this spell would deal damage to a creature, that damage …": only that recipient's.
+        void Holds(DamageCantBePrevented rule, PlayerId you, ObjectId? holder)
+        {
+            if (rule.To is not null && !Reaches(rule.To, target, you, holder))
+                return;
+            cantPrevent = true;
+            cantRedirect |= rule.NoRedirect;
+        }
+
+        static bool SaysSo(DamageCantBePrevented rule) => rule is { Source: null, Duration: null, Which: null or "The" };
         var dealer = source is { } id ? State.Object(id) : null;
-        if (dealer is not null && dealer.Card.Abilities.Any(x => CardDefinition.Unwrap(x) is SpellAbility { Effect: DamageCantBePrevented { Source: null, Duration: null, Which: null or "The" } }
-            || CardDefinition.Unwrap(x) is EffectLine { Effect: DamageCantBePrevented { Source: null, Duration: null, Which: null or "The" } }))
-            return true;
-        if (dealer is { Zone: Zone.Stack } && OwnRuleUnderCondition(dealer, x => x is DamageCantBePrevented { Source: null, Duration: null, Which: null or "The" }))
-            return true;
+        if (dealer is not null)
+            foreach (var ability in dealer.Card.Abilities)
+                if ((CardDefinition.Unwrap(ability) switch { SpellAbility { Effect: DamageCantBePrevented rule } => rule, EffectLine { Effect: DamageCantBePrevented rule } => rule, _ => null }) is { } spelled && SaysSo(spelled))
+                    Holds(spelled, dealer.Controller, dealer.Id);
+        if (dealer is { Zone: Zone.Stack } && OwnRuleUnderCondition(dealer, x => x is DamageCantBePrevented rule && SaysSo(rule)))
+            cantPrevent = true;
+        if (TheDamageCantBePrevented is { } said && said.Source == source)
+            Holds(said.Rule, said.Controller, said.Source);
         foreach (var (effect, _, holder) in Characteristics.StaticEffects(State))
             if (effect is DamageCantBePrevented { Duration: null } standing && (standing.Which != "Combat" || combat))
                 switch (standing.Source)
                 {
                     case null:
-                        return true;
                     case Self when source == holder.Id:
-                        return true;
                     case ObjectSelector objects when dealer is not null && Filters.Matches(State, objects.Filter ?? new ObjectFilter(), dealer, holder.Controller, holder.Id, objects.Other ? holder.Id : null):
-                        return true;
+                        Holds(standing, holder.Controller, holder.Id);
+                        break;
                 }
         foreach (var entry in State.UnpreventableList)
         {
@@ -212,54 +279,116 @@ public sealed partial class Game
             switch (entry.Source)
             {
                 case null:
-                    return true;
                 case Self when entry.Holder is { } holder && source == holder:
-                    return true;
                 case ObjectSelector objects when dealer is not null && Filters.Matches(State, objects.Filter ?? new ObjectFilter(), dealer, entry.Controller, entry.Holder, objects.Other ? entry.Holder : null):
-                    return true;
+                    if (entry.To is not null ? entry.To.Contains(target) : entry.ToSelector is null || Reaches(entry.ToSelector, target, entry.Controller, entry.Holder))
+                    {
+                        cantPrevent = true;
+                        cantRedirect |= entry.NoRedirect;
+                    }
+                    break;
             }
         }
-        return false;
+        return (cantPrevent, cantRedirect);
     }
 
+    /// <summary>Whether a recipient selector read as damage is dealt ("a creature", "you") means <paramref name="target"/>, from its holder's view.</summary>
+    bool Reaches(Selector selector, TargetRef target, PlayerId you, ObjectId? holder) =>
+        selector switch
+        {
+            ObjectSelector objects => target.IsObject && State.Object(target.Object.Value) is { } obj && Filters.Matches(State, (objects.Filter ?? new ObjectFilter()) with { Zone = null }, obj, you, holder, objects.Other ? holder : null),
+            PlayerSelector players => target.IsPlayer && Resolver.Players(State, players, you, holder).Contains(target.Player.Value),
+            Union union => union.Members.Any(x => Reaches(x, target, you, holder)),
+            _ => false,
+        };
+
+    /// <summary>Marks the prevention a shield counter makes: "if damage would be dealt to a permanent with a shield counter on it, prevent that damage and remove a shield counter from it".</summary>
+    static readonly Effect ShieldCounterRule = new RemoveCounters(new Self(), new CounterSpec(ShieldCounter, new Fixed(1)));
+
+    /// <summary>Protection from the source, a permanent's or a player's ("you have protection from each of your opponents"), as the prevention it makes.</summary>
+    IEnumerable<PreventionShield> ProtectionShields(ObjectId? source, TargetRef target)
+    {
+        if (source is not { } from || State.Object(from) is not { } dealer)
+            yield break;
+        if (target.IsObject && State.Object(target.Object.Value) is { } victim && Keywords.ProtectedFrom(State, victim, Characteristics.Of(State, victim), dealer))
+            yield return new PreventionShield(0, victim.Controller, victim.Id, null, false, [target], null, null, null, null);
+        if (target.IsPlayer && PlayerProtectedFrom(State, target.Player.Value, dealer))
+            yield return new PreventionShield(0, target.Player.Value, null, null, false, [target], null, null, null, null);
+    }
+
+    /// <summary>
+    /// A shield counter on the permanent the damage would be dealt to, as the prevention it makes. One that has prevented
+    /// damage in the event open now goes on preventing that event's damage, though it's removed as the event ends.
+    /// </summary>
+    IEnumerable<PreventionShield> ShieldCounterShields(TargetRef target)
+    {
+        if (!target.IsObject || State.Object(target.Object.Value) is not { Zone: Zone.Battlefield } victim)
+            yield break;
+        var shield = new PreventionShield(0, victim.Controller, victim.Id, null, false, [target], null, null, null, null, Then: ShieldCounterRule, Origin: ShieldCounterRule);
+        if (victim.CountersOf(ShieldCounter) > 0 || _appliedThisDamageEvent.ContainsKey(KeyOf(shield, target)))
+            yield return shield;
+    }
+
+    /// <summary>Whether applying a shield first or last can make no difference: it prevents all of what it meets, is never used up, and does nothing else.</summary>
+    static bool Plain(PreventionShield shield) =>
+        shield is { Remaining: null, OneShot: false, Then: null, AllBut: 0, Half: null, Optional: false, Threshold: null, Modifier: null } && !shield.Redirects;
+
+    /// <summary>How a shield or modifier reads when the affected player chooses which applies first.</summary>
+    string Describe(PreventionShield shield, DamageModifierStep modifier)
+    {
+        var from = (shield?.Source ?? modifier?.Ctx.Source) is { } id && (State.Object(id) ?? State.LastKnownOf(id)) is { } named ? named.Card.Name : "an effect";
+        if (modifier is not null)
+            return $"{from}: change the amount of damage";
+        var what = shield.Redirects ? "deal the damage to something else instead"
+            : shield.Half is not null ? "prevent half of the damage"
+            : shield.AllBut > 0 ? $"prevent all but {shield.AllBut} of the damage"
+            : shield.Remaining is { } left ? $"prevent {left} of the damage" : "prevent the damage";
+        return shield.Then is { } then ? $"{from}: {what}, then {Interpreter.Describe(then)}" : $"{from}: {what}";
+    }
+
+    /// <summary>
+    /// The damage left after the replacement and prevention effects that apply to it, the affected player or the affected
+    /// permanent's controller choosing which applies next where more than one would (rule 616.1). Each applies once, and
+    /// after each the rest are checked again: "if a source would deal 3 or less damage" may no longer apply after a doubling.
+    /// Where none of the order can matter (all of them prevent all of it and do nothing else), the first one does.
+    /// </summary>
     int Prevent(ObjectId? source, TargetRef target, int amount, bool combat)
     {
-        if (IsUnpreventable(source, combat))
-            return amount;
-        // Protection: damage from what a permanent has protection from is prevented.
-        if (target.IsObject && State.Object(target.Object.Value) is { } victim && source is { } from && State.Object(from) is { } dealer
-            && Keywords.ProtectedFrom(State, victim, Characteristics.Of(State, victim), dealer))
-        {
-            Emit(new DamagePrevented(source, target, amount));
-            return 0;
-        }
-        // A player's protection: "you have protection from the chosen card name", "from each of your opponents".
-        if (target.IsPlayer && source is { } origin && State.Object(origin) is { } harmful && PlayerProtectedFrom(State, target.Player.Value, harmful))
-        {
-            Emit(new DamagePrevented(source, target, amount));
-            return 0;
-        }
+        var (cantPrevent, cantRedirect) = Unpreventable(source, target, combat);
+        var modifiers = Modifiers(source, target, combat);
+        // The modifiers first, then shields set up by effects (they can be used up), then those permanents state: the
+        // order taken when there's no choice to make.
+        var shields = ProtectionShields(source, target).ToList();
+        shields.AddRange(State.ShieldList.Where(x => x.Modifier is null));
+        // "For each 1 damage that would be dealt to this creature, if it has a +1/+1 counter on it, …": what a permanent's
+        // shield prevents in one event is shared among the event's damage.
+        shields.AddRange(StaticShields().Concat(ReplacementShields())
+            .Select(x => x.Remaining is { } stated && _appliedThisDamageEvent.TryGetValue(KeyOf(x, target), out var before) ? x with { Remaining = Math.Max(0, stated - before.Prevented) } : x));
+        shields.AddRange(ShieldCounterShields(target));
+        PlayerId? chooser = target.IsPlayer ? target.Player.Value : State.Object(target.Object.Value)?.Controller;
         var redirected = new List<(TargetRef To, int Amount, int Shield)>();
-        // Shields set up by effects first (they can be used up), then those permanents state.
-        foreach (var shield in State.ShieldList.ToList().Concat(StaticShields()).Concat(ReplacementShields()))
+        while (amount > 0)
         {
-            if (amount <= 0)
+            var usable = new List<(DamageModifierStep Modifier, PreventionShield Shield, TargetRef? Instead)>();
+            foreach (var modifier in modifiers)
+                if (MeetsThreshold(modifier.Threshold, amount))
+                    usable.Add((modifier, null, null));
+            foreach (var candidate in shields)
+                if (Usable(candidate, out var elsewhere))
+                    usable.Add((null, candidate, elsewhere));
+            if (usable.Count == 0)
                 break;
-            // A damage modifier rides on a shield but isn't prevention (see Modify).
-            if (shield.Modifier is not null || !Applies(shield, source, target, combat))
-                continue;
-            TargetRef? instead = null;
-            if (shield.Redirects)
+            var pick = usable.Count == 1 || chooser is null || usable.All(x => x.Shield is { } plain && Plain(plain)) ? usable[0]
+                : usable[Math.Clamp(Decide(new ChooseOne(chooser.Value, DamageOrderPrompt, usable.Select(x => Describe(x.Shield, x.Modifier)).ToImmutableList())).Index, 0, usable.Count - 1)];
+            if (pick.Modifier is { } chosen)
             {
-                instead = shield.RedirectedTo(State, source);
-                // Damage isn't redirected to what it would already be dealt to, to a permanent that's gone, or by a shield that already redirected it.
-                if (instead is not { } to || _redirecting.Contains(shield.Id) || to == target || to.IsObject && State.Object(to.Object.Value) is not { Zone: Zone.Battlefield })
-                    continue;
-            }
-            // "Prevent all but 1 of that damage."
-            // "If a source would deal 3 or less damage to this creature": only damage of that size.
-            if (shield.Threshold is not null && !MeetsThreshold(shield.Threshold, amount))
+                modifiers.Remove(chosen);
+                amount = ApplyStep(chosen, amount);
                 continue;
+            }
+            var shield = pick.Shield;
+            shields.RemoveAt(shields.FindIndex(x => ReferenceEquals(x, shield)));
+            var instead = pick.Instead;
             // "Prevent half that damage, rounded up"; "prevent all but 1 of that damage".
             var prevented = shield.Half is { } half ? (half == "Up" ? (amount + 1) / 2 : amount / 2)
                 : shield.AllBut > 0 ? Math.Max(0, amount - shield.AllBut) : shield.Remaining is { } remaining ? Math.Min(remaining, amount) : amount;
@@ -279,7 +408,7 @@ public sealed partial class Game
             else
                 Emit(new DamagePrevented(source, target, prevented));
             UseShield(shield, prevented);
-            AfterPreventing(shield, target, prevented);
+            Prevented(shield, target, prevented);
         }
 
         foreach (var (to, dealt, shieldId) in redirected)
@@ -289,6 +418,28 @@ public sealed partial class Game
             finally { _redirecting.Remove(shieldId); }
         }
         return amount;
+
+        bool Usable(PreventionShield shield, out TargetRef? instead)
+        {
+            instead = null;
+            if (!Applies(shield, source, target, combat))
+                return false;
+            if (shield.Redirects)
+            {
+                instead = shield.RedirectedTo(State, source);
+                // Damage isn't redirected where it can't be, to what it would already be dealt to, to a permanent that's gone, or by a shield that already redirected it.
+                if (cantRedirect || instead is not { } to || _redirecting.Contains(shield.Id) || to == target || to.IsObject && State.Object(to.Object.Value) is not { Zone: Zone.Battlefield })
+                    return false;
+            }
+            else if (cantPrevent)
+                return false;
+            // "If a source would deal 3 or less damage to this creature": only damage of that size.
+            if (shield.Threshold is not null && !MeetsThreshold(shield.Threshold, amount))
+                return false;
+            var prevents = shield.Half is { } half ? (half == "Up" ? (amount + 1) / 2 : amount / 2)
+                : shield.AllBut > 0 ? Math.Max(0, amount - shield.AllBut) : shield.Remaining is { } remaining ? Math.Min(remaining, amount) : amount;
+            return prevents > 0 || shield.OneShot && shield.Half is not null;
+        }
     }
 
     /// <summary>What a replacement does besides preventing: "prevent that damage. remove a +1/+1 counter from this creature".</summary>
@@ -317,7 +468,7 @@ public sealed partial class Game
                     };
                 Selector Later(Selector selector) => FixedOf(selector) is null ? selector : null;
                 var to = FixedOf(prevent.To);
-                var shield = new PreventionShield(0, source.Controller, source.Id, amount, prevent.Kind == "Combat", to, Later(prevent.To), FixedOf(prevent.Source)?.Select(x => x.Object ?? default).ToImmutableList(), Later(prevent.Source), null);
+                var shield = new PreventionShield(0, source.Controller, source.Id, amount, prevent.Kind == "Combat", to, Later(prevent.To), FixedOf(prevent.Source)?.Select(x => x.Object ?? default).ToImmutableList(), Later(prevent.Source), null, Origin: prevent);
                 yield return shield;
                 if (prevent.ToAndBy)
                     yield return shield with { To = null, ToSelector = null, From = to?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), FromSelector = Later(prevent.To) };
@@ -353,22 +504,34 @@ public sealed partial class Game
             return false;
         if (shield.From is { } from && (source is not { } dealer || !from.Contains(dealer)))
             return false;
-        if (shield.FromSelector is { } fromSelector && (source is not { } by || !Means(fromSelector, TargetRef.Of(by), shield)))
+        // "If they share a color": the source read with the recipient named as the "would" names it.
+        if (shield.FromSelector is { } fromSelector && (source is not { } by || !Means(fromSelector, TargetRef.Of(by), shield, Naming(shield, target))))
+            return false;
+        // "While it has a +1/+1 counter on it": read as the damage would be dealt, once for the event (a shield that has
+        // applied to this recipient in the event open now goes on applying to it).
+        if (shield.Holds is { } holds && !_appliedThisDamageEvent.ContainsKey(KeyOf(shield, target))
+            && Conditions.Evaluate(holds, EffectContext.Snapshot(State, shield.Controller, shield.Source)) != true)
             return false;
         return true;
     }
 
+    /// <summary>A context in which the binding a shield's recipient selector carries ("a creature" as #1) names <paramref name="target"/>, for a source selector that refers to it.</summary>
+    EffectContext Naming(PreventionShield shield, TargetRef target) =>
+        shield.ToSelector is ObjectSelector { Binding: { } binding }
+            ? EffectContext.Snapshot(State, shield.Controller, shield.Source) with { Bindings = new Dictionary<string, ImmutableList<TargetRef>> { [binding] = [target] } }
+            : null;
+
     /// <summary>Whether a selector kept for later means <paramref name="target"/> now, read from the shield's controller and source.</summary>
-    bool Means(Selector selector, TargetRef target, PreventionShield shield)
+    bool Means(Selector selector, TargetRef target, PreventionShield shield, EffectContext naming = null)
     {
         switch (selector)
         {
             case PlayerSelector players:
                 return target.IsPlayer && (players.Kind is PlayerKind.Players or PlayerKind.EachPlayer or PlayerKind.AnyPlayer || Resolver.Players(State, players, shield.Controller, shield.Source).Contains(target.Player.Value));
             case ObjectSelector objects when target.IsObject && State.Object(target.Object.Value) is { } obj:
-                return Filters.Matches(State, objects.Filter, obj, shield.Controller, shield.Source, objects.Other ? shield.Source : null);
+                return Filters.Matches(State, objects.Filter, obj, shield.Controller, shield.Source, objects.Other ? shield.Source : null, ctx: naming);
             case Union union:
-                return union.Members.Any(x => Means(x, target, shield));
+                return union.Members.Any(x => Means(x, target, shield, naming));
             default:
                 return false;
         }

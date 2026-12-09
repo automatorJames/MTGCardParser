@@ -327,7 +327,8 @@ public static class Filters
                 : obj.Card.Abilities.Count == 0,
             "Position" => true,
             "Provenance" => true,
-            "AttachedBy" => true,
+            // "Enchanted creature": what the selector is attached to. "That isn't enchanted": no aura on it.
+            "AttachedBy" => !qualifier.Negated || Designated(state, obj, qualifier.Quality),
             "Kind" => qualifier.Quality == "Token" ? obj.IsToken : qualifier.Quality == "Nontoken" ? !obj.IsToken : false,
             "TokenWord" => qualifier.Quality == "Token" ? obj.IsToken : false,
             "ManaValueParity" => qualifier.Quality is "Even" or "Odd" && (obj.Card.ManaCost.ManaValue % 2 == 0) == (qualifier.Quality == "Even"),

@@ -450,8 +450,13 @@ public sealed record CantTransform(Selector Objects) : Effect;
 /// <summary>"Exchange your graveyard and library", "exchange your hand and graveyard": every card in each of a player's two zones goes to the other.</summary>
 public sealed record ExchangeZones(Selector Player, string First, string Second) : Effect;
 
-/// <summary>Damage that can't be prevented: the damage just dealt (<paramref name="Which"/>), or any damage a source would deal.</summary>
-public sealed record DamageCantBePrevented(string Which = null, Selector Source = null, Duration Duration = null) : Effect;
+/// <summary>
+/// Damage that can't be prevented: the damage just dealt (<paramref name="Which"/>), or any damage a source would deal; only
+/// what would be dealt <paramref name="To"/> a recipient where one is named ("damage that would be dealt to that creature
+/// this turn can't be prevented"), and with <paramref name="NoRedirect"/> not dealt instead to anything else either ("…
+/// can't be prevented or dealt instead to another permanent or player").
+/// </summary>
+public sealed record DamageCantBePrevented(string Which = null, Selector Source = null, Duration Duration = null, Selector To = null, bool NoRedirect = false) : Effect;
 
 /// <summary>Dice rolled: "roll a d20".</summary>
 public sealed record RollDice(Selector Player, Quantity Count, int Faces, int IgnoreLowest = 0) : Effect;

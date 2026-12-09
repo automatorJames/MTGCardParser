@@ -139,7 +139,9 @@ public sealed partial class Game
                 return true;
             Emit(new ShieldCreated(new PreventionShield(0, ctx.Controller, ctx.Source, damage.Amount, damage.CombatOnly, to, toSelector,
                 from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime, damage.Then,
-                redirectTo, damage.AllBut, rule, damage.Optional, Half: damage.Half)));
+                redirectTo, damage.AllBut, rule, damage.Optional, Half: damage.Half,
+                // "The next time target creature would deal combat damage to one or more players this combat": gone as the combat ends.
+                ThisCombat: replacement.Duration is ThisTurn { Period: "Combat" })));
             return true;
         }
 
@@ -274,9 +276,22 @@ public sealed partial class Game
             _ => amount == ((Fixed)threshold.Value).Value,
         };
 
-    /// <summary>The damage <paramref name="source"/> would deal to <paramref name="target"/> after the modifiers on permanents and emblems: doubled, or more or less by a number.</summary>
-    int Modify(ObjectId? source, TargetRef target, int amount, bool combat)
+    /// <summary>A damage modifier that would apply to one damage: how it changes the amount, the size of damage it's for, the context it's read in, and the shield it rides on if an effect made it.</summary>
+    sealed record DamageModifierStep(Quantity Amount, Bound Threshold, EffectContext Ctx, PreventionShield Shield);
+
+    /// <summary>The damage after one modifier: doubled, or more or less by a number. A "next time" modifier is used up.</summary>
+    int ApplyStep(DamageModifierStep step, int amount)
     {
+        amount = ApplyModifier(step.Amount, amount, step.Ctx) ?? amount;
+        if (step.Shield is { OneShot: true } once)
+            UseShield(once, 0);
+        return Math.Max(0, amount);
+    }
+
+    /// <summary>The modifiers on permanents and emblems, and those effects set up, that would apply to the damage <paramref name="source"/> would deal to <paramref name="target"/> (a threshold on the amount is read as each applies).</summary>
+    List<DamageModifierStep> Modifiers(ObjectId? source, TargetRef target, bool combat)
+    {
+        var steps = new List<DamageModifierStep>();
         foreach (var holder in State.Battlefield.Concat(State.Emblems).ToList())
             foreach (var ability in Characteristics.AbilitiesOf(State, holder))
             {
@@ -298,20 +313,13 @@ public sealed partial class Game
                     continue;
                 if (!DamageSide(modifier.From, source is { } dealer ? TargetRef.Of(dealer) : null, holder) || !DamageSide(modifier.To, target, holder))
                     continue;
-                if (!MeetsThreshold(modifier.Threshold, amount))
-                    continue;
-                amount = ApplyModifier(modifier.Amount, amount, ctx) ?? amount;
+                steps.Add(new DamageModifierStep(modifier.Amount, modifier.Threshold, ctx, null));
             }
         // Modifiers set up by effects for a while ("each time target permanent would deal damage this turn, it deals double that damage instead").
         foreach (var shield in State.ShieldList.Where(x => x.Modifier is not null).ToList())
-        {
-            if (!Applies(shield, source, target, combat))
-                continue;
-            amount = ApplyModifier(shield.Modifier, amount, EffectContext.Snapshot(State, shield.Controller, shield.Source)) ?? amount;
-            if (shield.OneShot)
-                UseShield(shield, 0);
-        }
-        return Math.Max(0, amount);
+            if (Applies(shield, source, target, combat))
+                steps.Add(new DamageModifierStep(shield.Modifier, null, EffectContext.Snapshot(State, shield.Controller, shield.Source), shield));
+        return steps;
     }
 
     /// <summary>Whether a modifier's source or recipient selector means <paramref name="side"/>: "a source you control", "a permanent or player", "an opponent", "this creature".</summary>
@@ -550,6 +558,8 @@ public sealed partial class Game
         {
             PreventDamage { Amount: Variable } prevent => prevent with { Amount = new Fixed(x) },
             Optional { Effect: PreventDamage { Amount: Variable } prevent } optional => optional with { Effect = prevent with { Amount = new Fixed(x) } },
+            // "Remove a +1/+1 counter from it and prevent that 1 damage" for each 1 damage while it has one: x of it prevented, then what goes with it.
+            Sequence { Steps: [PreventDamage { Amount: Variable } prevent, ..] } sequence => sequence with { Steps = [prevent with { Amount = new Fixed(x) }, .. sequence.Steps.Skip(1)] },
             _ => instead,
         };
 
@@ -604,7 +614,9 @@ public sealed partial class Game
                         from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), from is null ? damage.From : null, null, false, damage.Then,
                         redirectTo, damage.AllBut, rule, damage.Optional, Threshold: stated.Threshold, Half: stated.Half,
                         // "If noncombat damage would be dealt to this creature."
-                        NoncombatOnly: replacement.Would is WouldHappen { What: MTGRulesIR.Model.DealDamage { Kind: "Noncombat" } });
+                        NoncombatOnly: replacement.Would is WouldHappen { What: MTGRulesIR.Model.DealDamage { Kind: "Noncombat" } },
+                        // "If damage would be dealt to this creature while it has a +1/+1 counter on it."
+                        Holds: (replacement.Would as WouldHappen)?.While, Origin: ability);
                 }
             }
     }
