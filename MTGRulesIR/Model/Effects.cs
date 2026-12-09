@@ -280,6 +280,12 @@ public sealed record CantEnterBattlefield(Selector Objects) : Effect;
 /// <summary>Among what a copy differs in: "except its name is {this}", the copy keeping the name of what became it.</summary>
 public sealed record KeepsName : Effect;
 
+/// <summary>
+/// "If this card is in a graveyard, effects from spells named flame burst count it as a card named flame burst": while
+/// the card is in a graveyard, a spell with that name counting cards with its name counts this one too.
+/// </summary>
+public sealed record CountsAsNamed(string Name) : Effect;
+
 public sealed record PreventDamage(Quantity Amount, string Kind = null, Selector To = null, Selector Source = null, Duration Duration = null, bool ToAndBy = false, bool Divided = false) : Effect;
 
 public sealed record Reveal(Selector Player, Selector What) : Effect;

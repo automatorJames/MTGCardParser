@@ -197,8 +197,10 @@ public sealed class EngineRoundOneHundredThirtyThreeTests
     public void PredictDrawsTwoWhenTheNamedCardIsMilled(bool another, int drawn)
     {
         // "Choose a card name, then target player mills a card. If a card with the chosen name was milled this way, you draw two cards. Otherwise, you draw a card."
-        // The name chosen is the first offered: the opponent's Plains.
+        // The name chosen is the first offered: the opponent's Plains, one on the battlefield (the names offered are of
+        // cards the chooser can see, so not the ones in the opponent's library).
         var game = Started();
+        Lands(game, "Plains", 1, 1);
         Lands(game, "Island", 2);
         if (another)
             OnTop(game, Cub, 1);

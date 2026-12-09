@@ -5,6 +5,48 @@ public static class Filters
 {
     static readonly ImmutableHashSet<string> _permanentTypes = ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"];
 
+    const string FaceSeparator = " // ";
+
+    /// <summary>
+    /// The names <paramref name="obj"/> has now. A split card or room has both halves' names, except as a spell cast as one
+    /// half (fused, it has both); a card with another face (transforming, modal, adventurer, omen) has its front face's,
+    /// or the other face's while that face is up or is what was cast; a face-down permanent or spell has none. A token has
+    /// the name it was given.
+    /// </summary>
+    public static IReadOnlyList<string> NamesOf(GameObject obj)
+    {
+        if (obj is null || obj.FaceDown && obj.Zone is Zone.Battlefield or Zone.Stack)
+            return [];
+        var name = obj.Card.Name;
+        if (string.IsNullOrEmpty(name))
+            return [];
+        if (!name.Contains(FaceSeparator))
+            return [name];
+        var faces = name.Split(FaceSeparator);
+        var halves = obj.Card.Layout is CardLayout.Split or CardLayout.Room;
+        return halves && (obj.Zone != Zone.Stack || obj.WasCastWith("Fused")) ? faces : [faces[0]];
+    }
+
+    /// <summary>"With the same name as": two objects have the same name when they have a name in common (rule 201.2a); a nameless one shares none.</summary>
+    public static bool SameName(GameObject one, GameObject two) =>
+        NamesOf(one) is { Count: > 0 } ones && NamesOf(two).Any(x => ones.Contains(x, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>"Spells with the chosen name", "a card named X": whether one of the object's names is <paramref name="name"/>.</summary>
+    public static bool HasName(GameObject obj, string name) =>
+        name is not null && NamesOf(obj).Contains(name, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// "If this card is in a graveyard, effects from spells named flame burst count it as a card named flame burst": a
+    /// card in a graveyard that says so, for a spell with that name.
+    /// </summary>
+    static bool CountsAsNamedFor(GameObject card, GameObject spell) =>
+        card.Zone == Zone.Graveyard && spell.Zone == Zone.Stack
+        && card.Card.Abilities.Any(x => x is StaticAbility { Effect: CountsAsNamed { Name: var name } } && HasName(spell, name));
+
+    /// <summary>The card names a card gives a player to name: each half of a split card or room, each face of a card with two.</summary>
+    public static IEnumerable<string> NameableNames(CardDefinition card) =>
+        string.IsNullOrEmpty(card?.Name) ? [] : card.Name.Split(FaceSeparator);
+
     /// <summary>Whether <paramref name="obj"/> satisfies <paramref name="filter"/>, read from the point of view of <paramref name="you"/> (the controller of the ability) and <paramref name="source"/> (the object it's on).</summary>
     public static bool Matches(GameState state, ObjectFilter filter, GameObject obj, PlayerId you, ObjectId? source, ObjectId? other = null, bool withStatics = true, EffectContext ctx = null)
     {
@@ -254,7 +296,7 @@ public static class Filters
             {
                 nameof(Distinction.Other) => obj.Id != source,
                 // "Cards named {this}".
-                nameof(Distinction.NamedThis) => source is { } named && state?.Object(named) is { } self && obj.Card.Name == self.Card.Name,
+                nameof(Distinction.NamedThis) => source is { } named && state?.Object(named) is { } self && (SameName(obj, self) || CountsAsNamedFor(obj, self)),
                 // "The creature with the greatest toughness or tied for it": ties count already (see IsExtreme).
                 nameof(Distinction.OrTied) => true,
                 nameof(Distinction.NotOnTheBattlefield) => obj.Zone != Zone.Battlefield,
@@ -356,6 +398,19 @@ public static class Filters
     {
         if (filter?.With?.OfType<Distinct>().FirstOrDefault() is not { } distinct)
             return items;
+        // "Cards with different names": none shares a name with one kept before it (a split card has two).
+        if (distinct.Characteristic == "Name")
+        {
+            List<GameObject> keptObjects = [];
+            List<T> kept = [];
+            foreach (var item in items)
+                if (objectOf(item) is { } obj && !keptObjects.Any(k => SameName(k, obj)))
+                {
+                    keptObjects.Add(obj);
+                    kept.Add(item);
+                }
+            return kept;
+        }
         return items.Where(x => objectOf(x) is not null).DistinctBy(x =>
         {
             var obj = objectOf(x);
@@ -564,7 +619,7 @@ public static class Filters
                 });
             }
             case Named named:
-                return string.Equals(obj.Card.Name, named.Name, StringComparison.OrdinalIgnoreCase);
+                return HasName(obj, named.Name);
             // "If it's paired with a creature, that creature also gets +2/+2": the one paired with it, while both are on the battlefield.
             case PairedWith paired:
             {
@@ -594,7 +649,7 @@ public static class Filters
                 return (obj.Owner == obj.Controller) != owned.Negated;
             // "If it has the same name as a spell that was cast this turn": any spell cast this turn, by anyone, wherever it is now (the card itself too).
             case SharesCharacteristic { Characteristic: "Name", With: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Spell) }], With: [ActedOn { Action: "Cast", Span: "ThisTurn" }] } } } castName:
-                return state.ThisTurnEventList.OfType<SpellCast>().Any(x => string.Equals(x.Item.Description, obj.Card.Name, StringComparison.OrdinalIgnoreCase)) != castName.Negated;
+                return state.ThisTurnEventList.OfType<SpellCast>().Any(x => HasName(obj, x.Item.Description)) != castName.Negated;
             case SharesCharacteristic shares:
             {
                 var others = shares.With switch
@@ -609,7 +664,7 @@ public static class Filters
                     var theirs = Characteristics.Of(state, other, withStatics: false);
                     return shares.Characteristic switch
                     {
-                        "Name" => other.Card.Name == obj.Card.Name,
+                        "Name" => SameName(other, obj),
                         "ManaValue" => other.Card.ManaCost.ManaValue == obj.Card.ManaCost.ManaValue,
                         "Color" => traits.Colors.Overlaps(theirs.Colors),
                         "CreatureType" => traits.Subtypes.Where(x => !Characteristics.IsLandType(x)).Any(theirs.Subtypes.Contains),
@@ -648,6 +703,8 @@ public static class Filters
             "PermanentType" => a.Types.Where(x => _permanentTypes.Contains(x)).Any(b.Types.Contains),
             // "Two target cards from a single graveyard": one player's.
             "Owner" => one.Owner == two.Owner,
+            // "Discard two nonland cards with the same name".
+            "Name" => SameName(one, two),
             _ => a.Types.Overlaps(b.Types),
         };
     }

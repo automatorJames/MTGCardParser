@@ -864,7 +864,10 @@ public sealed partial class Game
                     continue;
             }
             var asCast = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player };
-            if (restriction.What is not ObjectSelector { Filter: var filter } || Filters.Matches(State, filter with { Zone = null }, asCast, restriction.Controller, restriction.Source))
+            // "Players can't cast spells with the same name as the exiled card", "… as a nontoken permanent": what the
+            // name is compared with is read for the restriction's source, so the filter is matched with a context of its own.
+            var readFor = new EffectContext(this, restriction.Controller, restriction.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+            if (restriction.What is not ObjectSelector { Filter: var filter } || Filters.Matches(State, filter with { Zone = null }, asCast, restriction.Controller, restriction.Source, ctx: readFor))
                 return true;
         }
         return false;
@@ -1290,8 +1293,10 @@ public sealed partial class Game
                     if (sacrifice.Objects is Self ? source.Zone != Zone.Battlefield || CantSacrificeAsCost(player, source) : !SacrificeCandidates(sacrifice, player, source.Id).Any())
                         return false;
                     break;
+                // "Discard a creature card", "discard another card named {this}", "discard two nonland cards with the same name".
                 case ActionCost { Action: Discard discard }:
-                    if (State.Player(player).Hand.Count < ((discard.Count as Fixed)?.Value ?? 1))
+                    if (Discardable(discard, player, source.Id) is var discardable
+                        && (SharedBy(discard) is { } share ? Conditions.MostSharing(discardable, share.Aspect, State) : discardable.Count) < ((discard.Count as Fixed)?.Value ?? 1))
                         return false;
                     break;
                 // "Remove all charge counters", "remove any number of storage counters": payable with none.
@@ -1744,6 +1749,40 @@ public sealed partial class Game
     static bool SacrificesOne(Sacrifice sacrifice) =>
         sacrifice.Objects is not (ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Fixed { Value: 1 }) } or Union);
 
+    /// <summary>
+    /// The cards in hand a discard cost may take: "discard a creature card", "discard another card named {this}" (any
+    /// card where the cost names none).
+    /// </summary>
+    List<GameObject> Discardable(Discard discard, PlayerId player, ObjectId source)
+    {
+        var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+        return State.InZone(Zone.Hand, player).Where(x => discard.Filter is null || Resolver.PoolMatches(discard.Filter, x, ctx)).ToList();
+    }
+
+    /// <summary>"Discard two nonland cards with the same name": what the cards discarded must have in common.</summary>
+    static ShareAspect SharedBy(Discard discard) => discard.Filter?.With?.OfType<ShareAspect>().FirstOrDefault();
+
+    /// <summary>
+    /// <paramref name="count"/> of <paramref name="candidates"/> that have an aspect in common ("two cards with the same
+    /// name"), chosen one at a time: each offered only if it shares it with those chosen before, the first only if enough
+    /// do. Fewer when there aren't enough.
+    /// </summary>
+    internal List<ObjectId> ChooseSharing(PlayerId player, IReadOnlyList<ObjectId> candidates, int count, string aspect)
+    {
+        List<ObjectId> picked = [];
+        bool Alike(ObjectId a, ObjectId b) => State.Object(a) is { } one && State.Object(b) is { } two && Filters.SharesAspect(State, one, two, aspect);
+        for (var k = 0; k < count; k++)
+        {
+            var open = candidates.Where(id => !picked.Contains(id) && picked.All(p => Alike(p, id))
+                && (k > 0 || candidates.Count(other => other == id || Alike(id, other)) >= count)).Select(TargetRef.Of).ToImmutableList();
+            if (open.Count == 0)
+                break;
+            var answer = Decide(new ChooseTargets(player, "Discard", open, 1, 1)).Targets;
+            picked.Add((answer?.Where(open.Contains).Select(x => x.Object).FirstOrDefault() ?? open[0].Object).Value);
+        }
+        return picked;
+    }
+
     IEnumerable<GameObject> SacrificeCandidates(Sacrifice sacrifice, PlayerId player, ObjectId source)
     {
         var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
@@ -1902,8 +1941,10 @@ public sealed partial class Game
                 case ActionCost { Action: Discard discard }:
                 {
                     var count = (discard.Count as Fixed)?.Value ?? 1;
-                    var hand = State.Player(player).Hand.Select(TargetRef.Of).ToImmutableList();
-                    var chosen = Decide(new ChooseTargets(player, "Discard", hand, count, count)).Targets ?? hand.Take(count).ToImmutableList();
+                    var discardable = Discardable(discard, player, source);
+                    var hand =discardable.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    var chosen = SharedBy(discard) is { } share ? ChooseSharing(player, discardable.Select(x => x.Id).ToList(), count, share.Aspect).Select(TargetRef.Of).ToImmutableList()
+                        : Decide(new ChooseTargets(player, "Discard", hand, count, count)).Targets?.Where(hand.Contains).Distinct().ToImmutableList() ?? hand.Take(count).ToImmutableList();
                     foreach (var card in chosen.Where(x => x.IsObject).Take(count).ToList())
                     {
                         Discard(player, card.Object.Value);

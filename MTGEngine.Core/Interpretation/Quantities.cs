@@ -489,8 +489,10 @@ public static class Conditions
 {
     static readonly string[] _permanentTypes = ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"];
 
-    /// <summary>The most of <paramref name="objects"/> that have one color, card type or creature type in common.</summary>
-    static int MostSharing(IEnumerable<GameObject> objects, string aspect, GameState state) =>
+    /// <summary>The most of <paramref name="objects"/> that have one color, card type, creature type or name in common.</summary>
+    internal static int MostSharing(IEnumerable<GameObject> objects, string aspect, GameState state) =>
+        // "Two nonland cards with the same name": a name in common.
+        aspect == "Name" ? objects.SelectMany(Filters.NamesOf).GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Select(x => x.Count()).DefaultIfEmpty(0).Max() :
         objects.Select(x => Characteristics.Of(state, x))
             .SelectMany(traits => aspect switch
             {

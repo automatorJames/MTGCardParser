@@ -17,6 +17,9 @@ public static class Choices
     /// <summary>"Basic lands of the first chosen type": of the first of two land types chosen.</summary>
     public const string OfTheFirstChosenType = "OfTheFirstChosenType";
 
+    /// <summary>"You and an opponent each choose a card name": the second player's name, kept beside the first's ("CardName").</summary>
+    public const string SecondCardName = "SecondCardName";
+
     static readonly ImmutableList<string> _cardTypes = ["Artifact", "Creature", "Enchantment", "Instant", "Land", "Planeswalker", "Sorcery", "Battle", "Kindred"];
 
     static readonly ImmutableList<string> _commonCreatureTypes = ["Human", "Elf", "Goblin", "Zombie", "Soldier", "Wizard", "Warrior", "Knight", "Spirit", "Merfolk", "Vampire", "Dragon", "Angel", "Beast", "Elemental", "Cleric", "Rogue", "Shaman", "Faerie", "Sliver"];
@@ -54,24 +57,32 @@ public static class Choices
                 .Select(g => g.Key)
                 .Concat(_commonCreatureTypes),
             // "A card name other than a basic land card name", "a noncreature, nonland card name".
+            // The names offered are those of cards the chooser can see or knows (their own, and others' in public zones or
+            // revealed to them): an opponent's hand and library don't show through the list.
             "CardName" or "NonlandCardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => state.Objects.Values
-                .Where(x => kind switch
+                .Where(x => !x.IsToken && (x.Owner == chooser || x.IsKnownTo(chooser) || x.Zone is not (Zone.Hand or Zone.Library) && !x.FaceDown))
+                .OrderBy(x => x.Owner == chooser ? 1 : 0).ThenBy(x => x.Id.Value)
+                // Each half of a split card, each face of a card with two, is a card name of its own, of its own types.
+                .SelectMany(x => Faces(x.FrontFace ?? x.Card))
+                .Where(face => kind switch
                 {
                     "CardName" => true,
-                    "NonbasicLandCardName" => !x.Card.IsBasicLand,
-                    "NoncreatureNonlandCardName" => !x.Card.IsLand && !x.Card.IsCreature,
-                    "NonartifactNonlandCardName" => !x.Card.IsLand && !x.Card.IsArtifact,
-                    _ => !x.Card.IsLand,
+                    "NonbasicLandCardName" => !face.Card.IsBasicLand,
+                    "NoncreatureNonlandCardName" => !face.Card.IsLand && !face.Card.IsCreature,
+                    "NonartifactNonlandCardName" => !face.Card.IsLand && !face.Card.IsArtifact,
+                    _ => !face.Card.IsLand,
                 })
-                .Where(x => !x.IsToken)
-                .OrderBy(x => x.Owner == chooser ? 1 : 0).ThenBy(x => x.Id.Value)
-                .Select(x => x.Card.Name),
+                .Select(face => face.Name),
             _ => null,
         };
         if (options is null)
             return null;
         return options.Distinct().Where(x => except is null || !except.Contains(x)).ToImmutableList();
     }
+
+    /// <summary>A card's faces by name: a split card's two halves, a double-faced card's two faces; one for any other card.</summary>
+    static IEnumerable<(string Name, CardDefinition Card)> Faces(CardDefinition card) =>
+        card.Back is { } back && Filters.NameableNames(card).ToList() is [var front, _] ? [(front, card), (back.Name, back)] : [(card.Name, card)];
 
     /// <summary>Whether <paramref name="obj"/> is "of the chosen type / color", "with the chosen name", by what <paramref name="holder"/> recorded; null when the characteristic isn't one of those.</summary>
     public static bool? Matches(string characteristic, GameObject holder, GameObject obj, Characteristics traits)
@@ -88,7 +99,7 @@ public static class Choices
             case "OfTheChosenColor" or "OfThatColor":
                 return Colors.OfName(holder?.Chosen("Color")) is { } color && traits.Colors.Contains(color);
             case "Name" or "WithTheChosenName" or "OfTheChosenName":
-                return holder?.Chosen("CardName") is { } name && obj.Card.Name == name;
+                return Filters.HasName(obj, holder?.Chosen("CardName")) || Filters.HasName(obj, holder?.Chosen(SecondCardName));
             // "With mana value of the chosen quality": odd or even, zero being even.
             case "OfTheChosenQuality":
                 return holder?.Chosen("OddOrEven") is { } parity && (obj.Card.ManaCost.ManaValue % 2 == 0) == (parity == "Even");

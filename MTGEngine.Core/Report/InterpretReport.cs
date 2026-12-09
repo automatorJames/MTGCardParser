@@ -167,6 +167,7 @@ public static class InterpreterSupport
         typeof(FlipCoin), typeof(RevealFirstDraw), typeof(RollDice), typeof(DamageDealtAsThough), typeof(CantTransform), typeof(CrewsUsingToughness), typeof(CantBeTurnedFaceUp), typeof(UnlockDoors), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
         typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ActivateAnyTime), typeof(ActivateTwice), typeof(ManaProductionChange), typeof(SpendOnlyManaFrom), typeof(DoubleMana), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(AttachableOnlyTo), typeof(PlayOnlyWhen), typeof(CantHaveKeywords), typeof(CantBeAttached), typeof(Tally), typeof(KeepUnspentMana), typeof(ManaBecomes), typeof(CantHaveCounters), typeof(CantEnterBattlefield), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(PayToEnd), typeof(ChangeText), typeof(ChooseOption), typeof(AdditionalTriggers),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(LegendRuleOff), typeof(KeywordActionBonus), typeof(GainAbilitiesOf), typeof(HasCharacteristicsOf),typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
+        typeof(CountsAsNamed),
     ];
 
     static readonly HashSet<Type> _selectors =
@@ -871,6 +872,8 @@ public static class InterpreterSupport
             AssignsDamageByToughness { Duration: null } => true,
             AssignsDamageAsThoughUnblocked { Duration: null } => true,
             PlayWithHandRevealed => true,
+            // "Effects from spells named flame burst count it as a card named flame burst": read where cards named {this} are counted (Filters.NamedThis).
+            CountsAsNamed => true,
             MaximumHandSize { RestOfGame: false } => true,
             NoMaximumHandSize { Duration: null } => true,
             // Read by the legend rule (Game.LegendRule).

@@ -66,7 +66,7 @@ public static class Keywords
             "Monocolored" => theirs.Colors.Count == 1,
             "Colorless" => theirs.Colors.Count == 0,
             "TheChosenColor" => Colors.OfName(holder?.Chosen("Color")) is { } chosen && theirs.Colors.Contains(chosen),
-            "TheChosenCardName" => holder?.Chosen("CardName") is { } name && string.Equals(source.Card.Name, name, StringComparison.OrdinalIgnoreCase),
+            "TheChosenCardName" => Filters.HasName(source, holder?.Chosen("CardName")),
             // "From each of your opponents": whatever they control.
             "EachOfYourOpponents" => source.Controller != controller,
             "CreaturesYourOpponentsControl" => theirs.IsCreature && source.Controller != controller,

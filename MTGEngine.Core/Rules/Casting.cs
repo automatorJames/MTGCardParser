@@ -1154,6 +1154,10 @@ public sealed partial class Game
                     // "Ward—get five poison counters": a player to get them.
                     case PutCounters { Objects: PlayerSelector getting }:
                         return Resolver.Players(getting, ctx).Count > 0;
+                    // "Discard two nonland cards with the same name": that many that have it in common.
+                    case Discard { Filter.With: { } sharing } discard when sharing.OfType<ShareAspect>().FirstOrDefault() is { } share:
+                        return Conditions.MostSharing(State.Player(player).Hand.Where(h => h != spell).Select(State.Object)
+                            .Where(card => card is not null && Resolver.PoolMatches(discard.Filter, card, ctx)), share.Aspect, State) >= Count(discard.Count);
                     case Discard discard:
                         return State.Player(player).Hand.Count(h => h != spell && (discard.Filter is null || State.Object(h) is { } card && Resolver.PoolMatches(discard.Filter, card, ctx)))
                             >= (discard.Count is Special { Kind: "All" } ? 0 : Count(discard.Count));

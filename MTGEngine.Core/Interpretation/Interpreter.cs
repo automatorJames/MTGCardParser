@@ -305,6 +305,14 @@ public static class Interpreter
                     // spell": with what was sacrificed named since, "they" is the one who took up the choice before.
                     : optional.Chooser is Reference { Binding: null, Text: "they" } && game.LastOptionalTaken && game.LastOptionalTaker is { } previous ? [previous]
                     : [ctx.Controller];
+                // "You may exile this spell and four cards named {this} from your graveyard. If you do, …": with fewer than
+                // four there, it can't be done, nor done in part.
+                if (!ExiledInFull(optional.Effect, ctx))
+                {
+                    game.LastOptionalTaken = false;
+                    game.LastOptionalTaker = null;
+                    return ctx;
+                }
                 // "Any player may …": each is asked in turn order until one does.
                 var several = optional.Chooser is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent };
                 PlayerId? taker = null;
@@ -1519,7 +1527,11 @@ public static class Interpreter
                     var hand = state.InZone(Zone.Hand, player).Where(x => (discard.Filter is null || Resolver.PoolMatches(discard.Filter, x, ctx)) && among?.Contains(x.Id) != false).Select(x => x.Id).ToList();
                     var take = Math.Min(count, hand.Count);
                     IEnumerable<ObjectId> chosen;
-                    if (upTo && !discard.AtRandom && take > 0)
+                    // "Discard two nonland cards with the same name": one at a time, each sharing it with those before, and
+                    // the first one with enough to go with it.
+                    if (discard.Filter?.With?.OfType<ShareAspect>().FirstOrDefault() is { } share && !all && !upTo && !discard.AtRandom && count > 1)
+                        chosen = game.ChooseSharing(player, hand, count, share.Aspect);
+                    else if (upTo && !discard.AtRandom && take > 0)
                         chosen = game.Decide(new ChooseTargets(player, "Discard", hand.Select(TargetRef.Of).ToImmutableList(), 0, take)).Targets?.Where(x => x.IsObject && hand.Contains(x.Object.Value)).Select(x => x.Object.Value).Distinct().Take(take) ?? [];
                     else if (take >= hand.Count)
                         chosen = hand;
@@ -2004,8 +2016,9 @@ public static class Interpreter
                 var until = cantPlay.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(cantPlay.Duration, state);
                 if (until is null)
                     return Skipped(game, cantPlay, "duration", ctx);
+                var what = NameRead(cantPlay.What, ctx);
                 foreach (var player in Resolver.Players(cantPlay.Player, ctx))
-                    game.Emit(new PlayRestricted(new PlayRestriction(player, cantPlay.Verb, cantPlay.What, ctx.Source, ctx.Controller, until == -1 ? null : until, cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true }, cantPlay.MoreThan, cantPlay.OrActivate)));
+                    game.Emit(new PlayRestricted(new PlayRestriction(player, cantPlay.Verb, what, ctx.Source, ctx.Controller, until == -1 ? null : until, cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true }, cantPlay.MoreThan, cantPlay.OrActivate)));
                 return ctx;
             }
 
@@ -3347,6 +3360,28 @@ public static class Interpreter
         return pool.OrderBy(_ => ctx.Game.Rng.Next()).Take(count).ToImmutableList();
     }
 
+    /// <summary>
+    /// "That creature's owner can't cast spells with the same name as that creature until your next turn": the name is
+    /// read as the restriction is set up, since "that creature" means nothing once the effect is over.
+    /// </summary>
+    static Selector NameRead(Selector what, EffectContext ctx)
+    {
+        if (what is not ObjectSelector { Filter.With: { Count: > 0 } with } selector
+            || !with.Any(x => x is SharesCharacteristic { Characteristic: "Name", Negated: false, With: Reference }))
+            return what;
+        var read = with.Select(predicate => predicate is SharesCharacteristic { Characteristic: "Name", Negated: false, With: Reference named }
+            && Resolver.Objects(named, ctx).Select(id => ctx.State.Object(id) ?? ctx.State.LastKnownOf(id)).SelectMany(Filters.NamesOf).Distinct(StringComparer.OrdinalIgnoreCase).ToList() is [var name]
+                ? new Named(name) : predicate).ToList();
+        return selector with { Filter = selector.Filter with { With = read } };
+    }
+
+    /// <summary>Whether an exile of a stated number of cards ("and four cards named {this} from your graveyard") finds that many: each counted part of it.</summary>
+    static bool ExiledInFull(Effect effect, EffectContext ctx) =>
+        effect is not Exile { Objects: var objects }
+        || (objects is Union { Conjunction: Connective.And } parts ? parts.Members : [objects]).All(part =>
+            part is not ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } wanted, UpTo: false } counted
+            || Resolver.Objects(counted with { Quantifier = Quantifier.All, Count = null }, ctx).Count >= wanted.Value);
+
     static EffectContext Choose(ChooseEffect choose, EffectContext ctx)
     {
         var game = ctx.Game;
@@ -3375,6 +3410,20 @@ public static class Interpreter
                 if (ctx.Source is { } holder)
                     game.Emit(new ChoiceRecorded(holder, "Player", picked.Value.ToString()));
                 return ctx with { Last = [TargetRef.Of(picked)] };
+            }
+            // "You and an opponent each choose a card name": each in turn from names they know, the second kept beside the first.
+            if (choose.Chooser is Union { Conjunction: Connective.And, Members: [var firstChooser, var secondChooser] } && Choices.Category(kind) == "CardName")
+            {
+                foreach (var (who, recordedAs) in new[] { (firstChooser, "CardName"), (secondChooser, Choices.SecondCardName) })
+                {
+                    if (Resolver.Players(who, ctx) is not [var naming, ..] || Choices.Options(kind, naming, ctx, choose.Except) is not { Count: > 0 } names)
+                        continue;
+                    var named = names[Math.Clamp(game.Decide(new ChooseOne(naming, $"Choose a {kind}", names)).Index, 0, names.Count - 1)];
+                    game.Emit(new ChoiceMade(naming, kind, named));
+                    if (ctx.Source is { } holder)
+                        game.Emit(new ChoiceRecorded(holder, recordedAs, named));
+                }
+                return ctx;
             }
             var options = Choices.Options(kind, chooser, ctx, choose.Except);
             if (options is not { Count: > 0 })

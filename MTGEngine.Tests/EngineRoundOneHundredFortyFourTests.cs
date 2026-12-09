@@ -317,9 +317,10 @@ public sealed class EngineRoundOneHundredFortyFourTests
     public void CouncilOfTheAbsoluteNamesANoncreatureNonlandCard()
     {
         // "As this creature enters, choose a noncreature, nonland card name."
+        // The names offered are of cards the chooser can see: these are in the opponent's graveyard, not their hand.
         var game = Started();
-        Put(game, Bear("Their Bear"), 1, Zone.Hand);
-        Put(game, Cards.Named("Lash Out"), 1, Zone.Hand);
+        Put(game, Bear("Their Bear"), 1, Zone.Graveyard);
+        Put(game, Cards.Named("Lash Out"), 1, Zone.Graveyard);
         var council = Put(game, Cards.Named("Council of the Absolute"), 0);
         Settle(game);
         Assert.Equal("Lash Out", game.State.Object(council).Chosen("CardName"));
@@ -331,9 +332,12 @@ public sealed class EngineRoundOneHundredFortyFourTests
         // "Choose a card name other than a basic land card name. Search target opponent's graveyard, hand, and library for any number of cards with that name and exile them."
         var game = Started();
         Lands(game, "Swamp", 3);
+        // The name is one the chooser can see: a Cub in the opponent's graveyard (exiled with the rest).
+        var seen = Put(game, Cub, 1, Zone.Graveyard);
         var inHand = Put(game, Cub, 1, Zone.Hand);
         var inLibrary = Put(game, Cub, 1, Zone.Library);
         Cast(game, Cards.Named("Necromentia"));
+        Assert.Equal(Zone.Exile, game.State.Object(seen).Zone);
         Assert.Equal(Zone.Exile, game.State.Object(inHand).Zone);
         Assert.Equal(Zone.Exile, game.State.Object(inLibrary).Zone);
     }
