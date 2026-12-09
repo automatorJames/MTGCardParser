@@ -2863,6 +2863,9 @@ public sealed partial class Game
                 // A delayed trigger set up for several objects ("return those cards at the beginning of the next end step") is about all of them.
                 if (trigger.Delayed is { Subjects: { Count: > 1 } several })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.DelayedSubjects, several);
+                // "Choose target opponent. … When it regenerates this way, that player may draw a card": what the ability that set it up bound.
+                if (trigger.Delayed is { Bindings: { Count: > 0 } carried })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(carried);
                 var slots = TargetSlots.Of([effect]).ToList();
                 // "When this creature enters, draw x cards", "tap x target creatures", "when you cast this spell, …": the x it was cast with.
                 var paidX = State.Object(trigger.Source.Id) is { Zone: Zone.Battlefield or Zone.Stack } cast && cast.ZoneChangeCount == trigger.Source.ZoneChangeCount ? cast.XPaid : 0;

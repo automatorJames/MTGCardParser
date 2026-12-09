@@ -303,14 +303,17 @@ public static class Interpreter
             }
 
             // "Regenerate this creature. When it regenerates this way, put a -1/-1 counter on it": a trigger set up with the
-            // shield the step before made, that fires if that shield is the one used (Game.Destroy). What it does may name
-            // only the permanent ("it"), which is what the trigger is about.
+            // shield the step before made, that fires if that shield is the one used (Game.Destroy). What it does names the
+            // permanent ("it"), which is what the trigger is about, or what the ability bound before ("choose target
+            // opponent. … when it regenerates this way, that player may draw a card"), carried along with it.
             case Conditional { If: WasAffectedThisWay { Action: "Regenerates" } regenerates, Else: null } rider
-                when !MTGRulesIR.Lowering.NodeWalker.Nodes(rider.Then).OfType<Reference>().Any(x => x.Binding is not null):
+                when MTGRulesIR.Lowering.NodeWalker.Nodes(rider.Then).OfType<Reference>().Select(x => x.Binding).Where(x => x is not null).Distinct().ToList() is var named
+                    && named.All(ctx.Binds.ContainsKey):
             {
+                var carried = named.Count == 0 ? null : named.ToImmutableDictionary(x => x, x => ctx.Binds[x]);
                 foreach (var id in Resolver.Objects(regenerates.Object, ctx))
                     if (game.State.Object(id) is { Zone: Zone.Battlefield } shielded && shielded.CountersOf("regeneration-shield") > 0)
-                        game.Emit(new DelayedTriggerCreated(new DelayedTrigger(game.State.NextDelayedId, new NamedEvent(Game.RegeneratesThisWay), rider.Then, ctx.Controller, ctx.Source, TargetRef.Of(id), game.State.Turn)));
+                        game.Emit(new DelayedTriggerCreated(new DelayedTrigger(game.State.NextDelayedId, new NamedEvent(Game.RegeneratesThisWay), rider.Then, ctx.Controller, ctx.Source, TargetRef.Of(id), game.State.Turn, Bindings: carried)));
                 return ctx;
             }
 

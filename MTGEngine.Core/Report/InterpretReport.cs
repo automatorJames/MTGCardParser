@@ -473,6 +473,15 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (!replaced.Contains(node) && Problem(node) is { } problem)
                 yield return problem;
+        // "Untapped lands they controlled at the beginning of this turn" is read only where it's counted (Quantities CountOf);
+        // anywhere else the qualifier would match everything.
+        var countedAtStart = new HashSet<IrNode>(ReferenceEqualityComparer.Instance);
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is CountOf { Of: ObjectSelector { Filter.Qualifiers: { } counted } })
+                countedAtStart.UnionWith(counted.Where(q => q is { Vocabulary: "History", Quality: "AtBeginningOfTurn" }));
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is Qualifier { Vocabulary: "History", Quality: "AtBeginningOfTurn" } && !countedAtStart.Contains(node))
+                yield return "Qualifier[History.AtBeginningOfTurn]";
         // A damage modifier with a threshold ("if a source would deal 4 or more damage …") is read from permanents' abilities, not set up by effects.
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is Replacement modifier && !ReferenceEquals(modifier, standing) && Game.DamageReplacement(modifier) is null && Game.ZoneReplacementOf(modifier) is null && Game.DamageModifier(modifier) is { Threshold: not null })

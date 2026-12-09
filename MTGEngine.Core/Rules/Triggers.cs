@@ -268,7 +268,16 @@ public static class Triggers
             {
                 // "At the beginning of your next upkeep, if you haven't played it, put it into its owner's graveyard": "it" is the card the trigger was set up for, not the player whose upkeep it is.
                 var about = delayed.Subject is { IsObject: true } && matched.Subject is null or { IsPlayer: true } ? delayed.Subject : matched.Subject ?? delayed.Subject;
-                yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), about, delayed.Controller, delayed, Amount: matched.Amount);
+                var together = delayed.When is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } };
+                yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), about, delayed.Controller, delayed, Amount: matched.Amount)
+                {
+                    Group = delayed.Repeats && together && matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
+                };
+                // "Whenever a creature attacks this turn, put a +1/+1 counter on it": a trigger that lasts fires once for each
+                // that did, as a permanent's own "whenever a creature attacks" does.
+                if (delayed.Repeats && !together && matched.Others is { Count: > 0 } others)
+                    foreach (var other in others)
+                        yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), other, delayed.Controller, delayed, Amount: matched.Amount);
             }
         }
     }
