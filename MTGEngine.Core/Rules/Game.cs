@@ -2978,13 +2978,17 @@ public sealed partial class Game
                 // "As this land enters, you may reveal an elf card from your hand. If you don't, this land enters tapped": the
                 // reveal is offered now, before the land is on the battlefield, as whether it enters tapped turns on it ("… and
                 // you don't control a dragon": the rest of the condition too).
-                case AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["Enters" or "EntersTheBattlefield"] }, Effect: Optional { Effect: Reveal } offered }
+                // "As this land enters, you may pay 2 life. If you don't, it enters tapped": likewise, the life paid or not.
+                case AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["Enters" or "EntersTheBattlefield"] }, Effect: Optional offered }
                     when source.Id == obj.Id && RevealOrTapped(obj.Card) is { } rest:
                 {
                     var before = _log.Count;
-                    Interpreter.Execute(offered, new EffectContext(this, controller, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
-                    if (!_log.Skip(before).Any(x => x is Revealed { Objects.Count: > 0 })
-                        && rest.All(x => Conditions.Evaluate(x, EffectContext.Snapshot(State, controller, obj.Id)) == true))
+                    var asking = new EffectContext(this, controller, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+                    // "You may behold a jace": only if there's one to behold.
+                    var beholdable = offered.Effect is not KeywordAction { Actions: [{ Keyword: "Behold" }], Objects: ObjectSelector beheld } || KeywordActions.Beholdable(beheld, asking).Count > 0;
+                    Interpreter.Execute(offered, asking);
+                    var done = offered.Effect is Reveal ? _log.Skip(before).Any(x => x is Revealed { Objects.Count: > 0 }) : LastOptionalTaken && beholdable;
+                    if (!done && rest.All(x => Conditions.Evaluate(x, EffectContext.Snapshot(State, controller, obj.Id)) == true))
                         tapped = true;
                     return;
                 }
@@ -2997,6 +3001,14 @@ public sealed partial class Game
 
         foreach (var replacement in obj.Card.Abilities.OfType<ReplacementAbility>())
             Consider(replacement, entering);
+        // "As this land enters, choose a basic land type. Then you may pay 2 life. If you don't, it enters tapped": the payment
+        // stated as a line of its own, offered as the land enters.
+        if (obj.Card.Abilities.OfType<EffectLine>().FirstOrDefault(x => x.Effect is Optional { Effect: PayCost }) is { Effect: Optional payOrTapped } && RevealOrTapped(obj.Card) is { } unless)
+        {
+            Interpreter.Execute(payOrTapped, new EffectContext(this, controller, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+            if (!LastOptionalTaken && unless.All(x => Conditions.Evaluate(x, EffectContext.Snapshot(State, controller, obj.Id)) == true))
+                tapped = true;
+        }
         // Sneak: a creature cast for its sneak cost enters tapped and attacking.
         if (obj.WasCastWith("Sneak") && obj.Card.IsCreature)
         {
