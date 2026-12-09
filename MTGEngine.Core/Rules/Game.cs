@@ -2985,7 +2985,7 @@ public sealed partial class Game
     {
         // "If that mana is spent on a creature spell, it gains haste", "… that creature enters with an additional +1/+1 counter":
         // what the mana spent on it does, once for each ability that made some of it.
-        foreach (var rider in (obj.SpentFrom ?? []).Where(x => x.Rider is { Trigger: false }).Select(x => (x.Source, x.Rider)).Distinct().Select(x => x.Rider))
+        foreach (var rider in (obj.SpentFrom ?? []).Where(x => x.Rider is { Trigger: false } kept && !AboutTheSpell(kept)).Select(x => (x.Source, x.Rider)).Distinct().Select(x => x.Rider))
             if (rider.Effect is EntersBattlefield { With: { } with })
                 onEntry.AddRange(with);
             else

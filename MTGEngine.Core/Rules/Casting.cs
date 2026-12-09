@@ -8,6 +8,30 @@ namespace MTGEngine.Core;
 public sealed partial class Game
 {
     /// <summary>The subtypes of the permanents whose mana abilities made the mana waiting in a player's pool: what was activated since the pool was last empty.</summary>
+    /// <summary>
+    /// What the mana spent on a spell does as it's cast: "if that mana is spent on an instant or sorcery spell, that spell can't
+    /// be countered" now; "when that mana is spent to cast an instant or sorcery spell, copy that spell" triggers, about the
+    /// spell. (What it does to the permanent the spell becomes waits until it enters, Game.EntryReplacements.)
+    /// </summary>
+    void RidersOnCasting(ObjectId spell, PlayerId player, ImmutableList<ManaOrigin> spentFrom)
+    {
+        foreach (var origin in spentFrom.Where(x => x.Rider is not null).DistinctBy(x => (x.Source, x.Rider)).ToList())
+        {
+            var rider = origin.Rider;
+            if (rider.Trigger)
+            {
+                var holder = State.Object(origin.Source) is { Zone: Zone.Battlefield } there ? there : origin.Made;
+                _forced.Add(new PendingTrigger(holder, new TriggeredAbility(new SpellCastEvent(new PlayerSelector(PlayerKind.You), rider.On), rider.Effect), TargetRef.Of(spell), player));
+            }
+            else if (AboutTheSpell(rider))
+                Interpreter.Execute(rider.Effect, new EffectContext(this, player, origin.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))
+                    with { TriggerSubject = TargetRef.Of(spell), Last = [TargetRef.Of(spell)] });
+        }
+    }
+
+    /// <summary>Whether a mana rider acts on the spell itself ("that spell can't be countered") rather than the permanent it becomes.</summary>
+    public static bool AboutTheSpell(ManaSpentRider rider) => rider.Effect is CantBeTargeted { By: ["Countered"] };
+
     /// <summary>Whether <paramref name="spell"/> is one a mana rider names ("a creature spell", "a dragon creature spell").</summary>
     bool RiderFits(ManaSpentRider rider, GameObject spell, PlayerId player, ObjectId source) =>
         rider.On is ObjectSelector { Filter: var filter } && (filter is null || Filters.Matches(State, filter with { Zone = null }, spell, player, source));
@@ -354,6 +378,7 @@ public sealed partial class Game
         if (State.Object(id) is { } ridden)
             spentFrom = spentFrom.Select(x => x.Rider is { } rider && !RiderFits(rider, ridden, player, x.Source) ? x with { Rider = null } : x).ToImmutableList();
         Emit(new CastOptionsChosen(id, options.ToImmutable(), spent, spentFrom.Count > 0 ? spentFrom : null));
+        RidersOnCasting(id, player, spentFrom);
         // The x chosen stays with the spell as it becomes a permanent (Game.MoveToZone, Game.CheckStateAndTriggers).
         if (x > 0)
             Emit(new ChoiceRecorded(id, GameObject.PaidX, x.ToString()));

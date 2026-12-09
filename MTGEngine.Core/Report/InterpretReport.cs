@@ -593,9 +593,8 @@ public static class InterpreterSupport
             PayCost { Times: not null } repeated when KeywordAbilities.CostOf(repeated.Cost) is not PayMana => "PayCost.Times",
             AlternativeCost { Spells: not (null or ObjectSelector) } => "AlternativeCost.Spells",
             // "{x}, {t}: draw a card. x is …": the engine still lets the player choose X.
-            // A mana rider that does something to the permanent the spell becomes; not yet one about the spell itself or a trigger.
-            ManaSpentRider { Trigger: true } => "ManaSpentRider.Trigger",
-            ManaSpentRider { Effect: not (Pump or EntersBattlefield { With.Count: > 0 }) } => "ManaSpentRider.Effect",
+            // A mana rider: a trigger about the spell, "that spell can't be countered", or something done to the permanent it becomes.
+            ManaSpentRider { Trigger: false } rider when !Game.AboutTheSpell(rider) && rider.Effect is not (Pump { Keywords.Count: > 0 } or EntersBattlefield { With.Count: > 0 }) => "ManaSpentRider.Effect",
             AmountOfManaSpent { From: not null and not ObjectSelector } or AmountOfManaSpent { From: not null, Kind: not null } => "AmountOfManaSpent.From",
             AssignsDamageAsThoughUnblocked { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageAsThoughUnblocked.Duration[{Describe(duration)}]",
             WasCast { During: { } castDuring } when !Conditions.CastDuringSupported(castDuring) => $"WasCast.During.{castDuring.Phase}",
