@@ -1421,6 +1421,12 @@ public static class Interpreter
                 return countered.Count > 0 ? ctx with { Last = countered } : ctx;
             }
 
+            // "If that mana is spent on a creature spell, it gains haste": the rider goes with the mana this ability just made.
+            case ManaSpentRider rider:
+                if (ctx.Source is { } riderMaker)
+                    game.Emit(new ManaRiderAttached(ctx.Controller, riderMaker, rider));
+                return ctx;
+
             case AddMana add:
             {
                 // "Add {r} or {g}", "add {b}{b} or {g}{g}": one of them, chosen by who adds it. (Payment taps a source for the

@@ -152,7 +152,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _effects =
     [
-        typeof(Sequence), typeof(Optional), typeof(Conditional), typeof(Lasting), typeof(Instead), typeof(WhenDone), typeof(PlayerDoes),
+        typeof(Sequence), typeof(Optional), typeof(Conditional), typeof(Lasting), typeof(Instead), typeof(WhenDone), typeof(PlayerDoes), typeof(ManaSpentRider),
         typeof(DealDamage), typeof(Draw), typeof(GainLife), typeof(LoseLife), typeof(SetLifeTotal), typeof(ExchangeLifeTotals), typeof(ExchangeLifeWithStat), typeof(ExchangeZones), typeof(Destroy), typeof(Exile),
         typeof(Sacrifice), typeof(Tap), typeof(BecomeBlocked), typeof(UntapLimit), typeof(Untap), typeof(TapOrUntap), typeof(PutCounters), typeof(RemoveCounters), typeof(CreateTokens), typeof(Pump),
         typeof(LoseAllAbilities), typeof(Animate), typeof(ChangeZone), typeof(ShuffleInto), typeof(Shuffle), typeof(Discard), typeof(Mill),
@@ -593,6 +593,9 @@ public static class InterpreterSupport
             PayCost { Times: not null } repeated when KeywordAbilities.CostOf(repeated.Cost) is not PayMana => "PayCost.Times",
             AlternativeCost { Spells: not (null or ObjectSelector) } => "AlternativeCost.Spells",
             // "{x}, {t}: draw a card. x is …": the engine still lets the player choose X.
+            // A mana rider that does something to the permanent the spell becomes; not yet one about the spell itself or a trigger.
+            ManaSpentRider { Trigger: true } => "ManaSpentRider.Trigger",
+            ManaSpentRider { Effect: not (Pump or EntersBattlefield { With.Count: > 0 }) } => "ManaSpentRider.Effect",
             AmountOfManaSpent { From: not null and not ObjectSelector } or AmountOfManaSpent { From: not null, Kind: not null } => "AmountOfManaSpent.From",
             AssignsDamageAsThoughUnblocked { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageAsThoughUnblocked.Duration[{Describe(duration)}]",
             WasCast { During: { } castDuring } when !Conditions.CastDuringSupported(castDuring) => $"WasCast.During.{castDuring.Phase}",

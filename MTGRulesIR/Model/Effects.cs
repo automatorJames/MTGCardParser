@@ -443,6 +443,13 @@ public sealed record SeparateIntoPiles(Selector Objects, int Piles, bool FaceDow
 public sealed record DoubleStats(Selector Objects, string Which, Duration Duration = null, int Factor = 2) : Effect;
 
 /// <summary>Mana spendable as though it were another kind: "you may spend mana as though it were mana of any color to cast that spell".</summary>
+/// <summary>
+/// What the mana an ability just made does to the spell it's spent on, if it's spent on one <see cref="On"/> names: "if that
+/// mana is spent on a creature spell, it gains haste", "if any of that mana is spent on a creature spell, …" (<see cref="Any"/>),
+/// "when that mana is spent to cast an instant or sorcery spell, copy that spell" (<see cref="Trigger"/>: a triggered ability).
+/// </summary>
+public sealed record ManaSpentRider(Selector On, Effect Effect, bool Trigger = false, bool Any = false) : Effect;
+
 public sealed record SpendManaAsThough(Selector Player, string Spent = null, string AsThough = null, IReadOnlyList<Playable> For = null) : Effect;
 
 /// <summary>A choice among named options: "choose khans or dragons".</summary>

@@ -2983,6 +2983,13 @@ public sealed partial class Game
 
     bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry, bool tapped = false)
     {
+        // "If that mana is spent on a creature spell, it gains haste", "… that creature enters with an additional +1/+1 counter":
+        // what the mana spent on it does, once for each ability that made some of it.
+        foreach (var rider in (obj.SpentFrom ?? []).Where(x => x.Rider is { Trigger: false }).Select(x => (x.Source, x.Rider)).Distinct().Select(x => x.Rider))
+            if (rider.Effect is EntersBattlefield { With: { } with })
+                onEntry.AddRange(with);
+            else
+                onEntry.Add(rider.Effect);
         // "Lands you control enter untapped": whatever else would have them enter tapped, their controller has this apply last.
         var untapped = false;
         var entering = obj with { Zone = Zone.Battlefield, Controller = controller };

@@ -29,6 +29,9 @@ public sealed record DamageDealt(ObjectId? Source, TargetRef Target, int Amount,
 public sealed record LifeChanged(PlayerId Player, int Delta, string Reason) : GameEvent;
 public sealed record CountersChanged(ObjectId Object, string Kind, int Delta, PlayerId? By = null) : GameEvent;
 public sealed record ManaAdded(PlayerId Player, Color? Color, int Amount, ObjectId? Source = null) : GameEvent;
+/// <summary>"If that mana is spent on a creature spell, it gains haste": the rider goes with the mana <see cref="Source"/> just made for <see cref="Player"/>.</summary>
+public sealed record ManaRiderAttached(PlayerId Player, ObjectId Source, ManaSpentRider Rider) : GameEvent;
+
 public sealed record ManaPaid(PlayerId Player, ManaPool Remaining, ImmutableList<RestrictedMana> RestrictedLeft = null, ImmutableList<ManaOrigin> OriginsLeft = null) : GameEvent;
 
 /// <summary>Mana just added to the pool becomes restricted: "add {r}{r}{r}. spend this mana only to cast artifact spells".</summary>
@@ -433,6 +436,12 @@ public static class Reducer
                     ? player.OriginList.Add(new ManaOrigin(source, mana.Color, mana.Amount, made))
                     : player.Origins;
                 return state.WithPlayer(player with { Pool = mana.Color is { } color ? player.Pool.Add(color, mana.Amount) : player.Pool.AddColorless(mana.Amount), Origins = origins });
+            }
+
+            case ManaRiderAttached attached:
+            {
+                var player = state.Player(attached.Player);
+                return state.WithPlayer(player with { Origins = player.OriginList.Select(x => x.Source == attached.Source && x.Rider is null ? x with { Rider = attached.Rider } : x).ToImmutableList() });
             }
 
             case ManaPaid paid:

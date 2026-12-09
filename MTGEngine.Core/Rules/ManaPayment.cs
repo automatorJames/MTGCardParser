@@ -247,7 +247,8 @@ public static class ManaPayment
                     effect = restricted;
                 }
                 IReadOnlyList<Effect> rider = null;
-                if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(IsPain))
+                // (What it does to the spell the mana is spent on, "if that mana is spent on a creature spell, …", goes with it the same way.)
+                if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(x => IsPain(x) || x is ManaSpentRider))
                     (effect, rider) = (first, steps.Skip(1).ToList());
                 if (effect is not AddMana add)
                     continue;

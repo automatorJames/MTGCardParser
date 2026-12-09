@@ -8,6 +8,10 @@ namespace MTGEngine.Core;
 public sealed partial class Game
 {
     /// <summary>The subtypes of the permanents whose mana abilities made the mana waiting in a player's pool: what was activated since the pool was last empty.</summary>
+    /// <summary>Whether <paramref name="spell"/> is one a mana rider names ("a creature spell", "a dragon creature spell").</summary>
+    bool RiderFits(ManaSpentRider rider, GameObject spell, PlayerId player, ObjectId source) =>
+        rider.On is ObjectSelector { Filter: var filter } && (filter is null || Filters.Matches(State, filter with { Zone = null }, spell, player, source));
+
     HashSet<string> FloatingManaFrom(PlayerId player) =>
         State.Player(player).Pool.IsEmpty ? [] : _floatingManaKinds.Where(x => x.Player == player).Select(x => x.Kind).ToHashSet();
 
@@ -346,6 +350,9 @@ public sealed partial class Game
             if (actions.Any(a => a is ChooseEffect { Kinds: ["Number"] }))
                 x = ctx.X;
         }
+        // "If that mana is spent on a creature spell, …": a rider stays with the spell only if the spell is one it names.
+        if (State.Object(id) is { } ridden)
+            spentFrom = spentFrom.Select(x => x.Rider is { } rider && !RiderFits(rider, ridden, player, x.Source) ? x with { Rider = null } : x).ToImmutableList();
         Emit(new CastOptionsChosen(id, options.ToImmutable(), spent, spentFrom.Count > 0 ? spentFrom : null));
         // The x chosen stays with the spell as it becomes a permanent (Game.MoveToZone, Game.CheckStateAndTriggers).
         if (x > 0)

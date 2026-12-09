@@ -142,7 +142,7 @@ public sealed record DelayedTrigger(int Id, Event When, Effect Effect, PlayerId 
 
 /// <summary>Mana in a pool that a restriction limits, with the object whose ability made it (for "spend this mana only to activate abilities of artifacts").</summary>
 /// <summary>Mana a player was given by <see cref="Source"/>, as that source was when it made it ("for each mana from a treasure spent to cast it").</summary>
-public sealed record ManaOrigin(ObjectId Source, Color? Color, int Amount, GameObject Made);
+public sealed record ManaOrigin(ObjectId Source, Color? Color, int Amount, GameObject Made, ManaSpentRider Rider = null);
 
 public sealed record RestrictedMana(Color? Color, int Amount, ManaRestriction Restriction, ObjectId Source, PlayerId Controller);
 
