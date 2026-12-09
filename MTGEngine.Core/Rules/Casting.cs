@@ -217,6 +217,24 @@ public sealed partial class Game
                 options.Add(MTGRulesIR.Lowering.WhichKicker.Prefix + symbols);
             }
 
+        // "Kicker—sacrifice a land", "kicker—{2}{r}, sacrifice a land": a kicker that isn't only mana, paid as the spell is
+        // cast as an additional cost is.
+        foreach (var keyword in card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords)
+            .Where(x => CardDefinition.Normalize(x.Keyword) == "Kicker" && x.Cost is not (null or MTGRulesIR.Model.PayMana)))
+        {
+            var trial = mana;
+            var planned = new List<Effect>();
+            var extra = ImmutableHashSet.CreateBuilder<string>();
+            if (AdditionalPayable(keyword.Cost, player, id, 0) && PlanAdditional(keyword.Cost, player, id, 0, ref trial, planned, extra)
+                && ManaPayment.CanPay(State, player, CostToCast(obj, player, trial, null)) && Decide(new YesNo(player, "Pay kicker?")).Yes)
+            {
+                mana = trial;
+                actions.AddRange(planned);
+                options.UnionWith(extra);
+                options.Add(options.Contains("Kicked") ? "Kicked2" : "Kicked");
+            }
+        }
+
         // Multikicker: the kicker may be paid any number of times; each payment is another "Kicked".
         foreach (var kicker in OptionalCosts(card, "Multikicker"))
             for (var times = 0; ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(kicker), null)) && Decide(new YesNo(player, $"Pay multikicker {kicker} (paid {times} times so far)?")).Yes; times++)

@@ -1202,9 +1202,12 @@ public sealed partial class Game
 
     bool TargetsAvailable(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0)
     {
-        // Each slot is judged with a candidate for those before it, as they'd be chosen in order. Where a later slot
-        // depends on an earlier one ("target player and target creature that player controls"), a few other
-        // candidates for the earlier slot are tried before giving up.
+        // Whether some choice of targets fills every slot, in order, each slot judged with what was chosen before it. A
+        // slot's candidates depend on earlier choices only where its selector reads them ("target creature that player
+        // controls", "… that planeswalker's controller controls"); so the search branches over every candidate of a slot
+        // only when a later slot reads earlier targets, and otherwise any one candidate stands for all of them. That
+        // keeps the search exact without trying combinations nothing downstream could tell apart.
+        var reads = slots.Select(ReadsEarlierTargets).ToList();
         var chosen = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
         bool Fits(int index)
         {
@@ -1212,17 +1215,27 @@ public sealed partial class Game
                 return true;
             var slot = slots[index];
             var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosen);
-            foreach (var candidate in candidates.Take(index == slots.Count - 1 ? 1 : 6))
+            var branch = reads.Skip(index + 1).Any(later => later);
+            foreach (var candidate in branch ? candidates : candidates.Take(1))
             {
                 chosen[slot.Selector] = [candidate];
                 if (Fits(index + 1))
                     return true;
             }
             chosen.Remove(slot.Selector);
-            return slot.UpTo && Fits(index + 1);
+            return slot.UpTo && (branch || candidates.Count == 0) && Fits(index + 1);
         }
         return Fits(0);
     }
+
+    /// <summary>
+    /// Whether a target slot's candidates can depend on the targets chosen before it: its selector names "that player",
+    /// a controller or owner of something, "those", or refers back to something. Erring towards yes only costs search.
+    /// </summary>
+    static bool ReadsEarlierTargets(TargetSlot slot) =>
+        MTGRulesIR.Lowering.NodeWalker.Nodes(slot.Selector).Any(node => node is Reference
+            or PlayerSelector { Kind: PlayerKind.ThatPlayer or PlayerKind.ControllerOf or PlayerKind.OwnerOf }
+            or ObjectSelector { Quantifier: Quantifier.Those });
 
     /// <summary>
     /// Players offered <see cref="TapForMana"/> actions, so they can tap their mana sources by hand before paying; payment spends
