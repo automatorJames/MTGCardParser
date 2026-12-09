@@ -9,7 +9,7 @@ public static class History
 {
     /// <summary>The events the state keeps as the turn's history.</summary>
     public static bool Kept(GameEvent evt) =>
-        evt is SpellCast or BlockersDeclared or BecameBlocked or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed or Countered or Destroyed or KeywordActionTaken { Keyword: "Exert" } or StepBegan { Step: Step.BeginCombat } or TurnBeganWith or Regenerated or ControlChanged or CumulativeUpkeepPaid;
+        evt is SpellCast or BlockersDeclared or BecameBlocked or AttackersAvailable or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed or Countered or Destroyed or KeywordActionTaken { Keyword: "Exert" } or StepBegan { Step: Step.BeginCombat } or TurnBeganWith or Regenerated or ControlChanged or CumulativeUpkeepPaid;
 
     /// <summary>Whether an attacking creature was blocked this combat, even if its blockers have since left.</summary>
     public static bool WasBlocked(GameState state, ObjectId attacker) =>
@@ -34,8 +34,14 @@ public static class History
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
-        "SaddlesAMount", "Countered", "Destroyed", "Exerted", "Regenerated", "SourceDealtDamageToYou",
+        "SaddlesAMount", "Countered", "Destroyed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack",
     ];
+
+    /// <summary>
+    /// The spans a history condition may look over besides the turn's: "since your last upkeep" (Wiitigo), and "previously"
+    /// (as long as the source has been the object it is: "target opponent previously dealt damage by it").
+    /// </summary>
+    public static readonly ImmutableHashSet<string> GameSpans = ["SinceYourLastUpkeep", "Previously"];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
     public static readonly ImmutableHashSet<string> ThisWayObjectEvents = ["Died", "Destroyed", "Entered", "EntersTheBattlefield", "DealtDamageToYou", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary"];
@@ -46,7 +52,7 @@ public static class History
     public static bool Supported(Happened happened) =>
         happened is { Span: "ThisWay", Event: PlayerAction { Action: var thisWay } } && ThisWayActions.Contains(thisWay) ||
         happened is { Span: "ThisWay", Event: ObjectEvent { ByController: null, Events: var wayEvents } } && wayEvents.All(ThisWayObjectEvents.Contains) ||
-        happened.Span is "ThisTurn" or "LastTurn" or "ThisCombat" or "DuringYourLastTurn" or "DuringItsControllersLastTurn" or null && happened.Event switch
+        (happened.Span is "ThisTurn" or "LastTurn" or "ThisCombat" or "DuringYourLastTurn" or "DuringItsControllersLastTurn" or null || GameSpans.Contains(happened.Span)) && happened.Event switch
         {
             NamedEvent named => NamedEvents.Contains(named.Kind),
             PlayerAction action => PlayerActions.Contains(action.Action) && (!action.FromHand || action.Action is "Cast" or "DidntCast"),
@@ -69,6 +75,8 @@ public static class History
             "LastTurn" => state.LastTurnEventList,
             "DuringYourLastTurn" => state.LastTurnEventsOf(ctx.Controller),
             "DuringItsControllersLastTurn" => happened.Event is ObjectEvent { Subject: var its } && Subjects(its, ctx).FirstOrDefault() is { } about && state.Object(about) is { } whose ? state.LastTurnEventsOf(whose.Controller) : ImmutableList<GameEvent>.Empty,
+            "SinceYourLastUpkeep" => SinceLastUpkeep(state, ctx.Controller),
+            "Previously" => SinceItBecame(state, ctx.Source),
             _ => state.ThisTurnEventList,
         };
         var you = ctx.Controller;
@@ -168,7 +176,9 @@ public static class History
                     "GainedLife" => events.OfType<LifeChanged>().Where(x => players.Contains(x.Player) && x.Delta > 0).Sum(x => x.Delta),
                     "LostLife" => events.OfType<LifeChanged>().Where(x => players.Contains(x.Player) && x.Delta < 0).Sum(x => -x.Delta),
                     "WasDealtDamage" or "WasDealtNoncombatDamage" or "WasDealtCombatDamage" => events.OfType<DamageDealt>().Count(x =>
-                        x.Target.IsPlayer && players.Contains(x.Target.Player.Value) && (action.Action == "WasDealtDamage" || x.Combat == (action.Action == "WasDealtCombatDamage"))),
+                        x.Target.IsPlayer && players.Contains(x.Target.Player.Value) && (action.Action == "WasDealtDamage" || x.Combat == (action.Action == "WasDealtCombatDamage"))
+                        // "Target player dealt damage by this creature this turn": by that source.
+                        && (action.What is not Self || x.Source == ctx.Source)),
                     // "If you attacked with creatures with total power 6 or greater this combat": the attackers' power added up,
                     // not asked of each of them.
                     "AttackedWith" when action.What is ObjectSelector { Filter: { With: { } with } pack } && with.OfType<CharacteristicBound>().FirstOrDefault(b => b.Total) is { } bound =>
@@ -275,7 +285,8 @@ public static class History
                     "WasDealtDamage" => events.OfType<DamageDealt>().Count(x => x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)),
                     // "If it was dealt noncombat damage this turn."
                     "WasDealtNoncombatDamage" => events.OfType<DamageDealt>().Count(x => !x.Combat && x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)),
-                    "DealtDamage" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && about(dealer, Zone.Battlefield)),
+                    // "Each creature that dealt damage to it this turn": to one of the others, where they're named.
+                    "DealtDamage" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && about(dealer, Zone.Battlefield) && (others is null || x.Target.Object is { } dealtTo && others.Contains(dealtTo))),
                     // "Three or more sources you controlled dealt damage this turn": each source once.
                     "SourceDealtDamage" => events.OfType<DamageDealt>().Where(x => x.Source is { } dealer && about(dealer, Zone.Battlefield)).Select(x => x.Source).Distinct().Count(),
                     "DealtDamageToYou" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && x.Target.Player == you && about(dealer, Zone.Battlefield)),
@@ -289,7 +300,11 @@ public static class History
                     // "If a +1/+1 counter was put on a permanent under your control this turn".
                     "CountersPut" => events.OfType<CountersChanged>().Count(x => x.Delta > 0 && (objectEvent.Counters?.Kind is not { } kind || kind == x.Kind) && about(x.Object, Zone.Battlefield)
                         && (objectEvent.UnderControlOf is null || Resolver.Players(objectEvent.UnderControlOf, ctx).Contains(state.Object(x.Object)?.Controller ?? you))),
-                    "WasBlocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Attacker).Distinct().Count(id => about(id, Zone.Battlefield))),
+                    // Blocked by creatures declared as blockers, or made blocked by an effect.
+                    "WasBlocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Attacker).Distinct().Count(id => about(id, Zone.Battlefield)))
+                        + events.OfType<BecameBlocked>().Count(x => about(x.Attacker, Zone.Battlefield)),
+                    // "Except for creatures that couldn't attack": among those that could have been declared as attackers.
+                    "CouldAttack" => events.OfType<AttackersAvailable>().Sum(x => x.Creatures.Count(id => about(id, Zone.Battlefield))),
                     "Discarded" => events.OfType<Discarded>().Count(x => about(x.Card, Zone.Graveyard)),
                     // "Each creature that crewed it this turn": the vehicle is the source.
                     "CrewsAVehicle" => events.OfType<Crewed>().Count(x => !x.Saddle && x.Vehicle == ctx.Source && about(x.Creature, Zone.Battlefield)),
@@ -317,6 +332,36 @@ public static class History
         obj.Zone == Zone.Battlefield
         && AtTurnStart(state).Any(x => x.Object == obj.Id && x.Controller == obj.Controller && x.ZoneChangeCount == obj.ZoneChangeCount)
         && !state.ThisTurnEventList.OfType<ControlChanged>().Any(x => x.Object == obj.Id);
+
+    /// <summary>
+    /// "Since your last upkeep": what the game kept after that player's last upkeep began. During that player's upkeep (as
+    /// "at the beginning of your upkeep, … if it has blocked … since your last upkeep" is read), the last one is the one before
+    /// this; with none before, the whole game.
+    /// </summary>
+    static ImmutableList<GameEvent> SinceLastUpkeep(GameState state, PlayerId player)
+    {
+        var all = state.GameEventList;
+        var skip = state is { Step: Step.Upkeep } && state.ActivePlayer == player ? 1 : 0;
+        for (var i = all.Count - 1; i >= 0; i--)
+            if (all[i] is StepBegan { Step: Step.Upkeep } upkeep && upkeep.Player == player && skip-- == 0)
+                return all.GetRange(i + 1, all.Count - i - 1);
+        return all;
+    }
+
+    /// <summary>
+    /// "Previously", said of what a permanent did: what the game kept since it last changed zones (a permanent that leaves
+    /// and returns is a new object, without the old one's past); the whole game for one without a source.
+    /// </summary>
+    static ImmutableList<GameEvent> SinceItBecame(GameState state, ObjectId? source)
+    {
+        var all = state.GameEventList;
+        if (source is not { } it)
+            return all;
+        for (var i = all.Count - 1; i >= 0; i--)
+            if (all[i] is ZoneMoved moved && moved.Object == it)
+                return all.GetRange(i + 1, all.Count - i - 1);
+        return all;
+    }
 
     /// <summary>The damage dealt since the spell or ability now resolving began to.</summary>
     static IEnumerable<DamageDealt> DamageThisResolution(Game game)

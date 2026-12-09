@@ -67,6 +67,8 @@ public sealed record Resolved(int StackId) : GameEvent;
 public sealed record Countered(int StackId, PlayerId? By = null) : GameEvent;
 public sealed record Fizzled(int StackId) : GameEvent;
 public sealed record AttackersDeclared(PlayerId Player, ImmutableList<ObjectId> Attackers) : GameEvent;
+/// <summary>The creatures that could have been declared as attackers as attackers were declared, for "except for creatures that couldn't attack".</summary>
+public sealed record AttackersAvailable(PlayerId Player, ImmutableList<ObjectId> Creatures) : GameEvent;
 /// <summary>Blockers were declared: each (blocker, attacker) pairing; a blocker that may block more than one creature appears more than once.</summary>
 public sealed record BlockersDeclared(PlayerId Player, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks) : GameEvent;
 public sealed record RemovedFromCombat(ObjectId Object) : GameEvent;
@@ -223,8 +225,12 @@ public static class Reducer
                 LastTurnEvents = state.ThisTurnEventList,
                 LastTurnEventsByPlayer = (state.LastTurnEventsByPlayer ?? ImmutableDictionary<PlayerId, ImmutableList<GameEvent>>.Empty).SetItem(state.ActivePlayer, state.ThisTurnEventList),
                 ThisTurnEvents = ImmutableList<GameEvent>.Empty,
+                GameEvents = next.GameEventList.Add(evt),
             };
-        return History.Kept(evt) ? next with { ThisTurnEvents = next.ThisTurnEventList.Add(evt) } : next;
+        // The game's whole course, with where each step began ("since your last upkeep").
+        if (History.Kept(evt))
+            return next with { ThisTurnEvents = next.ThisTurnEventList.Add(evt), GameEvents = next.GameEventList.Add(evt) };
+        return evt is StepBegan ? next with { GameEvents = next.GameEventList.Add(evt) } : next;
     }
 
     static GameState ApplyCore(GameState state, GameEvent evt)

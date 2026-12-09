@@ -24,6 +24,8 @@ public sealed partial class Game
 
         if (candidates.Count == 0)
             return;
+        // "Destroy all untapped creatures that didn't attack this turn, except for creatures that couldn't attack."
+        Emit(new AttackersAvailable(active, candidates));
 
         var response = Decide(new ChooseAttackers(active, candidates, opponents.Select(TargetRef.Of).ToImmutableList()));
         var attackers = (response.Objects ?? ImmutableList<ObjectId>.Empty).Where(candidates.Contains).Distinct().ToImmutableList();

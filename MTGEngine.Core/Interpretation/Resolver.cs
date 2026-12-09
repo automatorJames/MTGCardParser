@@ -709,6 +709,10 @@ public static class TargetSlots
         return bySelector;
     }
 
+    /// <summary>Whether a player may be the target a player selector's condition ("who …") describes; one the condition can't be judged for may.</summary>
+    static bool Proviso(PlayerSelector selector, PlayerId player, EffectContext ctx) =>
+        selector.Where is null || Conditions.Evaluate(selector.Where, ctx with { Subject = TargetRef.Of(player) }) != false;
+
     /// <summary>What may be chosen for a slot: objects matching its filter in its zone, players for player targets, both for "any target".</summary>
     public static ImmutableList<TargetRef> Candidates(TargetSlot slot, Game game, PlayerId controller, ObjectId? source, int x = 0, Dictionary<IrNode, ImmutableList<TargetRef>> chosen = null, TargetRef? about = null, int amount = 0)
     {
@@ -728,10 +732,12 @@ public static class TargetSlots
         switch (slot.Selector)
         {
             // A player with shroud can't be a target, nor one with hexproof an opponent's.
-            case PlayerSelector { Kind: PlayerKind.TargetOpponent }:
-                return state.OpponentsOf(controller).Where(p => Game.Targetable(state, p, controller, source)).Select(TargetRef.Of).ToImmutableList();
-            case PlayerSelector:
-                return state.PlayersInGame.Where(p => Game.Targetable(state, p, controller, source)).Select(TargetRef.Of).ToImmutableList();
+            // "Target player dealt damage by this creature this turn", "target opponent previously dealt damage by it": only one
+            // the condition holds for (one it can't judge is left a target).
+            case PlayerSelector { Kind: PlayerKind.TargetOpponent } opponent:
+                return state.OpponentsOf(controller).Where(p => Game.Targetable(state, p, controller, source) && Proviso(opponent, p, ctx)).Select(TargetRef.Of).ToImmutableList();
+            case PlayerSelector player:
+                return state.PlayersInGame.Where(p => Game.Targetable(state, p, controller, source) && Proviso(player, p, ctx)).Select(TargetRef.Of).ToImmutableList();
             case ObjectSelector objects:
             {
                 var filter = objects.Filter;

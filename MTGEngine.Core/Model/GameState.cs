@@ -253,8 +253,15 @@ public sealed record GameState(
     string DayNight = null,
     int StartingLife = 20,
     ImmutableList<CostChange> CostChanges = null,
-    ImmutableList<PlayerControl> PlayerControls = null)
+    ImmutableList<PlayerControl> PlayerControls = null,
+    ImmutableList<GameEvent> GameEvents = null)
 {
+    /// <summary>
+    /// What the game has kept of its whole course: the events <see cref="History.Kept"/> keeps, with each turn's and step's
+    /// beginning, for "since your last upkeep" and "an opponent previously dealt damage by it" (see <see cref="History"/>).
+    /// </summary>
+    public ImmutableList<GameEvent> GameEventList => GameEvents ?? ImmutableList<GameEvent>.Empty;
+
     /// <summary>Players whose decisions another player makes, now or in a turn to come (see <see cref="PlayerControl"/>).</summary>
     public ImmutableList<PlayerControl> PlayerControlList => PlayerControls ?? ImmutableList<PlayerControl>.Empty;
 
