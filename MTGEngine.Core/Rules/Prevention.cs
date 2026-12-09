@@ -26,7 +26,8 @@ public sealed record PreventionShield(
     bool Optional = false,
     Quantity Modifier = null,
     Bound Threshold = null,
-    string Half = null)
+    string Half = null,
+    bool NoncombatOnly = false)
 {
     /// <summary>Where a redirecting shield sends damage from <paramref name="source"/>: a fixed recipient, the source itself ("deals that damage to itself"), or the source's controller.</summary>
     public TargetRef? RedirectedTo(GameState state, ObjectId? source) =>
@@ -293,7 +294,7 @@ public sealed partial class Game
 
     bool Applies(PreventionShield shield, ObjectId? source, TargetRef target, bool combat)
     {
-        if (shield.CombatOnly && !combat || shield.ExpiresAfterTurn is { } until && until < State.Turn)
+        if (shield.CombatOnly && !combat || shield.NoncombatOnly && combat || shield.ExpiresAfterTurn is { } until && until < State.Turn)
             return false;
         if (shield.To is { } to && !to.Contains(target))
             return false;

@@ -394,7 +394,7 @@ public sealed partial class Game
         // "If damage would be dealt to this creature", "the next time damage would be dealt to target creature": the subject
         // is the recipient, and any source counts.
         var to = dealt.Portions.FirstOrDefault()?.To;
-        var recipientIsSubject = to is Self && would.Subject is Self || to is Reference { Binding: { } bound } && would.Subject is ObjectSelector { Binding: var named } && bound == named;
+        var recipientIsSubject = to is Self && would.Subject is Self || to is PlayerSelector && Equals(to, would.Subject) || to is Reference { Binding: { } bound } && would.Subject is ObjectSelector { Binding: var named } && bound == named;
         var from = dealt.Source ?? (recipientIsSubject ? null : would.Subject);
         return (from, to, dealt.Kind == "Combat", then, prevent.Amount is Fixed { Value: var some } ? some : null, allBut, redirectTo, optional);
 
@@ -595,7 +595,9 @@ public sealed partial class Game
                         continue;
                     yield return new PreventionShield(0, source.Controller, source.Id, damage.Amount, damage.CombatOnly, to, to is null ? damage.To : null,
                         from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), from is null ? damage.From : null, null, false, damage.Then,
-                        redirectTo, damage.AllBut, rule, damage.Optional, Threshold: stated.Threshold, Half: stated.Half);
+                        redirectTo, damage.AllBut, rule, damage.Optional, Threshold: stated.Threshold, Half: stated.Half,
+                        // "If noncombat damage would be dealt to this creature."
+                        NoncombatOnly: replacement.Would is WouldHappen { What: MTGRulesIR.Model.DealDamage { Kind: "Noncombat" } });
                 }
             }
     }
