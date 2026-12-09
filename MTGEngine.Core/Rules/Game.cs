@@ -30,6 +30,9 @@ public sealed partial class Game
     public Dictionary<PlayerId, int> TurnsToSkip { get; } = new();
     public bool LastOptionalTaken { get; set; }
 
+    /// <summary>"That player may sacrifice a land. If the player does, they may copy this spell": who took up the last choice.</summary>
+    public PlayerId? LastOptionalTaker { get; set; }
+
     /// <summary>"Draw cards equal to the difference": how far apart the last comparison's two sides were.</summary>
     public int? LastDifference { get; set; }
 
@@ -3432,6 +3435,21 @@ public sealed partial class Game
             },
         } ? onto : null;
 
+    /// <summary>
+    /// "If a spell or ability an opponent controls causes you to discard a card, you may reveal that card and put it on top of
+    /// your library instead of putting it anywhere else": a permanent's standing replacement for its controller's discards (Discard).
+    /// </summary>
+    public static bool DiscardedToLibrary(Ability ability) =>
+        ability is EffectLine
+        {
+            Effect: Conditional
+            {
+                If: Happened { Event: ObjectEvent { Subject: ObjectSelector { Filter.Kinds: [{ Value: "Card" }] }, Events: ["Discarded"], ByController.Player: PlayerSelector { Kind: PlayerKind.AnyOpponent } } },
+                Then: Optional { Chooser: null or PlayerSelector { Kind: PlayerKind.You }, Effect: Instead { Effect: Sequence { Steps: [Reveal { What: Reference }, ChangeZone { Objects: Reference, To: { Zone: "Library", Position: "Top" } }] } } },
+                Else: null,
+            },
+        };
+
     /// <summary>Whether an equipment that "can be attached only to a creature with toughness 4 or greater" may be on <paramref name="host"/>; true for any other attachment.</summary>
     public bool MayBeAttachedTo(GameObject attachment, GameObject host) =>
         attachment.Card.Abilities.All(ability => (ability is StaticAbility { Effect: AttachableOnlyTo only } ? only : ability is EffectLine { Effect: AttachableOnlyTo stated } ? stated : null) is not { Host: ObjectSelector wanted }
@@ -3490,6 +3508,16 @@ public sealed partial class Game
         if (causedBy is { } other && other != player && Barred(player, BeMadeToDiscard))
             return;
         Emit(new Discarded(player, id, causedBy));
+        // "If a spell or ability an opponent controls causes you to discard a card, you may reveal that card and put it on top
+        // of your library instead of putting it anywhere else": asked before the card's own replacements, which apply if declined.
+        if (causedBy is { } opposing && opposing != player && State.Object(id) is { } kept
+            && State.Battlefield.Any(x => x.Controller == player && Characteristics.Of(State, x).Abilities.Any(a => DiscardedToLibrary(CardDefinition.Unwrap(a))))
+            && Decide(new YesNo(player, $"Reveal {kept.Card.Name} and put it on top of your library instead?")).Yes)
+        {
+            Emit(new Revealed([id]));
+            MoveToZone(id, Zone.Library, position: 0);
+            return;
+        }
         // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead of
         // putting it into your graveyard."
         if (causedBy is { } causer && causer != player && State.Object(id) is { IsToken: false } thrown && thrown.Card.Abilities.Select(DiscardedOnto).FirstOrDefault(x => x is not null) is { } onto)

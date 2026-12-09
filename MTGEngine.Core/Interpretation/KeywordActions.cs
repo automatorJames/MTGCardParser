@@ -344,8 +344,9 @@ public static class KeywordActions
                         var discarded = (take >= hand.Count ? hand : game.Decide(new ChooseTargets(player, "Connive: discard", hand.Select(TargetRef.Of).ToImmutableList(), take, take))
                             .Targets?.Where(x => x.IsObject && hand.Contains(x.Object.Value)).Select(x => x.Object.Value).Take(take) ?? hand.Take(take)).ToList();
                         var nonland = discarded.Count(id => ctx.State.Object(id) is { } card && !card.Card.IsLand);
+                        // ("Target creature connives": an opponent's ability causes the discard.)
                         foreach (var id in discarded)
-                            game.Discard(player, id);
+                            game.Discard(player, id, ctx.Controller);
                         if (nonland > 0 && ctx.State.Object(conniver) is { Zone: Zone.Battlefield })
                             game.Emit(new CountersChanged(conniver, "+1/+1", nonland));
                     }

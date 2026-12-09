@@ -70,6 +70,8 @@ public static class Interpreter
             return ctx;
         }
         game.ProcessDepth = 1;
+        // (Who took up a choice is about this spell or ability's own steps, not an earlier one's.)
+        game.LastOptionalTaker = null;
         try
         {
             game.RepeatsRemaining = 0;
@@ -262,7 +264,11 @@ public static class Interpreter
             case Optional optional:
             {
                 // "At the beginning of each player's upkeep, that player may …": with no chooser named, the player the trigger is about.
-                ImmutableList<PlayerId> askable = optional.Chooser is null ? [ctx.TriggerSubject is { IsPlayer: true } about ? about.Player.Value : ctx.Controller] : Resolver.Players(optional.Chooser, ctx) is { Count: > 0 } named ? named : [ctx.Controller];
+                ImmutableList<PlayerId> askable = optional.Chooser is null ? [ctx.TriggerSubject is { IsPlayer: true } about ? about.Player.Value : ctx.Controller] : Resolver.Players(optional.Chooser, ctx) is { Count: > 0 } named ? named
+                    // "That creature's controller may sacrifice a land of their choice. If the player does, they may copy this
+                    // spell": with what was sacrificed named since, "they" is the one who took up the choice before.
+                    : optional.Chooser is Reference { Binding: null, Text: "they" } && game.LastOptionalTaken && game.LastOptionalTaker is { } previous ? [previous]
+                    : [ctx.Controller];
                 // "Any player may …": each is asked in turn order until one does.
                 var several = optional.Chooser is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent };
                 PlayerId? taker = null;
@@ -279,14 +285,20 @@ public static class Interpreter
                 if (taker is null)
                 {
                     game.LastOptionalTaken = false;
+                    game.LastOptionalTaker = null;
                     // "If they don't, they lose 3 life": the one who declined.
                     return optional.Chooser is null ? ctx : ctx with { Last = [TargetRef.Of(askable[0])] };
                 }
                 // "If you do": saying yes to something that then does nothing (no land in hand to put) isn't doing it.
                 var before = game.Log.Count;
-                // "Any player may have this deal 6 damage to them": "them" is whoever took it up.
-                ctx = Execute(optional.Effect, optional.Chooser is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(taker.Value)] } : ctx);
+                // "That permanent's controller may copy this spell": whoever copies a spell controls the copy.
+                if (optional.Effect is CopySpell { Controller: null } copying && taker != ctx.Controller)
+                    ctx = Execute(copying with { Controller = new PlayerSelector(PlayerKind.ThatPlayer) }, ctx with { Last = [TargetRef.Of(taker.Value)] });
+                else
+                    // "Any player may have this deal 6 damage to them": "them" is whoever took it up.
+                    ctx = Execute(optional.Effect, optional.Chooser is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(taker.Value)] } : ctx);
                 game.LastOptionalTaken = game.Log.Count > before;
+                game.LastOptionalTaker = taker;
                 return ctx;
             }
 
@@ -2873,6 +2885,9 @@ public static class Interpreter
         if (owner is null)
             return cost;
         var mana = owner.Card.ManaCost with { X = 0 };
+        // "Pay that spell's mana cost": a spell on the stack has its x as chosen.
+        if (owner.Zone == Zone.Stack && owner.Card.ManaCost.X > 0 && ctx.State.Stack.LastOrDefault(x => x.Spell == owner.Id) is { X: > 0 } cast)
+            mana = mana.AdjustGeneric(owner.Card.ManaCost.X * cast.X);
         if (of.Less is { Count: > 0 } less)
             mana = mana.AdjustGeneric(-ManaCost.Parse(string.Concat(less)).ManaValue);
         return new PayMana([mana.ToString()]);

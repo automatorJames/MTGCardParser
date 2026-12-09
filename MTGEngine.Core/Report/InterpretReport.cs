@@ -270,6 +270,8 @@ public static class InterpreterSupport
         {
             // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead": read as it is discarded (Game.Discard).
             Conditional when Game.DiscardedOnto(effectLine) is not null => true,
+            // "If a spell or ability an opponent controls causes you to discard a card, you may … put it on top of your library instead": likewise.
+            Conditional when Game.DiscardedToLibrary(effectLine) => true,
             Conditional { Then: EntersBattlefield, Else: null } => true,
             // "If it's neither day nor night, it becomes day as this creature enters": done as it enters (Game.EntryReplacements).
             Conditional { If: MTGRulesIR.Model.DayNight, Then: SetDayNight, Else: null } => true,
