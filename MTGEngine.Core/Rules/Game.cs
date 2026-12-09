@@ -2921,6 +2921,24 @@ public sealed partial class Game
     /// enters tapped, and the effects that happen as it enters (counters, choices). "Enters tapped unless …" applies
     /// when its condition can't be judged.
     /// </summary>
+    /// <summary>
+    /// "If you don't, this land enters tapped" after an "as this land enters, you may reveal …": the rest of the condition
+    /// besides not revealing (none, or "and you don't control a dragon"); null when the card has no such line.
+    /// </summary>
+    public static IReadOnlyList<Condition> RevealOrTapped(CardDefinition card)
+    {
+        foreach (var line in card.Abilities.OfType<EffectLine>())
+            if (line.Effect is Conditional { Then: EntersBattlefield { Objects: null or Self, States: { } states }, Else: null } conditional && states.Contains("Tapped"))
+                switch (conditional.If)
+                {
+                    case OutcomeCondition { Result: "DidNot" }:
+                        return [];
+                    case And { Conditions: var all } when all.Count(x => x is OutcomeCondition { Result: "DidNot" }) == 1:
+                        return all.Where(x => x is not OutcomeCondition).ToList();
+                }
+        return null;
+    }
+
     bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry, bool tapped = false)
     {
         // "Lands you control enter untapped": whatever else would have them enter tapped, their controller has this apply last.
@@ -2955,6 +2973,19 @@ public sealed partial class Game
                     if (enters.States?.Contains("Prepared") == true)
                         onEntry.Add(new BecomesAspect(new Self(), [new Term("Prepared", "PermanentDesignation")], Verb: "Becomes"));
                     onEntry.AddRange(enters.With ?? []);
+                    return;
+                }
+                // "As this land enters, you may reveal an elf card from your hand. If you don't, this land enters tapped": the
+                // reveal is offered now, before the land is on the battlefield, as whether it enters tapped turns on it ("… and
+                // you don't control a dragon": the rest of the condition too).
+                case AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["Enters" or "EntersTheBattlefield"] }, Effect: Optional { Effect: Reveal } offered }
+                    when source.Id == obj.Id && RevealOrTapped(obj.Card) is { } rest:
+                {
+                    var before = _log.Count;
+                    Interpreter.Execute(offered, new EffectContext(this, controller, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+                    if (!_log.Skip(before).Any(x => x is Revealed { Objects.Count: > 0 })
+                        && rest.All(x => Conditions.Evaluate(x, EffectContext.Snapshot(State, controller, obj.Id)) == true))
+                        tapped = true;
                     return;
                 }
                 // "As this creature enters or is turned face up": as it enters face up here, as it's turned up in Game.TurnFaceUp.
