@@ -527,19 +527,39 @@ public sealed partial class Game
 
     /// <summary>
     /// "You may pay {w}{u}{b}{r}{g} rather than pay the mana cost for spells you cast", "… for zombie creature spells you cast": the
-    /// alternatives permanents the caster controls grant to <paramref name="obj"/>, numbered from 1000 (after the card's own).
+    /// alternatives permanents grant to <paramref name="obj"/> cast by <paramref name="player"/>, numbered from 1000 (after the card's own).
     /// </summary>
-    IEnumerable<(int Index, AlternativeCost Alternative)> GrantedAlternatives(GameObject obj, PlayerId player)
+    IEnumerable<(int Index, AlternativeCost Alternative)> GrantedAlternatives(GameObject obj, PlayerId player) =>
+        GrantedAlternativesWithHolders(obj, player).Select(x => (x.Index, x.Alternative));
+
+    /// <summary>
+    /// <see cref="GrantedAlternatives"/> with the permanent each comes from and whether it may be used only once each turn
+    /// ("once each turn, you may pay {0} rather than pay the mana cost for a spell you cast with mana value x or less").
+    /// Every permanent's are looked at: whose spells it names is its filter's to say ("for spells you cast" are its
+    /// controller's; "rather than pay the mana cost for a spell, its controller may discard a card that shares a color with
+    /// that spell" is every player's). The filter is read with an effect's context, so "with mana value x or less, where x
+    /// is the number of time counters on this enchantment" counts what's on the permanent.
+    /// </summary>
+    IEnumerable<(int Index, AlternativeCost Alternative, GameObject Holder, bool Once)> GrantedAlternativesWithHolders(GameObject obj, PlayerId player)
     {
         var n = 0;
-        foreach (var holder in State.Battlefield.Where(x => x.Controller == player).ToList())
-            foreach (var granted in Characteristics.AbilitiesOf(State, holder).OfType<AlternativeCost>())
+        foreach (var holder in State.Battlefield.ToList())
+        {
+            var abilities = Characteristics.AbilitiesOf(State, holder);
+            for (var i = 0; i < abilities.Count; i++)
             {
+                if (abilities[i] is not AlternativeCost granted)
+                    continue;
                 var index = 1000 + n++;
+                var once = i + 1 < abilities.Count && abilities[i + 1] is ActivationLimits { ForCasting: true } limits && limits.Timings.Any(t => t.Kind == nameof(TimingKind.OnceEachTurn));
+                if (once && UsedThisTurn(holder))
+                    continue;
+                var ctx = new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                 if (granted is { Replaces: "Mana" or "ItsManaCost", Spells: ObjectSelector { Filter: var spells } }
-                    && Filters.Matches(State, (spells ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player }, holder.Controller, holder.Id))
-                    yield return (index, granted with { Replaces = "ThisSpellsManaCost", Spells = null });
+                    && Filters.Matches(State, (spells ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player }, holder.Controller, holder.Id, ctx: ctx))
+                    yield return (index, granted with { Replaces = "ThisSpellsManaCost", Spells = null }, holder, once);
             }
+        }
     }
 
     /// <summary>Whether <paramref name="player"/> could cast <paramref name="obj"/> now for an alternative cost: its condition holds and its costs can be paid.</summary>

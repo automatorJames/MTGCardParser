@@ -287,8 +287,9 @@ public static class InterpreterSupport
             CantBeTargeted { Objects: Self } => true,
             // Looking at hidden cards changes nothing in the game (the engine keeps no secrets from its agents).
             Optional { Effect: LookAt } or LookAt => true,
-            // "You may cast spells from your hand without paying their mana costs": read where casts are offered (Game.FreeCastGranted).
-            Optional { Effect: PlayCard { Free: true, From: null or "Hand", Card: ObjectSelector } } => true,
+            // "You may cast spells from your hand without paying their mana costs", "any player may cast creature spells … without paying
+            // their mana costs and as though they had flash": read where casts are offered (Game.FreeCastGrant).
+            Optional { Effect: PlayCard or Sequence } when Game.FreeCastPermission(effectLine) is not null => true,
             // "You may reveal this card from your opening hand. If you do, …": read as the game starts (Game.OpeningHands).
             Optional { Effect: Reveal { What: Self } } => true,
             Conditional { If: OutcomeCondition { Result: "Did" }, Then: Delayed, Else: null } => true,

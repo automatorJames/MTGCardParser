@@ -56,7 +56,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (discardOutlets && mainPhase && DiscardOutlet(state, me, options) is { } outlet)
             return Activate(state, options, outlet);
         if (castByRole && Spell(state, me, options, myTurn, mainPhase) is { } spell)
-            return DecisionResponse.Choose(spell);
+            return DecisionResponse.Choose(FreeWay(options, spell));
         if (ramp && mainPhase && Ramp(state, me, options) is { } mana)
             return Activate(state, options, mana);
         if (!castByRole)
@@ -64,7 +64,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // The first version: the costliest spell on its own main phase, any castable spell now and then otherwise.
             var any = Enumerable.Range(0, options.Count).Where(i => options[i] is CastSpell).ToList();
             if (any.Count > 0 && (mainPhase || _rng.NextDouble() < instantChance))
-                return DecisionResponse.Choose(any.OrderByDescending(i => Cost(state, options[i])).ThenBy(_ => _rng.Next()).First());
+                return DecisionResponse.Choose(FreeWay(options, any.OrderByDescending(i => Cost(state, options[i])).ThenBy(_ => _rng.Next()).First()));
         }
 
         var abilities = Enumerable.Range(0, options.Count)
@@ -318,6 +318,14 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     }
 
     static CardDefinition CardOf(GameState state, LegalAction action) => action is CastSpell cast ? state.Object(cast.Card)?.Card : null;
+
+    /// <summary>
+    /// The spell chosen, cast without paying its mana cost when that's offered beside paying for it ("you may cast spells from
+    /// your hand without paying their mana costs", "the first spell each player casts … may be cast without paying its mana
+    /// cost"); not when the paid way has an X to choose.
+    /// </summary>
+    static int FreeWay(ImmutableList<LegalAction> options, int chosen) =>
+        options[chosen] is CastSpell { Free: false, MaxX: 0 } paid && options.FindIndex(x => x is CastSpell { Free: true } free && free.Card == paid.Card) is var free and >= 0 ? free : chosen;
 
     /// <summary>
     /// Whether removal has a target worth it now. With <c>removalWorth</c> above 0: a creature of the opponent's it would

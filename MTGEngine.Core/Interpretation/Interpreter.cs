@@ -850,6 +850,21 @@ public static class Interpreter
 
             // "Target opponent puts a card from their hand on top of their library", "each player returns a creature they
             // control to its owner's hand": each such player does it, choosing for themselves.
+            // "Otherwise, the player casts it without paying its mana cost if able", "… and cast that card without paying its mana
+            // cost": what a player does is a cast they make whenever they can, not one they may (an "if you may" is Optional).
+            case PlayerDoes { Effect: PlayCard { Free: true, Duration: null, ByPaying: null, If: null } cast } castsIt:
+            {
+                foreach (var player in Resolver.Players(castsIt.Player, ctx))
+                {
+                    var theirs = ctx with { Controller = player, Acting = player };
+                    var cards = cast.Card is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(SpellsFromZone(cast.Card), theirs);
+                    if (cast.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
+                        cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();
+                    game.GrantPlay(cast, cards, player, theirs, must: true);
+                }
+                return ctx;
+            }
+
             case PlayerDoes does:
             {
                 List<TargetRef> last = [], affected = [];
@@ -2130,7 +2145,7 @@ public static class Interpreter
             case PlayCard play:
             {
                 var player = play.Player is null ? ctx.Controller : Resolver.Players(play.Player, ctx).FirstOrDefault(ctx.Controller);
-                var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(play.Card, ctx);
+                var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(SpellsFromZone(play.Card), ctx);
                 // "You may cast that card from exile": only where it is.
                 if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
                     cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();
@@ -2867,6 +2882,26 @@ public static class Interpreter
             PlayerSelector => target.IsPlayer && Resolver.Players(among, ctx).Contains(target.Player.Value),
             _ => false,
         };
+
+    /// <summary>
+    /// "You may cast an instant or sorcery spell with mana value … from your hand", "you may cast a spell from your hand
+    /// without paying its mana cost if …": the spells to be cast are the nonland cards in the caster's zone the words name
+    /// (as a selector of spells they'd be looked for on the stack).
+    /// </summary>
+    static Selector SpellsFromZone(Selector card) =>
+        card is ObjectSelector { Filter: { Zone: null, Kinds: { } kinds, Qualifiers: { } qualities } filter } spells
+        && kinds.Any(k => k.Value == nameof(ObjectKind.Spell))
+        && qualities.FirstOrDefault(q => q is { Vocabulary: "CastFrom", Negated: false }) is { } from && Enum.TryParse<Zone>(from.Quality, out _)
+            ? spells with
+            {
+                Filter = filter with
+                {
+                    Kinds = kinds.Select(k => k.Value == nameof(ObjectKind.Spell) ? k with { Value = nameof(ObjectKind.Card) } : k).ToList(),
+                    Qualifiers = qualities.Where(q => q != from).Append(new Qualifier("Land", true, "CardType")).ToList(),
+                    Zone = new ZoneRef(from.Quality, new PlayerSelector(PlayerKind.You)),
+                },
+            }
+            : card;
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)
     {

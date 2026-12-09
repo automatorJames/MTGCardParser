@@ -585,6 +585,9 @@ public static class Filters
             // "A spell you don't own": its owner isn't who controls it.
             case OwnedByController owned:
                 return (obj.Owner == obj.Controller) != owned.Negated;
+            // "If it has the same name as a spell that was cast this turn": any spell cast this turn, by anyone, wherever it is now (the card itself too).
+            case SharesCharacteristic { Characteristic: "Name", With: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Spell) }], With: [ActedOn { Action: "Cast", Span: "ThisTurn" }] } } } castName:
+                return state.ThisTurnEventList.OfType<SpellCast>().Any(x => string.Equals(x.Item.Description, obj.Card.Name, StringComparison.OrdinalIgnoreCase)) != castName.Negated;
             case SharesCharacteristic shares:
             {
                 var others = shares.With switch
@@ -648,7 +651,8 @@ public static class Filters
         {
             "Power" => traits.Power,
             "Toughness" => traits.Toughness,
-            "ManaValue" => obj.Card.ManaCost.ManaValue,
+            // A spell on the stack counts its X as the value chosen for it ("counter target spell with mana value 2 or less"); elsewhere X is 0.
+            "ManaValue" => obj.Card.ManaCost.ManaValue + (obj.Zone == Zone.Stack ? obj.Card.ManaCost.X * obj.XPaid : 0),
             // "With power greater than its base power".
             "BasePower" => traits.BasePower ?? obj.Card.Power ?? 0,
             "BaseToughness" => traits.BaseToughness ?? obj.Card.Toughness ?? 0,

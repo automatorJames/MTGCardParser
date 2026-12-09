@@ -898,11 +898,15 @@ public sealed partial class Game
             // Offering: any time an instant could be cast, by sacrificing a creature of the named type.
             actions.AddRange(OfferingActions(obj, player));
             var instantSpeed = card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj) || PaidFlashExtra(card) is not null;
-            if (!instantSpeed && !sorcerySpeed)
+            var grant = FreeCastGrant(obj, player);
+            // "Any player may cast creature spells with mana value 3 or less without paying their mana costs and as though they
+            // had flash": when only the permission's flash allows it now, only its free cast is offered.
+            var onlyFree = !instantSpeed && !sorcerySpeed && grant.Flash;
+            if (!instantSpeed && !sorcerySpeed && !onlyFree)
                 continue;
             if (!card.Abilities.OfType<ActivationLimits>().Where(x => x.ForCasting).SelectMany(x => x.Timings).All(t => TimingAllows(t, obj, player)))
                 continue;
-            if (CleaveAction(obj, player) is { } cleave)
+            if (!onlyFree && CleaveAction(obj, player) is { } cleave)
                 actions.Add(cleave);
             // A spell whose targets depend on x ("with mana value x or less") is judged with the largest x it could be cast for.
             var spellSlots = SpellSlots(card);
@@ -911,13 +915,19 @@ public sealed partial class Game
                 ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, xCost, null))) : 0;
             if (!TargetsAvailable(spellSlots, player, id, largestX) || !ModesAvailable(card, player, id))
                 continue;
+            if (onlyFree)
+            {
+                actions.Add(new CastSpell(id, 0, Free: true));
+                continue;
+            }
             if (CanAffordToCast(obj, player))
                 actions.Add(new CastSpell(id, xCost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, xCost, null))) : 0));
-            // "You may cast spells from your hand without paying their mana costs", "you may cast dragon spells without paying their mana costs": a permanent's standing permission.
-            else if (FreeCastGranted(obj, player))
+            // "You may cast spells from your hand without paying their mana costs", "you may cast dragon spells without paying their mana costs": a permanent's
+            // standing permission, offered beside paying for it ("any player may …": the permission of whoever controls it, for each player).
+            if (grant.Free)
                 actions.Add(new CastSpell(id, 0, Free: true));
-            // "Once during each of your turns, you may cast an instant or sorcery spell from your hand without paying its mana cost": offered beside paying for it.
-            if (!FreeCastGranted(obj, player) && FreeFromHand(obj, player) is not null)
+            // "Once during each of your turns, you may cast an instant or sorcery spell from your hand without paying its mana cost": likewise.
+            else if (FreeFromHand(obj, player) is not null)
                 actions.Add(new CastSpell(id, 0, Free: true));
             // Morph and disguise: cast it face down as a 2/2 creature for {3}, at sorcery speed.
             if (sorcerySpeed && FaceUpKeyword(card) is not null && ManaPayment.CanPay(state, player, ManaCost.Parse("{3}"), purpose: new ManaPayment.Purpose(Spell: obj with { FaceDown = true })))

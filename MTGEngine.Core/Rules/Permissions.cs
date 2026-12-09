@@ -32,7 +32,8 @@ public sealed partial class Game
     /// <summary>"If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost": the cost a permission is used for.</summary>
     public static bool LifeForMana(Cost cost) => cost is PayLife { Amount: CharacteristicOf { Characteristic: "ManaValue" } };
 
-    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false)
+    /// <param name="must">"The player casts it without paying its mana cost if able": cast whenever it can be, not asked.</param>
+    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false)
     {
         if (play.Free && play.Duration is null)
         {
@@ -41,7 +42,8 @@ public sealed partial class Game
                 var obj = State.Object(id);
                 if (obj is null || obj.Card.IsLand || obj.Zone is Zone.Battlefield or Zone.Stack)
                     continue;
-                if (!TargetsAvailable(SpellSlots(obj.Card), player, id) || !Decide(new YesNo(player, $"Cast {obj.Card.Name} without paying its mana cost?")).Yes)
+                // Unable: no legal targets, or a rule that forbids casting it ("can't cast creature spells").
+                if (!TargetsAvailable(SpellSlots(obj.Card), player, id) || must && Forbidden(player, obj) || !must && !Decide(new YesNo(player, $"Cast {obj.Card.Name} without paying its mana cost?")).Yes)
                     continue;
                 Cast(id, player, 0, free: true);
             }
@@ -76,10 +78,52 @@ public sealed partial class Game
     /// their mana costs", "… spells with mana value less than or equal to the number of lands you control …": whether a permanent
     /// <paramref name="player"/> controls lets <paramref name="obj"/>, in their hand, be cast free.
     /// </summary>
-    bool FreeCastGranted(GameObject obj, PlayerId player) =>
-        obj.Zone == Zone.Hand && !obj.Card.IsLand && State.Battlefield.Any(holder => holder.Controller == player
-            && Characteristics.AbilitiesOf(State, holder).Any(a => a is EffectLine { Effect: Optional { Effect: PlayCard { Free: true, From: null or "Hand", Card: ObjectSelector { Filter: var spells }, Player: null or PlayerSelector { Kind: PlayerKind.You } } } }
-                && Filters.Matches(State, (spells ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player }, holder.Controller, holder.Id)));
+    bool FreeCastGranted(GameObject obj, PlayerId player) => FreeCastGrant(obj, player).Free;
+
+    /// <summary>
+    /// The free cast a permanent's standing permission gives <paramref name="obj"/>, in <paramref name="player"/>'s hand:
+    /// a permanent of theirs ("you may cast …"), or any permanent whose permission is any player's ("any player may cast
+    /// creature spells with mana value 3 or less without paying their mana costs", "the first spell each player casts during
+    /// each of their turns may be cast without paying its mana cost"). <c>Flash</c> when the permission lets it be cast
+    /// that way as though it had flash ("… and as though they had flash"), which holds only for the free cast.
+    /// </summary>
+    (bool Free, bool Flash) FreeCastGrant(GameObject obj, PlayerId player)
+    {
+        if (obj.Zone != Zone.Hand || obj.Card.IsLand)
+            return default;
+        var (free, flash) = (false, false);
+        foreach (var holder in State.Battlefield)
+            foreach (var ability in Characteristics.AbilitiesOf(State, holder))
+            {
+                if (FreeCastPermission(ability) is not var (play, withFlash) || play.Card is not ObjectSelector { Filter: var spells })
+                    continue;
+                var anyone = play.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer };
+                if (!anyone && holder.Controller != player)
+                    continue;
+                // An any-player permission is read from the caster's side: "that player", "their turns" are whoever casts it.
+                var ctx = new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)) with { Acting = anyone ? player : null };
+                if (!Filters.Matches(State, (spells ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player }, holder.Controller, holder.Id, ctx: ctx))
+                    continue;
+                free = true;
+                flash |= withFlash;
+            }
+        return (free, flash);
+    }
+
+    /// <summary>
+    /// A standing "you may cast … without paying their mana costs" the engine reads where casts are offered: yours, or any
+    /// player's; alone, or with "and as though they had flash" (the permission and the flash, one sequence).
+    /// </summary>
+    public static (PlayCard Play, bool Flash)? FreeCastPermission(Ability ability) =>
+        ability is EffectLine { Effect: Optional { Effect: var granted } }
+        && (granted switch
+        {
+            PlayCard play => (play, false),
+            Sequence { Steps: [PlayCard play, CastAsThoughFlash { Extra: null }] } => (play, true),
+            _ => ((PlayCard)null, false),
+        }) is ({ Free: true, From: null or "Hand", Card: ObjectSelector, Player: null or PlayerSelector { Kind: PlayerKind.You or PlayerKind.AnyPlayer } } found, var flash)
+            ? (found, flash)
+            : null;
 
     /// <summary>The permissions <paramref name="player"/> may use now: their card is still where it was when the permission was given.</summary>
     IEnumerable<(PlayPermission Permission, GameObject Card)> Permitted(PlayerId player) =>
@@ -157,7 +201,12 @@ public sealed partial class Game
     /// <summary>The permanent to mark as used when <paramref name="cast"/> is taken: the one whose once-each-turn permission the cast is under, if any.</summary>
     ObjectId? OncePermissionOf(CastSpell cast, PlayerId player)
     {
-        if (cast.Alternative != -1 || State.Object(cast.Card) is not { } obj)
+        if (State.Object(cast.Card) is not { } obj)
+            return null;
+        // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast …": the permanent whose alternative it is.
+        if (cast.Alternative >= 1000)
+            return GrantedAlternativesWithHolders(obj, player).FirstOrDefault(x => x.Index == cast.Alternative) is { Once: true, Holder: { } holder } ? holder.Id : null;
+        if (cast.Alternative != -1)
             return null;
         if (obj.Zone == Zone.Hand)
             return cast.Free && !FreeCastGranted(obj, player) && FreeFromHand(obj, player) is { } source && Characteristics.StaticEffects(State).Any(x => x.Source.Id == source.Id && x.Effect is MayPlayFrom offer && FreeOffer(offer) && OnceEachTurn(source, offer))
@@ -250,7 +299,11 @@ public sealed partial class Game
             foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
                 if (effect is MayPlayFrom { From.Zone: nameof(Zone.Library) } fromTop && source.Controller == player && PlayFromHandled(fromTop) && fromTop.Plays.Any(x => PlayableBy(x, top, player, source.Id)))
                 {
-                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using)), top);
+                    // "Once each turn, you may cast an instant or sorcery spell from the top of your library": not again this turn.
+                    var once = OnceEachTurn(source, fromTop);
+                    if (once && UsedThisTurn(source))
+                        continue;
+                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using), Once: once ? source.Id : null), top);
                     break;
                 }
         // "Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost."
