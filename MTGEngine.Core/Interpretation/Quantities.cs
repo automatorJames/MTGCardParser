@@ -434,6 +434,16 @@ public static class Quantities
             }
             case Bound bound:
                 return Evaluate(bound.Value, ctx);
+            // "Equal to the number of lands controlled by the player who controls the fewest", "… the number of cards in the
+            // hand of the player who has the fewest": how many of them each player in the game has ("that player" being
+            // each in turn), the least (or the most) of those.
+            case Extreme { Characteristic: "Count", Among: ObjectSelector counted } perPlayer:
+            {
+                var counts = ctx.State.PlayersInGame
+                    .Select(p => Resolver.Objects(counted with { Quantifier = Quantifier.All, Count = null, Binding = null }, ctx with { Acting = p, Last = [TargetRef.Of(p)] }).Count)
+                    .ToList();
+                return counts.Count == 0 ? 0 : perPlayer.Which == "Least" ? counts.Min() : counts.Max();
+            }
             case Extreme extreme:
             {
                 var values = Resolver.Objects(extreme.Among, ctx).Select(ctx.State.Object).Where(x => x is not null).Select(x => Filters.CharacteristicValue(extreme.Characteristic, x, Characteristics.Of(ctx.State, x))).ToList();

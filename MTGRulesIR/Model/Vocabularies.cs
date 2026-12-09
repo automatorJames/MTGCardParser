@@ -124,7 +124,7 @@ public static class Vocabularies
         ["DealDamage.Divided"] = [typeof(G.DamageDivision)],
         ["DealDamage.Kind"] = [typeof(G.DamageKind)],
         ["WasAffectedThisWay.Action"] = [typeof(G.ThisWayAction)],
-        ["Extreme.Characteristic"] = [typeof(G.Characteristic)],
+        ["Extreme.Characteristic"] = [typeof(G.Characteristic), typeof(PlayerTally)],
         ["Extreme.Which"] = [typeof(ExtremeKind)],
         ["Remains.State"] = [typeof(G.RemainingState)],
         ["Skip.Event"] = [typeof(G.SkippedEvent)],
@@ -242,6 +242,9 @@ public enum UseVerb { Activate, PayKeywordCost, TurnFaceUp, UnlockDoor }
 
 /// <summary>A span an event is looked for in beyond the turn: "this way", by an earlier effect on the line.</summary>
 public enum EventSpan { ThisWay, ThisCombat, LastTurn }
+
+/// <summary>What an extreme among players measures: how many of the objects each has ("the number of lands controlled by the player who controls the fewest").</summary>
+public enum PlayerTally { Count }
 
 /// <summary>Which end of a range: the greatest or the least.</summary>
 public enum ExtremeKind { Greatest, Least }

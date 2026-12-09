@@ -3631,7 +3631,8 @@ public static class Interpreter
             {
                 ImmutableList<TargetRef> all = [], left = [];
                 var each = choose with { Chooser = new PlayerSelector(PlayerKind.ThatPlayer) };
-                foreach (var one in choosers)
+                // Each in turn, the active player first and then in turn order, each knowing what those before chose (101.4).
+                foreach (var one in state.TurnOrderFrom(state.ActivePlayer).Where(choosers.Contains).ToList())
                 {
                     var made = Choose(each, ctx with { Acting = one, Chosen = null });
                     all = all.AddRange(made.Affected ?? []);
@@ -3639,10 +3640,56 @@ public static class Interpreter
                 }
                 return ctx with { Affected = all, Last = all, Chosen = all, Rest = left };
             }
+            // "Starting with you, each player chooses up to one permanent with mana value 3 or greater from among permanents
+            // your opponents control": all from the one pool, each in turn (from you, when the text starts with you; else
+            // from the active player), knowing what those before chose; what any of them chose together after.
+            if (choose.Chooser is PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent or PlayerKind.Players } or Union { Conjunction: Connective.And, Members: [PlayerSelector { Kind: PlayerKind.You }, ..] }
+                && objects.Filter is { } shared && !MentionsThatPlayer(shared) && Resolver.Players(choose.Chooser, ctx) is { Count: > 1 } sharing)
+            {
+                ImmutableList<TargetRef> all = [];
+                var each = choose with { Chooser = new PlayerSelector(PlayerKind.ThatPlayer) };
+                foreach (var one in state.TurnOrderFrom(choose.Chooser is Union ? ctx.Controller : state.ActivePlayer).Where(sharing.Contains).ToList())
+                {
+                    var made = Choose(each, ctx with { Acting = one, Chosen = null });
+                    all = all.AddRange((made.Affected ?? []).Where(x => !all.Contains(x)));
+                }
+                if (objects.Binding is { } sharedBinding)
+                    ctx.Binds[sharedBinding] = all;
+                return ctx with { Affected = all, Last = all, Chosen = all };
+            }
             // "Defending player chooses an untapped creature they control": "they" is the one choosing.
             var mine = ctx;
             if (choose.Chooser is PlayerSelector { Kind: not PlayerKind.You } && ctx.Acting is null && objects.Filter is { } theirs && MentionsThatPlayer(theirs))
                 mine = ctx with { Acting = chooser };
+            // "Each player chooses from among the permanents they control an artifact, a creature, an enchantment, and a
+            // land", "a land of each basic land type", "a permanent they control of each permanent type": one of each kind
+            // in turn, each a different permanent (one with two of the kinds may fill either, but only one), none where
+            // nothing of that kind is left; the rest is what the pools held and wasn't chosen.
+            if (choose.From is { Count: > 1 } slots && slots.All(x => x is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter: not null }))
+            {
+                ImmutableList<TargetRef> kept = [];
+                var held = ImmutableList<ObjectId>.Empty;
+                foreach (var slot in slots.Cast<ObjectSelector>())
+                {
+                    var slotAmong = slot.Filter.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among);
+                    var slotPool = slotAmong is not null ? Resolver.Objects(slotAmong.To, mine) : Resolver.Objects(slot with { Quantifier = Quantifier.All, Binding = null }, mine);
+                    held = held.AddRange(slotPool.Where(x => !held.Contains(x)));
+                    var slotFilter = slot.Filter with { With = slot.Filter.With?.Where(x => x != slotAmong).ToList(), Zone = null };
+                    var open = slotPool.Where(id => state.Object(id) is { } obj && Resolver.PoolMatches(slotFilter, obj, mine)).Select(TargetRef.Of).Where(x => !kept.Contains(x)).ToImmutableList();
+                    var wanted = Math.Min(slot.Quantifier == Quantifier.Count ? Quantities.Evaluate(slot.Count, mine) ?? 1 : 1, open.Count);
+                    if (wanted <= 0)
+                        continue;
+                    var kinds = string.Join(" or ", (slot.Filter.Kinds ?? []).Select(x => x.Value));
+                    var label = string.Join(" ", (slot.Filter.Qualifiers ?? []).Where(x => !x.Negated).Select(x => x.Quality).Append(kinds));
+                    var one = game.Decide(new ChooseTargets(chooser, $"Choose: {label.ToLowerInvariant()}", open, slot.UpTo ? 0 : wanted, wanted)).Targets?.Where(open.Contains).Distinct().Take(wanted).ToImmutableList() ?? [];
+                    if (one.Count < wanted && !slot.UpTo)
+                        one = one.AddRange(open.Except(one).Take(wanted - one.Count));
+                    kept = kept.AddRange(one);
+                }
+                if (slots[0] is ObjectSelector { Binding: { } keptBinding })
+                    ctx.Binds[keptBinding] = kept;
+                return ctx with { Affected = kept, Last = kept, Chosen = kept, Rest = held.Select(TargetRef.Of).Where(x => !kept.Contains(x)).ToImmutableList() };
+            }
             var among = objects.Filter?.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among);
             // ("Reveals that many cards from their hand. You choose one of them": several just shown, not the one permanent the trigger is about.)
             var shown = among?.To is Reference { Binding: null, Text: "those" or "them" } && ctx.TriggerSubject is not null && ctx.Affected is { Count: > 0 } affected
@@ -3653,7 +3700,7 @@ public static class Interpreter
             var rest = objects.Filter with { With = objects.Filter.With?.Where(x => x != among).ToList() };
             var candidates = pool.Where(id => state.Object(id) is { } obj && Resolver.PoolMatches(rest with { Zone = null }, obj, mine)).Select(TargetRef.Of).ToImmutableList();
             var count = Math.Min(objects.Quantifier == Quantifier.Count ? Quantities.Evaluate(objects.Count, mine) ?? 1 : 1, candidates.Count);
-            var picked = candidates.Count == 0 ? [] : game.Decide(new ChooseTargets(chooser, "Choose", candidates, objects.UpTo ? 0 : count, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
+            var picked = candidates.Count == 0 || count <= 0 ? [] : game.Decide(new ChooseTargets(chooser, "Choose", candidates, objects.UpTo ? 0 : count, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
             if (picked.Count < count && !objects.UpTo)
                 picked = picked.AddRange(candidates.Except(picked).Take(count - picked.Count));
             // "Choose a card from it, then choose a card from their graveyard. Exile the chosen cards": a choice of something
