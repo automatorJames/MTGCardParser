@@ -79,6 +79,9 @@ public static class Interpreter
         var did = false;
         for (var i = before; i < game.Log.Count && !did; i++)
             did = game.Log[i] is not (EffectSkipped or MTGEngine.Core.ChoiceMade or ChoiceRecorded);
+        // "Sacrifice two Swamps. If you can't, …": with one there, it's sacrificed, and still the two weren't.
+        if (inner is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } wanted, UpTo: false } } && ctx.LastAmount < wanted.Value)
+            did = false;
         game.LastOptionalTaken = did;
         return ctx;
     }
@@ -339,14 +342,17 @@ public static class Interpreter
             // shield the step before made, that fires if that shield is the one used (Game.Destroy). What it does names the
             // permanent ("it"), which is what the trigger is about, or what the ability bound before ("choose target
             // opponent. … when it regenerates this way, that player may draw a card"), carried along with it.
-            case Conditional { If: WasAffectedThisWay { Action: "Regenerates" } regenerates, Else: null } rider
+            // "Regenerate target creature. You gain control of that creature if it regenerates this way" ("Regenerated"): no
+            // trigger, but part of the regeneration, done as that shield is used.
+            case Conditional { If: WasAffectedThisWay { Action: "Regenerates" or "Regenerated" } regenerates, Else: null } rider
                 when MTGRulesIR.Lowering.NodeWalker.Nodes(rider.Then).OfType<Reference>().Select(x => x.Binding).Where(x => x is not null).Distinct().ToList() is var named
                     && named.All(ctx.Binds.ContainsKey):
             {
+                var kind = regenerates.Action == "Regenerated" ? Game.RegeneratedThisWay : Game.RegeneratesThisWay;
                 var carried = named.Count == 0 ? null : named.ToImmutableDictionary(x => x, x => ctx.Binds[x]);
                 foreach (var id in Resolver.Objects(regenerates.Object, ctx))
                     if (game.State.Object(id) is { Zone: Zone.Battlefield } shielded && shielded.CountersOf("regeneration-shield") > 0)
-                        game.Emit(new DelayedTriggerCreated(new DelayedTrigger(game.State.NextDelayedId, new NamedEvent(Game.RegeneratesThisWay), rider.Then, ctx.Controller, ctx.Source, TargetRef.Of(id), game.State.Turn, Bindings: carried)));
+                        game.Emit(new DelayedTriggerCreated(new DelayedTrigger(game.State.NextDelayedId, new NamedEvent(kind), rider.Then, ctx.Controller, ctx.Source, TargetRef.Of(id), game.State.Turn, Bindings: carried)));
                 return ctx;
             }
 
@@ -3169,6 +3175,21 @@ public static class Interpreter
         if (choose.From is [PlayerSelector players, ..])
             return ctx with { Last = Resolver.Players(players, ctx).Select(TargetRef.Of).ToImmutableList() };
 
+        // "If two or more players are tied for lowest life total, you choose one of them": one of the players the filter
+        // picks out, asked only where there's more than one; what follows ("that player") is the one chosen.
+        if (choose.From is [ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } playerKind])
+        {
+            var eligible = Resolver.Players(playerKind, ctx);
+            if (eligible.Count == 0)
+                return ctx;
+            var one = eligible.Count == 1 ? eligible[0]
+                : eligible[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose a player", eligible.Select(x => state.Player(x).Name).ToImmutableList())).Index, 0, eligible.Count - 1)];
+            ImmutableList<TargetRef> picked = [TargetRef.Of(one)];
+            if (playerKind.Binding is { } playerBinding)
+                ctx.Binds[playerBinding] = picked;
+            return ctx with { Last = picked };
+        }
+
         if (choose.From is [ObjectSelector objects, ..])
         {
             var among = objects.Filter?.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among);
@@ -3187,6 +3208,10 @@ public static class Interpreter
             // "Choose a card from it, then choose a card from their graveyard. Exile the chosen cards": a choice of something
             // else adds to what was chosen; a choice among what was chosen ("that player chooses one of them") replaces it.
             var chosen = ctx.Chosen is { Count: > 0 } before && !picked.All(before.Contains) ? before.AddRange(picked.Except(before)) : picked;
+            // "Choose a creature you control and an opponent. … that opponent gains control of that creature": the name the
+            // choice is bound to is what was picked, not every candidate the pool held.
+            if (objects.Binding is { } chosenBinding)
+                ctx.Binds[chosenBinding] = picked;
             return ctx with { Affected = picked, Last = picked, Chosen = chosen, Rest = pool.Select(TargetRef.Of).Where(x => !picked.Contains(x)).ToImmutableList() };
         }
 

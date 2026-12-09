@@ -3357,6 +3357,9 @@ public sealed partial class Game
     /// <summary>The event a "when it regenerates this way" trigger waits for: the shield its ability made being used.</summary>
     public const string RegeneratesThisWay = "RegeneratesThisWay";
 
+    /// <summary>What an "if it regenerates this way" rider waits for: the same shield used, its effect done then as part of the regeneration.</summary>
+    public const string RegeneratedThisWay = "RegeneratedThisWay";
+
     /// <summary>
     /// Which regeneration shield on <paramref name="obj"/> is used: one an ability made along with "when it regenerates
     /// this way, …" (the trigger's id), or a plain one (null). Where there are both, the permanent's controller chooses,
@@ -3364,7 +3367,7 @@ public sealed partial class Game
     /// </summary>
     int? ShieldUsed(GameObject obj)
     {
-        var riders = State.DelayedTriggers.Where(x => x.When is NamedEvent { Kind: RegeneratesThisWay } && x.Subject is { IsObject: true } on && on.Object == obj.Id).ToList();
+        var riders = State.DelayedTriggers.Where(x => x.When is NamedEvent { Kind: RegeneratesThisWay or RegeneratedThisWay } && x.Subject is { IsObject: true } on && on.Object == obj.Id).ToList();
         if (riders.Count == 0)
             return null;
         var rider = riders[0];
@@ -3420,9 +3423,13 @@ public sealed partial class Game
             Emit(new RemovedFromCombat(id));
             Emit(new DamageRemovedFrom(id));
             Emit(new Regenerated(id, shield));
+            // "You gain control of that creature if it regenerates this way": done now, as part of the regeneration.
+            var inline = shield is { } done && State.DelayedTriggers.FirstOrDefault(x => x.Id == done) is { When: NamedEvent { Kind: RegeneratedThisWay } } rider ? rider : null;
             // That shield's trigger has fired; it waits for no other.
             if (shield is { } used)
                 Emit(new DelayedTriggerRemoved(used));
+            if (inline is not null)
+                Interpreter.Execute(inline.Effect, new EffectContext(this, inline.Controller, inline.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Bindings: inline.Bindings?.ToDictionary() ?? [], Last: [TargetRef.Of(id)], TriggerSubject: TargetRef.Of(id)));
             return true;
         }
         Emit(new Destroyed(id, State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { } destroyer ? destroyer.Controller : null));

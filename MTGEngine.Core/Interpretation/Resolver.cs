@@ -509,6 +509,14 @@ public static class Resolver
                 if (!holds)
                     return false;
             }
+            // "The player with the lowest life total": each player whose life is the least (or greatest), ties included.
+            else if (predicate is HasExtreme { Characteristic: "Life", Among: null } extreme)
+            {
+                var lives = ctx.State.PlayersInGame.Select(p => ctx.State.Player(p).Life).ToList();
+                var life = ctx.State.Player(player).Life;
+                if (extreme.Which is "Least" or "Lowest" ? life > lives.Min() : life < lives.Max())
+                    return false;
+            }
             else
                 return false;
         return true;
@@ -708,8 +716,14 @@ public static class TargetSlots
         // "Target creature card with mana value x or less": judged with the x chosen; "target land that player
         // controls" after "choose target opponent": with the targets chosen before it; "whenever this creature deals
         // combat damage to a player, destroy target artifact that player controls": with what the trigger is about.
+        // "Whenever this creature becomes untapped, … target permanent you control and target permanent an opponent controls
+        // that shares a card type with it": a name bound to a target chosen before is that target, not what the trigger is about.
+        var earlier = new Dictionary<string, ImmutableList<TargetRef>>();
+        foreach (var (node, picked) in chosen ?? [])
+            if (((node as ObjectSelector)?.Binding ?? (node as PlayerSelector)?.Binding) is { } named)
+                earlier[named] = picked;
         var ctx = new EffectContext(game, controller, source, chosen ?? new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x,
-            TriggerSubject: about, Last: about is { } subject ? [subject] : null, LastAmount: amount);
+            Bindings: earlier, TriggerSubject: about, Last: about is { } subject ? [subject] : null, LastAmount: amount);
 
         switch (slot.Selector)
         {

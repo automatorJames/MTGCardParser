@@ -243,6 +243,9 @@ public static class Triggers
                     yield return new PendingTrigger(source, new TriggeredAbility(when, delayed.Effect), delayed.Subject, delayed.Controller, delayed);
                 continue;
             }
+            // "If it regenerates this way": no trigger; the regeneration does it (Game.Destroy).
+            if (when is NamedEvent { Kind: Game.RegeneratedThisWay })
+                continue;
             var matchSource = source;
             // "At the beginning of that player's next upkeep": the player the trigger was set up for; "at the beginning of the first upkeep" (no player) is anyone's.
             if (when is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.ThatPlayer } } phaseEvent)
@@ -1055,6 +1058,10 @@ public static class Triggers
                     Subject(trigger, lost.Object, source, after, before),
                 "ControlLost" when evt is ZoneMoved { From: Zone.Battlefield } gone =>
                     Subject(trigger, gone.Object, source, after, before),
+                // "When you gain control of this enchantment from another player": it came under the control of the player
+                // the ability's controller is now (a permanent entering under your control isn't gained from anyone).
+                "ControlGained" when evt is ControlChanged gained && gained.Controller == source.Controller =>
+                    Subject(trigger, gained.Object, source, after, before),
                 // "Whenever an aura becomes attached to this creature": attached after entering, or entering attached.
                 "BecomesAttached" when evt is Attached { To: { } attachedHost } attachedEvt && (trigger.Other is not Self || attachedHost == source.Id) =>
                     Subject(trigger, attachedEvt.Attachment, source, after, before) is { Fires: true } m5 ? m5 with { Bound = attachedHost } : null,
