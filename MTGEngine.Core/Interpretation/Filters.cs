@@ -359,6 +359,10 @@ public static class Filters
 
     static readonly ImmutableHashSet<string> _outlaws = ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"];
 
+    /// <summary>"Power or toughness 1 or less": any of the characteristics named; "total power and toughness", all.</summary>
+    static bool Either(CharacteristicBound bound, Func<string, bool> holds) =>
+        bound.Total ? bound.Characteristics.All(holds) : bound.Characteristics.Any(holds);
+
     static bool PredicateMatches(GameState state, Predicate predicate, GameObject obj, Characteristics traits, PlayerId you, ObjectId? source, EffectContext ctx)
     {
         switch (predicate)
@@ -388,14 +392,15 @@ public static class Filters
             case HasStats stats:
                 return (stats.Power is not Fixed p || traits.Power == p.Value) && (stats.Toughness is not Fixed t || traits.Toughness == t.Value);
             // "With mana value 4 or 5", "with power 4, 5, or 6": any one of the numbers.
+            // "With power or toughness 1 or less": either will do (each bound in the corpus with two says "or").
             case CharacteristicBound { Value: AnyOf several } bound:
-                return bound.Characteristics.All(characteristic => several.Values.OfType<Fixed>().Any(x => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, x.Value)));
+                return Either(bound, characteristic => several.Values.OfType<Fixed>().Any(x => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, x.Value)));
             case CharacteristicBound bound when ctx is not null:
             {
                 var threshold = Quantities.Evaluate(bound.Value, ctx);
                 if (threshold is null)
                     return false;
-                return bound.Characteristics.All(characteristic => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, threshold.Value));
+                return Either(bound, characteristic => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, threshold.Value));
             }
             // "With different names / powers": a property of the set, applied where the set is resolved (DistinctBy).
             case Distinct:
@@ -437,7 +442,7 @@ public static class Filters
                 finally { _comparing--; }
             }
             case CharacteristicBound bound:
-                return bound.Value is Fixed fixedValue && bound.Characteristics.All(characteristic => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, fixedValue.Value));
+                return bound.Value is Fixed fixedValue && Either(bound, characteristic => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, fixedValue.Value));
             // "That shares at least one creature type with it", "that shares a creature type with a creature you control": as the predicate that says the same.
             case Related { Relation: Relation.SharesCreatureTypeWith or Relation.SharesColorWith or Relation.SharesNameWith } sharing:
                 return PredicateMatches(state, new SharesCharacteristic(sharing.Relation switch { Relation.SharesColorWith => "Color", Relation.SharesNameWith => "Name", _ => "CreatureType" }, sharing.To), obj, traits, you, source, ctx);
