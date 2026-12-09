@@ -674,6 +674,10 @@ public static class Triggers
                 }), evt, source, after, before);
 
             // "Whenever a spell or ability causes a player to shuffle their library, … deals 2 damage to that player."
+            // "Whenever you untap one or more permanents during your untap step": once for the step, that many.
+            case EffectEvent { Effect: Untap { During: DuringPhase { Phase.Phase: "UntapStep" or "Untap" } during } } when evt is UntapStepUntapped stepped:
+                return new Matched(during.Phase.Whose is null || PlayerIs(during.Phase.Whose, stepped.Player, source), TargetRef.Of(stepped.Player), Amount: stepped.Count);
+
             case EffectEvent { Effect: Shuffle shuffle } when evt is LibraryShuffled reshuffled:
                 return new Matched(shuffle.Player is null || PlayerIs(shuffle.Player, reshuffled.Player, source), TargetRef.Of(reshuffled.Player));
 

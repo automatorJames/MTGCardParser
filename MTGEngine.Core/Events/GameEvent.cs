@@ -22,6 +22,9 @@ public sealed record Tapped(ObjectId Object, PlayerId? By = null) : GameEvent;
 /// <summary>A creature was tapped to crew a vehicle or saddle a mount.</summary>
 public sealed record Crewed(ObjectId Creature, ObjectId Vehicle, bool Saddle = false) : GameEvent;
 public sealed record Untapped(ObjectId Object) : GameEvent;
+
+/// <summary>The active player's untap step untapped these many permanents ("whenever you untap one or more permanents during your untap step").</summary>
+public sealed record UntapStepUntapped(PlayerId Player, int Count) : GameEvent;
 public sealed record DamageDealt(ObjectId? Source, TargetRef Target, int Amount, bool Combat, bool Lifelink = false, bool Deathtouch = false, bool AsCounters = false) : GameEvent;
 public sealed record LifeChanged(PlayerId Player, int Delta, string Reason) : GameEvent;
 public sealed record CountersChanged(ObjectId Object, string Kind, int Delta, PlayerId? By = null) : GameEvent;

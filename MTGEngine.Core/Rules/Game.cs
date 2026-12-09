@@ -518,6 +518,7 @@ public sealed partial class Game
             case Step.Untap:
                 PhaseAtUntap(active);
                 Emit(new SummoningSicknessCleared(active));
+                var untappedBefore = State.Battlefield.Count(x => x.Controller == active && x.Tapped);
                 var held = HeldByUntapLimits(active);
                 foreach (var obj in State.Battlefield.Where(x => x.Controller == active && x.Tapped).ToList())
                     if (!held.Contains(obj.Id) && !DoesntUntap(obj) && !(MayStayTapped(obj) && !Decide(new YesNo(active, $"Untap {obj.Card.Name}?")).Yes))
@@ -535,6 +536,8 @@ public sealed partial class Game
                     foreach (var id in Resolver.Objects(untap.Objects, ctx))
                         Untap(id);
                 }
+                if (untappedBefore - State.Battlefield.Count(x => x.Controller == active && x.Tapped) is var untapped and > 0)
+                    Emit(new UntapStepUntapped(active, untapped));
                 return;
 
             case Step.Draw:
