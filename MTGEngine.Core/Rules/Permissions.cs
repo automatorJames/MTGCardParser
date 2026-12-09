@@ -99,7 +99,15 @@ public sealed partial class Game
 
     /// <summary>"By paying 1 life in addition to their other costs", "by sacrificing a creature in addition to paying its other costs": the cost a permission adds; null for any other.</summary>
     public static Cost AdditionalFor(Cost cost) =>
-        cost is PayLife { Amount: Fixed } or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: ObjectSelector } } ? cost : null;
+        cost switch
+        {
+            PayLife { Amount: Fixed } or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: ObjectSelector } } => cost,
+            // "By discarding two cards", "by exiling four instant and/or sorcery cards from your graveyard".
+            ActionCost { Action: Discard { Count: Fixed, AtRandom: false } or Exile { Objects: ObjectSelector { Filter.Zone.Zone: nameof(Zone.Graveyard) } } } => cost,
+            // "By paying 2 life and sacrificing an artifact or creature".
+            CompoundCost { Parts: { Count: > 0 } parts } when parts.All(x => AdditionalFor(x) is not null) => cost,
+            _ => null,
+        };
 
     /// <summary>
     /// "Once during each of your turns, you may cast an instant or sorcery spell from your hand without paying its mana
@@ -181,7 +189,7 @@ public sealed partial class Game
         from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Plays.Count: > 0 }
         && from.Duration is null or While or DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.You } } }
         && (from.Using is null || LifeForMana(from.Using) || from.Using is PayMana && from.Plays.All(x => x.What is Self)
-            || AdditionalFor(from.Using) is not null && from.From?.Zone is nameof(Zone.Graveyard) && from.Plays.All(x => x.What is ObjectSelector))
+            || AdditionalFor(from.Using) is not null && from.From?.Zone is nameof(Zone.Graveyard) && from.Plays.All(x => x.What is ObjectSelector or Self))
         && (from.From is { Zone: nameof(Zone.Library), Position: "Top" } && from.Plays.All(x => x.What is ObjectSelector)
             || from.From?.Zone is nameof(Zone.Graveyard) or nameof(Zone.Exile) && from.Plays.All(x => x.What is Self or ObjectSelector)
             // "You may play lands and cast spells from among cards exiled with this creature."
@@ -293,7 +301,8 @@ public sealed partial class Game
                     continue;
                 // "You may cast this card from your graveyard by paying {w}{u}{b}{r}{g} rather than paying its mana cost."
                 var cost = own.Using is PayMana paying ? ManaCost.Parse(string.Concat(paying.Symbols)) : null;
-                yield return (new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, false, Cost: cost), obj);
+                // "You may cast this card from your graveyard by discarding a card in addition to paying its other costs."
+                yield return (new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, false, Cost: cost, Extra: AdditionalFor(own.Using)), obj);
                 break;
             }
     }
