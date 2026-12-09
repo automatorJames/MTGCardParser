@@ -352,6 +352,12 @@ public static class Quantities
                 return paid is null ? null
                     : (paid.SpentFrom ?? []).Where(x => made is null || Filters.Matches(ctx.State, made with { Zone = null }, x.Made, ctx.Controller, ctx.Source)).Sum(x => x.Amount);
             }
+            // "Whenever you cast a permanent spell using mana produced by this land": the mana spent on it that this made.
+            case AmountOfManaSpent { Kind: null, From: Self } spentFromThis:
+            {
+                var paid = Resolver.Objects(spentFromThis.For ?? new Self(), ctx).Select(ctx.State.Object).FirstOrDefault(x => x?.SpentToCast is not null);
+                return paid is null ? null : (paid.SpentFrom ?? []).Where(x => x.Source == ctx.Source).Sum(x => x.Amount);
+            }
             case Bound bound:
                 return Evaluate(bound.Value, ctx);
             case Extreme extreme:

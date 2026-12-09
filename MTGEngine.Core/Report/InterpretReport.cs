@@ -598,7 +598,7 @@ public static class InterpreterSupport
             // "{x}, {t}: draw a card. x is …": the engine still lets the player choose X.
             // A mana rider: a trigger about the spell, "that spell can't be countered", or something done to the permanent it becomes.
             ManaSpentRider { Trigger: false } rider when !Game.AboutTheSpell(rider) && rider.Effect is not (Pump { Keywords.Count: > 0 } or EntersBattlefield { With.Count: > 0 }) => "ManaSpentRider.Effect",
-            AmountOfManaSpent { From: not null and not ObjectSelector } or AmountOfManaSpent { From: not null, Kind: not null } => "AmountOfManaSpent.From",
+            AmountOfManaSpent { From: not null and not (ObjectSelector or Self) } or AmountOfManaSpent { From: not null, Kind: not null } => "AmountOfManaSpent.From",
             AssignsDamageAsThoughUnblocked { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageAsThoughUnblocked.Duration[{Describe(duration)}]",
             WasCast { During: { } castDuring } when !Conditions.CastDuringSupported(castDuring) => $"WasCast.During.{castDuring.Phase}",
             // A second mode count under a condition ("choose both instead") isn't read by the modal rules yet.
