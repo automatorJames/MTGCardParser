@@ -2819,6 +2819,9 @@ public static class Interpreter
                 return picked.Where(x => x.IsObject && candidates.Contains(x)).Select(x => x.Object.Value).Distinct().ToImmutableList();
             }
             var take = Math.Min(count, candidates.Count);
+            // "Sacrifices all lands they control except for three" with three or fewer: none.
+            if (take <= 0)
+                return [];
             var chosen = candidates.Count <= take ? candidates : ctx.Game.Decide(new ChooseTargets(player, prompt, candidates, take, take)).Targets ?? candidates.Take(take).ToImmutableList();
             return chosen.Where(x => x.IsObject).Select(x => x.Object.Value).Take(take).ToImmutableList();
         }
