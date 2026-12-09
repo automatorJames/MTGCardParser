@@ -680,7 +680,7 @@ public static class InterpreterSupport
             Targets { Spell: not (Self or Reference { Text: "it" }) } => "Targets.Spell",
             MustBlock { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBlock.Duration",
             MustBeBlocked { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "MustBeBlocked.Duration",
-            LabeledAbility { Word: "MaxSpeed", Ability: not (StaticAbility or TriggeredAbility or ActivatedAbility or EffectLine) } => "LabeledAbility.MaxSpeed",
+            LabeledAbility { Word: "MaxSpeed", Ability: not (StaticAbility or TriggeredAbility or ActivatedAbility or EffectLine or ReplacementAbility { Effect: Replacement }) } => "LabeledAbility.MaxSpeed",
             // "Modular—sunburst" is no cost but the amount, read by KeywordAbilities.
             KeywordCost keywordCost when !KeywordAbilities.CostHandled(keywordCost) && !Game.CastFromGraveyardFor(keywordCost.Keyword.Keyword) && keywordCost.Keyword.Keyword != "Sunburst" => "KeywordCost",
             CastBy cast when cast.Relation is not ("Control" or "Cast") || cast.Relation == "Cast" && (cast.From is not null && !Filters.CastFromPlaces.Contains(cast.From) || cast.During is not (null or { Phase: "Turn", Whose: not null })) => $"CastBy.{cast.Relation}{(cast.ThisTurn ? ".ThisTurn" : "")}{(cast.From is not null ? ".From" : "")}",
