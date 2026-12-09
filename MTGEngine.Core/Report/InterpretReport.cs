@@ -652,6 +652,8 @@ public static class InterpreterSupport
             Qualifier { Vocabulary: "DamageHistory", Quality: not ("DealtDamageThisWay" or "DealtDamageThisTurn") } history => $"Qualifier[DamageHistory.{history.Quality}]",
             ReplacementAbility { Effect: AsEventHappens { When: not ObjectEvent } } => "AsEventHappens.When",
             AsEventHappens { When: ObjectEvent happens } when happens.Events.All(x => x is not ("EntersTheBattlefield" or "EntersOrTransforms" or "Enters" or "Attacks")) && happens is not { Subject: null or Self, Events: ["IsTurnedFaceUp" or "EntersOrIsTurnedFaceUp"] } => $"AsEventHappens.{happens.Events.FirstOrDefault()}",
+            // "As an additional cost to cast green permanent spells, you may pay 2 life": the offer half of a life-for-mana pair (Game.TakeLifeForMana).
+            AdditionalCost { Spells: ObjectSelector { Filter: not null }, Cost: ActionCost { Action: Optional { Effect: PayCost { Cost: PayLife { Amount: Fixed } } } } } => null,
             AdditionalCost { Spells: not Self } => "AdditionalCost.Spells",
             // "You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn" (Game.FirstEquipFree).
             AlternativeCost { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } => null,
@@ -724,6 +726,8 @@ public static class InterpreterSupport
         {
             Pump { Duration: null } => true,
             AlternativeCostOffer { Alternative: { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } => true,
+            // "Those spells cost {g} less to cast if you paid life this way": the reduction half of a life-for-mana pair (Game.TakeLifeForMana).
+            CostModification { Change: "Less", Action: "Cast", Condition: OutcomeCondition { Result: "Did" }, Spells: Reference, Amount.Symbols.Count: 1 } => true,
             CantBeRegenerated { Duration: null or ThisTurn } => true,
             // "Players can't untap more than one artifact during their untap steps": read in the untap step (Game.HeldByUntapLimits).
             UntapLimit => true,

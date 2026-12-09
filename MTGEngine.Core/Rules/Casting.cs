@@ -338,6 +338,9 @@ public sealed partial class Game
             bySelector = TargetSlots.BySlot(slots, targets, targetCounts);
             total = CostToCast(obj, player, mana, bySelector);
         }
+        // "As an additional cost to cast green permanent spells, you may pay 2 life. Those spells cost {g} less to cast if you paid life this way."
+        if (!free)
+            total = TakeLifeForMana(obj, player, total, actions, options);
         _lastSpent = ManaPool.Empty;
         _lastSpentFrom = [];
         // "If mana from a Treasure was spent to cast it": the mana waiting in the pool came from one, and the payment took some of it.
@@ -417,7 +420,7 @@ public sealed partial class Game
         var card = obj.Card;
         if (PaidFlashExtra(card) is { } flashExtra && !SorceryTimingNow(player) && !(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)))
             mana = mana.Plus(ManaCost.Parse(string.Concat(flashExtra.Symbols)));
-        return ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), PossibleTargets(obj, player)), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))
+        return ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), PossibleTargets(obj, player))), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0));
     }
 
