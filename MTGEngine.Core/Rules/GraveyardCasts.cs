@@ -159,7 +159,7 @@ public sealed partial class Game
         State.Stack.Any(x => x.Kind == StackKind.Spell && (x.Spell ?? x.Source) is { } id && State.Object(id) is { } spell && SpellHas(State, spell, "SplitSecond", x.Controller));
 
     bool IsManaAbility(ActivateAbility activate) =>
-        State.Object(activate.Source) is { } obj && Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(activate.Index) is ActivatedAbility { Effect: AddMana or LetVariable { Effect: AddMana } };
+        State.Object(activate.Source) is { } obj && Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(activate.Index) is ActivatedAbility { Effect: var effect } && IsManaEffect(effect);
 
     /// <summary>Totem armor: if a creature an aura with it enchants would be destroyed, its damage is removed and the aura is destroyed instead.</summary>
     bool TotemArmorSaves(ObjectId creature)

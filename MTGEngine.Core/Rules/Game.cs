@@ -1541,13 +1541,21 @@ public sealed partial class Game
         return false;
     }
 
+    /// <summary>
+    /// The effect of a mana ability, if it has no targets: mana added ("add {g} for each elf"), or that first and then
+    /// something more ("add {c}{c}. this land deals 2 damage to you", "… if there are no mining counters on it, sacrifice it").
+    /// </summary>
+    public static bool IsManaEffect(Effect effect) =>
+        effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana }
+        || effect is Sequence { Steps: [var first, ..] } && IsManaEffect(first);
+
     /// <summary>Whether the ability of <paramref name="source"/> with this effect is of the kind a qualifier names.</summary>
     bool AbilityIs(Qualifier kind, GameObject source, Effect effect)
     {
         if (kind.Vocabulary == "AbilityCategory" && kind.Quality == "Activated")
             return true;
         if (kind.Quality == "Mana")
-            return effect is AddMana;
+            return IsManaEffect(effect);
         var abilities = Characteristics.AbilitiesOf(State, source).Concat(source.Card.Abilities).ToList();
         if (kind.Quality == "Loyalty")
             return abilities.Any(x => x is LoyaltyAbility loyalty && ReferenceEquals(loyalty.Effect, effect));
@@ -1870,8 +1878,9 @@ public sealed partial class Game
         // What the costs took, for "the sacrificed creature's power", "the discarded card's mana value".
         bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(costBindings).SetItem("#cost", paid.ToImmutableList());
 
-        // A mana ability doesn't use the stack ("add {g} for each elf" is one too); "spend this mana only to …" after it restricts what it made.
-        if (effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana })
+        // A mana ability doesn't use the stack ("add {g} for each elf" is one too, and "add one mana of any color. if there are
+        // no mining counters on this land, sacrifice it"); "spend this mana only to …" after it restricts what it made.
+        if (IsManaEffect(effect) && targets.Count == 0)
         {
             Emit(new ManaAbilityActivated(source, index));
             // A permanent tapped for mana: "whenever a land is tapped for mana" sees it, and what it makes is changed by the
