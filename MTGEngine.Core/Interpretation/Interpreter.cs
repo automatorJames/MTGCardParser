@@ -2643,6 +2643,10 @@ public static class Interpreter
             return ctx.Controller;
         if (unless.Effect is Sacrifice { Objects: Self } or Sacrifice { Player: PlayerSelector { Kind: PlayerKind.You } })
             return ctx.Controller;
+        // "Then discard a card unless you waterbend {2}": a loss of your own, you pay to be spared (but "you gain 2 life unless
+        // that creature's controller pays {2}" is paid by whoever it's against, below).
+        if (unless.Effect is Discard { Player: PlayerSelector { Kind: PlayerKind.You } } or LoseLife { Player: PlayerSelector { Kind: PlayerKind.You } })
+            return ctx.Controller;
         foreach (var target in ctx.TargetsBySelector.Values.SelectMany(x => x))
         {
             if (target.IsPlayer)

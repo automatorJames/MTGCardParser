@@ -50,7 +50,7 @@ public sealed record EffectContext(
                 bindings[binding] = chosen;
 
         // A trigger's "that much" / "that many": the amount of the event that set it off.
-        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: bindings.TryGetValue(DelayedSubjects, out var several) ? several : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0);
+        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: bindings.TryGetValue(DelayedSubjects, out var several) ? several : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0);
     }
 }
 

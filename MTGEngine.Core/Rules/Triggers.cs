@@ -261,6 +261,23 @@ public static class Triggers
     /// and, where one event is several things happening ("whenever a creature you control attacks", of a declaration
     /// of three), the other things it fires for.
     /// </summary>
+    /// <summary>
+    /// The damage dealt beyond what was lethal to a creature (1 from a source with deathtouch) or beyond a planeswalker's
+    /// loyalty, the greater of the two for one that's both, as it stood before the damage.
+    /// </summary>
+    static int ExcessOf(DamageDealt dealt, GameState before)
+    {
+        if (before.Object(dealt.Target.Object.Value) is not { } hit)
+            return 0;
+        var traits = Characteristics.Of(before, hit);
+        var most = -1;
+        if (traits.IsCreature)
+            most = Math.Max(0, dealt.Deathtouch ? Math.Min(1, traits.Toughness - hit.Damage) : traits.Toughness - hit.Damage);
+        if (traits.Types.Contains("Planeswalker"))
+            most = Math.Max(most, hit.CountersOf("loyalty"));
+        return most < 0 ? 0 : Math.Max(0, dealt.Amount - most);
+    }
+
     internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null, ImmutableList<TargetRef> Others = null, TargetRef? Activated = null);
 
     internal static bool Victim(TargetRef target, PlayerId criminal, GameState state) =>
@@ -963,6 +980,10 @@ public static class Triggers
                     Subject(trigger, dealer3, source, after, before, judgedIn: DealerZone(dealer3, after)) is { Fires: true } m3 ? m3 with { Subject = trigger.Other is Self or Union ? TargetRef.Of(dealer3) : any.Target, Bound = dealer3, Amount = any.Amount } : null,
                 "IsDealtDamage" or "IsDealtCombatDamage" when evt is DamageDealt { Target.IsObject: true } hit && (name == "IsDealtDamage" || hit.Combat) =>
                     Subject(trigger, hit.Target.Object.Value, source, after, before) is { Fires: true } m4 ? m4 with { Subject = hit.Source is { } s ? TargetRef.Of(s) : null, Amount = hit.Amount } : null,
+                // "Whenever a creature or planeswalker an opponent controls is dealt excess noncombat damage": the excess, as "the excess".
+                "IsDealtExcessDamage" or "IsDealtExcessNoncombatDamage" when evt is DamageDealt { Target.IsObject: true } over && (name == "IsDealtExcessDamage" || !over.Combat)
+                    && ExcessOf(over, before) is > 0 and var excess =>
+                    Subject(trigger, over.Target.Object.Value, source, after, before) is { Fires: true } m5 ? m5 with { Amount = excess } : null,
                 "Cast" when evt is SpellCast cast && cast.Item.Spell is { } spellId =>
                     Subject(trigger, spellId, source, after, before),
                 // "Whenever a spell or ability you control counters a spell": countered by that player's.

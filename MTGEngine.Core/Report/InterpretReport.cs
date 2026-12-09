@@ -222,7 +222,7 @@ public static class InterpreterSupport
         "CrewsAVehicle", "SaddlesAMount", "PutIntoAGraveyardFromALibrary", "AttacksAlone", "AttacksAPlayerAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
         "DealsCombatDamage", "DealsDamage", "DealsDamageToAPlayer", "DealsDamageToAnOpponent", "DealsDamageToAnOpponentOrBattle", "DealsDamageToACreature", "DealsDamageToYou",
-        "DealsDamageToAPlayerOrPlaneswalker", "IsDealtDamage", "IsDealtCombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp",
+        "DealsDamageToAPlayerOrPlaneswalker", "IsDealtDamage", "IsDealtCombatDamage", "IsDealtExcessDamage", "IsDealtExcessNoncombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp",
         "DealsCombatDamageToACreature", "LeaveYourGraveyard", "LeavesYourGraveyard", "LeaveAnOpponentsGraveyard", "PutIntoYourHandFromYourGraveyard", "Destroyed", "IsDestroyed",
     ];
 
@@ -537,7 +537,8 @@ public static class InterpreterSupport
             Related { Relation: not (Relation.SharesCreatureTypeWith or Relation.SharesColorWith or Relation.SharesNameWith or Relation.OtherThan or Relation.AttachedTo or Relation.Among or Relation.Is or Relation.On or Relation.ExiledWith or Relation.AbilityOf or Relation.InPartyOf or Relation.DealtDamageBy or Relation.HauntedBy or Relation.DevouredBy or Relation.HostOf or Relation.Convoked or Relation.CreatedWith) } related => $"Related.{related.Relation}",
             Happened happened when !HappenedHandled(happened) => $"Happened[{happened.Event?.GetType().Name}{(happened.Event is NamedEvent named ? "." + named.Kind : "")}]",
             PayCost { Cost: ActionCost { Action: var paid } } when !Game.PayableActions.Contains(paid.GetType()) => $"PayCost[ActionCost.{paid.GetType().Name}]",
-            PayCost { Cost: not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice or PayManaCostOf or PayEnergy or PayAnyAmount { Resource: "Life" or "Mana" or "Energy" }) } pay => $"PayCost[{pay.Cost?.GetType().Name}]",
+            // "Unless you waterbend {2}": a keyword cost is paid as the cost it stands for (KeywordAbilities.CostOf).
+            PayCost pay when KeywordAbilities.CostOf(pay.Cost) is not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice or PayManaCostOf or PayEnergy or PayAnyAmount { Resource: "Life" or "Mana" or "Energy" }) => $"PayCost[{pay.Cost?.GetType().Name}]",
             PayCost { Cost: CostChoice { Options: var choices } } when choices.Any(c => KeywordAbilities.CostOf(c) is not (PayMana or PayLife or ActionCost or CompoundCost)) => "PayCost[CostChoice.Option]",
             PayCost { Cost: CompoundCost { Parts: var parts } } when parts.Any(p => KeywordAbilities.CostOf(p) is not (PayMana or PayLife or ActionCost)) => "PayCost[CompoundCost.Part]",
             PayCost { Cost: PayMana mana } when mana.Symbols.Any(x => x.Contains('e', StringComparison.OrdinalIgnoreCase)) && !mana.Symbols.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)) => "PayCost.Energy",
