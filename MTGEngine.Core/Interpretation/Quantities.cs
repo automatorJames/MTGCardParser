@@ -91,7 +91,10 @@ public static class Quantities
             {
                 var kind = counters.Filter.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "CounterKind")?.Quality;
                 var on = counters.Filter.With?.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.On)?.To;
-                var holders = on is null ? ctx.State.Battlefield.Select(x => x.Id).ToImmutableList() : Resolver.Objects(on, ctx);
+                // "The number of poison counters on that player": a player's counters.
+                if (on is PlayerSelector having)
+                    return Resolver.Players(having, ctx).Distinct().Sum(p => kind switch { "poison" => ctx.State.Player(p).Poison, "energy" => ctx.State.Player(p).Energy, _ => 0 });
+                var holders =on is null ? ctx.State.Battlefield.Select(x => x.Id).ToImmutableList() : Resolver.Objects(on, ctx);
                 // "The number of +1/+1 counters on this creature" as it dies: as it last was on the battlefield.
                 return holders.Select(id => ctx.State.Object(id) is { Zone: Zone.Battlefield } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)).Where(x => x is not null)
                     .Sum(x => kind is null ? x.CounterMap.Where(c => c.Key != "deathtouch-damage" && c.Key != "regeneration-shield").Sum(c => c.Value) : x.CountersOf(kind));
@@ -676,6 +679,9 @@ public static class Conditions
                     var amount = counters.Counters.Kind is not { } kind
                         ? holder.IsObject ? obj?.CounterMap.Values.Sum() ?? 0 : state.Player(holder.Player.Value).Poison
                         : holder.IsObject ? obj?.CountersOf(kind) ?? 0 : kind == "poison" ? state.Player(holder.Player.Value).Poison : 0;
+                    // "Two or fewer loyalty counters", "fewer than nine poison counters": the bound the count is said with.
+                    if (counters.Counters.Bound is "OrFewer" or "AtMost" or "Fewer" && Quantities.Evaluate(counters.Counters.Count, ctx) is { } most)
+                        return counters.Counters.Bound == "Fewer" ? amount < most : amount <= most;
                     return counters.Counters.Count switch
                     {
                         Bound bound when Quantities.Evaluate(bound.Value, ctx) is { } threshold => Filters.Compare(amount, bound.Comparison, threshold),

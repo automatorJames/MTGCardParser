@@ -533,19 +533,26 @@ public sealed record Characteristics(
             if (source.FaceDown)
                 continue;
             // Printed and temporarily granted statics; statics granted by other statics would recurse, so only those.
-            var abilities = source.Card.Abilities.Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []));
-            foreach (var ability in abilities.OfType<StaticAbility>())
+            var abilities = source.Card.Abilities.Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? [])).ToList();
+            for (var i = 0; i < abilities.Count; i++)
             {
+                if (abilities[i] is not StaticAbility ability)
+                    continue;
+                var stated = ability.Effect;
                 if (ability.While is { } condition)
                 {
                     bool? holds;
                     _judgingCondition++;
                     try { holds = Conditions.Evaluate(condition, Judging(state, source, condition)); }
                     finally { _judgingCondition--; }
-                    if (holds != true)
+                    // "Enchanted creature gets +3/+3 as long as it's a zombie. Otherwise, it gets -3/-3": the line after, when it isn't,
+                    // its "it" being what the static is about.
+                    if (holds == false && i + 1 < abilities.Count && abilities[i + 1] is EffectLine { Effect: Otherwise { Effect: { } instead } })
+                        stated = Aimed(instead, ObjectsOf(ability.Effect));
+                    else if (holds != true)
                         continue;
                 }
-                foreach (var effect in Continuous(During(ability.Effect, state, source)))
+                foreach (var effect in Continuous(During(stated, state, source)))
                     if (ObjectsOf(effect) is { } objects)
                         yield return (effect, objects, source);
             }
@@ -555,6 +562,19 @@ public sealed record Characteristics(
             foreach (var effect in Continuous(During(ability.Effect, state, source)))
                 if (ObjectsOf(effect) is { } objects)
                     yield return (effect, objects, source);
+    }
+
+    /// <summary>An "otherwise" effect with its "it" as <paramref name="objects"/>, what the static before it is about.</summary>
+    static Effect Aimed(Effect effect, Selector objects)
+    {
+        if (effect is Sequence sequence)
+            return new Sequence(sequence.Steps.Select(x => Aimed(x, objects)).ToList());
+        var property = effect.GetType().GetProperty("Objects");
+        if (objects is null || property?.GetValue(effect) is not Reference)
+            return effect;
+        var copy = (Effect)effect.GetType().GetMethod("<Clone>$")!.Invoke(effect, null);
+        property.SetValue(copy, objects);
+        return copy;
     }
 
     /// <summary>A static effect "during your turn" as the effect without its phase when it's that phase now, nothing when it isn't.</summary>

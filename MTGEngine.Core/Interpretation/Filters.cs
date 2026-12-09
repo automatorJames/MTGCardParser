@@ -443,6 +443,9 @@ public static class Filters
                 return PredicateMatches(state, new SharesCharacteristic(sharing.Relation switch { Relation.SharesColorWith => "Color", Relation.SharesNameWith => "Name", _ => "CreatureType" }, sharing.To), obj, traits, you, source, ctx);
             case Related { Relation: Relation.OtherThan } related:
                 return ctx is null ? obj.Id != source : !Resolver.Objects(related.To, ctx).Contains(obj.Id);
+            // "All curses attached to you": attached to that player.
+            case Related { Relation: Relation.AttachedTo, To: PlayerSelector cursed }:
+                return obj.AttachedToPlayer is { } enchanted && (ctx is not null ? Resolver.Players(cursed, ctx) : Resolver.Players(state, cursed, you, source)).Contains(enchanted);
             case Related { Relation: Relation.AttachedTo } related:
                 return obj.AttachedTo is { } host && (ctx is null ? host == source : Resolver.Objects(related.To, ctx).Contains(host));
             // "If that equipment was attached to a creature, … that creature": what it's attached to, or was as it left the battlefield.
