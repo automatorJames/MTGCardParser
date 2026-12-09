@@ -776,6 +776,8 @@ public static class InterpreterSupport
             MayNotUntap => true,
             CanBlock { Only: not null, Count: null } => true,
             CanBlock { Count: not null, Period: null or "EachCombat" } => true,
+            // "Can block an additional creature each combat for each equipment attached to this creature" (Characteristics).
+            ForEachOf { Effect: CanBlock { Count: "AnAdditionalCreature", Period: null or "EachCombat" } } => true,
             CantBeActivated => true,
             Convoke { Spells: null or Self or ObjectSelector } => true,
             // Standing rules read where their event happens: damage to a player (Game.LifeLostToDamage), declaring attackers and blockers (Game.CombatantLimitFor), collecting triggers (Game.CausesNoTriggers).

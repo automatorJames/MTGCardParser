@@ -412,6 +412,15 @@ public sealed record Characteristics(
                 case CanBlock { Count: { } howMany }:
                     restrictions.Add(BlockAllowance(howMany));
                     break;
+                // "Can block an additional creature each combat for each equipment attached to this creature."
+                case ForEachOf { Effect: CanBlock { Count: "AnAdditionalCreature" }, Count: var perEach }:
+                    int extra;
+                    _judgingCondition++;
+                    try { extra = Quantities.Evaluate(perEach, EffectContext.Snapshot(state, source.Controller, source.Id) with { TriggerSubject = obj.Id == source.Id ? null : TargetRef.Of(obj.Id) }) ?? 0; }
+                    finally { _judgingCondition--; }
+                    if (extra > 0)
+                        restrictions.Add(extra > 1 ? $"BlockAdditional{extra}" : "BlockAdditional");
+                    break;
                 case CantBeActivated cantActivate:
                     // "Its activated abilities with {t} in their costs can't be activated": only those.
                     restrictions.Add(cantActivate.TapCostOnly ? "ActivateTapCost" : cantActivate.ExceptMana ? "ActivateNonMana" : "Activate");
@@ -666,6 +675,7 @@ public sealed record Characteristics(
             // "Creatures dealt damage by this creature this turn can't be regenerated this turn."
             CantBeRegenerated { Duration: null or ThisTurn } => [effect],
             CanBlock { Only: not null, Count: null } or CanBlock { Count: not null, Period: null or "EachCombat" } => [effect],
+            ForEachOf { Effect: CanBlock { Count: "AnAdditionalCreature", Period: null or "EachCombat" } } => [effect],
             CantBeActivated => [effect],
             GrantAbility => [effect],
             LoseAllAbilities => [effect],
@@ -725,6 +735,7 @@ public sealed record Characteristics(
             CanAsThough asThough => asThough.Objects ?? new Self(),
             CantBeRegenerated cantRegenerate => cantRegenerate.Objects ?? new Self(),
             CanBlock canBlock => canBlock.Objects ?? new Self(),
+            ForEachOf { Effect: CanBlock perEach } => perEach.Objects ?? new Self(),
             CantBeActivated cantActivate => AbilityHolders(cantActivate.Abilities),
             Animate animate => animate.Objects ?? new Self(),
             // Prevention is read by the damage rules (Game.Prevent), not applied to an object's characteristics.
