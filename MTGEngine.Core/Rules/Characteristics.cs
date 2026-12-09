@@ -59,6 +59,8 @@ public sealed record Characteristics(
     public static readonly HashSet<string> KeywordCounters = new(StringComparer.OrdinalIgnoreCase)
     {
         "flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance",
+        // As some lines name them, run together.
+        "firststrike", "doublestrike",
     };
 
     /// <summary>What a counter of this kind adds to power and toughness ("+1/+1", "-0/-1", "+2/+0"), or null for other kinds.</summary>
@@ -301,7 +303,7 @@ public sealed record Characteristics(
             }
             // "Put a flying counter on it": a permanent has the keyword of a keyword counter on it.
             else if (count > 0 && KeywordCounters.Contains(kind))
-                keywords.Add(CardDefinition.Normalize(kind));
+                keywords.Add(kind.ToLowerInvariant() switch { "firststrike" => "FirstStrike", "doublestrike" => "DoubleStrike", _ => CardDefinition.Normalize(kind) });
 
         // "Each creature card in your graveyard has unearth {2}{b}": what permanents give a card where it is.
         if (withStatics && obj.Zone is Zone.Hand or Zone.Graveyard)
