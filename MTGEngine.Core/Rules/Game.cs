@@ -3446,7 +3446,7 @@ public sealed partial class Game
         // … and with what permanents give spells like it ("instant and sorcery spells you control have lifelink").
         var given = dealer is { Zone: Zone.Stack } ? GrantedKeywords(State, dealer, dealer.Controller).Select(x => CardDefinition.Normalize(x.Keyword)).ToList() : [];
         var lifelink = traits?.HasKeyword("Lifelink") == true || given.Contains("Lifelink");
-        var deathtouch = traits?.HasKeyword("Deathtouch") == true || given.Contains("Deathtouch");
+        var deathtouch = DealsWithDeathtouch(source);
         var infect = traits?.HasKeyword("Infect") == true || DealtAsThough("Infect", target);
         var wither = infect || traits?.HasKeyword("Wither") == true || DealtAsThough("Wither", target);
         var toxic = traits?.Keywords.Where(x => x.StartsWith("Toxic:", StringComparison.Ordinal)).Sum(x => int.TryParse(x[6..], out var n) ? n : 0) ?? 0;
@@ -3472,7 +3472,7 @@ public sealed partial class Game
             if (victim is null || victim.Zone != Zone.Battlefield)
                 return;
             var asCounters = wither && Characteristics.Of(State, victim).IsCreature;
-            Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, asCounters));
+            Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, asCounters, ExcessDamage(State, victim, amount, deathtouch)));
             if (victim.Card.IsPlaneswalker)
                 Emit(new CountersChanged(victim.Id, "loyalty", -amount));
             if (asCounters)
@@ -3482,6 +3482,41 @@ public sealed partial class Game
         if (lifelink && dealer is not null)
             ChangeLife(dealer.Controller, amount, "lifelink");
     }
+
+    /// <summary>While damage is dealt whose "excess damage is dealt to that creature's controller instead" (Interpreter.DealWithExcessInstead).</summary>
+    internal bool ExcessToController { get; set; }
+
+    /// <summary>Whether damage <paramref name="source"/> deals is dealt with deathtouch: its own, or given to spells like it ("instant and sorcery spells you control have deathtouch").</summary>
+    public bool DealsWithDeathtouch(ObjectId? source)
+    {
+        if (source is not { } s || State.Object(s) is not { Zone: Zone.Battlefield or Zone.Stack } dealer)
+            return false;
+        return Characteristics.Of(State, dealer).HasKeyword("Deathtouch")
+            || dealer.Zone == Zone.Stack && GrantedKeywords(State, dealer, dealer.Controller).Any(x => CardDefinition.Normalize(x.Keyword) == "Deathtouch");
+    }
+
+    /// <summary>
+    /// The damage that would destroy <paramref name="hit"/> (rule 120.4a): for a creature, its toughness less the damage
+    /// already marked on it, but 1 from a source with deathtouch and none once deathtouch damage is marked on it; for a
+    /// planeswalker, its loyalty; for a battle, its defense; the greatest of them for one that's several. Null for anything else.
+    /// </summary>
+    public static int? LethalDamage(GameState state, GameObject hit, bool deathtouch)
+    {
+        var traits = Characteristics.Of(state, hit);
+        int? lethal = null;
+        if (traits.IsCreature)
+            lethal = hit.CounterMap.ContainsKey("deathtouch-damage") ? 0 : Math.Max(0, deathtouch ? Math.Min(1, traits.Toughness - hit.Damage) : traits.Toughness - hit.Damage);
+        if (traits.Types.Contains("Planeswalker"))
+            lethal = Math.Max(lethal ?? 0, hit.CountersOf("loyalty"));
+        // "Deals 5 damage to target creature, planeswalker, or battle … the excess damage dealt this way": beyond its defense.
+        if (traits.Types.Contains("Battle"))
+            lethal = Math.Max(lethal ?? 0, hit.CountersOf("defense"));
+        return lethal;
+    }
+
+    /// <summary>"Excess damage": of <paramref name="amount"/> dealt to <paramref name="hit"/>, how much is beyond lethal (rule 120.4a).</summary>
+    public static int ExcessDamage(GameState state, GameObject hit, int amount, bool deathtouch) =>
+        LethalDamage(state, hit, deathtouch) is { } lethal ? Math.Max(0, amount - lethal) : 0;
 
     /// <summary>The event a "when it regenerates this way" trigger waits for: the shield its ability made being used.</summary>
     public const string RegeneratesThisWay = "RegeneratesThisWay";
@@ -3724,32 +3759,100 @@ public sealed partial class Game
     public const string StunCounter = "stun", ShieldCounter = "shield", FinalityCounter = "finality";
 
     /// <summary>A token copy of a card, for populate and the like.</summary>
-    public ObjectId CreateCopyToken(CardDefinition original, PlayerId controller)
+    public ObjectId CreateCopyToken(CardDefinition original, PlayerId controller) => CreateCopyToken(original, controller, replacing: null);
+
+    /// <summary>
+    /// A token copy of a card; <paramref name="replacing"/> is the token it's made in place of, where the replacements on
+    /// creating it have already applied ("you may instead create that many tokens that are copies of enchanted permanent").
+    /// </summary>
+    ObjectId CreateCopyToken(CardDefinition original, PlayerId controller, CardDefinition replacing)
     {
-        if (TokenSubstituted(controller, original) is { } instead)
-            return CreateToken(instead, controller);
-        var id = new ObjectId(State.NextObjectId);
-        if (RedirectWith(new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Command), Zone.Battlefield, countered: false).Zone is var elsewhere and not Zone.Battlefield)
+        BeginTokenBatch();
+        try
         {
-            Emit(new ObjectCreated(new GameObject(id, original with { IsToken = true }, controller, controller, elsewhere)));
+            if (replacing is null)
+            {
+                if (!_multiplyingTokens)
+                    ExtraTokens = [];
+                controller = TokenControllerInstead(controller);
+                switch (TokenSubstitute(controller, original))
+                {
+                    case TokenSpec instead:
+                        return CreateToken(instead, controller, original);
+                    case CardDefinition copied:
+                        return CreateCopyToken(copied, controller, original);
+                }
+            }
+            var wouldBe = replacing ?? original;
+            var id = new ObjectId(State.NextObjectId);
+            if (RedirectWith(new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Command), Zone.Battlefield, countered: false).Zone is var elsewhere and not Zone.Battlefield)
+            {
+                Emit(new ObjectCreated(new GameObject(id, original with { IsToken = true }, controller, controller, elsewhere)));
+                return id;
+            }
+            Emit(new ObjectCreated(new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Battlefield, EnteredThisTurn: true)));
+            Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller));
+            CreateExtraTokens(id, controller, wouldBe, () => CreateCopyToken(original, controller, wouldBe));
+            TokenCreated(id, wouldBe);
             return id;
         }
-        Emit(new ObjectCreated(new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Battlefield, EnteredThisTurn: true)));
-        Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller));
-        CreateExtraTokens(id, controller, () => CreateCopyToken(original, controller));
-        TokenCreated(id);
-        return id;
+        finally
+        {
+            EndTokenBatch();
+        }
     }
 
     /// <summary>Pays a mana cost from the pool and untapped sources; false (and nothing paid) when it can't be.</summary>
     public bool PayMana(PlayerId player, ManaCost cost, ManaPayment.Purpose purpose = null) => Pay(player, cost, purpose: purpose);
 
-    public ObjectId CreateToken(TokenSpec spec, PlayerId controller)
+    public ObjectId CreateToken(TokenSpec spec, PlayerId controller) => CreateToken(spec, controller, replacing: null);
+
+    /// <summary>A token; <paramref name="replacing"/> is the token it's made in place of, where the replacements on creating it have already applied.</summary>
+    ObjectId CreateToken(TokenSpec spec, PlayerId controller, CardDefinition replacing)
     {
-        if (TokenSubstituted(controller, CardDefinition.FromToken(spec)) is { } instead)
-            spec = instead with { Tapped = spec.Tapped, Attacking = spec.Attacking };
+        BeginTokenBatch();
+        try
+        {
+            if (replacing is null)
+            {
+                if (!_multiplyingTokens)
+                    ExtraTokens = [];
+                // "Each token that would be created under an opponent's control this turn is created under your control instead."
+                controller = TokenControllerInstead(controller);
+                var asked = CardDefinition.FromToken(spec);
+                switch (TokenSubstitute(controller, asked))
+                {
+                    // "That many 4/4 white angel creature tokens … are created instead": as tapped and attacking as those would have been.
+                    case TokenSpec instead:
+                        return CreateToken(instead with { Tapped = spec.Tapped, Attacking = spec.Attacking }, controller, asked);
+                    // "That many tokens that are copies of enchanted permanent".
+                    case CardDefinition copied:
+                    {
+                        var copy = CreateCopyToken(copied, controller, asked);
+                        foreach (var made in ExtraTokens.Prepend(copy).ToList())
+                        {
+                            if (spec.Tapped)
+                                Tap(made);
+                            if (spec.Attacking && State.Object(made) is { Zone: Zone.Battlefield })
+                                Emit(new EnteredAttacking(made));
+                        }
+                        return copy;
+                    }
+                }
+            }
+            return CreateTokenAs(spec, controller, replacing);
+        }
+        finally
+        {
+            EndTokenBatch();
+        }
+    }
+
+    ObjectId CreateTokenAs(TokenSpec spec, PlayerId controller, CardDefinition replacing)
+    {
         var id = new ObjectId(State.NextObjectId);
         var definition = CardDefinition.FromToken(spec);
+        var wouldBe = replacing ?? definition;
         // "If a creature would enter and it wasn't cast, exile it instead": the token is created in exile, and is gone.
         if (RedirectWith(new GameObject(id, definition, controller, controller, Zone.Command), Zone.Battlefield, countered: false).Zone is var elsewhere and not Zone.Battlefield)
         {
@@ -3765,8 +3868,8 @@ public sealed partial class Game
         if (spec.Attacking)
             Emit(new EnteredAttacking(id));
         Entered(id, controller, onEntry);
-        CreateExtraTokens(id, controller, () => CreateToken(spec, controller));
-        TokenCreated(id);
+        CreateExtraTokens(id, controller, wouldBe, () => CreateToken(spec, controller, wouldBe));
+        TokenCreated(id, wouldBe);
         return id;
     }
 

@@ -40,7 +40,10 @@ public sealed partial class Game
 
     /// <summary>Whether a replacement is one the engine applies from the battlefield as life is gained, counters are put or tokens are created.</summary>
     public static bool IsStandingReplacement(Replacement replacement) =>
-        replacement is { Duration: null or DuringPhase { Phase.Phase: "Turn" }, NextTime: false, Would: WouldHappen { While: null } would } && (would.What, Unwrapped(replacement.Instead)) switch
+        replacement is { Duration: null or DuringPhase { Phase.Phase: "Turn" }, NextTime: false, Would: WouldHappen would }
+        // "The first time you would create one or more tokens each turn, you may instead …": a condition on the event, read where tokens are substituted.
+        && (would.While is null || would.What is CreateTokens && TokenSubstitutes(replacement.Instead) is not null)
+        && (would.What, Unwrapped(replacement.Instead)) switch
         {
             // "If you would proliferate, proliferate twice instead."
             (KeywordAction { Actions: [{ Keyword: "Proliferate" }] }, KeywordAction { Actions: [{ Keyword: "Proliferate" }] }) => would.Subject is null or PlayerSelector,
@@ -60,8 +63,11 @@ public sealed partial class Game
             (LoseUnspentMana { Player: null or PlayerSelector }, ManaBecomes) => would.Subject is null or PlayerSelector,
             (PutCounters { Counters: not null } put, _) => PutInstead(replacement.Instead).Put is { Counters.Count: not null } && CountersGoOn(would, put) is not null,
             (CreateTokens { Token: TokenSpec }, CreateTokens { Token: ThoseTokens, Count: not null }) => would.Subject is null or PlayerSelector,
-            // "That many 4/4 white angel creature tokens with flying and vigilance are created instead".
-            (CreateTokens { Token: TokenSpec }, CreateTokens { Token: TokenSpec, Count: Special { Kind: "ThatMany" } }) => would.Subject is null or PlayerSelector,
+            // "That many 4/4 white angel creature tokens with flying and vigilance are created instead", "you may instead create
+            // that many 2/2 green cat creature tokens with haste or that many 3/1 green dog creature tokens with vigilance".
+            (CreateTokens { Token: TokenSpec }, _) when TokenSubstitutes(replacement.Instead) is not null => would.Subject is null or PlayerSelector,
+            // "Each token that would be created under an opponent's control this turn is created under your control instead".
+            (CreateTokens { Token: TokenSpec }, CreateTokens { Token: ThoseTokens, Count: null, PerEach: null, Player: PlayerSelector }) => would.Subject is PlayerSelector,
             // "Those tokens plus a 1/1 white soldier creature token are created instead".
             (CreateTokens { Token: TokenSpec }, Sequence { Steps: [CreateTokens { Token: ThoseTokens }, CreateTokens { Token: TokenSpec }] }) => would.Subject is null or PlayerSelector,
             _ => false,
@@ -375,13 +381,26 @@ public sealed partial class Game
     bool _multiplyingTokens;
     bool _addingTokens;
     int _tokenBatches;
-    List<ObjectId> _batchTokens;
+    List<(ObjectId Token, CardDefinition WouldBe)> _batchTokens;
+
+    /// <summary>
+    /// What each standing substitution chose for the token event under way, by the permanent stating it: the option taken,
+    /// or -1 for none. One event's tokens are all replaced alike ("you may instead create that many 2/2 green cat creature
+    /// tokens … or that many 3/1 green dog creature tokens …" is chosen once for them), and "the first time you would
+    /// create one or more tokens each turn" is asked once, as the event begins.
+    /// </summary>
+    Dictionary<(ObjectId Holder, Replacement Replacement), int> _tokenChoices;
 
     /// <summary>One effect's tokens are created as one event: "those tokens plus a 1/1 white soldier creature token" adds one soldier to them, however many they are.</summary>
     public void BeginTokenBatch()
     {
         if (_tokenBatches++ == 0)
+        {
             _batchTokens = [];
+            // (The tokens a replacement adds to the event are part of it, and replaced as it is.)
+            if (!_addingTokens)
+                _tokenChoices = null;
+        }
     }
 
     public void EndTokenBatch()
@@ -392,21 +411,27 @@ public sealed partial class Game
         _batchTokens = null;
         if (created is { Count: > 0 })
             AddToTokens(created);
+        if (!_addingTokens)
+            _tokenChoices = null;
     }
 
-    /// <summary>A token was created: one of an effect's batch, or an event of its own.</summary>
-    void TokenCreated(ObjectId token)
+    /// <summary>A token was created: one of an effect's batch, with the token the effect asked for in its place (<paramref name="wouldBe"/>).</summary>
+    void TokenCreated(ObjectId token, CardDefinition wouldBe)
     {
         if (_addingTokens || _multiplyingTokens)
             return;
         if (_batchTokens is not null)
-            _batchTokens.Add(token);
+            _batchTokens.Add((token, wouldBe));
         else
-            AddToTokens([token]);
+            AddToTokens([(token, wouldBe)]);
     }
 
-    /// <summary>"If one or more tokens would be created under your control, those tokens plus a clue token are created instead": the further token, once for the event.</summary>
-    void AddToTokens(IReadOnlyList<ObjectId> created)
+    /// <summary>
+    /// "If one or more tokens would be created under your control, those tokens plus a clue token are created instead": the
+    /// further token, once for the event. It applies where the tokens the event would create are of the kind it names, or
+    /// those a substitution made instead are: the affected player orders the replacements, and that order gives the most.
+    /// </summary>
+    void AddToTokens(IReadOnlyList<(ObjectId Token, CardDefinition WouldBe)> created)
     {
         foreach (var (replacement, would, holder) in Standing<CreateTokens>().ToList())
         {
@@ -416,8 +441,9 @@ public sealed partial class Game
             var types = ((CreateTokens)would.What).Token is TokenSpec { Types: { Count: > 0 } wanted } ? wanted : null;
             // "One or more treasure tokens": the kind of token, by its subtype.
             var subtypes = ((CreateTokens)would.What).Token is TokenSpec { Subtypes: { Count: > 0 } kinds } ? kinds : null;
-            var controllers = created.Select(State.Object).Where(x => x is not null && players.Contains(x.Controller) && (types is null || types.All(x.Card.Types.Contains))
-                && (subtypes is null || subtypes.All(x.Card.Subtypes.Contains))).Select(x => x.Controller).Distinct().ToList();
+            bool Named(CardDefinition card) => card is not null && (types is null || types.All(card.Types.Contains)) && (subtypes is null || subtypes.All(card.Subtypes.Contains));
+            var controllers = created.Select(x => (Made: State.Object(x.Token), x.WouldBe)).Where(x => x.Made is not null && players.Contains(x.Made.Controller) && (Named(x.Made.Card) || Named(x.WouldBe)))
+                .Select(x => x.Made.Controller).Distinct().ToList();
             foreach (var controller in controllers)
             {
                 _addingTokens = true;
@@ -433,52 +459,128 @@ public sealed partial class Game
         }
     }
 
-    /// <summary>"If one or more creature tokens would be created under your control, that many 4/4 white angel creature tokens with flying and vigilance are created instead": the token made in place of <paramref name="token"/>, or null.</summary>
-    TokenSpec TokenSubstituted(PlayerId controller, CardDefinition token)
+    /// <summary>
+    /// The tokens a replacement creates in place of those an event would, and whether the affected player may decline it:
+    /// "that many 4/4 white angel creature tokens with flying and vigilance are created instead", "you may instead create
+    /// that many 2/2 green cat creature tokens with haste or that many 3/1 green dog creature tokens with vigilance", "you
+    /// may instead create that many tokens that are copies of enchanted permanent". Null for any other replacement.
+    /// </summary>
+    static (bool May, IReadOnlyList<Token> Options)? TokenSubstitutes(Effect instead)
     {
-        foreach (var (replacement, would, holder) in Standing<CreateTokens>())
+        var may = false;
+        instead = Unwrapped(instead);
+        if (instead is Optional { Chooser: null or PlayerSelector { Kind: PlayerKind.You } } optional)
         {
-            if (Unwrapped(replacement.Instead) is not CreateTokens { Token: TokenSpec instead, Count: Special { Kind: "ThatMany" } })
+            may = true;
+            instead = Unwrapped(optional.Effect);
+        }
+        List<Effect> options = instead is ChoiceOf { Options.Count: > 0 } choice ? choice.Options.Select(Unwrapped).ToList() : [instead];
+        if (!options.All(x => x is CreateTokens { Token: TokenSpec or TokenCopy { Stats: null, Exceptions: null, Tapped: false, Attacking: false }, Count: Special { Kind: "ThatMany" }, Player: null, PerEach: null }))
+            return null;
+        return (may, options.Select(x => ((CreateTokens)x).Token).ToList());
+    }
+
+    /// <summary>"Each token that would be created under an opponent's control this turn is created under your control instead": whose control the tokens are created under.</summary>
+    PlayerId TokenControllerInstead(PlayerId controller)
+    {
+        foreach (var (replacement, would, holder) in Standing<CreateTokens>().ToList())
+            if (Unwrapped(replacement.Instead) is CreateTokens { Token: ThoseTokens, Count: null, Player: PlayerSelector to } && would.Subject is PlayerSelector from
+                && Resolver.Players(State, from, holder.Controller, holder.Id).Contains(controller)
+                && Resolver.Players(State, to, holder.Controller, holder.Id) is { Count: > 0 } under)
+                controller = under[0];
+        return controller;
+    }
+
+    /// <summary>
+    /// The token made in place of <paramref name="token"/> by a standing substitution: a <see cref="TokenSpec"/> to create,
+    /// a <see cref="CardDefinition"/> to create a copy of ("that many tokens that are copies of enchanted permanent"), or
+    /// null for the token itself.
+    /// </summary>
+    object TokenSubstitute(PlayerId controller, CardDefinition token)
+    {
+        foreach (var (replacement, would, holder) in Standing<CreateTokens>().ToList())
+        {
+            if (TokenSubstitutes(replacement.Instead) is not { } substitutes)
                 continue;
             if (!Resolver.Players(State, would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id).Contains(controller))
                 continue;
             if (((CreateTokens)would.What).Token is TokenSpec { Types: { Count: > 0 } types } && !types.All(token.Types.Contains))
                 continue;
-            return instead;
+            _tokenChoices ??= [];
+            var key = (holder.Id, replacement);
+            if (!_tokenChoices.TryGetValue(key, out var chosen))
+                _tokenChoices[key] = chosen = ChooseSubstitute(replacement, would, holder, substitutes);
+            if (chosen >= 0 && chosen < substitutes.Options.Count && SubstituteMade(substitutes.Options[chosen], holder) is { } made)
+                return made;
         }
         return null;
+    }
+
+    /// <summary>What a substitution's option makes: the token described, or what is copied ("copies of equipped creature"); null with nothing to copy.</summary>
+    object SubstituteMade(Token option, GameObject holder) =>
+        option switch
+        {
+            TokenSpec spec => spec,
+            TokenCopy { Of: Self } => holder.Card,
+            TokenCopy copy => Resolver.Objects(copy.Of, StandingContext(holder, 1, TargetRef.Of(holder.Controller))).Select(State.Object).FirstOrDefault(x => x is { Zone: Zone.Battlefield })?.Card,
+            _ => null,
+        };
+
+    /// <summary>
+    /// Whether a substitution applies to the token event beginning now, and which of its options: none where its condition
+    /// doesn't hold ("the first time you would create one or more tokens each turn"), or nothing it could copy is there;
+    /// otherwise as its controller chooses where it says "you may" or offers more than one.
+    /// </summary>
+    int ChooseSubstitute(Replacement replacement, WouldHappen would, GameObject holder, (bool May, IReadOnlyList<Token> Options) substitutes)
+    {
+        if (would.While is { } held && Conditions.Evaluate(held, EffectContext.Snapshot(State, holder.Controller, holder.Id)) != true)
+            return -1;
+        var available = Enumerable.Range(0, substitutes.Options.Count).Where(i => SubstituteMade(substitutes.Options[i], holder) is not null).ToList();
+        if (available.Count == 0)
+            return -1;
+        var described = available.Select(i => Interpreter.Describe(new CreateTokens(substitutes.Options[i], new Special("ThatMany")))).ToImmutableList();
+        if (substitutes.May && !Decide(new YesNo(holder.Controller, $"{holder.Card.Name}: instead {string.Join(" or ", described)}?")).Yes)
+            return -1;
+        if (available.Count == 1)
+            return available[0];
+        var pick = Decide(new ChooseOne(holder.Controller, $"{holder.Card.Name}: create instead", described));
+        return available[Math.Clamp(pick.Index, 0, available.Count - 1)];
     }
 
     /// <summary>The tokens the last <see cref="CreateToken"/> or <see cref="CreateCopyToken"/> made beyond the one it returned ("twice that many of those tokens are created instead").</summary>
     public ImmutableList<ObjectId> ExtraTokens { get; private set; } = [];
 
-    /// <summary>How many of <paramref name="token"/> are created for each one an effect would create under <paramref name="controller"/>'s control.</summary>
-    int TokensInstead(PlayerId controller, CardDefinition token)
+    /// <summary>
+    /// How many of <paramref name="token"/> are created for each one an effect would create under <paramref name="controller"/>'s
+    /// control. A multiplier naming a kind of token applies where the token the event would create (<paramref name="wouldBe"/>)
+    /// is of that kind, or the one a substitution made instead is: the affected player orders them, and that order gives the most.
+    /// </summary>
+    int TokensInstead(PlayerId controller, CardDefinition token, CardDefinition wouldBe)
     {
         var each = 1;
         foreach (var (replacement, would, holder) in Standing<CreateTokens>())
         {
-            if (Unwrapped(replacement.Instead) is not CreateTokens { Token: ThoseTokens })
+            if (Unwrapped(replacement.Instead) is not CreateTokens { Token: ThoseTokens, Count: not null })
                 continue;
             if (!Resolver.Players(State, would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id).Contains(controller))
                 continue;
             // "If one or more creature tokens would be created": only tokens of that type.
-            if (((CreateTokens)would.What).Token is TokenSpec { Types: { Count: > 0 } types } && !types.All(token.Types.Contains))
+            if (((CreateTokens)would.What).Token is TokenSpec { Types: { Count: > 0 } types } && !types.All(token.Types.Contains) && !types.All(wouldBe.Types.Contains))
                 continue;
             each = Math.Max(each, Quantities.Evaluate(((CreateTokens)Unwrapped(replacement.Instead)).Count, StandingContext(holder, each, TargetRef.Of(controller))) ?? each);
         }
         return each;
     }
 
-    /// <summary>Makes the further tokens a standing replacement calls for after <paramref name="first"/> was created, each by <paramref name="another"/>.</summary>
-    void CreateExtraTokens(ObjectId first, PlayerId controller, Func<ObjectId> another)
+    /// <summary>Makes the further tokens a standing replacement calls for after <paramref name="first"/> was created in place of <paramref name="wouldBe"/>, each by <paramref name="another"/>.</summary>
+    void CreateExtraTokens(ObjectId first, PlayerId controller, CardDefinition wouldBe, Func<ObjectId> another)
     {
         if (_multiplyingTokens)
             return;
         ExtraTokens = [];
         if (State.Object(first) is not { } made)
             return;
-        var each = TokensInstead(controller, made.Card);
+        var each = TokensInstead(controller, made.Card, wouldBe);
         if (each <= 1)
             return;
         _multiplyingTokens = true;

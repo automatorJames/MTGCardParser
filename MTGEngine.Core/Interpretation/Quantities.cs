@@ -126,6 +126,9 @@ public static class Quantities
                 if (on is PlayerSelector having)
                     return Resolver.Players(having, ctx).Distinct().Sum(p => kind switch { "poison" => ctx.State.Player(p).Poison, "energy" => ctx.State.Player(p).Energy, _ => 0 });
                 var holders =on is null ? ctx.State.Battlefield.Select(x => x.Id).ToImmutableList() : Resolver.Objects(on, ctx);
+                // (Of a token that died, which has ceased to exist: as it last was.)
+                if (holders.Count == 0 && on is Self && ctx.Source is { } ceased && ctx.State.LastKnownOf(ceased) is not null)
+                    holders = [ceased];
                 // "The number of +1/+1 counters on this creature" as it dies: as it last was on the battlefield.
                 return holders.Select(id => ctx.State.Object(id) is { Zone: Zone.Battlefield } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)).Where(x => x is not null)
                     .Sum(x => kind is null ? x.CounterMap.Where(c => c.Key != "deathtouch-damage" && c.Key != "regeneration-shield").Sum(c => c.Value) : x.CountersOf(kind));
@@ -846,13 +849,17 @@ public static class Conditions
             case HasCountersCondition counters:
             {
                 var holders = Resolver.Targets(counters.Holder, ctx);
+                // "When this creature dies, if it had …" of a token, which has ceased to exist: as it last was.
+                if (holders.Count == 0 && counters is { Tense: "Had", Holder: Self } && ctx.Source is { } ceased && state.LastKnownOf(ceased) is not null)
+                    holders = [TargetRef.Of(ceased)];
                 if (holders.Count == 0)
                     return null;
                 var holds = holders.All(holder =>
                 {
                     // "If it had a death counter on it": a permanent that has left is judged as it last was on the battlefield.
+                    // (A token that died has ceased to exist, and is known only as it last was.)
                     var obj = holder.IsObject ? state.Object(holder.Object.Value) : null;
-                    if (obj is not null && counters.Tense == "Had" && obj.Zone != Zone.Battlefield && state.LastKnownOf(obj.Id) is { } known)
+                    if (holder.IsObject && counters.Tense == "Had" && obj is not { Zone: Zone.Battlefield } && state.LastKnownOf(holder.Object.Value) is { } known)
                         obj = known;
                     var amount = counters.Counters.Kind is not { } kind
                         ? holder.IsObject ? obj?.CounterMap.Values.Sum() ?? 0 : state.Player(holder.Player.Value).Poison

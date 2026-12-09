@@ -233,7 +233,9 @@ public static class Triggers
 
         foreach (var delayed in after.DelayedTriggers)
         {
-            var source = (delayed.Source is { } id ? after.Object(id) ?? before.Object(id) : null)
+            // (A token that set it up and has since ceased to exist is still what "it" means, as it last was: "create a token
+            // that's a copy of it at the beginning of the next end step".)
+            var source = (delayed.Source is { } id ? after.Object(id) ?? before.Object(id) ?? after.LastKnownOf(id) : null)
                 ?? new GameObject(new ObjectId(-delayed.Id), new CardDefinition("delayed", ManaCost.Free, [], [], [], null, null, null, [], [], []), delayed.Controller, delayed.Controller, Zone.Command);
             var when = delayed.When;
             // "When it regenerates this way": the shield set up with this trigger was the one used (Game.Destroy).
@@ -303,20 +305,10 @@ public static class Triggers
     /// </summary>
     /// <summary>
     /// The damage dealt beyond what was lethal to a creature (1 from a source with deathtouch) or beyond a planeswalker's
-    /// loyalty, the greater of the two for one that's both, as it stood before the damage.
+    /// loyalty, as it stood before the damage (<see cref="Game.LethalDamage"/>).
     /// </summary>
-    static int ExcessOf(DamageDealt dealt, GameState before)
-    {
-        if (before.Object(dealt.Target.Object.Value) is not { } hit)
-            return 0;
-        var traits = Characteristics.Of(before, hit);
-        var most = -1;
-        if (traits.IsCreature)
-            most = Math.Max(0, dealt.Deathtouch ? Math.Min(1, traits.Toughness - hit.Damage) : traits.Toughness - hit.Damage);
-        if (traits.Types.Contains("Planeswalker"))
-            most = Math.Max(most, hit.CountersOf("loyalty"));
-        return most < 0 ? 0 : Math.Max(0, dealt.Amount - most);
-    }
+    static int ExcessOf(DamageDealt dealt, GameState before) =>
+        before.Object(dealt.Target.Object.Value) is { } hit ? Game.ExcessDamage(before, hit, dealt.Amount, dealt.Deathtouch) : 0;
 
     internal sealed record Matched(bool Fires, TargetRef? Subject = null, ObjectId? Bound = null, int? Amount = null, ImmutableList<TargetRef> Others = null, TargetRef? Activated = null);
 

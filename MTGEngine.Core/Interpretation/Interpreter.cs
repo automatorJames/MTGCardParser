@@ -47,6 +47,49 @@ public static class Interpreter
     }
 
     /// <summary>
+    /// Whether step <paramref name="index"/> is "excess damage is dealt to that creature's controller instead" right after
+    /// the damage it speaks of, perhaps under a condition ("if the creature you control has trample, excess damage is …").
+    /// </summary>
+    static bool ExcessInstead(IReadOnlyList<Effect> steps, int index, out Condition condition)
+    {
+        condition = null;
+        if (index <= 0 || index >= steps.Count || steps[index - 1] is not DealDamage)
+            return false;
+        var step = steps[index];
+        if (step is Conditional { Else: null, If: var given, Then: var then })
+        {
+            condition = given;
+            step = then;
+        }
+        return step is DealDamage { Portions: [{ Amount: AmountThisWay { Kind: "ExcessDamage" }, To: PlayerSelector { Kind: PlayerKind.ControllerOf } }] };
+    }
+
+    /// <summary>The excess damage (rule 120.4a) dealt to <paramref name="target"/> in what the game logged from <paramref name="mark"/> on.</summary>
+    static int ExcessSince(Game game, int mark, TargetRef target)
+    {
+        var excess = 0;
+        for (var i = mark; i < game.Log.Count; i++)
+            if (game.Log[i] is DamageDealt dealt && dealt.Target == target)
+                excess += dealt.Excess;
+        return excess;
+    }
+
+    /// <summary>
+    /// Damage whose excess goes to the controller of what it's dealt to instead (rule 120.4a): a creature is dealt what's
+    /// lethal to it and its controller the rest, in one damage event (<see cref="Game.ExcessToController"/>).
+    /// </summary>
+    static EffectContext DealWithExcessInstead(DealDamage dealt, Condition condition, EffectContext ctx)
+    {
+        var game = ctx.Game;
+        if (condition is not null && Conditions.Evaluate(condition, ctx) != true)
+            return Execute(dealt, ctx);
+        var outer = game.ExcessToController;
+        game.ExcessToController = true;
+        try { return Execute(dealt, ctx); }
+        finally { game.ExcessToController = outer; }
+    }
+
+    /// <summary>
     /// One step of a sequence. "Sacrifice it. If you do, …", "discard a card. If you do, draw a card": where the next
     /// step asks whether this one was done and this one is no choice or payment (which answer for themselves), it
     /// was done if it did anything.
@@ -60,6 +103,10 @@ public static class Interpreter
         if (game is not null && PreventsOfThatDamage(steps, index + 1))
             return DealWithPrevention((DealDamage)step, (PreventDamage)steps[index + 1], ctx);
         if (game is not null && PreventsOfThatDamage(steps, index))
+            return ctx;
+        if (game is not null && ExcessInstead(steps, index + 1, out var excessIf))
+            return DealWithExcessInstead((DealDamage)step, excessIf, ctx);
+        if (game is not null && ExcessInstead(steps, index, out _))
             return ctx;
         // "It deals an amount of damage of your choice to you and target creature. The damage can't be prevented": the rule
         // holds while that damage is dealt (Game.Unpreventable), and is then done with.
@@ -538,6 +585,9 @@ public static class Interpreter
             {
                 // One effect's damage is dealt at once: one damage event (Game.DamageEvent).
                 using var damageEvent = game.DamageEvent();
+                // (Only this damage's excess goes elsewhere, not that of damage dealt while it is.)
+                var redirecting = game.ExcessToController;
+                game.ExcessToController = false;
                 var sources =damage.Source is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(damage.Source, ctx);
                 var total = 0;
                 var excess = 0;
@@ -605,10 +655,25 @@ public static class Interpreter
                     {
                         if (shares[n] <= 0)
                             continue;
-                        // "Excess damage is dealt to that creature's controller instead": what is dealt beyond what would be lethal.
-                        if (targets[n].IsObject && game.State.Object(targets[n].Object.Value) is { } victim && Characteristics.Of(game.State, victim) is { IsCreature: true } victimTraits)
-                            excess += Math.Max(0, shares[n] - Math.Max(0, victimTraits.Toughness - victim.Damage));
+                        // "Excess damage is dealt to that creature's controller instead": the creature is dealt what's lethal to it
+                        // (1 from a source with deathtouch), and its controller the rest, at once.
+                        if (redirecting && targets[n].IsObject && game.State.Object(targets[n].Object.Value) is { Zone: Zone.Battlefield } victim
+                            && Characteristics.Of(game.State, victim).IsCreature
+                            && Game.LethalDamage(game.State, victim, game.DealsWithDeathtouch(source)) is { } lethal && shares[n] > lethal)
+                        {
+                            var beyond = shares[n] - lethal;
+                            var controller = TargetRef.Of(victim.Controller);
+                            game.DealDamage(source, targets[n], lethal, combat: false);
+                            game.DealDamage(source, controller, beyond, combat: false);
+                            excess += beyond;
+                            total += shares[n];
+                            hit.Add(targets[n]);
+                            continue;
+                        }
+                        // What is dealt beyond what's lethal, as it was dealt (rule 120.4a): after prevention, with deathtouch, to a planeswalker beyond its loyalty.
+                        var mark = game.Log.Count;
                         game.DealDamage(source, targets[n], shares[n], combat: false);
+                        excess += ExcessSince(game, mark, targets[n]);
                         total += shares[n];
                         hit.Add(targets[n]);
                     }
@@ -982,7 +1047,8 @@ public static class Interpreter
                     var originals = copy.Of is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Of, ctx);
                     List<TargetRef> copies = [];
                     foreach (var creator in creators)
-                    foreach (var original in originals.Select(state.Object).Where(x => x is not null))
+                    // "Create a token that's a copy of it" of a token that has died and ceased to exist: of it as it last existed.
+                    foreach (var original in originals.Select(x => state.Object(x) ?? state.LastKnownOf(x)).Where(x => x is not null))
                         for (var i = 0; i < count; i++)
                         {
                             // "Except it's a 1/1", "except it has haste": what the token copy differs in is part of its copiable values (707.9b).
@@ -1947,9 +2013,11 @@ public static class Interpreter
                     return ctx;
                 var aTraits = Characteristics.Of(state, a);
                 var bTraits = Characteristics.Of(state, b);
-                // "If the creature the opponent controls is dealt excess damage this way": what the fighter deals it beyond what would be lethal.
-                var beyondLethal = Math.Max(0, aTraits.Power - Math.Max(0, bTraits.Toughness - b.Damage));
+                // "If the creature the opponent controls is dealt excess damage this way": what the fighter deals it beyond what
+                // is lethal, as it's dealt (with deathtouch, any of it is lethal).
+                var mark = game.Log.Count;
                 game.DealDamage(a.Id, TargetRef.Of(b.Id), aTraits.Power, combat: false);
+                var beyondLethal = ExcessSince(game, mark, TargetRef.Of(b.Id));
                 game.DealDamage(b.Id, TargetRef.Of(a.Id), bTraits.Power, combat: false);
                 // "Whenever a creature you control fights."
                 game.Emit(new KeywordActionTaken("Fight", ctx.Controller, a.Id, b.Id));

@@ -20,6 +20,7 @@ public static class History
     [
         "YouAttacked", "YouDidntAttack", "CreatureDied", "PermanentLeft", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
         "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
+        "YouCreatedTokens",
     ];
 
     public static readonly ImmutableHashSet<string> PlayerActions =
@@ -34,7 +35,7 @@ public static class History
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
-        "SaddlesAMount", "Countered", "Destroyed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack",
+        "SaddlesAMount", "Countered", "Destroyed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack", "WasDealtExcessDamage",
     ];
 
     /// <summary>
@@ -144,6 +145,10 @@ public static class History
                     "YouDidntPlayLand" => !events.OfType<LandPlayed>().Any(x => x.Player == you),
                     "YouDescended" => events.OfType<ZoneMoved>().Any(x => x.To == Zone.Graveyard && state.Object(x.Object) is { } card && card.Owner == you && card.Card.IsPermanentCard),
                     "SpellWasWarped" => events.OfType<CastOptionsChosen>().Any(x => x.Options.Contains("Warped")),
+                    // "The first time you would create one or more tokens each turn": a token has entered under your control from
+                    // nowhere (one that has since ceased to exist is known no longer, and was a token).
+                    "YouCreatedTokens" => events.OfType<ZoneMoved>().Any(x => x is { From: Zone.Command, To: Zone.Battlefield } && x.Controller == you
+                        && (state.Object(x.Object) ?? state.LastKnownOf(x.Object)) is null or { IsToken: true }),
                     // A crime: targeting an opponent, something they control, or a card in their graveyard with a spell or ability.
                     "YouCommittedCrime" => events.OfType<SpellCast>().Select(x => x.Item).Concat(events.OfType<AbilityActivated>().Select(x => x.Item))
                         .Any(item => item.Controller == you && item.Targets.Any(t => Triggers.Victim(t, you, state))),
@@ -283,10 +288,19 @@ public static class History
                     "AttackedOrBlocked" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield))) + events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "DidntAttack" => events.OfType<AttackersDeclared>().Any(x => x.Attackers.Any(id => about(id, Zone.Battlefield))) ? 0 : 1,
                     "WasDealtDamage" => events.OfType<DamageDealt>().Count(x => x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)),
+                    // "If a creature or planeswalker an opponent controlled was dealt excess damage this turn" (rule 120.4a): as it
+                    // was then, where it has since left the battlefield.
+                    "WasDealtExcessDamage" => events.OfType<DamageDealt>().Count(x => x.Excess > 0 && x.Target.IsObject
+                        && (objectEvent.Subject is ObjectSelector { Quantifier: not Quantifier.Attached } then
+                            && (state.Object(x.Target.Object.Value) is { Zone: Zone.Battlefield } still ? still : state.LastKnownOf(x.Target.Object.Value) ?? state.Object(x.Target.Object.Value)) is { } was
+                                ? Filters.Matches(state, then.Filter with { Zone = null }, was with { Zone = Zone.Battlefield }, you, ctx.Source, then.Other ? ctx.Source : null, ctx: ctx)
+                                : about(x.Target.Object.Value, Zone.Battlefield))),
                     // "If it was dealt noncombat damage this turn."
                     "WasDealtNoncombatDamage" => events.OfType<DamageDealt>().Count(x => !x.Combat && x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)),
                     // "Each creature that dealt damage to it this turn": to one of the others, where they're named.
-                    "DealtDamage" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && about(dealer, Zone.Battlefield) && (others is null || x.Target.Object is { } dealtTo && others.Contains(dealtTo))),
+                    // "If a giant, wizard, or spell you controlled dealt damage to it this turn": an instant or sorcery dealt it as a spell.
+                    "DealtDamage" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && about(dealer, state.Object(dealer)?.Card.IsPermanentCard == false ? Zone.Stack : Zone.Battlefield)
+                        && (others is null || x.Target.Object is { } dealtTo && others.Contains(dealtTo))),
                     // "Three or more sources you controlled dealt damage this turn": each source once.
                     "SourceDealtDamage" => events.OfType<DamageDealt>().Where(x => x.Source is { } dealer && about(dealer, Zone.Battlefield)).Select(x => x.Source).Distinct().Count(),
                     "DealtDamageToYou" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && x.Target.Player == you && about(dealer, Zone.Battlefield)),
