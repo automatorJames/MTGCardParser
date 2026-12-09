@@ -1282,6 +1282,7 @@ public sealed partial class Game
             && Quantities.Evaluate(definition, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } defined)
             cost = cost.WithX(Math.Max(0, defined));
         var reduction = 0;
+        var floored = 0;
         // On the permanent as a line of its own, or stated within the ability ("{10}, sacrifice this creature: …. this ability costs {x} less to activate, where x is …").
         foreach (var (modification, condition, variable) in source.Card.Abilities.SelectMany(CostModifications).Concat(effect is null ? [] : CostModifications(effect)))
             {
@@ -1372,10 +1373,16 @@ public sealed partial class Game
                         continue;
                     var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
                     var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X)).Generic * times;
-                    reduction += modification.Change == "Less" ? amount : -amount;
+                    if (modification is { AtLeastOne: true, Change: "Less" })
+                        floored += amount;
+                    else
+                        reduction += modification.Change == "Less" ? amount : -amount;
                 }
         }
         cost = cost.AdjustGeneric(-reduction);
+        // "This effect can't reduce the mana in that cost to less than one mana": what those take off leaves one, if there was any.
+        if (floored > 0 && cost.ManaValue > 0)
+            cost = cost.AdjustGeneric(-Math.Min(floored, Math.Min(cost.Generic, cost.ManaValue - 1)));
         // A power-up ability: "reduce the cost by its mana cost if it entered this turn" - colour for colour, and what
         // the cost has no colour for comes off its generic mana.
         if (effect is not null && AbilityIs(_powerUp, source, effect) && State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == source.Id && x.To == Zone.Battlefield))
