@@ -15,9 +15,15 @@ public sealed partial class Game
     static KeywordInstance SuspendKeyword(CardDefinition card) =>
         card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => CardDefinition.Normalize(x.Keyword) == "Suspend" && Suspendable(x));
 
-    /// <summary>Whether the engine carries out a suspend keyword: "suspend 4—{u}", not "suspend x—{x}{3}{u}".</summary>
+    /// <summary>Whether the engine carries out a suspend keyword: "suspend 4—{u}", or "suspend x—{x}{3}{u}. x can't be 0." (x time counters).</summary>
     public static bool Suspendable(KeywordInstance keyword) =>
-        keyword is { Amount: Fixed { Value: > 0 }, Cost: PayMana mana } && !mana.Symbols.Any(x => x.Contains('x', StringComparison.OrdinalIgnoreCase));
+        keyword is { Amount: Fixed { Value: > 0 }, Cost: PayMana mana } && !mana.Symbols.Any(IsX)
+        || keyword is { Amount: Variable { Name: "X" or "x" }, Cost: PayMana xMana } && xMana.Symbols.Count(IsX) == 1;
+
+    static bool IsX(string symbol) => symbol.Contains('x', StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether a suspend keyword's time counters are x, chosen as the card is suspended.</summary>
+    static bool SuspendsForX(KeywordInstance keyword) => keyword.Amount is Variable;
 
     static ManaCost SuspendCost(KeywordInstance keyword) => ManaCost.Parse(string.Concat(((PayMana)keyword.Cost).Symbols));
 
@@ -25,14 +31,29 @@ public sealed partial class Game
     bool CanSuspend(GameObject obj, PlayerId player, bool sorcerySpeed) =>
         obj.Zone == Zone.Hand && SuspendKeyword(obj.Card) is { } keyword
         && (sorcerySpeed || obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash"))
-        && ManaPayment.CanPay(State, player, SuspendCost(keyword));
+        && ManaPayment.CanPay(State, player, SuspendsForX(keyword) ? SuspendCost(keyword).WithX(1) : SuspendCost(keyword));
 
     /// <summary>Suspends a card: pays its suspend cost and exiles it from the hand with its time counters.</summary>
     void Suspend(ObjectId id, PlayerId player)
     {
-        if (State.Object(id) is not { Zone: Zone.Hand } obj || SuspendKeyword(obj.Card) is not { Amount: Fixed { Value: var count } } keyword)
+        if (State.Object(id) is not { Zone: Zone.Hand } obj || SuspendKeyword(obj.Card) is not { } keyword)
             return;
-        if (!Pay(player, SuspendCost(keyword)))
+        var cost = SuspendCost(keyword);
+        int count;
+        if (SuspendsForX(keyword))
+        {
+            // "X can't be 0": one time counter at least, and as many as the mana allows.
+            var most = ManaPayment.MaxX(State, player, cost);
+            if (most < 1)
+                return;
+            count = Math.Clamp(Decide(new ChooseNumber(player, $"Suspend {obj.Card.Name}: choose X", 1, most)).Number, 1, most);
+            cost = cost.WithX(count);
+        }
+        else if (keyword.Amount is Fixed { Value: var fixedCount })
+            count = fixedCount;
+        else
+            return;
+        if (!Pay(player, cost))
             return;
         MoveToZone(id, Zone.Exile);
         Emit(new CountersChanged(id, "time", count));

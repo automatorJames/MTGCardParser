@@ -60,6 +60,10 @@ public static class Triggers
         if (evt is ZoneMoved { From: Zone.Graveyard, To: Zone.Hand, Object: var raised } && after.Object(raised) is { } raisedCard && !sources.Any(x => x.Id == raised))
             sources.Add(raisedUp = raisedCard with { Controller = raisedCard.Owner });
 
+        // "Whenever a time counter is removed from this card while it's exiled": the card itself, in exile.
+        if (evt is CountersChanged { Kind: "time", Delta: < 0, Object: var ticked } && after.Object(ticked) is { Zone: Zone.Exile } tickedCard && !sources.Any(x => x.Id == ticked))
+            sources.Add(tickedCard with { Controller = tickedCard.Owner });
+
         // "When this card becomes plotted": the card itself, in exile.
         if (evt is ChoiceRecorded { Kind: "PlottedTurn", Object: var plotted } && after.Object(plotted) is { Zone: Zone.Exile } plottedCard && !sources.Any(x => x.Id == plotted))
             sources.Add(plottedCard with { Controller = plottedCard.Owner });
@@ -871,6 +875,9 @@ public static class Triggers
                     Subject(trigger, died.Object, source, after, before),
                 "IsPutIntoAGraveyardFromAnywhere" or "IsPutIntoAGraveyard" when evt is ZoneMoved { To: Zone.Graveyard } toGraveyard =>
                     Subject(trigger, toGraveyard.Object, source, after, before),
+                // "Whenever a time counter is removed from this card while it's exiled" (suspend).
+                "TimeCounterRemovedWhileExiled" when evt is CountersChanged { Kind: "time", Delta: < 0 } ticked && after.Object(ticked.Object) is { Zone: Zone.Exile } =>
+                    Subject(trigger, ticked.Object, source, after, before),
                 // "Whenever another card is put into a graveyard from anywhere": the card as it is there.
                 "PutIntoAGraveyardFromAnywhere" when evt is ZoneMoved { To: Zone.Graveyard } anyYard =>
                     Subject(trigger, anyYard.Object, source, after, before, judgedIn: Zone.Graveyard),
