@@ -318,6 +318,20 @@ public static class Resolver
             }
             case ObjectSelector { Quantifier: Quantifier.Rest }:
                 return Leftovers(ctx);
+            // "Attach an equipment that was attached to {this} to that creature" once this was sacrificed, "all equipment that
+            // were attached to it" once it died: what was attached to it as it left the battlefield (GameState.AttachedAsItLeft),
+            // those still on the battlefield, as they are now.
+            case ObjectSelector { Filter: { With: { } attachedWith } wasOn } wasAttached
+                when attachedWith.OfType<Related>().FirstOrDefault(r => r is { Relation: Relation.AttachedTo, To: Self or Reference or ObjectSelector }) is { } onIt
+                    && Objects(onIt.To, ctx) is { Count: > 0 } hosts && hosts.All(id => state.Object(id) is not { Zone: Zone.Battlefield } && state.LastKnownOf(id) is not null):
+            {
+                var rest = wasOn with { With = attachedWith.Where(x => !ReferenceEquals(x, onIt)).ToList(), Zone = null };
+                var worn = hosts.SelectMany(state.AttachedAsItLeft).Select(x => state.Object(x.Id)).Where(x => x is { Zone: Zone.Battlefield }
+                    && Filters.Matches(state, rest, x, ctx.Controller, ctx.Source, wasAttached.Other ? ctx.Source : null, ctx: ctx)).Select(x => x.Id).Distinct().ToImmutableList();
+                if (wasAttached.Binding is { } wornBinding)
+                    ctx.Binds[wornBinding] = worn.Select(TargetRef.Of).ToImmutableList();
+                return worn;
+            }
             case ObjectSelector selector2:
             {
                 var position = selector2.Filter?.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "Position")?.Quality;

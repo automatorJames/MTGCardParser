@@ -812,6 +812,23 @@ public static class Interpreter
                 return ctx;
 
             // "For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."
+            // "Then for each kind of counter among creatures you control, put a counter of that kind on either of those
+            // tokens": the kinds there now, each put once, on whichever of them the controller chooses.
+            case AddCounterOfEachKind { Among: not null } fromAmong:
+            {
+                var kinds = Resolver.Objects(fromAmong.Among, ctx).SelectMany(x => CounterKindsOn(state, TargetRef.Of(x))).Distinct().ToList();
+                var receivers = Resolver.ForEffect(fromAmong.On, ctx).Where(x => state.Object(x) is { Zone: Zone.Battlefield }).Select(TargetRef.Of).ToImmutableList();
+                if (receivers.Count == 0)
+                    return ctx;
+                foreach (var kind in kinds)
+                {
+                    var onto = receivers.Count == 1 ? receivers[0]
+                        : game.Decide(new ChooseTargets(ctx.Controller, $"Put a {kind} counter on", receivers, 1, 1)).Targets?.FirstOrDefault(receivers.Contains) is { IsObject: true } picked ? picked : receivers[0];
+                    game.Emit(new CountersChanged(onto.Object.Value, kind, 1, ctx.Controller));
+                }
+                return ctx with { Last = receivers };
+            }
+
             case AddCounterOfEachKind another:
             {
                 foreach (var on in Resolver.Targets(another.On, ctx))
@@ -823,7 +840,7 @@ public static class Interpreter
                             game.Emit(new EnergyChanged(on.Player.Value, 1));
                     }
                     else if (on.IsObject && state.Object(on.Object.Value) is { Zone: Zone.Battlefield } holder)
-                        foreach (var kind in holder.CounterMap.Where(x => x.Value > 0 && x.Key != "deathtouch-damage").Select(x => x.Key).ToList())
+                        foreach (var kind in holder.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key)).Select(x => x.Key).ToList())
                             // "… or remove one from it": chosen for each kind.
                             game.Emit(new CountersChanged(holder.Id, kind, another.OrRemove && !game.Decide(new YesNo(ctx.Controller, $"Put another {kind} counter on {holder.Card.Name}? (No removes one.)")).Yes ? -1 : 1));
                 return ctx;
@@ -838,7 +855,7 @@ public static class Interpreter
                     // "Put its counters on target creature", "put those counters on {this}": each kind the creature that left (the
                     // trigger's subject, else the source) has, or had as it left, by last known information.
                     var holder = state.Object(had) is { Zone: Zone.Battlefield } live ? live : state.LastKnownOf(had) ?? state.Object(had);
-                    var counters = holder?.CounterMap.Where(x => x.Key is not ("regeneration-shield" or "deathtouch-damage" or "monstrous" or "echo-paid") && x.Value > 0).ToList() ?? [];
+                    var counters = holder?.CounterMap.Where(x => !Game.IsMarkerCounter(x.Key) && x.Value > 0).ToList() ?? [];
                     var receivers = put.Objects is null ? [] : Resolver.ForEffect(put.Objects, ctx);
                     foreach (var id in receivers)
                         foreach (var (each, have) in counters)
@@ -847,6 +864,9 @@ public static class Interpreter
                 }
                 if (kind is null)
                     return Skipped(game, put, "counter kind unknown", ctx);
+                // "Put an additional counter of that kind on that permanent": of the kind chosen before, if one was.
+                if (kind == OfTheChosenKind && (kind = CounterKindOf(kind, ctx)) is null)
+                    return ctx;
                 // "Defending player gets a poison counter": a player's counters.
                 if (put.Objects is PlayerSelector or Reference && Resolver.Targets(put.Objects, ctx).Where(x => x.IsPlayer).ToList() is { Count: > 0 } players)
                 {
@@ -877,7 +897,7 @@ public static class Interpreter
                 var all = removeAll.Counters.Count is Special { Kind: "All" } or null;
                 var removed = 0;
                 foreach (var id in objects)
-                    foreach (var (kind, have) in state.Object(id)?.CounterMap.Where(x => x.Key is not ("regeneration-shield" or "deathtouch-damage" or "monstrous" or "echo-paid")).ToList() ?? [])
+                    foreach (var (kind, have) in state.Object(id)?.CounterMap.Where(x => !Game.IsMarkerCounter(x.Key)).ToList() ?? [])
                     {
                         var take = all ? have : Math.Min(have, (Quantities.Evaluate(removeAll.Counters.Count, ctx) ?? 1) - removed);
                         if (take <= 0)
@@ -891,7 +911,10 @@ public static class Interpreter
 
             case RemoveCounters remove:
             {
-                var kind = remove.Counters.Kind;
+                // "Remove that counter": of the kind chosen before, if one was.
+                var kind = CounterKindOf(remove.Counters.Kind, ctx);
+                if (kind is null)
+                    return ctx with { LastAmount = 0 };
                 var objects = remove.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(remove.Objects, ctx);
                 var removed = 0;
                 foreach (var id in objects)
@@ -1294,7 +1317,7 @@ public static class Interpreter
                     .Select(x => game.State.Object(x) is { Zone: Zone.Battlefield } live ? (Holder: live, Live: true) : (Holder: game.State.LastKnownOf(x), Live: false))
                     .Where(x => x.Holder is not null).ToList();
                 foreach (var (holder, live) in holders)
-                    foreach (var (kind, have) in holder.CounterMap.Where(x => x.Value > 0 && x.Key is not ("deathtouch-damage" or "regeneration-shield") && (move.Counters.Kind is null || x.Key == move.Counters.Kind)).ToList())
+                    foreach (var (kind, have) in holder.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key) && (move.Counters.Kind is null || x.Key == move.Counters.Kind)).ToList())
                     {
                         var amount = Math.Min(have, count - moved);
                         if (amount <= 0 || to[0] == holder.Id)
@@ -1311,7 +1334,7 @@ public static class Interpreter
             {
                 var objects = doubled.On is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(doubled.On, ctx);
                 foreach (var obj in objects.Select(state.Object).Where(x => x is not null).ToList())
-                    foreach (var (kind, count) in obj.CounterMap.Where(c => (doubled.EachKind || c.Key == doubled.Kind) && c.Key is not ("deathtouch-damage" or "regeneration-shield") && c.Value > 0).ToList())
+                    foreach (var (kind, count) in obj.CounterMap.Where(c => (doubled.EachKind || c.Key == doubled.Kind) && !Game.IsMarkerCounter(c.Key) && c.Value > 0).ToList())
                         game.Emit(new CountersChanged(obj.Id, kind, count));
                 return ctx;
             }
@@ -1953,7 +1976,8 @@ public static class Interpreter
 
             case Attach attach:
             {
-                var attachments = Resolver.Objects(attach.Attachment, ctx);
+                // "Attach an equipment that was attached to {this} to that creature": one of them, chosen.
+                var attachments = attach.Attachment is ObjectSelector { Quantifier: Quantifier.Any } one ? Resolver.ForEffect(one, ctx) : Resolver.Objects(attach.Attachment, ctx);
                 // "Unattach all equipment from target creature": no host.
                 if (attach.To is null)
                 {
@@ -3578,6 +3602,34 @@ public static class Interpreter
             part is not ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } wanted, UpTo: false } counted
             || Resolver.Objects(counted with { Quantifier = Quantifier.All, Count = null }, ctx).Count >= wanted.Value);
 
+    /// <summary>The choice "choose a counter on target permanent" makes, and the kind it's recorded as on the source.</summary>
+    public const string ChosenCounterKind = "CounterKind";
+
+    /// <summary>"That counter", "a counter of that kind": the counter kind written for one chosen before.</summary>
+    public const string OfTheChosenKind = "OfTheChosenKind";
+
+    /// <summary>The kinds of counters on a permanent, card or player that a player could choose: not the engine's own marks.</summary>
+    public static IEnumerable<string> CounterKindsOn(GameState state, TargetRef on)
+    {
+        if (on.IsPlayer)
+        {
+            var player = state.Player(on.Player.Value);
+            if (player.Poison > 0)
+                yield return "poison";
+            if (player.Energy > 0)
+                yield return "energy";
+            yield break;
+        }
+        if (on.IsObject && state.Object(on.Object.Value) is { } obj)
+            foreach (var (kind, count) in obj.CounterMap)
+                if (count > 0 && !Game.IsMarkerCounter(kind))
+                    yield return kind;
+    }
+
+    /// <summary>A counter kind as written, with "of the chosen kind" read as the one the source recorded; null when none was chosen.</summary>
+    static string CounterKindOf(string kind, EffectContext ctx) =>
+        kind != OfTheChosenKind ? kind : ctx.Source is { } source ? (ctx.State.Object(source) ?? ctx.State.LastKnownOf(source))?.Chosen(ChosenCounterKind) : null;
+
     static EffectContext Choose(ChooseEffect choose, EffectContext ctx)
     {
         var game = ctx.Game;
@@ -3594,6 +3646,23 @@ public static class Interpreter
                 var number = Math.Clamp(game.Decide(new ChooseNumber(chooser, "Choose a number", least, most)).Number, least, most);
                 game.Emit(new ChoiceMade(chooser, kind, number.ToString()));
                 return ctx with { X = number, LastAmount = number };
+            }
+            // "Choose a counter on target permanent", "… on target permanent or player": one of the kinds of counters there
+            // now, recorded for "that counter", "a counter of that kind" (PutCounters/RemoveCounters "OfTheChosenKind").
+            // With none there, nothing is chosen, and what follows does nothing.
+            if (kind == ChosenCounterKind)
+            {
+                var on = (choose.From ?? []).SelectMany(x => Resolver.Targets(x, ctx)).Distinct().ToImmutableList();
+                var kinds = on.SelectMany(x => CounterKindsOn(state, x)).Distinct().ToImmutableList();
+                if (ctx.Source is { } unchosen && state.Object(unchosen)?.Chosen(ChosenCounterKind) is not null)
+                    game.Emit(new ChoiceRecorded(unchosen, ChosenCounterKind, null));
+                if (kinds.Count == 0)
+                    return ctx with { Last = on };
+                var counter = kinds.Count == 1 ? kinds[0] : kinds[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose a counter", kinds)).Index, 0, kinds.Count - 1)];
+                game.Emit(new ChoiceMade(chooser, kind, counter));
+                if (ctx.Source is { } holder)
+                    game.Emit(new ChoiceRecorded(holder, ChosenCounterKind, counter));
+                return ctx with { Last = on };
             }
             if (kind == "OneOfYourOpponents")
                 kind = "Opponent";

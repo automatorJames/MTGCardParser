@@ -190,10 +190,27 @@ public static class Quantities
                     && (ctx.State.Object(x.Object) is { Zone: Zone.Battlefield } live ? live : ctx.State.LastKnownOf(x.Object) ?? ctx.State.Object(x.Object)) is { } was
                     && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
             }
+            // "For each land you had enter the battlefield under your control this turn", "the number of creatures that entered
+            // the battlefield under your control this turn": each time one entered, counting those that have left since (as
+            // they last were), not only those still there.
+            case CountOf { Of: ObjectSelector { Other: false, Filter: { With: { } with } enteredFilter } }
+                when with.OfType<Satisfying>().FirstOrDefault(x => x.Condition is Happened { Span: "ThisTurn", Event: ObjectEvent { Subject: null, Events: ["Entered" or "EntersTheBattlefield"] } }) is { } enteredThisTurn
+                    && enteredFilter.Qualifiers?.Any(q => q.Quality == "Other") != true:
+            {
+                var entered = (ObjectEvent)((Happened)enteredThisTurn.Condition).Event;
+                var under = entered.UnderControlOf is { } underControl ? Resolver.Players(underControl, ctx).ToHashSet() : null;
+                var rest = enteredFilter with { Zone = null, With = with.Where(x => !ReferenceEquals(x, enteredThisTurn)).ToList() };
+                return ctx.State.ThisTurnEventList.OfType<ZoneMoved>().Count(x => x.To == Zone.Battlefield && (under is null || under.Contains(x.Controller))
+                    && (ctx.State.Object(x.Object) is { Zone: Zone.Battlefield } live ? live : ctx.State.LastKnownOf(x.Object) ?? ctx.State.Object(x.Object)) is { } was
+                    && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
+            }
             case CountOf count:
                 return AttachedAsItLeft(count.Of, ctx) ?? Resolver.Targets(count.Of, ctx).Count;
             // "The greatest number of creatures you control that have a creature type in common": a creature of every
             // type is one of each kind.
+            // "The greatest number of creatures a player controls": the most of them that share a controller.
+            case MostInCommon { Aspect: "Controller" } mostControlled:
+                return Resolver.Objects(mostControlled.Of, ctx).Select(ctx.State.Object).Where(x => x is not null).GroupBy(x => x.Controller).Select(x => x.Count()).DefaultIfEmpty(0).Max();
             case MostInCommon most:
             {
                 var traits = Resolver.Objects(most.Of, ctx).Select(ctx.State.Object).Where(x => x is not null).Select(x => Characteristics.Of(ctx.State, x)).ToList();

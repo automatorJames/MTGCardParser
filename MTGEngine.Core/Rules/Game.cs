@@ -2701,6 +2701,8 @@ public sealed partial class Game
                 changed = true;
             if (PairSoulbond())
                 changed = true;
+            if (AnnihilateCounters())
+                changed = true;
 
             foreach (var player in State.Players.Where(x => !x.Lost))
                 if (player.Life <= 0 && !OutcomeBarred(player.Id, "Lose", forLife: true) || (player.DrewFromEmptyLibrary || player.Poison >= 10) && !OutcomeBarred(player.Id, "Lose"))

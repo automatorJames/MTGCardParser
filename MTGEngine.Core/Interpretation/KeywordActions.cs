@@ -122,7 +122,7 @@ public static class KeywordActions
                     for (var times = game.ProliferateTimes(ctx.Controller); times > 0; times--)
                     {
                         foreach (var obj in game.State.Battlefield.Where(x => x.CounterMap.Count > 0).ToList())
-                            foreach (var kind in obj.CounterMap.Keys.Where(k => k != "deathtouch-damage").ToList())
+                            foreach (var kind in obj.CounterMap.Keys.Where(k => !Game.IsMarkerCounter(k)).ToList())
                                 if (obj.Controller == ctx.Controller || kind == "-1/-1")
                                     game.Emit(new CountersChanged(obj.Id, kind, 1));
                         foreach (var player in game.State.PlayersInGame.Where(p => game.State.Player(p).Poison > 0 && p != ctx.Controller).ToList())

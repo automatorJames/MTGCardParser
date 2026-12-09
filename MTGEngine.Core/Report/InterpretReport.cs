@@ -703,7 +703,9 @@ public static class InterpreterSupport
             Convoke { Spells: not (null or Self or ObjectSelector) } => "Convoke.Spells",
             // "All lands lose all abilities except mana abilities": the one exception kept (Characteristics).
             LoseAllAbilities { Except: not (null or Characteristics.ManaAbilities) } => "LoseAllAbilities.Except",
-            ChooseEffect { Kinds: [var kind, ..] } when kind is not ("Opponent" or "OneOfYourOpponents" or "Player" or "Number" or Choices.TwoBasicLandTypes) && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
+            // "Choose a counter on target permanent": among the counters on what the choice is from (Interpreter.Choose).
+            ChooseEffect { Kinds: [Interpreter.ChosenCounterKind], From: not [ObjectSelector { Quantifier: Quantifier.Target }, ..] } => "ChooseEffect.CounterKind",
+            ChooseEffect { Kinds: [var kind, ..] } when kind is not ("Opponent" or "OneOfYourOpponents" or "Player" or "Number" or Choices.TwoBasicLandTypes or Interpreter.ChosenCounterKind) && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
             OfChosen chosen when !Choices.Supported.Contains(chosen.Characteristic) => $"OfChosen.{chosen.Characteristic}",
             SharesCharacteristic shares when shares.Characteristic is not ("Name" or "ManaValue" or "Color" or "CreatureType" or "CardType" or "PermanentType" or "TotalPowerAndToughness")

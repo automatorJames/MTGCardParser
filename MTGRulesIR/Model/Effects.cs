@@ -250,7 +250,8 @@ public sealed record UnlessPaid(Effect Effect, PayCost Payment) : Effect;
 /// <summary><paramref name="Divided"/>: the amount is shared out among the recipients, each with a shield of its own.</summary>
 /// <summary>"For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."</summary>
 /// <summary><paramref name="OrRemove"/>: "put another counter of that kind on it or remove one from it", chosen kind by kind.</summary>
-public sealed record AddCounterOfEachKind(Selector On, bool OrRemove = false) : Effect;
+/// <summary><paramref name="Among"/>: the kinds are those among other objects, each put on one of <paramref name="On"/> ("for each kind of counter among creatures you control, put a counter of that kind on either of those tokens").</summary>
+public sealed record AddCounterOfEachKind(Selector On, bool OrRemove = false, Selector Among = null) : Effect;
 
 /// <summary>"That player loses all unspent mana."</summary>
 public sealed record LoseUnspentMana(Selector Player) : Effect;

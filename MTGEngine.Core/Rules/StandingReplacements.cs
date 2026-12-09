@@ -283,7 +283,7 @@ public sealed partial class Game
     }
 
     /// <summary>Counter kinds the engine keeps as marks of its own; no card puts them, so nothing replaces them.</summary>
-    static bool IsMarkerCounter(string kind) => kind is "class-level" or "monstrous" or "renowned" or "regeneration-shield" or "deathtouch-damage" or "echo-paid";
+    public static bool IsMarkerCounter(string kind) => kind is "class-level" or "monstrous" or "renowned" or "regeneration-shield" or "deathtouch-damage" or "echo-paid";
 
     /// <summary>
     /// Counters about to be put on a permanent or given to a player, after the standing replacements: the event with
@@ -310,6 +310,7 @@ public sealed partial class Game
         if (onObject is not null && CantHaveCounters(onObject, kind))
             return null;
         var before = amount;
+        var applicable = new List<(Replacement Replacement, WouldHappen Would, GameObject Holder)>();
         foreach (var (replacement, would, holder) in Standing<PutCounters>().OrderBy(x => Multiplies(PutInstead(x.Replacement.Instead).Put.Counters.Count)).ToList())
         {
             var what = (PutCounters)would.What;
@@ -336,6 +337,18 @@ public sealed partial class Game
                 if (!Resolver.Players(State, by, holder.Controller, holder.Id).Contains(placer))
                     continue;
             }
+            applicable.Add((replacement, would, holder));
+        }
+        // 616.1: whoever is affected (the controller of the permanent, the player getting them) chooses the order the
+        // replacements apply in, one at a time; offered with those that add before those that multiply, which gives the most.
+        var affected = onObject?.Controller ?? evt switch { PoisonChanged poison => poison.Player, EnergyChanged energy => energy.Player, _ => (PlayerId?)null };
+        while (applicable.Count > 0)
+        {
+            var next = 0;
+            if (applicable.Count > 1 && affected is { } orderer)
+                next = Math.Clamp(Decide(new ChooseOne(orderer, $"Apply which replacement to the {kind} counters first?", applicable.Select(x => x.Holder.Card.Name).ToImmutableList())).Index, 0, applicable.Count - 1);
+            var (replacement, _, holder) = applicable[next];
+            applicable.RemoveAt(next);
             var subject = onObject is not null ? TargetRef.Of(onObject.Id) : TargetRef.Of(holder.Controller);
             var (instead, then) = PutInstead(replacement.Instead);
             var ctx = StandingContext(holder, amount, subject);
