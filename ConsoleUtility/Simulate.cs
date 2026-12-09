@@ -79,8 +79,10 @@ static class Simulate
                 finished++;
                 turns += game.State.Turn;
             }
-            catch (Exception ex)
+            catch (Exception thrown)
             {
+                // The timed run wraps what the game threw.
+                var ex = thrown is AggregateException { InnerException: { } inner } ? inner : thrown;
                 var frame = ex.StackTrace?.Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x.Contains("MTGEngine")) ?? "?";
                 var key = $"{ex.GetType().Name} {frame}";
                 var involved = string.Join(", ", game.State.Objects.Values.Where(x => x.Zone is Zone.Stack or Zone.Battlefield && !x.Card.IsLand).Select(x => x.Card.Name).Distinct().Take(8));

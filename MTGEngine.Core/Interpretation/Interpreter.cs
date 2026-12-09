@@ -2704,8 +2704,11 @@ public static class Interpreter
         {
             if (target.IsPlayer)
                 return target.Player;
-            if (ctx.State.Object(target.Object.Value) is { } obj)
+            if (target.IsObject && ctx.State.Object(target.Object.Value) is { } obj)
                 return obj.Controller;
+            // "Counter target activated ability unless its controller pays {2}": an ability on the stack is its controller's.
+            if (target.IsAbility && ctx.State.Stack.FirstOrDefault(x => x.Id == target.Ability.Value) is { } item)
+                return item.Controller;
         }
         if (ctx.Last?.FirstOrDefault(x => x.IsPlayer) is { IsPlayer: true } last)
             return last.Player;
