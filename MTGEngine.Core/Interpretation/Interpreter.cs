@@ -1547,6 +1547,12 @@ public static class Interpreter
                     game.RestrictRecentMana(ctx.Controller, restriction, maker);
                 return ctx;
 
+            // "You may pay {w} to end this effect": the cost is recorded on the permanent (Game.EndEffectByPaying).
+            case PayToEnd { Cost: PayMana endCost }:
+                if (ctx.Source is { } ending && state.Object(ending) is { Zone: Zone.Battlefield })
+                    game.Emit(new ChoiceRecorded(ending, Game.PayToEndChoice, string.Concat(endCost.Symbols)));
+                return ctx;
+
             // "Until end of turn, you don't lose this mana as steps and phases end."
             case ManaDoesntEmpty { Duration: null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } }:
                 game.Emit(new ManaKept(ctx.Controller, state.Turn));

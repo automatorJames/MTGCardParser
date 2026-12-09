@@ -474,6 +474,9 @@ public sealed record SameIsTrueFor(IReadOnlyList<KeywordInstance> Keywords = nul
 /// <summary>Playing with the top card of a library revealed.</summary>
 public sealed record PlayWithTopCardRevealed(Selector Player) : Effect;
 
+/// <summary>"You may pay {w} to end this effect": the closing step of an ability whose lasting effects hold until their controller pays to end them.</summary>
+public sealed record PayToEnd(Cost Cost) : Effect;
+
 /// <summary>A granted keyword's cost defined as the card's mana cost: "the madness cost is equal to its mana cost".</summary>
 public sealed record KeywordCostIsManaCost(string Keyword, Selector Of) : Effect;
 

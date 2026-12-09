@@ -928,6 +928,7 @@ public sealed partial class Game
 
         actions.AddRange(FaceUpActions(player));
         actions.AddRange(UnlockActions(player, sorcerySpeed));
+        actions.AddRange(EndEffectActions(player));
         actions.AddRange(ForetellActions(player, sorcerySpeed));
         actions.AddRange(PlotActions(player, sorcerySpeed));
         actions.AddRange(SneakActions(player));
@@ -1005,6 +1006,9 @@ public sealed partial class Game
             foreach (var ability in abilities)
             {
                 index++;
+                // "This creature loses this ability and becomes an aura …; you may pay {w} to end this effect."
+                if (LostWhileRunning(obj, ability))
+                    continue;
                 // "Activate only as a sorcery" follows the ability it limits.
                 var limits = index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits following ? following.Timings.ToList() : [];
                 var sorceryOnly = limits.Any(t => t.Kind == nameof(TimingKind.SorcerySpeed));
@@ -1756,6 +1760,9 @@ public sealed partial class Game
                 return;
             case UnlockDoor unlock:
                 Unlock(unlock.Room, player);
+                return;
+            case EndEffect end:
+                EndEffectByPaying(end.Permanent, player);
                 return;
             case ActivateAbility activate:
                 Activate(activate.Source, activate.Index, player);
