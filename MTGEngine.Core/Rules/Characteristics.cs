@@ -94,7 +94,9 @@ public sealed record Characteristics(
     /// the chosen color", "Humans you control have protection from creatures of the chosen type".
     /// </summary>
     static string ChosenBySource(string named, GameObject source, GameObject affected) =>
-        source is null || source.Id == affected.Id ? named : named switch
+        // "Enchanted creature has landwalk of the chosen type", "this creature has …": the land type its source chose.
+        named == global::MTGEngine.Core.Keywords.ChosenTypeLandwalk ? (source?.Chosen("LandType") is { } landType ? landType + "walk" : named)
+        : source is null || source.Id == affected.Id ? named : named switch
         {
             "ProtectionFromTheChosenColor" when global::MTGEngine.Core.Colors.OfName(source.Chosen("Color")) is { } color => global::MTGEngine.Core.Keywords.ProtectionFrom + color,
             "ProtectionFromCreaturesOfTheChosenType" when source.Chosen("CreatureType") is { } type => global::MTGEngine.Core.Keywords.ProtectionFrom + global::MTGEngine.Core.Keywords.OfType + type,

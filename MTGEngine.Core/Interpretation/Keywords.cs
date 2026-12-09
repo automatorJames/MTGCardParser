@@ -101,10 +101,20 @@ public static class Keywords
     /// "the color of its controller's choice", "artifacts or the color of your choice" are chosen by <paramref name="chooser"/>;
     /// "the chosen color" is the color chosen for the effect's source. Other keywords' names are as written.
     /// </summary>
+    /// <summary>"Landwalk of the chosen type": the keyword's name until the type its source chose is read in.</summary>
+    public const string ChosenTypeLandwalk = "ChosenTypewalk";
+
     public static IEnumerable<string> NamesChosenNow(KeywordInstance keyword, EffectContext ctx, PlayerId chooser)
     {
         foreach (var named in KeywordAbilities.NamesOf(keyword))
         {
+            // "This creature gains landwalk of the chosen type until end of turn": the type the source chose, now.
+            if (named == ChosenTypeLandwalk)
+            {
+                if (ctx.Source is { } source && ctx.State.Object(source)?.Chosen("LandType") is { } landType)
+                    yield return landType + "walk";
+                continue;
+            }
             if (!named.StartsWith(ProtectionFrom, StringComparison.Ordinal))
             {
                 yield return named;
