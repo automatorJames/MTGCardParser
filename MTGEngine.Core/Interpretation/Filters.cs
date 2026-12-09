@@ -425,7 +425,7 @@ public static class Filters
                 try
                 {
                     var otherTraits = other.Id == obj.Id ? traits : Characteristics.Of(state, other);
-                    return Compare(CharacteristicValue(compared.Characteristic, obj, traits), compared.Comparison, CharacteristicValue(compared.OtherCharacteristic, other, otherTraits));
+                    return Compare(CharacteristicValue(compared.Characteristic, obj, traits), compared.Comparison, CharacteristicValue(compared.OtherCharacteristic ?? compared.Characteristic, other, otherTraits));
                 }
                 finally { _comparing--; }
             }
@@ -619,12 +619,18 @@ public static class Filters
         };
     }
 
+    /// <summary>The characteristics <see cref="CharacteristicValue"/> reads; any other would read as 0.</summary>
+    public static readonly IReadOnlySet<string> KnownCharacteristics = new HashSet<string> { "Power", "Toughness", "ManaValue", "BasePower", "BaseToughness", "Loyalty" };
+
     public static int CharacteristicValue(string characteristic, GameObject obj, Characteristics traits) =>
         characteristic switch
         {
             "Power" => traits.Power,
             "Toughness" => traits.Toughness,
             "ManaValue" => obj.Card.ManaCost.ManaValue,
+            // "With power greater than its base power".
+            "BasePower" => traits.BasePower ?? obj.Card.Power ?? 0,
+            "BaseToughness" => traits.BaseToughness ?? obj.Card.Toughness ?? 0,
             // "Deals damage equal to its loyalty."
             "Loyalty" => obj.CountersOf("loyalty"),
             _ => 0,

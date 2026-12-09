@@ -17,7 +17,9 @@ public sealed record Characteristics(
     ImmutableHashSet<string> Restrictions,
     ImmutableList<Ability> Abilities,
     ImmutableList<CombatRule> CombatRules = null,
-    ImmutableHashSet<string> Supertypes = null)
+    ImmutableHashSet<string> Supertypes = null,
+    int? BasePower = null,
+    int? BaseToughness = null)
 {
     public ImmutableList<CombatRule> Rules => CombatRules ?? ImmutableList<CombatRule>.Empty;
 
@@ -296,6 +298,11 @@ public sealed record Characteristics(
             }
         }
 
+        // Base power and toughness: as set by the card and by effects that set them, before counters and pumps modify them
+        // ("each with power greater than its base power").
+        var basePower = power;
+        var baseToughness = toughness;
+
         // Every +X/+Y counter counts, not only +1/+1 and -1/-1: Wall of Roots' -0/-1, a +1/+0 or a +0/+2.
         foreach (var (kind, count) in obj.CounterMap)
             if (StatCounter(kind) is var (dp, dt))
@@ -475,7 +482,7 @@ public sealed record Characteristics(
             if (effect is CantHaveKeywords cant)
                 foreach (var keyword in cant.Keywords)
                     keywords.Remove(CardDefinition.Normalize(keyword));
-        return new Characteristics(power, toughness, keywords.ToImmutable(), types, subtypes, colors, lost, restrictions.ToImmutable(), abilities.ToImmutable(), rules.ToImmutable(), supertypes);
+        return new Characteristics(power, toughness, keywords.ToImmutable(), types, subtypes, colors, lost, restrictions.ToImmutable(), abilities.ToImmutable(), rules.ToImmutable(), supertypes, BasePower: basePower, BaseToughness: baseToughness);
     }
 
     /// <summary>The abilities an object has now: printed, granted for a while, and granted by statics on the battlefield.</summary>

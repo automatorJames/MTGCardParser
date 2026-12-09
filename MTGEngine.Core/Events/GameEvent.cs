@@ -41,7 +41,8 @@ public sealed record ManaPaid(PlayerId Player, ManaPool Remaining, ImmutableList
 public sealed record ManaRestricted(PlayerId Player, RestrictedMana Mana) : GameEvent;
 /// <summary>A player's unspent mana is lost, but for what a rule keeps (<c>Keep</c>, <c>KeepRestricted</c>).</summary>
 public sealed record PoolEmptied(PlayerId Player, ManaPool Keep = null, ImmutableList<RestrictedMana> KeepRestricted = null) : GameEvent;
-public sealed record LandPlayed(PlayerId Player, ObjectId Land) : GameEvent;
+/// <summary>A land played; <paramref name="From"/> is where it was played from ("from anywhere other than your hand").</summary>
+public sealed record LandPlayed(PlayerId Player, ObjectId Land, Zone From = Zone.Hand) : GameEvent;
 public sealed record SpellCast(StackItem Item) : GameEvent;
 public sealed record AbilityActivated(StackItem Item) : GameEvent;
 /// <summary>Hidden cards were shown: to <paramref name="To"/> only ("look at"), or to every player.</summary>

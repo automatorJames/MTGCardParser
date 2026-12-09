@@ -1753,8 +1753,9 @@ public sealed partial class Game
                 // A modal card's back-face land is played as that face.
                 if (land.Back && State.Object(land.Card) is { Transformed: false, Card.Back: not null })
                     Emit(new Transformed(land.Card));
+                var playedFrom = State.Object(land.Card)?.Zone ?? Zone.Hand;
                 MoveToZone(land.Card, Zone.Battlefield, player);
-                Emit(new LandPlayed(player, land.Card));
+                Emit(new LandPlayed(player, land.Card, playedFrom));
                 return;
             case CastSpell { Alternative: SuspendCast } suspend:
                 Suspend(suspend.Card, player);

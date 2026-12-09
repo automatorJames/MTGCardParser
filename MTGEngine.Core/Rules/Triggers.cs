@@ -482,6 +482,13 @@ public static class Triggers
             case PlayerEvent { Event: "PlaysALandOrCastsASpell" } castsOrPlays when evt is SpellCast { Item: var castItem }:
                 return new Matched(PlayerIs(castsOrPlays.Player, castItem.Controller, source), castItem.Spell is { } castSpellId ? TargetRef.Of(castSpellId) : TargetRef.Of(castItem.Controller));
 
+            // "Whenever you play a land or cast a spell from anywhere other than your hand".
+            case PlayerEvent { Event: "PlaysALandOrCastsASpellNotFromHand" } elsewhere when evt is LandPlayed { From: not Zone.Hand } landElsewhere:
+                return new Matched(PlayerIs(elsewhere.Player, landElsewhere.Player, source), TargetRef.Of(landElsewhere.Land));
+            case PlayerEvent { Event: "PlaysALandOrCastsASpellNotFromHand" } castElsewhere when evt is SpellCast { Item: { Spell: { } spellElsewhere } elsewhereItem }
+                && after.Object(spellElsewhere) is { } castCard && !castCard.WasCastWith("FromHand"):
+                return new Matched(PlayerIs(castElsewhere.Player, elsewhereItem.Controller, source), TargetRef.Of(spellElsewhere));
+
             case PlayerEvent { Event: "PlaysALand" } plays when evt is LandPlayed land:
                 return new Matched(PlayerIs(plays.Player, land.Player, source), TargetRef.Of(land.Land));
 
