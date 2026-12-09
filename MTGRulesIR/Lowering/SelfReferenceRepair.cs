@@ -173,7 +173,12 @@ public static class SelfReferenceRepair
             // "Manifest dread, then attach this equipment to that creature", "create a 1/1 token, then attach this to it".
             if (made)
                 step = (Effect)Rewrite(step, node => node is Reference { Text: "it" or "that creature" or "that token" } that && that.Binding is null ? _thoseMade : node);
-            if (i > 0 && step is ChangeZone { Objects: Self } move && FindsOtherCards(steps[i - 1]))
+            // "Search your library for a card named …, reveal it, and put it into your hand": what was found, revealed, then moved.
+            var previous = i > 0 ? repaired?[i - 1] ?? steps[i - 1] : null;
+            if (previous is not null && step is Reveal { What: Self } shown && FindsOtherCards(previous))
+                step = shown with { What = _thoseCards };
+            // "… reveal it, then shuffle and put the card on top": a shuffle between doesn't change what "it" is.
+            if (previous is not null && step is ChangeZone { Objects: Self } move && (FindsOtherCards(previous) || found && previous is Shuffle))
                 step = move with { Objects = _thoseCards };
             // "Tap that creature and it doesn't untap …", "destroy that creature. it can't be regenerated": "it" is what was just tapped or destroyed.
             if (i > 0 && step is DoesntUntap { Objects: Self } held && steps[i - 1] is Tap { Objects: not (Self or null) } tapped)
@@ -254,6 +259,8 @@ public static class SelfReferenceRepair
             Reveal { What: not (Self or null) } => true,
             LookAt { What: not (Self or null) } => true,
             SearchLibrary => true,
+            // "You may search your library and/or graveyard for …, reveal it, and put it into your hand".
+            Optional { Effect: SearchLibrary } => true,
             _ => false,
         };
 

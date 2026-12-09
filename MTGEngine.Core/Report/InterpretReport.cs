@@ -230,7 +230,7 @@ public static class InterpreterSupport
     [
         "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "Supertype", "ManaColor",
         "ColorCount", "Colorfulness", "ManaValueParity", "TapState", "CardState", "CombatState", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
-        "LeftoverCards", "AffectedThisWay", "BattlefieldScope", "TargetPlayerProviso", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards",
+        "LeftoverCards", "AffectedThisWay", "BattlefieldScope", "TargetPlayerProviso", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards", "AbilityPresence",
     ];
 
     /// <summary>The ways of casting the engine records on a spell (Casting.CastFace), which "if this spell was cast using …" reads.</summary>
@@ -577,7 +577,7 @@ public static class InterpreterSupport
             Phasing { Duration: not (null or UntilThisLeaves) } => "Phasing.Duration",
             AssignsNoCombatDamage { Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "AssignsNoCombatDamage.Duration",
             ActedOn { Action: not ("Cast" or "Drawn" or "Discarded" or "CycledOrDiscarded" or "Sacrificed" or "PutIntoAGraveyardFromTheBattlefield" or "Descended" or "Attacked") } or ActedOn { Span: not ("ThisTurn" or null) } => "ActedOn",
-            DistinctCount { Aspect: not ("Color" or "Colors" or "CardType" or "CardTypes" or "CreatureType" or "CreatureTypes" or "Name" or "Names" or "BasicLandTypes" or "BasicLandType" or "ManaValues" or "ManaValue" or "ManaCosts" or "ManaCost" or "PermanentTypes" or "Power" or "Powers") } distinct => $"DistinctCount.{distinct.Aspect}",
+            DistinctCount { Aspect: not ("Color" or "Colors" or "CardType" or "CardTypes" or "CreatureType" or "CreatureTypes" or "Name" or "Names" or "BasicLandTypes" or "BasicLandType" or "ManaValues" or "ManaValue" or "ManaCosts" or "ManaCost" or "PermanentTypes" or "Power" or "Powers" or "CounterKinds" or "CounterKind") } distinct => $"DistinctCount.{distinct.Aspect}",
             DistributeCounters { Among: not ObjectSelector } => "DistributeCounters.Untargeted",
             ExtraLandPlays { EachTurn: false } oneTurn when !(oneTurn.Duration is null or ThisTurn && oneTurn.Count is Fixed or Variable) => "ExtraLandPlays.Duration",
             ExtraLandPlays { EachTurn: true, Count: not (Fixed or Special { Kind: "AnyNumber" }) } => "ExtraLandPlays.Count",

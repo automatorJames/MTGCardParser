@@ -279,6 +279,10 @@ public static class Filters
             "Manner" => true,
             // "Abilities", "an ability": the kind of thing, read with what it's an ability of.
             "AbilitiesWord" => true,
+            // "Creatures with no abilities": neither abilities nor keywords, as they are now.
+            "AbilityPresence" when qualifier.Quality == "NoAbilities" => traits is { } now
+                ? now.Abilities.Count == 0 && now.Keywords.Count == 0
+                : obj.Card.Abilities.Count == 0,
             "Position" => true,
             "Provenance" => true,
             "AttachedBy" => true,

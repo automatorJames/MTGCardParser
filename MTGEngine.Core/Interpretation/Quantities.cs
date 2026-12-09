@@ -388,6 +388,8 @@ public static class Quantities
                     "ManaCosts" or "ManaCost" => objects.Select(x => CostKey(x.Card.ManaCost)).Distinct().Count(),
                     "Power" or "Powers" => objects.Select(x => Characteristics.Of(ctx.State, x).Power).Distinct().Count(),
                     "PermanentTypes" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Types).Where(_permanentTypes.Contains).Distinct().Count(),
+                    // "Three or more different kinds of counters among creatures you control."
+                    "CounterKinds" or "CounterKind" => objects.SelectMany(x => (x.Counters ?? ImmutableDictionary<string, int>.Empty).Where(c => c.Value > 0).Select(c => c.Key)).Distinct().Count(),
                     _ => null,
                 };
             }
