@@ -935,6 +935,8 @@ public sealed partial class Game
             Exile { Objects: ObjectSelector { Binding: { } binding } } => binding,
             ChangeZone { Objects: ObjectSelector { Binding: { } binding } } => binding,
             Tap { Objects: ObjectSelector { Binding: { } binding } } => binding,
+            // "Choose a creature you control or reveal a creature card from your hand": the one beheld.
+            KeywordAction { Actions: [{ Keyword: "Behold" }], Objects: ObjectSelector { Binding: { } binding } } => binding,
             _ => null,
         };
 
