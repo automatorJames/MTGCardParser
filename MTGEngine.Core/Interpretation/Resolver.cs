@@ -396,7 +396,8 @@ public static class Resolver
             return named.Count > 0 ? named : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         }
         // "You may cast a spell from among them": what the step before looked at, revealed or exiled; "from among cards exiled with this".
-        if (filter.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "FromAmongCards") is { } fromAmong)
+        // (Not among them, "creatures you control" other than those just taken, is a filter on the usual objects.)
+        if (filter.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "FromAmongCards") is { Negated: false } fromAmong)
         {
             var state = ctx.State;
             return fromAmong.Quality == "AmongExiledWithThis"
@@ -739,7 +740,8 @@ public static class Resolver
 
 /// <summary>A target the player chooses when casting or activating: the selector that asks for it, where it appears, and the binding it gives.</summary>
 /// <param name="Sized">"X target creatures": what says how many, where it isn't a number — the x chosen, or what "where x is …" defines.</param>
-public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, int Count, Quantity Sized = null);
+/// <param name="ChosenBy">"Its controller chooses target permanent …": the player who chooses it, where that isn't the ability's controller.</param>
+public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, int Count, Quantity Sized = null, Selector ChosenBy = null);
 
 public static class TargetSlots
 {
@@ -766,6 +768,15 @@ public static class TargetSlots
             foreach (var lasting in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<Lasting>())
                 if (lasting.Effect is Delayed { Effect: { } fires })
                     later.UnionWith(MTGRulesIR.Lowering.NodeWalker.Nodes(fires, x => x is not Ability));
+        // "Whenever an artifact, creature, or enchantment enters, its controller chooses target permanent another player
+        // controls …": a target the ability's controller doesn't choose.
+        var choosers = new Dictionary<IrNode, Selector>(ReferenceEqualityComparer.Instance);
+        foreach (var root in roots)
+            foreach (var choose in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<ChooseEffect>())
+                if (choose.Chooser is PlayerSelector { Kind: PlayerKind.ControllerOf } chooser)
+                    foreach (var from in choose.From ?? [])
+                        if (from is ObjectSelector { Quantifier: Quantifier.Target })
+                            choosers.TryAdd(from, chooser);
         foreach (var root in roots)
             // An ability the effect grants or a token has ("gains '{t}: this creature fights another target creature'") chooses its targets when it's used.
             foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability && !later.Contains(x)))
@@ -775,7 +786,7 @@ public static class TargetSlots
                         // "Each of one or two target creatures": up to two, at least one.
                         yield return new TargetSlot(objects, objects.Binding, objects.UpTo || objects.Count is Special { Kind: "AnyNumber" },
                             objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
-                            objects.Count is Variable { Name: "X" or "x" } variable ? defined.GetValueOrDefault(objects) ?? variable : null);
+                            objects.Count is Variable { Name: "X" or "x" } variable ? defined.GetValueOrDefault(objects) ?? variable : null, choosers.GetValueOrDefault(objects));
                         break;
                     case KeywordAction { Actions: [{ Keyword: "Earthbend" }, ..] } when Fresh(KeywordActions.EarthbendTarget, null):
                         yield return new TargetSlot(KeywordActions.EarthbendTarget, null, false, 1);

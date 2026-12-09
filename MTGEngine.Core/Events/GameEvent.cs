@@ -221,6 +221,9 @@ public static class Reducer
         return state.Activations.Keys.Where(x => x.StartsWith(prefix, StringComparison.Ordinal)).ToList();
     }
 
+    /// <summary>A delayed trigger waiting for control of something to be lost ("when you lose control of that equipment this turn").</summary>
+    static bool WaitsForControlLost(DelayedTrigger trigger) => trigger.When is ObjectEvent { Events: { } events } && events.Contains("ControlLost");
+
     public static GameState Apply(GameState state, GameEvent evt)
     {
         var next = ApplyCore(state, evt);
@@ -248,6 +251,8 @@ public static class Reducer
                     Turn = turn.Turn,
                     ActivePlayer = turn.Player,
                     ExtraTurn = turn.Extra,
+                    // What waited through the last turn's cleanup ("when you lose control of that equipment this turn") ends with it.
+                    Delayed = state.DelayedTriggers.Any(x => x.ExpiresAfterTurn < turn.Turn && WaitsForControlLost(x)) ? state.DelayedTriggers.RemoveAll(x => x.ExpiresAfterTurn < turn.Turn && WaitsForControlLost(x)) : state.Delayed,
                     Step = Step.Untap,
                     Priority = turn.Player,
                     ConsecutivePasses = 0,
@@ -667,7 +672,9 @@ public static class Reducer
                 return state with
                 {
                     Temporary = state.Temporary.RemoveAll(x => x.UntilEndOfTurn is { } until && until <= expired.Turn),
-                    Delayed = state.DelayedTriggers.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
+                    // "When you lose control of that equipment this turn": control for the turn ends now, in the cleanup step
+                    // (514.2), still this turn, so such a trigger waits for the turn's end (TurnBegan).
+                    Delayed = state.DelayedTriggers.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn && !(after == expired.Turn && WaitsForControlLost(x))),
                     Shields = state.ShieldList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
                     Permissions = state.PermissionList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),
                     ZoneReplacements = state.ZoneReplacementList.RemoveAll(x => x.ExpiresAfterTurn is { } after && after <= expired.Turn),

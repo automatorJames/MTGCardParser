@@ -1054,6 +1054,8 @@ public sealed partial class Game
             Exert { Objects: null or Self } => true,
             KeywordAction { Actions: [{ Keyword: "Behold" }], Objects: ObjectSelector } => true,
             KeywordAction { Actions: [{ Keyword: "Blight" or "CollectEvidence" }] } => true,
+            // "Cumulative upkeep—gain control of a land you don't control."
+            GainControl { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count }, Duration: null } => true,
             _ => false,
         };
 
@@ -1206,6 +1208,9 @@ public sealed partial class Game
                         return Matching(objects, o => remove.Counters.Kind is { } kind ? o.CountersOf(kind) > 0 : o.CounterMap.Count > 0) >= 1;
                     case PutCounters { Objects: null or Self }:
                         return self is not null;
+                    // "Gain control of a land you don't control", for each age counter: that many such lands to take.
+                    case GainControl { Objects: ObjectSelector objects }:
+                        return Matching(objects, o => o.Zone == Zone.Battlefield) >= Wanted(objects);
                     default:
                         return false;
         }

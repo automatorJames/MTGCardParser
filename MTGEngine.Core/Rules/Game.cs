@@ -2104,6 +2104,8 @@ public sealed partial class Game
             }
             // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can.
             var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosenSoFar, about, amount).Where(c => c.IsPlayer || !targets.Contains(c)).ToImmutableList();
+            // "Its controller chooses target permanent …": that player picks, among what the ability's controller may target.
+            var picker = slot.ChosenBy is { } by && Resolver.Players(by, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, TriggerSubject: about, Last: about is { } subject ? [subject] : null)) is [var named, ..] ? named : player;
             var shared = slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates } ? predicates.OfType<SharedController>().FirstOrDefault()?.Which : null;
             // "Another target creature with the same controller": as the object targets chosen before it.
             if (slot.Selector is ObjectSelector { Filter.With: { } after } && after.OfType<SharedController>().Any(s => s.Which == "WithEarlier"))
@@ -2139,7 +2141,7 @@ public sealed partial class Game
                 var left = candidates.Where(c => candidates.Any(o => !o.Equals(c) && Alike(c, o))).ToImmutableList();
                 while (alike.Count < slot.Count && left.Count > 0)
                 {
-                    alike.Add(Decide(new ChooseTargets(player, "Choose a target", left, 1, 1, source, slot.Selector)).Targets?.FirstOrDefault(left.Contains) ?? left[0]);
+                    alike.Add(Decide(new ChooseTargets(picker, "Choose a target", left, 1, 1, source, slot.Selector)).Targets?.FirstOrDefault(left.Contains) ?? left[0]);
                     left = left.Where(c => !alike.Contains(c) && alike.All(a => Alike(a, c))).ToImmutableList();
                 }
                 if (alike.Count < Math.Max(exactly, slot.UpTo ? 0 : 2))
@@ -2156,7 +2158,7 @@ public sealed partial class Game
                 var left = candidates.Where(c => c.IsObject).ToImmutableList();
                 while (apart.Count < slot.Count && left.Count > 0)
                 {
-                    var picked = Decide(new ChooseTargets(player, "Choose a target", left, Math.Min(min, 1), 1, source, slot.Selector)).Targets?.Where(left.Contains).Take(1).ToList() ?? [];
+                    var picked = Decide(new ChooseTargets(picker, "Choose a target", left, Math.Min(min, 1), 1, source, slot.Selector)).Targets?.Where(left.Contains).Take(1).ToList() ?? [];
                     if (picked.Count == 0 && min == 0)
                         break;
                     apart.Add(picked.Count > 0 ? picked[0] : left[0]);
@@ -2183,13 +2185,13 @@ public sealed partial class Game
                         return null;
                     candidates = enough;
                 }
-                var first = Decide(new ChooseTargets(player, "Choose a target", candidates, 1, 1, source, slot.Selector)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+                var first = Decide(new ChooseTargets(picker, "Choose a target", candidates, 1, 1, source, slot.Selector)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
                 var whose = first.IsObject ? State.Object(first.Object.Value)?.Controller : null;
                 candidates = candidates.Where(c => c.Equals(first) || c.IsObject && State.Object(c.Object.Value)?.Controller == whose).ToImmutableList();
                 max = Math.Min(slot.Count, candidates.Count);
                 min = slot.UpTo ? 0 : exactly > 0 ? exactly : Math.Min(1, max);
             }
-            var chosen = Decide(new ChooseTargets(player, "Choose a target", candidates, min, max, source, slot.Selector)).Targets?.Where(candidates.Contains).Distinct().Take(max).ToList() ?? [];
+            var chosen = Decide(new ChooseTargets(picker, "Choose a target", candidates, min, max, source, slot.Selector)).Targets?.Where(candidates.Contains).Distinct().Take(max).ToList() ?? [];
             if (chosen.Count < min)
                 chosen = candidates.Take(min).ToList();
             targets.AddRange(chosen);
@@ -3095,6 +3097,10 @@ public sealed partial class Game
         if (zone == Zone.Graveyard && obj.Zone == Zone.Battlefield && obj.CountersOf(FinalityCounter) > 0)
             zone = Zone.Exile;
         var to = controller ?? (zone == Zone.Battlefield ? obj.Controller : obj.Owner);
+        // "This enchantment enters under the control of an opponent of your choice": chosen by whoever it would enter under.
+        if (zone == Zone.Battlefield && obj.Zone != Zone.Battlefield && EntersUnderAnOpponent(obj.Card) && State.OpponentsOf(to).ToImmutableList() is { Count: > 0 } opponents)
+            to = opponents.Count == 1 ? opponents[0]
+                : opponents[Math.Clamp(Decide(new ChooseOne(to, $"Choose the opponent {obj.Card.Name} enters under the control of", opponents.Select(x => State.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];
 
         List<Effect> onEntry = [];
         if (zone == Zone.Battlefield)
@@ -3153,6 +3159,12 @@ public sealed partial class Game
                 UnlockEnteringDoor(id);
         }
     }
+
+    /// <summary>The state of "enters under the control of an opponent of your choice".</summary>
+    public const string UnderAnOpponentsControl = "UnderAnOpponentsControl";
+
+    static bool EntersUnderAnOpponent(CardDefinition card) =>
+        card.Abilities.Any(x => x is ReplacementAbility { Effect: EntersBattlefield { Objects: null or Self, If: null, States: { } states } } && states.Contains(UnderAnOpponentsControl));
 
     /// <summary>What happens as a permanent enters under the replacements <see cref="EntryReplacements"/> found: counters, choices, what it devours.</summary>
     void Entered(ObjectId id, PlayerId controller, List<Effect> onEntry, int xPaid = 0)

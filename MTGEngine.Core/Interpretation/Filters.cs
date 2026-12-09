@@ -47,6 +47,9 @@ public static class Filters
     public static IEnumerable<string> NameableNames(CardDefinition card) =>
         string.IsNullOrEmpty(card?.Name) ? [] : card.Name.Split(FaceSeparator);
 
+    /// <summary>A shared characteristic that is one of some card types only: "CardType:Artifact,Creature" ("shares one of those types with it").</summary>
+    public const string SharedTypePrefix = "CardType:";
+
     /// <summary>Whether <paramref name="obj"/> satisfies <paramref name="filter"/>, read from the point of view of <paramref name="you"/> (the controller of the ability) and <paramref name="source"/> (the object it's on).</summary>
     public static bool Matches(GameState state, ObjectFilter filter, GameObject obj, PlayerId you, ObjectId? source, ObjectId? other = null, bool withStatics = true, EffectContext ctx = null)
     {
@@ -670,6 +673,10 @@ public static class Filters
                         "Color" => traits.Colors.Overlaps(theirs.Colors),
                         "CreatureType" => traits.Subtypes.Where(x => !Characteristics.IsLandType(x)).Any(theirs.Subtypes.Contains),
                         "CardType" or "PermanentType" => traits.Types.Overlaps(theirs.Types),
+                        // "Target permanent an opponent controls that shares one of those types with it" after "target artifact,
+                        // creature, or land you control": a card type both have among those named ("CardType:Artifact,Creature,Land").
+                        var named when named.StartsWith(SharedTypePrefix, StringComparison.Ordinal) =>
+                            named[SharedTypePrefix.Length..].Split(',').Any(type => traits.Types.Contains(type) && theirs.Types.Contains(type)),
                         // "A creature card with the same total power and toughness" as the creature that entered, as it is now.
                         "TotalPowerAndToughness" => Characteristics.Of(state, other) is var current && traits.Power + traits.Toughness == current.Power + current.Toughness,
                         _ => false,

@@ -1845,11 +1845,37 @@ public static class Interpreter
                 game.Emit(new ManaKept(ctx.Controller, state.Turn));
                 return ctx;
 
+            // "Each player gains control of all permanents they own": each player, of what "they" names for that player.
+            case GainControl { Player: PlayerSelector { Kind: PlayerKind.EachPlayer } } each when MentionsThatPlayer(each.Objects):
+            {
+                ImmutableList<TargetRef> gained = [];
+                // (Already taken player by player, EachUnnamedPlayer, the one acting is the one.)
+                foreach (var one in ctx.Acting is { } acting ? [acting] : Resolver.Players(each.Player, ctx))
+                {
+                    var theirs = Resolver.Objects(each.Objects, ctx with { Acting = one });
+                    if (!game.GainControl(theirs, one, each.Duration, ctx))
+                        return Skipped(game, each, "control change duration", ctx);
+                    gained = gained.AddRange(theirs.Select(TargetRef.Of));
+                }
+                return ctx with { Last = gained };
+            }
+
+            // "Each player gains control of each land they own that you control": each of them goes to its owner.
+            case GainControl { Player: PlayerSelector { Kind: PlayerKind.OwnerOf, Of: Reference { Binding: null, Text: "its" } } } owners:
+            {
+                var objects = Resolver.Objects(owners.Objects, ctx);
+                foreach (var id in objects)
+                    if (state.Object(id) is { } owned && !game.GainControl([id], owned.Owner, owners.Duration, ctx))
+                        return Skipped(game, owners, "control change duration", ctx);
+                return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
+            }
+
             case GainControl control:
             {
                 var players = Resolver.Players(control.Player, ctx);
                 var player = players.Count > 0 ? players[0] : ctx.Controller;
-                var objects = Resolver.Objects(control.Objects, ctx);
+                // "Gain control of a land you don't control": one of them, chosen.
+                var objects = control.Objects is ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count } ? Resolver.ForEffect(control.Objects, ctx) : Resolver.Objects(control.Objects, ctx);
                 if (!game.GainControl(objects, player, control.Duration, ctx))
                     return Skipped(game, control, "control change duration", ctx);
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
@@ -3062,6 +3088,7 @@ public static class Interpreter
             Exile { Objects: ObjectSelector selector } exile => exile with { Objects = Many(selector, times) },
             ChangeZone { Objects: ObjectSelector selector } move => move with { Objects = Many(selector, times) },
             Tap { Objects: ObjectSelector selector } tap => tap with { Objects = Many(selector, times) },
+            GainControl { Objects: ObjectSelector selector } gain => gain with { Objects = Many(selector, times) },
             Discard { Count: Fixed { Value: var discarded } } discard => discard with { Count = new Fixed(discarded * times) },
             Mill { Count: Fixed { Value: var milled } } mill => mill with { Count = new Fixed(milled * times) },
             _ => action,
