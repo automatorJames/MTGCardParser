@@ -34,6 +34,28 @@ public sealed partial class Game
         return copies.ToImmutableList();
     }
 
+    /// <summary>
+    /// "Copy that spell for each other creature you control that the spell could target. Each copy targets a different one
+    /// of those creatures": a spell with one target slot, copied once for each legal target for it that <paramref name="among"/>
+    /// takes in, other than what it targets now, each copy aimed at one of them.
+    /// </summary>
+    public ImmutableList<ObjectId> CopyForEachTarget(ObjectId spell, PlayerId controller, Func<TargetRef, bool> among)
+    {
+        var item = State.Stack.LastOrDefault(x => x.Spell == spell);
+        if (item is null || TargetSlots.Of(item.Effects).ToList() is not [var slot])
+            return [];
+        var others = TargetSlots.Candidates(slot, this, controller, item.Source).Where(x => !item.Targets.Contains(x) && among(x)).ToList();
+        List<ObjectId> copies = [];
+        foreach (var target in others)
+            foreach (var copy in CopySpell(spell, controller, 1, false))
+            {
+                if (State.Stack.LastOrDefault(x => x.Spell == copy) is { } copied)
+                    Emit(new TargetsChanged(copied.Id, [target], [1]));
+                copies.Add(copy);
+            }
+        return copies.ToImmutableList();
+    }
+
     /// <summary>New targets for a stack item's target slots, chosen by <paramref name="chooser"/>; null when a required slot has none.</summary>
     ImmutableList<TargetRef> RetargetFor(StackItem item, PlayerId chooser)
     {

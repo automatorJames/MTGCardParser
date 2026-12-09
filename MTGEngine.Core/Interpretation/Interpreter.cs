@@ -1828,9 +1828,18 @@ public static class Interpreter
                 if (spells.Count == 0 && ctx.TriggerSubject is { IsObject: true } subject)
                     spells = [subject.Object.Value];
                 var times = copy.Times is null ? 1 : Quantities.Evaluate(copy.Times, ctx) ?? 1;
+                // "That player copies that spell": the caster, for a trigger on a spell cast.
+                var copier = copy.Controller is null ? ctx.Controller : Resolver.Players(copy.Controller, ctx).FirstOrDefault(ctx.Controller);
                 List<TargetRef> copies = [];
                 foreach (var spell in spells.Where(id => state.Object(id)?.Zone == Zone.Stack))
-                    copies.AddRange(game.CopySpell(spell, ctx.Controller, times, copy.NewTargets).Select(TargetRef.Of));
+                    if (copy.ForEachTarget is { } each)
+                    {
+                        // "For each other creature you control that the spell could target": judged as the copier sees it.
+                        var judged = ctx with { Controller = copier };
+                        copies.AddRange(game.CopyForEachTarget(spell, copier, target => AmongTargets(each, target, judged)).Select(TargetRef.Of));
+                    }
+                    else
+                        copies.AddRange(game.CopySpell(spell, copier, times, copy.NewTargets).Select(TargetRef.Of));
                 var abilities = Resolver.Abilities(copy.Spell, ctx);
                 // "Copy that ability" after a payment between: the ability whose activation set the trigger off.
                 if (abilities.Count == 0 && copies.Count == 0 && ctx.Binds.TryGetValue(Game.ActivatedAbilityBinding, out var activated))
@@ -2682,6 +2691,17 @@ public static class Interpreter
         if (ctx.Source is { } source && game.State.Object(source) is not null)
             game.Emit(new ChoiceRecorded(source, Game.CountersRemoved, removed.ToString()));
     }
+
+    /// <summary>Whether a target a spell could have is one of those <paramref name="among"/> names: an object its filter takes in, or a player when it names players.</summary>
+    static bool AmongTargets(Selector among, TargetRef target, EffectContext ctx) =>
+        among switch
+        {
+            Union union => union.Members.Any(x => AmongTargets(x, target, ctx)),
+            ObjectSelector { Filter: var filter } => target.IsObject && ctx.Game.State.Object(target.Object.Value) is { } obj
+                && (filter is null || Filters.Matches(ctx.Game.State, filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)),
+            PlayerSelector => target.IsPlayer && Resolver.Players(among, ctx).Contains(target.Player.Value),
+            _ => false,
+        };
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)
     {

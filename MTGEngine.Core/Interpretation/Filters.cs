@@ -528,7 +528,9 @@ public static class Filters
                     return false;
                 if (targeting.Target is null)
                     return item.Targets.Count > 0;
-                return item.Targets.Any(target => targeting.Target switch
+                // "That targets only this creature": every target it has is this one.
+                Func<Func<TargetRef, bool>, bool> each = targeting.Count == "Only" ? test => item.Targets.Count > 0 && item.Targets.All(test) : item.Targets.Any;
+                return each(target => targeting.Target switch
                 {
                     Self => target.Object == source,
                     ObjectSelector selector => target.IsObject && state.Object(target.Object.Value) is { } targeted && Matches(state, selector.Filter, targeted, you, source, ctx: ctx),

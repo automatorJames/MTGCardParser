@@ -359,7 +359,12 @@ public sealed record ManaRestriction(string Rule, IReadOnlyList<Playable> Uses) 
 /// <summary>An effect that replaces the usual one: "… instead".</summary>
 public sealed record Instead(Effect Effect) : Effect;
 
-public sealed record CopySpell(Selector Spell, Quantity Times = null, bool NewTargets = false, IrNode Except = null) : Effect;
+/// <remarks>
+/// <see cref="ForEachTarget"/>: "copy that spell for each other creature you control that the spell could target. Each copy
+/// targets a different one of those creatures": a copy for each such legal target other than the spell's own, aimed at it.
+/// <see cref="Controller"/>: who controls the copies ("that player copies that spell"); the ability's controller when null.
+/// </remarks>
+public sealed record CopySpell(Selector Spell, Quantity Times = null, bool NewTargets = false, IrNode Except = null, Selector ForEachTarget = null, Selector Controller = null) : Effect;
 
 public sealed record GetEnergy(Selector Player, Quantity Amount) : Effect;
 
