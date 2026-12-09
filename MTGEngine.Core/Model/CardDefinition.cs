@@ -197,7 +197,7 @@ public sealed record CardDefinition(
     /// <summary>Keywords that change how a spell is cast; their reminder text describes that, not something the spell does.</summary>
     static readonly ImmutableHashSet<string> _castingKeywords =
     [
-        "Flashback", "JumpStart", "Harmonize", "Overload", "Gift", "Awaken", "Storm", "Conspire", "Convoke", "Retrace", "Escape", "Replicate",
+        "Flashback", "JumpStart", "Harmonize", "Overload", "Gift", "Awaken", "Storm", "Gravestorm", "Conspire", "Convoke", "Retrace", "Escape", "Replicate",
         "Splice", "Buyback", "Entwine", "Kicker", "Multikicker", "Cascade", "Delve", "Emerge", "Spectacle", "Surge", "Madness", "Miracle",
         "Foretell", "Disturb", "Casualty", "Bargain", "Cleave", "Squad", "Plot", "Improvise", "Affinity", "Evoke", "Dash", "Blitz", "Prowl", "Rebound", "Suspend", "Fuse", "Aftermath", "Paradigm",
     ];
@@ -787,6 +787,9 @@ public sealed record CardDefinition(
     public bool IsPlaneswalker => Types.Contains("Planeswalker");
     public bool IsAura => Subtypes.Contains("Aura");
     public bool IsEquipment => Subtypes.Contains("Equipment");
+
+    /// <summary>A fortification: attached to a land as equipment is to a creature.</summary>
+    public bool IsFortification => Subtypes.Contains("Fortification");
     public bool IsSaga => Subtypes.Contains("Saga");
 
     /// <summary>A saga's last chapter number; null when it has no chapters.</summary>

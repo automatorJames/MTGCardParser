@@ -165,6 +165,11 @@ public static class KeywordAbilities
                 yield return new ActivatedAbility([cost], new Attach(new Self(), new ObjectSelector(Quantifier.Target, EquipFilter(keyword.Parameter))));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 break;
+            // "Fortify {3}": attach to target land you control, as a sorcery.
+            case "Fortify" when keyword.Cost is { } cost:
+                yield return new ActivatedAbility([cost], new Attach(new Self(), new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Land", "CardType")], Controller: new Controlled(You)))));
+                yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
+                break;
             case "Cycling" when keyword.Cost is { } cost:
                 yield return new ZoneAbility(Zone.Hand, new ActivatedAbility([cost, new DiscardThis()], new Draw(You, new Fixed(1))));
                 break;

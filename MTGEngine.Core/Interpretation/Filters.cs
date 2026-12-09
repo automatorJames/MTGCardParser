@@ -178,7 +178,7 @@ public static class Filters
             _ => spell.WasCastWith("From" + from),
         };
 
-    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Enchanted", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained", "Renowned", "Suspected", "Solved", "Plotted"];
+    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Fortified", "Enchanted", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Prepared", "Bargained", "Renowned", "Suspected", "Solved", "Plotted"];
 
     public static bool Designated(GameState state, GameObject obj, string designation)
     {
@@ -186,6 +186,7 @@ public static class Filters
         return designation switch
         {
             "Equipped" => Attached(x => x.Card.IsEquipment),
+            "Fortified" => Attached(x => x.Card.IsFortification),
             "Enchanted" => Attached(x => x.Card.IsAura),
             "FaceDown" => obj.FaceDown,
             "FaceUp" => !obj.FaceDown,

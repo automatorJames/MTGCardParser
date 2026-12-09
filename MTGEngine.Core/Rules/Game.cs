@@ -2500,7 +2500,7 @@ public sealed partial class Game
                     MoveToZone(obj.Id, Zone.Graveyard);
                     changed = true;
                 }
-                if (obj.Card.IsEquipment && obj.AttachedTo is { } host && State.Object(host)?.Zone != Zone.Battlefield)
+                if ((obj.Card.IsEquipment || obj.Card.IsFortification) && obj.AttachedTo is { } host && State.Object(host)?.Zone != Zone.Battlefield)
                 {
                     Emit(new Attached(obj.Id, null));
                     changed = true;

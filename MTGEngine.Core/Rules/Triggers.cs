@@ -199,6 +199,14 @@ public static class Triggers
                 yield return new PendingTrigger(storm, new TriggeredAbility(new NamedEvent("Storm"), new CopySpell(new Self(), new Fixed(before_), NewTargets: true)), null, stormItem.Controller);
         }
 
+        // Gravestorm: when it's cast, copy it for each permanent put into a graveyard this turn.
+        if (evt is SpellCast { Item: { Spell: { } gravestormId } gravestormItem } && after.Object(gravestormId) is { Zone: Zone.Stack } gravestorm && Game.SpellHas(after, gravestorm, "Gravestorm", gravestormItem.Controller))
+        {
+            var gravestormCount = after.ThisTurnEventList.OfType<ZoneMoved>().Count(x => x is { From: Zone.Battlefield, To: Zone.Graveyard });
+            if (gravestormCount > 0)
+                yield return new PendingTrigger(gravestorm, new TriggeredAbility(new NamedEvent("Gravestorm"), new CopySpell(new Self(), new Fixed(gravestormCount), NewTargets: true)), null, gravestormItem.Controller);
+        }
+
         if (evt is SpellCast { Item: { Spell: { } castId } castItem } && after.Object(castId) is { Zone: Zone.Stack } cast)
             foreach (var pending in Game.CastKeywordTriggers(after, cast, castItem.Controller))
                 yield return pending;
