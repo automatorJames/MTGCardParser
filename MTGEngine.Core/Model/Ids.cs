@@ -215,6 +215,36 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
             Phyrexians.Count + other.Phyrexians.Count > 0 ? Phyrexians.AddRange(other.Phyrexians) : null, Life + other.Life);
     }
 
+    /// <summary>
+    /// This cost without <paramref name="other"/>'s symbols: what is left of a spell's cost once its mana cost isn't paid
+    /// ("can be cast without paying its mana cost"), the kicker and other additions still due.
+    /// </summary>
+    public ManaCost Without(ManaCost other)
+    {
+        var colored = Colored.ToBuilder();
+        foreach (var (color, amount) in other.Colored)
+            if (colored.TryGetValue(color, out var had))
+            {
+                if (had > amount)
+                    colored[color] = had - amount;
+                else
+                    colored.Remove(color);
+            }
+        static ImmutableList<ImmutableArray<Color>> Less(ImmutableList<ImmutableArray<Color>> from, IEnumerable<ImmutableArray<Color>> taken)
+        {
+            foreach (var symbol in taken)
+                if (from.FindIndex(x => x.SequenceEqual(symbol)) is var at and >= 0)
+                    from = from.RemoveAt(at);
+            return from;
+        }
+        var twoOr = TwoOrColors.ToList();
+        foreach (var color in other.TwoOrColors)
+            twoOr.Remove(color);
+        var phyrexian = Less(Phyrexians, other.Phyrexians);
+        return new ManaCost(Math.Max(0, Generic - other.Generic), colored.ToImmutable(), Less(Hybrid, other.Hybrid), Math.Max(0, X - other.X), Math.Max(0, Colorless - other.Colorless),
+            Math.Max(0, Snow - other.Snow), twoOr.Count > 0 ? twoOr.ToImmutableList() : null, X > other.X ? XColor : null, phyrexian.Count > 0 ? phyrexian : null, Life);
+    }
+
     /// <summary>This cost with <paramref name="amount"/> more generic mana, or less when negative (never below none: reductions only take generic mana).</summary>
     public ManaCost AdjustGeneric(int amount) => this with { Generic = Math.Max(0, Generic + amount) };
 

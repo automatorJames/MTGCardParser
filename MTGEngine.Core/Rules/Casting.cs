@@ -610,12 +610,20 @@ public sealed partial class Game
             CastWith = spell.Zone == Zone.Stack ? spell.CastWith : (spell.CastWith ?? ImmutableHashSet<string>.Empty).Add("From" + spell.Zone),
         };
         var reduction = 0;
+        var withoutManaCost = false;
         var state = State;
 
         void Apply(CostModification modification, EffectContext ctx)
         {
             if (modification.Action is not (null or "Cast"))
                 return;
+            // "The next red or green creature spell you cast this turn can be cast without paying its mana cost."
+            if (modification.Change == "Free")
+            {
+                if (modification.Condition is not { } free || Conditions.Evaluate(free, ctx) == true)
+                    withoutManaCost = true;
+                return;
+            }
             if (modification.Condition is { } condition && Conditions.Evaluate(condition, ctx) != true)
                 return;
             var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
@@ -681,6 +689,8 @@ public sealed partial class Game
             if (change.Player == player && HeldChangeFits(change, asSpell))
                 Apply(change.Modification, new EffectContext(this, change.Controller, change.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)) with { X = change.X });
 
+        if (withoutManaCost)
+            cost = cost.Without(spell.Card.ManaCost.WithX(0));
         var total = cost.AdjustGeneric(-reduction);
         return SpendsAsAny(player, asSpell) is { } anyType ? AsAnyColor(total, anyType) : total;
     }
