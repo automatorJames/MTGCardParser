@@ -270,8 +270,9 @@ public sealed record ConditionEvent(Condition Condition) : Event;
 /// <summary>Whether a creature is paired (soulbond): "as long as this creature is paired with another creature".</summary>
 public sealed record IsPaired(Selector Object, Selector With = null) : Condition;
 
-/// <summary>Damage or life changed over a span, as an amount: "1 damage dealt to you this turn", "1 life they gained".</summary>
-public sealed record DamageOrLifeTotal(string Unit, string Change, Selector Player = null, string When = null, Selector By = null, Selector To = null) : Quantity;
+/// <summary>Damage or life changed over a span, as an amount: "1 damage dealt to you this turn", "1 life they gained".
+/// <paramref name="Kind"/> narrows damage: "Combat" or "Noncombat" ("noncombat damage dealt to your opponents this turn").</summary>
+public sealed record DamageOrLifeTotal(string Unit, string Change, Selector Player = null, string When = null, Selector By = null, Selector To = null, string Kind = null) : Quantity;
 
 /// <summary>A keyword action as a cost: "waterbend {3}", "sunburst".</summary>
 public sealed record KeywordCost(KeywordInstance Keyword) : Cost;

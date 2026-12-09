@@ -36,6 +36,10 @@ public static class Quantities
         return Best(0, []);
     }
 
+    /// <summary>Whether damage dealt is of the kind a tally counts: "noncombat damage dealt to your opponents this turn".</summary>
+    static bool OfKind(DamageOrLifeTotal tally, DamageDealt dealt) =>
+        tally.Kind switch { "Combat" => dealt.Combat, "Noncombat" => !dealt.Combat, _ => true };
+
     public static int? Evaluate(Quantity quantity, EffectContext ctx)
     {
         switch (quantity)
@@ -179,7 +183,7 @@ public static class Quantities
                     || dealer is { } id && (ctx.State.Object(id) is { Zone: Zone.Battlefield or Zone.Stack } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)) is { } source
                         && Filters.Matches(ctx.State, by.Filter, source, ctx.Controller, ctx.Source, ctx: ctx);
                 return ctx.State.ThisTurnEventList.OfType<DamageDealt>()
-                    .Where(x => (x.Target.IsPlayer ? players?.Contains(x.Target.Player.Value) == true : x.Target.IsObject && objects?.Contains(x.Target.Object.Value) == true) && From(x.Source))
+                    .Where(x => (x.Target.IsPlayer ? players?.Contains(x.Target.Player.Value) == true : x.Target.IsObject && objects?.Contains(x.Target.Object.Value) == true) && From(x.Source) && OfKind(tally, x))
                     .Sum(x => x.Amount);
             }
             case TurnsTaken turns:
@@ -323,7 +327,7 @@ public static class Quantities
                 {
                     "Gained" => events.OfType<LifeChanged>().Where(x => x.Delta > 0 && players.Contains(x.Player)).Sum(x => x.Delta),
                     "Lost" => events.OfType<LifeChanged>().Where(x => x.Delta < 0 && players.Contains(x.Player)).Sum(x => -x.Delta),
-                    _ => events.OfType<DamageDealt>().Where(x => x.Target.IsPlayer && players.Contains(x.Target.Player.Value)).Sum(x => x.Amount),
+                    _ => events.OfType<DamageDealt>().Where(x => x.Target.IsPlayer && players.Contains(x.Target.Player.Value) && OfKind(total, x)).Sum(x => x.Amount),
                 };
             }
             case Special { Kind: "All" }:
