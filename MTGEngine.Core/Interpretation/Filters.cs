@@ -632,6 +632,9 @@ public static class Filters
             Comparison.LessOrEqual => left <= right,
             Comparison.Greater => left > right,
             Comparison.GreaterOrEqual => left >= right,
+            // "An odd number of counters", "the number of permanents is even" (zero is even).
+            Comparison.Odd => left % 2 != 0,
+            Comparison.Even => left % 2 == 0,
             _ => false,
         };
 }

@@ -212,7 +212,8 @@ public enum DamageHistory { DealtDamageThisTurn, DealtDamageThisWay }
 public enum Zone { Battlefield, Hand, Library, Graveyard, Exile, Stack, Command, OutsideTheGame }
 
 /// <summary>How two amounts compare.</summary>
-public enum Comparison { Equal, Less, LessOrEqual, Greater, GreaterOrEqual }
+/// <remarks><see cref="Odd"/> and <see cref="Even"/>: "if it has an odd number of counters on it", "if the number of permanents is even" (the threshold isn't read).</remarks>
+public enum Comparison { Equal, Less, LessOrEqual, Greater, GreaterOrEqual, Odd, Even }
 
 /// <summary>Kinds of object the lowering names itself, beside the grammar's card types: "card", "spell", "counter", "any target".</summary>
 public enum ObjectKind { Card, Spell, Any, Counter, Token, Permanent, Player, CardName, ManaSpent, Source, Ability, Cost, Door, Pile, Target, Copy, Damage }
