@@ -381,6 +381,9 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is NoMaximumHandSize { Duration: RestOfGame forever })
                 replaced.Add(forever);
+            // "As long as …, you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn" (Game.FirstEquipFree).
+            else if (node is AlternativeCostOffer { Alternative: { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } freeEquip)
+                replaced.Add(freeEquip);
         // "As this creature enters or is turned face up": read as it enters (Game.EntryReplacements) and as it's turned up (Game.TurnFaceUp), not matched as a trigger.
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is AsEventHappens { When: ObjectEvent { Subject: null or Self, Events: ["EntersOrIsTurnedFaceUp"] } asFaceUp })
@@ -650,6 +653,8 @@ public static class InterpreterSupport
             ReplacementAbility { Effect: AsEventHappens { When: not ObjectEvent } } => "AsEventHappens.When",
             AsEventHappens { When: ObjectEvent happens } when happens.Events.All(x => x is not ("EntersTheBattlefield" or "EntersOrTransforms" or "Enters" or "Attacks")) && happens is not { Subject: null or Self, Events: ["IsTurnedFaceUp" or "EntersOrIsTurnedFaceUp"] } => $"AsEventHappens.{happens.Events.FirstOrDefault()}",
             AdditionalCost { Spells: not Self } => "AdditionalCost.Spells",
+            // "You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn" (Game.FirstEquipFree).
+            AlternativeCost { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } => null,
             AlternativeCost { Replaces: not "ThisSpellsManaCost" } alternative when !(alternative.Replaces is "Mana" or "ItsManaCost" && alternative.Spells is ObjectSelector) => $"AlternativeCost.{alternative.Replaces}",
             Convoke { Spells: not (null or Self or ObjectSelector) } => "Convoke.Spells",
             ChooseEffect { Kinds: [var kind, ..] } when kind is not ("Opponent" or "OneOfYourOpponents" or "Player" or "Number") && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
@@ -718,6 +723,7 @@ public static class InterpreterSupport
         effect switch
         {
             Pump { Duration: null } => true,
+            AlternativeCostOffer { Alternative: { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } => true,
             CantBeRegenerated { Duration: null or ThisTurn } => true,
             // "Players can't untap more than one artifact during their untap steps": read in the untap step (Game.HeldByUntapLimits).
             UntapLimit => true,

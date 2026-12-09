@@ -1270,6 +1270,28 @@ public sealed partial class Game
         return true;
     }
 
+    /// <summary>
+    /// "You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn" (as long as its
+    /// condition holds, for a static that offers it): free for an equipment's controller until they've activated an equip
+    /// ability this turn. Paying nothing is never worse, so the alternative is always taken.
+    /// </summary>
+    bool FirstEquipFree(GameObject source, Effect effect, PlayerId player)
+    {
+        if (effect is not Attach { Attachment: Self } || source.Controller != player || !Characteristics.Of(State, source).Subtypes.Contains("Equipment"))
+            return false;
+        static bool FreeEquip(AlternativeCost alternative) => alternative is { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null };
+        var offered = State.Battlefield.Any(holder => holder.Controller == player && Characteristics.AbilitiesOf(State, holder).Any(ability => ability switch
+        {
+            AlternativeCost alternative => FreeEquip(alternative),
+            StaticAbility { Effect: AlternativeCostOffer { Alternative: var alternative } } standing => FreeEquip(alternative)
+                && (standing.While is null || Conditions.Evaluate(standing.While, EffectContext.Snapshot(State, player, holder.Id)) == true),
+            _ => false,
+        }));
+        return offered && !State.ThisTurnEventList.OfType<AbilityActivated>().Any(x => x.Item.Controller == player && x.Item.Source is { } equipment
+            && x.Item.Effects.Any(e => e is Attach { Attachment: Self })
+            && (State.Object(equipment) ?? State.LastKnownOf(equipment)) is { } equipped && Characteristics.Of(State, equipped).Subtypes.Contains("Equipment"));
+    }
+
     /// <summary>An activated ability's mana cost after "this ability costs {1} less to activate for each …" on its permanent.</summary>
     ManaCost ActivationCost(GameObject source, PayMana mana, Effect effect = null, PlayerId? activator = null, ImmutableList<TargetRef> targets = null)
     {
@@ -1281,6 +1303,8 @@ public sealed partial class Game
         if (cost.X > 0 && effect is LetVariable { Name: "X" or "x", Definition: { } definition }
             && Quantities.Evaluate(definition, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } defined)
             cost = cost.WithX(Math.Max(0, defined));
+        if (FirstEquipFree(source, effect, activator ?? source.Controller))
+            cost = ManaCost.Free;
         var reduction = 0;
         var floored = 0;
         // On the permanent as a line of its own, or stated within the ability ("{10}, sacrifice this creature: …. this ability costs {x} less to activate, where x is …").
