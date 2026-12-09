@@ -28,7 +28,8 @@ public sealed class LineOverrides
         var overrides = new LineOverrides();
         if (!Directory.Exists(directory))
             return overrides;
-        foreach (var path in Directory.EnumerateFiles(directory, "*.jsonl").OrderBy(x => x, StringComparer.Ordinal))
+        // Batches in the order they were written, so a later batch's line wins: "-101" after "-31", the unnumbered file last.
+        foreach (var path in Directory.EnumerateFiles(directory, "*.jsonl").OrderBy(BatchOf).ThenBy(x => x, StringComparer.Ordinal))
             foreach (var line in File.ReadLines(path))
             {
                 if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("//"))
@@ -37,6 +38,10 @@ public sealed class LineOverrides
             }
         return overrides;
     }
+
+    /// <summary>The batch number in a file's name ("line-overrides-31.jsonl" is 31); past every batch for a file without one.</summary>
+    static int BatchOf(string path) =>
+        int.TryParse(Path.GetFileNameWithoutExtension(path).Split('-')[^1], out var batch) ? batch : int.MaxValue;
 
     public void Add(LineOverride item) =>
         _byLine[KeyOf(item.Card, item.Text)] = item;
