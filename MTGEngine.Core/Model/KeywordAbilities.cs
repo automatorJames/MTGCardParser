@@ -501,6 +501,13 @@ public static class KeywordAbilities
                     new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Artifact", Vocabulary: "CardType")])),
                     new CounterSpec("+1/+1", new CountersItHad("+1/+1")))));
                 break;
+            // "Modular—sunburst": the counters it enters with are sunburst's, one for each color of mana spent to cast it.
+            case "Modular" when keyword.Cost is KeywordCost { Keyword.Keyword: "Sunburst" }:
+                yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(new Self(), new CounterSpec("+1/+1", new ColorsSpentToCast()))]));
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), new Optional(new PutCounters(
+                    new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Artifact", Vocabulary: "CardType")])),
+                    new CounterSpec("+1/+1", new CountersItHad("+1/+1")))));
+                break;
             // Unleash: you may have it enter with a +1/+1 counter; it can't block as long as it has one.
             case "Unleash":
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new Optional(new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))))]));

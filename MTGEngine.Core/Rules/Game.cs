@@ -2874,26 +2874,31 @@ public sealed partial class Game
                 else if (State.DayNight == "Night")
                     Transform(id, toBack: true);
             }
-            if (onEntry.Count > 0)
-            {
-                // "This creature enters with x +1/+1 counters on it": the x the spell was cast with.
-                var ctx = new EffectContext(this, to, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), obj.Zone == Zone.Stack ? obj.XPaid : 0, Last: [TargetRef.Of(id)]);
-                // "Sacrifice any number of creatures. It enters with that many counters": each step reads what the one before did.
-                foreach (var effect in onEntry)
-                {
-                    ctx = Interpreter.Execute(effect, ctx);
-                    // "For each creature it devoured": how many it was.
-                    if (effect is Sacrifice)
-                    {
-                        Emit(new ChoiceRecorded(id, "Devoured", ctx.LastAmount.ToString()));
-                        // "The number of goblins it devoured": which they were, judged as they last were.
-                        Emit(new ChoiceRecorded(id, "DevouredIds", string.Join(',', (ctx.Affected ?? []).Where(x => x.IsObject).Select(x => x.Object.Value.Value))));
-                    }
-                }
-            }
+            // "This creature enters with x +1/+1 counters on it": the x the spell was cast with.
+            Entered(id, to, onEntry, obj.Zone == Zone.Stack ? obj.XPaid : 0);
             // A room's cast half has its door unlocked as it enters.
             if (obj.Zone == Zone.Stack)
                 UnlockEnteringDoor(id);
+        }
+    }
+
+    /// <summary>What happens as a permanent enters under the replacements <see cref="EntryReplacements"/> found: counters, choices, what it devours.</summary>
+    void Entered(ObjectId id, PlayerId controller, List<Effect> onEntry, int xPaid = 0)
+    {
+        if (onEntry.Count == 0)
+            return;
+        var ctx = new EffectContext(this, controller, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), xPaid, Last: [TargetRef.Of(id)]);
+        // "Sacrifice any number of creatures. It enters with that many counters": each step reads what the one before did.
+        foreach (var effect in onEntry)
+        {
+            ctx = Interpreter.Execute(effect, ctx);
+            // "For each creature it devoured": how many it was.
+            if (effect is Sacrifice)
+            {
+                Emit(new ChoiceRecorded(id, "Devoured", ctx.LastAmount.ToString()));
+                // "The number of goblins it devoured": which they were, judged as they last were.
+                Emit(new ChoiceRecorded(id, "DevouredIds", string.Join(',', (ctx.Affected ?? []).Where(x => x.IsObject).Select(x => x.Object.Value.Value))));
+            }
         }
     }
 
@@ -3338,11 +3343,15 @@ public sealed partial class Game
             Emit(new ObjectCreated(new GameObject(id, definition, controller, controller, elsewhere)));
             return id;
         }
-        Emit(new ObjectCreated(new GameObject(id, definition, controller, controller, Zone.Battlefield, Tapped: spec.Tapped, EnteredThisTurn: true, Attacking: spec.Attacking)));
-        Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller, spec.Tapped));
+        // A token enters under replacements as any permanent does: its own ("devour 2"), and others' ("creatures your opponents control enter tapped").
+        List<Effect> onEntry = [];
+        var tapped = EntryReplacements(new GameObject(id, definition, controller, controller, Zone.Command), controller, onEntry, spec.Tapped);
+        Emit(new ObjectCreated(new GameObject(id, definition, controller, controller, Zone.Battlefield, Tapped: tapped, EnteredThisTurn: true, Attacking: spec.Attacking)));
+        Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller, tapped));
         // "Create a tapped and attacking 1/1 red Warrior token": it enters the combat already under way.
         if (spec.Attacking)
             Emit(new EnteredAttacking(id));
+        Entered(id, controller, onEntry);
         CreateExtraTokens(id, controller, () => CreateToken(spec, controller));
         TokenCreated(id);
         return id;
