@@ -28,8 +28,8 @@ public sealed record UntapStepUntapped(PlayerId Player, int Count) : GameEvent;
 public sealed record DamageDealt(ObjectId? Source, TargetRef Target, int Amount, bool Combat, bool Lifelink = false, bool Deathtouch = false, bool AsCounters = false) : GameEvent;
 public sealed record LifeChanged(PlayerId Player, int Delta, string Reason) : GameEvent;
 public sealed record CountersChanged(ObjectId Object, string Kind, int Delta, PlayerId? By = null) : GameEvent;
-public sealed record ManaAdded(PlayerId Player, Color? Color, int Amount) : GameEvent;
-public sealed record ManaPaid(PlayerId Player, ManaPool Remaining, ImmutableList<RestrictedMana> RestrictedLeft = null) : GameEvent;
+public sealed record ManaAdded(PlayerId Player, Color? Color, int Amount, ObjectId? Source = null) : GameEvent;
+public sealed record ManaPaid(PlayerId Player, ManaPool Remaining, ImmutableList<RestrictedMana> RestrictedLeft = null, ImmutableList<ManaOrigin> OriginsLeft = null) : GameEvent;
 
 /// <summary>Mana just added to the pool becomes restricted: "add {r}{r}{r}. spend this mana only to cast artifact spells".</summary>
 public sealed record ManaRestricted(PlayerId Player, RestrictedMana Mana) : GameEvent;
@@ -97,7 +97,7 @@ public sealed record BlockRequired(BlockRequirement Requirement) : GameEvent;
 public sealed record SpeedChanged(PlayerId Player, int Speed, int Turn) : GameEvent;
 
 public sealed record ModesChosen(PlayerId Player, ImmutableList<int> Modes, ObjectId? Source = null) : GameEvent;
-public sealed record CastOptionsChosen(ObjectId Spell, ImmutableHashSet<string> Options, ManaPool Spent = null) : GameEvent;
+public sealed record CastOptionsChosen(ObjectId Spell, ImmutableHashSet<string> Options, ManaPool Spent = null, ImmutableList<ManaOrigin> SpentFrom = null) : GameEvent;
 public sealed record SpellCopied(StackItem Item) : GameEvent;
 public sealed record TargetsChanged(int StackId, ImmutableList<TargetRef> Targets, ImmutableList<int> Counts = null) : GameEvent;
 public sealed record BecameCopy(ObjectId Object, CardDefinition Copy, int? UntilTurn) : GameEvent;
@@ -313,6 +313,7 @@ public static class Reducer
                     // A permanent spell keeps how it was cast; anything else is a new object without history.
                     CastWith = entering && moved.From == Zone.Stack ? obj.CastWith : null,
                     SpentToCast = entering && moved.From == Zone.Stack ? obj.SpentToCast : null,
+                    SpentFrom = entering && moved.From == Zone.Stack ? obj.SpentFrom : null,
                     // (The x a permanent spell was cast with is the x its entering reads.)
                     Choices = entering && moved.From == Zone.Stack && obj.Chosen(GameObject.PaidX) is { } paidX ? ImmutableDictionary<string, string>.Empty.SetItem(GameObject.PaidX, paidX) : null,
                     // A card that goes to a hand or library from where everyone saw it is known to everyone; one moving between
@@ -427,11 +428,15 @@ public static class Reducer
             case ManaAdded mana:
             {
                 var player = state.Player(mana.Player);
-                return state.WithPlayer(player with { Pool = mana.Color is { } color ? player.Pool.Add(color, mana.Amount) : player.Pool.AddColorless(mana.Amount) });
+                // Where it came from, as the source was on the battlefield (a treasure sacrificed for it is gone by the time it's spent).
+                var origins = mana.Source is { } source && (state.Object(source) is { Zone: Zone.Battlefield or Zone.Stack } there ? there : state.LastKnownOf(source) ?? state.Object(source)) is { } made
+                    ? player.OriginList.Add(new ManaOrigin(source, mana.Color, mana.Amount, made))
+                    : player.Origins;
+                return state.WithPlayer(player with { Pool = mana.Color is { } color ? player.Pool.Add(color, mana.Amount) : player.Pool.AddColorless(mana.Amount), Origins = origins });
             }
 
             case ManaPaid paid:
-                return state.WithPlayer(state.Player(paid.Player) with { Pool = paid.Remaining, Restricted = paid.RestrictedLeft ?? state.Player(paid.Player).Restricted });
+                return state.WithPlayer(state.Player(paid.Player) with { Pool = paid.Remaining, Restricted = paid.RestrictedLeft ?? state.Player(paid.Player).Restricted, Origins = paid.OriginsLeft ?? state.Player(paid.Player).Origins });
 
             case ManaRestricted restricted:
             {
@@ -444,7 +449,7 @@ public static class Reducer
             }
 
             case PoolEmptied emptied:
-                return state.WithPlayer(state.Player(emptied.Player) with { Pool = emptied.Keep ?? ManaPool.Empty, Restricted = emptied.KeepRestricted is { Count: > 0 } ? emptied.KeepRestricted : null });
+                return state.WithPlayer(state.Player(emptied.Player) with { Pool = emptied.Keep ?? ManaPool.Empty, Restricted = emptied.KeepRestricted is { Count: > 0 } ? emptied.KeepRestricted : null, Origins = emptied.Keep is null ? null : state.Player(emptied.Player).Origins });
 
             case ManaKept kept:
                 return state.WithPlayer(state.Player(kept.Player) with { ManaKeptUntilTurn = kept.UntilTurn });
@@ -730,7 +735,7 @@ public static class Reducer
             {
                 if (state.Object(options.Spell) is not { } spell)
                     return state;
-                var next = state.WithObject(spell with { CastWith = options.Options, SpentToCast = options.Spent, FaceDown = options.Options.Contains("FaceDown") });
+                var next = state.WithObject(spell with { CastWith = options.Options, SpentToCast = options.Spent, SpentFrom = options.SpentFrom, FaceDown = options.Options.Contains("FaceDown") });
                 // The mana spent to cast spells this turn, for "whenever you expend 4".
                 var caster = next.Player(spell.Controller);
                 return next.WithPlayer(caster with { ManaSpentOnSpellsThisTurn = caster.ManaSpentOnSpellsThisTurn + (options.Spent?.Total ?? 0) });

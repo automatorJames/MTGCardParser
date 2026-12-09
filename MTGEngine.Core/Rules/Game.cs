@@ -1676,7 +1676,7 @@ public sealed partial class Game
                 Emit(new Tapped(source.Id));
                 Emit(new TappedForMana(source.Id, player));
                 foreach (var made in source.Made(tap.Color).GroupBy(x => x))
-                    Emit(new ManaAdded(player, made.Key, made.Count()));
+                    Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
                 if (source.RiderFor(tap.Color) is { } rider)
                     foreach (var step in rider)
                         Interpreter.Execute(step, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
@@ -1912,7 +1912,7 @@ public sealed partial class Game
                     ? Colors.All[Math.Clamp(Decide(new ChooseOne(player, "Choose a color", Colors.All.Select(x => x.ToString()).ToImmutableList())).Index, 0, 4)]
                     : options.FirstOrDefault();
                 foreach (var group in (mixed ?? Enumerable.Repeat(one, made.Count == 0 ? 0 : amount)).GroupBy(x => x))
-                    Emit(new ManaAdded(player, group.Key, group.Count()));
+                    Emit(new ManaAdded(player, group.Key, group.Count(), source));
             }
             var abilities = Characteristics.AbilitiesOf(State, State.Object(source) ?? obj);
             if (index + 1 < abilities.Count && abilities[index + 1] is StaticAbility { Effect: ManaRestriction restriction })
@@ -2095,7 +2095,7 @@ public sealed partial class Game
                 Emit(new TappedForMana(source.Id, player));
             // "Add {r}{g}": each kind it makes; otherwise as many of the color it was tapped for as it makes.
             foreach (var made in source.Made(color).GroupBy(x => x))
-                Emit(new ManaAdded(player, made.Key, made.Count()));
+                Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
             // "This land deals 1 damage to you": what else the ability that made this color does.
             if (source.RiderFor(color) is { } rider)
                 foreach (var step in rider)
@@ -2117,6 +2117,8 @@ public sealed partial class Game
         // "The amount of {s} spent to cast this spell": the mana the snow sources tapped for it made, as far as it was spent.
         var snowSpent = Math.Min(plan.Where(x => x.Source.Snow && !x.Source.Delve).Sum(x => x.Source.Amount), spent.Values.Sum() + spentColorless);
         _lastSpent = new ManaPool(spent.Where(x => x.Value > 0).ToImmutableDictionary(), spentColorless, snowSpent);
+        var (spentFrom, originsLeft) = SpendOrigins(State.Player(player).OriginList, spent, spentColorless);
+        _lastSpentFrom = spentFrom;
         var restricted = ImmutableList.CreateBuilder<RestrictedMana>();
         foreach (var mana in State.Player(player).RestrictedList)
         {
@@ -2136,8 +2138,36 @@ public sealed partial class Game
         }
         var pool = State.Player(player).Pool;
         var after = new ManaPool(Colors.All.ToImmutableDictionary(c => c, c => Math.Max(0, pool.Of(c) - spent[c])), Math.Max(0, pool.Colorless - spentColorless));
-        Emit(new ManaPaid(player, after, restricted.ToImmutable()));
+        Emit(new ManaPaid(player, after, restricted.ToImmutable(), originsLeft));
         return true;
+    }
+
+    /// <summary>
+    /// The origins of the mana a payment spent (<paramref name="spent"/> of each color, <paramref name="colorless"/>
+    /// colorless), oldest first, and the origins of the mana left; mana no source is known for comes from none of them.
+    /// </summary>
+    static (ImmutableList<ManaOrigin> Spent, ImmutableList<ManaOrigin> Left) SpendOrigins(ImmutableList<ManaOrigin> origins, IReadOnlyDictionary<Color, int> spent, int colorless)
+    {
+        if (origins.Count == 0)
+            return ([], origins);
+        var due = spent.ToDictionary(x => x.Key, x => x.Value);
+        var taken = ImmutableList.CreateBuilder<ManaOrigin>();
+        var left = ImmutableList.CreateBuilder<ManaOrigin>();
+        foreach (var origin in origins)
+        {
+            var take = Math.Min(origin.Amount, origin.Color is { } color ? due.GetValueOrDefault(color) : colorless);
+            if (take > 0)
+            {
+                if (origin.Color is { } paid)
+                    due[paid] -= take;
+                else
+                    colorless -= take;
+                taken.Add(origin with { Amount = take });
+            }
+            if (origin.Amount > take)
+                left.Add(origin with { Amount = origin.Amount - take });
+        }
+        return (taken.ToImmutable(), left.ToImmutable());
     }
 
     /// <summary>
@@ -2153,6 +2183,9 @@ public sealed partial class Game
 
     /// <summary>The mana the last payment spent, for "if {u} was spent to cast it".</summary>
     ManaPool _lastSpent = ManaPool.Empty;
+
+    /// <summary>Where the mana the last payment spent came from, as far as a source made it.</summary>
+    ImmutableList<ManaOrigin> _lastSpentFrom = [];
 
     /// <summary>Resolves the stack to empty, checking state-based actions and triggers between items (for tools that set a game up by hand); false if it didn't empty within <paramref name="limit"/> items.</summary>
     public bool ResolveStack(int limit = 50)
@@ -3430,17 +3463,17 @@ public sealed partial class Game
         return id;
     }
 
-    public void AddManaSymbol(PlayerId player, string symbol)
+    public void AddManaSymbol(PlayerId player, string symbol, ObjectId? source = null)
     {
         var inner = symbol.Trim('{', '}');
         if (Colors.OfSymbol(inner) is { } color)
-            Emit(new ManaAdded(player, color, 1));
+            Emit(new ManaAdded(player, color, 1, source));
         else if (inner.Equals("C", StringComparison.OrdinalIgnoreCase))
-            Emit(new ManaAdded(player, null, 1));
+            Emit(new ManaAdded(player, null, 1, source));
         else if (int.TryParse(inner, out var amount))
-            Emit(new ManaAdded(player, null, amount));
+            Emit(new ManaAdded(player, null, amount, source));
         else if (inner.Contains('/') && inner.Split('/').Select(Colors.OfSymbol).FirstOrDefault(x => x is not null) is { } first)
-            Emit(new ManaAdded(player, first, 1));
+            Emit(new ManaAdded(player, first, 1, source));
     }
 
     public void Win(PlayerId player)

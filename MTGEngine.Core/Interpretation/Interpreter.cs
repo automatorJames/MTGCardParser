@@ -1449,7 +1449,7 @@ public static class Interpreter
                                 times = Math.Max(0, ctx.Excess > 0 ? ctx.Excess : ctx.LastAmount);
                             for (var i = 0; i < times; i++)
                                 foreach (var symbol in amount.Symbols)
-                                    game.AddManaSymbol(ctx.Controller, symbol);
+                                    game.AddManaSymbol(ctx.Controller, symbol, ctx.Source);
                             break;
                         }
                         case ManaChoice { Choice: "AnyColor" or "AnyOneColor" } choice:
@@ -1457,7 +1457,7 @@ public static class Interpreter
                             var count = Quantities.Evaluate(choice.Count, ctx) ?? 1;
                             var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", Colors.All.Select(x => x.ToString()).ToImmutableList()));
                             var color = Colors.All[Math.Clamp(pick.Index, 0, 4)];
-                            game.Emit(new ManaAdded(ctx.Controller, color, count));
+                            game.Emit(new ManaAdded(ctx.Controller, color, count, Source: ctx.Source));
                             break;
                         }
                         // "Add two mana of different colors": a color for each, none twice.
@@ -1468,7 +1468,7 @@ public static class Interpreter
                             {
                                 var color = left[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Choose a color", left.Select(x => x.ToString()).ToImmutableList())).Index, 0, left.Count - 1)];
                                 left.Remove(color);
-                                game.Emit(new ManaAdded(ctx.Controller, color, 1));
+                                game.Emit(new ManaAdded(ctx.Controller, color, 1, Source: ctx.Source));
                             }
                             break;
                         }
@@ -1477,7 +1477,7 @@ public static class Interpreter
                         {
                             var count = Quantities.Evaluate(chosen.Count, ctx) ?? 1;
                             if (ctx.Source is { } chooser && Colors.OfName(state.Object(chooser)?.Chosen("Color")) is { } color)
-                                game.Emit(new ManaAdded(ctx.Controller, color, count));
+                                game.Emit(new ManaAdded(ctx.Controller, color, count, Source: ctx.Source));
                             else
                                 game.Skip(option, "no chosen color");
                             break;
@@ -1495,9 +1495,9 @@ public static class Interpreter
                             var who = produced.Choice == "AnyTypeProduced" ? producers[0].Controller : ctx.Controller;
                             var kind = kinds.Count == 1 ? kinds[0] : kinds[Math.Clamp(game.Decide(new ChooseOne(who, "Choose a kind of mana", kinds.Select(x => x?.ToString() ?? "Colorless").ToImmutableList())).Index, 0, kinds.Count - 1)];
                             if (kind is { } color)
-                                game.Emit(new ManaAdded(who, color, count));
+                                game.Emit(new ManaAdded(who, color, count, Source: ctx.Source));
                             else
-                                game.Emit(new ManaAdded(who, null, count));
+                                game.Emit(new ManaAdded(who, null, count, Source: ctx.Source));
                             break;
                         }
                         // "Add one mana of any color among legendary creatures and planeswalkers you control": one of the colors they have, if any.
@@ -1508,7 +1508,7 @@ public static class Interpreter
                             if (colors.Count == 0)
                                 break;
                             var color = colors.Count == 1 ? colors[0] : colors[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Choose a color", colors.Select(x => x.ToString()).ToImmutableList())).Index, 0, colors.Count - 1)];
-                            game.Emit(new ManaAdded(ctx.Controller, color, Quantities.Evaluate(amongst.Count, ctx) ?? 1));
+                            game.Emit(new ManaAdded(ctx.Controller, color, Quantities.Evaluate(amongst.Count, ctx) ?? 1, Source: ctx.Source));
                             break;
                         }
                         // "Add two mana in any combination of colors": a color for each.
@@ -1518,7 +1518,7 @@ public static class Interpreter
                             for (var n = 0; n < count; n++)
                             {
                                 var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", Colors.All.Select(x => x.ToString()).ToImmutableList()));
-                                game.Emit(new ManaAdded(ctx.Controller, Colors.All[Math.Clamp(pick.Index, 0, 4)], 1));
+                                game.Emit(new ManaAdded(ctx.Controller, Colors.All[Math.Clamp(pick.Index, 0, 4)], 1, Source: ctx.Source));
                             }
                             break;
                         }
@@ -2084,7 +2084,7 @@ public static class Interpreter
             {
                 var amount = Quantities.Evaluate(ofEach.Count, ctx) ?? 1;
                 foreach (var color in Colors.All.Where(c => Resolver.Objects(colored, ctx).Select(state.Object).Any(x => x is not null && Characteristics.Of(state, x).Colors.Contains(c))).ToList())
-                    game.Emit(new ManaAdded(ctx.Controller, color, amount));
+                    game.Emit(new ManaAdded(ctx.Controller, color, amount, Source: ctx.Source));
                 return ctx;
             }
 

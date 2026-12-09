@@ -343,6 +343,15 @@ public static class Quantities
                     : spentOn.Kind == "Snow" ? paid[0].SpentToCast.Snow
                     : spentOn.Kind is { } colorName && Colors.OfName(colorName) is { } color ? paid[0].SpentToCast.Of(color) : paid[0].SpentToCast.Total;
             }
+            // "For each mana from a treasure spent to cast it": the mana spent that sources of that kind made, as they were then.
+            case AmountOfManaSpent { Kind: null, From: ObjectSelector { Filter: var made } } spentFrom:
+            {
+                // "Enter with … for each mana from a treasure spent to cast them": as it enters, "them" is the one entering (Game.Entered's source).
+                var paid = Resolver.Objects(spentFrom.For ?? new Self(), ctx).Select(ctx.State.Object).FirstOrDefault(x => x?.SpentToCast is not null)
+                    ?? (ctx.Source is { } entering && ctx.State.Object(entering) is { SpentToCast: not null } itself ? itself : null);
+                return paid is null ? null
+                    : (paid.SpentFrom ?? []).Where(x => made is null || Filters.Matches(ctx.State, made with { Zone = null }, x.Made, ctx.Controller, ctx.Source)).Sum(x => x.Amount);
+            }
             case Bound bound:
                 return Evaluate(bound.Value, ctx);
             case Extreme extreme:

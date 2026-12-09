@@ -19,6 +19,7 @@ public sealed record GameObject(
     ImmutableHashSet<string> CastWith = null,
     ImmutableDictionary<string, string> Choices = null,
     ManaPool SpentToCast = null,
+    ImmutableList<ManaOrigin> SpentFrom = null,
     CardDefinition OriginalCard = null,
     int? CopyUntilTurn = null,
     bool PhasedOut = false,
@@ -140,6 +141,9 @@ public sealed record LinkedExile(ObjectId Source, int SourceZoneChanges, Immutab
 public sealed record DelayedTrigger(int Id, Event When, Effect Effect, PlayerId Controller, ObjectId? Source, TargetRef? Subject, int? ExpiresAfterTurn, bool Repeats = false, ImmutableList<TargetRef> Subjects = null, int? AtCombat = null);
 
 /// <summary>Mana in a pool that a restriction limits, with the object whose ability made it (for "spend this mana only to activate abilities of artifacts").</summary>
+/// <summary>Mana a player was given by <see cref="Source"/>, as that source was when it made it ("for each mana from a treasure spent to cast it").</summary>
+public sealed record ManaOrigin(ObjectId Source, Color? Color, int Amount, GameObject Made);
+
 public sealed record RestrictedMana(Color? Color, int Amount, ManaRestriction Restriction, ObjectId Source, PlayerId Controller);
 
 public sealed record PlayerState(
@@ -161,6 +165,7 @@ public sealed record PlayerState(
     int SpellsCastThisTurn = 0,
     int Energy = 0,
     ImmutableList<RestrictedMana> Restricted = null,
+    ImmutableList<ManaOrigin> Origins = null,
     int Speed = 0,
     int SpeedRaisedOnTurn = 0,
     int? ManaKeptUntilTurn = null,
@@ -173,6 +178,9 @@ public sealed record PlayerState(
 {
     /// <summary>Mana in the pool that can be spent only on some things ("spend this mana only to cast creature spells"), apart from <see cref="Pool"/>.</summary>
     public ImmutableList<RestrictedMana> RestrictedList => Restricted ?? ImmutableList<RestrictedMana>.Empty;
+
+    /// <summary>Where the mana in the pool came from, as far as a source made it, oldest first.</summary>
+    public ImmutableList<ManaOrigin> OriginList => Origins ?? ImmutableList<ManaOrigin>.Empty;
 
     public ImmutableList<ObjectId> ZoneList(Zone zone) =>
         zone switch

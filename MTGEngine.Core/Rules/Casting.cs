@@ -303,6 +303,7 @@ public sealed partial class Game
             total = CostToCast(obj, player, mana, bySelector);
         }
         _lastSpent = ManaPool.Empty;
+        _lastSpentFrom = [];
         // "If mana from a Treasure was spent to cast it": the mana waiting in the pool came from one, and the payment took some of it.
         var manaFrom = total.IsFree ? [] : FloatingManaFrom(player);
         var floating = State.Player(player).Pool.Total;
@@ -310,6 +311,7 @@ public sealed partial class Game
         if (!Pay(player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: options.Contains("FaceDown") ? obj with { FaceDown = true } : obj)))
             return;
         var spent = _lastSpent;
+        var spentFrom = _lastSpentFrom;
         if (LastLifeForMana > 0)
             options.Add(PhyrexianLifePaid);
         if (State.Player(player).Pool.Total < floating)
@@ -344,7 +346,7 @@ public sealed partial class Game
             if (actions.Any(a => a is ChooseEffect { Kinds: ["Number"] }))
                 x = ctx.X;
         }
-        Emit(new CastOptionsChosen(id, options.ToImmutable(), spent));
+        Emit(new CastOptionsChosen(id, options.ToImmutable(), spent, spentFrom.Count > 0 ? spentFrom : null));
         // The x chosen stays with the spell as it becomes a permanent (Game.MoveToZone, Game.CheckStateAndTriggers).
         if (x > 0)
             Emit(new ChoiceRecorded(id, GameObject.PaidX, x.ToString()));

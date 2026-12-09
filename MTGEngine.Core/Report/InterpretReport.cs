@@ -593,7 +593,7 @@ public static class InterpreterSupport
             PayCost { Times: not null } repeated when KeywordAbilities.CostOf(repeated.Cost) is not PayMana => "PayCost.Times",
             AlternativeCost { Spells: not (null or ObjectSelector) } => "AlternativeCost.Spells",
             // "{x}, {t}: draw a card. x is …": the engine still lets the player choose X.
-            AmountOfManaSpent { From: not null } => "AmountOfManaSpent.From",
+            AmountOfManaSpent { From: not null and not ObjectSelector } or AmountOfManaSpent { From: not null, Kind: not null } => "AmountOfManaSpent.From",
             AssignsDamageAsThoughUnblocked { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageAsThoughUnblocked.Duration[{Describe(duration)}]",
             WasCast { During: { } castDuring } when !Conditions.CastDuringSupported(castDuring) => $"WasCast.During.{castDuring.Phase}",
             // A second mode count under a condition ("choose both instead") isn't read by the modal rules yet.
