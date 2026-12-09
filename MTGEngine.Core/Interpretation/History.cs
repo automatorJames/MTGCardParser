@@ -9,7 +9,7 @@ public static class History
 {
     /// <summary>The events the state keeps as the turn's history.</summary>
     public static bool Kept(GameEvent evt) =>
-        evt is SpellCast or BlockersDeclared or BecameBlocked or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed or Countered or Destroyed or KeywordActionTaken { Keyword: "Exert" } or StepBegan { Step: Step.BeginCombat };
+        evt is SpellCast or BlockersDeclared or BecameBlocked or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed or Countered or Destroyed or KeywordActionTaken { Keyword: "Exert" } or StepBegan { Step: Step.BeginCombat } or TurnBeganWith or Regenerated or ControlChanged;
 
     /// <summary>Whether an attacking creature was blocked this combat, even if its blockers have since left.</summary>
     public static bool WasBlocked(GameState state, ObjectId attacker) =>
@@ -34,7 +34,7 @@ public static class History
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
-        "SaddlesAMount", "Countered", "Destroyed", "Exerted",
+        "SaddlesAMount", "Countered", "Destroyed", "Exerted", "Regenerated", "SourceDealtDamageToYou",
     ];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
@@ -279,6 +279,10 @@ public static class History
                     // "Three or more sources you controlled dealt damage this turn": each source once.
                     "SourceDealtDamage" => events.OfType<DamageDealt>().Where(x => x.Source is { } dealer && about(dealer, Zone.Battlefield)).Select(x => x.Source).Distinct().Count(),
                     "DealtDamageToYou" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && x.Target.Player == you && about(dealer, Zone.Battlefield)),
+                    // "If you've been dealt damage by two or more creatures this turn": each source once, however often it dealt damage.
+                    "SourceDealtDamageToYou" => events.OfType<DamageDealt>().Where(x => x.Source is { } dealer && x.Target.IsPlayer && x.Target.Player == you && about(dealer, Zone.Battlefield)).Select(x => x.Source).Distinct().Count(),
+                    // "If this creature regenerated this turn".
+                    "Regenerated" => events.OfType<Regenerated>().Count(x => about(x.Object, Zone.Battlefield)),
                     "DealtDamageToAnOpponent" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && x.Target.IsPlayer && x.Target.Player != you && about(dealer, Zone.Battlefield)),
                     // "If a nonland permanent left the battlefield this turn".
                     "LeftTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && about(x.Object, Zone.Battlefield)),
@@ -300,6 +304,19 @@ public static class History
                 return null;
         }
     }
+
+    /// <summary>The battlefield as this turn began (empty where the turn's beginning wasn't seen).</summary>
+    public static ImmutableList<PermanentAtTurnStart> AtTurnStart(GameState state) =>
+        state.ThisTurnEventList.OfType<TurnBeganWith>().FirstOrDefault()?.Permanents ?? [];
+
+    /// <summary>
+    /// "A creature of their choice that they controlled since the beginning of the turn": on the battlefield as the turn
+    /// began, under the same controller, and neither left the battlefield nor changed control since.
+    /// </summary>
+    public static bool ControlledSinceTurnBegan(GameState state, GameObject obj) =>
+        obj.Zone == Zone.Battlefield
+        && AtTurnStart(state).Any(x => x.Object == obj.Id && x.Controller == obj.Controller && x.ZoneChangeCount == obj.ZoneChangeCount)
+        && !state.ThisTurnEventList.OfType<ControlChanged>().Any(x => x.Object == obj.Id);
 
     /// <summary>The damage dealt since the spell or ability now resolving began to.</summary>
     static IEnumerable<DamageDealt> DamageThisResolution(Game game)

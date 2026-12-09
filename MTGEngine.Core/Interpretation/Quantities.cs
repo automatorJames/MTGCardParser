@@ -135,6 +135,19 @@ public static class Quantities
                     _ => null,
                 };
             }
+            // "The number of untapped lands they controlled at the beginning of this turn": the permanents as the turn began,
+            // under whoever controlled them and tapped or not as they were then, of a kind as they are now or last were.
+            case CountOf { Of: ObjectSelector { Filter: { Qualifiers: { } atStart } startFilter } } when atStart.Any(q => q is { Vocabulary: "History", Quality: "AtBeginningOfTurn" }):
+            {
+                var startControllers = startFilter.Controller is { Relation: "Control", Player: { } startPlayer } ? Resolver.Players(startPlayer, ctx).ToHashSet() : null;
+                var tapState = atStart.FirstOrDefault(q => q.Vocabulary == "TapState");
+                var rest = startFilter with { Controller = null, Zone = null, Qualifiers = [.. atStart.Where(q => q.Vocabulary is not ("History" or "TapState"))] };
+                return History.AtTurnStart(ctx.State).Count(x =>
+                    (startControllers is null || startControllers.Contains(x.Controller))
+                    && (tapState is null || x.Tapped == (tapState.Quality == "Tapped") != tapState.Negated)
+                    && (ctx.State.Object(x.Object) is { Zone: Zone.Battlefield } live ? live : ctx.State.LastKnownOf(x.Object) ?? ctx.State.Object(x.Object)) is { } was
+                    && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
+            }
             case CountOf count:
                 return Resolver.Targets(count.Of, ctx).Count;
             // "The greatest number of creatures you control that have a creature type in common": a creature of every
@@ -184,7 +197,7 @@ public static class Quantities
                 bool From(ObjectId? dealer) =>
                     tally.By is not ObjectSelector by
                     || dealer is { } id && (ctx.State.Object(id) is { Zone: Zone.Battlefield or Zone.Stack } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)) is { } source
-                        && Filters.Matches(ctx.State, by.Filter, source, ctx.Controller, ctx.Source, ctx: ctx);
+                        && Filters.Matches(ctx.State, by.Filter, source, ctx.Controller, ctx.Source, by.Other ? ctx.Source : null, ctx: ctx);
                 return ctx.State.ThisTurnEventList.OfType<DamageDealt>()
                     .Where(x => (x.Target.IsPlayer ? players?.Contains(x.Target.Player.Value) == true : x.Target.IsObject && objects?.Contains(x.Target.Object.Value) == true) && From(x.Source) && OfKind(tally, x))
                     .Sum(x => x.Amount);
@@ -274,6 +287,9 @@ public static class Quantities
             // "If 4 or more damage was dealt to it this turn": to the source, on the battlefield or since it left.
             case Special { Kind: "DamageDealtToThisThisTurn" }:
                 return ctx.Source is { } damaged ? ctx.State.ThisTurnEventList.OfType<DamageDealt>().Where(x => x.Target.IsObject && x.Target.Object == damaged).Sum(x => x.Amount) : 0;
+            // "For each time it regenerated this turn."
+            case Special { Kind: "TimesRegeneratedThisTurn" }:
+                return ctx.Source is { } regenerating ? ctx.State.ThisTurnEventList.OfType<Regenerated>().Count(x => x.Object == regenerating) : 0;
             case Special { Kind: "TimesActivatedThisTurn" }:
                 return ctx.Source is { } activating ? ctx.State.Activations.Where(x => x.Key.StartsWith($"{activating}:")).Select(x => x.Value).DefaultIfEmpty(0).Max() : 0;
             // "The number of times this creature has mutated".

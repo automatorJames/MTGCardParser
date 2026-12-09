@@ -28,6 +28,18 @@ public sealed record Untapped(ObjectId Object) : GameEvent;
 
 /// <summary>The active player's untap step untapped these many permanents ("whenever you untap one or more permanents during your untap step").</summary>
 public sealed record UntapStepUntapped(PlayerId Player, int Count) : GameEvent;
+
+/// <summary>A permanent as the turn began: who controlled it, whether it was tapped, and which time on the battlefield it was in.</summary>
+public sealed record PermanentAtTurnStart(ObjectId Object, PlayerId Controller, bool Tapped, int ZoneChangeCount);
+
+/// <summary>
+/// The battlefield as the turn began, before its untap step: "the number of untapped lands they controlled at the
+/// beginning of this turn", "a creature they controlled since the beginning of the turn".
+/// </summary>
+public sealed record TurnBeganWith(ImmutableList<PermanentAtTurnStart> Permanents) : GameEvent;
+
+/// <summary>A permanent was regenerated: tapped, removed from combat and its damage removed instead of being destroyed ("for each time it regenerated this turn").</summary>
+public sealed record Regenerated(ObjectId Object) : GameEvent;
 public sealed record DamageDealt(ObjectId? Source, TargetRef Target, int Amount, bool Combat, bool Lifelink = false, bool Deathtouch = false, bool AsCounters = false) : GameEvent;
 public sealed record LifeChanged(PlayerId Player, int Delta, string Reason) : GameEvent;
 public sealed record CountersChanged(ObjectId Object, string Kind, int Delta, PlayerId? By = null) : GameEvent;

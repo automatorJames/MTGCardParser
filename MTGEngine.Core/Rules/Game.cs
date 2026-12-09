@@ -393,6 +393,7 @@ public sealed partial class Game
     {
         var spellsLastTurn = State.Turn == 0 ? -1 : State.ThisTurnEventList.OfType<SpellCast>().Count(x => x.Item.Controller == State.ActivePlayer);
         Emit(new TurnBegan(State.Turn + 1, player, extra));
+        Emit(new TurnBeganWith([.. State.Battlefield.Select(x => new PermanentAtTurnStart(x.Id, x.Controller, x.Tapped, x.ZoneChangeCount))]));
         if (spellsLastTurn >= 0)
             DayNightAtTurnStart(spellsLastTurn);
         _attackersThisCombat = false;
@@ -3341,6 +3342,7 @@ public sealed partial class Game
             {
                 if (cantBeRegenerated || traits.Cant("BeRegenerated"))
                     continue;
+                Emit(new Regenerated(id));
                 Emit(new Tapped(id));
                 Emit(new RemovedFromCombat(id));
                 Emit(new DamageRemovedFrom(id));
@@ -3354,6 +3356,7 @@ public sealed partial class Game
         if (!cantBeRegenerated && !traits.Cant("BeRegenerated") && obj.CountersOf("regeneration-shield") > 0)
         {
             Emit(new CountersChanged(id, "regeneration-shield", -1));
+            Emit(new Regenerated(id));
             Emit(new Tapped(id));
             Emit(new RemovedFromCombat(id));
             Emit(new DamageRemovedFrom(id));
