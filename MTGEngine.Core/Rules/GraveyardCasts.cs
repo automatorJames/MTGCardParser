@@ -120,7 +120,7 @@ public sealed partial class Game
         if (obj.Card.Keywords.Contains("JumpStart") && CanAffordToCast(obj, player) && AdditionalPayable(_jumpStartCost, player, obj.Id, 0))
             yield return new CastSpell(obj.Id, 0, Alternative: JumpStartCast);
         // Harmonize: from the graveyard for its harmonize cost, less the power of a creature tapped for it.
-        if (KeywordCost(obj.Card, "Harmonize") is { } harmonize && HarmonizePayable(obj, player, harmonize))
+        if (HarmonizeCostOf(obj) is { } harmonize && HarmonizePayable(obj, player, harmonize))
             yield return new CastSpell(obj.Id, 0, Alternative: HarmonizeCast);
         // Mayhem: from the graveyard for its mayhem cost, if it was discarded this turn.
         if (KeywordCost(obj.Card, "Mayhem") is { } mayhem && State.ThisTurnEventList.OfType<Discarded>().Any(x => x.Card == obj.Id) && AdditionalPayable(mayhem, player, obj.Id, 0) && KeywordCastPayable(obj, player, mayhem))

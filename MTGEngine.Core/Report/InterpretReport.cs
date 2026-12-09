@@ -584,7 +584,7 @@ public static class InterpreterSupport
             GainControl { Duration: { } controlFor } when !Game.ControlDurationKept(controlFor) => $"GainControl.Duration[{Describe(controlFor)}]",
             BecomeCopy { Duration: { } duration } when !Keeps(duration) => $"BecomeCopy.Duration[{Describe(duration)}]",
             CastAsThoughFlash { Extra: not null, Spells: not (null or Self) } => "CastAsThoughFlash.Extra",
-            KeywordCostIsManaCost { Keyword: not "Flashback" } keywordCost => $"KeywordCostIsManaCost.{keywordCost.Keyword}",
+            KeywordCostIsManaCost { Keyword: not ("Flashback" or "Harmonize") } keywordCost => $"KeywordCostIsManaCost.{keywordCost.Keyword}",
             Skip skip when skip.Event is not ("ThatDraw" or "ExtraTurn") && (skip.Event is not null || skip.Phase?.Phase != "Turn" && Game.SkippableStep(skip.Phase?.Phase) is null) => $"Skip.{skip.Phase?.Phase ?? skip.Event}",
             ChangeTargets { To: not (null or Self) } => "ChangeTargets.To",
             CanBlock { Count: not (null or "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber") } counted when Characteristics.AdditionalBlocks(counted.Count) < 2 => "CanBlock.Count",
@@ -750,7 +750,7 @@ public static class InterpreterSupport
             // "Flashback costs you pay cost {2} less": read where the keyword's cost is paid (Game.KeywordCostChange).
             CostModification keywordCost when Game.KeywordCostRead(keywordCost) => true,
             // "The flashback cost is equal to its mana cost": read where a granted flashback is cast (Game.FlashbackCostOf).
-            KeywordCostIsManaCost { Keyword: "Flashback" } => true,
+            KeywordCostIsManaCost { Keyword: "Flashback" or "Harmonize" } => true,
             MustCombat { Period: null or "EachCombat" } => true,
             CantBeTargeted { Duration: null } => true,
             SetStats => true,

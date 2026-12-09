@@ -87,8 +87,10 @@ public sealed record StackItem(
 public enum StackKind { Spell, Activated, Triggered }
 
 /// <summary>A pump or keyword grant that lasts until a turn ends (or forever, for one with no end).</summary>
+/// <remarks><see cref="KeywordCosts"/>: the keywords given with a cost of their own ("that card gains flashback {0} until end of turn").</remarks>
 public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, ImmutableList<string> Keywords, int? UntilEndOfTurn, StatsMod BaseStats = null, bool LosesAbilities = false, ImmutableList<string> Restrictions = null, ImmutableList<Ability> Abilities = null, bool DoesntUntap = false, TypeChange TypeChange = null, ImmutableList<CombatRule> CombatRules = null,
-    Condition While = null, ObjectId? WhileSource = null, PlayerId? WhileController = null, int WhileSourceZoneChanges = -1, Event Until = null, bool Standing = false)
+    Condition While = null, ObjectId? WhileSource = null, PlayerId? WhileController = null, int WhileSourceZoneChanges = -1, Event Until = null, bool Standing = false,
+    ImmutableList<KeywordInstance> KeywordCosts = null)
 {
     /// <summary>Whether a lasting effect is in force: "for as long as you control this creature" holds, and "until this leaves the battlefield" hasn't happened.</summary>
     public bool ActiveIn(GameState state)

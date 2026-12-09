@@ -64,7 +64,7 @@ public sealed partial class Game
         // With what a permanent gives it where it is ("each instant and sorcery card in your hand has miracle {2}"), whose cost may be what's paid.
         var card = WithGranted(obj);
         var x = maxX > 0 && (XCostOf(card).X > 0 && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) : 0;
-        var mana = free || alternative >= 0 || alternative is Flashback or MadnessCast or ForetoldCast or PlottedCast or DisturbCast || KeywordCast(card, alternative) is not null ? ManaCost.Free : card.ManaCost.WithX(x);
+        var mana = free || alternative >= 0 || alternative is Flashback or MadnessCast or ForetoldCast or PlottedCast or DisturbCast || KeywordCast(card, alternative) is not null || alternative == HarmonizeCast ? ManaCost.Free : card.ManaCost.WithX(x);
         var options = ImmutableHashSet.CreateBuilder<string>();
         if (also is not null)
             options.Add(also);
@@ -152,7 +152,8 @@ public sealed partial class Game
                 return;
         }
 
-        if (KeywordCast(card, alternative) is var (printedCost, keywordOption))
+        // Harmonize given to the card ("gains harmonize until end of turn") costs what it was given with, or its mana cost.
+        if ((KeywordCast(card, alternative) ?? (alternative == HarmonizeCast && HarmonizeCostOf(obj) is { } granted ? (granted, "Harmonized") : null)) is var (printedCost, keywordOption))
         {
             // "Dash costs you pay cost {2} less."
             var keywordCost = alternative == DashCast ? KeywordCostFor(printedCost, player, "Dash") : printedCost;

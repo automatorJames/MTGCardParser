@@ -1652,10 +1652,19 @@ public sealed partial class Game
     /// <summary>A card's flashback cost, if it has flashback.</summary>
     static Cost FlashbackCost(CardDefinition card) => KeywordCost(card, "Flashback");
 
-    /// <summary>A card's flashback cost: its own, or its mana cost when flashback was given to it ("the flashback cost is equal to its mana cost").</summary>
+    /// <summary>
+    /// A card's flashback cost: its own, or what it was given with ("that card gains flashback {0} until end of turn instead"),
+    /// or its mana cost when flashback was given to it ("the flashback cost is equal to its mana cost").
+    /// </summary>
     Cost FlashbackCostOf(GameObject card) =>
         FlashbackCost(card.Card) ?? (Characteristics.Of(State, card).HasKeyword("Flashback")
-            ? GrantedInZone(State, card).FirstOrDefault(x => x.Keyword == "Flashback")?.Cost ?? new PayMana([card.Card.ManaCost.ToString()])
+            ? GrantedInZone(State, card).Where(x => x.Keyword == "Flashback").Select(x => x.Cost).FirstOrDefault(x => x is not null) ?? new PayMana([card.Card.ManaCost.ToString()])
+            : null);
+
+    /// <summary>A card's harmonize cost: its own, or its mana cost when harmonize was given to it ("its harmonize cost is equal to its mana cost").</summary>
+    Cost HarmonizeCostOf(GameObject card) =>
+        KeywordCost(card.Card, "Harmonize") ?? (Characteristics.Of(State, card).HasKeyword("Harmonize")
+            ? GrantedInZone(State, card).Where(x => x.Keyword == "Harmonize").Select(x => x.Cost).FirstOrDefault(x => x is not null) ?? new PayMana([card.Card.ManaCost.ToString()])
             : null);
 
     /// <summary>"You may cast this spell as though it had flash if you pay {2} more to cast it": the extra, if the card says so.</summary>

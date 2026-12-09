@@ -34,6 +34,10 @@ public sealed partial class Game
         if (card.Zone is not (Zone.Hand or Zone.Graveyard))
             yield break;
         var where = card.Zone.ToString();
+        // "That card gains flashback {0} until end of turn": a lasting grant on the card, with its cost.
+        foreach (var lasting in state.Temporary.Where(x => x.Target == card.Id && x.KeywordCosts is not null && x.ActiveIn(state)))
+            foreach (var keyword in lasting.KeywordCosts)
+                yield return keyword;
         foreach (var (effect, source) in Characteristics.ActiveStatics(state))
             // "During your turn, each lesson card in your graveyard has flashback {1}": only in that turn.
             if (effect is Pump { Remove: false, Keywords: { Count: > 0 } given, Objects: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any, Filter: { Zone: { } zone } filter } } pump
