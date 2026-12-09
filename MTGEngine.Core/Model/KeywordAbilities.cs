@@ -494,6 +494,14 @@ public static class KeywordAbilities
                     Ending: new Shuffle())));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 break;
+            // Transfigure: {cost}, sacrifice this creature: search for a creature card with its mana value and put it onto the battlefield, as a sorcery.
+            case "Transfigure" when keyword.Cost is { } cost:
+                yield return new ActivatedAbility([cost, new ActionCost(new Sacrifice(You, new Self()))], new SearchLibrary(You, nameof(Zone.Library),
+                    [new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], With: [new CharacteristicBound(["ManaValue"], new CharacteristicOf(new Self(), "ManaValue"), Comparison.Equal)], Zone: new ZoneRef(nameof(Zone.Library))), new Fixed(1))],
+                    Placement: new ChangeZone(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], Qualifiers: [new Qualifier("Found", Vocabulary: "Provenance")])), new ZoneRef(nameof(Zone.Battlefield))),
+                    Ending: new Shuffle()));
+                yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
+                break;
             // Modular N: enters with N +1/+1 counters; when it dies, you may put its +1/+1 counters on target artifact creature.
             case "Modular" when keyword.Amount is Fixed:
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(amount)))]));

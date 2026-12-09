@@ -13,7 +13,7 @@ public static class Keywords
         "Cleave", "Evoke", "Dash", "Plot", "Entwine", "Storm", "Gravestorm", "Delve", "Improvise", "Spree", "Tiered", "Offspring", "Warp", "Awaken", "Bestow", "Overload", "Escape", "Retrace", "SplitSecond", "Casualty", "Cascade", "Dredge", "Sneak", "Surge", "Spectacle", "Mayhem", "Escalate", "Gift", "Blitz", "JumpStart", "Prototype", "Splice", "Miracle",
         // Expanded into abilities (see KeywordAbilities).
         "Equip", "Fortify", "Cycling", "Typecycling", "Unearth", "Craft", "Champion", "Hideaway", "Reconfigure", "BattleCry", "ForMirrodin", "Mobilize", "Enlist", "Afterlife", "Provoke", "Increment", "Training", "Amplify", "Recover", "Devour", "Tribute", "LevelUp", "Crew", "Prowess", "Exalted", "Flanking", "Bushido", "Bloodthirst", "Ward", "Echo", "CumulativeUpkeep", "Vanishing", "Fading", "Soulshift", "Fabricate", "Backup", "StartYourEngines", "Renown", "Sunburst", "Learn", "Ninjutsu",
-        "Scavenge", "Embalm", "Eternalize", "Transmute", "Modular", "Unleash", "Mentor", "Evolve", "Extort", "Clash", "Rampage",
+        "Scavenge", "Embalm", "Eternalize", "Transmute", "Transfigure", "Modular", "Unleash", "Mentor", "Evolve", "Extort", "Clash", "Rampage",
         "Saddle", "Station", "Riot", "Afflict", "Annihilator", "Outlast", "Decayed", "Reinforce", "Ingest", "Graft", "Incubate", "Earthbend",
         "Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt",
         // Read where they apply.
