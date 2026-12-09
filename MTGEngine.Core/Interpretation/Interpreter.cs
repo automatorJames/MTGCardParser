@@ -565,6 +565,10 @@ public static class Interpreter
                 var objects = Resolver.ForEffect(exile.Objects, ctx);
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Exile);
+                // "Exile it face down": a card only the one who exiled it knows.
+                if (exile.Manner == "FaceDown")
+                    foreach (var id in objects.Where(id => game.State.Object(id) is { Zone: Zone.Exile }))
+                        game.Emit(new TurnedFace(id, true, ctx.Controller));
                 // "Exile this with three time counters on it."
                 if (exile.WithCounters is { } timed && (Quantities.Evaluate(timed.Count, ctx) ?? 1) is > 0 and var counters)
                     foreach (var id in objects.Where(id => game.State.Object(id) is { Zone: Zone.Exile }))

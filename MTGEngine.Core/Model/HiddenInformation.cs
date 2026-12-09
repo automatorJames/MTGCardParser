@@ -7,8 +7,9 @@ namespace MTGEngine.Core;
 /// <para>
 /// The cards change places, not the objects: each hidden object keeps its id, zone and position and takes another
 /// hidden card's definition, so the state's bookkeeping stays whole. A card the viewer knows (<see cref="GameObject.IsKnownTo"/>:
-/// revealed, looked at, scried, or returned to a hand from play) stays where it is. Not yet modelled: face-down permanents
-/// and face-down exiled cards, which keep their actual identities.
+/// revealed, looked at, scried, or returned to a hand from play) stays where it is. A card exiled face down that the viewer
+/// doesn't know is dealt with its owner's hidden cards. Not yet modelled: face-down permanents, which keep their actual
+/// identities.
 /// <para>
 /// Without <c>deal</c>, an opponent's unseen cards are their actual cards in another order: the viewer knows their
 /// decklist. With it, <c>deal(opponent, count, rng)</c> gives the cards for the opponent's unseen slots, from a guess at
@@ -24,6 +25,7 @@ public static class HiddenInformation
         foreach (var player in state.Players)
         {
             var hidden = (player.Id == viewer ? player.Library : player.Hand.AddRange(player.Library))
+                .AddRange(player.Exile.Where(id => objects.TryGetValue(id, out var exiled) && exiled.FaceDown))
                 .Where(id => objects.TryGetValue(id, out var obj) && !obj.IsKnownTo(viewer))
                 .ToList();
             var cards = deal is not null && player.Id != viewer && deal(player.Id, hidden.Count, rng) is { } guessed && guessed.Count == hidden.Count

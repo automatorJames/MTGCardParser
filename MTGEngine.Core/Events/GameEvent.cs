@@ -101,7 +101,8 @@ public sealed record CastOptionsChosen(ObjectId Spell, ImmutableHashSet<string> 
 public sealed record SpellCopied(StackItem Item) : GameEvent;
 public sealed record TargetsChanged(int StackId, ImmutableList<TargetRef> Targets, ImmutableList<int> Counts = null) : GameEvent;
 public sealed record BecameCopy(ObjectId Object, CardDefinition Copy, int? UntilTurn) : GameEvent;
-public sealed record TurnedFace(ObjectId Object, bool FaceDown) : GameEvent;
+/// <param name="KnownBy">"Exile it face down": the one player who knows the card (the one who exiled it).</param>
+public sealed record TurnedFace(ObjectId Object, bool FaceDown, PlayerId? KnownBy = null) : GameEvent;
 /// <summary>A two-faced object turned to its other face: a transforming card's back face, a flip card's flipped half, or back to the front.</summary>
 public sealed record Transformed(ObjectId Object) : GameEvent;
 /// <summary>It became day or night (null for neither, as a game starts).</summary>
@@ -592,7 +593,7 @@ public static class Reducer
             }
 
             case TurnedFace turned:
-                return state.Object(turned.Object) is { } turning ? state.WithObject(turning with { FaceDown = turned.FaceDown }) : state;
+                return state.Object(turned.Object) is { } turning ? state.WithObject(turning with { FaceDown = turned.FaceDown, KnownTo = turned.KnownBy is { } knower ? [knower] : turning.KnownTo }) : state;
 
             case Transformed transformed:
             {
