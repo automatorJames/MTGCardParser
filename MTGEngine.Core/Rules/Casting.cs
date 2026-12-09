@@ -345,9 +345,9 @@ public sealed partial class Game
         // Cost changes are judged with the targets known ("costs {1} less if it targets a tapped creature", strive's "for each target beyond the first").
         var bySelector = TargetSlots.BySlot(slots, targets, targetCounts);
         var total = free || options.Contains("FaceDown") ? mana : CostToCast(obj, player, mana, bySelector);
-        // Strive and the like ("costs {2}{u} more for each target beyond the first"): more targets than can be paid
-        // for are let go, the last ones first, down to what each slot needs.
-        while (!free && !ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj))
+        // Strive and the like ("costs {2}{u} more for each target beyond the first", "costs 3 life more to cast for each
+        // target"): more targets than can be paid for are let go, the last ones first, down to what each slot needs.
+        while ((!free && !ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj)) || LifeShort(actions, player, id, x, bySelector))
             && Enumerable.Range(0, targetCounts.Count).LastOrDefault(i => targetCounts[i] > (slots[i].UpTo ? 0 : 1), -1) is var trim and >= 0)
         {
             var end = targetCounts.Take(trim + 1).Sum();
@@ -384,7 +384,8 @@ public sealed partial class Game
             Emit(new ZoneReplacementCreated(new ZoneReplacement("LeaveTheStack", [(id, onStack.ZoneChangeCount)], Zone.Exile, null)));
         if (actions.Count > 0)
         {
-            var ctx = new EffectContext(this, player, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, new Dictionary<string, ImmutableList<TargetRef>>());
+            // The spell's targets are known by now ("this spell costs 3 life more to cast for each target").
+            var ctx = new EffectContext(this, player, id, bySelector, x, new Dictionary<string, ImmutableList<TargetRef>>());
             List<TargetRef> paid = [];
             foreach (var action in actions)
             {
@@ -438,8 +439,51 @@ public sealed partial class Game
         var card = obj.Card;
         if (PaidFlashExtra(card) is { } flashExtra && !SorceryTimingNow(player) && !(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)))
             mana = mana.Plus(ManaCost.Parse(string.Concat(flashExtra.Symbols)));
-        return ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), PossibleTargets(obj, player))), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))
+        bool Affords(Dictionary<IrNode, ImmutableList<TargetRef>> targets) =>
+            ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), targets)), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj));
+        // "Each instant and sorcery spell you cast costs {1} less to cast for each creature it targets": affordable if
+        // the targets it could be cast with would bring it within reach (the cost is judged again with those chosen).
+        return (Affords(PossibleTargets(obj, player)) || ReducedByTargets(player) && KindestTargets(obj, player) is { } kindest && Affords(kindest))
             && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0));
+    }
+
+    /// <summary>Whether the life a spell's costs ask for with these targets ("3 life more to cast for each target") is more than its caster can pay.</summary>
+    bool LifeShort(List<Effect> actions, PlayerId player, ObjectId spell, int x, Dictionary<IrNode, ImmutableList<TargetRef>> targets)
+    {
+        var ctx = new EffectContext(this, player, spell, targets, x);
+        var due = actions.OfType<PayCost>().Select(pay => pay.Cost).OfType<PayLife>().Sum(life => Math.Max(0, Quantities.Evaluate(life.Amount, ctx) ?? 0));
+        return due > 0 && (CantPayLife(player) || State.Player(player).Life < due);
+    }
+
+    /// <summary>Whether a permanent makes some spells cost less for what they target ("for each creature it targets", "spells that target this creature cost {2} less").</summary>
+    bool ReducedByTargets(PlayerId player) =>
+        State.Battlefield.Any(holder => !holder.FaceDown && holder.Card.Abilities.Count > 0 && Characteristics.AbilitiesOf(State, holder).OfType<StaticAbility>()
+            .SelectMany(CostModifications).Any(x => x.Modification is { Change: "Less", Action: null or "Cast" } less
+                && MTGRulesIR.Lowering.NodeWalker.Nodes(less).Any(n => n is Targeting || n is ObjectFilter { Kinds: [{ Value: nameof(ObjectKind.Target) }] })));
+
+    /// <summary>
+    /// Targets a spell could be cast with, as many as each of its slots takes, different ones where there are enough
+    /// and creatures first: what a reduction for its targets counts most for.
+    /// </summary>
+    Dictionary<IrNode, ImmutableList<TargetRef>> KindestTargets(GameObject obj, PlayerId player)
+    {
+        var slots = SpellSlots(obj.Card);
+        if (slots.Count == 0)
+            return null;
+        var targets = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
+        var used = new HashSet<TargetRef>();
+        foreach (var slot in slots)
+        {
+            var candidates = TargetSlots.Candidates(slot, this, player, obj.Id)
+                .OrderBy(x => used.Contains(x) ? 1 : 0)
+                .ThenBy(x => x.IsObject && State.Object(x.Object.Value) is { } candidate && Characteristics.Of(State, candidate).IsCreature ? 0 : 1)
+                .Take(Math.Clamp(slot.Count, 1, 20)).ToImmutableList();
+            if (candidates.Count == 0)
+                return null;
+            used.UnionWith(candidates);
+            targets[slot.Selector] = candidates;
+        }
+        return targets;
     }
 
     /// <summary>A mana cost paid with mana of any type: the same amount, all generic.</summary>
@@ -656,6 +700,18 @@ public sealed partial class Game
                     cost = cost.Plus(amount);
         }
 
+        // "Spells your opponents cast that target this creature cost {2} more to cast": the spell as it's being cast, and
+        // what it targets once its targets are chosen. Before then (whether it could be afforded at all) a change that
+        // depends on its targets is counted neither way.
+        var aimed = targets?.Values.SelectMany(x => x).ToList();
+        bool SpellFits(ObjectSelector selector, GameObject holder, EffectContext ctx)
+        {
+            var targeting = selector.Filter?.With?.OfType<Targeting>().ToList() ?? [];
+            var filter = targeting.Count == 0 ? selector.Filter : selector.Filter with { With = selector.Filter.With.Where(x => x is not Targeting).ToList() };
+            return Filters.Matches(state, filter, asSpell, holder.Controller, holder.Id, selector.Other ? holder.Id : null, ctx: ctx)
+                && targeting.All(x => aimed is not null && SpellTargets(x, aimed, holder, ctx));
+        }
+
         // The spell's own cost changes, read where it is (hand, graveyard, …) as if it were the spell.
         var own = new EffectContext(this, player, spell.Id, targets ?? new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
         foreach (var ability in spell.Card.Abilities)
@@ -693,12 +749,13 @@ public sealed partial class Game
                     var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                     if (condition is not null && Conditions.Evaluate(condition, ctx) != true)
                         continue;
-                    if (!selectors.Any(selector => Filters.Matches(state, selector.Filter, asSpell, source.Controller, source.Id, selector.Other ? source.Id : null, ctx: ctx)))
+                    if (!selectors.Any(selector => SpellFits(selector, source, ctx)))
                         continue;
                     // "Instant and sorcery spells you cast cost {x} less to cast, where x is this creature's power."
                     if (variable is { } let && Quantities.Evaluate(let.Definition, ctx) is { } value)
                         ctx = ctx with { X = value };
-                    Apply(modification, ctx);
+                    // "Cost {1} less to cast for each creature it targets": the spell's targets, as they're chosen.
+                    Apply(modification, targets is null ? ctx : ctx with { TargetsBySelector = targets });
                 }
         }
 
@@ -711,6 +768,29 @@ public sealed partial class Game
             cost = cost.Without(spell.Card.ManaCost.WithX(0));
         var total = cost.AdjustGeneric(-reduction);
         return SpendsAsAny(player, asSpell) is { } anyType ? AsAnyColor(total, anyType) : total;
+    }
+
+    /// <summary>
+    /// Whether a spell with <paramref name="aimed"/> as its targets is one that "targets this creature", "targets a
+    /// merfolk you control", "targets you or a permanent you control", "targets enchanted player", as the permanent
+    /// <paramref name="holder"/> that says so reads it.
+    /// </summary>
+    bool SpellTargets(Targeting targeting, IReadOnlyList<TargetRef> aimed, GameObject holder, EffectContext ctx)
+    {
+        if (targeting.Count == "OnlyASingle" && aimed.Count != 1)
+            return false;
+        if (targeting.Target is null)
+            return aimed.Count > 0;
+        bool Hits(Selector named, TargetRef target) => named switch
+        {
+            Self => target.IsObject && target.Object == holder.Id,
+            ObjectSelector selector => target.IsObject && State.Object(target.Object.Value) is { } hit && Filters.Matches(State, selector.Filter, hit, holder.Controller, holder.Id, ctx: ctx),
+            PlayerSelector player => target.IsPlayer && Resolver.Players(player, ctx).Contains(target.Player.Value),
+            Union union => union.Members.Any(member => Hits(member, target)),
+            _ => false,
+        };
+        // "That targets only this creature": every target it has is this one.
+        return targeting.Count == "Only" ? aimed.Count > 0 && aimed.All(x => Hits(targeting.Target, x)) : aimed.Any(x => Hits(targeting.Target, x));
     }
 
     /// <summary>A cost paid with mana spent as though it were mana of any color: its colored symbols ask only for mana (and, for mana of any type, its colorless and snow ones too).</summary>
@@ -900,8 +980,9 @@ public sealed partial class Game
         {
             case PayMana symbols:
                 return ManaPayment.CanPay(State, player, ManaCost.Parse(string.Concat(symbols.Symbols)));
+            // Paying 0 life is always possible ("3 life more for each target", with none chosen).
             case PayLife life:
-                return State.Player(player).Life >= (Quantities.Evaluate(life.Amount, ctx) ?? 0) && !CantPayLife(player);
+                return Quantities.Evaluate(life.Amount, ctx) is var due && (due ?? 0) <= 0 || State.Player(player).Life >= (due ?? 0) && !CantPayLife(player);
             case CompoundCost compound:
                 return compound.Parts.All(p => AdditionalPayable(p, player, spell, x));
             case CostChoice choice:

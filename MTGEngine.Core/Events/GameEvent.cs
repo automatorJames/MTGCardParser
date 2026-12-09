@@ -38,8 +38,6 @@ public sealed record PermanentAtTurnStart(ObjectId Object, PlayerId Controller, 
 /// </summary>
 public sealed record TurnBeganWith(ImmutableList<PermanentAtTurnStart> Permanents) : GameEvent;
 
-/// <summary>A permanent was regenerated: tapped, removed from combat and its damage removed instead of being destroyed ("for each time it regenerated this turn").</summary>
-public sealed record Regenerated(ObjectId Object) : GameEvent;
 public sealed record DamageDealt(ObjectId? Source, TargetRef Target, int Amount, bool Combat, bool Lifelink = false, bool Deathtouch = false, bool AsCounters = false) : GameEvent;
 public sealed record LifeChanged(PlayerId Player, int Delta, string Reason) : GameEvent;
 public sealed record CountersChanged(ObjectId Object, string Kind, int Delta, PlayerId? By = null) : GameEvent;
@@ -95,6 +93,8 @@ public sealed record Discarded(PlayerId Player, ObjectId Card, PlayerId? By = nu
 public sealed record Sacrificed(PlayerId Player, ObjectId Object) : GameEvent;
 /// <summary>A permanent destroyed; <paramref name="By"/> controls the spell or ability that destroyed it, when one was resolving.</summary>
 public sealed record Destroyed(ObjectId Object, PlayerId? By = null) : GameEvent;
+/// <summary>A permanent regenerated (tapped, removed from combat and its damage removed instead of being destroyed; "for each time it regenerated this turn"), by a standing "regenerate it instead" or a regeneration shield. <paramref name="Shield"/> is the delayed trigger ("when it regenerates this way") set up with that shield, when it was one.</summary>
+public sealed record Regenerated(ObjectId Object, int? Shield = null) : GameEvent;
 public sealed record Exiled(ObjectId Object) : GameEvent;
 public sealed record Milled(PlayerId Player, ObjectId Card) : GameEvent;
 public sealed record PoisonChanged(PlayerId Player, int Delta) : GameEvent;
@@ -726,9 +726,11 @@ public static class Reducer
 
             case DamageRemoved:
             {
+                // As the turn ends, damage wears off, and so do regeneration shields ("the next time this creature would be
+                // destroyed this turn").
                 var next = state;
-                foreach (var obj in next.Objects.Values.Where(x => x.Damage > 0 || x.CounterMap.ContainsKey("deathtouch-damage")))
-                    next = next.WithObject(obj with { Damage = 0, Counters = obj.CounterMap.Remove("deathtouch-damage") });
+                foreach (var obj in next.Objects.Values.Where(x => x.Damage > 0 || x.CounterMap.ContainsKey("deathtouch-damage") || x.CounterMap.ContainsKey("regeneration-shield")))
+                    next = next.WithObject(obj with { Damage = 0, Counters = obj.CounterMap.Remove("deathtouch-damage").Remove("regeneration-shield") });
                 return next;
             }
 

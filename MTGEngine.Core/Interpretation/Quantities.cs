@@ -108,6 +108,17 @@ public static class Quantities
             // Strive: "for each target beyond the first", of the targets chosen as the spell is cast.
             case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Target) }], Qualifiers: [{ Quality: nameof(Distinction.BeyondTheFirst) }] } } }:
                 return Math.Max(0, ctx.TargetsBySelector.Values.Sum(x => x.Count) - 1);
+            // "Spells you cast cost {1} less to cast for each target": every target chosen, once for each time it's chosen.
+            // "Costs {1} less to cast for each creature it targets": the different creatures among them.
+            case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Target) }] } aimedAt } }:
+            {
+                var chosen = ctx.TargetsBySelector.Values.SelectMany(x => x).ToList();
+                if (aimedAt is { Qualifiers: null or { Count: 0 }, With: null or { Count: 0 } })
+                    return chosen.Count;
+                var rest = aimedAt with { Kinds = null };
+                return chosen.Where(x => x.IsObject).Select(x => x.Object.Value).Distinct()
+                    .Count(id => ctx.State.Object(id) is { } aimed && Filters.Matches(ctx.State, rest, aimed, ctx.Controller, ctx.Source, ctx: ctx));
+            }
             // "For each creature blocking it beyond the first": the blockers, less one.
             case CountOf { Of: ObjectSelector { Filter: { Qualifiers: { } beyond } blocking } blockers } when beyond.Any(q => q.Quality == nameof(Distinction.BeyondTheFirst)):
                 return Math.Max(0, Resolver.Objects(blockers with { Filter = blocking with { Qualifiers = [.. beyond.Where(q => q.Quality != nameof(Distinction.BeyondTheFirst))] } }, ctx).Count - 1);
@@ -155,6 +166,9 @@ public static class Quantities
             case MostInCommon most:
             {
                 var traits = Resolver.Objects(most.Of, ctx).Select(ctx.State.Object).Where(x => x is not null).Select(x => Characteristics.Of(ctx.State, x)).ToList();
+                // "The greatest number of them that share a color": the most of any one color (a colorless one shares none).
+                if (most.Aspect == "Color")
+                    return traits.SelectMany(x => x.Colors).GroupBy(x => x).Select(x => x.Count()).DefaultIfEmpty(0).Max();
                 var ofEvery = traits.Count(x => x.HasKeyword("Changeling"));
                 return ofEvery + traits.Where(x => !x.HasKeyword("Changeling")).SelectMany(x => x.Subtypes.Where(s => !Characteristics.IsLandType(s)))
                     .GroupBy(x => x).Select(x => x.Count()).DefaultIfEmpty(0).Max();

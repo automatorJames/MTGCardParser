@@ -290,6 +290,18 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Regenerate this creature. When it regenerates this way, put a -1/-1 counter on it": a trigger set up with the
+            // shield the step before made, that fires if that shield is the one used (Game.Destroy). What it does may name
+            // only the permanent ("it"), which is what the trigger is about.
+            case Conditional { If: WasAffectedThisWay { Action: "Regenerates" } regenerates, Else: null } rider
+                when !MTGRulesIR.Lowering.NodeWalker.Nodes(rider.Then).OfType<Reference>().Any(x => x.Binding is not null):
+            {
+                foreach (var id in Resolver.Objects(regenerates.Object, ctx))
+                    if (game.State.Object(id) is { Zone: Zone.Battlefield } shielded && shielded.CountersOf("regeneration-shield") > 0)
+                        game.Emit(new DelayedTriggerCreated(new DelayedTrigger(game.State.NextDelayedId, new NamedEvent(Game.RegeneratesThisWay), rider.Then, ctx.Controller, ctx.Source, TargetRef.Of(id), game.State.Turn)));
+                return ctx;
+            }
+
             case Conditional conditional:
             {
                 var holds = Conditions.Evaluate(conditional.If, ctx);

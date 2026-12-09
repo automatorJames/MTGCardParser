@@ -3331,6 +3331,26 @@ public sealed partial class Game
             ChangeLife(dealer.Controller, amount, "lifelink");
     }
 
+    /// <summary>The event a "when it regenerates this way" trigger waits for: the shield its ability made being used.</summary>
+    public const string RegeneratesThisWay = "RegeneratesThisWay";
+
+    /// <summary>
+    /// Which regeneration shield on <paramref name="obj"/> is used: one an ability made along with "when it regenerates
+    /// this way, …" (the trigger's id), or a plain one (null). Where there are both, the permanent's controller chooses,
+    /// as they choose among replacement effects.
+    /// </summary>
+    int? ShieldUsed(GameObject obj)
+    {
+        var riders = State.DelayedTriggers.Where(x => x.When is NamedEvent { Kind: RegeneratesThisWay } && x.Subject is { IsObject: true } on && on.Object == obj.Id).ToList();
+        if (riders.Count == 0)
+            return null;
+        var rider = riders[0];
+        if (obj.CountersOf("regeneration-shield") > riders.Count
+            && !Decide(new YesNo(obj.Controller, $"Regenerate {obj.Card.Name} with the shield that also does: {Interpreter.Describe(rider.Effect)}?")).Yes)
+            return null;
+        return rider.Id;
+    }
+
     public bool Destroy(ObjectId id, bool cantBeRegenerated = false)
     {
         var obj = State.Object(id);
@@ -3371,11 +3391,15 @@ public sealed partial class Game
         }
         if (!cantBeRegenerated && !traits.Cant("BeRegenerated") && obj.CountersOf("regeneration-shield") > 0)
         {
+            var shield = ShieldUsed(obj);
             Emit(new CountersChanged(id, "regeneration-shield", -1));
-            Emit(new Regenerated(id));
             Emit(new Tapped(id));
             Emit(new RemovedFromCombat(id));
             Emit(new DamageRemovedFrom(id));
+            Emit(new Regenerated(id, shield));
+            // That shield's trigger has fired; it waits for no other.
+            if (shield is { } used)
+                Emit(new DelayedTriggerRemoved(used));
             return true;
         }
         Emit(new Destroyed(id, State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { } destroyer ? destroyer.Controller : null));

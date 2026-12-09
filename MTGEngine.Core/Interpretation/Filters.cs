@@ -643,6 +643,9 @@ public static class Filters
             "BaseToughness" => traits.BaseToughness ?? obj.Card.Toughness ?? 0,
             // "Deals damage equal to its loyalty."
             "Loyalty" => obj.CountersOf("loyalty"),
+            // "For each point of bushido it has": the amounts of each instance of that keyword it has, added up.
+            _ when CardDefinition.Normalize(characteristic) is var keyword && MTGEngine.Core.Keywords.Handles(keyword) => traits.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords)
+                .Where(x => CardDefinition.Normalize(x.Keyword) == keyword).Sum(x => x.Amount is Fixed { Value: var points } ? points : 0),
             _ => 0,
         };
 

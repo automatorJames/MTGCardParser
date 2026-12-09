@@ -236,6 +236,13 @@ public static class Triggers
             var source = (delayed.Source is { } id ? after.Object(id) ?? before.Object(id) : null)
                 ?? new GameObject(new ObjectId(-delayed.Id), new CardDefinition("delayed", ManaCost.Free, [], [], [], null, null, null, [], [], []), delayed.Controller, delayed.Controller, Zone.Command);
             var when = delayed.When;
+            // "When it regenerates this way": the shield set up with this trigger was the one used (Game.Destroy).
+            if (when is NamedEvent { Kind: Game.RegeneratesThisWay })
+            {
+                if (evt is Regenerated { Shield: { } used } && used == delayed.Id)
+                    yield return new PendingTrigger(source, new TriggeredAbility(when, delayed.Effect), delayed.Subject, delayed.Controller, delayed);
+                continue;
+            }
             var matchSource = source;
             // "At the beginning of that player's next upkeep": the player the trigger was set up for; "at the beginning of the first upkeep" (no player) is anyone's.
             if (when is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.ThatPlayer } } phaseEvent)
