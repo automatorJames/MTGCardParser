@@ -1854,11 +1854,17 @@ public static class Interpreter
                 // "Except it has this ability": the ability being resolved, read before the copy replaces the card's abilities.
                 var thisAbility = ResolvingAbility(game);
                 var exceptions = (copy.Exceptions ?? []).Select(x => x is GrantAbility { Ability: SameAbility } same && thisAbility is not null ? same with { Ability = thisAbility } : x).ToList();
+                // "Except it enters with a shield counter on it if you control that creature": "that creature" is what was copied.
+                if (copy.Of is ObjectSelector { Binding: { } copiedBinding })
+                    ctx = ctx with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Binds) { [copiedBinding] = [picked] } };
                 foreach (var id in copiers)
                 {
                     // "Except its name is {this}": the copy keeps the name of what became it.
                     var copied = exceptions.Any(x => x is KeepsName or Sequence { Steps: [KeepsName, ..] }) && state.Object(id) is { } renamed ? original.Card with { Name = (renamed.OriginalCard ?? renamed.Card).Name } : original.Card;
                     game.Emit(new BecameCopy(id, copied, until == -1 ? null : until));
+                    // A planeswalker entering as a copy enters with the copied loyalty (it entered as what it was, with none).
+                    if (copy.Verb == "EntersAs" && copied.IsPlaneswalker && copied.Loyalty is { } startingLoyalty && game.State.Object(id)?.CountersOf("loyalty") == 0)
+                        game.Emit(new CountersChanged(id, "loyalty", startingLoyalty));
                     // "It" in what the copy differs in is the copy, not what the trigger is about.
                     foreach (var exception in exceptions)
                         Execute(exception, ctx with { Source = id, Last = [TargetRef.Of(id)], TriggerSubject = ctx.TriggerSubject is null ? null : TargetRef.Of(id) });
