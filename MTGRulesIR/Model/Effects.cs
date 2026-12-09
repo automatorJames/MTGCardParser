@@ -510,6 +510,14 @@ public sealed record MaximumHandSize(Selector Player, Quantity Size = null, Quan
 /// <summary>Objects having every ability of a category that other objects have: "has all activated abilities of all creature cards exiled with it".</summary>
 public sealed record GainAbilitiesOf(Selector Objects, Selector From, string Category, Duration Duration = null) : Effect;
 
+/// <summary>
+/// Objects having some characteristics of another object: "has the power, toughness, and creature types of the last
+/// creature card exiled with it. it's still a shapeshifter." <paramref name="Characteristics"/> names which ("Power",
+/// "Toughness", "CreatureTypes"); with <paramref name="Latest"/>, of those <paramref name="From"/> names, the one most
+/// recently put where it is; <paramref name="Still"/> is a creature type kept besides those taken.
+/// </summary>
+public sealed record HasCharacteristicsOf(Selector Objects, Selector From, IReadOnlyList<string> Characteristics, bool Latest = false, string Still = null) : Effect;
+
 /// <summary>The Ward cycle's exception: the protection this aura grants doesn't make the aura fall off.</summary>
 public sealed record ProtectionDoesntRemoveThis : Effect;
 

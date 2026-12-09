@@ -147,6 +147,7 @@ public static class Vocabularies
         ["RelativeCharacteristic.Characteristic"] = [typeof(G.Characteristic)],
         ["DamagePortion.Kind"] = [typeof(G.DamageKind)],
         ["GainAbilitiesOf.Category"] = [typeof(AbilityCategory)],
+        ["HasCharacteristicsOf.Still"] = [typeof(G.CreatureType)],
         ["AmountOfManaSpent.Kind"] = [typeof(G.SpentManaKind), typeof(G.ManaColor)],
         ["PlayerCant.Action"] = [typeof(G.PlayerProhibition)],
         ["AdditionalTriggers.Event"] = [typeof(G.TriggeringEvent)],

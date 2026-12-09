@@ -250,7 +250,7 @@ public sealed partial class Game
     }
 
     public static bool PlayFromHandled(MayPlayFrom from) =>
-        FreeOnYourTurn(from) || GraveyardKeyword(from) is not null ||
+        FreeOnYourTurn(from) || GraveyardKeyword(from) is not null || FreeFromExiledWithThis(from) ||
         from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Plays.Count: > 0 }
         && from.Duration is null or While or DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.You } } }
         && (from.Using is null || LifeForMana(from.Using) || from.Using is PayMana && from.Plays.All(x => x.What is Self)
@@ -275,6 +275,16 @@ public sealed partial class Game
         && from.From?.Zone is null or nameof(Zone.Exile) or nameof(Zone.Graveyard)
         && from.Duration is null or ThisTurn or While { Condition: IsInZone } or UntilPhase { Phase.Phase: "EndOfTurn" } or UntilPhase { Phase: { Phase: "Turn", Next: true } }
             or UntilPhase { Phase: { Phase: "Turn", Part: "End", Whose: PlayerSelector { Kind: PlayerKind.You } } };
+
+    /// <summary>
+    /// "Once during each of your turns, you may play a land or cast a spell from among the cards exiled with this permanent
+    /// without paying its mana cost": a standing free play of the cards the permanent exiled (Game.StaticPermitted), on your
+    /// turn or always; once each turn when its limit follows it.
+    /// </summary>
+    static bool FreeFromExiledWithThis(MayPlayFrom from) =>
+        from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: true, Using: null, From: null, Plays.Count: > 0 }
+        && from.Duration is null or DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.You } } }
+        && ExiledWithThis(from.Among) && from.Plays.All(x => x.What is ObjectSelector);
 
     /// <summary>Whether a selector means the cards exiled with the permanent itself.</summary>
     static bool ExiledWithThis(Selector among) =>
@@ -352,11 +362,16 @@ public sealed partial class Game
             }
             else if (effect is MayPlayFrom { From: null } among && source.Controller == player && ExiledWithThis(among.Among) && PlayFromHandled(among) && PermissionTimely(among, player))
             {
+                // "Once during each of your turns, you may play a land or cast a spell from among the cards exiled with this
+                // permanent without paying its mana cost": not again this turn.
+                var once = OnceEachTurn(source, among);
+                if (once && UsedThisTurn(source))
+                    continue;
                 // The cards this permanent exiled, still in exile, face down too ("exile the top card of that player's library face
                 // down … you may play cards exiled with this class"); "… pay life equal to its mana value rather than pay its mana cost".
                 foreach (var link in State.ExileLinkList.Where(x => x.Source == source.Id).ToList())
                     if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(among.Using)), card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Once: once ? source.Id : null), card);
             }
 
         foreach (var obj in State.Objects.Values.Where(x => x.Owner == player && x.Zone is Zone.Graveyard or Zone.Exile && !x.FaceDown).ToList())

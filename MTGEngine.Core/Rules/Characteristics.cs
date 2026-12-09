@@ -282,6 +282,18 @@ public sealed record Characteristics(
         foreach (var (effect, _, source) in statics.Concat(plain))
             if (TypeChangeOf(effect, source) is { } change)
                 typeChanges.Add((source.Timestamp, typeChanges.Count, change));
+        // "Has the … creature types of the last creature card exiled with it. it's still a shapeshifter": in its source's
+        // timestamp order, its creature types become that card's (and the one kept), its other subtypes staying.
+        var takesEveryCreatureType = false;
+        foreach (var (effect, _, source) in statics)
+            if (effect is HasCharacteristicsOf having && having.Characteristics.Contains("CreatureTypes") && TakenFrom(state, having, source) is { } model)
+            {
+                var taken = model.Subtypes.Where(x => !IsLandType(x) && !TypeChange.OtherSubtypes.Contains(x)).ToImmutableList();
+                typeChanges.Add((source.Timestamp, typeChanges.Count, new TypeChange(RemovesCreatureTypes: true)));
+                typeChanges.Add((source.Timestamp, typeChanges.Count, new TypeChange(Subtypes: having.Still is { } kept ? taken.Add(kept) : taken, InAddition: true)));
+                // A changeling card is every creature type: so is what takes its creature types.
+                takesEveryCreatureType |= model.HasKeyword("Changeling");
+            }
         foreach (var effect in temporary)
             if (effect.TypeChange is { } change)
                 typeChanges.Add((effect.Timestamp, typeChanges.Count, change));
@@ -329,6 +341,15 @@ public sealed record Characteristics(
                     if (set.Which is "Toughness" or "PowerAndToughness")
                         toughness = amount;
                 }
+                continue;
+            }
+            // "Has the power, toughness, … of the last creature card exiled with it": that card's, as it is where it is.
+            if (effect is HasCharacteristicsOf taking && TakenFrom(state, taking, source) is { } takenFrom)
+            {
+                if (taking.Characteristics.Contains("Power"))
+                    power = takenFrom.Power;
+                if (taking.Characteristics.Contains("Toughness"))
+                    toughness = takenFrom.Toughness;
                 continue;
             }
             var stats = effect switch
@@ -596,6 +617,8 @@ public sealed record Characteristics(
 
         if (loseCreatureTypes)
             keywords.Remove("Changeling");
+        if (takesEveryCreatureType)
+            keywords.Add("Changeling");
         // "Can't have or gain flying": gone, whatever gave it.
         foreach (var (effect, _, _) in statics)
             if (effect is CantHaveKeywords cant)
@@ -627,6 +650,33 @@ public sealed record Characteristics(
         };
         return (filter.Kinds ?? []).All(x => Has(x.Value, x.Vocabulary)) && (filter.Qualifiers ?? []).All(x => Has(x.Quality, x.Vocabulary) != x.Negated)
             && source.Chosen(Choices.FirstLandType) is { } first && subtypes.Contains(first);
+    }
+
+    /// <summary>
+    /// The characteristics of the object a <see cref="HasCharacteristicsOf"/> takes from, as it is where it is (statics left
+    /// out, as a count's are, so nothing loops); with Latest, of those its selector names the one exiled with its source
+    /// last. Null when there is none.
+    /// </summary>
+    static Characteristics TakenFrom(GameState state, HasCharacteristicsOf having, GameObject source)
+    {
+        if (_judgingCondition > 2)
+            return null;
+        _judgingCondition++;
+        try
+        {
+            var from = Resolver.Objects(having.From, EffectContext.Snapshot(state, source.Controller, source.Id));
+            if (from.Count == 0)
+                return null;
+            var chosen = from[0];
+            if (having.Latest)
+            {
+                // "The last creature card exiled with it": the links are kept in the order the cards were exiled.
+                var latest = state.ExileLinkList.LastOrDefault(x => x.Source == source.Id && from.Contains(x.Card) && state.Object(x.Card)?.ZoneChangeCount == x.CardZoneChanges);
+                chosen = latest is null ? from[^1] : latest.Card;
+            }
+            return state.Object(chosen) is { } model ? Of(state, model) : null;
+        }
+        finally { _judgingCondition--; }
     }
 
     /// <summary>The abilities an object has now: printed, granted for a while, and granted by statics on the battlefield.</summary>
@@ -706,10 +756,12 @@ public sealed record Characteristics(
     /// for a while ("target creature loses all abilities until end of turn") or to a static among <paramref name="losses"/>
     /// ("all lands lose all abilities except mana abilities": a static isn't a mana ability). A change of types or colors
     /// still applies, in layer 4 or 5 before abilities are lost in layer 6 (613.6: "each land is a swamp" stays), and so
-    /// does a loss of abilities itself.
+    /// does a loss of abilities itself. So does an effect that takes another card's creature types (Duplicant's): it began
+    /// to apply in layer 4, so its power and toughness still apply in layer 7b (613.6), as an animation's do.
     /// </summary>
     static bool LostWith(GameState state, GameObject source, Effect effect, IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> losses) =>
         effect is not (LoseAllAbilities or BecomesAspect or Animate or ManaRestriction)
+        && !(effect is HasCharacteristicsOf { Characteristics: var taken } && taken.Contains("CreatureTypes"))
         && (state.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities && x.ActiveIn(state)) || losses.Any(x => Applies(state, x.Objects, x.Source, source)));
 
     static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> FindStaticEffects(GameState state)
@@ -869,6 +921,7 @@ public sealed record Characteristics(
             AssignsDamageByToughness { Duration: null } => [effect],
             AssignsDamageAsThoughUnblocked { Duration: null } => [effect],
             GainAbilitiesOf { Duration: null } => [effect],
+            HasCharacteristicsOf => [effect],
             CantGainLife { Duration: null, RestOfGame: false } => [effect],
             CantHaveCounters or KeepUnspentMana or CantEnterBattlefield or AttachableOnlyTo or PlayOnlyWhen or CantHaveKeywords or CantBeAttached or ManaProductionChange or ActivateTwice { Duration: null } => [effect],
             // Damage dealt as though its source had wither or infect (Game.DealDamage), permanents that can't transform (Game.Transform).
@@ -941,6 +994,7 @@ public sealed record Characteristics(
             AssignsDamageByToughness doran => doran.Objects ?? new Self(),
             AssignsDamageAsThoughUnblocked unblocked => unblocked.Objects ?? new Self(),
             GainAbilitiesOf gained => gained.Objects ?? new Self(),
+            HasCharacteristicsOf having => having.Objects ?? new Self(),
             _ => null,
         };
 

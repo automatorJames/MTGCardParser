@@ -56,6 +56,21 @@ public static class Quantities
         return hosts.SelectMany(ctx.State.AttachedAsItLeft).Count(was => Filters.Matches(ctx.State, rest, was, ctx.Controller, ctx.Source, ctx: ctx));
     }
 
+    /// <summary>
+    /// "Sacrifice any number of other creatures, then exile the top x cards of your library, where x is their total power":
+    /// a permanent that has just left the battlefield counts as it last was there, counters and all (and a token that has
+    /// ceased to exist counts too).
+    /// </summary>
+    static GameObject TotaledAsItWas(ObjectId id, string characteristic, GameState state)
+    {
+        var obj = state.Object(id);
+        if (characteristic is not ("Power" or "Toughness"))
+            return obj;
+        if (obj is null)
+            return state.LastKnownOf(id);
+        return obj.Zone != Zone.Battlefield && state.LastKnownOf(id) is { } known && known.ZoneChangeCount == obj.ZoneChangeCount - 1 ? known : obj;
+    }
+
     public static int? Evaluate(Quantity quantity, EffectContext ctx)
     {
         switch (quantity)
@@ -207,7 +222,7 @@ public static class Quantities
             case AmountThisWay { Kind: "ExcessDamage" }:
                 return ctx.Excess;
             case TotalOf total:
-                return Resolver.Objects(total.Of, ctx).Select(ctx.State.Object).Where(x => x is not null)
+                return Resolver.Objects(total.Of, ctx).Select(id => total.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? TotaledAsItWas(id, total.Characteristic, ctx.State) : ctx.State.Object(id)).Where(x => x is not null)
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));
             case LifeTotal life:
                 return Resolver.Players(life.Player, ctx) is [var player, ..] ? ctx.State.Player(player).Life : null;

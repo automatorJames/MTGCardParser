@@ -1774,8 +1774,12 @@ public sealed partial class Game
                 if (land.Back && State.Object(land.Card) is { Transformed: false, Card.Back: not null })
                     Emit(new Transformed(land.Card));
                 var playedFrom = State.Object(land.Card)?.Zone ?? Zone.Hand;
+                // "Once during each of your turns, you may play a land or cast a spell from among …": a land played under the permission uses it.
+                var landOnce = playedFrom is not (Zone.Hand or Zone.Battlefield or Zone.Stack) ? PermissionFor(land.Card, player)?.Once : null;
                 MoveToZone(land.Card, Zone.Battlefield, player);
                 Emit(new LandPlayed(player, land.Card, playedFrom));
+                if (landOnce is { } usedBy)
+                    Emit(new ChoiceRecorded(usedBy, PermissionUsed, State.Turn.ToString()));
                 return;
             case CastSpell { Alternative: SuspendCast } suspend:
                 Suspend(suspend.Card, player);

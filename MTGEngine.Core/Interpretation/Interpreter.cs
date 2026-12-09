@@ -1893,19 +1893,36 @@ public static class Interpreter
                 var players = until.Player is null ? [ctx.Controller] : Resolver.Players(until.Player, ctx);
                 List<TargetRef> revealed = [];
                 List<TargetRef> found = [];
+                // "Exile cards from the top of your library until you exile cards with total mana value 4 or greater": the
+                // cards together, not one of them, meet the bound; all of them are what was found ("from among them").
+                var totalBound = wanted.Filter?.With is [CharacteristicBound { Total: true, Characteristics: [var totaled] } bound] ? bound : null;
+                var threshold = totalBound is null ? 0 : Quantities.Evaluate(totalBound.Value, ctx) ?? 0;
                 foreach (var player in players)
+                {
+                    var total = 0;
                     foreach (var id in game.State.Player(player).Library.ToList())
                     {
                         revealed.Add(TargetRef.Of(id));
                         game.Emit(new Revealed([id]));
                         if (until.Verb == "Exile")
                             game.MoveToZone(id, Zone.Exile);
+                        if (totalBound is not null)
+                        {
+                            if (game.State.Object(id) is { } counted)
+                                total += Filters.CharacteristicValue(totalBound.Characteristics[0], counted, Characteristics.Of(game.State, counted));
+                            if (Filters.Compare(total, totalBound.Comparison, threshold))
+                                break;
+                            continue;
+                        }
                         if (game.State.Object(id) is { } card && Resolver.PoolMatches(wanted.Filter ?? new ObjectFilter(), card, ctx))
                         {
                             found.Add(TargetRef.Of(id));
                             break;
                         }
                     }
+                }
+                if (totalBound is not null)
+                    found = revealed;
                 return ctx with { Last = found.ToImmutableList(), Affected = revealed.ToImmutableList(), Rest = revealed.Except(found).ToImmutableList() };
             }
 
