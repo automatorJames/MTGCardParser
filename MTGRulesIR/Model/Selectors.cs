@@ -133,6 +133,8 @@ public enum Relation
     Above,
     /// <summary>The card right above the object in the same graveyard: "with a creature card directly above it".</summary>
     DirectlyAbove,
+    /// <summary>An aura that could be attached to the object: "an aura card that could enchant that creature".</summary>
+    CouldEnchant,
 }
 
 /// <summary>Objects in a <see cref="Relation"/> to another object or group.</summary>

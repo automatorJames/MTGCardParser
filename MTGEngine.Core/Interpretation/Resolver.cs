@@ -575,6 +575,12 @@ public static class Resolver
                 if (!holds)
                     return false;
             }
+            // "Target players other than that player": not the player that names.
+            else if (predicate is Related { Relation: Relation.OtherThan, To: PlayerSelector excluded })
+            {
+                if (Players(excluded, ctx).Contains(player))
+                    return false;
+            }
             // "The player with the lowest life total": each player whose life is the least (or greatest), ties included.
             else if (predicate is HasExtreme { Characteristic: "Life", Among: null } extreme)
             {
@@ -842,7 +848,8 @@ public static class TargetSlots
                 var opponentsOnly = filter?.Qualifiers?.Any(q => q.Quality == "Opponent") == true || filter?.Kinds?.Any(x => x.Vocabulary == "PlayerIdentity" && x.Value == "Opponent") == true;
 
                 // "Target opponent who has more life than you do", "who controls more creatures than you do": only such players.
-                var measured = filter?.With?.OfType<Compared>().ToList() is { Count: > 0 } comparisons ? new ObjectFilter(With: [.. comparisons]) : null;
+                // "Any number of target players other than that player": not that one.
+                var measured = filter?.With?.Where(x => x is Compared or Related { Relation: Relation.OtherThan, To: PlayerSelector }).ToList() is { Count: > 0 } comparisons ? new ObjectFilter(With: [.. comparisons]) : null;
                 // "That player chooses target player who controls more creatures than they do and is their opponent": an opponent of the player the ability is about, who chooses.
                 var chooser = filter?.Qualifiers?.Any(q => q is { Vocabulary: "TargetPlayerProviso", Quality: "IsTheirOpponent" }) == true && about is { IsPlayer: true } theirs ? theirs.Player.Value : controller;
                 if (playersToo)

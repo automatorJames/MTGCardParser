@@ -322,7 +322,13 @@ public static class Reducer
                 if (UsesOf(next, obj.Id) is { Count: > 0 } uses)
                     next = next with { ActivationsThisTurn = next.Activations.RemoveRange(uses) };
                 if (moved.From == Zone.Battlefield)
+                {
                     next = next with { LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
+                    // And what was attached to it then (GameState.AttachedAsItLeft).
+                    var wornAsItLeft = state.Battlefield.Where(x => x.AttachedTo == obj.Id).ToImmutableList();
+                    if (wornAsItLeft.Count > 0 || next.AttachedAsLeft?.ContainsKey(obj.Id) == true)
+                        next = next with { AttachedAsLeft = (next.AttachedAsLeft ?? ImmutableDictionary<ObjectId, ImmutableList<GameObject>>.Empty).SetItem(obj.Id, wornAsItLeft) };
+                }
                 // A spell leaving the stack, as it last was there.
                 if (moved.From == Zone.Stack)
                     next = next with { LastOnStack = (next.LastOnStack ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };

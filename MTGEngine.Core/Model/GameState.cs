@@ -267,7 +267,8 @@ public sealed record GameState(
     ImmutableList<PlayerControl> PlayerControls = null,
     ImmutableList<GameEvent> GameEvents = null,
     int Clock = 0,
-    ImmutableDictionary<ObjectId, GameObject> LastOnStack = null)
+    ImmutableDictionary<ObjectId, GameObject> LastOnStack = null,
+    ImmutableDictionary<ObjectId, ImmutableList<GameObject>> AttachedAsLeft = null)
 {
     // Clock: the last timestamp given (a permanent entering or being attached, an effect beginning); see GameObject.Timestamp.
     /// <summary>
@@ -275,6 +276,12 @@ public sealed record GameState(
     /// has resolved into a permanent or been countered, x included (rule 608.2h).
     /// </summary>
     public GameObject LastOnStackOf(ObjectId id) => LastOnStack?.GetValueOrDefault(id);
+
+    /// <summary>
+    /// What was attached to a permanent as it last left the battlefield, each as it was then: "if an aura you controlled was
+    /// attached to it", "for each aura you controlled that was attached to it", read after it died.
+    /// </summary>
+    public ImmutableList<GameObject> AttachedAsItLeft(ObjectId id) => AttachedAsLeft?.GetValueOrDefault(id) ?? ImmutableList<GameObject>.Empty;
 
     /// <summary>
     /// What the game has kept of its whole course: the events <see cref="History.Kept"/> keeps, with each turn's and step's

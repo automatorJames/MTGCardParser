@@ -40,6 +40,22 @@ public static class Quantities
     static bool OfKind(DamageOrLifeTotal tally, DamageDealt dealt) =>
         tally.Kind switch { "Combat" => dealt.Combat, "Noncombat" => !dealt.Combat, _ => true };
 
+    /// <summary>
+    /// "For each aura you controlled that was attached to it", "if an aura you controlled was attached to it", read once "it"
+    /// has left the battlefield: what was attached to it as it left (GameState.AttachedAsItLeft), each as it was then. Null
+    /// where the selector names no such object, or it's still on the battlefield.
+    /// </summary>
+    internal static int? AttachedAsItLeft(Selector of, EffectContext ctx)
+    {
+        if (of is not ObjectSelector { Filter: { With: { } with } filter } || with.OfType<Related>().FirstOrDefault(r => r is { Relation: Relation.AttachedTo, To: Reference or ObjectSelector }) is not { } onIt)
+            return null;
+        var hosts = Resolver.Objects(onIt.To, ctx);
+        if (hosts.Count == 0 || hosts.Any(id => ctx.State.Object(id) is { Zone: Zone.Battlefield }))
+            return null;
+        var rest = filter with { With = with.Where(x => !ReferenceEquals(x, onIt)).ToList(), Zone = null };
+        return hosts.SelectMany(ctx.State.AttachedAsItLeft).Count(was => Filters.Matches(ctx.State, rest, was, ctx.Controller, ctx.Source, ctx: ctx));
+    }
+
     public static int? Evaluate(Quantity quantity, EffectContext ctx)
     {
         switch (quantity)
@@ -160,7 +176,7 @@ public static class Quantities
                     && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
             }
             case CountOf count:
-                return Resolver.Targets(count.Of, ctx).Count;
+                return AttachedAsItLeft(count.Of, ctx) ?? Resolver.Targets(count.Of, ctx).Count;
             // "The greatest number of creatures you control that have a creature type in common": a creature of every
             // type is one of each kind.
             case MostInCommon most:
@@ -680,7 +696,7 @@ public static class Conditions
             }
             case CountCondition counted:
             {
-                var count = Resolver.Targets(counted.Of, ctx).Count;
+                var count = Quantities.AttachedAsItLeft(counted.Of, ctx) ?? Resolver.Targets(counted.Of, ctx).Count;
                 var threshold = Quantities.Evaluate(counted.Threshold, ctx);
                 return threshold is null ? null : Filters.Compare(count, counted.Comparison, threshold.Value);
             }

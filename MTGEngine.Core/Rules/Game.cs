@@ -2681,8 +2681,11 @@ public sealed partial class Game
                     Emit(new Attached(obj.Id, null));
                     changed = true;
                 }
-                // "Can't be enchanted": an aura on it is put into its owner's graveyard.
-                else if (obj.Card.IsAura && obj.AttachedTo is { } enchantedId && State.Object(enchantedId) is { Zone: Zone.Battlefield } unenchantable && !MayBeAttachedTo(obj, unenchantable))
+                // "Can't be enchanted", and 704.5m: an aura on something it couldn't enchant ("enchant creature" on what stopped
+                // being a creature, "enchant creature with another aura attached to it" once the other aura has gone) is put
+                // into its owner's graveyard.
+                else if (obj.Card.IsAura && obj.AttachedTo is { } enchantedId && State.Object(obj.Id)?.Zone == Zone.Battlefield
+                    && State.Object(enchantedId) is { Zone: Zone.Battlefield } unenchantable && !CouldEnchant(obj, unenchantable))
                 {
                     MoveToZone(obj.Id, Zone.Graveyard);
                     changed = true;

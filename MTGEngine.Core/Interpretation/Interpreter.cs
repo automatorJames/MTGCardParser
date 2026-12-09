@@ -1398,7 +1398,12 @@ public static class Interpreter
                 var controller = change.UnderControlOf is null ? (PlayerId?)null : Resolver.Players(change.UnderControlOf, ctx).FirstOrDefault(ctx.Controller);
                 var position = change.To.Position switch { nameof(Position.Top) => 0, "Second" => 1, "Third" => 2, nameof(Position.Bottom) => int.MaxValue, _ => -1 };
                 // "Put an aura card from your hand onto the battlefield attached to this creature": what it comes in on.
-                ObjectId? host = zone == Zone.Battlefield && change.With?.OfType<Attach>().FirstOrDefault() is { To: { } onto } && Resolver.Objects(onto, ctx) is [var first, ..] ? first : null;
+                var onto = zone == Zone.Battlefield ? change.With?.OfType<Attach>().FirstOrDefault()?.To : null;
+                // "Return any number of aura cards … to the battlefield attached to creatures you control": each card's host
+                // is chosen as it enters (Game.ChooseHost), among what it could be attached to.
+                var eachChooses = onto is ObjectSelector { Quantifier: Quantifier.Any };
+                ObjectId? host = onto is not null && !eachChooses && Resolver.Objects(onto, ctx) is [var first, ..] ? first : null;
+                HashSet<ObjectId> stayed = [];
                 foreach (var id in objects)
                 {
                     var obj = state.Object(id);
@@ -1406,13 +1411,30 @@ public static class Interpreter
                         continue;
                     if (zone == Zone.Battlefield && !obj.Card.IsPermanentCard)
                         continue;
+                    var under = controller ?? (zone == Zone.Battlefield ? ctx.Controller : null);
+                    ObjectId? attachTo = host is { } worn && worn != id ? host : null;
+                    PlayerId? attachToPlayer = null;
+                    if (zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack) && onto is ObjectSelector { Quantifier: Quantifier.Any } each)
+                        attachTo = game.ChooseHost(each, [obj with { Controller = under ?? obj.Controller }], ctx, under) is [var mine, ..] ? mine : null;
+                    // 303.4f: an aura put onto the battlefield without being cast goes onto something it could enchant: the host
+                    // the effect names, else one its controller chooses (Game.ChooseEnteringHost). With none, it stays where it is.
+                    if (zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack) && obj.Card.IsAura && !obj.FaceDown)
+                    {
+                        if (attachTo is null && onto is null)
+                            (attachTo, attachToPlayer) = game.ChooseEnteringHost(obj, under ?? obj.Controller);
+                        if (attachTo is { } enchanting ? game.State.Object(enchanting) is not { } enchanted || !game.CouldEnchant(obj, enchanted, under) : attachToPlayer is null)
+                        {
+                            stayed.Add(id);
+                            continue;
+                        }
+                    }
                     // "On their choice of the top or bottom of their library": the owner chooses.
                     var at = change.To.Position == "TopOrBottom" ? (game.Decide(new YesNo(obj.Owner, $"Put {obj.Card.Name} on top of your library?")).Yes ? 0 : int.MaxValue)
                         // "Puts it into their library second from the top or on the bottom."
                         : change.To.Position == "SecondFromTheTopOrBottom" ? (game.Decide(new YesNo(obj.Owner, $"Put {obj.Card.Name} second from the top of your library?")).Yes ? 1 : int.MaxValue)
                         : position;
                     var arriving = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield;
-                    game.MoveToZone(id, zone, controller ?? (zone == Zone.Battlefield ? ctx.Controller : null), change.Tapped, at, attachTo: host is { } worn && worn != id ? host : null);
+                    game.MoveToZone(id, zone, under, change.Tapped, at, attachTo: attachTo, attachToPlayer: attachToPlayer);
                     // "Return it to the battlefield transformed."
                     // It enters as its back face: a planeswalker there with that face's loyalty.
                     if (zone == Zone.Battlefield && change.States?.Contains("Transformed") == true && game.Transform(id, toBack: true)
@@ -1428,7 +1450,7 @@ public static class Interpreter
                         foreach (var counters in change.With?.OfType<PutCounters>() ?? [])
                             Execute(counters with { Objects = new Reference(null, "it") }, ctx with { TriggerSubject = null, Last = [TargetRef.Of(id)] });
                 }
-                var moved = objects.Select(TargetRef.Of).ToImmutableList();
+                var moved = objects.Where(x => !stayed.Contains(x)).Select(TargetRef.Of).ToImmutableList();
                 return ctx with { Affected = moved, Last = moved };
             }
 
@@ -1789,10 +1811,17 @@ public static class Interpreter
                         game.Emit(new Attached(id, null));
                     return ctx;
                 }
-                var hosts = Resolver.Objects(attach.To, ctx);
-                // "Can be attached only to a legendary creature": it stays where it is.
-                if (attachments.Count > 0 && hosts.Count > 0 && (game.State.Object(attachments[0]) is not { } worn || game.State.Object(hosts[0]) is not { } wearer || game.MayBeAttachedTo(worn, wearer)))
-                    game.Emit(new Attached(attachments[0], hosts[0]));
+                // "Attach it to another creature", "that player attaches this aura to a land of their choice", "attach all auras
+                // enchanting target permanent to another permanent with the same controller": one host, chosen as it resolves
+                // (Game.ChooseHost), among what they could be attached to.
+                var hosts = attach.To is ObjectSelector { Quantifier: Quantifier.Any } chosenHost
+                    ? game.ChooseHost(chosenHost, attachments.Select(game.State.Object).Where(x => x is not null).ToList(), ctx)
+                    : Resolver.Objects(attach.To, ctx);
+                // "Can be attached only to a legendary creature", an aura onto something it couldn't enchant: it stays where it is (701.3b).
+                if (hosts.Count > 0)
+                    foreach (var id in attachments)
+                        if (game.State.Object(id) is not { } worn || game.State.Object(hosts[0]) is not { } wearer || worn.AttachedTo != wearer.Id && game.CouldBeAttached(worn, wearer))
+                            game.Emit(new Attached(id, hosts[0]));
                 return ctx;
             }
 

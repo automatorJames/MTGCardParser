@@ -464,6 +464,11 @@ public static class Filters
             // "If that equipment was attached to a creature, … that creature": what it's attached to, or was as it left the battlefield.
             case Related { Relation: Relation.HostOf } worn:
                 return ctx is not null && Resolver.Objects(worn.To, ctx).Any(id => (state.Object(id) is { Zone: Zone.Battlefield } attached ? attached.AttachedTo : state.LastKnownOf(id)?.AttachedTo) == obj.Id);
+            // "Search your library for an aura card that could enchant that creature": the aura as it would be on the battlefield
+            // under the searcher's control (Game.CouldEnchant).
+            case Related { Relation: Relation.CouldEnchant } enchanting:
+                return ctx?.Game is { } enchanter && obj.Card.IsAura && (enchanting.To is Self ? (source is { } enchantee ? [enchantee] : []) : Resolver.Objects(enchanting.To, ctx))
+                    .Select(state.Object).Any(host => host is not null && enchanter.CouldEnchant(obj, host, you));
             // "Tokens created with this enchantment": what an effect of the source made (noted on the token as it's created).
             case Related { Relation: Relation.CreatedWith }:
                 return source is { } maker && obj.Chosen("CreatedWith") == maker.Value.ToString();
