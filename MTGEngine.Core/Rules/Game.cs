@@ -1202,17 +1202,26 @@ public sealed partial class Game
 
     bool TargetsAvailable(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0)
     {
-        // Each slot is judged with a candidate for those before it, as they'd be chosen in order.
+        // Each slot is judged with a candidate for those before it, as they'd be chosen in order. Where a later slot
+        // depends on an earlier one ("target player and target creature that player controls"), a few other
+        // candidates for the earlier slot are tried before giving up.
         var chosen = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
-        foreach (var slot in slots)
+        bool Fits(int index)
         {
+            if (index == slots.Count)
+                return true;
+            var slot = slots[index];
             var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosen);
-            if (candidates.Count == 0 && !slot.UpTo)
-                return false;
-            if (candidates.Count > 0)
-                chosen[slot.Selector] = [candidates[0]];
+            foreach (var candidate in candidates.Take(index == slots.Count - 1 ? 1 : 6))
+            {
+                chosen[slot.Selector] = [candidate];
+                if (Fits(index + 1))
+                    return true;
+            }
+            chosen.Remove(slot.Selector);
+            return slot.UpTo && Fits(index + 1);
         }
-        return true;
+        return Fits(0);
     }
 
     /// <summary>
