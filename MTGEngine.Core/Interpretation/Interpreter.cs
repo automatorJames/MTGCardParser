@@ -829,6 +829,8 @@ public static class Interpreter
                     if (hosts.Count == 0)
                         return ctx with { Affected = [], Last = [] };
                 }
+                // "A 1/1 token that's blocking that creature": the attacker it enters blocking, still attacking (and blocked from then on).
+                var blockingWhom = spec.Blocking is null ? [] : Resolver.ForEffect(spec.Blocking, ctx).Where(x => game.State.Object(x) is { Zone: Zone.Battlefield, Attacking: true }).ToList();
                 List<TargetRef> made = [];
                 foreach (var creator in creators)
                 foreach (var host in hosts)
@@ -841,6 +843,14 @@ public static class Interpreter
                         made.AddRange(game.ExtraTokens.Select(TargetRef.Of));
                         if (host is { } attachTo)
                             game.Emit(new Attached(token, attachTo));
+                        foreach (var blocker in game.ExtraTokens.Prepend(token).ToList())
+                        foreach (var attacker in blockingWhom)
+                            if (game.State.Object(blocker) is { Zone: Zone.Battlefield } && game.State.Object(blocker).Card.IsCreature)
+                            {
+                                if (!History.WasBlocked(game.State, attacker))
+                                    game.Emit(new BecameBlocked(attacker));
+                                game.Emit(new EnteredBlocking(blocker, attacker));
+                            }
                     }
                 return ctx with { Affected = made.ToImmutableList(), Last = made.ToImmutableList() };
             }

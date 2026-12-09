@@ -531,9 +531,12 @@ public static class Filters
             }
             case Named named:
                 return string.Equals(obj.Card.Name, named.Name, StringComparison.OrdinalIgnoreCase);
+            // "Each creature attacking you": attacking, and not on that player's side (the defending player is the one not attacking, Resolver).
+            case InCombatWith { Other: PlayerSelector defender, Relation: "Attacking" }:
+                return obj.Attacking && (ctx is not null ? Resolver.Players(defender, ctx) : Resolver.Players(state, defender, you, source)).Any(p => p != obj.Controller);
             case InCombatWith combat:
             {
-                var others = combat.Other is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(combat.Other, ctx) : [];
+                var others =combat.Other is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(combat.Other, ctx) : [];
                 return others.Any(o => combat.Relation switch
                 {
                     "Blocking" => obj.Blocks(o),

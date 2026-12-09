@@ -89,6 +89,8 @@ public sealed record DelayedTriggerRemoved(int Id) : GameEvent;
 /// <summary>A player's speed became <see cref="Speed"/> ("start your engines!"), on turn <see cref="Turn"/>.</summary>
 /// <summary>A permanent put onto the battlefield attacking (ninjutsu): attacking, but it wasn't declared as an attacker.</summary>
 public sealed record EnteredAttacking(ObjectId Object) : GameEvent;
+/// <summary>A permanent put onto the battlefield blocking an attacking creature: blocking it, but it wasn't declared as a blocker.</summary>
+public sealed record EnteredBlocking(ObjectId Object, ObjectId Attacker) : GameEvent;
 
 public sealed record BlockRequired(BlockRequirement Requirement) : GameEvent;
 
@@ -389,6 +391,11 @@ public static class Reducer
 
             case EnteredAttacking attacking:
                 return state.Object(attacking.Object) is { } entered ? state.WithObject(entered with { Attacking = true }) : state;
+
+            case EnteredBlocking blocking:
+                return state.Object(blocking.Object) is { } joining
+                    ? state.WithObject(joining.Blocking is null || joining.Blocking == blocking.Attacker ? joining with { Blocking = blocking.Attacker } : joining with { AlsoBlocking = (joining.AlsoBlocking ?? ImmutableList<ObjectId>.Empty).Add(blocking.Attacker) })
+                    : state;
 
             case BlockRequired required:
                 return state with { BlockRequirements = state.BlockRequirementList.Add(required.Requirement) };
