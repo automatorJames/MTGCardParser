@@ -56,36 +56,85 @@ public sealed partial class Game
         return copies.ToImmutableList();
     }
 
-    /// <summary>New targets for a stack item's target slots, chosen by <paramref name="chooser"/>; null when a required slot has none.</summary>
+    /// <summary>
+    /// New targets for a stack item's target slots, chosen by <paramref name="chooser"/>; null when a required slot has none.
+    /// What is legal is judged as the item's controller would choose it ("you may choose new targets for target spell" cast by
+    /// an opponent: their "you", their opponents' hexproof), and the item can't become a target of its own (rule 115.5).
+    /// </summary>
     ImmutableList<TargetRef> RetargetFor(StackItem item, PlayerId chooser)
     {
-        var slots = TargetSlots.Of(item.Effects).ToList();
-        return slots.Count == 0 ? null : ChooseTargetsFor(slots, chooser, item.Source);
+        var slots = SlotsOf(item);
+        return slots.Count == 0 ? null : ChooseTargetsFor(slots, chooser, item.Source, item.X, item.Subject, item.Amount ?? 0, judgedBy: item.Controller, allowed: target => !Itself(item, target));
     }
 
-    /// <summary>"Change the target of target spell", "you may choose new targets for the copy": the item's targets chosen again (or set to <paramref name="to"/> where that's legal).</summary>
-    public void ChangeTargets(ObjectId spell, PlayerId chooser, ObjectId? source, Selector to)
+    /// <summary>A stack item's target slots: its effects' target selectors, or for an aura spell (or a copy of one) what it enchants.</summary>
+    List<TargetSlot> SlotsOf(StackItem item) =>
+        TargetSlots.Of(item.Effects).ToList() is { Count: > 0 } slots ? slots
+        : item.Spell is { } spell && State.Object(spell) is { Card.IsAura: true } aura ? SpellSlots(aura.Card) : [];
+
+    /// <summary>Whether <paramref name="target"/> is the stack item itself: the spell (or copy) it is, or the ability.</summary>
+    static bool Itself(StackItem item, TargetRef target) =>
+        item.Spell is { } spell ? target.IsObject && target.Object == spell : target.IsAbility && target.Ability == item.Id;
+
+    /// <summary>
+    /// "Change the target of target spell", "you may choose new targets for the copy": the item's targets chosen again (or set to
+    /// <paramref name="to"/> where that's legal). With <paramref name="another"/>, its one target is changed to another
+    /// (<see cref="ChangeTheTarget"/>), from among <paramref name="among"/> where that is given.
+    /// </summary>
+    public void ChangeTargets(ObjectId spell, PlayerId chooser, ObjectId? source, Selector to, bool another = false, Func<TargetRef, bool> among = null)
     {
         if (State.Stack.LastOrDefault(x => x.Spell == spell || x.Source == spell && x.Spell is null) is { } item)
-            Retarget(item, chooser, source, to);
+            Retarget(item, chooser, source, to, another, among);
     }
 
     /// <summary>"Change the target of target activated ability": the stack item's targets chosen again.</summary>
-    public void ChangeTargetsOf(int stackId, PlayerId chooser, ObjectId? source, Selector to)
+    public void ChangeTargetsOf(int stackId, PlayerId chooser, ObjectId? source, Selector to, bool another = false, Func<TargetRef, bool> among = null)
     {
         if (State.Stack.FirstOrDefault(x => x.Id == stackId) is { } item)
-            Retarget(item, chooser, source, to);
+            Retarget(item, chooser, source, to, another, among);
     }
 
-    void Retarget(StackItem item, PlayerId chooser, ObjectId? source, Selector to)
+    /// <summary>
+    /// "Change the target of target spell with a single target", "… to enchanted creature if able", "the new target must be a
+    /// player" (rule 115.7a): the one target changed to another that is legal for it, as its controller would choose, and one of
+    /// <paramref name="among"/> where the effect says what it must be. With no such other target it stays as it is, even if
+    /// it has become illegal; a spell or ability with more than one target has no "the target" to change.
+    /// </summary>
+    void ChangeTheTarget(StackItem item, PlayerId chooser, Func<TargetRef, bool> among)
+    {
+        if (item.Targets is not [var current])
+            return;
+        var slots = SlotsOf(item);
+        var at = item.TargetCounts is { } counts && counts.Count == slots.Count ? counts.FindIndex(n => n > 0) : 0;
+        if (at < 0 || at >= slots.Count)
+            return;
+        var slot = slots[at] with { Count = 1, UpTo = false };
+        var others = TargetSlots.Candidates(slot, this, item.Controller, item.Source, item.X, about: item.Subject, amount: item.Amount ?? 0)
+            .Where(x => !x.Equals(current) && !Itself(item, x) && (among is null || among(x))).Distinct().ToImmutableList();
+        if (others.Count == 0)
+        {
+            Emit(new Note($"the target of {item} can't be changed"));
+            return;
+        }
+        // An answer naming something not offered (the target it has, an illegal one) gets the first offered instead.
+        var picked = Decide(new ChooseTargets(chooser, "Choose the new target", others, 1, 1, item.Source, slot.Selector)).Targets?.Where(others.Contains).Take(1).ToList() is [var one] ? one : others[0];
+        Emit(new TargetsChanged(item.Id, [picked], item.TargetCounts));
+    }
+
+    void Retarget(StackItem item, PlayerId chooser, ObjectId? source, Selector to, bool another, Func<TargetRef, bool> among)
     {
         if (item.Targets.Count == 0)
             return;
+        if (another && to is not Self)
+        {
+            ChangeTheTarget(item, chooser, among);
+            return;
+        }
         ImmutableList<TargetRef> targets;
         ImmutableList<int> counts = null;
         if (to is Self && source is { } self)
         {
-            var slots = TargetSlots.Of(item.Effects).ToList();
+            var slots = SlotsOf(item);
             var legal = slots.Count > 0 && TargetSlots.Candidates(slots[0], this, item.Controller, item.Source).Contains(TargetRef.Of(self));
             if (!legal)
                 return;

@@ -87,7 +87,23 @@ public sealed partial class Game
 
     /// <summary>Whether <paramref name="player"/> can be the target of a spell or ability <paramref name="by"/> controls: not with shroud, and with hexproof only their own.</summary>
     public static bool Targetable(GameState state, PlayerId player, PlayerId by) =>
-        !PlayerHas(state, player, "Shroud") && (player == by || !PlayerHas(state, player, "Hexproof"));
+        !PlayerHas(state, player, "Shroud") && (player == by || !PlayerHas(state, player, "Hexproof") || TargetableDespiteHexproof(state, player, by));
+
+    /// <summary>
+    /// "Your opponents and permanents your opponents control with hexproof can be the targets of spells and abilities you
+    /// control as though they didn't have hexproof": a standing rule of a permanent <paramref name="by"/> controls naming
+    /// <paramref name="player"/> among the players it is about (the permanents it names are read by Resolver.Protected).
+    /// </summary>
+    static bool TargetableDespiteHexproof(GameState state, PlayerId player, PlayerId by)
+    {
+        foreach (var (effect, source) in Characteristics.ActiveStatics(state))
+            if (effect is CanAsThough { Action: Characteristics.TargetedAction, Keyword: "Hexproof", Had: false, By: null or PlayerSelector { Kind: PlayerKind.You } } asThough
+                && source.Controller == by
+                && (asThough.Objects is Union union ? union.Members : [asThough.Objects]).OfType<PlayerSelector>()
+                    .Any(who => Resolver.Players(state, who, source.Controller, source.Id).Contains(player)))
+                return true;
+        return false;
+    }
 
     /// <summary>Whether <paramref name="player"/> can't draw another card now: none at all, or no more than the one already drawn this turn.</summary>
     bool CantDraw(PlayerId player) =>

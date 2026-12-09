@@ -623,7 +623,8 @@ public static class InterpreterSupport
             CastAsThoughFlash { Extra: not null, Spells: not (null or Self) } => "CastAsThoughFlash.Extra",
             KeywordCostIsManaCost { Keyword: not ("Flashback" or "Harmonize") } keywordCost => $"KeywordCostIsManaCost.{keywordCost.Keyword}",
             Skip skip when skip.Event is not ("ThatDraw" or "ExtraTurn") && (skip.Event is not null || skip.Phase?.Phase != "Turn" && Game.SkippableStep(skip.Phase?.Phase) is null) => $"Skip.{skip.Phase?.Phase ?? skip.Event}",
-            ChangeTargets { To: not (null or Self) } => "ChangeTargets.To",
+            // "The new target must be a player", "change the target to enchanted creature if able": one of what it names (Game.ChangeTheTarget).
+            ChangeTargets { To: not (null or Self or PlayerSelector or ObjectSelector) } => "ChangeTargets.To",
             CanBlock { Count: not (null or "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber") } counted when Characteristics.AdditionalBlocks(counted.Count) < 2 => "CanBlock.Count",
             ManaRestriction restriction when !ManaPayment.Reads(restriction) => $"ManaRestriction.{restriction.Uses.First(x => x.Verb is not ("Cast" or "Activate")).Verb}",
             CanAsThough asThough when Characteristics.AsThough(asThough) is null && asThough is not { Action: "Block", Keyword: "Reach" } => $"CanAsThough.{asThough.Action}.{asThough.Keyword}",

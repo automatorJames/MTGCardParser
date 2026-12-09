@@ -312,6 +312,21 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Each other player may copy that spell and may choose new targets for the copy they control": each of the
+            // players the selector names, in turn order from the active player, asked for themselves and acting as "that player".
+            case Optional { Chooser: ObjectSelector { Quantifier: Quantifier.All, Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } } eachOfThem:
+            {
+                var order = state.TurnOrderFrom(state.ActivePlayer).ToList();
+                foreach (var player in Resolver.Players(eachOfThem.Chooser, ctx).OrderBy(order.IndexOf))
+                {
+                    var yes = game.Decide(new YesNo(player, $"You may: {Describe(eachOfThem.Effect)}")).Yes;
+                    game.Emit(new ChoiceMade(player, "may", yes ? "yes" : "no"));
+                    if (yes)
+                        Execute(eachOfThem.Effect, ctx with { Last = [TargetRef.Of(player)], Acting = player });
+                }
+                return ctx;
+            }
+
             case Optional optional:
             {
                 // "At the beginning of each player's upkeep, that player may …": with no chooser named, the player the trigger is about.
@@ -2179,6 +2194,11 @@ public static class Interpreter
                 var times = copy.Times is null ? 1 : Quantities.Evaluate(copy.Times, ctx) ?? 1;
                 // "That player copies that spell": the caster, for a trigger on a spell cast.
                 var copier = copy.Controller is null ? ctx.Controller : Resolver.Players(copy.Controller, ctx).FirstOrDefault(ctx.Controller);
+                // "Each other player copies that spell. Each of those players may choose new targets for their copy": each of
+                // them, in turn order from the active player, makes a copy of their own (rule 707.10: the copier controls it).
+                var copiers = copy.Controller is ObjectSelector { Quantifier: Quantifier.All, Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] }
+                    ? Resolver.Players(copy.Controller, ctx).OrderBy(state.TurnOrderFrom(state.ActivePlayer).ToList().IndexOf).ToImmutableList()
+                    : [copier];
                 List<TargetRef> copies = [];
                 foreach (var spell in spells.Where(id => state.Object(id)?.Zone == Zone.Stack))
                     if (copy.ForEachTarget is { } each)
@@ -2188,7 +2208,8 @@ public static class Interpreter
                         copies.AddRange(game.CopyForEachTarget(spell, copier, target => AmongTargets(each, target, judged)).Select(TargetRef.Of));
                     }
                     else
-                        copies.AddRange(game.CopySpell(spell, copier, times, copy.NewTargets).Select(TargetRef.Of));
+                        foreach (var one in copiers)
+                            copies.AddRange(game.CopySpell(spell, one, times, copy.NewTargets).Select(TargetRef.Of));
                 var abilities = Resolver.Abilities(copy.Spell, ctx);
                 // "Copy that ability" after a payment between: the ability whose activation set the trigger off.
                 if (abilities.Count == 0 && copies.Count == 0 && ctx.Binds.TryGetValue(Game.ActivatedAbilityBinding, out var activated))
@@ -2200,11 +2221,17 @@ public static class Interpreter
 
             case ChangeTargets change:
             {
+                // "Change the target of target spell with a single target", "… that targets only this creature", "change the
+                // target to enchanted creature if able", "the new target must be a player": the one target, to another legal
+                // one (rule 115.7a), and one of what the effect names where it names something ("a player": any player).
+                var another = change.To is not (null or Self) || change.Spell is ObjectSelector { Filter.With: { } aimed } && aimed.Any(p => p is Targeting { Count: "OnlyASingle" or "Only" });
+                var named = change.To is null or Self ? null : Resolver.Targets(change.To, ctx).ToHashSet();
+                Func<TargetRef, bool> among = named is null ? null : named.Contains;
                 var spells = Resolver.Objects(change.Spell, ctx);
                 foreach (var spell in spells)
-                    game.ChangeTargets(spell, ctx.Controller, ctx.Source, change.To);
+                    game.ChangeTargets(spell, ctx.Controller, ctx.Source, change.To, another, among);
                 foreach (var ability in Resolver.Abilities(change.Spell, ctx))
-                    game.ChangeTargetsOf(ability, ctx.Controller, ctx.Source, change.To);
+                    game.ChangeTargetsOf(ability, ctx.Controller, ctx.Source, change.To, another, among);
                 return ctx;
             }
 

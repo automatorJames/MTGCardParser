@@ -2081,8 +2081,12 @@ public sealed partial class Game
     /// player controls") and <paramref name="amount"/> ("up to that many target permanents").
     /// </summary>
     /// <param name="xChosen">Whether <paramref name="x"/> is an x that was chosen (0 among them): it sizes "x target creatures".</param>
-    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, TargetRef? about = null, int amount = 0, bool xChosen = false)
+    /// <param name="judgedBy">Whose spell or ability the targets are for, where another player chooses them ("you may choose new
+    /// targets for target spell"): what is legal is judged as that player would choose (rule 115.7).</param>
+    /// <param name="allowed">What may be chosen besides being legal: not the spell itself (115.5).</param>
+    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, TargetRef? about = null, int amount = 0, bool xChosen = false, PlayerId? judgedBy = null, Func<TargetRef, bool> allowed = null)
     {
+        var judge = judgedBy ?? player;
         List<TargetRef> targets = [];
         List<int> counts = [];
         _lastTargetCounts = [];
@@ -2094,7 +2098,7 @@ public sealed partial class Game
             // "Tap x target creatures", "up to x target creatures, where x is your devotion to black": as many as x is
             // (all there are where there are fewer; none where x is 0).
             var sizedBy = each.Sized is Variable ? xChosen ? x : (int?)null
-                : each.Sized is { } definition ? Quantities.Evaluate(definition, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x)) : null;
+                : each.Sized is { } definition ? Quantities.Evaluate(definition, new EffectContext(this, judge, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x)) : null;
             if (sizedBy is { } size)
             {
                 if (size <= 0)
@@ -2106,7 +2110,7 @@ public sealed partial class Game
                 slot = slot with { Count = size };
             }
             // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can.
-            var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosenSoFar, about, amount).Where(c => c.IsPlayer || !targets.Contains(c)).ToImmutableList();
+            var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount).Where(c => (c.IsPlayer || !targets.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
             // "Its controller chooses target permanent …": that player picks, among what the ability's controller may target.
             var picker = slot.ChosenBy is { } by && Resolver.Players(by, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, TriggerSubject: about, Last: about is { } subject ? [subject] : null)) is [var named, ..] ? named : player;
             var shared = slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates } ? predicates.OfType<SharedController>().FirstOrDefault()?.Which : null;
@@ -2116,12 +2120,12 @@ public sealed partial class Game
             // And the target before it is one that leaves such a target to choose.
             if (slots.Skip(slots.IndexOf(each) + 1).FirstOrDefault(s => s.Selector is ObjectSelector { Filter.With: { } later } && later.OfType<SharedController>().Any(c => c.Which == "WithEarlier")) is { } partner)
             {
-                var partners = TargetSlots.Candidates(partner, this, player, source, x, chosenSoFar, about, amount).Where(c => c.IsObject).ToList();
+                var partners = TargetSlots.Candidates(partner, this, judge, source, x, chosenSoFar, about, amount).Where(c => c.IsObject).ToList();
                 candidates = candidates.Where(c => c.IsObject && partners.Any(p => !p.Equals(c) && State.Object(p.Object.Value)?.Controller == State.Object(c.Object.Value)?.Controller)).ToImmutableList();
             }
             // "Two target creatures controlled by the same opponent": none of the chooser's own.
             if (shared == "SameOpponent")
-                candidates = candidates.Where(c => c.IsObject && State.Object(c.Object.Value)?.Controller != player).ToImmutableList();
+                candidates = candidates.Where(c => c.IsObject && State.Object(c.Object.Value)?.Controller != judge).ToImmutableList();
             var max = Math.Min(slot.Count, candidates.Count);
             // "Two target creatures" is two: with fewer there is no legal choice ("one or two" and "any number" say so themselves).
             var exactly = !slot.UpTo && slot.Selector is ObjectSelector { Quantifier: Quantifier.Target, UpTo: false, Count: Fixed { Value: > 1 } } ? slot.Count : 0;
