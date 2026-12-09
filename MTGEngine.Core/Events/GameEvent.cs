@@ -131,6 +131,8 @@ public sealed record CopyEnded(ObjectId Object, CopyLayer Layer) : GameEvent;
 public sealed record TurnedFace(ObjectId Object, bool FaceDown, PlayerId? KnownBy = null) : GameEvent;
 /// <summary>A two-faced object turned to its other face: a transforming card's back face, a flip card's flipped half, or back to the front.</summary>
 public sealed record Transformed(ObjectId Object) : GameEvent;
+/// <summary>Meld: two exiled cards of a meld pair became one object, <paramref name="Object"/> showing the melded face <paramref name="Face"/> and holding <paramref name="Partner"/> (Game.MeldPair).</summary>
+public sealed record Melded(ObjectId Object, ObjectId Partner, CardDefinition Face) : GameEvent;
 /// <summary>It became day or night (null for neither, as a game starts).</summary>
 public sealed record DayNightChanged(string State) : GameEvent;
 public sealed record StepSkipScheduled(PlayerId Player, Step Step) : GameEvent;
@@ -378,7 +380,28 @@ public static class Reducer
                         ? moved.From is Zone.Hand or Zone.Library ? obj.KnownTo : [.. state.PlayerIds]
                         : null,
                     Timestamp = entering ? next.Clock : 0,
+                    MeldedWith = entering ? obj.MeldedWith : null,
                 });
+                // A melded permanent is two cards: as it leaves the battlefield both go to the new zone, each front face up
+                // and a new object, the other card just after it ("put it on top of its owner's library": both on top).
+                if (obj.MeldedWith is { } partner && moved.From == Zone.Battlefield && !entering)
+                {
+                    var card = partner with
+                    {
+                        Card = partner.FrontFace ?? partner.Card, FrontFace = null, OriginalCard = null, Transformed = false, Zone = moved.To, Controller = partner.Owner,
+                        Tapped = false, Damage = 0, EnteredThisTurn = false, Counters = null, CounterStamps = null, AttachedTo = null, AttachedToPlayer = null, Attacking = false,
+                        Blocking = null, AlsoBlocking = null, FaceDown = false, ZoneChangeCount = partner.ZoneChangeCount + 1, CastWith = null, SpentToCast = null, SpentFrom = null,
+                        Choices = null, KnownTo = moved.To is Zone.Hand or Zone.Library ? [.. state.PlayerIds] : null, Timestamp = 0, MeldedWith = null,
+                    };
+                    next = next with { Objects = next.Objects.SetItem(card.Id, card) };
+                    if (moved.To is Zone.Library or Zone.Hand or Zone.Graveyard or Zone.Exile)
+                    {
+                        var partnerOwner = next.Player(card.Owner);
+                        var list = partnerOwner.ZoneList(moved.To);
+                        var at = list.IndexOf(obj.Id);
+                        next = next.WithPlayer(partnerOwner.WithZoneList(moved.To, at >= 0 ? list.Insert(at + 1, card.Id) : list.Add(card.Id)));
+                    }
+                }
                 // Attachments to something that left come off.
                 foreach (var attached in next.Objects.Values.Where(x => x.AttachedTo == obj.Id))
                     if (!entering || moved.From == Zone.Battlefield)
@@ -682,6 +705,19 @@ public static class Reducer
 
             case TurnedFace turned:
                 return state.Object(turned.Object) is { } turning ? state.WithObject(turning with { FaceDown = turned.FaceDown, KnownTo = turned.KnownBy is { } knower ? [knower] : turning.KnownTo }) : state;
+
+            // Meld: the partner card stops being an object of its own; the melded object holds it until it leaves the battlefield (ZoneMoved).
+            case Melded melded:
+            {
+                if (state.Object(melded.Object) is not { } half || state.Object(melded.Partner) is not { } other)
+                    return state;
+                var next = state;
+                var partnerOwner = next.Player(other.Owner);
+                if (other.Zone is Zone.Library or Zone.Hand or Zone.Graveyard or Zone.Exile)
+                    next = next.WithPlayer(partnerOwner.WithZoneList(other.Zone, partnerOwner.ZoneList(other.Zone).Remove(other.Id)));
+                next = next with { Objects = next.Objects.Remove(other.Id) };
+                return next.WithObject(half with { FrontFace = half.Card, Card = melded.Face, Transformed = false, MeldedWith = other });
+            }
 
             case Transformed transformed:
             {

@@ -53,7 +53,7 @@ static class Interpret
             if (string.IsNullOrWhiteSpace(json))
                 continue;
             var card = IrJson.Deserialize<CardRules>(json);
-            foreach (var face in card.Back is null ? [card] : new[] { card, card.Back })
+            foreach (var face in card.CountedFaces)
             foreach (var line in face.Lines)
             {
                 var reminders = line.Reminders ?? [];

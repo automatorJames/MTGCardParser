@@ -31,13 +31,16 @@ public sealed record GameObject(
     ImmutableHashSet<PlayerId> KnownTo = null,
     int Timestamp = 0,
     ImmutableDictionary<string, int> CounterStamps = null,
-    ImmutableList<CopyLayer> CopyLayers = null)
+    ImmutableList<CopyLayer> CopyLayers = null,
+    GameObject MeldedWith = null)
 {
     // CopyLayers: the copy effects on it that still last (layer 1), oldest first; Card is the latest one's copy, and
     // OriginalCard what it is under them all (Copies.cs).
     // Timestamp: when the permanent entered the battlefield or was last attached (613.7), from GameState.Clock; the
     // order its static abilities' effects apply in among others of the same layer. CounterStamps: when a keyword
     // counter of each kind was last put on it ("put a flying counter on that creature" after it lost all abilities).
+    // MeldedWith: a melded permanent's other card (Game.MeldPair), held in it while it's on the battlefield; both cards
+    // go wherever the permanent goes.
 
     /// <summary>Whether <paramref name="player"/> knows what this card is while it's in a hidden zone: it was revealed or looked at, or it went to a hand or library from a public zone. The owner always knows their own hand.</summary>
     public bool IsKnownTo(PlayerId player) => KnownTo?.Contains(player) == true || Zone == Zone.Hand && Owner == player;

@@ -14,6 +14,9 @@ public sealed partial class Game
     {
         if (State.Object(id) is not { Zone: Zone.Battlefield, PhasedOut: false } obj)
             return;
+        // "Until your next upkeep, target permanent can't phase out" (CantPhase).
+        if (Characteristics.Of(State, obj).Cant(CantPhaseOut))
+            return;
         if (obj.Attacking || obj.Blocking is not null)
             Emit(new RemovedFromCombat(id));
         var attached = State.Battlefield.Where(x => x.AttachedTo == id).Select(x => x.Id).ToList();
@@ -24,17 +27,24 @@ public sealed partial class Game
             Emit(new PhaseChanged(attachment, Out: true));
     }
 
-    /// <summary>Phases <paramref name="id"/> and what's attached to it in.</summary>
-    public void PhaseIn(ObjectId id)
+    /// <summary>Phases <paramref name="id"/> and what's attached to it in. False when it didn't.</summary>
+    public bool PhaseIn(ObjectId id)
     {
-        if (State.Object(id) is not { Zone: Zone.Battlefield, PhasedOut: true })
-            return;
+        if (State.Object(id) is not { Zone: Zone.Battlefield, PhasedOut: true } obj)
+            return false;
+        // "It can't phase in for as long as you control this saga", "until the end of your next turn, they can't phase in" (CantPhase).
+        if (Characteristics.Of(State, obj).Cant(CantPhaseIn))
+            return false;
         Emit(new PhaseChanged(id, Out: false));
         if (State.Object(id)?.Chosen("PhasedOutUntil") is not null)
             Emit(new ChoiceRecorded(id, "PhasedOutUntil", ""));
         foreach (var attachment in State.Objects.Values.Where(x => x is { Zone: Zone.Battlefield, PhasedOut: true } && x.AttachedTo == id).Select(x => x.Id).ToList())
             Emit(new PhaseChanged(attachment, Out: false));
+        return true;
     }
+
+    /// <summary>The restrictions <see cref="CantPhase"/> puts on a permanent: it can't phase in, or can't phase out.</summary>
+    public const string CantPhaseIn = "PhaseIn", CantPhaseOut = "PhaseOut";
 
     /// <summary>As the untap step begins: the active player's phased-out permanents phase in, and their permanents with phasing phase out.</summary>
     void PhaseAtUntap(PlayerId active)
@@ -42,6 +52,22 @@ public sealed partial class Game
         var phasingIn = State.Objects.Values.Where(x => x is { Zone: Zone.Battlefield, PhasedOut: true } && x.Controller == active && string.IsNullOrEmpty(x.Chosen("PhasedOutUntil"))
             && !(x.AttachedTo is { } host && State.Object(host) is { PhasedOut: true })).Select(x => x.Id).ToList();
         var phasingOut = State.Battlefield.Where(x => x.Controller == active && x.AttachedTo is null && Characteristics.Of(State, x).HasKeyword("Phasing")).Select(x => x.Id).ToList();
+        foreach (var id in phasingIn)
+            PhaseIn(id);
+        foreach (var id in phasingOut)
+            PhaseOut(id);
+    }
+
+    /// <summary>
+    /// "Simultaneously, all phased-out creatures phase in and all creatures with phasing phase out": which go each way is
+    /// settled before either happens, so a creature with phasing that phases in this way stays in. Those phased out
+    /// only with what they're attached to come in with it.
+    /// </summary>
+    public void PhaseInAndOut(Func<GameObject, bool> matches)
+    {
+        var phasingIn = State.Objects.Values.Where(x => x is { Zone: Zone.Battlefield, PhasedOut: true } && !(x.AttachedTo is { } host && State.Object(host) is { PhasedOut: true }) && matches(x))
+            .Select(x => x.Id).ToList();
+        var phasingOut = State.Battlefield.Where(x => x.AttachedTo is null && Characteristics.Of(State, x).HasKeyword("Phasing") && matches(x)).Select(x => x.Id).ToList();
         foreach (var id in phasingIn)
             PhaseIn(id);
         foreach (var id in phasingOut)
@@ -58,8 +84,11 @@ public sealed partial class Game
             if (parts.Length == 2 && int.TryParse(parts[0], out var source) && int.TryParse(parts[1], out var changes)
                 && State.Object(new ObjectId(source)) is { Zone: Zone.Battlefield } holder && holder.ZoneChangeCount == changes)
                 continue;
-            PhaseIn(obj.Id);
-            changed = true;
+            // One that can't phase in now stays out as any phased-out permanent does, to phase in at an untap step.
+            if (PhaseIn(obj.Id))
+                changed = true;
+            else
+                Emit(new ChoiceRecorded(obj.Id, "PhasedOutUntil", ""));
         }
         return changed;
     }

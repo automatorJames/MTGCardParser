@@ -20,6 +20,18 @@ public sealed record CardRules(string Name, string Types, IReadOnlyList<LineRule
     [JsonIgnore]
     public IEnumerable<CardRules> Faces => Back is null ? [this] : [this, Back];
 
+    /// <summary>
+    /// The faces whose lines the corpus counts as this card's: every face but a meld card's back. That face is the melded
+    /// permanent both halves of the pair share ("Brisela, Voice of Nightmares" under Gisela and under Bruna), a card of its
+    /// own in the corpus whose lines are counted under its own name.
+    /// </summary>
+    [JsonIgnore]
+    public IEnumerable<CardRules> CountedFaces => IsMeldHalf ? [this] : Faces;
+
+    /// <summary>Whether this is half of a meld pair, whose back face is the permanent it melds into (the lowering marks it with the Meld keyword).</summary>
+    [JsonIgnore]
+    public bool IsMeldHalf => Back is not null && Info?.Keywords?.Any(x => x.Equals("Meld", StringComparison.OrdinalIgnoreCase)) == true;
+
     /// <summary>The lines of every face.</summary>
     [JsonIgnore]
     public IEnumerable<LineRules> AllLines => Faces.SelectMany(x => x.Lines);

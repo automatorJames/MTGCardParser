@@ -72,6 +72,20 @@ public sealed record CantBeActivated(Selector Abilities, bool ExceptMana = false
 /// <summary>Objects phasing out or in.</summary>
 public sealed record Phasing(Selector Objects, string Direction, Duration Duration = null) : Effect;
 
+/// <summary>
+/// Objects that can't phase in, or can't phase out, for a while: "until your next upkeep, target permanent can't phase
+/// out", "it can't phase in for as long as you control this saga". <paramref name="Direction"/> is "In" or "Out".
+/// </summary>
+public sealed record CantPhase(Selector Objects, string Direction, Duration Duration = null) : Effect;
+
+/// <summary>
+/// Meld: "if you both own and control this and a creature named bruna, the fading light, exile them, then meld them into
+/// brisela, voice of nightmares". <paramref name="Partner"/> is the other half (a permanent you both own and control, by
+/// name); <paramref name="Into"/> the melded face's name. This and the partner are exiled, then put onto the battlefield
+/// as one permanent.
+/// </summary>
+public sealed record Meld(Selector Partner, string Into) : Effect;
+
 /// <summary>Counters moved from one object to another.</summary>
 public sealed record MoveCounters(CounterSpec Counters, Selector From, Selector To) : Effect;
 

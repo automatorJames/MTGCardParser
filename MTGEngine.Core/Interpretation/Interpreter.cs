@@ -1172,6 +1172,53 @@ public static class Interpreter
                 game.Emit(new UnpreventableDamageCreated(new UnpreventableDamage(cantPrevent.Source, ctx.Source, ctx.Controller, cantPrevent.Which == "Combat", until is null or -1 ? null : until)));
                 return ctx;
             }
+            // "Simultaneously, all phased-out creatures phase in and all creatures with phasing phase out."
+            case Phasing { Direction: "InAndOut", Duration: null } both:
+            {
+                var which = both.Objects is ObjectSelector { Filter: { } filter } ? filter : new ObjectFilter();
+                game.PhaseInAndOut(x => Filters.Matches(game.State, which, x, ctx.Controller, ctx.Source, ctx: ctx));
+                return ctx;
+            }
+            // "Until your next upkeep, target permanent can't phase out"; "it can't phase in for as long as you control this
+            // saga"; "until the end of your next turn, they can't phase in".
+            case CantPhase cantPhase when cantPhase.Direction is "In" or "Out":
+            {
+                // ("Each creature target opponent controls phases out. … they can't phase in": "they" are those that just phased out.)
+                var objects = cantPhase.Objects is null or Self ? (ctx.Source is { } own ? [own] : [])
+                    : cantPhase.Objects is Reference { Binding: null } && ctx.Affected?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList() is { Count: > 0 } acted ? acted
+                    : Resolver.Objects(cantPhase.Objects, ctx);
+                var restriction = cantPhase.Direction == "In" ? Game.CantPhaseIn : Game.CantPhaseOut;
+                // "Until your next upkeep": through your untap step, until your upkeep begins (the effect ends on that event).
+                var upkeep = cantPhase.Duration is UntilPhase { Phase: { Phase: "Upkeep", Next: true } next } && ctx.Source is not null ? next with { Next = false } : null;
+                var until = UntilTurn(cantPhase.Duration, state, ctx.Controller);
+                if (until is null && upkeep is null)
+                    return Skipped(game, cantPhase, "duration", ctx);
+                foreach (var id in objects)
+                {
+                    var temporary = new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: [restriction]);
+                    temporary = upkeep is not null
+                        ? temporary with { UntilEndOfTurn = null, Until = new PhaseEvent(upkeep), WhileSource = ctx.Source, WhileController = ctx.Controller }
+                        : Hold(temporary, effect, ctx);
+                    // "For as long as you control this saga": not again once it has left, should it come back.
+                    if (cantPhase.Duration is While && ctx.Source is { } holder && state.Object(holder) is { Zone: Zone.Battlefield } held)
+                        temporary = temporary with { WhileSourceZoneChanges = held.ZoneChangeCount };
+                    game.Emit(new TemporaryEffectAdded(temporary));
+                }
+                return ctx;
+            }
+            // Meld: "if you both own and control this creature and a creature named midnight scavengers, exile them, then meld
+            // them into chittering host". The condition is the ability's (an intervening "if" or a conditional); this checks
+            // again that this and the partner are permanents you both own and control.
+            case Meld meld:
+            {
+                if (ctx.Source is not { } self || state.Object(self) is not { Zone: Zone.Battlefield } half || half.Owner != ctx.Controller || half.Controller != ctx.Controller)
+                    return ctx;
+                var partner = Resolver.ForEffect(meld.Partner, ctx).Select(game.State.Object)
+                    .FirstOrDefault(x => x is { Zone: Zone.Battlefield } && x.Id != self && x.Owner == ctx.Controller && x.Controller == ctx.Controller);
+                if (partner is not null)
+                    game.MeldPair(self, partner.Id, meld.Into);
+                return ctx;
+            }
             // "Target creature phases out", "… phases out until this enchantment leaves the battlefield".
             case Phasing phasing when phasing.Duration is null or UntilThisLeaves:
             {

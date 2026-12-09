@@ -23,9 +23,10 @@ static class Lower
         var all = repository.GetDocumentsAsync().GetAwaiter().GetResult();
         var corpus = every > 1 ? all.Where((d, i) => i % every == 0).ToList() : all;
         var started = System.Diagnostics.Stopwatch.StartNew();
+        var melded = MeldedFaces(all);
         // A two-faced card's back face is tokenized and lowered as a document of its own, then carried under the front's rules.
         var documents = corpus.AsParallel().AsOrdered()
-            .Select(d => (Front: new ProcessedDocument(d, grammar), Back: (d as Card)?.BackFace is { } back ? new ProcessedDocument(back, grammar) : null,
+            .Select(d => (Front: new ProcessedDocument(d, grammar), Back: ((d as Card)?.BackFace ?? MeldedFace(d as Card, melded)) is { } back ? new ProcessedDocument(back, grammar) : null,
                 // A cleave card is read a second time without its bracketed words.
                 Cleaved: WithoutBracketedWords(d as Card) is { } cleaved ? new ProcessedDocument(cleaved, grammar) : null))
             .ToList();
@@ -33,7 +34,7 @@ static class Lower
 
         started.Restart();
         var lowering = new CorpusLowering();
-        var cards = documents.AsParallel().AsOrdered().Select(d => lowering.Lower(d.Front) with { Back = d.Back is null ? null : lowering.Lower(d.Back), Cleaved = d.Cleaved is null ? null : lowering.Lower(d.Cleaved) }).ToList();
+        var cards = documents.AsParallel().AsOrdered().Select(d => AsMeldCard(lowering.Lower(d.Front) with { Back = d.Back is null ? null : lowering.Lower(d.Back), Cleaved = d.Cleaved is null ? null : lowering.Lower(d.Cleaved) }, d.Front.Document as Card, melded)).ToList();
         Console.WriteLine($"Lowered {cards.Count:N0} documents in {started.Elapsed.TotalSeconds:F1}s");
 
         Directory.CreateDirectory(outDir);
@@ -52,6 +53,27 @@ static class Lower
         File.WriteAllText(Path.Combine(outDir, "report.txt"), text);
         File.WriteAllText(Path.Combine(outDir, "census.txt"), census.ToText());
         Console.WriteLine(text);
+    }
+
+    /// <summary>
+    /// Meld: the melded face of a meld pair ("Gisela, the Broken Blade // Brisela, Voice of Nightmares") isn't a printing
+    /// under the pair's name but a card of its own (Brisela), shared by both halves, so the database gives the halves no
+    /// back face. The one-faced cards by name, to find it among.
+    /// </summary>
+    static Dictionary<string, Card> MeldedFaces(IEnumerable<IDocument> all) =>
+        all.OfType<Card>().Where(x => x.Name is { } name && !name.Contains(" // ")).GroupBy(x => x.Name).ToDictionary(x => x.Key, x => x.First());
+
+    /// <summary>A two-faced card with no back face whose back is a card of its own: a meld card's melded face (Brisela, under Gisela and under Bruna).</summary>
+    static Card MeldedFace(Card card, Dictionary<string, Card> melded) =>
+        card is { BackFace: null, Name: { } name } && name.Split(" // ") is [var front, var back] && front != back && melded.TryGetValue(back, out var face) ? face : null;
+
+    /// <summary>A meld card says so in its keywords (the halves that only say "melds with …" don't in the database), which is how the engine knows its back face is melded into, not transformed to.</summary>
+    static CardRules AsMeldCard(CardRules rules, Card card, Dictionary<string, Card> melded)
+    {
+        if (rules.Back is null || card?.BackFace is not null || MeldedFace(card, melded) is null)
+            return rules;
+        var info = rules.Info ?? new CardInfo();
+        return (info.Keywords ?? []).Contains("Meld") ? rules : rules with { Info = info with { Keywords = [.. info.Keywords ?? [], "Meld"] } };
     }
 
     /// <summary>

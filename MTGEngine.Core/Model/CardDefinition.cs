@@ -91,6 +91,9 @@ public sealed record CardDefinition(
     {
         if (rules.Back is not { } back)
             return CardLayout.Single;
+        // Meld: the back face is the melded permanent the card makes with its partner (Game.MeldPair); it never transforms.
+        if (rules.Info?.Keywords?.Any(x => Normalize(x) == "Meld") == true)
+            return CardLayout.Meld;
         var backTypes = Split(back.Types);
         var backCost = back.Info?.ManaCost;
         if (Transforms(rules) || backCost is null && !backTypes.Contains("Land"))
@@ -820,6 +823,7 @@ public sealed record CardDefinition(
 /// <see cref="Adventure"/> and <see cref="Omen"/>: a permanent whose spell half may be cast first, after which the card is
 /// exiled (and the permanent cast from there) or shuffled into the library. <see cref="Room"/>: a permanent cast as
 /// either half, whose other door can be unlocked later. <see cref="Prepared"/>: a permanent whose spell half is cast only
-/// as a copy while the permanent is prepared.
+/// as a copy while the permanent is prepared. <see cref="Meld"/>: half of a meld pair, whose back face is the permanent
+/// it melds into with its partner (Game.MeldPair); it never transforms.
 /// </summary>
-public enum CardLayout { Single, Transform, Modal, Split, Adventure, Omen, Room, Prepared }
+public enum CardLayout { Single, Transform, Modal, Split, Adventure, Omen, Room, Prepared, Meld }

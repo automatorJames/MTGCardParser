@@ -35,7 +35,8 @@ public sealed class LoweringReport
         if (card.EngineClosed)
             CardsEngineClosed++;
 
-        foreach (var face in card.Faces)
+        // (A meld card's back face is counted under its own name: CardRules.CountedFaces.)
+        foreach (var face in card.CountedFaces)
         foreach (var line in face.Lines)
         {
             Lines++;
