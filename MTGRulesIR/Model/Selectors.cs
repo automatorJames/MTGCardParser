@@ -129,6 +129,10 @@ public enum Relation
     Convoked,
     /// <summary>"Tokens created with this enchantment": made by an effect of that permanent.</summary>
     CreatedWith,
+    /// <summary>Above the object in the same graveyard: "three or more creature cards above this card".</summary>
+    Above,
+    /// <summary>The card right above the object in the same graveyard: "with a creature card directly above it".</summary>
+    DirectlyAbove,
 }
 
 /// <summary>Objects in a <see cref="Relation"/> to another object or group.</summary>

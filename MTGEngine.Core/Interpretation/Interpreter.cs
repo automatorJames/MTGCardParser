@@ -2193,6 +2193,20 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Choose any number of target players or planeswalkers. For each of them, reveal cards … until you reveal a nonland
+            // card, {this} deals damage equal to that card's mana value to that player or planeswalker": each target in turn,
+            // player or object, the targets' binding meaning that one.
+            case ForEachOf { Count: CountOf { Of: Reference { Binding: { } named } targets } } forTargets
+                when MTGRulesIR.Lowering.NodeWalker.Nodes(forTargets.Effect).OfType<Reference>().Any(r => r.Binding == named):
+            {
+                foreach (var item in Resolver.Targets(targets, ctx).ToList())
+                {
+                    var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []) { [named] = [item] };
+                    ctx = Execute(forTargets.Effect, ctx with { Last = [item], Bindings = bindings }) with { Bindings = ctx.Bindings };
+                }
+                return ctx;
+            }
+
             // "Create two 4/5 green spirit creature tokens. For each of them, put your choice of a reach counter, a
             // vigilance counter, or a trample counter on it": one at a time, "it" being that one.
             case ForEachOf { Count: CountOf { Of: Reference those } } forEach

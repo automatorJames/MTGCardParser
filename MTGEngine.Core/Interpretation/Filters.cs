@@ -479,6 +479,17 @@ public static class Filters
                 var holders = exiledWith.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(exiledWith.To, ctx) : [];
                 return obj.Zone == Zone.Exile && state.ExileLinkList.Any(x => holders.Contains(x.Source) && x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount);
             }
+            // "Three or more creature cards above this card", "with a creature card directly above it": a graveyard keeps
+            // its order, the card put there last on top (last in the owner's list).
+            case Related { Relation: Relation.Above or Relation.DirectlyAbove } above:
+            {
+                if (obj.Zone != Zone.Graveyard)
+                    return false;
+                var anchors = above.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(above.To, ctx) : [];
+                var pile = state.Player(obj.Owner).Graveyard;
+                var at = pile.IndexOf(obj.Id);
+                return anchors.Any(anchor => pile.IndexOf(anchor) is var under && under >= 0 && (above.Relation == Relation.DirectlyAbove ? at == under + 1 : at > under));
+            }
             // "Whenever you cast a spell from your graveyard".
             case CastFrom castFrom:
                 return CastFrom(obj, castFrom.Zone?.Zone);

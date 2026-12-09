@@ -286,6 +286,11 @@ public static class Quantities
                 // "Gain life equal to that creature card's toughness" when no card was chosen: nothing.
                 if (objects.Count == 0)
                     return characteristic.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? 0 : null;
+                // "Reveal cards from the top of your library until you reveal a nonland card. {this} deals damage equal to that
+                // card's mana value": among all the cards a reveal-until turned up, the one it stopped at (what it left as Last).
+                if (objects.Count > 1 && characteristic.Of is ObjectSelector { Quantifier: Quantifier.Those }
+                    && ctx.Last?.Where(x => x.IsObject).Select(x => x.Object.Value).ToList() is [var stoppedAt] && objects.Contains(stoppedAt))
+                    objects = [stoppedAt];
                 var obj = ctx.State.Object(objects[0]) ?? ctx.State.LastKnownOf(objects[0]);
                 // "The power of the creature that died", "the sacrificed creature's toughness": of a permanent that has
                 // just left the battlefield, as it last was there, counters and all.
