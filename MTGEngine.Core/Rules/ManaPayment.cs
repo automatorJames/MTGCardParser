@@ -66,11 +66,37 @@ public static class ManaPayment
     {
         var you = state.Player(player);
         var pool = you.Pool;
+        var from = OnlyFrom(purpose);
+        if (from is not null)
+        {
+            // Of the unrestricted mana, only as much of each type as the named sources produced (the origins count restricted
+            // mana too, so what of theirs is restricted comes off first).
+            var restricted = you.RestrictedList.Where(x => ProducedBy(state, from, state.Object(x.Source) ?? state.LastKnownOf(x.Source), player, purpose)).ToList();
+            var origins = you.OriginList.Where(x => ProducedBy(state, from, x.Made, player, purpose)).ToList();
+            int Allowed(Color? color, int has) =>
+                Math.Clamp(origins.Where(x => x.Color == color).Sum(x => x.Amount) - restricted.Where(x => x.Color == color).Sum(x => x.Amount), 0, has);
+            pool = pool with
+            {
+                Colored = Colors.All.Select(c => (Color: c, Amount: Allowed(c, pool.Of(c)))).Where(x => x.Amount > 0).ToImmutableDictionary(x => x.Color, x => x.Amount),
+                Colorless = Allowed(null, pool.Colorless),
+            };
+        }
         foreach (var mana in you.RestrictedList)
-            if (Allows(mana.Restriction, purpose, state, mana.Controller, mana.Source))
+            if (Allows(mana.Restriction, purpose, state, mana.Controller, mana.Source) && (from is null || ProducedBy(state, from, state.Object(mana.Source) ?? state.LastKnownOf(mana.Source), player, purpose)))
                 pool = mana.Color is { } color ? pool.Add(color, mana.Amount) : pool.AddColorless(mana.Amount);
         return pool;
     }
+
+    /// <summary>
+    /// "Spend only mana produced by basic lands to cast this spell": what the mana paying for <paramref name="purpose"/>
+    /// must have been produced by, or null when any mana will do.
+    /// </summary>
+    public static ObjectSelector OnlyFrom(Purpose purpose) =>
+        purpose?.Spell?.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<SpendOnlyManaFrom>().FirstOrDefault(x => x.Spells is null or Self)?.Sources as ObjectSelector;
+
+    /// <summary>Whether <paramref name="producer"/>, as it was when it made some mana, is one of the sources <paramref name="from"/> names.</summary>
+    public static bool ProducedBy(GameState state, ObjectSelector from, GameObject producer, PlayerId player, Purpose purpose) =>
+        producer is not null && Filters.Matches(state, (from.Filter ?? new ObjectFilter()) with { Zone = null }, producer with { Zone = Zone.Battlefield }, player, purpose.Spell.Id);
 
     /// <summary>
     /// A permanent that can be tapped for mana now, with the colors it could make (null entry = colorless). Colors made by
@@ -165,15 +191,39 @@ public static class ManaPayment
     /// </summary>
     public static IReadOnlyList<ManaProductionChange> ProductionChanges(GameState state, GameObject tapped, PlayerId tapper)
     {
-        if (!state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: ManaProductionChange })))
+        if (!AnyProductionChange(state))
             return [];
         List<ManaProductionChange> found = [];
+        bool Applies(ManaProductionChange change, GameObject source) =>
+            change.Tapped is not null && Characteristics.Covers(state, change.Tapped, source, tapped)
+            && (change.By is null || Resolver.Players(state, change.By, source.Controller, source.Id).Contains(tapper));
+        // "Until end of turn, if you tap a land you control for mana, it produces {u} instead of any other type": a change an
+        // effect holds for a time, judged from the side of the player it was made for, whether or not its card is still around.
+        var held = state.Temporary.Where(x => x.Standing && x.Abilities is { Count: > 0 } && x.Abilities.Any(a => a is StaticAbility { Effect: ManaProductionChange })).ToList();
+        var heldChanges = held.SelectMany(x => x.Abilities).OfType<StaticAbility>().Select(x => x.Effect).ToHashSet(ReferenceEqualityComparer.Instance);
         foreach (var (effect, source) in Characteristics.ActiveStatics(state))
-            if (effect is ManaProductionChange { Tapped: not null } change && Characteristics.Covers(state, change.Tapped, source, tapped)
-                && (change.By is null || Resolver.Players(state, change.By, source.Controller, source.Id).Contains(tapper)))
-                found.Add(change);
+            if (effect is ManaProductionChange change && !heldChanges.Contains(change) && Applies(change, source) && WithChosen(change, source) is { } stated)
+                found.Add(stated);
+        foreach (var lasting in held)
+            if (lasting.ActiveIn(state) && (state.Object(lasting.Target) ?? state.LastKnownOf(lasting.Target)) is { } holder)
+                foreach (var ability in lasting.Abilities.OfType<StaticAbility>())
+                    if (ability.Effect is ManaProductionChange change && Applies(change, holder with { Controller = lasting.WhileController ?? holder.Controller }) && WithChosen(change, holder) is { } stated)
+                        found.Add(stated);
         return found;
     }
+
+    /// <summary>
+    /// "Produce mana of the chosen color": the change with the color chosen for <paramref name="source"/> in place, or null
+    /// when none was chosen; any other change as it is.
+    /// </summary>
+    public static ManaProductionChange WithChosen(ManaProductionChange change, GameObject source) =>
+        change.Instead != "TheChosenColor" ? change
+        : Colors.OfName(source?.Chosen("Color")) is { } color ? change with { Instead = "{" + "wubrg"[Array.IndexOf(Colors.All, color)] + "}" } : null;
+
+    /// <summary>Whether any change to what permanents tapped for mana produce is in force: a permanent's static ability, or one an effect gave or holds for a time.</summary>
+    static bool AnyProductionChange(GameState state) =>
+        state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: ManaProductionChange }))
+        || state.Temporary.Any(x => x.Abilities is { Count: > 0 } && x.Abilities.Any(a => a is StaticAbility { Effect: ManaProductionChange }));
 
     /// <summary>
     /// What a permanent makes under <paramref name="changes"/>: the colors it may be tapped for, how much, and the fixed
@@ -181,12 +231,44 @@ public static class ManaPayment
     /// </summary>
     public static (List<Color?> Options, int Amount, List<Color?> Mixed) Changed(IReadOnlyList<ManaProductionChange> changes, List<Color?> options, int amount, List<Color?> mixed)
     {
-        foreach (var change in changes.Where(x => x.Instead is not null))
+        var typed = changes.Where(x => x.Instead is not null).ToList();
+        // "Plains produce {r}, islands produce {g}" on a land that's both: whoever taps it picks the order the changes apply
+        // in (rule 616.1), so the one applied last decides; it may make what any of them would, where they agree on amount.
+        if (typed.Count > 1)
+        {
+            var orders = Enumerable.Range(0, typed.Count).Select(last => Typed(typed.Where((_, i) => i != last).Append(typed[last]), options, amount, mixed)).ToList();
+            (options, amount, mixed) = orders.All(x => x.Mixed is null) && orders.Select(x => x.Amount).Distinct().Count() == 1
+                ? (orders.SelectMany(x => x.Options).Distinct().ToList(), orders[0].Amount, null)
+                : Typed(typed, options, amount, mixed);
+        }
+        else
+            (options, amount, mixed) = Typed(typed, options, amount, mixed);
+        foreach (var change in changes.Where(x => x.Instead is null && x.Times > 1))
+        {
+            amount *= change.Times;
+            mixed = mixed is null ? null : Enumerable.Repeat(mixed, change.Times).SelectMany(x => x).ToList();
+        }
+        return (options, amount, mixed);
+    }
+
+    /// <summary>What a permanent makes once <paramref name="typed"/>, changes of the type it produces, apply in this order.</summary>
+    static (List<Color?> Options, int Amount, List<Color?> Mixed) Typed(IEnumerable<ManaProductionChange> typed, List<Color?> options, int amount, List<Color?> mixed)
+    {
+        foreach (var change in typed)
         {
             var made = mixed?.Count ?? amount;
             // "Tapped for two or more mana."
             if (change.AtLeast is Fixed { Value: var least } && made < least)
                 continue;
+            // "Instead of any other color" leaves colorless mana as it is; "instead of white mana", the other types.
+            if (change.Of is { } of)
+            {
+                Color? into = change.Instead == "Colorless" ? null : Colors.OfSymbol(change.Instead.Trim('{', '}'));
+                Color? Replaced(Color? kind) => (of == "Color" ? kind is not null : kind == Colors.OfSymbol(of.Trim('{', '}')) && (kind is not null || of.Equals("{c}", StringComparison.OrdinalIgnoreCase))) ? into : kind;
+                options = options.Select(Replaced).Distinct().ToList();
+                mixed = mixed?.Select(Replaced).ToList();
+                continue;
+            }
             options = change.Instead switch
             {
                 "ChosenColor" => Colors.All.Select(x => (Color?)x).ToList(),
@@ -196,23 +278,22 @@ public static class ManaPayment
             amount = change.AndAmount ? 1 : made;
             mixed = null;
         }
-        foreach (var change in changes.Where(x => x.Instead is null && x.Times > 1))
-        {
-            amount *= change.Times;
-            mixed = mixed is null ? null : Enumerable.Repeat(mixed, change.Times).SelectMany(x => x).ToList();
-        }
         return (options, amount, mixed);
     }
 
     /// <summary>Whether a production change is one the engine reads: a type it knows, an amount threshold stated as a number.</summary>
     public static bool ProductionRead(ManaProductionChange change) =>
-        change.Tapped is ObjectSelector && change.AtLeast is null or Fixed && change.By is null or PlayerSelector
-        && (change.Instead is null ? change.Times > 1 : change.Instead is "ChosenColor" or "Colorless" || change.Instead.Length == 3 && "wubrgc".Contains(char.ToLowerInvariant(change.Instead[1])));
+        change.Tapped is ObjectSelector or Self && change.AtLeast is null or Fixed && change.By is null or PlayerSelector
+        && (change.Instead is null ? change.Times > 1 && change.Of is null : change.Instead is "ChosenColor" or "Colorless" or "TheChosenColor" || IsSymbol(change.Instead))
+        // "Instead of any other color", "instead of white mana": into one kind of mana.
+        && (change.Of is null || change.Of == "Color" || IsSymbol(change.Of)) && (change.Of is null || change.Instead is not "ChosenColor");
+
+    static bool IsSymbol(string symbol) => symbol.Length == 3 && symbol[0] == '{' && symbol[2] == '}' && "wubrgc".Contains(char.ToLowerInvariant(symbol[1]));
 
     public static ImmutableList<Source> Sources(GameState state, PlayerId player, bool convoke = false, Purpose purpose = null)
     {
         List<Source> sources = [];
-        var changing = state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: ManaProductionChange }));
+        var changing = AnyProductionChange(state);
 
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped))
         {
@@ -302,9 +383,17 @@ public static class ManaPayment
             if (changing && (options.Count > 0 || mixed is not null) && ProductionChanges(state, obj, player) is { Count: > 0 } changes)
             {
                 var typed = changes.Any(x => x.Instead is not null);
+                var before = options.Distinct().ToList();
+                var each = amount;
                 (options, amount, mixed) = Changed(changes, options.Count > 0 ? options.Distinct().ToList() : mixed.Distinct().ToList(), options.Count > 0 ? amount : mixed.Count, options.Count > 0 ? null : mixed);
-                if (typed)
-                    riders = [];
+                // The harm an ability does goes with the mana it now makes ("it produces {b} instead" doesn't stop a pain land's
+                // damage), unless a painless ability of the permanent makes that mana too.
+                if (typed && riders.Length > 0)
+                {
+                    List<Color?> Into(Color? kind) => Changed(changes, [kind], each, null).Options;
+                    var free = before.Where(x => riders.All(r => r.Item1 != x)).SelectMany(Into).ToHashSet();
+                    riders = riders.SelectMany(r => Into(r.Item1).Where(x => !free.Contains(x)).Select(x => (x, r.Item2))).DistinctBy(x => x.Item1).ToImmutableArray();
+                }
                 if (mixed is not null)
                     options = [];
             }
@@ -388,19 +477,26 @@ public static class ManaPayment
         !cost.HasAlternatives ? cost : cost.WaysToPay().FirstOrDefault(way => (way.Life == 0 || CanPayLife(state, player, way.Life)) && pool.Pay(way.SnowAsGeneric) is not null);
 
     /// <summary>The sources to tap, and the color each makes, to pay <paramref name="cost"/> together with the pool; null when it can't be paid.</summary>
-    public static ImmutableList<(Source Source, Color? Color)> Plan(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null)
+    public static ImmutableList<(Source Source, Color? Color)> Plan(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null, bool fromSources = false)
     {
+        // "Double the amount of each type of unspent mana you have": the pool is what the ability works on, so its cost is
+        // paid from untapped sources where they'll do.
+        if (!fromSources && PaysFromSources(purpose) && Plan(state, player, cost, convoke, purpose, fromSources: true) is { } tapped)
+            return tapped;
         // {2/U}, {B/P}: each way the symbols may be taken, the colors first.
         if (cost.HasAlternatives)
-            return cost.WaysToPay().Select(way => Plan(state, player, way, convoke, purpose)).FirstOrDefault(x => x is not null);
+            return cost.WaysToPay().Select(way => Plan(state, player, way, convoke, purpose, fromSources)).FirstOrDefault(x => x is not null);
         // 2 life for a Phyrexian symbol: only with life to spare, and not under "players can't pay life".
         if (cost.Life > 0 && !CanPayLife(state, player, cost.Life))
             return null;
-        var pool = Usable(state, player, purpose);
+        var pool = fromSources ? ManaPool.Empty : Usable(state, player, purpose);
         if (pool.Pay(cost) is not null)
             return [];
 
         var sources = Sources(state, player, convoke, purpose);
+        // "Spend only mana produced by creatures to cast this spell": only the sources named, tapped for their mana.
+        if (OnlyFrom(purpose) is { } from)
+            sources = sources.Where(x => !x.Convoke && !x.Delve && state.Object(x.Id) is { } producer && ProducedBy(state, from, producer, player, purpose)).ToImmutableList();
         // Requirements: colored symbols, hybrid symbols, then generic (any color or colorless) and colorless-only.
         List<ImmutableArray<Color?>> requirements = [];
         foreach (var (color, amount) in cost.Colored)
@@ -514,6 +610,9 @@ public static class ManaPayment
     }
 
     public static bool CanPay(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null) => Plan(state, player, cost, convoke, purpose) is not null;
+
+    /// <summary>Whether the cost of what <paramref name="purpose"/> is for is better paid from untapped sources than from the pool: an ability that works on the pool ("double the amount of each type of unspent mana you have").</summary>
+    public static bool PaysFromSources(Purpose purpose) => purpose?.Ability is DoubleMana;
 
     /// <summary>The largest X for which <paramref name="cost"/> is payable.</summary>
     public static int MaxX(GameState state, PlayerId player, ManaCost cost, Purpose purpose = null)

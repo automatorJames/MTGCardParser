@@ -1609,7 +1609,7 @@ public sealed partial class Game
     /// something more ("add {c}{c}. this land deals 2 damage to you", "… if there are no mining counters on it, sacrifice it").
     /// </summary>
     public static bool IsManaEffect(Effect effect) =>
-        effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana }
+        effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana } or DoubleMana
         || effect is Sequence { Steps: [var first, ..] } && IsManaEffect(first);
 
     /// <summary>Whether the ability of <paramref name="source"/> with this effect is of the kind a qualifier names.</summary>
@@ -1984,9 +1984,9 @@ public sealed partial class Game
                     Emit(other);
                 var made = held.Where(x => x.Player == player).SelectMany(x => Enumerable.Repeat(x.Color, x.Amount)).ToList();
                 var (options, amount, mixed) = ManaPayment.Changed(changes, made.Distinct().ToList(), made.Count, made.Distinct().Count() > 1 ? made : null);
-                // "Mana of a color of your choice": the color is chosen as it's made.
+                // "Mana of a color of your choice": the color is chosen as it's made (and so is which of two changes applies last).
                 var one = options.Count > 1 && mixed is null
-                    ? Colors.All[Math.Clamp(Decide(new ChooseOne(player, "Choose a color", Colors.All.Select(x => x.ToString()).ToImmutableList())).Index, 0, 4)]
+                    ? options[Math.Clamp(Decide(new ChooseOne(player, "Choose a color", options.Select(x => x?.ToString() ?? "Colorless").ToImmutableList())).Index, 0, options.Count - 1)]
                     : options.FirstOrDefault();
                 foreach (var group in (mixed ?? Enumerable.Repeat(one, made.Count == 0 ? 0 : amount)).GroupBy(x => x))
                     Emit(new ManaAdded(player, group.Key, group.Count(), source));
@@ -2155,6 +2155,8 @@ public sealed partial class Game
         var plan = ManaPayment.Plan(State, player, cost, convoke, purpose);
         if (plan is null)
             return false;
+        // "Double the amount of each type of unspent mana you have": the mana in the pool before tapping is kept if the mana tapped pays.
+        var kept = ManaPayment.PaysFromSources(purpose) ? ManaPayment.Usable(State, player, purpose) : null;
 
         foreach (var (source, color) in plan)
         {
@@ -2182,7 +2184,9 @@ public sealed partial class Game
         var usable = ManaPayment.Usable(State, player, purpose);
         // {B/P}: the way the plan was made for, whose life is paid with the mana.
         var way = ManaPayment.WayPaid(State, player, cost, usable);
-        var remaining = way is null ? null : usable.Pay(way.SnowAsGeneric);
+        var remaining = way is null ? null
+            : kept is not null && Without(usable, kept).Pay(way.SnowAsGeneric) is { } fresh ? With(fresh, kept)
+            : usable.Pay(way.SnowAsGeneric);
         if (remaining is null)
             return false;
         LastLifeForMana = way.Life;
@@ -2194,13 +2198,17 @@ public sealed partial class Game
         // "The amount of {s} spent to cast this spell": the mana the snow sources tapped for it made, as far as it was spent.
         var snowSpent = Math.Min(plan.Where(x => x.Source.Snow && !x.Source.Delve).Sum(x => x.Source.Amount), spent.Values.Sum() + spentColorless);
         _lastSpent = new ManaPool(spent.Where(x => x.Value > 0).ToImmutableDictionary(), spentColorless, snowSpent);
-        var (spentFrom, originsLeft) = SpendOrigins(State.Player(player).OriginList, spent, spentColorless);
+        // "Spend only mana produced by basic lands to cast this spell": the mana spent is theirs.
+        var onlyFrom = ManaPayment.OnlyFrom(purpose);
+        var (spentFrom, originsLeft) = SpendOrigins(State.Player(player).OriginList, spent, spentColorless,
+            onlyFrom is null ? null : x => ManaPayment.ProducedBy(State, onlyFrom, x.Made, player, purpose));
         _lastSpentFrom = spentFrom;
         var restricted = ImmutableList.CreateBuilder<RestrictedMana>();
         foreach (var mana in State.Player(player).RestrictedList)
         {
             var left = mana.Amount;
-            if (ManaPayment.Allows(mana.Restriction, purpose, State, mana.Controller, mana.Source))
+            if (ManaPayment.Allows(mana.Restriction, purpose, State, mana.Controller, mana.Source)
+                && (onlyFrom is null || ManaPayment.ProducedBy(State, onlyFrom, State.Object(mana.Source) ?? State.LastKnownOf(mana.Source), player, purpose)))
             {
                 var due = mana.Color is { } c ? spent[c] : spentColorless;
                 var take = Math.Min(due, left);
@@ -2222,15 +2230,16 @@ public sealed partial class Game
     /// <summary>
     /// The origins of the mana a payment spent (<paramref name="spent"/> of each color, <paramref name="colorless"/>
     /// colorless), oldest first, and the origins of the mana left; mana no source is known for comes from none of them.
+    /// With <paramref name="first"/>, the origins it picks out are spent before the others.
     /// </summary>
-    static (ImmutableList<ManaOrigin> Spent, ImmutableList<ManaOrigin> Left) SpendOrigins(ImmutableList<ManaOrigin> origins, IReadOnlyDictionary<Color, int> spent, int colorless)
+    static (ImmutableList<ManaOrigin> Spent, ImmutableList<ManaOrigin> Left) SpendOrigins(ImmutableList<ManaOrigin> origins, IReadOnlyDictionary<Color, int> spent, int colorless, Func<ManaOrigin, bool> first = null)
     {
         if (origins.Count == 0)
             return ([], origins);
         var due = spent.ToDictionary(x => x.Key, x => x.Value);
         var taken = ImmutableList.CreateBuilder<ManaOrigin>();
         var left = ImmutableList.CreateBuilder<ManaOrigin>();
-        foreach (var origin in origins)
+        foreach (var origin in first is null ? origins : origins.Where(first).Concat(origins.Where(x => !first(x))))
         {
             var take = Math.Min(origin.Amount, origin.Color is { } color ? due.GetValueOrDefault(color) : colorless);
             if (take > 0)
@@ -2246,6 +2255,14 @@ public sealed partial class Game
         }
         return (taken.ToImmutable(), left.ToImmutable());
     }
+
+    /// <summary>The mana in <paramref name="pool"/> beyond what <paramref name="less"/> has, type by type.</summary>
+    static ManaPool Without(ManaPool pool, ManaPool less) =>
+        new(Colors.All.Where(c => pool.Of(c) > less.Of(c)).ToImmutableDictionary(c => c, c => pool.Of(c) - less.Of(c)), Math.Max(0, pool.Colorless - less.Colorless));
+
+    /// <summary>The mana of both pools together.</summary>
+    static ManaPool With(ManaPool pool, ManaPool more) =>
+        new(Colors.All.Where(c => pool.Of(c) + more.Of(c) > 0).ToImmutableDictionary(c => c, c => pool.Of(c) + more.Of(c)), pool.Colorless + more.Colorless);
 
     /// <summary>
     /// Restricts the mana <paramref name="player"/> was just given ("add {r}{r}{r}. spend this mana only to cast artifact

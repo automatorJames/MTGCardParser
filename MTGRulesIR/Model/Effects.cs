@@ -552,9 +552,20 @@ public sealed record ActivateTwice(Selector Abilities, Duration Duration = null)
 /// other type and amount": <paramref name="Instead"/> is the symbol, "Colorless" or "ChosenColor", <paramref name="AndAmount"/>
 /// whether a single mana replaces whatever amount it would have made, <paramref name="AtLeast"/> the amount it must be
 /// tapped for ("two or more mana"). "If you tap a permanent for mana, it produces twice as much of that mana instead":
-/// <paramref name="By"/> is who taps it, <paramref name="Times"/> the factor.
+/// <paramref name="By"/> is who taps it, <paramref name="Times"/> the factor. <paramref name="Of"/> narrows what's replaced:
+/// "Color" for "instead of any other color" (colorless mana stays), a symbol for "instead of white mana"; null is any type.
+/// <paramref name="Instead"/> "TheChosenColor" is the color chosen for the change's source.
 /// </summary>
-public sealed record ManaProductionChange(Selector Tapped, Selector By = null, string Instead = null, bool AndAmount = false, Quantity AtLeast = null, int Times = 1) : Effect;
+public sealed record ManaProductionChange(Selector Tapped, Selector By = null, string Instead = null, bool AndAmount = false, Quantity AtLeast = null, int Times = 1, string Of = null) : Effect;
+
+/// <summary>
+/// "Spend only mana produced by basic lands to cast this spell": the mana that may pay for <paramref name="Spells"/>
+/// (null for this spell) is only mana that <paramref name="Sources"/> produced.
+/// </summary>
+public sealed record SpendOnlyManaFrom(Selector Sources, Selector Spells = null) : Effect;
+
+/// <summary>"Double the amount of each type of unspent mana you have": as much again of each type of mana <paramref name="Player"/> has.</summary>
+public sealed record DoubleMana(Selector Player) : Effect;
 
 /// <summary>Abilities that may be activated any time one could cast an instant, perhaps on any player's turn.</summary>
 public sealed record ActivateAnyTime(Selector Abilities, bool AnyPlayersTurn = false, Duration Duration = null) : Effect;

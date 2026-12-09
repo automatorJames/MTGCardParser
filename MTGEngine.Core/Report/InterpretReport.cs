@@ -165,7 +165,7 @@ public static class InterpreterSupport
         typeof(Otherwise), typeof(StillOfKind), typeof(Remains), typeof(RevealUntil), typeof(CantPlay), typeof(GetEnergy), typeof(CanAsThough), typeof(Convoke),
         typeof(LifeTotalFloor), typeof(CombatantLimit), typeof(EventsDontTrigger), typeof(CopySpell), typeof(DistributeCounters), typeof(MoveCounters), typeof(AssignsNoCombatDamage), typeof(ExchangeControl), typeof(Phasing), typeof(MustBlock), typeof(MustBeBlocked), typeof(CrewsAsThoughPowerGreater), typeof(PlayWithTopCardRevealed), typeof(PlayerCant), typeof(DoubleCounters), typeof(DoubleStats), typeof(SwitchStats), typeof(ChangeTargets), typeof(CantBeActivated), typeof(CanBlock), typeof(CreateEmblem),
         typeof(FlipCoin), typeof(RevealFirstDraw), typeof(RollDice), typeof(DamageDealtAsThough), typeof(CantTransform), typeof(CrewsUsingToughness), typeof(CantBeTurnedFaceUp), typeof(UnlockDoors), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
-        typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ActivateAnyTime), typeof(ActivateTwice), typeof(ManaProductionChange), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(AttachableOnlyTo), typeof(PlayOnlyWhen), typeof(CantHaveKeywords), typeof(CantBeAttached), typeof(Tally), typeof(KeepUnspentMana), typeof(ManaBecomes), typeof(CantHaveCounters), typeof(CantEnterBattlefield), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(PayToEnd), typeof(ChangeText), typeof(ChooseOption), typeof(AdditionalTriggers),
+        typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ActivateAnyTime), typeof(ActivateTwice), typeof(ManaProductionChange), typeof(SpendOnlyManaFrom), typeof(DoubleMana), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(AttachableOnlyTo), typeof(PlayOnlyWhen), typeof(CantHaveKeywords), typeof(CantBeAttached), typeof(Tally), typeof(KeepUnspentMana), typeof(ManaBecomes), typeof(CantHaveCounters), typeof(CantEnterBattlefield), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(PayToEnd), typeof(ChangeText), typeof(ChooseOption), typeof(AdditionalTriggers),
         typeof(AssignsDamageByToughness), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(LegendRuleOff), typeof(KeywordActionBonus), typeof(GainAbilitiesOf), typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
     ];
 
@@ -684,6 +684,8 @@ public static class InterpreterSupport
             ActivateAnyTime anyTime when !Game.AnyTimeRead(anyTime) && !Game.ForetellAnyTurnRead(anyTime) => "ActivateAnyTime",
             ActivateTwice twice when !Game.TwiceRead(twice) => "ActivateTwice",
             ManaProductionChange change when !ManaPayment.ProductionRead(change) => "ManaProductionChange",
+            // "Until end of turn, if you tap a land you control for mana, it produces {u} instead": held for the turn (Interpreter, ManaPayment.ProductionChanges).
+            Lasting { Effect: ManaProductionChange, Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "ManaProductionChange.Duration",
             CostModification { Action: "Pay" } keywordCost when Game.KeywordCostRead(keywordCost) => null,
             ManaDoesntEmpty { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "ManaDoesntEmpty.Duration",
             Repeat { ForEach: not null } => "Repeat.ForEach",
@@ -761,6 +763,8 @@ public static class InterpreterSupport
             Optional { Effect: ActivateTwice { Duration: null } twice } => Game.TwiceRead(twice),
             // "If a land is tapped for mana, it produces {b} instead of any other type": read where mana is made (ManaPayment.ProductionChanges).
             ManaProductionChange change => ManaPayment.ProductionRead(change),
+            // "Spend only mana produced by basic lands to cast this spell": read where the spell is paid for (ManaPayment.OnlyFrom).
+            SpendOnlyManaFrom { Sources: ObjectSelector, Spells: null or Self } => true,
             // "Flashback costs you pay cost {2} less": read where the keyword's cost is paid (Game.KeywordCostChange).
             CostModification keywordCost when Game.KeywordCostRead(keywordCost) => true,
             // "The flashback cost is equal to its mana cost": read where a granted flashback is cast (Game.FlashbackCostOf).

@@ -398,6 +398,14 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type":
+            // the rule, held for the turn by the card that made it, judged from its controller's side (ManaPayment.ProductionChanges).
+            // "Lands tapped for mana produce mana of the chosen color": the color as chosen now.
+            case Lasting { Effect: ManaProductionChange producing } lasting when ctx.Source is { } producer && UntilTurn(lasting.Duration, state, ctx.Controller) is { } producingUntil:
+                if (ManaPayment.WithChosen(producing, state.Object(producer) ?? state.LastKnownOf(producer)) is { } madeInstead)
+                    game.Emit(new TemporaryEffectAdded(new TemporaryEffect(producer, 0, 0, [], producingUntil == -1 ? null : producingUntil, Abilities: [new StaticAbility(madeInstead)], WhileController: ctx.Controller, Standing: true)));
+                return ctx;
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
@@ -1587,6 +1595,21 @@ public static class Interpreter
             case ManaRestriction restriction:
                 if (ctx.Source is { } maker)
                     game.RestrictRecentMana(ctx.Controller, restriction, maker);
+                return ctx;
+
+            // "Double the amount of each type of unspent mana you have": as much again of each color and of colorless. Mana
+            // that may be spent only on some things counts with its type; the mana added has no such restriction.
+            case DoubleMana doubling:
+                foreach (var player in Resolver.Players(doubling.Player ?? new PlayerSelector(PlayerKind.You), ctx))
+                {
+                    var has = state.Player(player);
+                    foreach (var color in Colors.All.Cast<Color?>().Append(null))
+                    {
+                        var amount = (color is { } c ? has.Pool.Of(c) : has.Pool.Colorless) + has.RestrictedList.Where(x => x.Color == color).Sum(x => x.Amount);
+                        if (amount > 0)
+                            game.Emit(new ManaAdded(player, color, amount, ctx.Source));
+                    }
+                }
                 return ctx;
 
             // "Change the text of target spell or permanent by replacing all instances of one color word with another."
