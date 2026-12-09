@@ -1053,7 +1053,7 @@ public static class Interpreter
                     var choice = game.Decide(new ChooseOne(ctx.Controller, "Choose a keyword", options.Select(x => x.Keyword).ToImmutableList()));
                     keywords = keywords.AddRange(KeywordAbilities.NamesOf(options[Math.Clamp(choice.Index, 0, options.Count - 1)]));
                 }
-                var until = UntilTurn(pump.Duration, state);
+                var until = UntilTurn(pump.Duration, state, ctx.Controller);
                 if (until is null && pump.Duration is not null)
                     return Skipped(game, pump, $"duration {pump.Duration.GetType().Name}", ctx);
                 var granted = pump.Remove ? null : GrantedNow(given);
@@ -1295,7 +1295,7 @@ public static class Interpreter
             case DoubleStats or SwitchStats:
             {
                 var (selector, duration) = effect is DoubleStats d ? (d.Objects, d.Duration) : (((SwitchStats)effect).Objects, ((SwitchStats)effect).Duration);
-                var until = UntilTurn(duration, state);
+                var until = UntilTurn(duration, state, ctx.Controller);
                 if (until is null && duration is not null)
                     return Skipped(game, effect, $"duration {duration.GetType().Name}", ctx);
                 var objects = selector is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(selector, ctx);
@@ -1322,7 +1322,7 @@ public static class Interpreter
 
             case Animate animate:
             {
-                var until = UntilTurn(animate.Duration, state);
+                var until = UntilTurn(animate.Duration, state, ctx.Controller);
                 if (until is null && animate.Duration is not null)
                     return Skipped(game, animate, $"duration {animate.Duration.GetType().Name}", ctx);
                 if (animate.Transforms)
@@ -1405,7 +1405,7 @@ public static class Interpreter
 
             case BecomesAspect aspect:
             {
-                var until = UntilTurn(aspect.Duration, state);
+                var until = UntilTurn(aspect.Duration, state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, aspect, "aspect duration", ctx);
                 if (aspect.Negated)
@@ -1810,7 +1810,7 @@ public static class Interpreter
             // "Change the text of target spell or permanent by replacing all instances of one color word with another."
             case ChangeText change when change.Words is { Count: > 0 }:
             {
-                var until = change.Duration is null ? -1 : UntilTurn(change.Duration, state);
+                var until = change.Duration is null ? -1 : UntilTurn(change.Duration, state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, change, $"duration {change.Duration.GetType().Name}", ctx);
                 foreach (var id in Resolver.Objects(change.Objects, ctx))
@@ -2090,7 +2090,7 @@ public static class Interpreter
             }
             case MustBlock mustBlock:
             {
-                var until = UntilTurn(mustBlock.Duration, state) ?? state.Turn;
+                var until = UntilTurn(mustBlock.Duration, state, ctx.Controller) ?? state.Turn;
                 foreach (var id in Resolver.Objects(mustBlock.Blockers, ctx))
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: ["MustBlock"]), effect, ctx)));
                 return ctx;
@@ -2098,7 +2098,7 @@ public static class Interpreter
 
             case CastAsThoughFlash flash:
             {
-                var until = UntilTurn(flash.Duration, state);
+                var until = UntilTurn(flash.Duration, state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, flash, "duration", ctx);
                 game.Emit(new PlayRestricted(new PlayRestriction(ctx.Controller, "Flash", flash.Spells, ctx.Source, ctx.Controller, until == -1 ? null : until)));
@@ -2111,7 +2111,7 @@ public static class Interpreter
 
             case CantPlay cantPlay:
             {
-                var until = cantPlay.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(cantPlay.Duration, state);
+                var until = cantPlay.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(cantPlay.Duration, state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, cantPlay, "duration", ctx);
                 var what = NameRead(cantPlay.What, ctx);
@@ -2131,7 +2131,7 @@ public static class Interpreter
             case CanAsThough asThough:
             {
                 var objects = asThough.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(asThough.Objects, ctx);
-                var until = UntilTurn(asThough.Duration, state);
+                var until = UntilTurn(asThough.Duration, state, ctx.Controller);
                 if (Characteristics.AsThough(asThough) is not { } allowance || until is null)
                     return Skipped(game, asThough, "as though", ctx);
                 // "Until end of turn, this creature can be the target of spells and abilities controlled by target player as
@@ -2163,7 +2163,9 @@ public static class Interpreter
                 foreach (var player in emblem.Player is null ? [ctx.Controller] : Resolver.Players(emblem.Player, ctx))
                 {
                     var id = new ObjectId(game.State.NextObjectId);
-                    var card = new CardDefinition("Emblem", ManaCost.Free, [], ["Emblem"], [], null, null, null, [CardDefinition.Unwrap(emblem.Ability)], [], [], IsToken: false);
+                    // A permission with a rider: the emblem holds the rider beside it (Game.StaticPermitted).
+                    ImmutableList<Ability> abilities = emblem.Ability is RiddenAbility ridden ? [CardDefinition.Unwrap(ridden.Ability), ridden] : [CardDefinition.Unwrap(emblem.Ability)];
+                    var card = new CardDefinition("Emblem", ManaCost.Free, [], ["Emblem"], [], null, null, null, abilities, [], [], IsToken: false);
                     game.Emit(new ObjectCreated(new GameObject(id, card, player, player, Zone.Command)));
                 }
                 return ctx;
@@ -2208,7 +2210,7 @@ public static class Interpreter
 
             case BecomeCopy copy:
             {
-                var until = UntilTurn(copy.Duration, state);
+                var until = UntilTurn(copy.Duration, state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, copy, "copy duration", ctx);
                 var copiers = copy.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Objects, ctx);
@@ -2351,17 +2353,12 @@ public static class Interpreter
             }
 
             case PlayCard play:
-            {
-                var player = play.Player is null ? ctx.Controller : Resolver.Players(play.Player, ctx).FirstOrDefault(ctx.Controller);
-                var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(SpellsFromZone(play.Card), ctx);
-                // "You may cast that card from exile": only where it is.
-                if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
-                    cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();
-                if (UntilTurn(play.Duration, state, player) is null)
-                    return Skipped(game, play, "play duration", ctx);
-                game.GrantPlay(play, cards, player, ctx);
-                return ctx;
-            }
+                return Play(play, null, ctx);
+
+            // "You may cast target instant card from your graveyard without paying its mana cost. If that spell would be put
+            // into your graveyard, exile it instead": the play, with what becomes of the spell cast under it (ReplacementRiders).
+            case RiddenPlay ridden:
+                return Play(ridden.Play, ridden.Rider, ctx);
 
             // "Exile the top x cards of their library face down. You may look at and play those cards …": a permission for the cards named, granted like a play of them.
             // "Until end of turn, you may play lands and cast spells from the top of your library": what a permanent with
@@ -2411,7 +2408,7 @@ public static class Interpreter
                     : cantBe.ByQualifiers is { Count: > 0 } which
                         ? $"BeTargetedBy|{(cantBe.Controller is null ? "" : "Opponents")}|{string.Join(',', by)}|{string.Join(',', which.Select(q => (q.Negated ? "!" : "") + q.Quality))}"
                         : Characteristics.TargetingBar(cantBe);
-                var until = UntilTurn(cantBe.Duration, state);
+                var until = UntilTurn(cantBe.Duration, state, ctx.Controller);
                 if (until is null || restriction is null)
                     return Skipped(game, cantBe, "duration", ctx);
                 foreach (var id in Resolver.Objects(cantBe.Objects, ctx))
@@ -2665,7 +2662,7 @@ public static class Interpreter
             case CombatRestriction restriction:
             {
                 var objects = restriction.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(restriction.Objects, ctx);
-                var until = UntilTurn(restriction.Duration, state);
+                var until = UntilTurn(restriction.Duration, state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, restriction, $"duration {restriction.Duration?.GetType().Name}", ctx);
                 if (restriction.If is not null || restriction.By is not null || restriction.Modifiers is { Count: > 0 } || restriction.Recipient is not null)
@@ -3192,13 +3189,26 @@ public static class Interpreter
             UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" } => state.Turn,
             // "Until end of combat": this turn at the latest; an effect held as a lasting one ends with the combat (Hold).
             UntilPhase { Phase.Phase: "EndOfCombatStep" } => state.Turn,
+            // "Until your next turn", "until your next upkeep": until that player's next turn begins, whenever that is (an
+            // opponent's turn or two between, or an extra turn of theirs first), which ends it (Game.PlayTurn).
+            UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: null or PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
+            UntilPhase { Phase: { Phase: "YourNextTurn" } } => UntilNextTurnOf(you ?? state.ActivePlayer),
+            UntilPhase { Phase: { Phase: "Untap" or "UntapStep" or "Upkeep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
             UntilPhase { Phase.Phase: "Turn", Phase.Next: true } => state.Turn + 1,
-            UntilPhase { Phase.Phase: "Untap" or "Upkeep" or "YourNextTurn" } => state.Turn + 1,
+            UntilPhase { Phase.Phase: "Untap" or "Upkeep" } => state.Turn + 1,
             While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => -1,
             // "Until a player casts a creature spell", "until this card is cast from exile": kept until the event (Hold, Game.PutTriggersOnStack).
             UntilEvent { Event: ObjectEvent or SpellCastEvent } => -1,
             _ => null,
         };
+
+    /// <summary>
+    /// The end of "until your next turn" for <paramref name="player"/>: a turn number past any turn played, kept apart for
+    /// each player, so no end of turn ends it; it ends as that player's next turn begins (TurnBegan, Reducer.UntilNextTurnEnds).
+    /// </summary>
+    public static int UntilNextTurnOf(PlayerId player) => UntilNextTurnBase - player.Value;
+
+    const int UntilNextTurnBase = int.MaxValue - 64;
 
     /// <summary>The number of <paramref name="player"/>'s next turn after this one, in turn order.</summary>
     static int NextTurnOf(GameState state, PlayerId player)
@@ -3218,10 +3228,27 @@ public static class Interpreter
             game.Emit(new ChoiceRecorded(token, "CreatedWith", maker.Value.ToString()));
     }
 
+    /// <summary>"You may cast that card this turn": the permission for the cards named, or the cast now, carrying <paramref name="rider"/> to the spell.</summary>
+    static EffectContext Play(PlayCard play, SpellRider rider, EffectContext ctx)
+    {
+        var (game, state) = (ctx.Game, ctx.State);
+        var player = play.Player is null ? ctx.Controller : Resolver.Players(play.Player, ctx).FirstOrDefault(ctx.Controller);
+        var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(SpellsFromZone(play.Card), ctx);
+        // "You may cast that card from exile": only where it is.
+        if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
+            cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();
+        if (UntilTurn(play.Duration, state, player) is null)
+            return Skipped(game, play, "play duration", ctx);
+        game.GrantPlay(play, cards, player, ctx, rider: rider);
+        return ctx;
+    }
+
     static Effect WithDuration(Effect effect, Duration duration)
     {
         switch (effect)
         {
+            case RiddenPlay ridden:
+                return ridden with { Play = (PlayCard)WithDuration(ridden.Play, duration) };
             case Sequence sequence:
                 return new Sequence(sequence.Steps.Select(x => WithDuration(x, duration)).ToList());
             case Optional optional:

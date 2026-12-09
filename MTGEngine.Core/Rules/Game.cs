@@ -1836,9 +1836,12 @@ public sealed partial class Game
             {
                 // A permission good once each turn is used by the spell cast under it.
                 var once = OncePermissionOf(cast, player);
+                // "If that spell would be put into your graveyard, exile it instead": what the permission carries to the spell.
+                var spellRider = RiderOf(cast, player);
                 Cast(cast.Card, player, cast.MaxX, cast.Free, cast.Alternative);
                 if (once is { } used && State.Object(cast.Card) is { Zone: Zone.Stack })
                     Emit(new ChoiceRecorded(used, PermissionUsed, State.Turn.ToString()));
+                RideSpell(cast.Card, player, spellRider, null);
                 return;
             }
             case TurnFaceUp turn:

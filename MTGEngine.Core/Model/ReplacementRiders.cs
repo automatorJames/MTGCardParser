@@ -18,6 +18,7 @@ public static class ReplacementRiders
 {
     public static LineRules Fold(LineRules line)
     {
+        line = RiddenSteps(line);
         if (line.Abilities is not { Count: > 1 } abilities)
             return line;
         List<Ability> list = null;
@@ -26,6 +27,7 @@ public static class ReplacementRiders
             var current = list ?? abilities;
             var folded = Destination(current[i]) is { } instead ? Countering(current[i - 1], instead.Spell, instead.To)
                 : Rider(current[i]) is { } rider ? WithRider(current[i - 1], rider)
+                : current[i] is ReplacementAbility { Effect: Replacement said } && SpellRiderOf(said) is { } spellRider ? Riding(current[i - 1], spellRider)
                 : null;
             if (folded is null)
                 continue;
@@ -134,4 +136,99 @@ public static class ReplacementRiders
                 return null;
         }
     }
+
+    /// <summary>
+    /// "If that spell would be put into your graveyard, exile it instead", "if a spell cast this way would be put into a
+    /// graveyard, …", "if an instant or sorcery spell cast this way …", "… put it on the bottom of its owner's library
+    /// instead": where the spell cast under the play before it goes rather than a graveyard. Null for any other replacement.
+    /// </summary>
+    public static SpellRider SpellRiderOf(Replacement replacement)
+    {
+        if (replacement is not { Would: ObjectEvent { Events: ["IsPutIntoAGraveyard"], Subject: var subject }, Duration: null, NextTime: false } || !NamesTheSpellCast(subject))
+            return null;
+        if (Game.ZoneReplacementOf(replacement) is not { Then: null, Optional: false, Shuffle: false } found || found.To == Zone.Graveyard)
+            return null;
+        // "If an instant or sorcery spell cast this way …": only the spells it names.
+        var spells = subject is ObjectSelector { Filter: { } filter }
+            && (filter.Qualifiers ?? []).Where(x => !CastThisWay(x)).ToList() is var rest
+            && (rest.Count > 0 || filter.With is { Count: > 0 })
+                ? filter with { Qualifiers = rest.Count == 0 ? null : rest }
+                : null;
+        return new SpellRider(found.To, found.Position, spells);
+    }
+
+    /// <summary>Whether a line keeps a "that spell would be put into your graveyard" replacement no play carries once folded: one about no object.</summary>
+    public static bool SpellRiderUnheld(LineRules line) =>
+        Fold(line).Abilities is { } abilities && abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(x => x is Replacement said && SpellRiderOf(said) is not null));
+
+    static bool CastThisWay(Qualifier qualifier) => qualifier is { Quality: "CastThisWay", Negated: false };
+
+    /// <summary>"That spell", "a spell cast this way", "an instant or sorcery spell cast this way": the spell the play before it lets be cast.</summary>
+    static bool NamesTheSpellCast(Selector subject) =>
+        subject switch
+        {
+            Reference { Text: "ThatSpell" or "SpellCastThisWay" or "that spell" } => true,
+            ObjectSelector { Quantifier: Quantifier.Any, Filter: { Kinds: [{ Value: nameof(ObjectKind.Spell) }], Qualifiers: { } qualities } } => qualities.Any(CastThisWay),
+            _ => false,
+        };
+
+    /// <summary>
+    /// <paramref name="ability"/> with each play in it carrying <paramref name="rider"/>; null when it has no play to carry
+    /// it. An emblem's play is the emblem's own: "you get an emblem with 'you may cast instant and sorcery spells from your
+    /// graveyard. If a spell cast this way …'" gives the emblem its permission with the rider (RiddenAbility).
+    /// </summary>
+    static Ability Riding(Ability ability, SpellRider rider)
+    {
+        if (ability is not (SpellAbility or TriggeredAbility or ActivatedAbility or LoyaltyAbility or LabeledAbility or FlavorAbility or Mode))
+            return null;
+        var ridden = MTGRulesIR.Lowering.NodeWalker.Nodes(ability).Any(x => x is CreateEmblem)
+            ? MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, x => x is CreateEmblem emblem && CardDefinition.Unwrap(emblem.Ability) is StaticAbility { Effect: MayPlayFrom }
+                ? emblem with { Ability = new RiddenAbility(emblem.Ability, rider) }
+                : x)
+            : Ridden(ability, rider);
+        return !ReferenceEquals(ridden, ability) ? (Ability)ridden : null;
+    }
+
+    static IrNode Ridden(IrNode node, SpellRider rider) =>
+        MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(node, x => x is PlayCard play ? new RiddenPlay(play, rider) : x);
+
+    /// <summary>
+    /// "Choose target card exiled with this creature. You may cast that card this turn without paying its mana cost. If that
+    /// spell would be put into a graveyard, put it on the bottom of its owner's library instead": the replacement said as a
+    /// step after the play, folded into it alike.
+    /// </summary>
+    static LineRules RiddenSteps(LineRules line)
+    {
+        if (line.Abilities is not { Count: > 0 } abilities || !abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(x => x is Sequence { Steps: { Count: > 1 } steps } && steps.Skip(1).Any(s => s is Replacement r && SpellRiderOf(r) is not null))))
+            return line;
+        var list = abilities.Select(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(x => x is CreateEmblem) ? a : (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(a, x =>
+        {
+            if (x is not Sequence { Steps: var steps })
+                return x;
+            for (var i = 1; i < steps.Count; i++)
+                if (steps[i] is Replacement said && SpellRiderOf(said) is { } rider && steps.Take(i).Select(s => (Effect)Ridden(s, rider)).ToList() is var before
+                    && before.Zip(steps).Any(p => !ReferenceEquals(p.First, p.Second)))
+                    return new Sequence([.. before, .. steps.Skip(i + 1)]);
+            return x;
+        })).ToList();
+        return line with { Abilities = list };
+    }
 }
+
+/// <summary>
+/// Where a spell cast under a play goes rather than a graveyard: "if that spell would be put into your graveyard, exile it
+/// instead". The spell is a new object once cast (rule 400.7), so the play carries this to it: a permission holds it and
+/// sets it up on the spell cast under it, and a cast made right away sets it up on the spell (Game.GrantPlay).
+/// </summary>
+/// <param name="Position">Where in a library: "on the bottom of its owner's library"; -1 for anywhere else.</param>
+/// <param name="Spells">"If an instant or sorcery spell cast this way …": the spells it's for; null for any.</param>
+public sealed record SpellRider(Zone To, int Position = -1, ObjectFilter Spells = null);
+
+/// <summary>A play ("you may cast target instant card from your graveyard") with what becomes of the spell cast under it.</summary>
+public sealed record RiddenPlay(PlayCard Play, SpellRider Rider) : Effect;
+
+/// <summary>
+/// An emblem's standing permission ("you may cast instant and sorcery spells from your graveyard") with what becomes of a
+/// spell cast under it. The emblem holds it beside the permission, and the permissions it gives carry the rider (Game.StaticPermitted).
+/// </summary>
+public sealed record RiddenAbility(Ability Ability, SpellRider Rider) : Ability;

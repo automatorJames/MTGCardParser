@@ -241,12 +241,38 @@ public static class Reducer
         return evt is StepBegan ? next with { GameEvents = next.GameEventList.Add(evt) } : next;
     }
 
+    /// <summary>
+    /// "Until your next turn": as <paramref name="player"/>'s turn begins, each kind of lasting thing held until it
+    /// (Interpreter.UntilNextTurnOf) ends, whatever turns came between.
+    /// </summary>
+    static GameState UntilNextTurnEnds(GameState state, PlayerId player)
+    {
+        var at = Interpreter.UntilNextTurnOf(player);
+        foreach (var copy in state.Objects.Values.Where(x => x.CopyUntilTurn == at).ToList())
+            state = state.WithObject(copy with { Card = copy.OriginalCard ?? copy.Card, OriginalCard = null, CopyUntilTurn = null });
+        return state with
+        {
+            Temporary = state.Temporary.RemoveAll(x => x.UntilEndOfTurn == at),
+            Delayed = state.DelayedTriggers.RemoveAll(x => x.ExpiresAfterTurn == at),
+            Shields = state.ShieldList.RemoveAll(x => x.ExpiresAfterTurn == at),
+            Permissions = state.PermissionList.RemoveAll(x => x.ExpiresAfterTurn == at),
+            ZoneReplacements = state.ZoneReplacementList.RemoveAll(x => x.ExpiresAfterTurn == at),
+            DrawReplacements = state.DrawReplacementList.RemoveAll(x => x.ExpiresAfterTurn == at),
+            PlayRestrictions = state.PlayRestrictionList.RemoveAll(x => x.ExpiresAfterTurn == at),
+            Unpreventable = state.UnpreventableList.RemoveAll(x => x.ExpiresAfterTurn == at),
+            LifeGainBans = state.LifeGainBanList.RemoveAll(x => x.ExpiresAfterTurn == at),
+            CostChanges = state.CostChanges?.RemoveAll(x => x.ExpiresAfterTurn == at),
+            ControlEffects = state.ControlEffects?.Select(x => x.ExpiresAfterTurn == at ? x with { Expired = true } : x).ToImmutableList(),
+        };
+    }
+
     static GameState ApplyCore(GameState state, GameEvent evt)
     {
         switch (evt)
         {
+            // "Until your next turn" ends as that turn begins (UntilNextTurnEnds).
             case TurnBegan turn:
-                return state with
+                return UntilNextTurnEnds(state, turn.Player) with
                 {
                     Turn = turn.Turn,
                     ActivePlayer = turn.Player,

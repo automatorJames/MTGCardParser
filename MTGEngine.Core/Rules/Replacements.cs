@@ -6,7 +6,8 @@ namespace MTGEngine.Core;
 /// replacement follows the object and not a new one the card becomes after it moves.
 /// </summary>
 /// <param name="Owner">Whose cards it applies to, for "would be put into your graveyard"; null for anyone's.</param>
-public sealed record ZoneReplacement(string Event, ImmutableList<(ObjectId Object, int ZoneChangeCount)> Objects, Zone To, int? ExpiresAfterTurn, ObjectFilter Any = null, PlayerId? Controller = null, PlayerId? Owner = null);
+/// <param name="Position">Where in a library: "put it on the bottom of its owner's library instead"; -1 for anywhere else.</param>
+public sealed record ZoneReplacement(string Event, ImmutableList<(ObjectId Object, int ZoneChangeCount)> Objects, Zone To, int? ExpiresAfterTurn, ObjectFilter Any = null, PlayerId? Controller = null, PlayerId? Owner = null, int Position = -1);
 
 /// <summary>"The next time you would draw a card this turn, … instead": what replaces the player's next draw, run as the source's controller's effect.</summary>
 public sealed record DrawReplacement(PlayerId Player, Effect Instead, ObjectId? Source, PlayerId Controller, int? ExpiresAfterTurn, bool Repeats = false);
@@ -98,7 +99,7 @@ public sealed partial class Game
     /// <summary>Sets up a replacement an effect describes: a prevention shield for damage, a zone replacement for dying or leaving. False when it's neither.</summary>
     public bool CreateReplacement(Replacement replacement, EffectContext ctx)
     {
-        var until = Interpreter.UntilTurn(replacement.Duration, State);
+        var until = Interpreter.UntilTurn(replacement.Duration, State, ctx.Controller);
         var expires = until is null or -1 ? (int?)null : until;
 
         // "The next time you would draw a card this turn, … instead": waits for the player's next draw (Game.ReplaceDraw).
@@ -496,7 +497,7 @@ public sealed partial class Game
         foreach (var replacement in State.ZoneReplacementList)
             if (replacement.To != zone && Fits(replacement.Event) && (replacement.Owner is null || replacement.Owner == obj.Owner)
                 && (replacement.Objects.Contains((obj.Id, obj.ZoneChangeCount)) || replacement.Any is { } any && Named(any, replacement.Event, replacement.Controller ?? obj.Controller, null, null)))
-                return new Redirection(replacement.To);
+                return new Redirection(replacement.To, replacement.Position);
 
         foreach (var source in State.Battlefield.ToList())
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<ReplacementAbility>())

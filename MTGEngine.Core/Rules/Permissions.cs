@@ -8,8 +8,9 @@ namespace MTGEngine.Core;
 /// <param name="Extra">A cost paid in addition to the spell's others: "by paying 1 life in addition to their other costs".</param>
 /// <param name="Once">The permanent whose permission this is, when it may be used only once each turn.</param>
 /// <param name="If">"… if you control a kavu": what must hold for it to be used, judged from <paramref name="Source"/>.</param>
+/// <param name="Rider">"If that spell would be put into your graveyard, exile it instead": set up on the spell cast under it.</param>
 /// <param name="SourceZoneChanges">"For as long as Intet remains on the battlefield": good only while <paramref name="Source"/> is the permanent it was (this zone-change count) on the battlefield; -1 for no such limit.</param>
-public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false, Cost Extra = null, ObjectId? Once = null, Condition If = null, ObjectId? Source = null, int SourceZoneChanges = -1);
+public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false, Cost Extra = null, ObjectId? Once = null, Condition If = null, ObjectId? Source = null, int SourceZoneChanges = -1, SpellRider Rider = null);
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
 public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnlyList<string> Modifiers, string Recipient, ObjectId Source, PlayerId Controller)
@@ -34,7 +35,8 @@ public sealed partial class Game
     public static bool LifeForMana(Cost cost) => cost is PayLife { Amount: CharacteristicOf { Characteristic: "ManaValue" } };
 
     /// <param name="must">"The player casts it without paying its mana cost if able": cast whenever it can be, not asked.</param>
-    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false)
+    /// <param name="rider">"If that spell would be put into your graveyard, exile it instead": set up on each spell cast under the play.</param>
+    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false, SpellRider rider = null)
     {
         if (play.Free && play.Duration is null)
         {
@@ -47,6 +49,7 @@ public sealed partial class Game
                 if (!TargetsAvailable(SpellSlots(obj.Card), player, id) || must && Forbidden(player, obj) || !must && !Decide(new YesNo(player, $"Cast {obj.Card.Name} without paying its mana cost?")).Yes)
                     continue;
                 Cast(id, player, 0, free: true);
+                RideSpell(id, player, rider, ctx.Source);
             }
             return;
         }
@@ -70,8 +73,31 @@ public sealed partial class Game
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: InsteadOfManaCost(play.ByPaying),
-                    ForLife: LifeForMana(play.ByPaying), Extra: play.ByPaying is ActionCost ? play.ByPaying : null, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges)));
+                    ForLife: LifeForMana(play.ByPaying), Extra: play.ByPaying is ActionCost ? play.ByPaying : null, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider)));
     }
+
+    /// <summary>
+    /// "If that spell would be put into your graveyard, exile it instead": the replacement set up on <paramref name="spell"/>
+    /// just cast under a play that carries it, held for that object on the stack (a spell is a new object, rule 400.7), when
+    /// it's one of the spells the rider names ("if an instant or sorcery spell cast this way …").
+    /// </summary>
+    void RideSpell(ObjectId spell, PlayerId player, SpellRider rider, ObjectId? source)
+    {
+        if (rider is null || State.Object(spell) is not { Zone: Zone.Stack } cast)
+            return;
+        if (rider.Spells is { } named && !Filters.Matches(State, named with { Zone = null }, cast, player, source))
+            return;
+        Emit(new ZoneReplacementCreated(new ZoneReplacement("IsPutIntoAGraveyard", [(cast.Id, cast.ZoneChangeCount)], rider.To, null, Position: rider.Position)));
+    }
+
+    /// <summary>The rider of the permission <paramref name="cast"/> is made under, if any: one for that card, free when the cast is.</summary>
+    SpellRider RiderOf(CastSpell cast, PlayerId player) =>
+        cast.Alternative != -1 || State.Object(cast.Card) is not { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) }
+            ? null
+            : Permitted(player).Concat(StaticPermitted(player)).Where(x => x.Card.Id == cast.Card && x.Permission.Free == cast.Free).Select(x => x.Permission.Rider).FirstOrDefault(x => x is not null);
+
+    /// <summary>The rider an emblem holds beside its permission ("if a spell cast this way would be put into your graveyard, exile it instead"), if any.</summary>
+    static SpellRider HeldRider(GameObject source) => source.Card.Abilities.OfType<RiddenAbility>().Select(x => x.Rider).FirstOrDefault();
 
     /// <summary>
     /// "You may cast the copy by paying {1} rather than paying its mana cost": the mana paid instead; "by discarding a card rather
@@ -358,7 +384,7 @@ public sealed partial class Game
                 var yours = zone == Zone.Graveyard && elsewhere.From.Owner is null or PlayerSelector { Kind: PlayerKind.You };
                 foreach (var card in State.Objects.Values.Where(x => x.Zone == zone && !x.FaceDown && (!yours || x.Owner == player)).ToList())
                     if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null), card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null, Rider: HeldRider(source)), card);
             }
             else if (effect is MayPlayFrom { From: null } among && source.Controller == player && ExiledWithThis(among.Among) && PlayFromHandled(among) && PermissionTimely(among, player))
             {

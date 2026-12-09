@@ -652,7 +652,9 @@ public sealed class EngineRoundOneHundredThirtyFiveTests
         game.Emit(new TemporaryEffectsExpired(game.State.Turn));
         var later = Put(game, Cub, 0);
         Assert.Equal(1, game.State.Object(later).CountersOf("+1/+1"));
+        // "Until your next turn": it ends as that turn begins (round 263; it had been held through the turn after this).
         game.Emit(new TemporaryEffectsExpired(game.State.Turn + 1));
+        game.Emit(new TurnBegan(game.State.Turn + 2, P0));
         var last = Put(game, Cub, 0);
         Assert.Equal(0, game.State.Object(last).CountersOf("+1/+1"));
     }

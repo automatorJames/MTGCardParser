@@ -401,6 +401,16 @@ public static class Triggers
 
     public static readonly ImmutableHashSet<string> EncounterKinds = ["Blocks", "BecomesBlockedBy", "BlocksOrBecomesBlockedBy"];
 
+    /// <summary>
+    /// The context a played or cast card is judged in when its filter needs one: a condition of it ("from anywhere other
+    /// than your hand"), or other objects it's compared with ("with the same name as one of the exiled cards"); null when
+    /// the filter reads nothing beyond the card and the source.
+    /// </summary>
+    static EffectContext JudgingPlayed(ObjectFilter filter, GameState after, GameObject source, ObjectId played) =>
+        filter?.With?.Any(x => x is Satisfying || x is SharesCharacteristic { With: not (Self or null) }) == true
+            ? EffectContext.Snapshot(after, source.Controller, source.Id) with { TriggerSubject = TargetRef.Of(played) }
+            : null;
+
     /// <summary>Whether <paramref name="player"/> is who a trigger's player selector names, from <paramref name="source"/>'s controller's side.</summary>
     static bool PlayerIs(Selector selector, PlayerId player, GameObject source) =>
         selector switch
@@ -498,8 +508,9 @@ public static class Triggers
                 var filter = cast.Spell is ObjectSelector selector ? selector.Filter : null;
                 // "Whenever you cast a spell from anywhere other than your hand": a condition of the spell ("it") is judged
                 // about that spell, which needs a context to be judged in.
-                var judging = filter?.With?.Any(x => x is Satisfying) == true ? EffectContext.Snapshot(after, source.Controller, source.Id) with { TriggerSubject = TargetRef.Of(spellId) } : null;
-                if (filter is not null && !Filters.Matches(after, filter with { Zone = null }, spell, source.Controller, source.Id, ctx: judging))
+                // "Whenever an opponent casts a spell with the same name as a card exiled with this enchantment": the cards it's
+                // compared with are found in that context too.
+                if (filter is not null && !Filters.Matches(after, filter with { Zone = null }, spell, source.Controller, source.Id, ctx: JudgingPlayed(filter, after, source, spellId)))
                     return null;
                 return new Matched(true, TargetRef.Of(spellId));
             }
@@ -730,7 +741,8 @@ public static class Triggers
                 if (!PlayerIs(play.Player, land.Player, source) || after.Object(land.Land) is not { } landObj)
                     return null;
                 var filter = played.Filter with { Kinds = played.Filter.Kinds?.Where(x => x.Value is not (nameof(ObjectKind.Card) or nameof(ObjectKind.Spell))).ToList() is { Count: > 0 } kinds ? kinds : null };
-                return new Matched(Filters.Matches(after, filter, landObj, source.Controller, source.Id, played.Other ? source.Id : null), TargetRef.Of(land.Land));
+                // "Whenever you play a card with the same name as one of the exiled cards": judged in a context, as a cast is.
+                return new Matched(Filters.Matches(after, filter, landObj, source.Controller, source.Id, played.Other ? source.Id : null, ctx: JudgingPlayed(filter, after, source, land.Land)), TargetRef.Of(land.Land));
             }
             // "Whenever an opponent casts an enchantment spell", said as playing a card.
             case EffectEvent { Effect: PlayCard { Card: ObjectSelector cast } castPlay } when evt is SpellCast:

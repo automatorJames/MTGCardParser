@@ -106,7 +106,9 @@ public sealed class InterpretReport
     /// <summary>What keeps the engine from running a line of <paramref name="face"/>, by kind; none when it runs.</summary>
 
     static List<string> LineBlockers(CardRules face, LineRules line, bool permanent) =>
-        CardDefinition.SameForKeywords(CardDefinition.WithoutCastingReminders(line)).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : CardDefinition.SpellKeywordAction(x)).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line)).Distinct().ToList();
+        CardDefinition.SameForKeywords(CardDefinition.WithoutCastingReminders(line)).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : CardDefinition.SpellKeywordAction(x)).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line))
+            // "If that spell would be put into your graveyard, exile it instead" with no play before it to carry it (ReplacementRiders).
+            .Concat(ReplacementRiders.SpellRiderUnheld(line) ? ["Replacement.ThatSpell"] : []).Distinct().ToList();
 
     public double LineFraction => _lines == 0 ? 0 : (double)_linesExecutable / _lines;
 

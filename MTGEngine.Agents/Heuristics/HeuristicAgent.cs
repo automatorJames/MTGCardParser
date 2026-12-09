@@ -542,6 +542,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var me = choose.Player;
         var options = choose.Options;
         int? Index(string name) => options.IndexOf(name) is var i and >= 0 ? i : null;
+        // A split or two-faced card is named by a face ("Fire", not "Fire // Ice"): the first of its names offered.
+        int? IndexOf(CardDefinition card) => FaceNames(card).Select(Index).FirstOrDefault(i => i is not null);
         var target = state.Stack.Count > 0 && state.Stack[^1].Targets.FirstOrDefault(x => x.IsPlayer) is { IsPlayer: true } aimed
             ? aimed.Player.Value : state.OpponentsOf(me).FirstOrDefault(me);
         if (target == me)
@@ -549,19 +551,30 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             var hand = state.Player(me).Hand.Select(state.Object).Where(x => x is not null).ToList();
             var lands = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand);
             if (hand.Where(x => x.Card.IsCreature && x.Card.ManaCost.ManaValue > lands + 1).OrderByDescending(x => x.Card.ManaCost.ManaValue)
-                .Select(x => Index(x.Card.Name)).FirstOrDefault(i => i is not null) is { } wanted)
+                .Select(x => IndexOf(x.Card)).FirstOrDefault(i => i is not null) is { } wanted)
                 return wanted;
-            var held = hand.Select(x => x.Card.Name).ToHashSet();
+            var held = hand.SelectMany(x => FaceNames(x.Card)).ToHashSet();
             var safe = Enumerable.Range(0, options.Count).Where(i => !held.Contains(options[i])).ToList();
             return safe.Count > 0 ? safe[_rng.Next(safe.Count)] : _rng.Next(options.Count);
         }
         if (state.Player(target).Hand.Select(state.Object).Where(x => x is not null && !x.Card.IsLand && x.IsKnownTo(me))
-            .OrderByDescending(x => x.Card.ManaCost.ManaValue).Select(x => Index(x.Card.Name)).FirstOrDefault(i => i is not null) is { } known)
+            .OrderByDescending(x => x.Card.ManaCost.ManaValue).Select(x => IndexOf(x.Card)).FirstOrDefault(i => i is not null) is { } known)
             return known;
         if (state.Objects.Values.Where(x => x.Owner == target && !x.IsToken && !x.FaceDown && !x.Card.IsLand && x.Zone is Core.Zone.Battlefield or Core.Zone.Graveyard or Core.Zone.Exile or Core.Zone.Stack)
-            .GroupBy(x => x.Card.Name).OrderByDescending(g => g.Count()).Select(g => Index(g.Key)).FirstOrDefault(i => i is not null) is { } seen)
+            .GroupBy(x => x.Card.Name).OrderByDescending(g => g.Count()).Select(g => IndexOf(g.First().Card)).FirstOrDefault(i => i is not null) is { } seen)
             return seen;
         return _rng.Next(options.Count);
+    }
+
+    /// <summary>The names a card may be named by: its own, and for a split or two-faced card each face's ("Fire", "Ice").</summary>
+    static IEnumerable<string> FaceNames(CardDefinition card)
+    {
+        yield return card.Name;
+        if (card.Name.Contains(" // "))
+            foreach (var face in card.Name.Split(" // "))
+                yield return face;
+        if (card.Back?.Name is { } back && back != card.Name)
+            yield return back;
     }
 
     /// <summary>Whether the target is a creature in a fight this combat: blocking, or attacking and blocked (where a pump changes what dies).</summary>

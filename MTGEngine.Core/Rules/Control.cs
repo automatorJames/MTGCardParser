@@ -34,7 +34,7 @@ public sealed partial class Game
                 holds = condition;
                 break;
             default:
-                if (Interpreter.UntilTurn(duration, State) is not { } until || until < 0)
+                if (Interpreter.UntilTurn(duration, State, ctx.Controller) is not { } until || until < 0)
                     return false;
                 expires = until;
                 break;

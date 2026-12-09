@@ -143,7 +143,7 @@ public sealed partial class Game
             Skip(prevent.Amount, "prevention amount");
             return;
         }
-        var until = Interpreter.UntilTurn(prevent.Duration, State);
+        var until = Interpreter.UntilTurn(prevent.Duration, State, ctx.Controller);
         var expires = until is null or -1 ? State.Turn : until;
         var combat = prevent.Kind == "Combat";
         // "Prevent all combat damage that would be dealt to and dealt by that creature this combat."
@@ -180,7 +180,7 @@ public sealed partial class Game
         var to = Resolver.Targets(redirect.To, ctx);
         if (to.Count == 0)
             return true;
-        var until = Interpreter.UntilTurn(redirect.Duration, State);
+        var until = Interpreter.UntilTurn(redirect.Duration, State, ctx.Controller);
         var expires = until is null or -1 ? State.Turn : until;
         var (from, fromSelector) = Fix(redirect.From, ctx, choose: false);
         var (by, bySelector) = Fix(redirect.Source, ctx, choose: true);
