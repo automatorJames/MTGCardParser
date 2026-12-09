@@ -767,15 +767,17 @@ public static class TargetSlots
             return true;
         // "Can't be the target of spells" leaves abilities free to target it, and the other way round.
         var kind = targeter is null || IsSpell(targeter) ? "BeTargetedBySpells" : "BeTargetedByAbilities";
-        return traits.HasKeyword("Shroud") || traits.Cant("BeTargeted") || traits.Cant(kind)
-            || (traits.HasKeyword("Hexproof") || traits.Cant("BeTargetedByOpponents") || traits.Cant(kind + "OfOpponents")) && obj.Controller != by;
+        // "Can be the target of spells and abilities you control as though it didn't have hexproof", "… shroud": for that player.
+        bool Despite(string keyword) => traits.Restrictions.Contains(Characteristics.TargetableBy("TargetableDespite" + keyword, by));
+        return traits.HasKeyword("Shroud") && !Despite("Shroud") || traits.Cant("BeTargeted") || traits.Cant(kind)
+            || (traits.HasKeyword("Hexproof") && !Despite("Hexproof") || traits.Cant("BeTargetedByOpponents") || traits.Cant(kind + "OfOpponents")) && obj.Controller != by;
     }
 
     /// <summary>
     /// A one-shot "can't be the targets of blue spells your opponents control this turn", held as a restriction that
     /// spells itself out: "BeTargetedBy|Opponents|Spells|Blue" (see the interpreter's CantBeTargeted).
     /// </summary>
-    static bool Barred(GameState state, string restriction, GameObject obj, GameObject targeter)
+    public static bool Barred(GameState state, string restriction, GameObject obj, GameObject targeter)
     {
         var parts = restriction.Split('|');
         if (parts.Length != 4 || parts[1] == "Opponents" && targeter.Controller == obj.Controller)

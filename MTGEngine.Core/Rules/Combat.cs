@@ -442,6 +442,8 @@ public sealed partial class Game
             }
         }
 
+        // Combat damage is dealt all at once: one damage event.
+        using var damageEvent = DamageEvent();
         foreach (var (source, target, amount) in assignments)
             DealDamage(source, target, amount, combat: true);
     }

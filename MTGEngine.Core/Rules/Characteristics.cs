@@ -88,8 +88,19 @@ public sealed record Characteristics(
             // "Tapped creatures you control can block as though they were untapped."
             ("Block", "Untapped") => "BlockTapped",
             ("BeBlocked", { } walk) when walk.EndsWith("walk") => "Landwalk",
+            // "Can be the target of spells and abilities … as though it didn't have hexproof", "… shroud" (TargetableBy).
+            (TargetedAction, "Hexproof" or "Shroud") when !asThough.Had => "TargetableDespite" + asThough.Keyword,
             _ => null,
         };
+
+    /// <summary>The action of being targeted, as a "can … as though" names it.</summary>
+    public const string TargetedAction = "BeTargeted";
+
+    /// <summary>
+    /// The restriction word for being targetable despite a keyword by one player's spells and abilities:
+    /// "TargetableDespiteHexproof|1" (read by Resolver.Protected).
+    /// </summary>
+    public static string TargetableBy(string despite, PlayerId player) => $"{despite}|{player.Value}";
 
     /// <summary>
     /// A protection another permanent gives, by the choice made for that permanent: "enchanted creature has protection from
@@ -407,7 +418,12 @@ public sealed record Characteristics(
                 case CantBeRegenerated:
                     restrictions.Add("BeRegenerated");
                     break;
-                case CanAsThough asThough when AsThough(asThough) is { } allowance:
+                // "Creatures your opponents control with hexproof can be the targets of spells and abilities you control as
+                // though they didn't have hexproof": for the source's controller.
+                case CanAsThough { Action: TargetedAction, By: null or PlayerSelector { Kind: PlayerKind.You } } targeted when AsThough(targeted) is { } despite:
+                    restrictions.Add(TargetableBy(despite, source.Controller));
+                    break;
+                case CanAsThough { Action: not TargetedAction } asThough when AsThough(asThough) is { } allowance:
                     restrictions.Add(allowance);
                     break;
                 // "Can block Dragons as though it had reach": a rule naming the attackers it may block despite flying.

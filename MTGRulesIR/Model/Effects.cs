@@ -377,8 +377,11 @@ public sealed record Replacement(Event Would, Effect Instead, Duration Duration 
 /// <summary>An effect done once per counted thing: "draw a card for each creature you control".</summary>
 public sealed record ForEachOf(Effect Effect, Quantity Count) : Effect;
 
-/// <summary>A combat permission that ignores a keyword: "can attack as though it didn't have defender".</summary>
-public sealed record CanAsThough(Selector Objects, string Action, string Keyword, bool Had, Selector Blocked = null, Duration During = null, Duration Duration = null) : Effect;
+/// <summary>
+/// A permission that ignores a keyword: "can attack as though it didn't have defender"; "can be the target of spells and
+/// abilities you control as though it didn't have hexproof", with <see cref="By"/> whose spells and abilities.
+/// </summary>
+public sealed record CanAsThough(Selector Objects, string Action, string Keyword, bool Had, Selector Blocked = null, Duration During = null, Duration Duration = null, Selector By = null) : Effect;
 
 public sealed record CantBeRegenerated(Selector Objects, Duration Duration = null) : Effect;
 

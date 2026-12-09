@@ -259,7 +259,7 @@ public enum TimingKind { SorcerySpeed, InstantSpeed, OnceEachTurn, Once, During,
 public enum ObjectEventKind { Cast, BecomesTarget, EntersOrTransforms, Transforms, CountersPut, CountersRemoved, Discarded, PutThere, PutThereFromTheBattlefield, PutIntoZone, PutIntoZoneFromTheBattlefield, BecomesAttached, BecomesUnattached, AttackedOrBlocked, Blocked, ControlLost }
 
 /// <summary>Amounts an earlier effect produced that the grammar names only in text: excess damage.</summary>
-public enum ThisWayAmountKind { ExcessDamage }
+public enum ThisWayAmountKind { ExcessDamage, ManaPaid }
 
 /// <summary>Things that happen to a player that the grammar names only in text: being dealt damage.</summary>
 public enum PlayerEventWord { IsDealtDamage }

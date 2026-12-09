@@ -609,6 +609,8 @@ public static class InterpreterSupport
             CanBlock { Count: not (null or "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber") } counted when Characteristics.AdditionalBlocks(counted.Count) < 2 => "CanBlock.Count",
             ManaRestriction restriction when !ManaPayment.Reads(restriction) => $"ManaRestriction.{restriction.Uses.First(x => x.Verb is not ("Cast" or "Activate")).Verb}",
             CanAsThough asThough when Characteristics.AsThough(asThough) is null && asThough is not { Action: "Block", Keyword: "Reach" } => $"CanAsThough.{asThough.Action}.{asThough.Keyword}",
+            // "… by spells and abilities you control", "… controlled by target player": whose (Characteristics.TargetableBy).
+            CanAsThough { By: not (null or PlayerSelector) } or CanAsThough { Action: not Characteristics.TargetedAction, By: not null } => "CanAsThough.By",
             Remains remains when remains.State is not ("Tapped" or "Untapped" or "OnTheBattlefield" or "Exiled" or "Attached" or "WasAttached") => $"Remains.{remains.State}",
             GameOutcome { Result: not ("Win" or "Lose") } outcome => $"GameOutcome.{outcome.Result}",
             AmountOfManaSpent { Kind: { } spentKind } when spentKind != "Snow" && Colors.OfName(spentKind) is null => $"AmountOfManaSpent.{spentKind}",

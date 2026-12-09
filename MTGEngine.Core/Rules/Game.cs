@@ -2466,12 +2466,12 @@ public sealed partial class Game
         return obj is not null && obj.Zone is Zone.Battlefield or Zone.Stack or Zone.Graveyard or Zone.Exile or Zone.Hand or Zone.Library;
     }
 
-    public void CounterSpell(ObjectId spell, Zone? to = null, int position = -1, PlayerId? controller = null, PlayerId? by = null)
+    public void CounterSpell(ObjectId spell, Zone? to = null, int position = -1, PlayerId? controller = null, PlayerId? by = null, ObjectId? counterer = null)
     {
         var item = State.Stack.FirstOrDefault(x => x.Spell == spell);
         if (item is null)
             return;
-        if (State.Object(spell) is { } obj && (CantBeCountered(obj) || Characteristics.Of(State, obj).Cant("BeCountered")))
+        if (State.Object(spell) is { } obj && (CantBeCountered(obj, counterer is { } countering ? State.Object(countering) : null) ||Characteristics.Of(State, obj).Cant("BeCountered")))
         {
             Emit(new Note($"{obj.Card.Name} can't be countered"));
             return;

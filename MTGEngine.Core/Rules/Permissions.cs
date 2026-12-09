@@ -403,12 +403,32 @@ public sealed partial class Game
             ? qualifiers is { Count: > 0 } ? SpellsUncounterable + ":" + string.Join(',', qualifiers.Select(q => q.Quality)) : SpellsUncounterable
             : null;
 
-    /// <summary>Whether a held "can't be countered" rule covers <paramref name="spell"/>.</summary>
-    bool UncounterableHeld(GameObject spell) =>
-        State.LifeGainBanList.Any(x => x.Players.Contains(spell.Controller) && x.Action is { } held && held.StartsWith(SpellsUncounterable, StringComparison.Ordinal)
-            && (held.Length == SpellsUncounterable.Length || held[(SpellsUncounterable.Length + 1)..].Split(',').Any(Characteristics.Of(State, spell).Types.Contains)));
+    /// <summary>What joins a held "can't be countered" rule to the countering it's limited to: "SpellsUncounterable#BeCounteredBy||Spells|Blue".</summary>
+    public const char CounteredBySeparator = '#';
 
-    bool CantBeCountered(GameObject spell)
+    /// <summary>Whether a held "can't be countered" rule covers <paramref name="spell"/> being countered by <paramref name="counterer"/>.</summary>
+    bool UncounterableHeld(GameObject spell, GameObject counterer) =>
+        State.LifeGainBanList.Any(x => x.Players.Contains(spell.Controller) && x.Action is { } held && held.StartsWith(SpellsUncounterable, StringComparison.Ordinal)
+            && HeldCovers(held, spell, counterer));
+
+    bool HeldCovers(string held, GameObject spell, GameObject counterer)
+    {
+        // "Spells you control can't be countered by blue or black spells this turn": only countering by such spells.
+        var at = held.IndexOf(CounteredBySeparator);
+        if (at >= 0 && !CounteredByBarred(held[(at + 1)..], spell, counterer))
+            return false;
+        var rule = at < 0 ? held : held[..at];
+        return rule.Length == SpellsUncounterable.Length || rule[(SpellsUncounterable.Length + 1)..].Split(',').Any(Characteristics.Of(State, spell).Types.Contains);
+    }
+
+    /// <summary>The restriction word for "can't be countered by blue spells": "BeCounteredBy||Spells|Blue", spelled as "BeTargetedBy|…" is (TargetSlots.Barred).</summary>
+    public const string CounteredBy = "BeCounteredBy";
+
+    /// <summary>Whether a "can't be countered by blue spells" restriction speaks of <paramref name="counterer"/>, the spell (or ability's source) doing the countering.</summary>
+    bool CounteredByBarred(string restriction, GameObject spell, GameObject counterer) =>
+        counterer is not null && restriction.StartsWith(CounteredBy + "|", StringComparison.Ordinal) && TargetSlots.Barred(State, restriction, spell, counterer);
+
+    bool CantBeCountered(GameObject spell, GameObject counterer = null)
     {
         static IReadOnlyList<string> OwnRule(Ability ability) =>
             CardDefinition.Unwrap(ability) switch
@@ -422,7 +442,9 @@ public sealed partial class Game
             return true;
         if (OwnRuleUnderCondition(spell, x => x is CantBeTargeted { Objects: Self, By: { } by } && by.Contains("Countered")))
             return true;
-        if (UncounterableHeld(spell))
+        if (UncounterableHeld(spell, counterer))
+            return true;
+        if (Characteristics.Of(State, spell).Restrictions.Any(x => CounteredByBarred(x, spell, counterer)))
             return true;
         foreach (var source in State.Battlefield)
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())

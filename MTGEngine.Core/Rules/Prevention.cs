@@ -44,6 +44,53 @@ public sealed partial class Game
     /// <summary>The redirection shields whose damage is being dealt now, so two can't send damage back and forth.</summary>
     readonly HashSet<int> _redirecting = [];
 
+    /// <summary>
+    /// How deep the damage being dealt now is inside one simultaneous damage event (one effect's damage, one combat
+    /// damage step), and the "next time" shields that event has met. Such a shield applies to all of the event ("the
+    /// next time damage would be dealt to this creature and/or you this turn" meets damage to both at once) and is spent
+    /// when the event ends.
+    /// </summary>
+    int _damageEventDepth;
+    readonly HashSet<int> _spentThisDamageEvent = [];
+
+    /// <summary>Opens a simultaneous damage event, closed when the result is disposed.</summary>
+    public DamageEventScope DamageEvent()
+    {
+        _damageEventDepth++;
+        return new DamageEventScope(this);
+    }
+
+    public readonly struct DamageEventScope(Game game) : IDisposable
+    {
+        public void Dispose() => game.EndDamageEvent();
+    }
+
+    void EndDamageEvent()
+    {
+        if (--_damageEventDepth > 0)
+            return;
+        _damageEventDepth = 0;
+        var spent = _spentThisDamageEvent.ToList();
+        _spentThisDamageEvent.Clear();
+        foreach (var id in spent)
+            Emit(new ShieldUsed(id, int.MaxValue));
+    }
+
+    /// <summary>Uses up what a shield made by an effect prevented: its amount, or all of a "next time" one (at the end of the damage event it met).</summary>
+    void UseShield(PreventionShield shield, int prevented)
+    {
+        if (shield.Id <= 0 || shield.Remaining is null && !shield.OneShot)
+            return;
+        if (shield.OneShot && _damageEventDepth > 0)
+        {
+            _spentThisDamageEvent.Add(shield.Id);
+            if (shield.Remaining is not null && prevented > 0)
+                Emit(new ShieldUsed(shield.Id, prevented));
+            return;
+        }
+        Emit(new ShieldUsed(shield.Id, shield.OneShot ? int.MaxValue : prevented));
+    }
+
     /// <summary>Makes the shields a prevention effect describes (two for "dealt to and dealt by").</summary>
     public void CreateShields(PreventDamage prevent, EffectContext ctx)
     {
@@ -217,7 +264,12 @@ public sealed partial class Game
             var prevented = shield.Half is { } half ? (half == "Up" ? (amount + 1) / 2 : amount / 2)
                 : shield.AllBut > 0 ? Math.Max(0, amount - shield.AllBut) : shield.Remaining is { } remaining ? Math.Min(remaining, amount) : amount;
             if (prevented <= 0)
+            {
+                // "The next time … prevent half that damage, rounded down" meeting 1 damage prevents none of it, and is spent all the same.
+                if (shield.OneShot && shield.Half is not null)
+                    UseShield(shield, 0);
                 continue;
+            }
             // "You may have that damage dealt to you instead", "you may prevent x of that damage".
             if (shield.Optional && !Decide(new YesNo(shield.Controller, instead is null ? $"Prevent {prevented} damage to {target}?" : $"Have {prevented} damage to {target} dealt to {instead} instead?")).Yes)
                 continue;
@@ -226,8 +278,7 @@ public sealed partial class Game
                 redirected.Add((redirectTo, prevented, shield.Id));
             else
                 Emit(new DamagePrevented(source, target, prevented));
-            if (shield.Id > 0 && (shield.Remaining is not null || shield.OneShot))
-                Emit(new ShieldUsed(shield.Id, shield.OneShot ? int.MaxValue : prevented));
+            UseShield(shield, prevented);
             AfterPreventing(shield, target, prevented);
         }
 

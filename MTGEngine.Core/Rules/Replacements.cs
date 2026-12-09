@@ -139,7 +139,7 @@ public sealed partial class Game
                 return true;
             Emit(new ShieldCreated(new PreventionShield(0, ctx.Controller, ctx.Source, damage.Amount, damage.CombatOnly, to, toSelector,
                 from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime, damage.Then,
-                redirectTo, damage.AllBut, rule, damage.Optional)));
+                redirectTo, damage.AllBut, rule, damage.Optional, Half: damage.Half)));
             return true;
         }
 
@@ -309,7 +309,7 @@ public sealed partial class Game
                 continue;
             amount = ApplyModifier(shield.Modifier, amount, EffectContext.Snapshot(State, shield.Controller, shield.Source)) ?? amount;
             if (shield.OneShot)
-                Emit(new ShieldUsed(shield.Id, int.MaxValue));
+                UseShield(shield, 0);
         }
         return Math.Max(0, amount);
     }
@@ -351,10 +351,15 @@ public sealed partial class Game
     }
 
     /// <summary>A damage replacement's parts: "the next time target creature would deal damage, prevent that damage", "if damage would be dealt to this creature, prevent that damage. remove a counter".</summary>
-    public static (Selector From, Selector To, bool CombatOnly, Effect Then, int? Amount, int AllBut, Selector RedirectTo, bool Optional)? DamageReplacement(Replacement replacement)
+    public static (Selector From, Selector To, bool CombatOnly, Effect Then, int? Amount, int AllBut, Selector RedirectTo, bool Optional, string Half)? DamageReplacement(Replacement replacement)
     {
         if (replacement.Would is not WouldHappen { What: DealDamage dealt } would)
             return null;
+        // "The next time a source of your choice would deal damage to you this turn, prevent half that damage, rounded down":
+        // the shield prevents half of what it meets.
+        if (replacement.Instead is PreventDamage { Amount: Scaled { Base: Special { Kind: "ThatMuch" }, Factor: "Half" } scaled } halved)
+            return DamageReplacement(replacement with { Instead = halved with { Amount = new Special("All") } }) is { } whole
+                ? whole with { Half = scaled.Rounding is "Up" or "RoundedUp" ? "Up" : "Down" } : null;
         // "If a source would deal 3 or less damage to this creature, prevent that damage": shields have no threshold yet.
         if (dealt.Portions?.Any(x => x.Amount is not null) == true)
             return null;
@@ -394,9 +399,11 @@ public sealed partial class Game
         // "If damage would be dealt to this creature", "the next time damage would be dealt to target creature": the subject
         // is the recipient, and any source counts.
         var to = dealt.Portions.FirstOrDefault()?.To;
-        var recipientIsSubject = to is Self && would.Subject is Self || to is PlayerSelector && Equals(to, would.Subject) || to is Reference { Binding: { } bound } && would.Subject is ObjectSelector { Binding: var named } && bound == named;
+        var recipientIsSubject = to is Self && would.Subject is Self || to is PlayerSelector && Equals(to, would.Subject) || to is Reference { Binding: { } bound } && would.Subject is ObjectSelector { Binding: var named } && bound == named
+            // "The next time damage would be dealt to this creature and/or you this turn."
+            || to is Union recipients && would.Subject is Union subjects && recipients.Members.SequenceEqual(subjects.Members);
         var from = dealt.Source ?? (recipientIsSubject ? null : would.Subject);
-        return (from, to, dealt.Kind == "Combat", then, prevent.Amount is Fixed { Value: var some } ? some : null, allBut, redirectTo, optional);
+        return (from, to, dealt.Kind == "Combat", then, prevent.Amount is Fixed { Value: var some } ? some : null, allBut, redirectTo, optional, null);
 
         // What can stand in for the damage: counters, milling, exile, sacrifice, destruction, or a sequence of those.
         static bool Replaces(Effect effect) =>

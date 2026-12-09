@@ -15,6 +15,33 @@ public static class Interpreter
     static bool AsksWhetherDone(Effect step) =>
         step is Conditional { If: { } asked } && MTGRulesIR.Lowering.NodeWalker.Nodes(asked).Any(x => x is OutcomeCondition { Result: "Did" or "DidNot" or "Cannot" });
 
+    /// <summary>Whether step <paramref name="index"/> is "prevent x of that damage" right after the damage it speaks of.</summary>
+    public static bool PreventsOfThatDamage(IReadOnlyList<Effect> steps, int index) =>
+        index > 0 && index < steps.Count && steps[index - 1] is DealDamage
+        && steps[index] is PreventDamage { To: null, Source: null, Duration: null, Divided: false, ToAndBy: false, Amount: not (null or Special) };
+
+    /// <summary>
+    /// Damage with "prevent x of that damage" on it: a shield of x made just before it is dealt and gone once it has been,
+    /// so it stops x of that damage and of nothing else (and none of it where damage can't be prevented).
+    /// </summary>
+    static EffectContext DealWithPrevention(DealDamage dealt, PreventDamage rider, EffectContext ctx)
+    {
+        var game = ctx.Game;
+        var amount = Quantities.Evaluate(rider.Amount, ctx) ?? 0;
+        if (amount <= 0)
+            return Execute(dealt, ctx);
+        var id = game.State.NextShieldId;
+        game.Emit(new ShieldCreated(new PreventionShield(0, ctx.Controller, ctx.Source, amount, false, null, null, null, null, game.State.Turn)));
+        try
+        {
+            return Execute(dealt, ctx);
+        }
+        finally
+        {
+            game.Emit(new ShieldUsed(id, int.MaxValue));
+        }
+    }
+
     /// <summary>
     /// One step of a sequence. "Sacrifice it. If you do, …", "discard a card. If you do, draw a card": where the next
     /// step asks whether this one was done and this one is no choice or payment (which answer for themselves), it
@@ -24,6 +51,12 @@ public static class Interpreter
     {
         var game = ctx.Game;
         var step = steps[index];
+        // "This aura deals 2 damage to that player. Prevent x of that damage, where x is the amount of mana that player
+        // paid this way": the damage dealt with a shield of x on it, the prevention step then done with.
+        if (game is not null && PreventsOfThatDamage(steps, index + 1))
+            return DealWithPrevention((DealDamage)step, (PreventDamage)steps[index + 1], ctx);
+        if (game is not null && PreventsOfThatDamage(steps, index))
+            return ctx;
         if (game is null || index + 1 >= steps.Count || !AsksWhetherDone(steps[index + 1]))
             return Execute(step, ctx);
         var inner = step;
@@ -441,7 +474,9 @@ public static class Interpreter
 
             case DealDamage damage:
             {
-                var sources = damage.Source is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(damage.Source, ctx);
+                // One effect's damage is dealt at once: one damage event (Game.DamageEvent).
+                using var damageEvent = game.DamageEvent();
+                var sources =damage.Source is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(damage.Source, ctx);
                 var total = 0;
                 var excess = 0;
                 List<TargetRef> hit = [];
@@ -1462,10 +1497,10 @@ public static class Interpreter
                             "TopOrBottom" => game.Decide(new YesNo(ctx.Controller, $"Put {spell.Card.Name} on top of its owner's library?")).Yes ? 0 : int.MaxValue,
                             _ => -1,
                         };
-                        game.CounterSpell(id, instead, position, counter.UnderControlOf is null ? null : Resolver.Players(counter.UnderControlOf, ctx).FirstOrDefault(ctx.Controller), ctx.Controller);
+                        game.CounterSpell(id, instead, position, counter.UnderControlOf is null ? null : Resolver.Players(counter.UnderControlOf, ctx).FirstOrDefault(ctx.Controller), ctx.Controller, ctx.Source);
                     }
                     else
-                        game.CounterSpell(id, by: ctx.Controller);
+                        game.CounterSpell(id, by: ctx.Controller, counterer: ctx.Source);
                 }
                 var abilities = Resolver.Abilities(counter.Objects, ctx);
                 foreach (var ability in abilities)
@@ -1889,8 +1924,15 @@ public static class Interpreter
                 var until = UntilTurn(asThough.Duration, state);
                 if (Characteristics.AsThough(asThough) is not { } allowance || until is null)
                     return Skipped(game, asThough, "as though", ctx);
+                // "Until end of turn, this creature can be the target of spells and abilities controlled by target player as
+                // though it didn't have shroud": for that player.
+                ImmutableList<string> allowed = asThough.Action == Characteristics.TargetedAction
+                    ? (asThough.By is null ? [ctx.Controller] : Resolver.Players(asThough.By, ctx)).Select(p => Characteristics.TargetableBy(allowance, p)).ToImmutableList()
+                    : [allowance];
+                if (allowed.Count == 0)
+                    return ctx;
                 foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: [allowance]), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: allowed), effect, ctx)));
                 return ctx;
             }
 
@@ -2133,7 +2175,10 @@ public static class Interpreter
                 if ((by.Contains("Countered") || by.Contains("Copied")) && cantBe.Objects is Self)
                     return ctx;
                 // "… of blue spells your opponents control this turn": the restriction spells out whose and which (Resolver.Barred).
-                var restriction = by.Contains("Countered") ? "BeCountered"
+                // "Spells you control can't be countered by blue spells this turn": the countering spells spelled out the same way.
+                var restriction = by.Contains("Countered") && cantBe.ByQualifiers is { Count: > 0 } counteredBy
+                        ? $"{Game.CounteredBy}|{(cantBe.Controller is null ? "" : "Opponents")}|Spells|{string.Join(',', counteredBy.Select(q => (q.Negated ? "!" : "") + q.Quality))}"
+                    : by.Contains("Countered") ? "BeCountered"
                     : cantBe.ByQualifiers is { Count: > 0 } which
                         ? $"BeTargetedBy|{(cantBe.Controller is null ? "" : "Opponents")}|{string.Join(',', by)}|{string.Join(',', which.Select(q => (q.Negated ? "!" : "") + q.Quality))}"
                         : Characteristics.TargetingBar(cantBe);
@@ -2146,6 +2191,8 @@ public static class Interpreter
                 // player (Game.CantBeCountered), not only for the spells on the stack now.
                 if (restriction == "BeCountered" && Game.UncounterableRule(cantBe.Objects) is { } held)
                     game.Emit(new LifeGainBanned(new LifeGainBan([ctx.Controller], until == -1 ? null : until, held)));
+                else if (restriction.StartsWith(Game.CounteredBy + "|", StringComparison.Ordinal) && Game.UncounterableRule(cantBe.Objects) is { } heldBy)
+                    game.Emit(new LifeGainBanned(new LifeGainBan([ctx.Controller], until == -1 ? null : until, heldBy + Game.CounteredBySeparator + restriction)));
                 return ctx;
             }
 
