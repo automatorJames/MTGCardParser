@@ -468,6 +468,9 @@ public static class Filters
             // "Whenever you cast a spell from your graveyard".
             case CastFrom castFrom:
                 return CastFrom(obj, castFrom.Zone?.Zone);
+            // "Untap all creatures that attacked this turn": declared as an attacker this turn (not put onto the battlefield attacking).
+            case ActedOn { Action: "Attacked", Span: "ThisTurn" or null }:
+                return state is not null && state.ThisTurnEventList.OfType<AttackersDeclared>().Any(x => x.Attackers.Contains(obj.Id));
             // "A creature dealt damage by this creature this turn".
             case Related { Relation: Relation.DealtDamageBy } dealtBy:
             {

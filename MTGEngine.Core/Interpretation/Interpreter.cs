@@ -2373,7 +2373,10 @@ public static class Interpreter
                 }
                 // "Exile each creature that crewed it this turn. Return them … at the beginning of the next end step": "those" is all of them.
                 var all = bound is null && acted is { Count: > 1 } && MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<ObjectSelector>().Any(x => x.Quantifier == Quantifier.Those) ? acted : null;
-                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, expires, Subjects: all)));
+                // "There's an additional combat phase …. At the beginning of that combat": the combat this effect added, not merely the next.
+                int? atCombat = delayed.When is PhaseEvent { At: { Phase: "CombatPhase" or "Combat", Part: "Beginning", Next: true } } && game.AddedCombat is { } addedCombat
+                    && addedCombat.Turn == state.Turn && addedCombat.Source == ctx.Source ? addedCombat.Combat : null;
+                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, atCombat is null ? expires : state.Turn, Subjects: all, AtCombat: atCombat)));
                 return ctx;
             }
 

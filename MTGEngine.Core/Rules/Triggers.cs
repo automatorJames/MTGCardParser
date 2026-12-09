@@ -243,6 +243,9 @@ public static class Triggers
             var matched = when is ObjectEvent && delayed.Subject is { IsObject: true } subject
                 ? Match(when, evt, (after.Object(subject.Object.Value) ?? before.Object(subject.Object.Value) ?? source) with { Controller = delayed.Controller }, after, before)
                 : Match(when, evt, matchSource, after, before);
+            // "At the beginning of that combat": only the combat it was set up for.
+            if (matched is { Fires: true } && delayed.AtCombat is { } nth && Game.CombatsBegun(after) != nth)
+                matched = null;
             if (matched is { Fires: true })
             {
                 // "At the beginning of your next upkeep, if you haven't played it, put it into its owner's graveyard": "it" is the card the trigger was set up for, not the player whose upkeep it is.
@@ -727,20 +730,23 @@ public static class Triggers
                 if (!bySource)
                     return null;
                 var victim = damage.Target.IsObject ? after.Object(damage.Target.Object.Value) ?? before.Object(damage.Target.Object.Value) : null;
-                var toFits = portion.To switch
+                // "Deals damage to you or a white creature you control": either will do.
+                bool Hit(Selector to) => to switch
                 {
                     null => true,
                     Self => damage.Target.IsObject && damage.Target.Object == source.Id,
                     PlayerSelector player => damage.Target.IsPlayer && PlayerIs(player, damage.Target.Player.Value, source),
                     ObjectSelector selector => victim is not null && Filters.Matches(after, selector.Filter, victim, source.Controller, source.Id, selector.Other ? source.Id : null),
+                    Union union => union.Members.Any(Hit),
                     _ => false,
                 };
-                if (!toFits)
+                if (!Hit(portion.To))
                     return null;
                 if (portion.Amount is Bound { Value: Fixed threshold } bound && !Filters.Compare(damage.Amount, bound.Comparison, threshold.Value))
                     return null;
                 // "That creature" is the one dealt the damage, or, when this was what was hit, the one that dealt it.
-                return new Matched(true, portion.To is Self ? TargetRef.Of(dealerId) : damage.Target, Amount: damage.Amount);
+                // The source dealing it is what the source's binding names ("… deals that much damage to that creature").
+                return new Matched(true, portion.To is Self ? TargetRef.Of(dealerId) : damage.Target, Amount: damage.Amount, Bound: dealing.Source is ObjectSelector { Binding: not null } ? dealerId : null);
             }
 
             // "Whenever a creature you control explores", "whenever you clash", "when you proliferate": this controller's keyword action.

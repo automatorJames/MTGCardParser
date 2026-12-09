@@ -137,7 +137,7 @@ public sealed record LinkedExile(ObjectId Source, int SourceZoneChanges, Immutab
 /// <summary>A trigger an effect set up for later: "when that creature dies this turn, …". One-shot; gone after it fires or its turn ends.</summary>
 /// <summary>A trigger set up by an effect: one that fires once ("at the beginning of the next end step, …"), or one that keeps firing until it expires ("until end of turn, whenever …").</summary>
 /// <param name="Subjects">Every object the trigger is about, where its effect speaks of several ("exile each creature … return those cards at the beginning of the next end step").</param>
-public sealed record DelayedTrigger(int Id, Event When, Effect Effect, PlayerId Controller, ObjectId? Source, TargetRef? Subject, int? ExpiresAfterTurn, bool Repeats = false, ImmutableList<TargetRef> Subjects = null);
+public sealed record DelayedTrigger(int Id, Event When, Effect Effect, PlayerId Controller, ObjectId? Source, TargetRef? Subject, int? ExpiresAfterTurn, bool Repeats = false, ImmutableList<TargetRef> Subjects = null, int? AtCombat = null);
 
 /// <summary>Mana in a pool that a restriction limits, with the object whose ability made it (for "spend this mana only to activate abilities of artifacts").</summary>
 public sealed record RestrictedMana(Color? Color, int Amount, ManaRestriction Restriction, ObjectId Source, PlayerId Controller);

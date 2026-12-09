@@ -460,7 +460,16 @@ public sealed partial class Game
         var times = extra.Count == "Two" ? 2 : 1;
         for (var i = 0; i < times; i++)
             _turnSteps.InsertRange(at + 1, steps);
+        // "At the beginning of that combat": which of the turn's combats this one will be.
+        if (steps[0] == Step.BeginCombat)
+            AddedCombat = (State.Turn, source, _turnSteps.Take(at + 1).Count(x => x == Step.BeginCombat) + 1);
     }
+
+    /// <summary>The combat an effect last added this turn, as the turn's nth ("there's an additional combat phase after the second main phase. at the beginning of that combat, …").</summary>
+    public (int Turn, ObjectId? Source, int Combat)? AddedCombat { get; private set; }
+
+    /// <summary>How many combats have begun this turn.</summary>
+    public static int CombatsBegun(GameState state) => state.ThisTurnEventList.Count(x => x is StepBegan { Step: Step.BeginCombat });
 
     /// <summary>The step "skip your next … step" names, for the steps the engine can skip (a whole combat is its beginning step).</summary>
     /// <summary>Whether a permanent's standing skip ("skip your draw step", "players skip their upkeep steps") covers this step of this player's.</summary>
@@ -2674,6 +2683,8 @@ public sealed partial class Game
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(subjectBinding, [TargetRef.Of(bound)]);
                 // "Whenever a creature blocks a black or red creature, the blocking creature gets +1/+1": each of the two
                 // is what its binding names.
+                else if (trigger.Bound is { } dealer && trigger.Ability.Trigger is EffectEvent { Effect: DealDamage { Source: ObjectSelector { Binding: { } dealerBinding } } })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(dealerBinding, [TargetRef.Of(dealer)]);
                 else if (trigger.Bound is { } encountering && trigger.Ability.Trigger is CombatEncounterEvent met)
                 {
                     bindings ??= ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty;
