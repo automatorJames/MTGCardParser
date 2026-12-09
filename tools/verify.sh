@@ -7,9 +7,11 @@
 # lowering tests when --lower is given (grammar or lowering changed; about 5 minutes), then the interpret report and
 # N simulated games (default 100), and with --copies N, the lookahead copy check over N corpus games (about 2.5 s a game;
 # see LOOKAHEAD.md; the engine tests already check copies over the fixture cards). Outputs go to the working corpus directory below; the summary is what to read.
+# CORPUS_OUT names another output directory (one per worktree, so parallel checkouts don't overwrite each other's corpus); it's created if missing.
 set -u
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-out=/c/Users/James/source/forge-study/lower-r15
+out="${CORPUS_OUT:-/c/Users/James/source/forge-study/lower-r15}"
+mkdir -p "$out"
 dll="$repo/ConsoleUtility/bin/Debug/net10.0/ConsoleUtility.dll"
 lower=0; games=100; copies=0; tests=1
 while [ $# -gt 0 ]; do
