@@ -280,7 +280,7 @@ public static class InterpreterSupport
             Conditional { Then: CostModification { Spells: Self } or LetVariable { Effect: CostModification { Spells: Self } }, Else: null } => true,
             // "During turns other than yours, spells you cast cost {1} less to cast": read where the spell's cost is, with its turn.
             Lasting { Effect: CostModification, Duration: DuringPhase } => true,
-            BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } } => true,
+            BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" or "EntersTappedAs" } } => true,
             Sequence copyThenGains when Game.EntersAsCopyThenGains(copyThenGains) => true,
             CantBeTargeted { Objects: Self } => true,
             // Looking at hidden cards changes nothing in the game (the engine keeps no secrets from its agents).

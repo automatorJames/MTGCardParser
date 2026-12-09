@@ -2976,6 +2976,13 @@ public sealed partial class Game
         foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
             if (line.Effect is BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } } || EntersAsCopyThenGains(line.Effect))
                 onEntry.Add(line.Effect);
+            // "You may have this land enter tapped as a copy of any land on the battlefield": asked as it enters, and tapped if so.
+            else if (line.Effect is Optional { Effect: BecomeCopy { Verb: "EntersTappedAs" } tappedCopy }
+                && Decide(new YesNo(controller, $"Have {obj.Card.Name} enter tapped as a copy?")).Yes)
+            {
+                tapped = true;
+                onEntry.Add(tappedCopy with { Verb = "EntersAs" });
+            }
         // "If it's neither day nor night, it becomes day as this creature enters."
         foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
             if (line.Effect is Conditional { If: MTGRulesIR.Model.DayNight, Then: MTGRulesIR.Model.SetDayNight, Else: null })
