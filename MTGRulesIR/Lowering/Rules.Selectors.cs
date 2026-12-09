@@ -118,9 +118,19 @@ public sealed partial class Lowerer
         Rule<G.ControlledBy>((g, ctx) =>
             new Controlled(LowerAs<Selector>(g.Controller, ctx), g.Relation.ToString(), g.Negated));
 
-        // "blue or red" is a choice of qualifiers; "tapped, blue" (and any other run) narrows by all of them.
+        // "blue or red" is a choice of qualifiers; "tapped, blue" (and any other run) narrows by all of them. Card types
+        // listed with "and" are each its own kind of object, so either: "creature and enchantment spells", "artifact,
+        // creature, enchantment, and land cards" (an "artifact creature card" is both). "Instant and sorcery" keeps the
+        // narrowing shape the engine reads as either.
         Rule<ManyOf<G.TargetQualifier>>((g, ctx) =>
-            new QualifierChoice(LowerAll(g.Items, ctx).OfType<Qualifier>().ToList(), g.Conjunction == Glyphotype.Conjunction.Or ? Connective.Or : Connective.And));
+        {
+            var options = LowerAll(g.Items, ctx).OfType<Qualifier>().ToList();
+            var listed = g.Conjunction == Glyphotype.Conjunction.And && options.Count >= 2
+                && options.All(x => x is { Vocabulary: "CardType", Negated: false })
+                && !options.All(x => x.Quality is "Instant" or "Sorcery")
+                && System.Text.RegularExpressions.Regex.IsMatch(ctx.TextOf(g) ?? "", @"\band\b|,");
+            return new QualifierChoice(options, g.Conjunction == Glyphotype.Conjunction.Or || listed ? Connective.Or : Connective.And);
+        });
 
         Rule<G.TargetQualifier>((g, ctx) =>
             Lower(g.Quality, ctx) is Term term ? new Qualifier(term.Value, g.IsNegated, term.Vocabulary) : new Qualifier(ctx.TextOf(g.Quality), g.IsNegated));
