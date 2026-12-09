@@ -515,6 +515,53 @@ public sealed partial class Game
         return true;
     }
 
+    /// <summary>Damage from several sources dealt at once (a combat damage step): one damage event, a shield that meets several sources' damage using up the damage its player chooses (615.7).</summary>
+    public void DealDamageAtOnce(List<(ObjectId Source, TargetRef Target, int Amount)> damage, bool combat)
+    {
+        using var damageEvent = DamageEvent();
+        foreach (var (source, target, amount) in ShieldChosenOrder(damage, combat))
+            DealDamage(source, target, amount, combat);
+    }
+
+    /// <summary>The question for the affected player when a "prevent the next N damage" shield meets several sources' damage at once (rule 615.7).</summary>
+    public const string ShieldDamageOrderPrompt = "Which damage does the shield prevent first?";
+
+    /// <summary>
+    /// Rule 615.7: when a shield that prevents the next N damage to something meets damage from several sources dealt at
+    /// once (combat damage from two blockers), the affected player chooses which of that damage it prevents. The damage is
+    /// put in the order they choose, source by source, for as long as the shield has some left to prevent; it is then used
+    /// up in that order (Prevent). Any other damage keeps its place.
+    /// </summary>
+    List<(ObjectId Source, TargetRef Target, int Amount)> ShieldChosenOrder(List<(ObjectId Source, TargetRef Target, int Amount)> damage, bool combat)
+    {
+        var rank = new Dictionary<(ObjectId, TargetRef), int>();
+        foreach (var target in damage.Select(x => x.Target).Distinct().ToList())
+        {
+            var dealt = damage.Where(x => x.Target == target && x.Amount > 0).GroupBy(x => x.Source).Select(g => (Source: g.Key, Amount: g.Sum(x => x.Amount))).ToList();
+            if (dealt.Count < 2)
+                continue;
+            PlayerId? chooser = target.IsPlayer ? target.Player.Value : State.Object(target.Object.Value)?.Controller;
+            if (chooser is null)
+                continue;
+            foreach (var shield in State.ShieldList.Where(x => x is { Id: > 0, Remaining: > 0, Modifier: null, OneShot: false, Half: null, AllBut: 0, Threshold: null }))
+            {
+                var met = dealt.Where(x => !rank.ContainsKey((x.Source, target)) && Applies(shield, x.Source, target, combat)).ToList();
+                var left = shield.Remaining.Value;
+                while (met.Count > 1 && left > 0)
+                {
+                    var options = met.Select(x => $"{(State.Object(x.Source)?.Card.Name ?? "a source")}: {x.Amount} damage").ToImmutableList();
+                    var pick = met[Math.Clamp(Decide(new ChooseOne(chooser.Value, ShieldDamageOrderPrompt, options)).Index, 0, met.Count - 1)];
+                    rank[(pick.Source, target)] = rank.Count;
+                    met.Remove(pick);
+                    left -= pick.Amount;
+                }
+            }
+        }
+        if (rank.Count == 0)
+            return damage;
+        return damage.Select((x, i) => (x, i)).OrderBy(p => rank.TryGetValue((p.x.Source, p.x.Target), out var r) ? r : int.MaxValue).ThenBy(p => p.i).Select(p => p.x).ToList();
+    }
+
     /// <summary>A context in which the binding a shield's recipient selector carries ("a creature" as #1) names <paramref name="target"/>, for a source selector that refers to it.</summary>
     EffectContext Naming(PreventionShield shield, TargetRef target) =>
         shield.ToSelector is ObjectSelector { Binding: { } binding }

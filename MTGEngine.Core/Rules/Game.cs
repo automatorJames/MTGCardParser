@@ -273,6 +273,11 @@ public sealed partial class Game
         State = Reducer.Apply(State, evt);
         _log.Add(evt);
         Remember(evt);
+        // Soulbond pairs a creature as it enters (702.95a), not as it changes hands: what entered since the last check.
+        if (evt is ZoneMoved { To: Zone.Battlefield } entered)
+            _enteredSinceCheck.Add(entered.Object);
+        else if (evt is ObjectCreated { Object.Zone: Zone.Battlefield } created)
+            _enteredSinceCheck.Add(created.Object.Id);
         _pending.Add((evt, before, State));
         _eventsThisTurn = evt is TurnBegan ? 0 : _eventsThisTurn + 1;
         if (evt is TurnBegan)
@@ -2394,7 +2399,10 @@ public sealed partial class Game
         var bestowed = item.Spell is { } bestowId && State.Object(bestowId)?.WasCastWith("Bestowed") == true;
         // A mutating creature spell whose target is gone resolves as a creature instead.
         var mutating = item.Spell is { } mutateId && State.Object(mutateId)?.WasCastWith("Mutated") == true;
-        if (item.Targets.Count > 0 && item.Targets.All(x => !TargetStillLegal(x)) && !bestowed && !mutating)
+        // Rule 608.2b: each target is checked again (TargetLegality.cs); with none left legal, it doesn't resolve.
+        var legal = TargetsLegalNow(item);
+        bool TargetStillLegal(TargetRef target) => item.Targets.Select((t, i) => (t, i)).Any(x => x.t.Equals(target) && legal[x.i]);
+        if (item.Targets.Count > 0 && legal.All(x => !x) && !bestowed && !mutating)
         {
             Emit(new Fizzled(item.Id));
             if (item.Spell is { } fizzledSpell)
@@ -2425,7 +2433,15 @@ public sealed partial class Game
         // A promised gift is given before the spell's other effects.
         if (item.Spell is { } giftSpell && State.Object(giftSpell) is { } promised && promised.WasCastWith("GiftPromised"))
             GiveGift(promised);
-        var ctx = Interpreter.ExecuteSteps(item.Effects, EffectContext.For(this, item, item.Subject));
+        // Illegal targets aren't affected: what named them reads as nothing.
+        var slots = ResolutionSlots(item);
+        var resolving = WithoutIllegalTargets(item, legal, slots?.Count ?? 0);
+        var start = EffectContext.For(this, resolving, item.Subject);
+        if (!ReferenceEquals(resolving, item))
+            foreach (var slot in slots)
+                if (slot.Binding is { } named && !start.TargetsBySelector.ContainsKey(slot.Selector))
+                    start.Binds[named] = [];
+        var ctx = Interpreter.ExecuteSteps(item.Effects, start);
         if (item.Spell is { } epicId && State.Object(epicId) is { } epic && epic.Card.Keywords.Contains("Epic"))
             BecomeEpic(item, epic.Card.Name);
         if (item.Kind == StackKind.Triggered && item.DelayedId is { } delayedId && State.DelayedTriggers.FirstOrDefault(x => x.Id == delayedId) is not { Repeats: true })
@@ -2530,16 +2546,6 @@ public sealed partial class Game
         return true;
     }
 
-    bool TargetStillLegal(TargetRef target)
-    {
-        if (target.IsPlayer)
-            return !State.Player(target.Player.Value).Lost;
-        if (target.IsAbility)
-            return State.Stack.Any(x => x.Id == target.Ability);
-        var obj = State.Object(target.Object.Value);
-        return obj is not null && obj.Zone is Zone.Battlefield or Zone.Stack or Zone.Graveyard or Zone.Exile or Zone.Hand or Zone.Library;
-    }
-
     public void CounterSpell(ObjectId spell, Zone? to = null, int position = -1, PlayerId? controller = null, PlayerId? by = null, ObjectId? counterer = null)
     {
         var item = State.Stack.FirstOrDefault(x => x.Spell == spell);
@@ -2576,12 +2582,17 @@ public sealed partial class Game
 
     readonly HashSet<(ObjectId, int)> _soulbondAsked = [];
 
+    /// <summary>The permanents that entered the battlefield since soulbond last looked (Emit): a creature that only changed hands or became a creature isn't among them.</summary>
+    readonly HashSet<ObjectId> _enteredSinceCheck = [];
+
     /// <summary>
     /// Soulbond: as a creature enters, its controller may pair it with another unpaired creature they control when either has
     /// soulbond (asked once per entry); a pair ends when either creature leaves, changes hands or stops being a creature.
     /// </summary>
     bool PairSoulbond()
     {
+        var entered = _enteredSinceCheck.ToHashSet();
+        _enteredSinceCheck.Clear();
         var changed = false;
         foreach (var obj in State.Battlefield.Where(x => x.PairedWith is not null).ToList())
             if (State.Object(obj.PairedWith.Value) is not { Zone: Zone.Battlefield } partner || partner.Controller != obj.Controller
@@ -2590,7 +2601,7 @@ public sealed partial class Game
                 Emit(new Unpaired(obj.Id));
                 changed = true;
             }
-        foreach (var entering in State.Battlefield.Where(x => x.EnteredThisTurn && x.PairedWith is null && Characteristics.Of(State, x).IsCreature).ToList())
+        foreach (var entering in State.Battlefield.Where(x => entered.Contains(x.Id) && x.EnteredThisTurn && x.PairedWith is null && Characteristics.Of(State, x).IsCreature).ToList())
         {
             if (!_soulbondAsked.Add((entering.Id, entering.ZoneChangeCount)))
                 continue;

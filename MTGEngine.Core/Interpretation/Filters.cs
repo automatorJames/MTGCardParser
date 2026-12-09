@@ -143,7 +143,7 @@ public static class Filters
                 if (!IsExtreme(state, filter, extreme, obj, traits, you, source, ctx))
                     return false;
             }
-            else if (!PredicateMatches(state, predicate, obj, traits, you, source, ctx))
+            else if (!PredicateMatches(state, predicate, obj, traits, you, source, ctx, withStatics))
                 return false;
 
         return true;
@@ -428,7 +428,7 @@ public static class Filters
     static bool Either(CharacteristicBound bound, Func<string, bool> holds) =>
         bound.Total ? bound.Characteristics.All(holds) : bound.Characteristics.Any(holds);
 
-    static bool PredicateMatches(GameState state, Predicate predicate, GameObject obj, Characteristics traits, PlayerId you, ObjectId? source, EffectContext ctx)
+    static bool PredicateMatches(GameState state, Predicate predicate, GameObject obj, Characteristics traits, PlayerId you, ObjectId? source, EffectContext ctx, bool withStatics = true)
     {
         switch (predicate)
         {
@@ -512,7 +512,7 @@ public static class Filters
                 return bound.Value is Fixed fixedValue && Either(bound, characteristic => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, fixedValue.Value));
             // "That shares at least one creature type with it", "that shares a creature type with a creature you control": as the predicate that says the same.
             case Related { Relation: Relation.SharesCreatureTypeWith or Relation.SharesColorWith or Relation.SharesNameWith } sharing:
-                return PredicateMatches(state, new SharesCharacteristic(sharing.Relation switch { Relation.SharesColorWith => "Color", Relation.SharesNameWith => "Name", _ => "CreatureType" }, sharing.To), obj, traits, you, source, ctx);
+                return PredicateMatches(state, new SharesCharacteristic(sharing.Relation switch { Relation.SharesColorWith => "Color", Relation.SharesNameWith => "Name", _ => "CreatureType" }, sharing.To), obj, traits, you, source, ctx, withStatics);
             case Related { Relation: Relation.OtherThan } related:
                 return ctx is null ? obj.Id != source : !Resolver.Objects(related.To, ctx).Contains(obj.Id);
             // "All curses attached to you": attached to that player.
@@ -665,7 +665,8 @@ public static class Filters
                 // "That doesn't have the same name as a room you control": the others are judged apart from the object itself.
                 return others.Where(other => other.Id != obj.Id).Any(other =>
                 {
-                    var theirs = Characteristics.Of(state, other, withStatics: false);
+                    // Read as the object itself is, continuous effects and all (where those are being worked out, both without them).
+                    var theirs = Characteristics.Of(state, other, withStatics);
                     return shares.Characteristic switch
                     {
                         "Name" => SameName(other, obj),

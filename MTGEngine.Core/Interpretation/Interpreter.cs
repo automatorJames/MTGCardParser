@@ -428,6 +428,13 @@ public static class Interpreter
                     _ => null,
                 };
                 var targets = targeted is null ? [] : Resolver.Targets(targeted, ctx);
+                // "Choose target creature. Whenever that creature is dealt damage this turn, …": what the reference names (CardDefinition.DelayedThisTurn).
+                if (targeted is null && scoped.When is ObjectEvent { Subject: Reference { Binding: { } binding } } && ctx.Binds.TryGetValue(binding, out var referenced))
+                {
+                    if (referenced.Count == 0)
+                        return ctx;
+                    targets = referenced;
+                }
                 // "Choose up to two target creatures. Until your next turn, whenever either of those creatures deals combat
                 // damage, …": one trigger for each, and none with none chosen.
                 if (targeted is not null && targets.Count == 0)
@@ -565,6 +572,10 @@ public static class Interpreter
                         // "… to the other": of two that each deal damage, the one that isn't dealing.
                         : each && sources.Count == 2 && portion.To is ObjectSelector { Quantifier: Quantifier.Rest } && source is { } mine ? sources.Where(x => x != mine).Select(TargetRef.Of).ToImmutableList()
                         : Resolver.Targets(portion.To, ctx);
+                    // "It deals that much damage to each other creature and each player": other than what deals it, where
+                    // that isn't the effect's own source (which "other" is read against).
+                    if (source is { } otherThan && otherThan != ctx.Source && (portion.To is ObjectSelector { Other: true } || portion.To is Union { Members: var members } && members.Any(m => m is ObjectSelector { Other: true })))
+                        targets = targets.Where(t => !t.IsObject || t.Object != otherThan).ToImmutableList();
                     // "Deals damage to each player equal to the number of lands they control": each player's own amount.
                     if (damage.Divided is null && targets.Count >= 1 && targets.All(x => x.IsPlayer) && MentionsThatPlayer(portion.Amount))
                     {
@@ -2825,6 +2836,14 @@ public static class Interpreter
                 // "Exile up to one target creature. return that card at the beginning of the next end step" with nothing exiled sets up nothing.
                 var named = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.Effect).OfType<Reference>().Select(r => r.Binding).Where(b => b is not null).Distinct().ToList();
                 var bound = named.Select(b => ctx.Binds.TryGetValue(b, out var found) ? found : null).FirstOrDefault(x => x is { Count: > 0 });
+                // "When that creature dies this turn": what the trigger itself names comes first; named but not chosen
+                // (an illegal target, "up to one" with none), it sets up nothing.
+                if (delayed.When is ObjectEvent { Subject: Reference { Binding: { } whenBinding } } && ctx.Binds.TryGetValue(whenBinding, out var whenBound))
+                {
+                    if (whenBound.Count == 0)
+                        return ctx;
+                    bound = whenBound;
+                }
                 var acted = (ctx.Affected ?? ctx.Last)?.Where(x => x.IsObject).ToImmutableList();
                 if (named.Count > 0 && bound is null && acted is null or { Count: 0 })
                     return ctx;

@@ -32,7 +32,7 @@ public sealed record CardDefinition(
         var cost = ManaCost.Parse(info.ManaCost);
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, SameForKeywords(WithoutCastingReminders(line)))))).Select(Unwrap))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, SameForKeywords(DelayedThisTurn(line, WithoutCastingReminders(line))))))).Select(Unwrap))
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             // "Permanents enter tapped this turn" on an instant or sorcery is set up as the spell resolves too.
@@ -304,6 +304,39 @@ public sealed record CardDefinition(
         ability is KeywordLine { Keywords: { Count: > 0 } done, Other: null or { Count: 0 } } && done.All(k => KeywordActions.Supported.Contains(Normalize(k.Keyword)) && !MTGEngine.Core.Keywords.Handles(k.Keyword))
             ? new SpellAbility(new KeywordAction(done))
             : ability;
+
+    /// <summary>
+    /// "Target creature gets +1/+0 until end of turn. When that creature dies this turn, create a 3/2 … token", "{t}: this
+    /// creature deals 1 damage to target creature …. When that creature dies this turn, flip this creature": a trigger for
+    /// this turn about what an earlier ability of the line chose is a delayed trigger that ability sets up as it resolves
+    /// (rule 603.7), not an ability of the card; "whenever that creature deals combat damage this turn, …" lasts the turn.
+    /// </summary>
+    public static IEnumerable<Ability> DelayedThisTurn(LineRules line, IEnumerable<Ability> abilities)
+    {
+        var list = abilities.ToList();
+        for (var i = list.Count - 1; i > 0; i--)
+        {
+            if (list[i] is not TriggeredAbility { If: null, Trigger: ObjectEvent { Only: "ThisTurn" } when } trigger
+                || (when.Subject as Reference ?? when.Other as Reference) is not { Binding: { } binding } named)
+                continue;
+            var chooser = list.FindLastIndex(i - 1, k => k is SpellAbility or ActivatedAbility or LoyaltyAbility or TriggeredAbility
+                && MTGRulesIR.Lowering.NodeWalker.Nodes(k).Any(n => n is ObjectSelector { Binding: var b } && b == binding || n is PlayerSelector { Binding: var p } && p == binding));
+            if (chooser < 0)
+                continue;
+            var whenever = line.Text is { } text && named.Text is { } words && text.Contains("whenever " + words, StringComparison.OrdinalIgnoreCase);
+            Effect later = whenever ? new Lasting(new Delayed(when, trigger.Effect), new ThisTurn()) : new Delayed(when, trigger.Effect);
+            list[chooser] = list[chooser] switch
+            {
+                SpellAbility spell => spell with { Effect = new Sequence([spell.Effect, later]) },
+                ActivatedAbility activated => activated with { Effect = new Sequence([activated.Effect, later]) },
+                LoyaltyAbility loyalty => loyalty with { Effect = new Sequence([loyalty.Effect, later]) },
+                TriggeredAbility triggered => triggered with { Effect = new Sequence([triggered.Effect, later]) },
+                var other => other,
+            };
+            list.RemoveAt(i);
+        }
+        return list;
+    }
 
     public static IEnumerable<Ability> SameForKeywords(IEnumerable<Ability> abilities)
     {

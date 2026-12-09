@@ -93,8 +93,11 @@ public sealed record StackItem(
     int? DelayedId = null,
     ImmutableList<int> TargetCounts = null,
     int? Amount = null,
-    int SubjectZoneChanges = -1)
+    int SubjectZoneChanges = -1,
+    ImmutableList<int> TargetZoneChanges = null)
 {
+    // TargetZoneChanges: each object target's zone-change count as the item was put on the stack (or its targets
+    // changed), so one that left its zone is a new object and no longer a legal target (rules 400.7, 608.2b).
     public override string ToString() => Description ?? (Spell is not null ? $"spell {Spell}" : $"ability of {Source}");
 }
 

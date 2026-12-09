@@ -594,7 +594,7 @@ public static class Reducer
             case SpellCast cast:
             {
                 var player = state.Player(cast.Item.Controller);
-                return (state with { Stack = state.Stack.Add(cast.Item), NextStackId = Math.Max(state.NextStackId, cast.Item.Id + 1), ConsecutivePasses = 0 })
+                return (state with { Stack = state.Stack.Add(cast.Item with { TargetZoneChanges = Game.TargetZoneChangesIn(state, cast.Item.Targets) }), NextStackId = Math.Max(state.NextStackId, cast.Item.Id + 1), ConsecutivePasses = 0 })
                     .WithPlayer(player with { SpellsCastThisTurn = player.SpellsCastThisTurn + 1 });
             }
 
@@ -603,7 +603,7 @@ public static class Reducer
                 var key = $"{activated.Item.Source}:{activated.Item.AbilityIndex}";
                 return state with
                 {
-                    Stack = state.Stack.Add(activated.Item),
+                    Stack = state.Stack.Add(activated.Item with { TargetZoneChanges = Game.TargetZoneChangesIn(state, activated.Item.Targets) }),
                     NextStackId = Math.Max(state.NextStackId, activated.Item.Id + 1),
                     ConsecutivePasses = 0,
                     ActivationsThisTurn = state.Activations.SetItem(key, state.Activations.GetValueOrDefault(key) + 1),
@@ -617,10 +617,10 @@ public static class Reducer
             }
 
             case SpellCopied copied:
-                return state with { Stack = state.Stack.Add(copied.Item), NextStackId = Math.Max(state.NextStackId, copied.Item.Id + 1), ConsecutivePasses = 0 };
+                return state with { Stack = state.Stack.Add(copied.Item with { TargetZoneChanges = Game.TargetZoneChangesIn(state, copied.Item.Targets) }), NextStackId = Math.Max(state.NextStackId, copied.Item.Id + 1), ConsecutivePasses = 0 };
 
             case TargetsChanged changed:
-                return state with { Stack = state.Stack.Select(x => x.Id == changed.StackId ? x with { Targets = changed.Targets, TargetCounts = changed.Counts ?? x.TargetCounts } : x).ToImmutableList() };
+                return state with { Stack = state.Stack.Select(x => x.Id == changed.StackId ? x with { Targets = changed.Targets, TargetCounts = changed.Counts ?? x.TargetCounts, TargetZoneChanges = Game.TargetZoneChangesIn(state, changed.Targets) } : x).ToImmutableList() };
 
             case StackEffectsChanged rewritten:
                 return state with { Stack = state.Stack.Select(x => x.Id == rewritten.StackId ? x with { Effects = rewritten.Effects } : x).ToImmutableList() };
@@ -630,7 +630,7 @@ public static class Reducer
                 // A permanent's triggered ability counts its triggerings this turn under its ability index, as an activated ability counts its activations ("triggers only once each turn").
                 // (One that waited while its permanent turned to its other face is not counted: the place is another ability's there.)
                 var activations = triggered.Item is { Source: { } source, AbilityIndex: >= 0 } && !(state.Object(source) is { Zone: Zone.Battlefield, Card.Back: null, FrontFace: not null } now && Characteristics.AbilitiesOf(state, now).ElementAtOrDefault(triggered.Item.AbilityIndex) is LoyaltyAbility or ActivatedAbility) ? state.Activations.SetItem($"{source}:{triggered.Item.AbilityIndex}", state.Activations.GetValueOrDefault($"{source}:{triggered.Item.AbilityIndex}") + 1) : state.Activations;
-                return state with { Stack = state.Stack.Add(triggered.Item), NextStackId = Math.Max(state.NextStackId, triggered.Item.Id + 1), ConsecutivePasses = 0, ActivationsThisTurn = activations };
+                return state with { Stack = state.Stack.Add(triggered.Item with { TargetZoneChanges = Game.TargetZoneChangesIn(state, triggered.Item.Targets) }), NextStackId = Math.Max(state.NextStackId, triggered.Item.Id + 1), ConsecutivePasses = 0, ActivationsThisTurn = activations };
             }
 
             case Resolved resolved:
