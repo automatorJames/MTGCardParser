@@ -917,7 +917,8 @@ public sealed partial class Game
                 continue;
             if (onlyFree)
             {
-                actions.Add(new CastSpell(id, 0, Free: true));
+                if (CanAffordFreeCast(obj, player))
+                    actions.Add(new CastSpell(id, 0, Free: true));
                 continue;
             }
             if (CanAffordToCast(obj, player))
@@ -925,9 +926,12 @@ public sealed partial class Game
             // "You may cast spells from your hand without paying their mana costs", "you may cast dragon spells without paying their mana costs": a permanent's
             // standing permission, offered beside paying for it ("any player may …": the permission of whoever controls it, for each player).
             if (grant.Free)
-                actions.Add(new CastSpell(id, 0, Free: true));
+            {
+                if (CanAffordFreeCast(obj, player))
+                    actions.Add(new CastSpell(id, 0, Free: true));
+            }
             // "Once during each of your turns, you may cast an instant or sorcery spell from your hand without paying its mana cost": likewise.
-            else if (FreeFromHand(obj, player) is not null)
+            else if (FreeFromHand(obj, player) is not null && CanAffordFreeCast(obj, player))
                 actions.Add(new CastSpell(id, 0, Free: true));
             // Morph and disguise: cast it face down as a 2/2 creature for {3}, at sorcery speed.
             if (sorcerySpeed && FaceUpKeyword(card) is not null && ManaPayment.CanPay(state, player, ManaCost.Parse("{3}"), purpose: new ManaPayment.Purpose(Spell: obj with { FaceDown = true })))
@@ -1001,7 +1005,8 @@ public sealed partial class Game
             }
             if (!(card.IsInstant || card.Keywords.Contains("Flash")) && !sorcerySpeed)
                 continue;
-            if (!permission.Free && !CanAffordToCast(obj, player, permission))
+            // "You may cast it without paying its mana cost": what is still due (additional costs, cost increases) must be affordable too.
+            if (!CanAffordToCast(obj, player, permission.Free ? permission with { Cost = ManaCost.Free } : permission))
                 continue;
             if (!TargetsAvailable(SpellSlots(card), player, obj.Id))
                 continue;

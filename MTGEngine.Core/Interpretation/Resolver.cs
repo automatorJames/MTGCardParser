@@ -28,6 +28,27 @@ public sealed record EffectContext(
     /// <summary>What a "choose …" earlier in the effect picked ("choose two target creature cards … return the chosen cards"), whatever was acted on since.</summary>
     public ImmutableList<TargetRef> Chosen { get; init; }
 
+    /// <summary>
+    /// In a trigger about an object, the one other player its effect names ("defending player", "target player", "each
+    /// opponent"): whom "they" and "that player" mean there, rather than the controller of what the trigger is about.
+    /// </summary>
+    public PlayerSelector NamedPlayer { get; init; }
+
+    /// <summary>The players an effect may name for "they" in a trigger about an object.</summary>
+    static readonly HashSet<PlayerKind> Nameable = [PlayerKind.DefendingPlayer, PlayerKind.TargetPlayer, PlayerKind.TargetOpponent, PlayerKind.EachOpponent, PlayerKind.EachPlayer];
+
+    /// <summary>
+    /// The one nameable player selector among the effects (its abilities aside), or null where there are none or several.
+    /// A zone's owner doesn't count: "the number of cards in all graveyards" names no player.
+    /// </summary>
+    static PlayerSelector NamedPlayerOf(IEnumerable<Effect> effects)
+    {
+        var nodes = effects.SelectMany(e => MTGRulesIR.Lowering.NodeWalker.Nodes(e, x => x is not Ability)).ToList();
+        var owners = nodes.OfType<ZoneRef>().Select(x => x.Owner).Where(x => x is not null).ToHashSet(ReferenceEqualityComparer.Instance);
+        var named = nodes.OfType<PlayerSelector>().Where(x => Nameable.Contains(x.Kind) && !owners.Contains(x)).ToList();
+        return named.Select(x => (x.Kind, x.Binding)).Distinct().Count() == 1 ? named[0] : null;
+    }
+
     /// <summary>A context over a state alone, for evaluating static conditions and filters where no effect is running.</summary>
     public static EffectContext Snapshot(GameState state, PlayerId controller, ObjectId? source) =>
         new(null, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Frozen: state);
@@ -50,7 +71,10 @@ public sealed record EffectContext(
                 bindings[binding] = chosen;
 
         // A trigger's "that much" / "that many": the amount of the event that set it off.
-        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: bindings.TryGetValue(DelayedSubjects, out var several) ? several : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0);
+        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: bindings.TryGetValue(DelayedSubjects, out var several) ? several : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0)
+        {
+            NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null,
+        };
     }
 }
 
@@ -600,9 +624,25 @@ public static class Resolver
             return several;
         if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
         {
-            // "That player" about a spell or ability the trigger is about ("becomes the target of a spell or ability an opponent controls"): its controller.
             if (reference.Text is "that player" or "they" or "their" && !subject.IsPlayer)
-                return ControllerOf(subject, ctx) is { } controller ? [TargetRef.Of(controller)] : [];
+            {
+                // "That player" about a spell or ability the trigger is about ("becomes the target of a spell or ability an opponent controls"): its controller.
+                var controller = ControllerOf(subject, ctx);
+                // About something of yours, whose controller the text would call "you", "they" is another player:
+                if (controller == ctx.Controller)
+                {
+                    // "Whenever this creature attacks, defending player chooses an untapped creature they control", "it deals
+                    // damage to target player equal to the number of nonbasic lands that player controls", "… to each opponent
+                    // and each creature they control": the player the effect names.
+                    if (ctx.NamedPlayer is { } namedPlayer && Players(namedPlayer, ctx) is { Count: > 0 } players)
+                        return players.Select(TargetRef.Of).ToImmutableList();
+                    // "When this creature enters, return target permanent to its owner's hand, then that player discards a
+                    // card": about the source itself, the player the effect has acted on or targeted.
+                    if (subject.IsObject && subject.Object == ctx.Source && ThatPlayer(ctx) is { Count: > 0 } that)
+                        return that.Select(TargetRef.Of).ToImmutableList();
+                }
+                return controller is { } player ? [TargetRef.Of(player)] : [];
+            }
             return [subject];
         }
         // "Target player … permanents they control": a player word with nothing before it is that player.

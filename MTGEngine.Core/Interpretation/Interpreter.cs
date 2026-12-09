@@ -201,7 +201,7 @@ public static class Interpreter
         var single = (Effect)type.GetMethod("<Clone>$")!.Invoke(effect, null);
         player.SetValue(single, new PlayerSelector(PlayerKind.ThatPlayer));
         foreach (var one in Resolver.Players(each, ctx).ToList())
-            Execute(single, ctx with { Last = [TargetRef.Of(one)] });
+            Execute(single, ctx with { Last = [TargetRef.Of(one)], Acting = one });
         return ctx;
     }
 
@@ -223,7 +223,7 @@ public static class Interpreter
         List<TargetRef> affected = [];
         foreach (var player in ctx.State.TurnOrderFrom(ctx.Controller).ToList())
         {
-            var result = Execute(effect, ctx with { Last = [TargetRef.Of(player)] });
+            var result = Execute(effect, ctx with { Last = [TargetRef.Of(player)], Acting = player });
             affected.AddRange(result.Affected ?? []);
         }
         return ctx with { Affected = affected.ToImmutableList(), Last = affected.ToImmutableList() };
@@ -520,7 +520,7 @@ public static class Interpreter
                     if (damage.Divided is null && targets.Count >= 1 && targets.All(x => x.IsPlayer) && MentionsThatPlayer(portion.Amount))
                     {
                         foreach (var player in targets)
-                            if (Quantities.Evaluate(portion.Amount, own with { Last = [player] }) is > 0 and var share)
+                            if (Quantities.Evaluate(portion.Amount, own with { Last = [player], Acting = player.Player }) is > 0 and var share)
                             {
                                 game.DealDamage(source, player, share, combat: false);
                                 total += share;
@@ -693,7 +693,7 @@ public static class Interpreter
                     if ((ctx.Source is { } causing && (state.Object(causing) ?? state.LastKnownOf(causing)) is { } cause ? cause.Controller : ctx.Controller) != player && game.Barred(player, Game.BeMadeToSacrifice))
                         continue;
                     // "Each opponent sacrifices a creature with the greatest power among creatures that player controls": "that player" is the one sacrificing.
-                    var chosen = ChooseFromSelector(sacrifice.Objects, player, players.Count > 1 || sacrifice.Player is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(player)] } : ctx, "Sacrifice", mustControl: true);
+                    var chosen = ChooseFromSelector(sacrifice.Objects, player, players.Count > 1 || sacrifice.Player is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(player)], Acting = player } : ctx, "Sacrifice", mustControl: true);
                     foreach (var id in chosen)
                         if (game.Sacrifice(player, id))
                             affected.Add(TargetRef.Of(id));
@@ -1848,8 +1848,10 @@ public static class Interpreter
 
             case Reveal reveal:
             {
+                // "Defending player reveals the top card of their library": "their" is the one revealing.
+                var revealing = reveal.Player is PlayerSelector { Kind: not PlayerKind.You } && ctx.Acting is null && Resolver.Players(reveal.Player, ctx) is [var revealer] ? ctx with { Acting = revealer } : ctx;
                 // "You may reveal an angel card, a demon card, and/or a dragon card from among them": chosen part by part, "the rest" being what none took.
-                var shown = (reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } ? Resolver.ForEffect(reveal.What, ctx) : Resolver.Objects(reveal.What, ctx)).Select(TargetRef.Of).ToImmutableList();
+                var shown = (reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } ? Resolver.ForEffect(reveal.What, revealing) : Resolver.Objects(reveal.What, revealing)).Select(TargetRef.Of).ToImmutableList();
                 if (shown.Count > 0)
                     game.Emit(new Revealed(shown.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
                 return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown };
@@ -3309,16 +3311,35 @@ public static class Interpreter
 
         if (choose.From is [ObjectSelector objects, ..])
         {
+            // "Each player chooses five lands they control and sacrifices the rest", "each opponent chooses a creature they
+            // control": each chooser in turn, among their own; what all of them chose (and left) together after.
+            if (choose.Chooser is PlayerSelector { Kind: not PlayerKind.You } && objects.Filter is { } owned && MentionsThatPlayer(owned)
+                && Resolver.Players(choose.Chooser, ctx) is { Count: > 1 } choosers)
+            {
+                ImmutableList<TargetRef> all = [], left = [];
+                var each = choose with { Chooser = new PlayerSelector(PlayerKind.ThatPlayer) };
+                foreach (var one in choosers)
+                {
+                    var made = Choose(each, ctx with { Acting = one, Chosen = null });
+                    all = all.AddRange(made.Affected ?? []);
+                    left = left.AddRange(made.Rest ?? []);
+                }
+                return ctx with { Affected = all, Last = all, Chosen = all, Rest = left };
+            }
+            // "Defending player chooses an untapped creature they control": "they" is the one choosing.
+            var mine = ctx;
+            if (choose.Chooser is PlayerSelector { Kind: not PlayerKind.You } && ctx.Acting is null && objects.Filter is { } theirs && MentionsThatPlayer(theirs))
+                mine = ctx with { Acting = chooser };
             var among = objects.Filter?.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among);
             // ("Reveals that many cards from their hand. You choose one of them": several just shown, not the one permanent the trigger is about.)
             var shown = among?.To is Reference { Binding: null, Text: "those" or "them" } && ctx.TriggerSubject is not null && ctx.Affected is { Count: > 0 } affected
                 ? affected.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList() : null;
             var pool = among is not null
-                ? shown ?? (Resolver.Objects(among.To, ctx) is { Count: > 0 } named ? named : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList())
-                : Resolver.Objects(objects with { Quantifier = Quantifier.All }, ctx);
+                ? shown ?? (Resolver.Objects(among.To, mine) is { Count: > 0 } named ? named : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList())
+                : Resolver.Objects(objects with { Quantifier = Quantifier.All }, mine);
             var rest = objects.Filter with { With = objects.Filter.With?.Where(x => x != among).ToList() };
-            var candidates = pool.Where(id => state.Object(id) is { } obj && Resolver.PoolMatches(rest with { Zone = null }, obj, ctx)).Select(TargetRef.Of).ToImmutableList();
-            var count = Math.Min(objects.Quantifier == Quantifier.Count ? Quantities.Evaluate(objects.Count, ctx) ?? 1 : 1, candidates.Count);
+            var candidates = pool.Where(id => state.Object(id) is { } obj && Resolver.PoolMatches(rest with { Zone = null }, obj, mine)).Select(TargetRef.Of).ToImmutableList();
+            var count = Math.Min(objects.Quantifier == Quantifier.Count ? Quantities.Evaluate(objects.Count, mine) ?? 1 : 1, candidates.Count);
             var picked = candidates.Count == 0 ? [] : game.Decide(new ChooseTargets(chooser, "Choose", candidates, objects.UpTo ? 0 : count, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
             if (picked.Count < count && !objects.UpTo)
                 picked = picked.AddRange(candidates.Except(picked).Take(count - picked.Count));

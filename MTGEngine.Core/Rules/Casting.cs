@@ -344,21 +344,22 @@ public sealed partial class Game
 
         // Cost changes are judged with the targets known ("costs {1} less if it targets a tapped creature", strive's "for each target beyond the first").
         var bySelector = TargetSlots.BySlot(slots, targets, targetCounts);
-        var total = free || options.Contains("FaceDown") ? mana : CostToCast(obj, player, mana, bySelector);
+        // Cast without paying its mana cost, what is left (kicker, additional costs) still takes cost increases and reductions
+        // (rule 601.2f): Thalia's {1} and Sphere of Resistance's are due on a free noncreature spell too.
+        var total = options.Contains("FaceDown") ? mana : CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free);
         // Strive and the like ("costs {2}{u} more for each target beyond the first", "costs 3 life more to cast for each
         // target"): more targets than can be paid for are let go, the last ones first, down to what each slot needs.
-        while ((!free && !ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj)) || LifeShort(actions, player, id, x, bySelector))
+        while ((!ManaPayment.CanPay(State, player, total, HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj)) || LifeShort(actions, player, id, x, bySelector))
             && Enumerable.Range(0, targetCounts.Count).LastOrDefault(i => targetCounts[i] > (slots[i].UpTo ? 0 : 1), -1) is var trim and >= 0)
         {
             var end = targetCounts.Take(trim + 1).Sum();
             targets = targets.RemoveAt(end - 1);
             targetCounts = targetCounts.SetItem(trim, targetCounts[trim] - 1);
             bySelector = TargetSlots.BySlot(slots, targets, targetCounts);
-            total = CostToCast(obj, player, mana, bySelector);
+            total = CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free);
         }
         // "As an additional cost to cast green permanent spells, you may pay 2 life. Those spells cost {g} less to cast if you paid life this way."
-        if (!free)
-            total = TakeLifeForMana(obj, player, total, actions, options);
+        total = TakeLifeForMana(obj, player, total, actions, options);
         _lastSpent = ManaPool.Empty;
         _lastSpentFrom = [];
         // "If mana from a Treasure was spent to cast it": the mana waiting in the pool came from one, and the payment took some of it.
@@ -421,6 +422,13 @@ public sealed partial class Game
     }
 
     /// <summary>Whether <paramref name="player"/> could cast <paramref name="obj"/> now as far as its costs go: mana (with cost changes) and additional costs; under <paramref name="permission"/>, for the cost it names or with any mana.</summary>
+    /// <summary>
+    /// Whether a spell cast without paying its mana cost can be cast: what is still due (additional costs, Thalia's or
+    /// Sphere of Resistance's {1}, rule 601.2f) must be affordable.
+    /// </summary>
+    bool CanAffordFreeCast(GameObject obj, PlayerId player) =>
+        CanAffordToCast(obj, player, new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, Free: true, Cost: ManaCost.Free));
+
     bool CanAffordToCast(GameObject obj, PlayerId player, PlayPermission permission = null)
     {
         var mana = permission?.Cost ?? obj.Card.ManaCost.WithX(0);
@@ -680,9 +688,10 @@ public sealed partial class Game
     /// <summary>
     /// The mana a spell costs <paramref name="player"/> after cost changes: "this spell costs {1} less for each …"
     /// on the spell, and "spells you cast cost {1} less / your opponents cast cost {1} more" on permanents.
-    /// Reductions take generic mana only.
+    /// Reductions take generic mana only. <paramref name="manaCostUnpaid"/>: the spell is cast without paying its mana cost,
+    /// which <paramref name="cost"/> already leaves out.
     /// </summary>
-    public ManaCost CostToCast(GameObject spell, PlayerId player, ManaCost cost, Dictionary<IrNode, ImmutableList<TargetRef>> targets)
+    public ManaCost CostToCast(GameObject spell, PlayerId player, ManaCost cost, Dictionary<IrNode, ImmutableList<TargetRef>> targets, bool manaCostUnpaid = false)
     {
         // Where it's being cast from is known before the cast is recorded ("spells you cast from your graveyard cost {1} less").
         var asSpell = spell with
@@ -784,7 +793,7 @@ public sealed partial class Game
             if (change.Player == player && HeldChangeFits(change, asSpell))
                 Apply(change.Modification, new EffectContext(this, change.Controller, change.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)) with { X = change.X });
 
-        if (withoutManaCost)
+        if (withoutManaCost && !manaCostUnpaid)
             cost = cost.Without(spell.Card.ManaCost.WithX(0));
         var total = cost.AdjustGeneric(-reduction);
         return SpendsAsAny(player, asSpell) is { } anyType ? AsAnyColor(total, anyType) : total;
