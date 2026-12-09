@@ -462,6 +462,8 @@ public static class Triggers
                     null => true,
                     PlayerSelector { Kind: PlayerKind.You } => castItem.Controller == source.Controller,
                     PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent } => castItem.Controller != source.Controller,
+                    // "Whenever enchanted player casts a spell": the player the curse is attached to.
+                    PlayerSelector { Kind: PlayerKind.EnchantedPlayer } => castItem.Controller == source.AttachedToPlayer,
                     PlayerSelector => true,
                     _ => false,
                 };
@@ -867,6 +869,9 @@ public static class Triggers
             {
                 "EntersTheBattlefield" or "Enters" or "EntersOrTransforms" or "EntersUntapped" when evt is ZoneMoved { To: Zone.Battlefield } entered =>
                     Subject(trigger, entered.Object, source, after, before: null, under: trigger.UnderControlOf),
+                // "Whenever a permanent you control enters transformed."
+                "EntersTransformed" when evt is ZoneMoved { To: Zone.Battlefield } enteredBack && after.Object(enteredBack.Object) is { Transformed: true } =>
+                    Subject(trigger, enteredBack.Object, source, after, before: null, under: trigger.UnderControlOf),
                 "EntersFromAGraveyard" when evt is ZoneMoved { To: Zone.Battlefield, From: Zone.Graveyard } fromGraveyard =>
                     Subject(trigger, fromGraveyard.Object, source, after, before: null, under: trigger.UnderControlOf),
                 "EntersFromYourGraveyard" when evt is ZoneMoved { To: Zone.Battlefield, From: Zone.Graveyard } fromYours && after.Object(fromYours.Object)?.Owner == source.Controller =>
