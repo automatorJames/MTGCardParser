@@ -496,7 +496,10 @@ public static class Triggers
                 if (!caster || castItem.Spell is not { } spellId || after.Object(spellId) is not { } spell)
                     return null;
                 var filter = cast.Spell is ObjectSelector selector ? selector.Filter : null;
-                if (filter is not null && !Filters.Matches(after, filter with { Zone = null }, spell, source.Controller, source.Id, source.Id == spell.Id ? null : null))
+                // "Whenever you cast a spell from anywhere other than your hand": a condition of the spell ("it") is judged
+                // about that spell, which needs a context to be judged in.
+                var judging = filter?.With?.Any(x => x is Satisfying) == true ? EffectContext.Snapshot(after, source.Controller, source.Id) with { TriggerSubject = TargetRef.Of(spellId) } : null;
+                if (filter is not null && !Filters.Matches(after, filter with { Zone = null }, spell, source.Controller, source.Id, ctx: judging))
                     return null;
                 return new Matched(true, TargetRef.Of(spellId));
             }

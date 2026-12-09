@@ -69,6 +69,7 @@ public sealed record GameObject(
 }
 
 /// <summary>A spell or ability on the stack: who controls it, where it came from, what it does, what it targets, and X.</summary>
+/// <param name="SubjectZoneChanges">The zone-change count of the object a trigger is about as it triggered: "that spell" once it has left the stack is read as it last was there (rule 608.2h).</param>
 public sealed record StackItem(
     int Id,
     PlayerId Controller,
@@ -85,7 +86,8 @@ public sealed record StackItem(
     ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings = null,
     int? DelayedId = null,
     ImmutableList<int> TargetCounts = null,
-    int? Amount = null)
+    int? Amount = null,
+    int SubjectZoneChanges = -1)
 {
     public override string ToString() => Description ?? (Spell is not null ? $"spell {Spell}" : $"ability of {Source}");
 }
@@ -264,9 +266,16 @@ public sealed record GameState(
     ImmutableList<CostChange> CostChanges = null,
     ImmutableList<PlayerControl> PlayerControls = null,
     ImmutableList<GameEvent> GameEvents = null,
-    int Clock = 0)
+    int Clock = 0,
+    ImmutableDictionary<ObjectId, GameObject> LastOnStack = null)
 {
     // Clock: the last timestamp given (a permanent entering or being attached, an effect beginning); see GameObject.Timestamp.
+    /// <summary>
+    /// What a spell was as it last left the stack (resolved, countered, or moved): "that spell's mana value" read after it
+    /// has resolved into a permanent or been countered, x included (rule 608.2h).
+    /// </summary>
+    public GameObject LastOnStackOf(ObjectId id) => LastOnStack?.GetValueOrDefault(id);
+
     /// <summary>
     /// What the game has kept of its whole course: the events <see cref="History.Kept"/> keeps, with each turn's and step's
     /// beginning, for "since your last upkeep" and "an opponent previously dealt damage by it" (see <see cref="History"/>).

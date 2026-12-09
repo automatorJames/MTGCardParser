@@ -2403,6 +2403,10 @@ public static class Interpreter
                         case PayMana mana:
                         {
                             var cost = ManaCost.Parse(string.Concat(mana.Symbols));
+                            // "Counter target spell unless its controller pays {x}", "echo {x}, where x is your life total": x as the
+                            // effect has it (the x the spell was cast with, or what "where x is" says), not nothing.
+                            if (cost.X > 0)
+                                cost = cost.WithX(Math.Max(0, ctx.X));
                             if (unless.Payment.PerEach is not null)
                                 cost = Enumerable.Repeat(cost, times).Aggregate(ManaCost.Free, (sum, one) => sum.Plus(one));
                             // "… plus an additional {1} for each faerie you control."

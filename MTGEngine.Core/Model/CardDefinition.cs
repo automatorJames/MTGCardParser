@@ -671,7 +671,10 @@ public sealed record CardDefinition(
     /// <summary>A pump amount as a multiple of x: x is 1, -x is -1, 0 is 0; null for any other.</summary>
     /// <summary>"Fumiko has bushido x, where x is the number of attacking creatures": the keyword's amount is what x counts, counted as the keyword's ability resolves.</summary>
     static IReadOnlyList<KeywordInstance> KeywordsWithX(IReadOnlyList<KeywordInstance> keywords, Quantity x) =>
-        keywords?.Select(k => k.Amount is Variable { Name: "X" or "x" } ? k with { Amount = x } : k).ToList();
+        keywords?.Select(k => k.Amount is Variable { Name: "X" or "x" } ? k with { Amount = x }
+            // "This creature has echo {x}, where x is your life total": the x its cost is paid with (KeywordAbilities, "Echo").
+            : k is { Amount: null, Cost: PayMana { Symbols: var symbols } } && symbols.Any(s => s.Equals("{x}", StringComparison.OrdinalIgnoreCase)) ? k with { Amount = x }
+            : k).ToList();
 
     static int? PerX(Quantity amount) =>
         amount switch

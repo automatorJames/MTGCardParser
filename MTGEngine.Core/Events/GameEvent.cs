@@ -323,6 +323,9 @@ public static class Reducer
                     next = next with { ActivationsThisTurn = next.Activations.RemoveRange(uses) };
                 if (moved.From == Zone.Battlefield)
                     next = next with { LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
+                // A spell leaving the stack, as it last was there.
+                if (moved.From == Zone.Stack)
+                    next = next with { LastOnStack = (next.LastOnStack ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
                 // A two-faced card keeps its face from the stack to the battlefield; anywhere else it's front face up.
                 var keepsFace = moved.To is Zone.Battlefield or Zone.Stack;
                 // A permanent gets a new timestamp as it enters (613.7d).

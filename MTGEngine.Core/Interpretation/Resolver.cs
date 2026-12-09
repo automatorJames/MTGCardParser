@@ -49,6 +49,24 @@ public sealed record EffectContext(
         return named.Select(x => (x.Kind, x.Binding)).Distinct().Count() == 1 ? named[0] : null;
     }
 
+    /// <summary>What the trigger is about and its zone-change count as it triggered (null where unknown); see <see cref="AsItWas"/>.</summary>
+    public (ObjectId Object, int ZoneChanges)? SubjectAsTriggered { get; init; }
+
+    /// <summary>
+    /// "That spell's mana value", "with lesser mana value" about the spell a trigger is about: the object as it is, while it's
+    /// still where it was as it triggered; once it has moved on (a spell resolved into a permanent or was countered), as it
+    /// last was there, x included (rule 608.2h).
+    /// </summary>
+    public GameObject AsItWas(ObjectId id)
+    {
+        var now = State.Object(id);
+        if (SubjectAsTriggered is not ({ } about, var then) || about != id || now is null || now.ZoneChangeCount == then)
+            return now ?? State.LastKnownOf(id);
+        if (State.LastOnStackOf(id) is { } spell && spell.ZoneChangeCount == then)
+            return spell;
+        return State.LastKnownOf(id) is { } permanent && permanent.ZoneChangeCount == then ? permanent : now;
+    }
+
     /// <summary>A context over a state alone, for evaluating static conditions and filters where no effect is running.</summary>
     public static EffectContext Snapshot(GameState state, PlayerId controller, ObjectId? source) =>
         new(null, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Frozen: state);
@@ -71,10 +89,7 @@ public sealed record EffectContext(
                 bindings[binding] = chosen;
 
         // A trigger's "that much" / "that many": the amount of the event that set it off.
-        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: bindings.TryGetValue(DelayedSubjects, out var several) ? several : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0)
-        {
-            NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null,
-        };
+        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: bindings.TryGetValue(DelayedSubjects, out var several) ? several : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null };
     }
 }
 
@@ -449,7 +464,8 @@ public static class Resolver
             case Reference reference:
             {
                 var named = Referenced(reference, ctx).Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList();
-                if (named.Count > 0 || reference.Text is not ("that player" or "the player"))
+                // (A linked "that player" with nothing noted names no one.)
+                if (named.Count > 0 || reference.Text is not ("that player" or "the player") || reference.Binding is not null && !ctx.Binds.ContainsKey(reference.Binding) && Game.Linked(reference, ctx) is not null)
                     return named;
                 // "Choose two target creatures controlled by the same opponent. That player chooses and sacrifices one of
                 // those creatures": no player was named, so it is the one who controls what was.
@@ -605,6 +621,10 @@ public static class Resolver
     {
         if (reference.Binding is { } binding && ctx.Binds.TryGetValue(binding, out var bound))
             return bound;
+        // "When this creature enters, target player loses 6 life. When this creature leaves the battlefield, that player
+        // gains 6 life": what the linked ability chose (Game.Linked).
+        if (Game.Linked(reference, ctx) is { } linked)
+            return linked;
         // "Defending player exiles two permanents they control": in what a player does, that player.
         if (ctx.Acting is { } acting && reference.Text is "they" or "their" or "them" or "that player" or "that player's" or "that opponent")
             return [TargetRef.Of(acting)];

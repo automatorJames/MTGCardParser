@@ -364,11 +364,17 @@ public static class KeywordAbilities
                 break;
             }
             case "Echo" when keyword.Cost is { } cost:
+            {
+                Effect echo = new Sequence([new UnlessPaid(new Sacrifice(You, new Self()), new PayCost(cost)), new PutCounters(new Self(), new CounterSpec("echo-paid", new Fixed(1)))]);
+                // "Echo {x}, where x is your life total": x as the echo is paid.
+                if (keyword.Amount is { } x and not Fixed && cost is PayMana { Symbols: var symbols } && symbols.Any(s => s.Equals("{x}", StringComparison.OrdinalIgnoreCase)))
+                    echo = new LetVariable(echo, "X", x);
                 yield return new TriggeredAbility(
                     new PhaseEvent(new PhaseRef("Upkeep", Whose: You)),
-                    new Sequence([new UnlessPaid(new Sacrifice(You, new Self()), new PayCost(cost)), new PutCounters(new Self(), new CounterSpec("echo-paid", new Fixed(1)))]),
+                    echo,
                     new HasCountersCondition(new Self(), new CounterSpec("echo-paid", null), Negated: true));
                 break;
+            }
             // Vanishing N: enters with N time counters; each upkeep one comes off, and when the last does it's sacrificed.
             case "Vanishing" when keyword.Amount is Fixed { Value: > 0 }:
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new PutCounters(new Self(), new CounterSpec("time", new Fixed(amount)))]));
@@ -408,10 +414,11 @@ public static class KeywordAbilities
                 break;
             }
             // Soulshift N: when it dies, you may return a spirit card with mana value N or less from your graveyard to your hand.
-            case "Soulshift" when keyword.Amount is Fixed:
+            // "Soulshift x, where x is the number of spirits you control": x counted as the target is chosen and as it resolves.
+            case "Soulshift" when keyword.Amount is { } most:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), new Optional(new ChangeZone(
                     new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], Qualifiers: [new Qualifier("Spirit", Vocabulary: "CreatureType")],
-                        With: [new CharacteristicBound(["ManaValue"], new Fixed(amount), Comparison.LessOrEqual)], Zone: new ZoneRef(nameof(Zone.Graveyard), You))),
+                        With: [new CharacteristicBound(["ManaValue"], most is Fixed ? new Fixed(amount) : most, Comparison.LessOrEqual)], Zone: new ZoneRef(nameof(Zone.Graveyard), You))),
                     new ZoneRef(nameof(Zone.Hand), You))));
                 break;
             // Fabricate N: when it enters, N +1/+1 counters on it or N 1/1 colorless servo artifact creature tokens.

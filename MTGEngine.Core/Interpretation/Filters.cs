@@ -437,7 +437,9 @@ public static class Filters
             // "With lesser power", "with greater mana value": compared with what the clause is about - the trigger's subject, else the ability's source.
             case RelativeCharacteristic relative:
             {
-                var anchor = ctx?.TriggerSubject is { IsObject: true } about ? state.Object(about.Object.Value) ?? state.LastKnownOf(about.Object.Value) : source is { } own ? state.Object(own) : null;
+                // "Whenever you cast a spell, … with lesser mana value": that spell as it last was on the stack, should it have
+                // resolved or been countered since (EffectContext.AsItWas).
+                var anchor = ctx?.TriggerSubject is { IsObject: true } about ? ctx.AsItWas(about.Object.Value) : source is { } own ? state.Object(own) : null;
                 if (anchor is null || anchor.Id == obj.Id || _comparing > 2)
                     return false;
                 _comparing++;
