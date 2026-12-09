@@ -371,6 +371,10 @@ public static class Quantities
                 return ctx.Source is { } kickedSpell ? ctx.State.Object(kickedSpell)?.CastWith?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "ThatMany" or "ThatMuch" or "ThatNumber" }:
                 return ctx.LastAmount;
+            // "If you win two or more flips", "for each flip you won": what the last coin-flipping effect won, however much
+            // was done since.
+            case Special { Kind: "FlipsWon" }:
+                return ctx.Game?.FlipsWon;
             case Special { Kind: "HighestAmongPlayers" }:
                 return ctx.State.PlayersInGame.Max(p => ctx.State.Player(p).Life);
             // "The highest life total among your opponents", "the number of cards in the hand of the opponent with the most cards in hand."

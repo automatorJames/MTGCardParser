@@ -1711,6 +1711,10 @@ public static class Interpreter
                 {
                     // "Draw three cards, then discard one of them": of those the step before drew.
                     var among = discard.Filter?.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among) is { } from ? Resolver.Objects(from.To, ctx) : null;
+                    // "Reveals two cards at random from their hand, then discards each nonland card revealed this way": of
+                    // those the step before revealed, not the whole hand.
+                    if (discard.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Provenance", Quality: "Revealed" }) == true)
+                        among = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
                     var hand = state.InZone(Zone.Hand, player).Where(x => (discard.Filter is null || Resolver.PoolMatches(discard.Filter, x, ctx)) && among?.Contains(x.Id) != false).Select(x => x.Id).ToList();
                     var take = Math.Min(count, hand.Count);
                     IEnumerable<ObjectId> chosen;
@@ -2425,41 +2429,49 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "You and target opponent each flip a coin. {this} deals 1 damage to each player whose coin comes up tails": each
+            // player flips their own coin, one no one wins or loses; "each player whose coin comes up tails" is those after,
+            // and "until both players' coins come up heads" holds when none did (WonLastFlip).
+            case FlipCoin { Count: null, UntilLost: false, Player: { } several } when Resolver.Players(several, ctx) is { Count: > 1 } flippers:
+            {
+                List<TargetRef> tails = [];
+                foreach (var player in flippers)
+                {
+                    var heads = Coin(game, player, "your coin");
+                    game.Emit(new ChoiceMade(player, "flip", heads ? "heads" : "tails"));
+                    if (!heads)
+                        tails.Add(TargetRef.Of(player));
+                }
+                game.WonLastFlip = tails.Count == 0;
+                game.FlipsWon = flippers.Count - tails.Count;
+                return ctx with { Last = tails.ToImmutableList(), Affected = tails.ToImmutableList(), LastAmount = tails.Count };
+            }
+
             case FlipCoin flip:
             {
                 var flipper = flip.Player is null ? ctx.Controller : Resolver.Players(flip.Player, ctx).FirstOrDefault(ctx.Controller);
-                // "If you would flip a coin, instead flip two coins and ignore one": the flipper keeps a flip they won, if any.
-                var coins = 1 << Math.Min(game.CoinsIgnored(flipper), 8);
+                // "Flip a coin until you lose a flip or choose to stop flipping" (a count of as many as the flipper chooses): before
+                // each flip after the first the flipper says whether to go on, knowing only the flips made so far.
+                var asChosen = flip.Count is Special { Kind: "AsManyTimesAsChosen" };
+                // "Flip five coins": each coin a flip of its own, "the coins that came up heads" the flips won. "Flip a coin that
+                // many times or until you lose a flip, whichever comes first": that many, stopping at the first lost.
+                var flips = flip.Count is null || asChosen ? (flip.UntilLost ? 64 : 1) : Math.Clamp(Quantities.Evaluate(flip.Count, ctx) ?? 0, 0, 64);
                 // "Flip a coin until you lose a flip": "for each flip you won" is the amount the next step reads.
                 var wins = 0;
-                // "Flip five coins": each coin a flip of its own, "the coins that came up heads" the flips won.
-                if (flip.Count is not null)
+                for (var n = 0; n < flips; n++)
                 {
-                    var flips = Math.Clamp(Quantities.Evaluate(flip.Count, ctx) ?? 0, 0, 64);
-                    for (var n = 0; n < flips; n++)
-                    {
-                        var won = false;
-                        for (var i = 0; i < coins; i++)
-                            won |= game.Rng.Next(2) == 0;
-                        game.WonLastFlip = won;
-                        game.LastOptionalTaken = won;
-                        game.Emit(new ChoiceMade(flipper, "flip", won ? "won" : "lost"));
-                        wins += won ? 1 : 0;
-                    }
-                    return ctx with { LastAmount = wins };
-                }
-                while (true)
-                {
-                    var won = false;
-                    for (var i = 0; i < coins; i++)
-                        won |= game.Rng.Next(2) == 0;
+                    if (asChosen && n > 0 && !game.Decide(new YesNo(flipper, $"You have won {wins} flip{(wins == 1 ? "" : "s")}. Flip again?")).Yes)
+                        break;
+                    var won = Coin(game, flipper);
                     game.WonLastFlip = won;
-                    game.LastOptionalTaken = game.WonLastFlip;
-                    game.Emit(new ChoiceMade(flipper, "flip", game.WonLastFlip ? "won" : "lost"));
-                    if (!flip.UntilLost || !won || ++wins >= 64)
+                    game.LastOptionalTaken = won;
+                    game.Emit(new ChoiceMade(flipper, "flip", won ? "won" : "lost"));
+                    wins += won ? 1 : 0;
+                    if (flip.UntilLost && !won)
                         break;
                 }
-                return flip.UntilLost ? ctx with { LastAmount = wins } : ctx;
+                game.FlipsWon = wins;
+                return flip.UntilLost || flip.Count is not null ? ctx with { LastAmount = wins } : ctx;
             }
 
             case RollDice roll:
@@ -2664,6 +2676,25 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Flip a coin for each creature that isn't a demon, devil, or imp. Destroy each creature whose coin comes up
+            // tails": a coin of its own for each, no flip won or lost; "each creature whose coin comes up tails" is those after.
+            case ForEachOf { Count: CountOf { Of: ObjectSelector each }, Effect: FlipCoin { Count: null, UntilLost: false } coin }:
+            {
+                var flipper = coin.Player is null ? ctx.Controller : Resolver.Players(coin.Player, ctx).FirstOrDefault(ctx.Controller);
+                var objects = Resolver.Objects(each, ctx);
+                List<TargetRef> tails = [];
+                foreach (var id in objects)
+                {
+                    var heads = Coin(game, flipper, state.Object(id)?.Card.Name ?? "it");
+                    game.Emit(new ChoiceMade(flipper, "flip", heads ? "heads" : "tails"));
+                    if (!heads)
+                        tails.Add(TargetRef.Of(id));
+                }
+                game.WonLastFlip = tails.Count == 0;
+                game.FlipsWon = objects.Count - tails.Count;
+                return ctx with { Last = tails.ToImmutableList(), Affected = tails.ToImmutableList(), LastAmount = tails.Count };
+            }
+
             case ForEachOf forEach:
             {
                 var times = Quantities.Evaluate(forEach.Count, ctx) ?? 0;
@@ -2682,6 +2713,15 @@ public static class Interpreter
                 else if (doors.OrLock && rooms.FirstOrDefault(Game.FullyUnlocked) is { } open)
                     game.LockDoor(open.Id);
                 return ctx;
+            }
+
+            // "Choose a kind of counter at random that this creature doesn't have on it from among flying, first strike, …":
+            // no one chooses; an option whose condition doesn't hold ("if it has no flying counter") isn't among those
+            // chosen from, and with none left nothing happens.
+            case ChoiceOf { Manner: "AtRandom" } random:
+            {
+                var open = random.Options.Where(x => x is not Conditional { Else: null } gated || Conditions.Evaluate(gated.If, ctx) == true).ToList();
+                return open.Count == 0 ? ctx : Execute(open[game.Rng.Next(open.Count)], ctx);
             }
 
             case ChoiceOf choice:
@@ -3646,6 +3686,23 @@ public static class Interpreter
             pool = Resolver.Objects(counted with { Quantifier = Quantifier.All }, ctx);
         var count = Quantities.Evaluate(counted.Count, ctx) ?? 1;
         return pool.OrderBy(_ => ctx.Game.Rng.Next()).Take(count).ToImmutableList();
+    }
+
+    /// <summary>
+    /// One coin flipped by <paramref name="flipper"/> from the game's random stream: whether it came up heads (for a flip
+    /// won or lost, whether it was won). "If you would flip a coin, instead flip two coins and ignore one": the flipper
+    /// flips more and keeps one. A flip to win keeps a coin that won; a coin that is only heads or tails (<paramref name="about"/>
+    /// names what it decides, "each creature whose coin comes up tails") is the flipper's choice once they see the coins differ.
+    /// </summary>
+    static bool Coin(Game game, PlayerId flipper, string about = null)
+    {
+        var coins = 1 << Math.Min(game.CoinsIgnored(flipper), 8);
+        var heads = 0;
+        for (var i = 0; i < coins; i++)
+            heads += game.Rng.Next(2) == 0 ? 1 : 0;
+        if (heads == 0 || heads == coins || about is null)
+            return heads > 0;
+        return game.Decide(new YesNo(flipper, $"Your coins came up heads and tails. Keep heads for {about}?")).Yes;
     }
 
     /// <summary>

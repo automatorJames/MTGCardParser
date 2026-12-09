@@ -224,7 +224,8 @@ public sealed record RedirectDamage(Quantity Amount, Selector From, Selector To,
 public sealed record ChooseModes(string Count, Selector Chooser = null, string Unchosen = null) : Effect;
 
 /// <summary>A choice among effects: riot's "with your choice of a +1/+1 counter or haste".</summary>
-public sealed record ChoiceOf(IReadOnlyList<Effect> Options) : Effect;
+/// <param name="Manner">"AtRandom" where no one chooses ("choose one at random"): one of the options whose condition holds, if any.</param>
+public sealed record ChoiceOf(IReadOnlyList<Effect> Options, string Manner = null) : Effect;
 
 /// <summary>How a permanent enters the battlefield: tapped, with counters, with an ability, under a condition.</summary>
 public sealed record EntersBattlefield(Selector Objects, IReadOnlyList<string> States = null, IReadOnlyList<Effect> With = null, Condition If = null, Duration Duration = null) : Effect;

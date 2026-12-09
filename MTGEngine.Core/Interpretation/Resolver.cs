@@ -196,7 +196,10 @@ public static class Resolver
             var all = Objects(counted with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx);
             if (all.Count > wanted || counted.UpTo && all.Count > 0)
             {
-                var some = Choose(all, wanted, counted.UpTo, ctx);
+                // "Choose a card at random exiled with this enchantment": no one chooses.
+                var some = counted.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true
+                    ? all.OrderBy(_ => ctx.Game.Rng.Next()).Take(wanted).ToImmutableList()
+                    : Choose(all, wanted, counted.UpTo, ctx);
                 if (counted.Binding is { } named)
                     ctx.Binds[named] = some.Select(TargetRef.Of).ToImmutableList();
                 return some;
@@ -356,6 +359,10 @@ public static class Resolver
                     if (spoken.Count > 0)
                         matches = matches.Where(x => !spoken.Contains(x)).ToImmutableList();
                 }
+                // "Target player reveals a card at random from their hand", "reveals two cards at random": that many of them,
+                // taken at random rather than the first ones.
+                if (selector2.Quantifier == Quantifier.Count && ctx.Game is not null && selector2.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true)
+                    matches = matches.OrderBy(_ => ctx.Game.Rng.Next()).ToImmutableList();
                 var result = selector2.Quantifier == Quantifier.Count && Quantities.Evaluate(selector2.Count, ctx) is { } count && selector2.Count is not Bound ? matches.Take(count).ToImmutableList() : matches;
                 if (selector2.Binding is { } binding)
                     ctx.Binds[binding] = result.Select(TargetRef.Of).ToImmutableList();
