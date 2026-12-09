@@ -371,6 +371,13 @@ public static class Quantities
             }
             case Special { Kind: "All" }:
                 return int.MaxValue;
+            // "Whenever this creature's cumulative upkeep is paid, it gets +1/+0 … for each {b} or {r} spent this way": the mana
+            // its latest payment this turn took (the trigger resolves before another payment for it can be made).
+            case AmountOfManaSpent { For: Reference { Text: "this way" }, From: null } spentThisWay when spentThisWay.Kind is null || Colors.OfName(spentThisWay.Kind) is not null:
+            {
+                var payment = ctx.Source is { } payingFor ? ctx.State.ThisTurnEventList.OfType<CumulativeUpkeepPaid>().LastOrDefault(x => x.Object == payingFor && x.Paid) : null;
+                return payment?.Spent is not { } took ? 0 : spentThisWay.Kind is { } colorName ? took.Of(Colors.OfName(colorName).Value) : took.Total;
+            }
             // "The amount of mana spent to cast this spell".
             case AmountOfManaSpent { From: null } spentOn when spentOn.Kind is null or "Snow" || Colors.OfName(spentOn.Kind) is not null:
             {
@@ -718,6 +725,16 @@ public static class Conditions
                 if (objects.Count == 0)
                     return null;
                 return objects.All(obj => keywords.Keywords.All(Characteristics.Of(state, obj).HasKeyword)) != keywords.Negated;
+            }
+            // "If it doesn't have 'at the beginning of your upkeep, destroy this creature unless you pay {1} for each music counter
+            // on it,' it gains that ability": the same ability, by what it says, from whichever source gave it.
+            case HasAbility has:
+            {
+                var objects = Resolver.Objects(has.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
+                if (objects.Count == 0)
+                    return null;
+                var wanted = IrJson.Serialize<Ability>(has.Ability);
+                return objects.All(obj => Characteristics.AbilitiesOf(state, obj).Any(x => IrJson.Serialize(x) == wanted)) != has.Negated;
             }
             case HasCountersCondition counters:
             {

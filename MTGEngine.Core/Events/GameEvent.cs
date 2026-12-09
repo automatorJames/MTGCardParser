@@ -181,6 +181,12 @@ public sealed record Ventured(PlayerId Player, int Room) : GameEvent;
 /// <summary>A keyword action was taken: a player explored (with a creature), clashed, proliferated, blighted ...; <see cref="Object"/> is what it was done with or to, when there is one.</summary>
 public sealed record KeywordActionTaken(string Keyword, PlayerId Player, ObjectId? Object = null, ObjectId? Other = null) : GameEvent;
 
+/// <summary>
+/// A permanent's cumulative upkeep was asked for: <see cref="Player"/> paid it or didn't ("whenever you pay this enchantment's
+/// cumulative upkeep", "when a player doesn't pay …"); <see cref="Spent"/> is the mana a paid mana cost took ("for each {b} or {r} spent this way").
+/// </summary>
+public sealed record CumulativeUpkeepPaid(ObjectId Object, PlayerId Player, bool Paid, ManaPool Spent = null) : GameEvent;
+
 /// <summary>A player searched their library.</summary>
 public sealed record LibrarySearched(PlayerId Player) : GameEvent;
 

@@ -184,6 +184,9 @@ public sealed record ItsPhase(PhaseRef Phase, bool Negated = false, bool First =
 /// <summary>Whether an object has keywords: "that creature has infect", "it doesn't have suspend".</summary>
 public sealed record HasKeywordsCondition(Selector Object, IReadOnlyList<string> Keywords, bool Negated = false) : Condition;
 
+/// <summary>Whether an object has an ability, the same one however it came by it: "if it doesn't have '…', it gains that ability".</summary>
+public sealed record HasAbility(Selector Object, Ability Ability, bool Negated = false) : Condition;
+
 /// <summary>Whether a spell targets something: "if it targets a creature with power 3 or less".</summary>
 public sealed record Targets(Selector Spell, Selector Target) : Condition;
 

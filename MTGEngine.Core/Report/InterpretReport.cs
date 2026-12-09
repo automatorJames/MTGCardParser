@@ -183,7 +183,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _conditions =
     [
         typeof(And), typeof(Not), typeof(HasMaxSpeed), typeof(ItsAnExtraTurn), typeof(HasDesignation), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
-        typeof(DrawCircumstance), typeof(HasKeywordsCondition), typeof(HasCountersCondition), typeof(IsInZone), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
+        typeof(DrawCircumstance), typeof(HasKeywordsCondition), typeof(HasAbility), typeof(HasCountersCondition), typeof(IsInZone), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
         typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight), typeof(MostCommonColor), typeof(SharesMostCommonColor), typeof(TiedForExtreme),
     ];
 
@@ -224,6 +224,7 @@ public static class InterpreterSupport
         "DealsCombatDamage", "DealsDamage", "DealsDamageToAPlayer", "DealsDamageToAnOpponent", "DealsDamageToAnOpponentOrBattle", "DealsDamageToACreature", "DealsDamageToYou",
         "DealsDamageToAPlayerOrPlaneswalker", "IsDealtDamage", "IsDealtCombatDamage", "IsDealtExcessDamage", "IsDealtExcessNoncombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp",
         "DealsCombatDamageToACreature", "LeaveYourGraveyard", "LeavesYourGraveyard", "LeaveAnOpponentsGraveyard", "PutIntoYourHandFromYourGraveyard", "Destroyed", "IsDestroyed",
+        "CumulativeUpkeepPaid", "CumulativeUpkeepNotPaid",
     ];
 
     static readonly HashSet<string> _qualifierVocabularies =

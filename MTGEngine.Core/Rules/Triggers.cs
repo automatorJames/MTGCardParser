@@ -946,6 +946,10 @@ public static class Triggers
                 "DealsCombatDamageToOneOrMoreBlockingCreatures" when evt is DamageDealt { Combat: true, Source: { } beast, Target.IsObject: true } toBlocker
                     && (after.Object(toBlocker.Target.Object.Value) ?? before?.Object(toBlocker.Target.Object.Value)) is { Blocking: not null } =>
                     Subject(trigger, beast, source, after, before),
+                // "Whenever you pay this enchantment's cumulative upkeep", "whenever this creature's cumulative upkeep is paid",
+                // "when a player doesn't pay this enchantment's cumulative upkeep" (Interpreter UnlessPaid).
+                "CumulativeUpkeepPaid" or "CumulativeUpkeepNotPaid" when evt is CumulativeUpkeepPaid upkeep && upkeep.Paid == (name == "CumulativeUpkeepPaid") =>
+                    Subject(trigger, upkeep.Object, source, after, before),
                 "BecomesSaddled" when evt is ChoiceRecorded { Kind: "SaddledTurn" } saddled =>
                     Subject(trigger, saddled.Object, source, after, before),
                 // "Whenever this creature blocks two or more creatures."

@@ -2288,6 +2288,9 @@ public sealed partial class Game
     /// <summary>The mana the last payment spent, for "if {u} was spent to cast it".</summary>
     ManaPool _lastSpent = ManaPool.Empty;
 
+    /// <summary>The mana the last payment spent, by color ("for each {b} or {r} spent this way").</summary>
+    public ManaPool LastSpent => _lastSpent;
+
     /// <summary>Where the mana the last payment spent came from, as far as a source made it.</summary>
     ImmutableList<ManaOrigin> _lastSpentFrom = [];
 

@@ -2375,27 +2375,30 @@ public static class Interpreter
             {
                 var payer = Payer(unless, ctx);
                 var paid = false;
+                var cumulative = IsCumulativeUpkeep(unless);
+                var spentBefore = game.LastSpent;
+                // A cost paid "for each" of something that isn't mana (cumulative upkeep—pay 2 life, —sacrifice a creature): that many times over.
+                var times = unless.Payment.PerEach is { } eachOf ? Math.Max(0, Quantities.Evaluate(eachOf, ctx) ?? 1) : 1;
                 if (payer is { } who && !state.Player(who).Lost)
-                    switch (Stated(KeywordAbilities.CostOf(unless.Payment.Cost), ctx))
+                    switch (EachTime(Stated(KeywordAbilities.CostOf(unless.Payment.Cost), ctx), unless.Payment.PerEach, times))
                     {
                         case PayMana mana:
                         {
                             var cost = ManaCost.Parse(string.Concat(mana.Symbols));
-                            if (unless.Payment.PerEach is { } perEach)
-                                cost = Enumerable.Repeat(cost, Math.Max(0, Quantities.Evaluate(perEach, ctx) ?? 1)).Aggregate(ManaCost.Free, (sum, one) => sum.Plus(one));
+                            if (unless.Payment.PerEach is not null)
+                                cost = Enumerable.Repeat(cost, times).Aggregate(ManaCost.Free, (sum, one) => sum.Plus(one));
                             // "… plus an additional {1} for each faerie you control."
                             if (unless.Payment.More is { Cost: PayMana more, PerEach: { } forEach })
                                 cost = Enumerable.Repeat(ManaCost.Parse(string.Concat(more.Symbols)), Math.Max(0, Quantities.Evaluate(forEach, ctx) ?? 0)).Aggregate(cost, (sum, one) => sum.Plus(one));
                             // Cumulative upkeep's payment, for each age counter: what "spend this mana only to pay cumulative upkeep costs" may pay.
-                            var purpose = unless.Payment.PerEach is CountOf { Of: ObjectSelector { Filter.Qualifiers: [{ Quality: "age", Vocabulary: "CounterKind" }] } }
-                                ? new ManaPayment.Purpose(Special: ManaPayment.CumulativeUpkeep) : null;
+                            var purpose = cumulative ? new ManaPayment.Purpose(Special: ManaPayment.CumulativeUpkeep) : null;
                             if (ManaPayment.CanPay(state, who, cost, purpose: purpose) && game.Decide(new YesNo(who, $"Pay {cost} to prevent: {Describe(unless.Effect)}?")).Yes)
                                 paid = game.PayMana(who, cost, purpose);
                             break;
                         }
                         case PayLife life:
                         {
-                            var amount = Quantities.Evaluate(life.Amount, ctx) ?? 0;
+                            var amount = (Quantities.Evaluate(life.Amount, ctx) ?? 0) * times;
                             if (state.Player(who).Life >= amount && game.Decide(new YesNo(who, $"Pay {amount} life to prevent: {Describe(unless.Effect)}?")).Yes)
                             {
                                 game.ChangeLife(who, -amount, "cost");
@@ -2418,10 +2421,14 @@ public static class Interpreter
                                 }
                             break;
                         }
+                        // "Cumulative upkeep—sacrifice a creature" with three age counters: three creatures, all or none, one at a time.
                         case ActionCost { Action: var action }:
-                            if (game.ActionPayable(action, who, ctx.Source, ctx.X) && game.Decide(new YesNo(who, $"{Describe(action)} to prevent: {Describe(unless.Effect)}?")).Yes)
+                            if (times == 0)
+                                paid = true;
+                            else if (game.ActionPayable(Times(action, times), who, ctx.Source, ctx.X) && game.Decide(new YesNo(who, $"{Describe(action)}{(times > 1 ? $" {times} times" : "")} to prevent: {Describe(unless.Effect)}?")).Yes)
                             {
-                                Execute(action, ctx with { Controller = who });
+                                for (var time = 0; time < times; time++)
+                                    Execute(action, ctx with { Controller = who });
                                 paid = true;
                             }
                             break;
@@ -2436,6 +2443,10 @@ public static class Interpreter
                             break;
                     }
                 game.LastOptionalTaken = paid;
+                // "Whenever you pay this enchantment's cumulative upkeep", "when a player doesn't pay …": seen while the permanent is
+                // still there, before it's sacrificed; with the mana the payment took, for "each {b} or {r} spent this way".
+                if (cumulative && ctx.Source is { } aged && payer is { } upkeepPayer)
+                    game.Emit(new CumulativeUpkeepPaid(aged, upkeepPayer, paid, paid && !ReferenceEquals(game.LastSpent, spentBefore) ? game.LastSpent : paid ? ManaPool.Empty : null));
                 return paid ? ctx : Execute(unless.Effect, ctx);
             }
 
@@ -2833,9 +2844,55 @@ public static class Interpreter
         }
     }
 
+    /// <summary>Whether an "unless … pays" is a cumulative upkeep's: its cost is paid for each age counter (KeywordAbilities' expansion).</summary>
+    static bool IsCumulativeUpkeep(UnlessPaid unless) =>
+        unless.Payment.PerEach is CountOf { Of: ObjectSelector { Filter.Qualifiers: [{ Quality: "age", Vocabulary: "CounterKind" }] } };
+
+    /// <summary>
+    /// A cost paid "for each" of something, as one cost where it can be: "{g} or {w}" for each age counter is that many
+    /// {g/w} (each may be either); "{b} and 1 life" is that many {b} and that much life. Mana is multiplied where it's paid.
+    /// </summary>
+    static Cost EachTime(Cost cost, Quantity perEach, int times) =>
+        perEach is null ? cost
+        : cost switch
+        {
+            CostChoice { Options: var options } when options.All(x => x is PayMana { Symbols: [var one] } && one.Length == 3 && "wubrg".Contains(char.ToLowerInvariant(one[1])))
+                => new PayMana(["{" + string.Join("/", options.Select(x => ((PayMana)x).Symbols[0].Trim('{', '}'))) + "}"]),
+            CompoundCost { Parts: var parts } when parts.All(x => x is PayMana or PayLife { Amount: Fixed })
+                => new CompoundCost(parts.Select(x => x is PayMana mana
+                    ? (Cost)new PayMana(Enumerable.Repeat(mana.Symbols, times).SelectMany(s => s).ToList())
+                    : new PayLife(new Fixed(((Fixed)((PayLife)x).Amount).Value * times))).ToList()),
+            _ => cost,
+        };
+
+    /// <summary>What doing an action <paramref name="times"/> times over needs, to judge whether it can be paid: "sacrifice a creature" thrice is three creatures.</summary>
+    static Effect Times(Effect action, int times) =>
+        times <= 1 ? action
+        : action switch
+        {
+            Sacrifice { Objects: ObjectSelector selector } sacrifice => sacrifice with { Objects = Many(selector, times) },
+            Exile { Objects: ObjectSelector selector } exile => exile with { Objects = Many(selector, times) },
+            ChangeZone { Objects: ObjectSelector selector } move => move with { Objects = Many(selector, times) },
+            Tap { Objects: ObjectSelector selector } tap => tap with { Objects = Many(selector, times) },
+            Discard { Count: Fixed { Value: var discarded } } discard => discard with { Count = new Fixed(discarded * times) },
+            Mill { Count: Fixed { Value: var milled } } mill => mill with { Count = new Fixed(milled * times) },
+            _ => action,
+        };
+
+    static ObjectSelector Many(ObjectSelector selector, int times) =>
+        selector switch
+        {
+            { Quantifier: Quantifier.Any } => selector with { Quantifier = Quantifier.Count, Count = new Fixed(times) },
+            { Quantifier: Quantifier.Count, Count: Fixed { Value: var each } } => selector with { Count = new Fixed(each * times) },
+            _ => selector,
+        };
+
     /// <summary>Who an "unless … pays" asks: the named player, else the controller of what the effect targets, else that player, else an opponent.</summary>
     static PlayerId? Payer(UnlessPaid unless, EffectContext ctx)
     {
+        // "Cumulative upkeep—an opponent gains 1 life": the permanent's controller pays, whoever the action names.
+        if (IsCumulativeUpkeep(unless))
+            return ctx.Controller;
         if (unless.Payment.Player is not null && Resolver.Players(unless.Payment.Player, ctx) is [var named, ..])
             return named;
         // "Unless you discard two cards": the action names who does it.
