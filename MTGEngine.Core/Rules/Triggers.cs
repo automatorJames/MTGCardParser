@@ -629,6 +629,10 @@ public static class Triggers
                 return new Matched(Filters.Compare(count, wanted.Item1, wanted.Item2), TargetRef.Of(declared.Player), Amount: count);
             }
 
+            // "When this creature's echo cost is paid": echo's upkeep trigger marks it paid (KeywordAbilities, "Echo").
+            case PlayerAction { Action: "PayKeywordCost", What: Self } when evt is CountersChanged { Kind: "echo-paid", Delta: > 0 } echoed && echoed.Object == source.Id:
+                return new Matched(true, TargetRef.Of(source.Controller));
+
             case PlayerAction { Action: "Activate" } activated when evt is AbilityActivated ability:
             {
                 if (!PlayerIs(activated.Player, ability.Item.Controller, source))
