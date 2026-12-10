@@ -365,6 +365,14 @@ public sealed partial class Game
         }
         // "As an additional cost to cast green permanent spells, you may pay 2 life. Those spells cost {g} less to cast if you paid life this way."
         total = TakeLifeForMana(obj, player, total, actions, options);
+        // "Spells your opponents cast that target this creature cost an additional 3 life to cast" (Terror of the Peaks).
+        var standingLife = StandingAdditionalLife(obj, player, bySelector);
+        if (standingLife > 0)
+        {
+            if (CantPayLife(player) || State.Player(player).Life < standingLife)
+                return;
+            actions.Add(new PayCost(new PayLife(new Fixed(standingLife))));
+        }
         _lastSpent = ManaPool.Empty;
         _lastSpentFrom = [];
         // "If mana from a Treasure was spent to cast it": the mana waiting in the pool came from one, and the payment took some of it.
@@ -701,6 +709,22 @@ public sealed partial class Game
 
     static IEnumerable<Cost> AdditionalCostsOf(CardDefinition card) =>
         card.Abilities.OfType<AdditionalCost>().Where(x => x.Spells is Self).Select(x => x.Cost);
+
+    /// <summary>Total additional life cost imposed by permanents on the battlefield ("spells your opponents cast that target this creature cost an additional 3 life to cast").</summary>
+    int StandingAdditionalLife(GameObject spell, PlayerId caster, Dictionary<IrNode, ImmutableList<TargetRef>> bySelector)
+    {
+        var total = 0;
+        var asCast = spell with { Zone = Zone.Stack, Controller = caster };
+        foreach (var source in State.Battlefield)
+            foreach (var extra in Characteristics.AbilitiesOf(State, source).OfType<AdditionalCost>())
+                if (extra is { Spells: ObjectSelector { Filter: { } filter }, Cost: PayLife { Amount: Fixed { Value: var life } } } && life > 0)
+                {
+                    var ctx = new EffectContext(this, source.Controller, source.Id, bySelector);
+                    if (Filters.Matches(State, filter with { Zone = null }, asCast, source.Controller, source.Id, ctx: ctx))
+                        total += life;
+                }
+        return total;
+    }
 
     /// <summary>The mana a card's required additional costs add ("waterbend {5}" among them), an X in it counted as none.</summary>
     static ManaCost RequiredAdditionalMana(CardDefinition card) => AdditionalManaOf(card).WithX(0);

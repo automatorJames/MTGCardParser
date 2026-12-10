@@ -2166,6 +2166,11 @@ public static class Interpreter
 
             case GameOutcome outcome:
             {
+                if (outcome.Result == "Draw" && !outcome.Cant)
+                {
+                    game.Emit(new GameEnded(null, "draw"));
+                    return ctx;
+                }
                 foreach (var player in Resolver.Players(outcome.Player, ctx))
                     if (outcome.Result == "Win" && !outcome.Cant)
                         game.Win(player);

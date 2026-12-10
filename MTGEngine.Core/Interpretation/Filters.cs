@@ -271,7 +271,7 @@ public static class Filters
             "CardType" when qualifier.Quality == nameof(ObjectKind.Permanent) => obj.Zone == Zone.Battlefield || traits.Types.Overlaps(_permanentTypes),
             "CardType" => traits.Types.Contains(qualifier.Quality),
             "CreatureType" => traits.Subtypes.Contains(qualifier.Quality) || traits.HasKeyword("Changeling"),
-            "LandType" or "PermanentSubtype" or "PlaneswalkerType" or "ArtifactType" or "EnchantmentType" => traits.Subtypes.Contains(qualifier.Quality),
+            "LandType" or "PermanentSubtype" or "PlaneswalkerType" or "ArtifactType" or "EnchantmentType" or "SpellSubtype" => traits.Subtypes.Contains(qualifier.Quality),
             "Supertype" => (traits.Supertypes ?? obj.Card.Supertypes).Contains(qualifier.Quality),
             // "Colorless creature", "permanents that are one or more colors" (not colorless): no color at all.
             "ManaColor" => Colors.OfName(qualifier.Quality) is { } color ? traits.Colors.Contains(color) : qualifier.Quality == "Colorless" && traits.Colors.Count == 0,
@@ -632,15 +632,16 @@ public static class Filters
             case Targeting targeting:
             {
                 var item = state.Stack.LastOrDefault(x => x.Spell == obj.Id) ?? state.Stack.LastOrDefault(x => x.Spell is null && x.Source == obj.Id);
-                if (item is null)
+                var chosenTargets = item?.Targets ?? (ctx?.TargetsBySelector.Values.SelectMany(x => x).ToImmutableList() ?? ImmutableList<TargetRef>.Empty);
+                if (item is null && chosenTargets.Count == 0)
                     return false;
                 // "With a single target".
-                if (targeting.Count == "OnlyASingle" && item.Targets.Count != 1)
+                if (targeting.Count == "OnlyASingle" && chosenTargets.Count != 1)
                     return false;
                 if (targeting.Target is null)
-                    return item.Targets.Count > 0;
+                    return chosenTargets.Count > 0;
                 // "That targets only this creature": every target it has is this one.
-                Func<Func<TargetRef, bool>, bool> each = targeting.Count == "Only" ? test => item.Targets.Count > 0 && item.Targets.All(test) : item.Targets.Any;
+                Func<Func<TargetRef, bool>, bool> each = targeting.Count == "Only" ? test => chosenTargets.Count > 0 && chosenTargets.All(test) : chosenTargets.Any;
                 return each(target => targeting.Target switch
                 {
                     Self => target.Object == source,

@@ -484,12 +484,17 @@ public sealed partial class Game
     public static int CombatsBegun(GameState state) => state.ThisTurnEventList.Count(x => x is StepBegan { Step: Step.BeginCombat });
 
     /// <summary>The step "skip your next … step" names, for the steps the engine can skip (a whole combat is its beginning step).</summary>
+    /// <summary>Whether <paramref name="replacement"/> is an optional step-skip replacement ("if you would begin your draw step, you may skip that step instead. if you do, you gain 2 life").</summary>
+    public static bool IsStepSkipReplacement(Replacement replacement) =>
+        replacement is { Would: PhaseEvent { At.Phase: var phase }, Instead: Instead { Effect: Optional { Effect: Sequence { Steps: [MTGRulesIR.Model.Skip, ..] } } } }
+        && SkippableStep(phase) is not null;
+
     /// <summary>Whether a permanent's standing skip ("skip your draw step", "players skip their upkeep steps") covers this step of this player's.</summary>
     bool StaticallySkipped(PlayerId active, Step step)
     {
         foreach (var (effect, source) in Characteristics.ActiveStatics(State).ToList())
         {
-            if (effect is not Skip skip || SkippableStep(skip.Phase?.Phase) != step)
+            if (effect is not MTGRulesIR.Model.Skip skip || SkippableStep(skip.Phase?.Phase) != step)
                 continue;
             var ctx = EffectContext.Snapshot(State, source.Controller, source.Id);
             var players = skip.Player is not null ? Resolver.Players(skip.Player, ctx)
@@ -498,6 +503,21 @@ public sealed partial class Game
             if (players.Contains(active))
                 return true;
         }
+        // "If you would begin your draw step, you may skip that step instead. If you do, you gain 2 life." (Fasting).
+        foreach (var source in State.Battlefield.ToList())
+            foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<ReplacementAbility>())
+                if (ability.Effect is Replacement { Would: PhaseEvent { At: var at }, Instead: Instead { Effect: Optional { Effect: Sequence { Steps: { Count: >= 1 } steps } } } }
+                    && steps[0] is MTGRulesIR.Model.Skip && SkippableStep(at?.Phase) == step)
+                {
+                    var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+                    var players = at.Whose is { } whose && whose is not PlayerSelector { Kind: PlayerKind.ThatPlayer } ? Resolver.Players(whose, ctx) : [source.Controller];
+                    if (players.Contains(active) && Decide(new YesNo(active, $"Skip {step}?")).Yes)
+                    {
+                        foreach (var stepEffect in steps.Skip(1))
+                            ctx = Interpreter.Execute(stepEffect, ctx);
+                        return true;
+                    }
+                }
         return false;
     }
 
@@ -1149,6 +1169,17 @@ public sealed partial class Game
     /// <summary>A modal effect with its modes chosen by <paramref name="player"/>: the chosen modes' effects in sequence; any other effect as it is.</summary>
     (Effect Effect, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings) ResolveModes(Effect effect, PlayerId player, ManaCost entwine = null, ObjectId? source = null, ImmutableHashSet<string>.Builder castOptions = null)
     {
+        if (effect is Sequence { Steps.Count: >= 2 } seq && seq.Steps[^1] is ModalEffect or LetVariable { Effect: ModalEffect })
+        {
+            var (tail, tailBindings) = ResolveModes(seq.Steps[^1], player, entwine, source, castOptions);
+            return (new Sequence([.. seq.Steps.Take(seq.Steps.Count - 1), tail]), tailBindings);
+        }
+        int? xLimit = null;
+        if (effect is LetVariable { Name: "X", Definition: { } def, Effect: ModalEffect letModal })
+        {
+            xLimit = Math.Max(0, Quantities.Evaluate(def, EffectContext.Snapshot(State, player, source)) ?? 0);
+            effect = letModal;
+        }
         if (effect is not ModalEffect modal)
             return (effect, null);
 
@@ -1165,7 +1196,8 @@ public sealed partial class Game
             "Four" => (4, 4),
             "OneOrBoth" or "UpToTwo" => (count == "OneOrBoth" ? 1 : 0, 2),
             "OneOrMore" => (1, modal.Modes.Count),
-            "AnyNumber" or "UpToFour" or "UpToX" or "UpToThatMany" => (0, modal.Modes.Count),
+            "UpToX" => (0, xLimit ?? modal.Modes.Count),
+            "AnyNumber" or "UpToFour" or "UpToThatMany" => (0, modal.Modes.Count),
             _ => (1, 1),
         };
         max = Math.Min(max, modal.Modes.Count);

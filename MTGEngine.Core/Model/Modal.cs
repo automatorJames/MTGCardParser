@@ -107,6 +107,7 @@ public static class Modal
         EffectOf(ability) switch
         {
             ChooseModes choose => choose,
+            LetVariable { Effect: ChooseModes choose } => choose,
             Sequence { Steps: [.., ChooseModes choose] } => choose,
             _ => null,
         };
@@ -126,7 +127,9 @@ public static class Modal
     static Ability WithEffect(Ability ability, Effect modal)
     {
         Effect Replace(Effect effect) =>
-            effect is Sequence { Steps: [.., ChooseModes] } sequence ? new Sequence([.. sequence.Steps.Take(sequence.Steps.Count - 1), modal]) : modal;
+            effect is Sequence { Steps: [.., ChooseModes] } sequence ? new Sequence([.. sequence.Steps.Take(sequence.Steps.Count - 1), modal])
+            : effect is LetVariable { Effect: ChooseModes } let ? let with { Effect = modal }
+            : modal;
 
         return ability switch
         {
