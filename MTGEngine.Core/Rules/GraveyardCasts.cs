@@ -145,7 +145,7 @@ public sealed partial class Game
         var harmonize = ManaCost.Parse(string.Concat(symbols.Symbols)).WithX(0);
         var untapped = State.Battlefield.Where(x => x.Controller == player && !x.Tapped && Characteristics.Of(State, x) is { IsCreature: true, Power: > 0 }).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
         if (untapped.Count > 0 && Decide(new YesNo(player, $"Harmonize: tap a creature to reduce the cost of {obj.Card.Name} by its power?")).Yes
-            && Decide(new ChooseTargets(player, "Harmonize: tap a creature", untapped, 1, 1)).Targets?.FirstOrDefault(untapped.Contains) is { } picked && State.Object(picked.Object.Value) is { } tapped)
+            && Decide(new ChooseTargets(player, "Harmonize: tap a creature", untapped, 1, 1)).FirstOffered(untapped) is { } picked && State.Object(picked.Object.Value) is { } tapped)
         {
             Tap(tapped.Id);
             harmonize = harmonize.AdjustGeneric(-Math.Max(0, Characteristics.Of(State, tapped).Power));

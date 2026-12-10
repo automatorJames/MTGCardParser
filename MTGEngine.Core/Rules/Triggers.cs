@@ -1245,6 +1245,10 @@ public static class Triggers
             case Union union:
                 fits = union.Members.Any(member => Subject(trigger with { Subject = member }, id, source, after, before, under)?.Fires == true);
                 break;
+            // "When the chosen creature leaves the battlefield": what another of the permanent's abilities chose (Game.Linked).
+            case Reference named when Game.Linked(named, EffectContext.Snapshot(before ?? after, source.Controller, source.Id)) is { } linked:
+                fits = linked.Contains(TargetRef.Of(id));
+                break;
             default:
                 return null;
         }

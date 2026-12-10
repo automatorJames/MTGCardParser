@@ -21,7 +21,7 @@ public sealed partial class Game
                 .ToList();
             foreach (var group in namesakes)
             {
-                var kept = Decide(new ChooseTargets(player, "Legend rule: keep one", group, 1, 1)).Targets?.FirstOrDefault(group.Contains) ?? group[0];
+                var kept = Decide(new ChooseTargets(player, "Legend rule: keep one", group, 1, 1)).FirstOffered(group, group[0]);
                 foreach (var other in group.Where(x => x != kept))
                     MoveToZone(other.Object.Value, Zone.Graveyard);
                 changed = true;

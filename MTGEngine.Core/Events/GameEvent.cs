@@ -267,13 +267,45 @@ public static class Reducer
         };
     }
 
+    /// <summary>
+    /// "Until the end of your next turn": as <paramref name="player"/>'s turn begins, what was held until the end of
+    /// their next turn (Interpreter.UntilEndOfNextTurnOf) is held until the end of this one, which then ends it as any
+    /// "until end of turn" ends (an extra turn of theirs is their next turn too).
+    /// </summary>
+    static GameState EndOfNextTurnBegins(GameState state, PlayerId player, int turn)
+    {
+        var at = Interpreter.UntilEndOfNextTurnOf(player);
+        int? Now(int? until) => until == at ? turn : until;
+        foreach (var copy in state.Objects.Values.Where(x => x.CopyUntilTurn == at || x.CopyLayers?.Any(layer => layer.UntilTurn == at) == true).ToList())
+            state = state.WithObject(copy with { CopyUntilTurn = Now(copy.CopyUntilTurn), CopyLayers = copy.CopyLayers?.Select(layer => layer with { UntilTurn = Now(layer.UntilTurn) }).ToImmutableList() });
+        if (state.Players.Any(x => x.ManaKeptUntilTurn == at))
+            state = state with { Players = state.Players.Select(x => x.ManaKeptUntilTurn == at ? x with { ManaKeptUntilTurn = turn } : x).ToImmutableArray() };
+        return state with
+        {
+            Temporary = state.Temporary.Any(x => x.UntilEndOfTurn == at) ? state.Temporary.Select(x => x with { UntilEndOfTurn = Now(x.UntilEndOfTurn) }).ToImmutableList() : state.Temporary,
+            Delayed = state.DelayedTriggers.Any(x => x.ExpiresAfterTurn == at) ? state.DelayedTriggers.Select(x => x with { ExpiresAfterTurn = Now(x.ExpiresAfterTurn) }).ToImmutableList() : state.Delayed,
+            Shields = state.ShieldList.Any(x => x.ExpiresAfterTurn == at) ? state.ShieldList.Select(x => x with { ExpiresAfterTurn = Now(x.ExpiresAfterTurn) }).ToImmutableList() : state.Shields,
+            Permissions = state.PermissionList.Any(x => x.ExpiresAfterTurn == at) ? state.PermissionList.Select(x => x with { ExpiresAfterTurn = Now(x.ExpiresAfterTurn) }).ToImmutableList() : state.Permissions,
+            ZoneReplacements = state.ZoneReplacementList.Any(x => x.ExpiresAfterTurn == at) ? state.ZoneReplacementList.Select(x => x with { ExpiresAfterTurn = Now(x.ExpiresAfterTurn) }).ToImmutableList() : state.ZoneReplacements,
+            DrawReplacements = state.DrawReplacementList.Any(x => x.ExpiresAfterTurn == at) ? state.DrawReplacementList.Select(x => x with { ExpiresAfterTurn = Now(x.ExpiresAfterTurn) }).ToImmutableList() : state.DrawReplacements,
+            PlayRestrictions = state.PlayRestrictionList.Any(x => x.ExpiresAfterTurn == at) ? state.PlayRestrictionList.Select(x => x with { ExpiresAfterTurn = Now(x.ExpiresAfterTurn) }).ToImmutableList() : state.PlayRestrictions,
+            Unpreventable = state.UnpreventableList.Any(x => x.ExpiresAfterTurn == at) ? state.UnpreventableList.Select(x => x with { ExpiresAfterTurn = Now(x.ExpiresAfterTurn) }).ToImmutableList() : state.Unpreventable,
+            LifeGainBans = state.LifeGainBanList.Any(x => x.ExpiresAfterTurn == at) ? state.LifeGainBanList.Select(x => x with { ExpiresAfterTurn = Now(x.ExpiresAfterTurn) }).ToImmutableList() : state.LifeGainBans,
+            CostChanges = state.CostChanges?.Any(x => x.ExpiresAfterTurn == at) == true ? state.CostChanges.Select(x => x with { ExpiresAfterTurn = Now(x.ExpiresAfterTurn) }).ToImmutableList() : state.CostChanges,
+            ControlEffects = state.ControlEffects?.Any(x => x.ExpiresAfterTurn == at) == true ? state.ControlEffects.Select(x => x with { ExpiresAfterTurn = Now(x.ExpiresAfterTurn) }).ToImmutableList() : state.ControlEffects,
+        };
+    }
+
     static GameState ApplyCore(GameState state, GameEvent evt)
     {
         switch (evt)
         {
             // "Until your next turn" ends as that turn begins (UntilNextTurnEnds).
             case TurnBegan turn:
-                return UntilNextTurnEnds(state, turn.Player) with
+                // "Until the end of your next turn" now lasts through this turn (EndOfNextTurnBegins).
+                // (What follows reads the state those leave, so a delayed trigger held until this turn is gone with them.)
+                state = UntilNextTurnEnds(EndOfNextTurnBegins(state, turn.Player, turn.Turn), turn.Player);
+                return state with
                 {
                     Turn = turn.Turn,
                     ActivePlayer = turn.Player,

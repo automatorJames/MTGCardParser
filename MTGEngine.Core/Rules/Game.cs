@@ -1883,8 +1883,9 @@ public sealed partial class Game
             var loyaltyCounts = _lastTargetCounts;
             if (ActivationCost(obj, _noMana, loyalty.Effect, player, loyaltyTargets) is { IsFree: false } tax && !Pay(player, tax, purpose: new ManaPayment.Purpose(Activating: obj)))
                 return;
+            // The loyalty cost is paid as a cost, not put by an effect ("if an effect would put one or more counters …" doesn't see it).
             if (change != 0)
-                Emit(new CountersChanged(source, "loyalty", change));
+                AsCost(() => { Emit(new CountersChanged(source, "loyalty", change)); return true; });
             var loyaltyItem = new StackItem(State.NextStackId, player, source, StackKind.Activated, [loyaltyEffect], loyaltyTargets, 0, Description: $"{obj.Card.Name} [{change:+#;-#;0}]", AbilityIndex: index, Bindings: loyaltyBindings, TargetCounts: loyaltyCounts);
             Emit(new AbilityActivated(loyaltyItem));
             return;
@@ -2152,7 +2153,7 @@ public sealed partial class Game
                 var left = candidates.Where(c => candidates.Any(o => !o.Equals(c) && Alike(c, o))).ToImmutableList();
                 while (alike.Count < slot.Count && left.Count > 0)
                 {
-                    alike.Add(Decide(new ChooseTargets(picker, "Choose a target", left, 1, 1, source, slot.Selector)).Targets?.FirstOrDefault(left.Contains) ?? left[0]);
+                    alike.Add(Decide(new ChooseTargets(picker, "Choose a target", left, 1, 1, source, slot.Selector)).FirstOffered(left, left[0]));
                     left = left.Where(c => !alike.Contains(c) && alike.All(a => Alike(a, c))).ToImmutableList();
                 }
                 if (alike.Count < Math.Max(exactly, slot.UpTo ? 0 : 2))
@@ -2196,7 +2197,7 @@ public sealed partial class Game
                         return null;
                     candidates = enough;
                 }
-                var first = Decide(new ChooseTargets(picker, "Choose a target", candidates, 1, 1, source, slot.Selector)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+                var first = Decide(new ChooseTargets(picker, "Choose a target", candidates, 1, 1, source, slot.Selector)).FirstOffered(candidates, candidates[0]);
                 var whose = first.IsObject ? State.Object(first.Object.Value)?.Controller : null;
                 candidates = candidates.Where(c => c.Equals(first) || c.IsObject && State.Object(c.Object.Value)?.Controller == whose).ToImmutableList();
                 max = Math.Min(slot.Count, candidates.Count);
@@ -2216,6 +2217,33 @@ public sealed partial class Game
 
     /// <summary>How many targets each slot took in the last <see cref="ChooseTargetsFor"/>, for the stack item made from it.</summary>
     ImmutableList<int> _lastTargetCounts = [];
+
+    /// <summary>
+    /// A reflexive trigger ("when you do, …", rule 603.12) chooses its targets as it's put on the stack, after what set it
+    /// off was done: "when you pay this cost one or more times, … up to that many target lands" counts the payments. The
+    /// targets its effect names (none of them chosen with the ability that holds it, TargetSlots.Of), chosen now; null
+    /// where one it needs has no legal choice, so it does nothing.
+    /// </summary>
+    public EffectContext ChooseReflexiveTargets(Effect effect, EffectContext ctx)
+    {
+        // (A target named again by a binding chosen before is that one, not another to choose.)
+        var slots = TargetSlots.Of([effect]).Where(slot => !ctx.TargetsBySelector.ContainsKey(slot.Selector) && !(slot.Binding is { } named && ctx.Bindings?.ContainsKey(named) == true))
+            .Select(slot => slot.Selector is ObjectSelector { Count: Special { Kind: "ThatMany" } } ? slot with { Sized = new Fixed(Math.Max(0, ctx.LastAmount)) } : slot)
+            .ToList();
+        if (slots.Count == 0)
+            return ctx;
+        var targets = ChooseTargetsFor(slots, ctx.Controller, ctx.Source, ctx.X, about: ctx.TriggerSubject, amount: ctx.LastAmount);
+        if (targets is null)
+            return null;
+        var chosen = new Dictionary<IrNode, ImmutableList<TargetRef>>(ctx.TargetsBySelector, ReferenceEqualityComparer.Instance);
+        var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
+        foreach (var (node, picked) in TargetSlots.BySlot(slots, targets, _lastTargetCounts))
+            chosen[node] = picked;
+        foreach (var slot in slots)
+            if (slot.Binding is { } binding)
+                bindings[binding] = chosen.GetValueOrDefault(slot.Selector) ?? [];
+        return ctx with { TargetsBySelector = chosen, Bindings = bindings };
+    }
 
     /// <summary>The life the last payment took for Phyrexian symbols ("if life was paid, this planeswalker enters with two fewer loyalty counters").</summary>
     public int LastLifeForMana { get; private set; }
@@ -2474,7 +2502,7 @@ public sealed partial class Game
         var creatures = State.Battlefield.Where(x => x.Controller == controller && Characteristics.Of(State, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
         if (creatures.Count == 0 || !Decide(new YesNo(controller, $"Cipher: exile {spell.Card.Name} encoded on a creature you control?")).Yes)
             return false;
-        var host = Decide(new ChooseTargets(controller, "Cipher: choose the creature to encode it on", creatures, 1, 1)).Targets?.FirstOrDefault(creatures.Contains) ?? creatures[0];
+        var host = Decide(new ChooseTargets(controller, "Cipher: choose the creature to encode it on", creatures, 1, 1)).FirstOffered(creatures, creatures[0]);
         MoveToZone(spell.Id, Zone.Exile);
         if (State.Object(spell.Id) is { Zone: Zone.Exile })
             Emit(new ChoiceRecorded(spell.Id, "EncodedOn", host.Object.Value.Value.ToString()));
@@ -2610,7 +2638,7 @@ public sealed partial class Game
                 .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
             if (candidates.Count == 0 || !Decide(new YesNo(entering.Controller, $"Soulbond: pair {entering.Card.Name} with another creature?")).Yes)
                 continue;
-            var partner = Decide(new ChooseTargets(entering.Controller, "Soulbond: choose the creature to pair with", candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+            var partner = Decide(new ChooseTargets(entering.Controller, "Soulbond: choose the creature to pair with", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
             Emit(new Paired(entering.Id, partner.Object.Value));
             changed = true;
         }

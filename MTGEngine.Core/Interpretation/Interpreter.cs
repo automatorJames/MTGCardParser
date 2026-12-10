@@ -577,8 +577,10 @@ public static class Interpreter
 
             case WhenDone done:
             {
-                var players = Resolver.Players(done.Player, ctx);
-                return game.LastOptionalTaken ? Execute(done.Effect, ctx) : ctx;
+                if (!game.LastOptionalTaken)
+                    return ctx;
+                // Its targets are chosen now, after what was done ("up to that many target …"), not with the ability that holds it.
+                return game.ChooseReflexiveTargets(done.Effect, ctx) is { } reflexive ? Execute(done.Effect, reflexive) : ctx;
             }
 
             case DealDamage damage:
@@ -598,6 +600,9 @@ public static class Interpreter
                 // "Up to two target creatures each deal damage …" with none chosen deals none.
                 if (damage.Source is not (null or Self) && sources.Count == 0)
                     return ctx;
+                // "Each creature deals damage equal to its power to …": several sources' damage dealt at once, so a "prevent the
+                // next N damage" shield meeting more than one of them prevents what its player chooses (615.7, Game.DealDamageAtOnce).
+                List<(ObjectId Source, TargetRef Target, int Amount)> together = each && sources.Count > 1 ? [] : null;
                 foreach (var source in each ? sources.Select(x => (ObjectId?)x) : [sources.Count > 0 ? sources[0] : ctx.Source])
                 foreach (var portion in damage.Portions)
                 {
@@ -632,7 +637,10 @@ public static class Interpreter
                         foreach (var player in targets)
                             if (Quantities.Evaluate(portion.Amount, own with { Last = [player], Acting = player.Player }) is > 0 and var share)
                             {
-                                game.DealDamage(source, player, share, combat: false);
+                                if (together is not null)
+                                    together.Add((source.Value, player, share));
+                                else
+                                    game.DealDamage(source, player, share, combat: false);
                                 total += share;
                                 hit.Add(player);
                             }
@@ -670,14 +678,28 @@ public static class Interpreter
                             hit.Add(targets[n]);
                             continue;
                         }
-                        // What is dealt beyond what's lethal, as it was dealt (rule 120.4a): after prevention, with deathtouch, to a planeswalker beyond its loyalty.
-                        var mark = game.Log.Count;
-                        game.DealDamage(source, targets[n], shares[n], combat: false);
-                        excess += ExcessSince(game, mark, targets[n]);
+                        // "Each creature deals damage equal to its power": several sources' damage dealt at once (615.7), its excess
+                        // counted against what the others deal the same creature too.
+                        if (together is not null)
+                        {
+                            var already = together.Where(x => x.Target == targets[n]).Sum(x => x.Amount);
+                            if (targets[n].IsObject && game.State.Object(targets[n].Object.Value) is { } victim2 && Characteristics.Of(game.State, victim2) is { IsCreature: true } victimTraits)
+                                excess += Math.Max(0, shares[n] - Math.Max(0, victimTraits.Toughness - victim2.Damage - already));
+                            together.Add((source.Value, targets[n], shares[n]));
+                        }
+                        else
+                        {
+                            // What is dealt beyond what's lethal, as it was dealt (rule 120.4a): after prevention, with deathtouch, to a planeswalker beyond its loyalty.
+                            var mark = game.Log.Count;
+                            game.DealDamage(source, targets[n], shares[n], combat: false);
+                            excess += ExcessSince(game, mark, targets[n]);
+                        }
                         total += shares[n];
                         hit.Add(targets[n]);
                     }
                 }
+                if (together is { Count: > 0 })
+                    game.DealDamageAtOnce(together, combat: false);
                 return ctx with { LastAmount = total, Excess = excess, Last = hit.Count > 0 ? hit.ToImmutableList() : ctx.Last };
             }
 
@@ -2386,7 +2408,7 @@ public static class Interpreter
                 if (originals.Count == 0)
                     return ctx;
                 var options = originals.Select(TargetRef.Of).ToImmutableList();
-                var picked = options.Count == 1 ? options[0] : game.Decide(new ChooseTargets(ctx.Controller, "Choose what to copy", options, 1, 1)).Targets?.FirstOrDefault(options.Contains) ?? options[0];
+                var picked = options.Count == 1 ? options[0] : game.Decide(new ChooseTargets(ctx.Controller, "Choose what to copy", options, 1, 1)).FirstOffered(options, options[0]);
                 if (state.Object(picked.Object.Value) is not { } original)
                     return ctx;
                 // "Except it has this ability": the ability being resolved, read before the copy replaces the card's abilities.
@@ -2637,6 +2659,25 @@ public static class Interpreter
                 foreach (var color in Colors.All.Where(c => Resolver.Objects(colored, ctx).Select(state.Object).Any(x => x is not null && Characteristics.Of(state, x).Colors.Contains(c))).ToList())
                     game.Emit(new ManaAdded(ctx.Controller, color, amount, Source: ctx.Source));
                 return ctx;
+            }
+
+            // "For each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment,
+            // and a planeswalker": a choice for each player in turn, "that player" being that one; what was chosen and left from
+            // all of them together after ("then each player sacrifices the rest").
+            case ForEachOf { Count: CountOf { Of: ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } players }, Effect: ChooseEffect { Chooser: PlayerSelector { Kind: PlayerKind.You }, From: { Count: > 0 } from } choice }
+                when from.All(x => x is ObjectSelector { Quantifier: not Quantifier.Target }):
+            {
+                ImmutableList<TargetRef> all = [], left = [];
+                foreach (var player in Resolver.Players(players, ctx).ToList())
+                {
+                    var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
+                    if (players.Binding is { } binding)
+                        bindings[binding] = [TargetRef.Of(player)];
+                    var made = Execute(choice, ctx with { Last = [TargetRef.Of(player)], Bindings = bindings, Chosen = null });
+                    all = all.AddRange((made.Affected ?? []).Where(x => !all.Contains(x)));
+                    left = left.AddRange((made.Rest ?? []).Where(x => !left.Contains(x)));
+                }
+                return ctx with { Affected = all, Last = all, Chosen = all, Rest = left.Where(x => !all.Contains(x)).ToImmutableList() };
             }
 
             case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
@@ -3413,8 +3454,11 @@ public static class Interpreter
         duration switch
         {
             null or RestOfGame => -1,
-            // "Until the end of your next turn": the next turn that's yours (the lowering marks it as the end of your turn).
-            UntilPhase { Phase: { Phase: "Turn", Part: "End", Whose: PlayerSelector { Kind: PlayerKind.You } } } => NextTurnOf(state, you ?? state.ActivePlayer),
+            // "Until the end of your next turn": through that player's next turn, whenever it comes (an extra turn of theirs
+            // first), which then ends it as it ends (Reducer.EndOfNextTurnBegins). The lowering marks it as the end of your
+            // turn, or as your next end of turn.
+            UntilPhase { Phase: { Phase: "Turn", Part: "End", Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilEndOfNextTurnOf(you ?? state.ActivePlayer),
+            UntilPhase { Phase: { Phase: "EndOfTurn", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilEndOfNextTurnOf(you ?? state.ActivePlayer),
             ThisTurn => state.Turn,
             UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" } => state.Turn,
             // "Until end of combat": this turn at the latest; an effect held as a lasting one ends with the combat (Hold).
@@ -3439,6 +3483,14 @@ public static class Interpreter
     public static int UntilNextTurnOf(PlayerId player) => UntilNextTurnBase - player.Value;
 
     const int UntilNextTurnBase = int.MaxValue - 64;
+
+    /// <summary>
+    /// The end of "until the end of your next turn" for <paramref name="player"/>: kept apart for each player like
+    /// <see cref="UntilNextTurnOf"/>; as that player's next turn begins it becomes that turn's number (Reducer.EndOfNextTurnBegins).
+    /// </summary>
+    public static int UntilEndOfNextTurnOf(PlayerId player) => UntilEndOfNextTurnBase - player.Value;
+
+    const int UntilEndOfNextTurnBase = int.MaxValue - 128;
 
     /// <summary>The number of <paramref name="player"/>'s next turn after this one, in turn order.</summary>
     static int NextTurnOf(GameState state, PlayerId player)
@@ -4001,7 +4053,11 @@ public static class Interpreter
             // "Choose a creature you control and an opponent. … that opponent gains control of that creature": the name the
             // choice is bound to is what was picked, not every candidate the pool held.
             if (objects.Binding is { } chosenBinding)
+            {
                 ctx.Binds[chosenBinding] = picked;
+                // "… When the chosen creature leaves the battlefield, …": noted where another ability names it (Game.Linked).
+                game.NoteLinked(ctx, chosenBinding, picked);
+            }
             return ctx with { Affected = picked, Last = picked, Chosen = chosen, Rest = pool.Select(TargetRef.Of).Where(x => !picked.Contains(x)).ToImmutableList() };
         }
 

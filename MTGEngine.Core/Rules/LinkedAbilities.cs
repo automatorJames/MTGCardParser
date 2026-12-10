@@ -62,6 +62,17 @@ public sealed partial class Game
                 Emit(new ChoiceRecorded(holder.Id, LinkedChoice + binding, string.Join(',', chosen.Select(Written))));
     }
 
+    /// <summary>
+    /// "When this creature enters, choose a creature an opponent controls. … When the chosen creature leaves the battlefield,
+    /// …": a choice made as the ability resolves (not a target), noted on the permanent where another of its abilities names it.
+    /// </summary>
+    public void NoteLinked(EffectContext ctx, string binding, ImmutableList<TargetRef> chosen)
+    {
+        if (ctx.Source is not { } source || State.Object(source) is not { Zone: Zone.Battlefield } holder || !LinkedBindings(holder.Card).Contains(binding))
+            return;
+        Emit(new ChoiceRecorded(holder.Id, LinkedChoice + binding, string.Join(',', chosen.Select(Written))));
+    }
+
     static string Written(TargetRef what) =>
         what.IsPlayer ? $"P{what.Player.Value.Value}" : what.IsObject ? $"O{what.Object.Value.Value}" : "";
 

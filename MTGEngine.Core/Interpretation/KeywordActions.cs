@@ -111,7 +111,7 @@ public static class KeywordActions
                         break;
                     var least = mine.Min(x => Characteristics.Of(ctx.State, x).Toughness);
                     var candidates = mine.Where(x => Characteristics.Of(ctx.State, x).Toughness == least).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
-                    var chosen = candidates.Count == 1 ? candidates[0] : game.Decide(new ChooseTargets(ctx.Controller, "Bolster", candidates, 1, 1)).Targets?.FirstOrDefault() ?? candidates[0];
+                    var chosen = candidates.Count == 1 ? candidates[0] : game.Decide(new ChooseTargets(ctx.Controller, "Bolster", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
                     if (chosen.IsObject)
                         game.Emit(new CountersChanged(chosen.Object.Value, "+1/+1", amount));
                     break;
@@ -198,14 +198,14 @@ public static class KeywordActions
                     var candidates = Beholdable(beheld, ctx);
                     if (candidates.Count == 0)
                         break;
-                    var chosen = candidates.Count == 1 ? candidates[0] : game.Decide(new ChooseTargets(ctx.Controller, "Behold", candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+                    var chosen = candidates.Count == 1 ? candidates[0] : game.Decide(new ChooseTargets(ctx.Controller, "Behold", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
                     ctx = ctx with { Last = [chosen], Affected = [chosen] };
                     break;
                 }
                 // Detain: until your next turn, the permanents can't attack or block and their activated abilities can't be activated.
                 case "Detain" when action.Objects is { } detained:
                 {
-                    var until = Interpreter.UntilTurn(new UntilPhase(new PhaseRef("Turn", Part: "End", Whose: new PlayerSelector(PlayerKind.You))), ctx.State, ctx.Controller) - 1;
+                    var until = Interpreter.UntilNextTurnOf(ctx.Controller);
                     foreach (var id in Resolver.Objects(detained, ctx))
                         game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, [], until, Restrictions: ["Attack", "Block", "Activate"])));
                     break;
@@ -222,7 +222,7 @@ public static class KeywordActions
                     var tokens = ctx.State.Battlefield.Where(x => x.Controller == ctx.Controller && x.IsToken && Characteristics.Of(ctx.State, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                     if (tokens.Count == 0)
                         break;
-                    var chosen = tokens.Count == 1 ? tokens[0] : game.Decide(new ChooseTargets(ctx.Controller, "Populate", tokens, 1, 1)).Targets?.FirstOrDefault() ?? tokens[0];
+                    var chosen = tokens.Count == 1 ? tokens[0] : game.Decide(new ChooseTargets(ctx.Controller, "Populate", tokens, 1, 1)).FirstOffered(tokens, tokens[0]);
                     if (chosen.IsObject && ctx.State.Object(chosen.Object.Value) is { } original)
                         game.CreateCopyToken(original.Card, ctx.Controller);
                     break;
@@ -383,7 +383,7 @@ public static class KeywordActions
                     var own = ctx.State.Battlefield.Where(x => x.Controller == ctx.Controller && Characteristics.Of(ctx.State, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                     if (own.Count == 0)
                         break;
-                    var pick = own.Count == 1 ? own[0] : game.Decide(new ChooseTargets(ctx.Controller, $"Blight {amount}: choose a creature you control", own, 1, 1)).Targets?.FirstOrDefault(own.Contains) ?? own[0];
+                    var pick = own.Count == 1 ? own[0] : game.Decide(new ChooseTargets(ctx.Controller, $"Blight {amount}: choose a creature you control", own, 1, 1)).FirstOffered(own, own[0]);
                     game.Emit(new CountersChanged(pick.Object.Value, "-1/-1", amount, ctx.Controller));
                     actedOn = pick.Object;
                     ctx = ctx with { Last = [pick], Affected = [pick] };
@@ -396,7 +396,7 @@ public static class KeywordActions
                     var hand = ctx.State.Player(ctx.Controller).Hand.Select(TargetRef.Of).ToImmutableList();
                     if (hand.Count == 0)
                         break;
-                    var pick = hand.Count == 1 ? hand[0] : game.Decide(new ChooseTargets(ctx.Controller, "Discard", hand, 1, 1)).Targets?.FirstOrDefault(hand.Contains) ?? hand[0];
+                    var pick = hand.Count == 1 ? hand[0] : game.Decide(new ChooseTargets(ctx.Controller, "Discard", hand, 1, 1)).FirstOffered(hand, hand[0]);
                     var discarded = pick.Object.Value;
                     var nonland = ctx.State.Object(discarded)?.Card.IsLand == false;
                     game.Discard(ctx.Controller, discarded, ctx.Controller);
@@ -491,7 +491,7 @@ public static class KeywordActions
                     var creatures = state.Battlefield.Where(x => x.Controller == ctx.Controller && Characteristics.Of(state, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                     if (creatures.Count > 0 && game.Decide(new YesNo(ctx.Controller, "Exploit: sacrifice a creature?")).Yes)
                     {
-                        var picked = game.Decide(new ChooseTargets(ctx.Controller, "Exploit: choose a creature to sacrifice", creatures, 1, 1)).Targets?.FirstOrDefault(creatures.Contains) ?? creatures[0];
+                        var picked = game.Decide(new ChooseTargets(ctx.Controller, "Exploit: choose a creature to sacrifice", creatures, 1, 1)).FirstOffered(creatures, creatures[0]);
                         if (game.Sacrifice(ctx.Controller, picked.Object.Value))
                         {
                             eaten = picked.Object.Value;

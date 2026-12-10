@@ -789,6 +789,11 @@ public static class TargetSlots
             foreach (var lasting in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<Lasting>())
                 if (lasting.Effect is Delayed { Effect: { } fires })
                     later.UnionWith(MTGRulesIR.Lowering.NodeWalker.Nodes(fires, x => x is not Ability));
+        // "You may pay {1}{g} any number of times. When you pay this cost one or more times, … up to that many target lands":
+        // a reflexive trigger chooses its targets when it triggers, after the payment (603.12, Game.ChooseReflexiveTargets).
+        foreach (var root in roots)
+            foreach (var done in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<WhenDone>())
+                later.UnionWith(MTGRulesIR.Lowering.NodeWalker.Nodes(done.Effect, x => x is not Ability));
         // "Whenever an artifact, creature, or enchantment enters, its controller chooses target permanent another player
         // controls …": a target the ability's controller doesn't choose.
         var choosers = new Dictionary<IrNode, Selector>(ReferenceEqualityComparer.Instance);
@@ -952,7 +957,7 @@ public static class TargetSlots
         Characteristics theirs = null;
         foreach (var keyword in traits.Keywords)
             if (keyword.StartsWith(KeywordAbilities.HexproofFrom, StringComparison.Ordinal)
-                && Keywords.QualityCovers(state, keyword[KeywordAbilities.HexproofFrom.Length..], targeter, theirs ??= Characteristics.Of(state, targeter, withStatics: false), obj.Controller, obj, traits))
+                && Keywords.QualityCovers(state, keyword[KeywordAbilities.HexproofFrom.Length..], targeter, theirs ??= Characteristics.Of(state, targeter), obj.Controller, obj, traits))
                 return true;
         return false;
     }

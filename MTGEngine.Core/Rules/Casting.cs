@@ -618,7 +618,7 @@ public sealed partial class Game
         if (fodder.Count == 0 || cost is not PayMana symbols)
             return false;
         var candidates = fodder.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
-        var picked = Decide(new ChooseTargets(player, $"Emerge: sacrifice a creature to cast {obj.Card.Name}", candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+        var picked = Decide(new ChooseTargets(player, $"Emerge: sacrifice a creature to cast {obj.Card.Name}", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
         var eaten = State.Object(picked.Object.Value);
         if (eaten is null || !Sacrifice(player, eaten.Id))
             return false;

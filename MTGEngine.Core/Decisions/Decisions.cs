@@ -39,6 +39,16 @@ public sealed record DecisionResponse(int Index = 0, ImmutableList<TargetRef> Ta
     public static DecisionResponse Choose(int index) => new(index);
     public static DecisionResponse Of(IEnumerable<TargetRef> targets) => new(Targets: targets.ToImmutableList());
     public static DecisionResponse Of(IEnumerable<ObjectId> objects) => new(Objects: objects.ToImmutableList());
+
+    /// <summary>
+    /// The first target answered that was among those <paramref name="offered"/>, else <paramref name="fallback"/>: an
+    /// answer naming only something not offered (or nothing) takes the fallback, not an empty target.
+    /// </summary>
+    public TargetRef FirstOffered(IEnumerable<TargetRef> offered, TargetRef fallback) => FirstOffered(offered) ?? fallback;
+
+    /// <summary>The first target answered that was among those <paramref name="offered"/>; null where there is none.</summary>
+    public TargetRef? FirstOffered(IEnumerable<TargetRef> offered) =>
+        Targets?.Where(offered.Contains).Select(x => (TargetRef?)x).FirstOrDefault();
 }
 
 public interface IDecisionMaker

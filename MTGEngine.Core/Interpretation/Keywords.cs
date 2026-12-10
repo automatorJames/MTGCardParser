@@ -39,7 +39,8 @@ public static class Keywords
     {
         if (source is null || !traits.HasKeyword("Protection"))
             return false;
-        var theirs = Characteristics.Of(state, source, withStatics: false);
+        // The source as it is, continuous effects and all: "protection from black" stops a creature a static ability made black.
+        var theirs = Characteristics.Of(state, source);
         foreach (var keyword in traits.Keywords.Where(x => x.StartsWith(ProtectionFrom, StringComparison.Ordinal)))
             if (QualityCovers(state, keyword[ProtectionFrom.Length..], source, theirs, protectedObj.Controller, protectedObj, traits))
                 return true;
@@ -72,7 +73,7 @@ public static class Keywords
             "CreaturesYourOpponentsControl" => theirs.IsCreature && source.Controller != controller,
             // "Each creature has protection from its colors."
             "EachOfItsColors" or "ItsColors" => holderTraits is not null && holderTraits.Colors.Any(theirs.Colors.Contains),
-            "EachColorAmongPermanentsYouControl" => state.Battlefield.Where(x => x.Controller == controller).SelectMany(x => Characteristics.Of(state, x, withStatics: false).Colors).Any(theirs.Colors.Contains),
+            "EachColorAmongPermanentsYouControl" => state.Battlefield.Where(x => x.Controller == controller).SelectMany(x => Characteristics.Of(state, x).Colors).Any(theirs.Colors.Contains),
             // "From spells that are one or more colors": a colored spell (on the stack, or being cast), not a colored permanent.
             "SpellsThatAreOneOrMoreColors" => source.Zone != Zone.Battlefield && theirs.Colors.Count > 0,
             "InstantSpells" => theirs.Types.Contains("Instant"),

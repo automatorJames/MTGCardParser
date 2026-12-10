@@ -86,6 +86,6 @@ public sealed partial class Game
         var candidates = State.Battlefield.Where(x => Characteristics.Of(State, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
         if (candidates.Count == 0)
             return null;
-        return (Decide(new ChooseTargets(player, prompt, candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0]).Object;
+        return (Decide(new ChooseTargets(player, prompt, candidates, 1, 1)).FirstOffered(candidates, candidates[0])).Object;
     }
 }

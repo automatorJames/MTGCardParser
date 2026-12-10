@@ -217,7 +217,8 @@ public enum Zone { Battlefield, Hand, Library, Graveyard, Exile, Stack, Command,
 public enum Comparison { Equal, Less, LessOrEqual, Greater, GreaterOrEqual, Odd, Even }
 
 /// <summary>Kinds of object the lowering names itself, beside the grammar's card types: "card", "spell", "counter", "any target".</summary>
-public enum ObjectKind { Card, Spell, Any, Counter, Token, Permanent, Player, CardName, ManaSpent, Source, Ability, Cost, Door, Pile, Target, Copy, Damage }
+/// <remarks><see cref="Effect"/>: "if an effect would put one or more counters …", the subject of an event done by an effect (not as a cost).</remarks>
+public enum ObjectKind { Card, Spell, Any, Counter, Token, Permanent, Player, CardName, ManaSpent, Source, Ability, Cost, Door, Pile, Target, Copy, Damage, Effect }
 
 /// <summary>Events the lowering names beyond the turn's: the last counter being removed.</summary>
 public enum EventKind { LastCounterRemoved, UnlockThisDoor, ClassBecomesLevel, Expend, DayNightChanged }

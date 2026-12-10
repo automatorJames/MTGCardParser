@@ -218,7 +218,7 @@ public sealed partial class Game
                 if (candidates.Count == 0)
                     return ([], null);
                 // Named as a target so agents treat the choice as a hostile one: the source whose damage is being stopped or sent back.
-                var picked = Decide(new ChooseTargets(ctx.Controller, "Choose a target source", candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+                var picked = Decide(new ChooseTargets(ctx.Controller, "Choose a target source", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
                 return ([picked], null);
             }
             default:

@@ -68,7 +68,7 @@ public sealed partial class Game
         Characteristics theirs = null;
         bool Covers(string named, GameObject holder) =>
             named.StartsWith(Keywords.ProtectionFrom, StringComparison.Ordinal)
-            && Keywords.QualityCovers(state, named[Keywords.ProtectionFrom.Length..], source, theirs ??= Characteristics.Of(state, source, withStatics: false), player, holder, null);
+            && Keywords.QualityCovers(state, named[Keywords.ProtectionFrom.Length..], source, theirs ??= Characteristics.Of(state, source), player, holder, null);
         foreach (var ban in state.LifeGainBanList)
             if (ban.Action is { } held && held.StartsWith(PlayerKeyword + Keywords.ProtectionFrom, StringComparison.Ordinal) && ban.Players.Contains(player) && Covers(held[PlayerKeyword.Length..], null))
                 return true;

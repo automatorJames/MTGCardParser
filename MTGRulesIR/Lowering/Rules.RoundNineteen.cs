@@ -11,12 +11,17 @@ public sealed partial class Lowerer
         // "If an effect would put one or more counters on a permanent you control, it puts twice that many of those
         // counters on that permanent instead", "if you would put one or more counters on a permanent or player, put twice
         // that many of each of those kinds of counters on that permanent or player instead": the event's subject is who
-        // puts them (none for "an effect"), and its counters go on what it names.
+        // puts them ("an effect" marked as such: not counters put as a cost), and its counters go on what it names.
         Rule<G.CounterPlacementReplacement>((g, ctx) =>
         {
             if (Lower(g.Counters, ctx) is not CounterSpec counters)
                 return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.CounterPlacementReplacement));
-            Selector placer = g.Placer.GetResolvedValue() is G.WhichPlayer who ? Player(who) : null;
+            Selector placer = g.Placer.GetResolvedValue() switch
+            {
+                G.WhichPlayer who => Player(who),
+                G.CounterPlacer.Effect => new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Effect), nameof(ObjectKind))])),
+                _ => null,
+            };
             Selector recipient = g.Recipient.GetResolvedValue() is G.PermanentOrPlayer
                 ? new Union([new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind("permanent")])), new PlayerSelector(PlayerKind.AnyPlayer)], Connective.Or)
                 : LowerAs<Selector>(g.Recipient, ctx);

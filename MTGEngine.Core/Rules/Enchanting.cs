@@ -89,7 +89,7 @@ public sealed partial class Game
             options.AddRange(State.Battlefield.Where(x => CouldEnchant(aura, x, controller)).Select(x => TargetRef.Of(x.Id)));
         if (options.Count == 0)
             return (null, null);
-        var chosen = options.Count == 1 ? options[0] : Decide(new ChooseTargets(controller, $"Choose what {aura.Card.Name} enchants", options.ToImmutableList(), 1, 1)).Targets?.FirstOrDefault(options.Contains) ?? options[0];
+        var chosen = options.Count == 1 ? options[0] : Decide(new ChooseTargets(controller, $"Choose what {aura.Card.Name} enchants", options.ToImmutableList(), 1, 1)).FirstOffered(options, options[0]);
         return chosen.IsPlayer ? (null, chosen.Player) : (chosen.Object, null);
     }
 }

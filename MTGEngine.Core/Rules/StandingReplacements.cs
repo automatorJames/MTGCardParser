@@ -75,6 +75,10 @@ public sealed partial class Game
             _ => false,
         };
 
+    /// <summary>"If an effect would put …": the event's subject marked as an effect (the lowering's <c>Effect</c> object kind), not a player.</summary>
+    public static bool ByAnEffect(WouldHappen would) =>
+        would.Subject is ObjectSelector { Filter.Kinds: [{ Value: "Effect" }] };
+
     /// <summary>What the counters of a "would be put on" are put on: the permanents or players the event names, or its subject where the event refers back to it.</summary>
     static Selector CountersGoOn(WouldHappen would, PutCounters put) =>
         put.Objects switch
@@ -339,6 +343,10 @@ public sealed partial class Game
         {
             var what = (PutCounters)would.What;
             if (what.Counters.Kind is { } named && !string.Equals(named, kind, StringComparison.OrdinalIgnoreCase))
+                continue;
+            // "If an effect would put one or more counters …": not counters put as a cost (a loyalty ability's +1, "put a -1/-1
+            // counter on this creature: …"). A planeswalker entering with its loyalty is given them by an effect, its own ability.
+            if (PayingCosts && ByAnEffect(would))
                 continue;
             var on = CountersGoOn(would, what);
             // "On a permanent or player": either.
