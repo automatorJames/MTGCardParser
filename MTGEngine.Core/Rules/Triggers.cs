@@ -33,6 +33,12 @@ public static class Triggers
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TriggeredAbility, object> _whileSuspended = new();
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, object> _suspendedCards = new();
 
+    /// <summary>Whether a triggered ability works from exile ("at the beginning of your upkeep, if this card is exiled with an egg counter on it, …"), excluding suspend's own.</summary>
+    static bool WorksFromExile(TriggeredAbility ability) =>
+        ability.If is IsInZone { Object: Self, Place: { Zone: nameof(Zone.Exile), State: not "Suspended" } }
+        || ability.Effect is Conditional { If: IsInZone { Object: Self, Place: { Zone: nameof(Zone.Exile), State: not "Suspended" } } }
+        || ability.Effect is Sequence { Steps: [Conditional { If: IsInZone { Object: Self, Place: { Zone: nameof(Zone.Exile), State: not "Suspended" } } }, ..] };
+
     /// <summary>"Whenever an opponent casts a spell, if this card is suspended, remove a time counter from it": a triggered ability that works while its card is suspended, in exile.</summary>
     public static bool WorksWhileSuspended(TriggeredAbility ability) =>
         (bool)_whileSuspended.GetValue(ability, x => MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(node => node is IsInZone { Object: Self, Place: { Zone: "Exile", State: "Suspended" } }));
@@ -91,13 +97,23 @@ public static class Triggers
 
         // "Whenever an opponent casts a spell, if this card is suspended, …": suspended cards in exile, for the abilities
         // that work there (the intervening "if" judged as it triggers here, and again as it resolves).
+        // "At the beginning of your upkeep, if this card is exiled with an egg counter on it, …": exiled cards with exile-zone triggers.
         HashSet<ObjectId> suspendedCards = [];
+        HashSet<ObjectId> exiledCards = [];
         foreach (var player in after.Players)
             foreach (var card in player.ZoneList(Zone.Exile).Select(after.Object))
-                if (card is not null && HasSuspendedTriggers(card.Card) && !sources.Any(x => x.Id == card.Id) && Game.IsSuspended(after, card))
+                if (card is not null && !sources.Any(x => x.Id == card.Id))
                 {
-                    sources.Add(card with { Controller = card.Owner });
-                    suspendedCards.Add(card.Id);
+                    if (HasSuspendedTriggers(card.Card) && Game.IsSuspended(after, card))
+                    {
+                        sources.Add(card with { Controller = card.Owner });
+                        suspendedCards.Add(card.Id);
+                    }
+                    else if (card.Card.Abilities.OfType<TriggeredAbility>().Any(WorksFromExile))
+                    {
+                        sources.Add(card with { Controller = card.Owner });
+                        exiledCards.Add(card.Id);
+                    }
                 }
 
         foreach (var source in sources)
@@ -119,6 +135,9 @@ public static class Triggers
                     continue;
                 // An ability about "this card is suspended" likewise works in exile and nowhere else.
                 if (WorksWhileSuspended(ability) != suspendedCards.Contains(source.Id) && (suspendedCards.Contains(source.Id) || source.Zone == Zone.Battlefield))
+                    continue;
+                // An ability about "if this card is exiled …" likewise works in exile and nowhere else (Darigaaz Reincarnated).
+                if (WorksFromExile(ability) != exiledCards.Contains(source.Id) && (exiledCards.Contains(source.Id) || source.Zone == Zone.Battlefield))
                     continue;
                 // "This ability triggers only once each turn": the limit follows the ability it limits.
                 if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits limits && limits.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))

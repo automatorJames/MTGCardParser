@@ -12,7 +12,7 @@ public sealed partial class Game
     public static readonly ImmutableHashSet<string> BarredActions =
     [
         "DrawCards", "DrawMoreThanOne", "SearchLibraries", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
-        "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts",
+        "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts", "ChangeLifeTotal",
         BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects,
     ];
 
@@ -112,7 +112,7 @@ public sealed partial class Game
 
     /// <summary>Whether <paramref name="player"/> can't pay life as a cost ("players can't pay life or sacrifice creatures to cast spells or activate abilities").</summary>
     public bool CantPayLife(PlayerId player) =>
-        Barred(player, "PayLifeOrSacrificeCreaturesAsCosts") || Barred(player, "PayLifeOrSacrificeNonlandPermanentsAsCosts");
+        Barred(player, "PayLifeOrSacrificeCreaturesAsCosts") || Barred(player, "PayLifeOrSacrificeNonlandPermanentsAsCosts") || Barred(player, "ChangeLifeTotal");
 
     /// <summary>Whether <paramref name="player"/> can't sacrifice <paramref name="permanent"/> as a cost: a creature, or a nonland permanent, under those rules.</summary>
     public bool CantSacrificeAsCost(PlayerId player, GameObject permanent)

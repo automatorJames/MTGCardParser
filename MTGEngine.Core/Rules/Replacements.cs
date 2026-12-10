@@ -512,6 +512,8 @@ public sealed partial class Game
                 to = found;
                 shuffle = move is ShuffleInto;
                 position = move switch { ChangeZone { To.Position: nameof(Position.Top) } => 0, ChangeZone { To.Position: "Third" } => 2, ChangeZone { To.Position: nameof(Position.Bottom) } => int.MaxValue, _ => -1 };
+                if (move is Exile { WithCounters: { } withCounters })
+                    then.Add(new PutCounters(new Reference(null, "it"), withCounters));
                 continue;
             }
             then.Add(step is WhenDone done ? done.Effect : step);

@@ -3557,7 +3557,7 @@ public sealed partial class Game
 
     public void ChangeLife(PlayerId player, int delta, string reason)
     {
-        if (delta == 0 || State.Player(player).Lost)
+        if (delta == 0 || State.Player(player).Lost || Barred(player, "ChangeLifeTotal"))
             return;
         if (delta > 0 && CantGainLife(player))
             return;
