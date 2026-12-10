@@ -323,6 +323,23 @@ public sealed record CardDefinition(
         var list = abilities.ToList();
         for (var i = list.Count - 1; i > 0; i--)
         {
+            // "You may cast target creature card in a graveyard this turn. When you cast it this turn, ..." (Havengul Lich).
+            if (list[i] is TriggeredAbility { If: null, Trigger: EffectEvent { Effect: PlayCard { Card: Reference { Text: "it" }, Duration: ThisTurn } } } castTrigger
+                && list.FindLastIndex(i - 1, k => k is SpellAbility or ActivatedAbility or LoyaltyAbility or TriggeredAbility
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(k).Any(n => n is PlayCard)) is var playChooser and >= 0)
+            {
+                Effect laterCast = new Delayed(new ObjectEvent(new Reference(null, "it"), ["Cast"], Only: "ThisTurn"), castTrigger.Effect);
+                list[playChooser] = list[playChooser] switch
+                {
+                    SpellAbility spell => spell with { Effect = new Sequence([spell.Effect, laterCast]) },
+                    ActivatedAbility activated => activated with { Effect = new Sequence([activated.Effect, laterCast]) },
+                    LoyaltyAbility loyalty => loyalty with { Effect = new Sequence([loyalty.Effect, laterCast]) },
+                    TriggeredAbility triggered => triggered with { Effect = new Sequence([triggered.Effect, laterCast]) },
+                    var other => other,
+                };
+                list.RemoveAt(i);
+                continue;
+            }
             if (list[i] is not TriggeredAbility { If: null, Trigger: ObjectEvent { Only: "ThisTurn" } when } trigger
                 || (when.Subject as Reference ?? when.Other as Reference) is not { Binding: { } binding } named)
                 continue;

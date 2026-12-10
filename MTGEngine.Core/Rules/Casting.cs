@@ -1226,7 +1226,13 @@ public sealed partial class Game
                     case RemoveCounters { Objects: null or Self } remove:
                         return self is not null && (remove.Counters.Kind is { } kind ? self.CountersOf(kind) : self.CounterMap.Values.Sum()) >= (remove.Counters.Count is Special { Kind: "All" } ? 0 : Count(remove.Counters.Count));
                     case RemoveCounters { Objects: ObjectSelector objects } remove:
-                        return Matching(objects, o => remove.Counters.Kind is { } kind ? o.CountersOf(kind) > 0 : o.CounterMap.Count > 0) >= 1;
+                    {
+                        var needed = remove.Counters.Count is Special { Kind: "All" } ? 0 : Count(remove.Counters.Count);
+                        int Have(GameObject o) => remove.Counters.Kind is { } kind ? o.CountersOf(kind) : o.CounterMap.Where(x => !IsMarkerCounter(x.Key)).Sum(x => x.Value);
+                        return objects.Quantifier == Quantifier.All
+                            ? Resolver.Objects(objects, ctx).Select(State.Object).Where(o => o is not null).Sum(Have) >= needed
+                            : Matching(objects, o => Have(o) >= needed) >= 1;
+                    }
                     case RemoveCounters { Objects: Union { Conjunction: Connective.Or, Members: var anyOf } } remove:
                         return anyOf.OfType<ObjectSelector>().Any(objects => Matching(objects, o => remove.Counters.Kind is { } kind ? o.CountersOf(kind) > 0 : o.CounterMap.Count > 0) >= 1);
                     case PutCounters { Objects: null or Self }:

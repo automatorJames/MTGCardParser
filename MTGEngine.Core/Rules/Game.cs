@@ -3280,8 +3280,10 @@ public sealed partial class Game
                 else if (State.DayNight == "Night")
                     Transform(id, toBack: true);
             }
-            // "This creature enters with x +1/+1 counters on it": the x the spell was cast with.
-            Entered(id, to, onEntry, obj.Zone == Zone.Stack ? obj.XPaid : 0);
+            // "This creature enters with x +1/+1 counters on it": the x the spell was cast with, and any cost bindings ("discarded card's mana value").
+            var entryBindings = obj.Zone == Zone.Stack && State.Stack.FirstOrDefault(x => x.Id == _resolvingItem && x.Spell == id)?.Bindings is { Count: > 0 } stackBindings
+                ? new Dictionary<string, ImmutableList<TargetRef>>(stackBindings) : null;
+            Entered(id, to, onEntry, obj.Zone == Zone.Stack ? obj.XPaid : 0, entryBindings);
             // A room's cast half has its door unlocked as it enters.
             if (obj.Zone == Zone.Stack)
                 UnlockEnteringDoor(id);
@@ -3295,11 +3297,11 @@ public sealed partial class Game
         card.Abilities.Any(x => x is ReplacementAbility { Effect: EntersBattlefield { Objects: null or Self, If: null, States: { } states } } && states.Contains(UnderAnOpponentsControl));
 
     /// <summary>What happens as a permanent enters under the replacements <see cref="EntryReplacements"/> found: counters, choices, what it devours.</summary>
-    void Entered(ObjectId id, PlayerId controller, List<Effect> onEntry, int xPaid = 0)
+    void Entered(ObjectId id, PlayerId controller, List<Effect> onEntry, int xPaid = 0, Dictionary<string, ImmutableList<TargetRef>> bindings = null)
     {
         if (onEntry.Count == 0)
             return;
-        var ctx = new EffectContext(this, controller, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), xPaid, Last: [TargetRef.Of(id)]);
+        var ctx = new EffectContext(this, controller, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), xPaid, bindings, Last: [TargetRef.Of(id)]);
         // "Sacrifice any number of creatures. It enters with that many counters": each step reads what the one before did.
         foreach (var effect in onEntry)
         {
@@ -3449,6 +3451,9 @@ public sealed partial class Game
             if (line.Effect is Conditional { Then: EntersBattlefield { Objects: null or Self } enters, Else: null } conditional
                 && Conditions.Evaluate(conditional.If, EffectContext.Snapshot(State, controller, obj.Id)) == true)
                 Consider(new ReplacementAbility(enters), entering);
+            else if (line.Effect is Conditional { Then: LetVariable { Effect: EntersBattlefield { Objects: null or Self, If: null, With: { Count: > 0 } with } } letWith, Else: null } conditionalLet
+                && Conditions.Evaluate(conditionalLet.If, EffectContext.Snapshot(State, controller, obj.Id)) == true)
+                onEntry.Add(letWith with { Effect = new Sequence(with) });
         // "Permanents enter tapped this turn" from a spell: the replacement its card holds for the turn, judged from its caster's side.
         foreach (var held in State.Temporary.Where(x => x.Standing && x.Abilities is { Count: > 0 } && x.ActiveIn(State)).ToList())
             if ((State.Object(held.Target) ?? State.LastKnownOf(held.Target)) is { } holder)

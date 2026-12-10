@@ -106,7 +106,7 @@ public sealed class InterpretReport
     /// <summary>What keeps the engine from running a line of <paramref name="face"/>, by kind; none when it runs.</summary>
 
     static List<string> LineBlockers(CardRules face, LineRules line, bool permanent) =>
-        CardDefinition.SameForKeywords(CardDefinition.WithoutCastingReminders(line)).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : CardDefinition.SpellKeywordAction(x)).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line))
+        CardDefinition.SameForKeywords(CardDefinition.DelayedThisTurn(line, CardDefinition.WithoutCastingReminders(line))).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : CardDefinition.SpellKeywordAction(x)).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line))
             // "If that spell would be put into your graveyard, exile it instead" with no play before it to carry it (ReplacementRiders).
             .Concat(ReplacementRiders.SpellRiderUnheld(line) ? ["Replacement.ThatSpell"] : []).Distinct().ToList();
 
@@ -277,7 +277,7 @@ public static class InterpreterSupport
             Conditional when Game.DiscardedOnto(effectLine) is not null => true,
             // "If a spell or ability an opponent controls causes you to discard a card, you may … put it on top of your library instead": likewise.
             Conditional when Game.DiscardedToLibrary(effectLine) || Game.DiscardedToLibraryByAnEffect(effectLine) => true,
-            Conditional { Then: EntersBattlefield, Else: null } => true,
+            Conditional { Then: EntersBattlefield or LetVariable { Effect: EntersBattlefield { Objects: null or Self, If: null, With.Count: > 0 } }, Else: null } => true,
             // "If it's neither day nor night, it becomes day as this creature enters": done as it enters (Game.EntryReplacements).
             Conditional { If: MTGRulesIR.Model.DayNight, Then: SetDayNight, Else: null } => true,
             LetVariable { Effect: EntersBattlefield { Objects: null or Self, If: null, With.Count: > 0 } } => true,
@@ -836,6 +836,8 @@ public static class InterpreterSupport
             // "As long as …, you may cast this spell as though it had flash", "you may look at the top card of your library any time", "you may play lands from the top of your library": the permission is the static (CardDefinition.AsStatic).
             Optional { Effect: CastAsThoughFlash { Extra: null } or LookAt } => true,
             Optional { Effect: MayPlayFrom permitted } => Game.PlayFromHandled(permitted) || Game.SneakFromGraveyard(permitted),
+            Optional when Game.ExiledPlayPermission(effect) is not null => true,
+            BecomeCopy { Verb: "Becomes", Duration: null } => true,
             Optional { Effect: ExtraLandPlays { EachTurn: true, Duration: null, Count: Fixed or Special { Kind: "AnyNumber" } } } => true,
             // Attack and block taxes, paid as attackers or blockers are declared.
             UnlessPaid { Effect: CombatRestriction { Cant: var taxed, If: null, Modifiers: null or { Count: 0 } }, Payment: { Cost: PayMana or ActionCost, Player: null } } when taxed.All(x => x is "Attack" or "Block" or "BeBlocked") => true,

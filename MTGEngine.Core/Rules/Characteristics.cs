@@ -195,6 +195,12 @@ public sealed record Characteristics(
         // Cast for its impending cost, it isn't a creature while it has time counters.
         if (obj.WasCastWith("Impending") && obj.Zone == Zone.Battlefield && obj.CountersOf("time") > 0 && obj.Card.Types.Contains("Creature"))
             obj = obj with { Card = obj.Card with { Types = obj.Card.Types.Remove("Creature") } };
+        // Layer 1 static copy effects ("enchanted creature is a copy of the chosen creature", Metamorphic Alteration).
+        if (withStatics && obj.Zone == Zone.Battlefield)
+            foreach (var (effect, objects, source) in StaticEffects(state))
+                if (effect is BecomeCopy { Verb: "Becomes", Duration: null } copy && Applies(state, objects, source, obj)
+                    && CopyModelOf(state, copy, source) is { } model)
+                    obj = obj with { Card = Game.WithExceptions(model.Card, obj, copy.Exceptions).Copy };
         var card = obj.Card;
         var power = card.Power ?? 0;
         var toughness = card.Toughness ?? 0;
@@ -687,6 +693,29 @@ public sealed record Characteristics(
         finally { _judgingCondition--; }
     }
 
+    /// <summary>The object a static <see cref="BecomeCopy"/> copies ("the chosen creature" on Metamorphic Alteration).</summary>
+    static GameObject CopyModelOf(GameState state, BecomeCopy copy, GameObject source)
+    {
+        if (copy.Of is ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } q } && q.Any(x => x is { Quality: "Chosen", Vocabulary: "Provenance" }))
+        {
+            if (source.Chosen("ChosenObject") is not { Length: > 0 } noted || !int.TryParse(noted.Split(',')[0], out var raw))
+                return null;
+            var id = new ObjectId(raw);
+            return (state.Object(id) is { Zone: Zone.Battlefield } live ? live : state.LastKnownOf(id)) ?? state.Object(id);
+        }
+        if (copy.Of is ObjectSelector && _judgingCondition <= 2)
+        {
+            _judgingCondition++;
+            try
+            {
+                var found = Resolver.Objects(copy.Of, EffectContext.Snapshot(state, source.Controller, source.Id));
+                return found.Count > 0 ? state.Object(found[0]) : null;
+            }
+            finally { _judgingCondition--; }
+        }
+        return null;
+    }
+
     /// <summary>The abilities an object has now: printed, granted for a while, and granted by statics on the battlefield.</summary>
     public static ImmutableList<Ability> AbilitiesOf(GameState state, GameObject obj) => Of(state, obj).Abilities;
 
@@ -971,6 +1000,8 @@ public sealed record Characteristics(
             AssignsDamageAsThoughUnblocked { Duration: null } => [effect],
             GainAbilitiesOf { Duration: null } => [effect],
             HasCharacteristicsOf => [effect],
+            BecomeCopy { Verb: "Becomes", Duration: null } => [effect],
+            Optional when Game.ExiledPlayPermission(effect) is not null => [effect],
             CantGainLife { Duration: null, RestOfGame: false } => [effect],
             CantHaveCounters or KeepUnspentMana or CantEnterBattlefield or AttachableOnlyTo or PlayOnlyWhen or CantHaveKeywords or CantBeAttached or ManaProductionChange or ActivateTwice { Duration: null } => [effect],
             // Damage dealt as though its source had wither or infect (Game.DealDamage), permanents that can't transform (Game.Transform).
@@ -1044,6 +1075,8 @@ public sealed record Characteristics(
             AssignsDamageAsThoughUnblocked unblocked => unblocked.Objects ?? new Self(),
             GainAbilitiesOf gained => gained.Objects ?? new Self(),
             HasCharacteristicsOf having => having.Objects ?? new Self(),
+            BecomeCopy copy => copy.Objects ?? new Self(),
+            Optional when Game.ExiledPlayPermission(effect) is not null => new Self(),
             _ => null,
         };
 

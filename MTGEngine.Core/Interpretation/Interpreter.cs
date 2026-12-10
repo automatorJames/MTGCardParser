@@ -3660,7 +3660,7 @@ public static class Interpreter
         if (UntilTurn(play.Duration, state, player) is null)
             return Skipped(game, play, "play duration", ctx);
         game.GrantPlay(play, cards, player, ctx, rider: rider);
-        return ctx;
+        return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
     }
 
     static Effect WithDuration(Effect effect, Duration duration)
@@ -4225,6 +4225,8 @@ public static class Interpreter
                 // "… When the chosen creature leaves the battlefield, …": noted where another ability names it (Game.Linked).
                 game.NoteLinked(ctx, chosenBinding, picked);
             }
+            if (ctx.Source is { } chosenSource && picked.Any(x => x.IsObject) && state.Object(chosenSource) is { Zone: Zone.Battlefield })
+                game.Emit(new ChoiceRecorded(chosenSource, "ChosenObject", string.Join(',', picked.Where(x => x.IsObject).Select(x => x.Object.Value.Value))));
             return ctx with { Affected = picked, Last = picked, Chosen = chosen, Rest = pool.Select(TargetRef.Of).Where(x => !picked.Contains(x)).ToImmutableList() };
         }
 

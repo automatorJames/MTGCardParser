@@ -199,6 +199,8 @@ public sealed partial class Game
             PayLife { Amount: Fixed } or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: ObjectSelector } } => cost,
             // "By discarding two cards", "by exiling four instant and/or sorcery cards from your graveyard".
             ActionCost { Action: Discard { Count: Fixed, AtRandom: false } or Exile { Objects: ObjectSelector { Filter.Zone.Zone: nameof(Zone.Graveyard) } } } => cost,
+            // "By removing six counters from among creatures you control" (Quilled Greatwurm).
+            ActionCost { Action: RemoveCounters { Objects: ObjectSelector, Counters.Count: Fixed } } => cost,
             // "By paying 2 life and sacrificing an artifact or creature".
             CompoundCost { Parts: { Count: > 0 } parts } when parts.All(x => AdditionalFor(x) is not null) => cost,
             _ => null,
@@ -330,6 +332,18 @@ public sealed partial class Game
     static bool ExiledWithThis(Selector among) =>
         among is ObjectSelector { Filter.With: { } with } && with.Any(x => x is Related { Relation: Relation.ExiledWith, To: Self });
 
+    /// <summary>
+    /// "As long as …, you may cast the exiled card, and mana of any type can be spent to cast that spell" (Null Summoner):
+    /// a static permission to cast cards exiled with this permanent, optionally spending mana of any color/type.
+    /// </summary>
+    public static (PlayCard Play, bool AnyMana)? ExiledPlayPermission(Effect effect) =>
+        (effect is Optional { Effect: var inner } ? inner : effect) switch
+        {
+            PlayCard { Player: null or PlayerSelector { Kind: PlayerKind.You }, From: null, Duration: null, ByPaying: null, Card: var card } play when ExiledWithThis(card) => (play, false),
+            Sequence { Steps: [PlayCard { Player: null or PlayerSelector { Kind: PlayerKind.You }, From: null, Duration: null, ByPaying: null, Card: var card } play, SpendManaAsThough { AsThough: "AnyColor" or "Type" or "AnyType" }] } when ExiledWithThis(card) => (play, true),
+            _ => null,
+        };
+
     /// <summary>Whether a static permission's duration allows <paramref name="player"/> now: "during each of your turns" only on their turn.</summary>
     bool PermissionTimely(MayPlayFrom from, PlayerId player) =>
         from.Duration is not DuringPhase { Phase.Whose: PlayerSelector { Kind: PlayerKind.You } } || State.ActivePlayer == player;
@@ -412,6 +426,12 @@ public sealed partial class Game
                 foreach (var link in State.ExileLinkList.Where(x => x.Source == source.Id).ToList())
                     if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
                         yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Once: once ? source.Id : null), card);
+            }
+            else if (ExiledPlayPermission(effect) is var (playExiled, anyMana) && source.Controller == player)
+            {
+                foreach (var link in State.ExileLinkList.Where(x => x.Source == source.Id).ToList())
+                    if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && !card.Card.IsLand)
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, playExiled.Free, AnyMana: anyMana), card);
             }
 
         foreach (var obj in State.Objects.Values.Where(x => x.Owner == player && x.Zone is Zone.Graveyard or Zone.Exile && !x.FaceDown).ToList())
