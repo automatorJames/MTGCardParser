@@ -34,7 +34,7 @@ public static class History
         "Died", "Entered", "EntersTheBattlefield", "EnteredUnderYourControl", "Attacked", "DidntAttack", "WasDealtDamage", "WasDealtNoncombatDamage", "DealtDamage", "DealtDamageToYou",
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
-        "DealsCombatDamageToAnOpponent", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
+        "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
         "SaddlesAMount", "Countered", "Destroyed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack", "WasDealtExcessDamage", "AttackedABattle",
     ];
 
@@ -78,6 +78,8 @@ public static class History
             "DuringItsControllersLastTurn" => happened.Event is ObjectEvent { Subject: var its } && Subjects(its, ctx).FirstOrDefault() is { } about && state.Object(about) is { } whose ? state.LastTurnEventsOf(whose.Controller) : ImmutableList<GameEvent>.Empty,
             "SinceYourLastUpkeep" => SinceLastUpkeep(state, ctx.Controller),
             "Previously" => SinceItBecame(state, ctx.Source),
+            // "As long as they haven't dealt combat damage yet" (Ruric Thar, Magecrusher): since this permanent entered.
+            null when happened.Event is ObjectEvent { Subject: Self, Events: ["DealtCombatDamageToAPlayer"] } => SinceItBecame(state, ctx.Source),
             _ => state.ThisTurnEventList,
         };
         var you = ctx.Controller;
@@ -274,6 +276,7 @@ public static class History
                     // "If it entered from your library."
                     "EntersFromYourLibrary" => events.OfType<ZoneMoved>().Count(x => x is { From: Zone.Library, To: Zone.Battlefield } && about(x.Object, Zone.Battlefield) && state.Object(x.Object)?.Owner == you),
                     "DealsCombatDamageToAnOpponent" => events.OfType<DamageDealt>().Count(x => x.Combat && x.Source is { } dealer && x.Target.IsPlayer && x.Target.Player != you && about(dealer, Zone.Battlefield)),
+                    "DealtCombatDamageToAPlayer" => events.OfType<DamageDealt>().Count(x => x.Combat && x.Source is { } dealer && x.Target.IsPlayer && about(dealer, Zone.Battlefield)),
                     "IsPutIntoExile" => events.OfType<ZoneMoved>().Count(x => x.To == Zone.Exile && about(x.Object, Zone.Exile)),
                     // "If this creature hasn't been exerted this turn".
                     "Exerted" => events.OfType<KeywordActionTaken>().Count(x => x is { Keyword: "Exert", Object: { } exerted } && about(exerted, Zone.Battlefield)),

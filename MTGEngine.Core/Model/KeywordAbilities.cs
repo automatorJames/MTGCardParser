@@ -6,6 +6,9 @@ public sealed record ZoneAbility(Zone Zone, ActivatedAbility Ability) : Ability;
 /// <summary>Warp's end: the permanent is exiled, and its owner may cast it from exile on a later turn.</summary>
 public sealed record ExileForLater : Effect;
 
+/// <summary>Aura swap (702.65a): exchange this Aura with an Aura card in your hand that could enchant what it's attached to.</summary>
+public sealed record AuraSwapEffect : Effect;
+
 /// <summary>Abilities <see cref="Objects"/> gain until end of turn (backup's "it gains the following abilities"), unless it's this object itself.</summary>
 public sealed record GrantUntilEndOfTurn(Selector Objects, IReadOnlyList<Ability> Abilities) : Effect;
 
@@ -180,6 +183,10 @@ public static class KeywordAbilities
             case "Fortify" when keyword.Cost is { } cost:
                 yield return new ActivatedAbility([cost], new Attach(new Self(), new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Land", "CardType")], Controller: new Controlled(You)))));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
+                break;
+            // "Aura swap {2}{u}" (702.65a): exchange this Aura with an Aura card in your hand.
+            case "AuraSwap" when keyword.Cost is { } cost:
+                yield return new ActivatedAbility([cost], new AuraSwapEffect());
                 break;
             case "Cycling" when keyword.Cost is { } cost:
                 yield return new ZoneAbility(Zone.Hand, new ActivatedAbility([cost, new DiscardThis()], new Draw(You, new Fixed(1))));

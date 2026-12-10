@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
+    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
     static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
@@ -90,14 +90,24 @@ public static class KeywordActions
                 case "Surveil":
                     Scry(game, ctx.Controller, amount + Bonus(game, ctx, "Surveil"), toGraveyard: true);
                     break;
-                // Incubate N: an Incubator artifact token with N +1/+1 counters and "{2}: transform this artifact", whose back is a 0/0 Phyrexian artifact creature.
+                // Incubate N: a double-faced Incubator artifact token with N +1/+1 counters and "{2}: transform this token", whose back is a 0/0 Phyrexian artifact creature.
                 case "Incubate":
                 {
-                    var hatch = new ActivatedAbility([new PayMana(["{2}"])], new Animate(new Self(), new Fixed(0), new Fixed(0), Subtypes: ["Phyrexian"], Types: ["Artifact", "Creature"]));
-                    var incubator = game.CreateToken(new TokenSpec(Types: ["Artifact"], Subtypes: ["Incubator"], Abilities: [hatch]), ctx.Controller);
+                    var hatch = new ActivatedAbility([new PayMana(["{2}"])], new Transform(new Self()));
+                    var front = CardDefinition.FromToken(new TokenSpec(Types: ["Artifact"], Subtypes: ["Incubator"], Abilities: [hatch]));
+                    var back = new CardDefinition("Phyrexian", ManaCost.Free, [], ["Artifact", "Creature"], ["Phyrexian"], 0, 0, null, [], [], [], IsToken: true);
+                    var incubator = game.CreateCopyToken(front with { Back = back, Layout = CardLayout.Transform }, ctx.Controller);
                     if (amount > 0)
                         game.Emit(new CountersChanged(incubator, "+1/+1", amount));
                     ctx = ctx with { Last = [TargetRef.Of(incubator)], Affected = [TargetRef.Of(incubator)] };
+                    break;
+                }
+                // "Transform an Incubator token you control" (Sunder the Gateway).
+                case "Transform":
+                {
+                    var targets = action.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.ForEffect(action.Objects, ctx);
+                    foreach (var id in targets)
+                        game.Transform(id);
                     break;
                 }
                 case "Investigate":

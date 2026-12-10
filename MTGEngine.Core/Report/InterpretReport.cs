@@ -226,7 +226,7 @@ public static class InterpreterSupport
         "CrewsAVehicle", "SaddlesAMount", "PutIntoAGraveyardFromALibrary", "AttacksAlone", "AttacksAPlayerAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "AttacksAPlaneswalker", "AttacksABattle", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
         "DealsCombatDamage", "DealsDamage", "DealsDamageToAPlayer", "DealsDamageToAnOpponent", "DealsDamageToAnOpponentOrBattle", "DealsDamageToACreature", "DealsDamageToYou",
-        "DealsDamageToAPlayerOrPlaneswalker", "IsDealtDamage", "IsDealtCombatDamage", "IsDealtExcessDamage", "IsDealtExcessNoncombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp",
+        "DealsDamageToAPlayerOrPlaneswalker", "DealtCombatDamageToAPlayer", "IsDealtDamage", "IsDealtCombatDamage", "IsDealtExcessDamage", "IsDealtExcessNoncombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp",
         "DealsCombatDamageToACreature", "LeaveYourGraveyard", "LeavesYourGraveyard", "LeaveAnOpponentsGraveyard", "PutIntoYourHandFromYourGraveyard", "Destroyed", "IsDestroyed",
         "CumulativeUpkeepPaid", "CumulativeUpkeepNotPaid", Triggers.AddsManaOfTheChosenColor,
     ];
@@ -654,7 +654,7 @@ public static class InterpreterSupport
             // A second mode count under a condition ("choose both instead") isn't read by the modal rules yet.
             AssignsDamageByToughness { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageByToughness.Duration[{Describe(duration)}]",
             GainAbilitiesOf { Duration: { } duration } when !Keeps(duration) => $"GainAbilitiesOf.Duration[{Describe(duration)}]",
-            GainAbilitiesOf { Category: not "Activated" } gainedOf => $"GainAbilitiesOf.{gainedOf.Category}",
+            GainAbilitiesOf { Category: not ("Activated" or "Loyalty") } gainedOf => $"GainAbilitiesOf.{gainedOf.Category}",
             NoMaximumHandSize { Duration: not (null or RestOfGame or UntilPhase { Phase: { Phase: "Turn", Next: true } }) } => "NoMaximumHandSize.Duration",
             // "For the rest of the game" is read where it's known to be kept: on having no maximum hand size.
             RestOfGame => "Duration[RestOfGame]",
@@ -686,16 +686,13 @@ public static class InterpreterSupport
             MustCombat { Objects: ObjectSelector { Quantifier: Quantifier.Count } } counted when counted.Period is not (null or "EachCombat") || counted.Actions is not ["Attack"] => "MustCombat.Counted",
             CantBeTargeted { Objects: Self, By: ["Copied"], Duration: null } => null,
             CantBeTargeted cantBe when cantBe.By?.Any(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities" or "Spell" or "Ability" or "Abilities")) == true => $"CantBeTargeted.{cantBe.By.First(x => x is not ("Countered" or "Spells" or "SpellsOrAbilities" or "Spell" or "Ability" or "Abilities"))}",
-            // Players aren't kept from being targeted yet ("players and permanents can't be the targets of …").
-            CantBeTargeted { Objects: PlayerSelector } => "CantBeTargeted.Players",
-            CantBeTargeted { Objects: Union { Members: var members } } when members.Any(x => x is PlayerSelector) => "CantBeTargeted.Players",
             CantBeTargeted { Duration: { } duration } when !Keeps(duration) => $"CantBeTargeted.Duration[{Describe(duration)}]",
-            EffectEvent { Effect: not (Draw or Sacrifice or Discard or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null or ObjectSelector } or ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector } or Tap { Objects: ObjectSelector } or EntersBattlefield { Objects: ObjectSelector, States: ["Tapped"], With: null or { Count: 0 } } or Shuffle or Untap { During: DuringPhase { Phase.Phase: "UntapStep" or "Untap" } } or CreateTokens { Token: TokenSpec { Predefined: not null } } or Pump { Objects: Self, Keywords.Count: > 0, Power: null, Toughness: null, Remove: false } or Phasing { Objects: null or Self or ObjectSelector, Direction: "In" or "Out" } or BecomesAspect { Objects: null or Self, Aspects: [{ Value: "Plotted" }] }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
+            EffectEvent { Effect: not (Draw or Sacrifice or Discard or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null or ObjectSelector } or ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector } or Tap { Objects: ObjectSelector } or EntersBattlefield { Objects: ObjectSelector, States: ["Tapped"], With: null or { Count: 0 } } or Shuffle or Untap { During: DuringPhase { Phase.Phase: "UntapStep" or "Untap" } } or CreateTokens { Token: TokenSpec { Predefined: not null } } or Pump { Objects: Self, Keywords.Count: > 0, Power: null, Toughness: null, Remove: false } or Phasing { Objects: null or Self or ObjectSelector, Direction: "In" or "Out" } or BecomesAspect { Objects: null or Self, Aspects: [{ Value: "Plotted" }] } or GameOutcome { Result: "Lose", Cant: false }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
             EffectEvent { Effect: KeywordAction { Actions: [{ Keyword: "Foretell" }], Objects: null } } => null,
             EffectEvent { Effect: KeywordAction { Actions: [var acted] } } when !KeywordActions.Supported.Contains(acted.Keyword) => $"EffectEvent.KeywordAction.{acted.Keyword}",
             EffectEvent { Effect: DealDamage { Portions: [{ To: not (null or Self or PlayerSelector or ObjectSelector or Union { Members: [PlayerSelector or ObjectSelector, PlayerSelector or ObjectSelector] }) } or { Amount: not (null or Bound { Value: Fixed }) }] } } => "EffectEvent.DealDamage.Portion",
             CombatRestriction { Duration: { } duration } when !Keeps(duration) => $"CombatRestriction.Duration[{Describe(duration)}]",
-            SearchLibrary { Zones: not (null or "Library" or "LibraryAndOrGraveyard" or "LibraryAndGraveyard" or "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary") } search => $"SearchLibrary.{search.Zones}",
+            SearchLibrary { Zones: not (null or "Library" or "LibraryAndOrGraveyard" or "LibraryAndGraveyard" or "HandAndOrLibrary" or "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary") } search => $"SearchLibrary.{search.Zones}",
             EntersBattlefield enters when enters.States?.Any(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking" or Game.UnderAnOpponentsControl)) == true => $"EntersBattlefield.{enters.States.First(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking" or Game.UnderAnOpponentsControl))}",
             EntersBattlefield { Duration: not null } lasting when lasting is not { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }, Objects: ObjectSelector or Union } => "EntersBattlefield.Duration",
             ReplacementAbility { Effect: not (EntersBattlefield or AsEventHappens or Replacement) } replacement when Game.StatedShield(replacement.Effect) is null && !(replacement.Effect is LetVariable scaling && Game.StatedModifier(scaling)) => $"ReplacementAbility[{replacement.Effect.GetType().Name}]",
@@ -913,7 +910,7 @@ public static class InterpreterSupport
             LegendRuleOff => true,
             // Read as the action is taken (KeywordActions.Bonus).
             KeywordActionBonus { Action: "Surveil" } => true,
-            GainAbilitiesOf { Duration: null, Category: "Activated" } => true,
+            GainAbilitiesOf { Duration: null, Category: "Activated" or "Loyalty" } => true,
             // "Has the power, toughness, and creature types of the last creature card exiled with it" (Characteristics.TakenFrom).
             HasCharacteristicsOf { From: ObjectSelector, Characteristics: { Count: > 0 } taken } when taken.All(x => x is "Power" or "Toughness" or "CreatureTypes") => true,
             ProtectionDoesntRemoveThis => true,
@@ -942,6 +939,8 @@ public static class InterpreterSupport
             ThisTurn => true,
             UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" } => true,
             UntilPhase { Phase.Phase: "Turn", Phase.Next: true } => true,
+            UntilPhase { Phase.Phase: "UntapStep" or "Untap", Phase.Next: true } => true,
+            UntilPhase { Phase: { Phase: "NextTurn", Part: "End" } } => true,
             UntilPhase { Phase.Phase: "Untap" or "Upkeep" or "YourNextTurn" } => true,
             While or UntilThisLeaves => true,
             DuringPhase => true,

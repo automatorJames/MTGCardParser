@@ -1063,6 +1063,7 @@ public sealed record Characteristics(
         {
             nameof(AbilityCategory.Activated) => x is ActivatedAbility,
             nameof(AbilityCategory.Triggered) => x is TriggeredAbility,
+            "Loyalty" => x is LoyaltyAbility,
             _ => false,
         }).ToList();
     }

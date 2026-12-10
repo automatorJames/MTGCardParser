@@ -1618,8 +1618,12 @@ public static class Interpreter
                 if (TypeChange.OfAspects(aspects, aspect.InAddition, source) is not { } change)
                     return Skipped(game, aspect, "aspect", ctx);
                 var objects = aspect.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(aspect.Objects, ctx);
+                var perControllerUntap = aspect.Duration is UntilPhase { Phase: { Phase: "UntapStep" or "Untap", Next: true, Whose: PlayerSelector { Kind: PlayerKind.ControllerOf } } };
                 foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, TypeChange: change), effect, ctx)));
+                {
+                    var expires = perControllerUntap && state.Object(id) is { } targetObj ? UntilNextTurnOf(targetObj.Controller) : until;
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], expires == -1 ? null : expires, TypeChange: change), effect, ctx)));
+                }
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
@@ -2650,6 +2654,14 @@ public static class Interpreter
                     return Skipped(game, cantBe, "duration", ctx);
                 foreach (var id in Resolver.Objects(cantBe.Objects, ctx))
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: [restriction]), effect, ctx)));
+                // "Players and permanents can't be the targets of spells or activated abilities" (Peace Talks): shroud on those players.
+                if (restriction != "BeCountered")
+                {
+                    var playerSelectors = cantBe.Objects is Union union ? union.Members.OfType<PlayerSelector>() : cantBe.Objects is PlayerSelector one ? [one] : [];
+                    var players = playerSelectors.SelectMany(p => Resolver.Players(p, ctx)).Distinct().ToImmutableList();
+                    if (players.Count > 0)
+                        game.Emit(new LifeGainBanned(new LifeGainBan(players, until == -1 ? null : until, Game.PlayerKeyword + "Shroud")));
+                }
                 // "Spells you control can't be countered this turn": the spells cast later this turn too, a rule held for the
                 // player (Game.CantBeCountered), not only for the spells on the stack now.
                 if (restriction == "BeCountered" && Game.UncounterableRule(cantBe.Objects) is { } held)
@@ -3168,6 +3180,21 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Aura swap {2}{u}" (702.65a): exchange this Aura with an Aura card in your hand that could enchant its host.
+            case AuraSwapEffect when ctx.Source is { } auraId && state.Object(auraId) is { Zone: Zone.Battlefield, AttachedTo: { } hostId } aura && state.Object(hostId) is { Zone: Zone.Battlefield } host:
+            {
+                var inHand = state.InZone(Zone.Hand, ctx.Controller).Where(x => x.Card.IsAura && game.CouldEnchant(x, host, ctx.Controller)).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                if (inHand.Count == 0)
+                    return ctx;
+                var chosen = game.Decide(new ChooseTargets(ctx.Controller, "Choose an Aura card from your hand to swap with", inHand, 0, 1)).Targets?.FirstOrDefault(inHand.Contains);
+                if (chosen is { IsObject: true } picked)
+                {
+                    game.MoveToZone(auraId, Zone.Hand, aura.Owner);
+                    game.MoveToZone(picked.Object.Value, Zone.Battlefield, ctx.Controller, attachTo: hostId);
+                }
+                return ctx;
+            }
+
             case SearchLibrary search:
             {
                 var searchers = search.Searcher is null ? [ctx.Controller] : Resolver.Players(search.Searcher, ctx);
@@ -3204,6 +3231,7 @@ public static class Interpreter
                         var searched = search.Zones switch
                         {
                             "LibraryAndOrGraveyard" or "LibraryAndGraveyard" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)),
+                            "HandAndOrLibrary" => state.InZone(Zone.Hand, searcher).Concat(state.InZone(Zone.Library, searcher)),
                             "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary" => state.InZone(Zone.Graveyard, searcher).Concat(state.InZone(Zone.Hand, searcher)).Concat(state.InZone(Zone.Library, searcher)),
                             _ => state.InZone(Zone.Library, searcher),
                         };
@@ -3568,6 +3596,8 @@ public static class Interpreter
             UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: null or PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "YourNextTurn" } } => UntilNextTurnOf(you ?? state.ActivePlayer),
             UntilPhase { Phase: { Phase: "Untap" or "UntapStep" or "Upkeep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } } => UntilNextTurnOf(you ?? state.ActivePlayer),
+            UntilPhase { Phase: { Phase: "Untap" or "UntapStep", Next: true } } => state.Turn + 1,
+            UntilPhase { Phase: { Phase: "NextTurn", Part: "End" } } => state.Turn + 1,
             UntilPhase { Phase.Phase: "Turn", Phase.Next: true } => state.Turn + 1,
             UntilPhase { Phase.Phase: "Untap" or "Upkeep" } => state.Turn + 1,
             While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => -1,

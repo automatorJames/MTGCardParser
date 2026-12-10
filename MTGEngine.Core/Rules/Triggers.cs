@@ -887,6 +887,10 @@ public static class Triggers
                 return new Matched(true, TargetRef.Of(changed.Object));
             }
 
+            // "Whenever a player loses the game" (Elbrus // Withengar Unbound, Blood Tyrant).
+            case EffectEvent { Effect: GameOutcome { Result: "Lose", Cant: false } outcome } when evt is PlayerLost lost:
+                return new Matched(outcome.Player is null || PlayerIs(outcome.Player, lost.Player, source), TargetRef.Of(lost.Player));
+
             case EffectEvent { Effect: Draw draw } when evt is Drew { Card: not null } drew:
                 return new Matched(PlayerIs(draw.Player, drew.Player, source), TargetRef.Of(drew.Player));
 
