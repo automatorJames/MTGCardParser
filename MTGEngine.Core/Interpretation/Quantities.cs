@@ -237,7 +237,7 @@ public static class Quantities
                 return ctx.Source is { } spent && ctx.State.Object(spent)?.SpentToCast is { } pool ? Colors.All.Count(c => pool.Of(c) > 0) : 0;
             // "You gain life equal to the life lost this way": what the step before did.
             // "Where x is the amount of mana that player paid this way": what "pay any amount of mana" paid.
-            case AmountThisWay { Kind: "LifeLost" or "DamageDealt" or "DamagePrevented" or "ManaPaid" }:
+            case AmountThisWay { Kind: "LifeLost" or "DamageDealt" or "DamagePrevented" or "ManaPaid" or "CardsDrawn" }:
                 return ctx.LastAmount;
             case AmountThisWay { Kind: "ExcessDamage" }:
                 return ctx.Excess;
@@ -294,6 +294,7 @@ public static class Quantities
                 {
                     "Plus" or "+" => left + right,
                     "Minus" or "-" => left - right,
+                    "Times" or "Multiply" or "*" => left * right,
                     // "The difference between your life total and target player's life total."
                     "Difference" => left is { } a && right is { } b ? Math.Abs(a - b) : null,
                     // "2 or the greatest power among Dinosaurs you control, whichever is greater."

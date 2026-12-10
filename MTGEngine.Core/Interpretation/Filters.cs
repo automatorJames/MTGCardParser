@@ -279,6 +279,7 @@ public static class Filters
             {
                 "Colorless" => traits.Colors.Count == 0,
                 "Monocolored" => traits.Colors.Count == 1,
+                "ExactlyTwo" => traits.Colors.Count == 2,
                 "Multicolored" => traits.Colors.Count > 1,
                 "OneOrMoreColors" => traits.Colors.Count > 0,
                 _ => false,
@@ -356,7 +357,13 @@ public static class Filters
             "AttachedBy" => !qualifier.Negated || Designated(state, obj, qualifier.Quality),
             "Kind" => qualifier.Quality == "Token" ? obj.IsToken : qualifier.Quality == "Nontoken" ? !obj.IsToken : false,
             "TokenWord" => qualifier.Quality == "Token" ? obj.IsToken : false,
-            "ManaValueParity" => qualifier.Quality is "Even" or "Odd" && (obj.Card.ManaCost.ManaValue % 2 == 0) == (qualifier.Quality == "Even"),
+            "ManaValueParity" => qualifier.Quality switch
+            {
+                "Even" => obj.Card.ManaCost.ManaValue % 2 == 0,
+                "Odd" => obj.Card.ManaCost.ManaValue % 2 != 0,
+                "Chosen" => source is { } paritySource && state.Object(paritySource)?.Chosen("OddOrEven") is { } parity && (obj.Card.ManaCost.ManaValue % 2 == 0) == (parity == "Even"),
+                _ => false,
+            },
             "CounterKind" => true,
             // "Among creatures on the battlefield."
             "BattlefieldScope" => obj.Zone == Zone.Battlefield,

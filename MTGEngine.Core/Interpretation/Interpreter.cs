@@ -755,10 +755,14 @@ public static class Interpreter
                 var count = Quantities.Evaluate(draw.Count, ctx) ?? 1;
                 var before = game.Log.Count;
                 foreach (var player in Resolver.Players(draw.Player, ctx))
-                    game.Draw(player, count);
+                {
+                    var take = draw.UpTo && count > 0 ? Math.Clamp(game.Decide(new ChooseNumber(player, "Draw how many cards?", 0, count)).Number, 0, count) : count;
+                    if (take > 0)
+                        game.Draw(player, take);
+                }
                 // "Draw a card and reveal it. If it isn't a land card, discard it": "it" is what was drawn.
                 var drawn = game.Log.Skip(before).OfType<Drew>().Where(x => x.Card is not null).Select(x => TargetRef.Of(x.Card.Value)).ToImmutableList();
-                return drawn.Count > 0 ? ctx with { LastAmount = count, Last = drawn, Affected = drawn } : ctx with { LastAmount = count };
+                return drawn.Count > 0 ? ctx with { LastAmount = drawn.Count, Last = drawn, Affected = drawn } : ctx with { LastAmount = 0 };
             }
 
             case GainLife gain:
