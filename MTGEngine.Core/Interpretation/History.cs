@@ -26,7 +26,7 @@ public static class History
     public static readonly ImmutableHashSet<string> PlayerActions =
     [
         "Cast", "DidntCast", "Discarded", "Drew", "Sacrificed", "GainedLife", "LostLife", "WasDealtDamage", "WasDealtNoncombatDamage", "WasDealtCombatDamage", "AttackedWith", "CompletedADungeon",
-        "Attacked", "Played", "SearchedLibrary", "CardsLeftGraveyard", "WasDealtDamageAmount", "WasDealtCombatDamageAmount", "TappedForMana",
+        "Attacked", "Played", "SearchedLibrary", "CardsLeftGraveyard", "WasDealtDamageAmount", "WasDealtCombatDamageAmount", "TappedForMana", "ActivatedLoyaltyAbility",
     ];
 
     public static readonly ImmutableHashSet<string> ObjectEvents =
@@ -187,6 +187,7 @@ public static class History
                     "SearchedLibrary" => events.OfType<LibrarySearched>().Count(x => players.Contains(x.Player)),
                     // "Each player who tapped a land for mana this turn": a permanent the filter names, tapped for its mana by that player.
                     "TappedForMana" => events.OfType<TappedForMana>().Count(x => players.Contains(x.Player) && Is(x.Object, Zone.Battlefield)),
+                    "ActivatedLoyaltyAbility" => events.OfType<AbilityActivated>().Count(x => players.Contains(x.Item.Controller) && x.Item.Source is { } src && state.Object(src) is { } pw && Characteristics.AbilitiesOf(state, pw).ElementAtOrDefault(x.Item.AbilityIndex) is LoyaltyAbility),
                     "Discarded" => events.OfType<Discarded>().Count(x => players.Contains(x.Player) && Is(x.Card, Zone.Graveyard)),
                     "Drew" => events.OfType<Drew>().Count(x => players.Contains(x.Player)),
                     // "If a card left your graveyard this turn", "three or more cards left your graveyard this turn".

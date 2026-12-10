@@ -402,6 +402,8 @@ public sealed partial class Game
 
     public void PlayTurn(PlayerId player, bool extra = false)
     {
+        if (TurnSkipped(player))
+            return;
         var spellsLastTurn = State.Turn == 0 ? -1 : State.ThisTurnEventList.OfType<SpellCast>().Count(x => x.Item.Controller == State.ActivePlayer);
         Emit(new TurnBegan(State.Turn + 1, player, extra));
         Emit(new TurnBeganWith([.. State.Battlefield.Select(x => new PermanentAtTurnStart(x.Id, x.Controller, x.Tapped, x.ZoneChangeCount))]));
@@ -484,10 +486,32 @@ public sealed partial class Game
     public static int CombatsBegun(GameState state) => state.ThisTurnEventList.Count(x => x is StepBegan { Step: Step.BeginCombat });
 
     /// <summary>The step "skip your next … step" names, for the steps the engine can skip (a whole combat is its beginning step).</summary>
-    /// <summary>Whether <paramref name="replacement"/> is an optional step-skip replacement ("if you would begin your draw step, you may skip that step instead. if you do, you gain 2 life").</summary>
+    /// <summary>Whether <paramref name="replacement"/> is an optional step-skip or turn-skip replacement ("if you would begin your draw step / your turn, you may skip that step/turn instead. if you do, …").</summary>
     public static bool IsStepSkipReplacement(Replacement replacement) =>
         replacement is { Would: PhaseEvent { At.Phase: var phase }, Instead: Instead { Effect: Optional { Effect: Sequence { Steps: [MTGRulesIR.Model.Skip, ..] } } } }
-        && SkippableStep(phase) is not null;
+        && (phase == "Turn" || SkippableStep(phase) is not null);
+
+    /// <summary>Whether a permanent's optional turn-skip replacement ("if you would begin your turn while this artifact is tapped, you may skip that turn instead. if you do, untap this artifact") skips this turn.</summary>
+    bool TurnSkipped(PlayerId player)
+    {
+        foreach (var source in State.Battlefield.ToList())
+            foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<ReplacementAbility>())
+                if (ability.Effect is Replacement { Would: PhaseEvent { At: { Phase: "Turn" } at }, Duration: var dur, Instead: Instead { Effect: Optional { Effect: Sequence { Steps: { Count: >= 1 } steps } } } }
+                    && steps[0] is MTGRulesIR.Model.Skip)
+                {
+                    var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+                    if (dur is While { Condition: { } cond } && Conditions.Evaluate(cond, ctx) != true)
+                        continue;
+                    var players = at.Whose is { } whose && whose is not PlayerSelector { Kind: PlayerKind.ThatPlayer } ? Resolver.Players(whose, ctx) : [source.Controller];
+                    if (players.Contains(player) && Decide(new YesNo(player, "Skip this turn?")).Yes)
+                    {
+                        foreach (var stepEffect in steps.Skip(1))
+                            ctx = Interpreter.Execute(stepEffect, ctx);
+                        return true;
+                    }
+                }
+        return false;
+    }
 
     /// <summary>Whether a permanent's standing skip ("skip your draw step", "players skip their upkeep steps") covers this step of this player's.</summary>
     bool StaticallySkipped(PlayerId active, Step step)

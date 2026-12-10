@@ -283,6 +283,9 @@ public sealed record Characteristics(
                 subtypes = subtypes.Where(x => IsLandType(x) || TypeChange.OtherSubtypes.Contains(x)).ToImmutableHashSet();
                 loseCreatureTypes = true;
             }
+            // "Loses all land types" (Alpine Moon).
+            if (change.RemovesLandTypes)
+                subtypes = subtypes.Where(x => !IsLandType(x)).ToImmutableHashSet();
         }
         List<(int Stamp, int Order, TypeChange Change)> typeChanges = [];
         foreach (var (effect, _, source) in statics.Concat(plain))
@@ -1269,13 +1272,16 @@ public sealed record Characteristics(
 
 /// <summary>A change to an object's card types, subtypes and colors: added to what it has, or instead of it.</summary>
 public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableList<string> Subtypes = null, ImmutableList<Color> Colors = null, bool InAddition = false, ImmutableList<string> Removes = null,
-    ImmutableList<string> RemovesSubtypes = null, ImmutableList<string> RemovesSupertypes = null, ImmutableList<string> Supertypes = null, bool RemovesCreatureTypes = false)
+    ImmutableList<string> RemovesSubtypes = null, ImmutableList<string> RemovesSupertypes = null, ImmutableList<string> Supertypes = null, bool RemovesCreatureTypes = false, bool RemovesLandTypes = false)
 {
     /// <summary>The aspect "the second chosen type", of two land types chosen.</summary>
     public const string SecondChosenType = "SecondChosenType";
 
     /// <summary>The aspect "all creature types", as in "loses all creature types".</summary>
     public const string AllCreatureTypes = "AllCreatureTypes";
+
+    /// <summary>The aspect "all land types", as in "lose all land types".</summary>
+    public const string AllLandTypes = "AllLandTypes";
 
     /// <summary>Subtypes of permanents that aren't creature types (land types apart): what "loses all creature types" leaves.</summary>
     public static readonly ImmutableHashSet<string> OtherSubtypes =
@@ -1295,12 +1301,13 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
             Removes: terms.Where(x => x.Vocabulary == "CardType").Select(x => x.Value).ToImmutableList(),
             RemovesSubtypes: terms.Where(x => SubtypeVocabularies.Contains(x.Vocabulary)).Select(x => x.Value).ToImmutableList(),
             RemovesSupertypes: terms.Where(x => x.Vocabulary == "Supertype").Select(x => x.Value).ToImmutableList(),
-            RemovesCreatureTypes: terms.Any(x => x.Value == AllCreatureTypes));
+            RemovesCreatureTypes: terms.Any(x => x.Value == AllCreatureTypes),
+            RemovesLandTypes: terms.Any(x => x.Value == AllLandTypes));
     }
 
     /// <summary>Whether every aspect is one <see cref="Removal"/> can take away.</summary>
     public static bool Removable(IEnumerable<Term> aspects) =>
-        aspects.All(x => x.Vocabulary is "CardType" or "Supertype" || SubtypeVocabularies.Contains(x.Vocabulary) || x.Value == AllCreatureTypes);
+        aspects.All(x => x.Vocabulary is "CardType" or "Supertype" || SubtypeVocabularies.Contains(x.Vocabulary) || x.Value is AllCreatureTypes or AllLandTypes);
     /// <summary>The change "is the chosen type", "are mountains", "becomes an artifact" describes; null when an aspect isn't one the engine can apply.</summary>
     public static TypeChange OfAspects(IEnumerable<Term> aspects, bool inAddition, GameObject source)
     {

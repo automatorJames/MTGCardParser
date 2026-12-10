@@ -411,6 +411,8 @@ public static class Quantities
                 return Math.Max(0, ctx.X - 1);
             case Special { Kind: "LowestAmongPlayers" }:
                 return ctx.State.PlayersInGame.Min(p => ctx.State.Player(p).Life);
+            case Special { Kind: "TimesResolvedThisTurn" }:
+                return ctx.Source is { } resolving ? (ctx.State.AbilityResolutionsThisTurn?.GetValueOrDefault(resolving) ?? 0) : 0;
             // "Whenever you lose life, … for each 1 life you lost": the life of the event that set the ability off.
             case DamageOrLifeTotal { Unit: "Life", Change: "Lost" or "Gained", When: null or "ThisWay" }:
                 return ctx.LastAmount;

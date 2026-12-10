@@ -4175,6 +4175,21 @@ public static class Interpreter
         if (choose.From is [PlayerSelector players, ..])
             return ctx with { Last = Resolver.Players(players, ctx).Select(TargetRef.Of).ToImmutableList() };
 
+        if (choose.From is [ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.CardName) }] } nameFilter }])
+        {
+            var isNonbasic = nameFilter.Qualifiers?.Any(q => q is { Quality: "Basic", Negated: true }) == true;
+            var isLand = nameFilter.Qualifiers?.Any(q => q is { Quality: "Land", Negated: false }) == true;
+            var nameKind = isNonbasic && isLand ? "NonbasicLandCardName" : "CardName";
+            var options = Choices.Options(nameKind, chooser, ctx, choose.Except);
+            if (options is not { Count: > 0 })
+                return Skipped(game, choose, $"choice of {nameKind}", ctx);
+            var value = options[Math.Clamp(game.Decide(new ChooseOne(chooser, $"Choose a {nameKind}", options)).Index, 0, options.Count - 1)];
+            game.Emit(new ChoiceMade(chooser, nameKind, value));
+            if (ctx.Source is { } source)
+                game.Emit(new ChoiceRecorded(source, "CardName", value));
+            return ctx;
+        }
+
         // "If two or more players are tied for lowest life total, you choose one of them": one of the players the filter
         // picks out, asked only where there's more than one; what follows ("that player") is the one chosen.
         if (choose.From is [ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } playerKind])
