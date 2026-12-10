@@ -665,7 +665,7 @@ public static class Resolver
         var controllers = ctx.TargetsBySelector.Values.SelectMany(x => x).Where(x => x.IsObject).Select(x => ctx.State.Object(x.Object.Value)?.Controller).Where(x => x is not null).Select(x => x.Value).Distinct().ToImmutableList();
         if (targeted.Count == 0 && controllers.Count == 1)
             return controllers;
-        return ctx.TriggerSubject is { IsPlayer: true } subject ? [subject.Player.Value] : [];
+        return ctx.TriggerSubject is { } subject && ControllerOf(subject, ctx) is { } who ? [who] : [];
     }
 
     /// <summary>The player controlling what a reference points at: a permanent or card (its controller), or a spell or ability on the stack.</summary>

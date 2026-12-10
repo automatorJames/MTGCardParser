@@ -545,7 +545,17 @@ public static class Filters
                 finally { _comparing--; }
             }
             case CharacteristicBound bound:
-                return bound.Value is Fixed fixedValue && Either(bound, characteristic => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, fixedValue.Value));
+            {
+                var threshold = bound.Value switch
+                {
+                    Fixed fixedValue => (int?)fixedValue.Value,
+                    Special { Kind: "ChosenNumber" } when source is { } numSrc && int.TryParse(state.Object(numSrc)?.Chosen("Number"), out var chosenNum) => chosenNum,
+                    _ => null,
+                };
+                return threshold is not null && Either(bound, characteristic =>
+                    (characteristic is not ("Power" or "Toughness") || traits.Types.Contains("Creature") || obj.Card.Power is not null)
+                    && Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, threshold.Value));
+            }
             // "That shares at least one creature type with it", "that shares a creature type with a creature you control": as the predicate that says the same.
             case Related { Relation: Relation.SharesCreatureTypeWith or Relation.SharesColorWith or Relation.SharesNameWith } sharing:
                 return PredicateMatches(state, new SharesCharacteristic(sharing.Relation switch { Relation.SharesColorWith => "Color", Relation.SharesNameWith => "Name", _ => "CreatureType" }, sharing.To), obj, traits, you, source, ctx, withStatics);
@@ -701,6 +711,8 @@ public static class Filters
                 {
                     Self => source is { } own && state.Object(own) is { } self ? [self] : [],
                     _ when ctx is not null => Resolver.Objects(shares.With, ctx).Select(state.Object).Where(x => x is not null).ToList(),
+                    _ when source is { } exiler && Game.ExiledWithThis(shares.With) =>
+                        state.ExileLinkList.Where(x => x.Source == exiler).Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Exile }).ToList(),
                     _ => [],
                 };
                 // "That doesn't have the same name as a room you control": the others are judged apart from the object itself.
@@ -736,8 +748,10 @@ public static class Filters
             // "Creatures that aren't of the chosen type": the predicate negated.
             case OfChosen chosen:
                 return (Choices.Matches(chosen.Characteristic, source is { } holder ? state.Object(holder) : null, obj, traits) == true) != chosen.Negated;
-            case Satisfying satisfying when ctx is not null:
-                return Conditions.Evaluate(satisfying.Condition, ctx with { Subject = TargetRef.Of(obj.Id) }) == true;
+            case Satisfying satisfying:
+                return Conditions.Evaluate(satisfying.Condition, ctx is not null
+                    ? ctx with { Subject = TargetRef.Of(obj.Id) }
+                    : EffectContext.Snapshot(state, you, source) with { Subject = TargetRef.Of(obj.Id), Last = [TargetRef.Of(obj.Id)] }) == true;
             default:
                 return false;
         }

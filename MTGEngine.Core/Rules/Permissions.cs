@@ -296,7 +296,7 @@ public sealed partial class Game
         from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Plays.Count: > 0 }
         && from.Duration is null or While or DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.You } } }
         && (from.Using is null || LifeForMana(from.Using) || from.Using is PayMana && from.Plays.All(x => x.What is Self)
-            || AdditionalFor(from.Using) is not null && from.From?.Zone is nameof(Zone.Graveyard) && from.Plays.All(x => x.What is ObjectSelector or Self))
+            || AdditionalFor(from.Using) is not null && from.From?.Zone is nameof(Zone.Graveyard) or nameof(Zone.Library) && from.Plays.All(x => x.What is ObjectSelector or Self))
         && (from.From is { Zone: nameof(Zone.Library), Position: "Top" } && from.Plays.All(x => x.What is ObjectSelector)
             || from.From?.Zone is nameof(Zone.Graveyard) or nameof(Zone.Exile) && from.Plays.All(x => x.What is Self or ObjectSelector)
             // "You may play lands and cast spells from among cards exiled with this creature."
@@ -389,7 +389,7 @@ public sealed partial class Game
                     var once = OnceEachTurn(source, fromTop);
                     if (once && UsedThisTurn(source))
                         continue;
-                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using), Once: once ? source.Id : null), top);
+                    yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using), Extra: AdditionalFor(fromTop.Using), Once: once ? source.Id : null), top);
                     break;
                 }
         // "Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost."

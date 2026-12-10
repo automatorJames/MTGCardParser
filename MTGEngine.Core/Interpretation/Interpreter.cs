@@ -4093,6 +4093,8 @@ public static class Interpreter
                 var (least, most) = choose.Range is [var low, var high] ? (low, high) : (0, 20);
                 var number = Math.Clamp(game.Decide(new ChooseNumber(chooser, "Choose a number", least, most)).Number, least, most);
                 game.Emit(new ChoiceMade(chooser, kind, number.ToString()));
+                if (ctx.Source is { } numHolder)
+                    game.Emit(new ChoiceRecorded(numHolder, "Number", number.ToString()));
                 return ctx with { X = number, LastAmount = number };
             }
             // "Choose a counter on target permanent", "… on target permanent or player": one of the kinds of counters there
