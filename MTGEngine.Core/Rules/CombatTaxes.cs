@@ -125,6 +125,22 @@ public sealed partial class Game
                     return [];
                 return Pay(payer, total) ? paying : [];
             }
+            case PayLife life:
+            {
+                var unit = Quantities.Evaluate(life.Amount, Context(payer, source.Id)) ?? 0;
+                var count = perCreature ? covered.Count : 1;
+                while (count > 0 && unit * (perCreature ? count : times) is var need && need > 0 && (State.Player(payer).Life < need || CantPayLife(payer)))
+                    count--;
+                if (count == 0)
+                    return [];
+                var total = unit * (perCreature ? count : times);
+                var paying = perCreature ? covered.Take(count).ToImmutableList() : covered.ToImmutableList();
+                if (total > 0 && !Decide(new YesNo(payer, $"Pay {total} life so {paying.Count} creature(s) may {verb}?")).Yes)
+                    return [];
+                if (total > 0)
+                    ChangeLife(payer, -total, "cost");
+                return paying;
+            }
             case ActionCost { Action: var action }:
             {
                 var ctx = Context(payer, source.Id);

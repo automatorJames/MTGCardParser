@@ -10,7 +10,7 @@ namespace MTGEngine.Core;
 /// <param name="If">"… if you control a kavu": what must hold for it to be used, judged from <paramref name="Source"/>.</param>
 /// <param name="Rider">"If that spell would be put into your graveyard, exile it instead": set up on the spell cast under it.</param>
 /// <param name="SourceZoneChanges">"For as long as Intet remains on the battlefield": good only while <paramref name="Source"/> is the permanent it was (this zone-change count) on the battlefield; -1 for no such limit.</param>
-public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false, Cost Extra = null, ObjectId? Once = null, Condition If = null, ObjectId? Source = null, int SourceZoneChanges = -1, SpellRider Rider = null);
+public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false, Cost Extra = null, ObjectId? Once = null, Condition If = null, ObjectId? Source = null, int SourceZoneChanges = -1, SpellRider Rider = null, bool AsAdventure = false);
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
 public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnlyList<string> Modifiers, string Recipient, ObjectId Source, PlayerId Controller)
@@ -36,7 +36,7 @@ public sealed partial class Game
 
     /// <param name="must">"The player casts it without paying its mana cost if able": cast whenever it can be, not asked.</param>
     /// <param name="rider">"If that spell would be put into your graveyard, exile it instead": set up on each spell cast under the play.</param>
-    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false, SpellRider rider = null)
+    public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false, SpellRider rider = null, bool asAdventure = false)
     {
         // "Copy that card. You may cast the copy": a copy of a card is cast now, as the effect resolves, or not at all (rule 707.12).
         if (cards.Any(id => State.Object(id) is { } made && IsCardCopy(made)))
@@ -82,7 +82,7 @@ public sealed partial class Game
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: InsteadOfManaCost(play.ByPaying),
-                    ForLife: LifeForMana(play.ByPaying), Extra: play.ByPaying is ActionCost ? play.ByPaying : null, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider)));
+                    ForLife: LifeForMana(play.ByPaying), Extra: play.ByPaying is ActionCost ? play.ByPaying : null, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure)));
     }
 
     /// <summary>
@@ -309,9 +309,9 @@ public sealed partial class Game
     /// </summary>
     public static bool PlayFromGranted(MayPlayFrom from) =>
         from is { Player: null or PlayerSelector { Kind: PlayerKind.You }, Plays.Count: > 0 } && (from.Using is null || LifeForMana(from.Using))
-        // "Without paying their mana costs" with no end stated is an offer to cast now, not a standing permission.
-        && !(from.Free && from.Duration is null)
-        && (from.Among is Reference or ObjectSelector { Quantifier: Quantifier.Those }
+        // "Without paying their mana costs" with no end stated is an offer to play/cast now (Gix, Yawgmoth Praetor).
+        && (!(from.Free && from.Duration is null) || from.Among is Reference or ObjectSelector { Quantifier: Quantifier.Those } && from.Plays.All(x => x.What is ObjectSelector))
+        && (from.Among is Self or Reference or ObjectSelector { Quantifier: Quantifier.Those }
             ? from.Plays.All(x => x.What is Self or Reference or ObjectSelector)
             : from.Among is null && (from.Plays.All(x => x.What is Reference) || from.From?.Zone == "OutsideTheGame" && from.Plays.All(x => x.What is ObjectSelector)))
         && from.From?.Zone is null or nameof(Zone.Exile) or nameof(Zone.Graveyard) or "OutsideTheGame"

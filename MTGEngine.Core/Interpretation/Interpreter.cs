@@ -421,8 +421,8 @@ public static class Interpreter
                 if (optional.Effect is CopySpell { Controller: null } copying && taker != ctx.Controller)
                     ctx = Execute(copying with { Controller = new PlayerSelector(PlayerKind.ThatPlayer) }, ctx with { Last = [TargetRef.Of(taker.Value)] });
                 else
-                    // "Any player may have this deal 6 damage to them": "them" is whoever took it up.
-                    ctx = Execute(optional.Effect, optional.Chooser is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(taker.Value)] } : ctx);
+                    // "Any player may have this deal 6 damage to them", "its controller may pay 1 life. If they do, they draw a card": "they" is whoever took it up.
+                    ctx = Execute(optional.Effect, optional.Chooser is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(taker.Value)], Acting = taker.Value } : ctx);
                 game.LastOptionalTaken = game.Log.Count > before;
                 game.LastOptionalTaker = taker;
                 return ctx;
@@ -2638,13 +2638,24 @@ public static class Interpreter
                     // "You may cast that card for as long as it remains exiled."
                     : from.Plays.All(x => x.What is Reference) ? from.Plays.SelectMany(x => Resolver.Objects(x.What, ctx)).Distinct().ToImmutableList()
                     : PlayableFrom(from, player, ctx);
+                // "You may cast it from your graveyard as an adventure until the end of your next turn" (Mosswood Dreadknight).
+                var asAdventure = from.Plays.All(x => x.What is ObjectSelector { Filter.Qualifiers: { } q } && q.Any(k => k.Quality == "Adventure"));
                 // "You may cast spells from among those cards": no lands to cast, and only the kinds a qualified selector names.
                 if (from.Among is not null)
-                    cards = cards.Where(id => game.State.Object(id) is { } card && from.Plays.Any(p =>
-                        !(p.Verb == "Cast" && card.Card.IsLand)
-                        && (p.What is not ObjectSelector { Filter: { } named } || named.Qualifiers is null && named.With is null || game.PlayableBy(p, card, player, ctx.Source ?? id)))).ToImmutableList();
+                    cards = asAdventure
+                        ? cards.Where(id => game.State.Object(id) is { Card: { Layout: CardLayout.Adventure, Back: not null } }).ToImmutableList()
+                        : cards.Where(id => game.State.Object(id) is { } card && from.Plays.Any(p =>
+                            !(p.Verb == "Cast" && card.Card.IsLand)
+                            && (p.What is not ObjectSelector { Filter: { } named } || named.Qualifiers is null && named.With is null || game.PlayableBy(p, card, player, ctx.Source ?? id)))).ToImmutableList();
+                // "You may play lands and cast spells from among cards exiled this way without paying their mana costs" (Gix):
+                // with no duration, offer to play any exiled lands now (if land plays remain) before casting spells free now.
+                if (from.Free && from.Duration is null && from.Plays.Any(p => p.Verb == "Play" && p.What is ObjectSelector { Filter.Kinds: [{ Value: "Land" }] }))
+                    foreach (var landId in cards.Where(id => game.State.Object(id) is { Card.IsLand: true, Zone: not (Zone.Battlefield or Zone.Stack) }).ToList())
+                        if (game.State.Player(player).LandsPlayedThisTurn < game.LandPlays(player)
+                            && game.Decide(new YesNo(player, $"Play {game.State.Object(landId).Card.Name}?")).Yes)
+                            game.Take(new PlayLand(landId), player);
                 // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
-                game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, indefinite: from.Among is null && from.Duration is null || from.Duration is While);
+                game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, indefinite: from.Among is null && from.Duration is null || from.Duration is While, asAdventure: asAdventure);
                 return ctx;
             }
 

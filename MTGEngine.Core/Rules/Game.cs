@@ -617,7 +617,7 @@ public sealed partial class Game
     }
 
     /// <summary>How many lands <paramref name="player"/> may play this turn: one, plus "you may play an additional land on each of your turns" and "… this turn".</summary>
-    int LandPlays(PlayerId player)
+    internal int LandPlays(PlayerId player)
     {
         var plays = 1 + State.Player(player).ExtraLandsThisTurn;
         foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
@@ -1006,8 +1006,18 @@ public sealed partial class Game
         actions.AddRange(AdventureCastActions(player, sorcerySpeed));
         actions.AddRange(PreparedCastActions(player, sorcerySpeed));
 
-        foreach (var (permission, obj) in Permitted(player).Concat(StaticPermitted(player)).DistinctBy(x => (x.Card.Id, x.Permission.Free)).ToList())
+        foreach (var (permission, obj) in Permitted(player).Concat(StaticPermitted(player)).DistinctBy(x => (x.Card.Id, x.Permission.Free, x.Permission.AsAdventure)).ToList())
         {
+            if (permission.AsAdventure)
+            {
+                if (obj.Card.Back is { } adv && (sorcerySpeed || adv.IsInstant || adv.Keywords.Contains("Flash")))
+                {
+                    var asAdv = AsBackFace(obj);
+                    if (!Forbidden(player, asAdv) && CanAffordToCast(asAdv, player, permission.Free ? permission with { Cost = ManaCost.Free } : permission) && TargetsAvailable(SpellSlots(adv), player, obj.Id))
+                        actions.Add(new CastSpell(obj.Id, 0, permission.Free, BackFaceCast));
+                }
+                continue;
+            }
             var card = obj.Card;
             if (card.IsLand)
             {
@@ -1308,7 +1318,7 @@ public sealed partial class Game
                 // "Discard a creature card", "discard another card named {this}", "discard two nonland cards with the same name".
                 case ActionCost { Action: Discard discard }:
                     if (Discardable(discard, player, source.Id) is var discardable
-                        && (SharedBy(discard) is { } share ? Conditions.MostSharing(discardable, share.Aspect, State) : discardable.Count) < ((discard.Count as Fixed)?.Value ?? 1))
+                        && (SharedBy(discard) is { } share ? Conditions.MostSharing(discardable, share.Aspect, State) : discardable.Count) < (discard.Count is Variable ? 0 : (discard.Count as Fixed)?.Value ?? 1))
                         return false;
                     break;
                 // "Remove all charge counters", "remove any number of storage counters": payable with none.
@@ -1951,6 +1961,12 @@ public sealed partial class Game
             var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect));
             x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most)).Number, 0, most) : 0;
         }
+        else if (costsPaid.OfType<ActionCost>().Select(c => c.Action).OfType<Discard>().FirstOrDefault(d => d.Count is Variable) is { } discardX)
+        {
+            xInCost = true;
+            var most = Discardable(discardX, player, source).Count;
+            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most)).Number, 0, most) : 0;
+        }
         var slots = TargetSlots.Of([effect]).ToList();
         var targets = ChooseTargetsFor(slots, player, source, x, xChosen: xInCost);
         if (targets is null)
@@ -1995,7 +2011,7 @@ public sealed partial class Game
                 }
                 case ActionCost { Action: Discard discard }:
                 {
-                    var count = (discard.Count as Fixed)?.Value ?? 1;
+                    var count = discard.Count is Variable ? x : (discard.Count as Fixed)?.Value ?? 1;
                     var discardable = Discardable(discard, player, source);
                     var hand =discardable.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                     var chosen = SharedBy(discard) is { } share ? ChooseSharing(player, discardable.Select(x => x.Id).ToList(), count, share.Aspect).Select(TargetRef.Of).ToImmutableList()
