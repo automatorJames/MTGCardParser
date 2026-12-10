@@ -2446,6 +2446,7 @@ public sealed partial class Game
 
     /// <summary>The stack item being resolved, whose spell leaves the stack as part of resolving; -1 between resolutions.</summary>
     int _resolvingItem = -1;
+    internal int ResolvingItem => _resolvingItem;
 
     void ResolveTop()
     {

@@ -413,6 +413,9 @@ public static class InterpreterSupport
             if (node is PlayerAction { Action: "Activate", What: ObjectSelector { Filter.Qualifiers: { } kinds } })
                 foreach (var kind in kinds.Where(q => q.Vocabulary == "AbilityKindWord"))
                     replaced.Add(kind);
+            else if (node is CantPlay { Verb: "Activate", What: ObjectSelector { Filter: { Qualifiers: { } cantKinds, With: [Related { Relation: Relation.AbilityOf }] } } })
+                foreach (var kind in cantKinds.Where(q => q.Vocabulary == "AbilityKindWord"))
+                    replaced.Add(kind);
         // "More cards in hand than each opponent", "more lands than you": the comparison is read with the condition it belongs to.
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is HandSize { ComparedTo: { } handComparison })
@@ -580,7 +583,7 @@ public static class InterpreterSupport
             // one Game.ActionPayable can't judge is never paid.
             ActionCost actionCost when KeywordAbilities.CostOf(actionCost) is ActionCost { Action: var costAction } && !Game.PayableShape(costAction) => $"ActionCost[{costAction.GetType().Name}]",
             // "Unless any opponent has you draw a card": the payer chooses, someone else acts; the payment is done by the payer (Interpreter UnlessPaid).
-            UnlessPaid { Payment: { Player: PlayerSelector { Kind: not PlayerKind.You }, Cost: ActionCost { Action: var hadDone } } } when hadDone is not DealDamage && hadDone.GetType().GetProperty("Player")?.GetValue(hadDone) is PlayerSelector { Kind: PlayerKind.You } => "UnlessPaid.HasYouAct",
+            UnlessPaid { Payment: { Player: PlayerSelector { Kind: not PlayerKind.You }, Cost: ActionCost { Action: var hadDone } } } when hadDone is not (DealDamage or Draw { Player: PlayerSelector { Kind: PlayerKind.You } }) && hadDone.GetType().GetProperty("Player")?.GetValue(hadDone) is PlayerSelector { Kind: PlayerKind.You } => "UnlessPaid.HasYouAct",
             // "Unless you waterbend {2}": a keyword cost is paid as the cost it stands for (KeywordAbilities.CostOf).
             PayCost pay when KeywordAbilities.CostOf(pay.Cost) is not (PayMana or PayLife or ActionCost or CompoundCost or CostChoice or PayManaCostOf or PayEnergy or PayAnyAmount { Resource: "Life" or "Mana" or "Energy" }) => $"PayCost[{pay.Cost?.GetType().Name}]",
             PayCost { Cost: CostChoice { Options: var choices } } when choices.Any(c => KeywordAbilities.CostOf(c) is not (PayMana or PayLife or ActionCost or CompoundCost)) => "PayCost[CostChoice.Option]",
@@ -590,7 +593,7 @@ public static class InterpreterSupport
             Controlled { Relation: "Has", Player: PlayerSelector or Self } => null,
             Controlled { Relation: not ("Control" or "Own" or "BothOwnAndControl" or "OwnOrControl") } controlled => $"Controlled.{controlled.Relation}",
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => x != "OutsideTheGame" && !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
-            ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "Bottom" or "TopOrBottom" or "SecondFromTheTopOrBottom" or Game.BeneathTheTopX) } zone => $"ZoneRef.Position.{zone.Position}",
+            ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "SeventhFromTheTop" or "Bottom" or "TopOrBottom" or "SecondFromTheTopOrBottom" or Game.BeneathTheTopX) } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
             AdditionalTriggers { Event: not (null or "Entering" or "Dying" or "Attacking") } or AdditionalTriggers { Event: null, Cause: not null } => $"AdditionalTriggers.{((AdditionalTriggers)node).Event}",
             PlayerCant cant when !Game.BarredActions.Contains(cant.Action) => $"PlayerCant.{cant.Action}",
@@ -610,6 +613,7 @@ public static class InterpreterSupport
             CombatEncounterEvent encounter when !Triggers.EncounterKinds.Contains(encounter.Encounter) => $"CombatEncounterEvent.{encounter.Encounter}",
             RevealUntil { Until: not PlayerAction { What: ObjectSelector } } => "RevealUntil.Until",
             CantPlay { Verb: "Activate", OrActivate: AbilitiesOf } => null,
+            CantPlay { Verb: "Activate", What: ObjectSelector { Filter.With: [Related { Relation: Relation.AbilityOf }] } } => null,
             CantPlay { Verb: not ("Cast" or "Play") } cantPlay => $"CantPlay.{cantPlay.Verb}",
             AbilitiesOf { Sources: not (null or ObjectSelector) } => "AbilitiesOf.Sources",
             Qualifier { Vocabulary: "TargetPlayerProviso", Quality: not ("AsYouActivate" or "IsTheirOpponent") } proviso => $"Qualifier[TargetPlayerProviso.{proviso.Quality}]",

@@ -7,6 +7,9 @@ namespace MTGEngine.Core;
 /// </summary>
 public sealed partial class Game
 {
+    public const string LostMineOfPhandelver = "Lost Mine of Phandelver";
+    public const string TombOfAnnihilation = "Tomb of Annihilation";
+
     /// <summary>The rooms of Lost Mine of Phandelver by number: name, and the rooms it leads to (none from the last).</summary>
     static readonly (string Name, int[] Next)[] _lostMine =
     [
@@ -20,21 +23,93 @@ public sealed partial class Game
         ("Temple of Dumathoin", []),
     ];
 
-    public static string DungeonRoomName(int room) => room > 0 && room < _lostMine.Length ? _lostMine[room].Name : null;
+    /// <summary>The rooms of Tomb of Annihilation by number: name, and the rooms it leads to (none from the last).</summary>
+    static readonly (string Name, int[] Next)[] _tomb =
+    [
+        ("", []),
+        ("Trapped Entrance", [2, 3]),
+        ("Veils of Fear", [4]),
+        ("Oubliette", [5]),
+        ("Sandfall Cell", [5]),
+        ("Cradle of the Death God", []),
+    ];
+
+    public static string DungeonRoomName(int room, string dungeon = null)
+    {
+        var rooms = dungeon == TombOfAnnihilation ? _tomb : _lostMine;
+        return room > 0 && room < rooms.Length ? rooms[room].Name : null;
+    }
 
     /// <summary>Ventures into the dungeon for <paramref name="player"/>: into the first room, or on to a next room of their choice, whose effect happens.</summary>
     public void Venture(PlayerId player, EffectContext ctx)
     {
-        var current = State.Player(player).DungeonRoom;
-        var options = current == 0 ? [1] : _lostMine[current].Next;
+        var p = State.Player(player);
+        var current = p.DungeonRoom;
+        var dungeon = current == 0
+            ? (Decide(new ChooseOne(player, "Choose a dungeon", [LostMineOfPhandelver, TombOfAnnihilation])).Index == 1 ? TombOfAnnihilation : LostMineOfPhandelver)
+            : (p.Dungeon ?? LostMineOfPhandelver);
+        var rooms = dungeon == TombOfAnnihilation ? _tomb : _lostMine;
+        var options = current == 0 ? [1] : rooms[current].Next;
         if (options.Length == 0)
             return;
         var room = options.Length == 1 ? options[0]
-            : options[Math.Clamp(Decide(new ChooseOne(player, "Venture into the dungeon", options.Select(x => _lostMine[x].Name).ToImmutableList())).Index, 0, options.Length - 1)];
-        Emit(new Ventured(player, room));
-        EnterRoom(player, room, ctx);
-        if (_lostMine[room].Next.Length == 0)
-            Emit(new DungeonCompleted(player));
+            : options[Math.Clamp(Decide(new ChooseOne(player, "Venture into the dungeon", options.Select(x => rooms[x].Name).ToImmutableList())).Index, 0, options.Length - 1)];
+        Emit(new Ventured(player, room, dungeon));
+        if (dungeon == TombOfAnnihilation)
+            EnterTombRoom(player, room);
+        else
+            EnterRoom(player, room, ctx);
+        if (rooms[room].Next.Length == 0)
+            Emit(new DungeonCompleted(player, dungeon));
+    }
+
+    void EnterTombRoom(PlayerId player, int room)
+    {
+        switch (room)
+        {
+            case 1: // Trapped Entrance: Each player loses 1 life.
+                foreach (var each in State.PlayersInGame.ToList())
+                    ChangeLife(each, -1, "Trapped Entrance");
+                break;
+            case 2: // Veils of Fear: Each player loses 2 life unless they discard a card.
+                foreach (var each in State.PlayersInGame.ToList())
+                {
+                    var hand = State.Player(each).Hand.Select(TargetRef.Of).ToImmutableList();
+                    if (hand.Count > 0 && Decide(new YesNo(each, "Discard a card to avoid losing 2 life (Veils of Fear)?")).Yes
+                        && Decide(new ChooseTargets(each, "Discard a card (Veils of Fear)", hand, 1, 1)).FirstOffered(hand, hand[0]) is { IsObject: true } disc)
+                        Discard(each, disc.Object.Value);
+                    else
+                        ChangeLife(each, -2, "Veils of Fear");
+                }
+                break;
+            case 3: // Oubliette: Discard a card, sacrifice a creature, sacrifice an artifact, and sacrifice a land.
+            {
+                var hand = State.Player(player).Hand.Select(TargetRef.Of).ToImmutableList();
+                if (hand.Count > 0 && Decide(new ChooseTargets(player, "Discard a card (Oubliette)", hand, 1, 1)).FirstOffered(hand, hand[0]) is { IsObject: true } disc)
+                    Discard(player, disc.Object.Value);
+                foreach (var type in new[] { "Creature", "Artifact", "Land" })
+                {
+                    var owned = State.Battlefield.Where(x => x.Controller == player && Characteristics.Of(State, x).Types.Contains(type)).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    if (owned.Count > 0 && Decide(new ChooseTargets(player, $"Sacrifice a {type.ToLowerInvariant()} (Oubliette)", owned, 1, 1)).FirstOffered(owned, owned[0]) is { IsObject: true } sac)
+                        Sacrifice(player, sac.Object.Value);
+                }
+                break;
+            }
+            case 4: // Sandfall Cell: Each player loses 2 life unless they sacrifice a creature, artifact, or land of their choice.
+                foreach (var each in State.PlayersInGame.ToList())
+                {
+                    var owned = State.Battlefield.Where(x => x.Controller == each && Characteristics.Of(State, x).Types.Any(t => t is "Creature" or "Artifact" or "Land")).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    if (owned.Count > 0 && Decide(new YesNo(each, "Sacrifice a creature, artifact, or land to avoid losing 2 life (Sandfall Cell)?")).Yes
+                        && Decide(new ChooseTargets(each, "Sacrifice a creature, artifact, or land (Sandfall Cell)", owned, 1, 1)).FirstOffered(owned, owned[0]) is { IsObject: true } sac)
+                        Sacrifice(each, sac.Object.Value);
+                    else
+                        ChangeLife(each, -2, "Sandfall Cell");
+                }
+                break;
+            case 5: // Cradle of the Death God: Create The Atropal, a legendary 4/4 black God Horror creature token with deathtouch.
+                CreateToken(new TokenSpec(Name: "The Atropal", Types: ["Creature"], Subtypes: ["God", "Horror"], Colors: ["Black"], Power: new Fixed(4), Toughness: new Fixed(4), Keywords: [new KeywordInstance("Deathtouch")], Legendary: true), player);
+                break;
+        }
     }
 
     void EnterRoom(PlayerId player, int room, EffectContext ctx)

@@ -185,8 +185,8 @@ public sealed record AnyManaAllowed(ObjectId Card, PlayerId Player) : GameEvent;
 /// <summary>"Until end of turn, you don't lose this mana as steps and phases end": the player's pool isn't emptied for the rest of the turn.</summary>
 public sealed record ManaKept(PlayerId Player, int UntilTurn) : GameEvent;
 
-/// <summary>A player ventured into the dungeon: into room <see cref="Room"/> (see Game.DungeonRoomName).</summary>
-public sealed record Ventured(PlayerId Player, int Room) : GameEvent;
+/// <summary>A player ventured into the dungeon: into room <see cref="Room"/> of <see cref="Dungeon"/> (see Game.DungeonRoomName).</summary>
+public sealed record Ventured(PlayerId Player, int Room, string Dungeon = null) : GameEvent;
 
 /// <summary>A keyword action was taken: a player explored (with a creature), clashed, proliferated, blighted ...; <see cref="Object"/> is what it was done with or to, when there is one.</summary>
 public sealed record KeywordActionTaken(string Keyword, PlayerId Player, ObjectId? Object = null, ObjectId? Other = null) : GameEvent;
@@ -201,7 +201,7 @@ public sealed record CumulativeUpkeepPaid(ObjectId Object, PlayerId Player, bool
 public sealed record LibrarySearched(PlayerId Player) : GameEvent;
 
 /// <summary>A player completed a dungeon, having ventured out of its last room.</summary>
-public sealed record DungeonCompleted(PlayerId Player) : GameEvent;
+public sealed record DungeonCompleted(PlayerId Player, string Dungeon = null) : GameEvent;
 
 /// <summary>A door of a room was unlocked: the front or the back half's, as the room entered or by paying for it later; <see cref="Fully"/> when it was the second.</summary>
 public sealed record DoorUnlocked(ObjectId Room, bool Back, bool Fully, PlayerId Player) : GameEvent;
@@ -620,10 +620,20 @@ public static class Reducer
                 return state.WithPlayer(state.Player(kept.Player) with { ManaKeptUntilTurn = kept.UntilTurn });
 
             case Ventured ventured:
-                return state.WithPlayer(state.Player(ventured.Player) with { DungeonRoom = ventured.Room });
+                return state.WithPlayer(state.Player(ventured.Player) with { DungeonRoom = ventured.Room, Dungeon = ventured.Dungeon ?? state.Player(ventured.Player).Dungeon });
 
             case DungeonCompleted completed:
-                return state.WithPlayer(state.Player(completed.Player) with { DungeonRoom = 0, DungeonsCompleted = state.Player(completed.Player).DungeonsCompleted + 1 });
+            {
+                var p = state.Player(completed.Player);
+                var name = completed.Dungeon ?? p.Dungeon ?? Game.LostMineOfPhandelver;
+                return state.WithPlayer(p with
+                {
+                    DungeonRoom = 0,
+                    Dungeon = null,
+                    DungeonsCompleted = p.DungeonsCompleted + 1,
+                    CompletedDungeonNames = (p.CompletedDungeonNames ?? ImmutableHashSet<string>.Empty).Add(name),
+                });
+            }
 
             case LandPlayed land:
             {

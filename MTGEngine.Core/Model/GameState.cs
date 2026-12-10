@@ -201,6 +201,8 @@ public sealed record PlayerState(
     int? ManaKeptUntilTurn = null,
     int DungeonRoom = 0,
     int DungeonsCompleted = 0,
+    string Dungeon = null,
+    ImmutableHashSet<string> CompletedDungeonNames = null,
     int ManaSpentOnSpellsThisTurn = 0,
     bool CitysBlessing = false,
     bool EnduringStory = false,

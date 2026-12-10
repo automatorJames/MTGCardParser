@@ -20,7 +20,7 @@ public static class History
     [
         "YouAttacked", "YouDidntAttack", "CreatureDied", "PermanentLeft", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
         "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
-        "YouCreatedTokens",
+        "YouCreatedTokens", "CompletedTombOfAnnihilation",
     ];
 
     public static readonly ImmutableHashSet<string> PlayerActions =
@@ -42,7 +42,7 @@ public static class History
     /// The spans a history condition may look over besides the turn's: "since your last upkeep" (Wiitigo), and "previously"
     /// (as long as the source has been the object it is: "target opponent previously dealt damage by it").
     /// </summary>
-    public static readonly ImmutableHashSet<string> GameSpans = ["SinceYourLastUpkeep", "Previously"];
+    public static readonly ImmutableHashSet<string> GameSpans = ["SinceYourLastUpkeep", "Previously", "ThisGame"];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
     public static readonly ImmutableHashSet<string> ThisWayObjectEvents = ["Died", "Destroyed", "Entered", "EntersTheBattlefield", "DealtDamageToYou", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary"];
@@ -78,6 +78,7 @@ public static class History
             "DuringItsControllersLastTurn" => happened.Event is ObjectEvent { Subject: var its } && Subjects(its, ctx).FirstOrDefault() is { } about && state.Object(about) is { } whose ? state.LastTurnEventsOf(whose.Controller) : ImmutableList<GameEvent>.Empty,
             "SinceYourLastUpkeep" => SinceLastUpkeep(state, ctx.Controller),
             "Previously" => SinceItBecame(state, ctx.Source),
+            "ThisGame" => state.GameEventList,
             // "As long as they haven't dealt combat damage yet" (Ruric Thar, Magecrusher): since this permanent entered.
             null when happened.Event is ObjectEvent { Subject: Self, Events: ["DealtCombatDamageToAPlayer"] } => SinceItBecame(state, ctx.Source),
             _ => state.ThisTurnEventList,
@@ -157,6 +158,7 @@ public static class History
                     // A crime: targeting an opponent, something they control, or a card in their graveyard with a spell or ability.
                     "YouCommittedCrime" => events.OfType<SpellCast>().Select(x => x.Item).Concat(events.OfType<AbilityActivated>().Select(x => x.Item))
                         .Any(item => item.Controller == you && item.Targets.Any(t => Triggers.Victim(t, you, state))),
+                    "CompletedTombOfAnnihilation" => state.Player(you).CompletedDungeonNames?.Contains(Game.TombOfAnnihilation) == true,
                     _ => null,
                 };
             }
@@ -169,11 +171,16 @@ public static class History
                 // "If an opponent was dealt 7 or more damage this turn": the damage dealt to one of them, added up.
                 if (action.Action is "WasDealtDamageAmount" or "WasDealtCombatDamageAmount")
                     return players.Any(p => Holds(events.OfType<DamageDealt>().Where(x => x.Target.IsPlayer && x.Target.Player == p && (x.Combat || action.Action == "WasDealtDamageAmount")).Sum(x => x.Amount), action.Count, ctx));
-                bool Is(ObjectId id, Zone zone) => action.What is not ObjectSelector selector || state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, selector.Other ? ctx.Source : null, ctx: ctx);
+                bool Is(ObjectId id, Zone zone, bool ignoreOther = false) => action.What is not ObjectSelector selector || state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
+                var resolvingId = ctx.Game?.ResolvingItem ?? -1;
                 var count = action.Action switch
                 {
                     // "If you haven't cast a spell from your hand this turn": the cast's options say where it was cast from.
-                    "Cast" or "DidntCast" => events.OfType<SpellCast>().Count(x => players.Contains(x.Item.Controller) && x.Item.Spell is { } spell && spell != ctx.Source && Is(spell, Zone.Stack)
+                    // For ThisGame ("cast another spell named {this} this game"), exclude the currently resolving stack item
+                    // rather than ctx.Source's ObjectId so recasting the same physical card counts.
+                    "Cast" or "DidntCast" => events.OfType<SpellCast>().Count(x => players.Contains(x.Item.Controller) && x.Item.Spell is { } spell
+                        && (happened.Span == "ThisGame" && resolvingId >= 0 ? x.Item.Id != resolvingId : spell != ctx.Source)
+                        && Is(spell, Zone.Stack, ignoreOther: happened.Span == "ThisGame" && resolvingId >= 0)
                         && (!action.FromHand || events.OfType<CastOptionsChosen>().Any(o => o.Spell == spell && o.Options.Contains("FromHand")))),
                     "Attacked" => events.OfType<AttackersDeclared>().Count(x => players.Contains(x.Player) && x.Attackers.Count > 0),
                     "Played" => events.OfType<LandPlayed>().Count(x => players.Contains(x.Player) && Is(x.Land, Zone.Battlefield)),

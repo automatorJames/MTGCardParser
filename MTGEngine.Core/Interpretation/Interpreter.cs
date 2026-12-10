@@ -1695,7 +1695,7 @@ public static class Interpreter
                 var controller = change.UnderControlOf is null ? (PlayerId?)null : Resolver.Players(change.UnderControlOf, ctx).FirstOrDefault(ctx.Controller);
                 // "Into its owner's library just beneath the top x cards of that library, where x is …": x cards above it (beneath
                 // them all with fewer).
-                var position = change.To.Position switch { nameof(Position.Top) => 0, "Second" => 1, "Third" => 2, nameof(Position.Bottom) => int.MaxValue, Game.BeneathTheTopX => Math.Max(0, ctx.X), _ => -1 };
+                var position = change.To.Position switch { nameof(Position.Top) => 0, "Second" => 1, "Third" => 2, "SeventhFromTheTop" => 6, nameof(Position.Bottom) => int.MaxValue, Game.BeneathTheTopX => Math.Max(0, ctx.X), _ => -1 };
                 // "Put an aura card from your hand onto the battlefield attached to this creature": what it comes in on.
                 var onto = zone == Zone.Battlefield ? change.With?.OfType<Attach>().FirstOrDefault()?.To : null;
                 // "Return any number of aura cards … to the battlefield attached to creatures you control": each card's host
@@ -2330,6 +2330,16 @@ public static class Interpreter
             case Tally tally:
                 return ctx with { LastAmount = Quantities.Evaluate(tally.Amount, ctx) ?? 0 };
 
+            case CantPlay { Verb: "Activate", What: ObjectSelector { Filter.With: [Related { Relation: Relation.AbilityOf, To: var holders }] } } cantActivate:
+            {
+                var until = cantActivate.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(cantActivate.Duration, state, ctx.Controller);
+                if (until is null)
+                    return Skipped(game, cantActivate, "duration", ctx);
+                foreach (var id in Resolver.Objects(holders, ctx))
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: ["Activate"]), effect, ctx)));
+                return ctx;
+            }
+
             case CantPlay cantPlay:
             {
                 var until = cantPlay.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(cantPlay.Duration, state, ctx.Controller);
@@ -2945,6 +2955,21 @@ public static class Interpreter
                                 if (game.Decide(new YesNo(taker, $"Have it deal {damage} damage to you to prevent: {Describe(unless.Effect)}?")).Yes)
                                 {
                                     game.DealDamage(ctx.Source, TargetRef.Of(taker), damage, combat: false);
+                                    paid = true;
+                                    break;
+                                }
+                            break;
+                        }
+                        // "Unless any opponent has you draw a card" (Research // Development).
+                        case ActionCost { Action: Draw { Player: PlayerSelector { Kind: PlayerKind.You } } draw } when unless.Payment.Player is PlayerSelector { Kind: not PlayerKind.You }:
+                        {
+                            var askable = unless.Payment.Player is PlayerSelector { Kind: PlayerKind.AnyOpponent }
+                                ? state.TurnOrderFrom(state.ActivePlayer).Where(x => x != ctx.Controller && !state.Player(x).Lost).ToList()
+                                : [who];
+                            foreach (var taker in askable)
+                                if (game.Decide(new YesNo(taker, $"Have {state.Player(ctx.Controller).Name} draw to prevent: {Describe(unless.Effect)}?")).Yes)
+                                {
+                                    Execute(draw, ctx);
                                     paid = true;
                                     break;
                                 }
