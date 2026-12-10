@@ -43,10 +43,14 @@ public sealed partial class Game
     EffectContext Context(PlayerId controller, ObjectId? source) =>
         new(this, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
 
-    /// <summary>Whether a tax's restriction covers <paramref name="creature"/>: the source itself, what it enchants, or every creature its filter matches; "can't attack you" only when the source's controller is being attacked.</summary>
-    bool Taxed(CombatRestriction restriction, GameObject source, GameObject creature, bool attacking)
+    /// <summary>
+    /// Whether a tax's restriction covers <paramref name="creature"/>: the source itself, what it enchants, or every creature
+    /// its filter matches; "can't attack you" only when it attacks the source's controller (<paramref name="at"/>, the
+    /// defending player where none is named), "… or planeswalkers you control" when it attacks their planeswalker too.
+    /// </summary>
+    bool Taxed(CombatRestriction restriction, GameObject source, GameObject creature, bool attacking, TargetRef? at = null)
     {
-        if (attacking && restriction.Recipient is "You" or "YouOrYourPlaneswalkers" && source.Controller != _defender)
+        if (attacking && restriction.Recipient is not null && !RecipientCovers(restriction.Recipient, source.Controller, at ?? TargetRef.Of(_defender), State))
             return false;
         return restriction.Objects switch
         {
@@ -58,11 +62,11 @@ public sealed partial class Game
     }
 
     /// <summary>The attackers that stay declared once the active player has paid, or not, each attack tax on them.</summary>
-    ImmutableList<ObjectId> AfterAttackTaxes(ImmutableList<ObjectId> attackers, PlayerId active)
+    ImmutableList<ObjectId> AfterAttackTaxes(ImmutableList<ObjectId> attackers, PlayerId active, IReadOnlyDictionary<ObjectId, TargetRef> targets)
     {
         foreach (var (tax, restriction, source) in CombatTaxes("Attack").ToList())
         {
-            var covered = attackers.Select(State.Object).Where(x => x is not null && Taxed(restriction, source, x, attacking: true)).Select(x => x.Id).ToList();
+            var covered = attackers.Select(State.Object).Where(x => x is not null && Taxed(restriction, source, x, attacking: true, targets.TryGetValue(x.Id, out var at) ? at : null)).Select(x => x.Id).ToList();
             if (covered.Count == 0)
                 continue;
             var paidFor = PayCombatTax(tax, source, active, covered, "attack");

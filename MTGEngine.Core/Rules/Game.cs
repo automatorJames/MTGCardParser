@@ -3502,6 +3502,9 @@ public sealed partial class Game
             Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, asCounters, ExcessDamage(State, victim, amount, deathtouch)));
             if (victim.Card.IsPlaneswalker)
                 Emit(new CountersChanged(victim.Id, "loyalty", -amount));
+            // Damage dealt to a battle removes that many defense counters from it (310.6).
+            if (victim.CountersOf("defense") > 0 && Characteristics.Of(State, victim).Types.Contains("Battle"))
+                Emit(new CountersChanged(victim.Id, "defense", -Math.Min(amount, victim.CountersOf("defense"))));
             if (asCounters)
                 Emit(new CountersChanged(victim.Id, "-1/-1", amount));
         }

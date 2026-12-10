@@ -32,8 +32,12 @@ public sealed record GameObject(
     int Timestamp = 0,
     ImmutableDictionary<string, int> CounterStamps = null,
     ImmutableList<CopyLayer> CopyLayers = null,
-    GameObject MeldedWith = null)
+    GameObject MeldedWith = null,
+    TargetRef? AttackTarget = null)
 {
+    // AttackTarget: what an attacking creature attacks (508.1b), a player, a planeswalker or a battle; null for the
+    // defending player (a creature put onto the battlefield attacking), and an empty TargetRef for nothing once what it
+    // attacked was removed from combat (506.4c). Read through Game.AttackTargetOf.
     // CopyLayers: the copy effects on it that still last (layer 1), oldest first; Card is the latest one's copy, and
     // OriginalCard what it is under them all (Copies.cs).
     // Timestamp: when the permanent entered the battlefield or was last attached (613.7), from GameState.Clock; the

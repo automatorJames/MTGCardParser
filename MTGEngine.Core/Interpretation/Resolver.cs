@@ -114,6 +114,13 @@ public static class Resolver
                 return union.Members.SelectMany(x => Targets(x, ctx)).Distinct().ToImmutableList();
             case Reference reference:
                 return Referenced(reference, ctx);
+            // "The player or planeswalker it's attacking": what each attacker named attacks, as it last attacked where it has
+            // since left combat or the battlefield; nothing where that planeswalker or battle was removed from combat.
+            case AttackedBy attacked:
+                return Targets(attacked.Attacker, ctx).Where(x => x.IsObject)
+                    .Select(x => ctx.State.Object(x.Object.Value) is { Zone: Zone.Battlefield } live ? live : ctx.State.LastKnownOf(x.Object.Value))
+                    .Where(x => x is not null && (x.Attacking || x.AttackTarget is not null))
+                    .Select(x => Game.AttackTargetOf(ctx.State, x with { Attacking = true })).Where(x => x is not null).Select(x => x.Value).Distinct().ToImmutableList();
             case ObjectSelector { Quantifier: Quantifier.Target } targeted:
                 return Chosen(targeted, targeted.Binding, ctx);
             case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } players:

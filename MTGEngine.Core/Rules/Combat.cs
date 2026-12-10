@@ -10,6 +10,8 @@ public sealed partial class Game
         if (opponents.Count == 0)
             return;
         _defender = opponents[0];
+        // What may be attacked (508.1b): the defending player, the planeswalkers they control, the battles they protect.
+        var defenders = AttackTargets();
 
         var candidates = State.Battlefield
             .Where(x => x.Controller == active && !x.Tapped)
@@ -27,15 +29,36 @@ public sealed partial class Game
         // "Destroy all untapped creatures that didn't attack this turn, except for creatures that couldn't attack."
         Emit(new AttackersAvailable(active, candidates));
 
-        var response = Decide(new ChooseAttackers(active, candidates, opponents.Select(TargetRef.Of).ToImmutableList()));
-        var attackers = (response.Objects ?? ImmutableList<ObjectId>.Empty).Where(candidates.Contains).Distinct().ToImmutableList();
+        // Each creature with each thing it may attack: "creatures can't attack you" leaves it the planeswalkers.
+        var legal = candidates.SelectMany(id => defenders.Where(at => !AttackForbidden(Characteristics.Of(State, State.Object(id)), id, at: at)).Select(at => (id, at))).ToImmutableList();
+        var response = Decide(new ChooseAttackers(active, candidates, defenders, legal));
+        // A creature named with what it attacks attacks that, where it may; a pairing it may not is refused, and it stays home.
+        var targets = new Dictionary<ObjectId, TargetRef>();
+        var refused = new HashSet<ObjectId>();
+        foreach (var (attacker, at) in response.Attacks ?? [])
+            if (candidates.Contains(attacker) && !targets.ContainsKey(attacker) && !refused.Contains(attacker))
+            {
+                if (legal.Contains((attacker, at)))
+                    targets[attacker] = at;
+                else
+                    refused.Add(attacker);
+            }
+        var attackers = targets.Keys.Concat((response.Objects ?? ImmutableList<ObjectId>.Empty).Where(id => candidates.Contains(id) && !refused.Contains(id))).Distinct().ToImmutableList();
         var declared = attackers;
         // Creatures that attack each combat if able do.
-        attackers = attackers.AddRange(candidates.Where(id => !attackers.Contains(id) && Characteristics.Of(State, State.Object(id)).Cant("MustAttack")));
-        attackers = SettleAttackers(attackers, candidates, active);
-        attackers = WithAttackMinimums(attackers, candidates, active);
+        attackers = attackers.AddRange(candidates.Where(id => !attackers.Contains(id) && MustAttack(id, legal) is not null));
+        // "Attacks {this} if able", "attacks you if able": one that must attack a planeswalker or player attacks it where it may, whatever it was declared to attack.
+        foreach (var id in attackers)
+            if (MustAttack(id, legal) is { } named && named != default && legal.Contains((id, named)))
+                targets[id] = named;
+        attackers = SettleAttackers(attackers, candidates, active, targets, legal);
+        attackers = WithAttackMinimums(attackers, candidates, active, targets, legal);
+        // Whatever joined without a target attacks the defending player, or what it may attack.
+        foreach (var id in attackers)
+            if (!targets.ContainsKey(id))
+                targets[id] = DefaultAttack(id, legal);
         // What a requirement made attack: the creatures that must, and those the engine added to the declaration.
-        var required = attackers.Where(id => !declared.Contains(id) || Characteristics.Of(State, State.Object(id)).Cant("MustAttack")).ToHashSet();
+        var required = attackers.Where(id => !declared.Contains(id) || MustAttack(id, legal) is not null).ToHashSet();
         // "No more than two creatures can attack each combat": as many requirements obeyed as the limit allows, so the
         // creatures that must attack are kept before those merely chosen (508.1d).
         if (CombatantLimitFor("Attack", _defender) is { } mostAttackers && attackers.Count > mostAttackers)
@@ -47,12 +70,12 @@ public sealed partial class Game
         if (attackers.Count == 1 && Characteristics.Of(State, State.Object(attackers[0])).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r)))
             attackers = [];
         // "Creatures can't attack you unless their controller pays {2} for each": paid now, or they stay home.
-        attackers = AfterAttackTaxes(attackers, active);
+        attackers = AfterAttackTaxes(attackers, active, targets);
         if (attackers.Count == 0)
             return;
 
         _attackersThisCombat = true;
-        Emit(new AttackersDeclared(active, attackers));
+        Emit(new AttackersDeclared(active, attackers, attackers.ToImmutableDictionary(id => id, id => targets[id])));
         AsTheyAttack(attackers, active);
         FormBand(attackers);
     }
@@ -256,17 +279,122 @@ public sealed partial class Game
         return traits.Cant("BlockAny") ? int.MaxValue : 1 + traits.ExtraBlocks;
     }
 
-    /// <summary>Whether no one attacking may be attacked by this creature: "can't attack unless …", "creatures can't attack you".</summary>
     /// <summary>
-    /// Whether a conditional "can't attack" rule keeps the creature home: judged on the state as it is, where a rule about the
-    /// other attackers ("unless a creature with greater power also attacks") waits for the attackers to be declared, or on the
-    /// attackers provisionally declared (<paramref name="among"/>), where every rule is judged.
+    /// Whether a conditional "can't attack" rule keeps the creature from attacking <paramref name="at"/>, or, with none named,
+    /// from attacking anything there is to attack ("creatures can't attack you" leaves it the planeswalkers). Judged on the
+    /// state as it is, where a rule about the other attackers ("unless a creature with greater power also attacks") waits for
+    /// the attackers to be declared, or on the attackers provisionally declared (<paramref name="among"/>), where every rule is judged.
     /// </summary>
-    bool AttackForbidden(Characteristics traits, ObjectId creature, GameState among = null) =>
-        traits.Rules.Any(r => r.Cant == "Attack" && r.Modifiers is not { Count: > 0 } && r.By is null
-            && (r.Recipient is null || r.Recipient is "You" or "YouOrYourPlaneswalkers" && r.Controller == _defender)
+    bool AttackForbidden(Characteristics traits, ObjectId creature, GameState among = null, TargetRef? at = null) =>
+        (at is { } one ? [one] : AttackTargets()).All(target => traits.Rules.Any(r => r.Cant == "Attack" && r.Modifiers is not { Count: > 0 } && r.By is null
+            && RecipientCovers(r.Recipient, r.Controller, target, among ?? State)
             && (among is not null || !AboutThisCombat(r.If))
-            && RuleHolds(r, creature, among));
+            && RuleHolds(r, creature, among)));
+
+    /// <summary>
+    /// Whether "can't attack you", "… you or planeswalkers you control" (a rule's or a tax's recipient, its controller's
+    /// side) covers an attack on <paramref name="target"/>: the player themself, or their planeswalker too; with no
+    /// recipient, any attack; "a player", an attack on a player.
+    /// </summary>
+    static bool RecipientCovers(string recipient, PlayerId controller, TargetRef target, GameState state) =>
+        recipient switch
+        {
+            null => true,
+            "You" => target.Player == controller,
+            "YouOrYourPlaneswalkers" => target.Player == controller
+                || target.Object is { } id && state.Object(id) is { } walker && walker.Controller == controller && Characteristics.Of(state, walker).Types.Contains("Planeswalker"),
+            "APlayer" => target.IsPlayer,
+            _ => false,
+        };
+
+    /// <summary>What the battle's protector was chosen as: a <see cref="GameObject.Chosen"/> kind holding the player's number.</summary>
+    public const string Protector = "Protector";
+
+    /// <summary>A battle's protector (310.8), as chosen when it entered; null where none was.</summary>
+    public static PlayerId? ProtectorOf(GameObject battle) =>
+        int.TryParse(battle?.Chosen(Protector), out var number) ? new PlayerId(number) : null;
+
+    /// <summary>
+    /// The defending player (506.2) for an attack by <paramref name="attacker"/>'s controller: their first opponent, the one
+    /// player attacks this combat are against (the active player's, as combat declares them).
+    /// </summary>
+    public static PlayerId? DefendingPlayerOf(GameState state, GameObject attacker = null) =>
+        state.OpponentsOf(attacker?.Controller ?? state.ActivePlayer).Select(p => (PlayerId?)p).FirstOrDefault();
+
+    /// <summary>
+    /// Whether <paramref name="permanent"/> may be attacked with <paramref name="defender"/> defending: a planeswalker they
+    /// control (only an opponent's can be attacked, 506.1), or a battle they protect (its protector defends it, and the
+    /// attacking player isn't its protector, 310.8).
+    /// </summary>
+    public static bool Attackable(GameState state, GameObject permanent, PlayerId? defender)
+    {
+        if (permanent is not { Zone: Zone.Battlefield, PhasedOut: false } || defender is not { } player)
+            return false;
+        var types = Characteristics.Of(state, permanent).Types;
+        return types.Contains("Planeswalker") && permanent.Controller == player
+            || types.Contains("Battle") && ProtectorOf(permanent) == player;
+    }
+
+    /// <summary>
+    /// What <paramref name="attacker"/> attacks (508.1b): a player, a planeswalker or a battle; the defending player for one
+    /// put onto the battlefield attacking without one named. Null for a creature not attacking, and for one attacking a
+    /// planeswalker or battle that has been removed from combat (it left the battlefield, changed controller, or stopped
+    /// being one): it goes on attacking, but attacks nothing and deals no combat damage (506.4c).
+    /// </summary>
+    public static TargetRef? AttackTargetOf(GameState state, GameObject attacker)
+    {
+        if (attacker is not { Attacking: true })
+            return null;
+        if (attacker.AttackTarget is not { } target)
+            return DefendingPlayerOf(state, attacker) is { } defender ? TargetRef.Of(defender) : null;
+        if (target.IsPlayer)
+            return target;
+        return target.Object is { } id && Attackable(state, state.Object(id), DefendingPlayerOf(state, attacker)) ? target : null;
+    }
+
+    /// <summary>What may be attacked this combat: the defending player, then the planeswalkers they control and the battles they protect.</summary>
+    ImmutableList<TargetRef> AttackTargets() =>
+        [TargetRef.Of(_defender), .. State.Battlefield.Where(x => Attackable(State, x, _defender)).Select(x => TargetRef.Of(x.Id))];
+
+    /// <summary>What a creature that joins the attack without being told what attacks: the defending player, or where it can't, the first thing it may attack.</summary>
+    TargetRef DefaultAttack(ObjectId id, ImmutableList<(ObjectId Attacker, TargetRef At)> legal) =>
+        MustAttack(id, legal) is { } named && named != default ? named
+        : legal.Contains((id, TargetRef.Of(_defender))) ? TargetRef.Of(_defender)
+        : legal.FirstOrDefault(x => x.Attacker == id) is { At: var first } && first != default ? first : TargetRef.Of(_defender);
+
+    /// <summary>The combat rule a creature told to attack a planeswalker carries: "attacks Gideon during its controller's next turn if able", the planeswalker being the rule's source.</summary>
+    public const string MustAttackSource = "MustAttackSource";
+
+    /// <summary>The combat rule a creature told to attack a player carries: "target creature an opponent controls attacks you this turn if able", the player being the rule's controller.</summary>
+    public const string MustAttackController = "MustAttackController";
+
+    /// <summary>A player's rule for a time that every creature they control attacks if able: "MustAttack", or with a planeswalker's id and incarnation, "MustAttack:12:3", that it attacks that one.</summary>
+    public const string MustAttackRule = "MustAttack";
+
+    /// <summary>
+    /// What a creature must attack if able (508.1d): null where nothing asks it to; an empty <see cref="TargetRef"/> where
+    /// it must attack, whatever it attacks ("attacks each combat if able"); a planeswalker where it must attack that one
+    /// ("creatures that player controls attack {this} if able", "attacks Gideon … if able"), while that one is there to be
+    /// attacked by it; a player where it must attack them ("attacks you this turn if able").
+    /// </summary>
+    TargetRef? MustAttack(ObjectId id, ImmutableList<(ObjectId Attacker, TargetRef At)> legal)
+    {
+        if (State.Object(id) is not { } creature)
+            return null;
+        var traits = Characteristics.Of(State, creature);
+        foreach (var rule in traits.Rules.Where(r => r.Cant == MustAttackSource))
+            if (legal.Contains((id, TargetRef.Of(rule.Source))))
+                return TargetRef.Of(rule.Source);
+        foreach (var rule in traits.Rules.Where(r => r.Cant == MustAttackController))
+            if (legal.Contains((id, TargetRef.Of(rule.Controller))))
+                return TargetRef.Of(rule.Controller);
+        var rules = State.LifeGainBanList.Where(x => x.Players.Contains(creature.Controller) && x.Action is { } action && action.StartsWith(MustAttackRule, StringComparison.Ordinal)).ToList();
+        foreach (var rule in rules)
+            if (rule.Action.Split(':') is [_, var number, var incarnation] && int.TryParse(number, out var walker) && State.Object(new ObjectId(walker)) is { } named
+                && named.ZoneChangeCount.ToString() == incarnation && legal.Contains((id, TargetRef.Of(named.Id))))
+                return TargetRef.Of(named.Id);
+        return traits.Cant("MustAttack") || rules.Any(x => x.Action == MustAttackRule) ? default(TargetRef) : null;
+    }
 
     /// <summary>Whether a condition reads the attackers declared this combat ("unless at least two other creatures attack").</summary>
     static bool AboutThisCombat(Condition condition) =>
@@ -289,7 +417,8 @@ public sealed partial class Game
     /// required, 508.1d), and a creature that can't attack alone isn't picked to attack by itself. Attacking "you" is
     /// attacking the rule's controller, so the rule asks nothing while another player is the one attacked.
     /// </summary>
-    ImmutableList<ObjectId> WithAttackMinimums(ImmutableList<ObjectId> attackers, ImmutableList<ObjectId> candidates, PlayerId active)
+    ImmutableList<ObjectId> WithAttackMinimums(ImmutableList<ObjectId> attackers, ImmutableList<ObjectId> candidates, PlayerId active, Dictionary<ObjectId, TargetRef> targets,
+        ImmutableList<(ObjectId Attacker, TargetRef At)> legal)
     {
         foreach (var (effect, source) in Characteristics.ActiveStatics(State).ToList())
         {
@@ -298,11 +427,14 @@ public sealed partial class Game
             var ctx = EffectContext.Snapshot(State, source.Controller, source.Id);
             var least = Quantities.Evaluate(counted.Count is Bound { Value: var bound } ? bound : counted.Count, ctx) ?? 1;
             bool Named(ObjectId id) => State.Object(id) is { } creature && Filters.Matches(State, counted.Filter, creature, source.Controller, source.Id, counted.Other ? source.Id : null, ctx: ctx);
-            var shortBy = least - attackers.Count(Named);
+            // "Attack you or a planeswalker you control": a creature attacking a battle doesn't count.
+            bool AtYou(TargetRef at) => RecipientCovers("YouOrYourPlaneswalkers", source.Controller, at, State);
+            var shortBy = least - attackers.Count(id => Named(id) && AtYou(targets.TryGetValue(id, out var at) ? at : DefaultAttack(id, legal)));
             if (shortBy <= 0)
                 continue;
             var taxes = CombatTaxes("Attack").ToList();
-            var eligible = candidates.Where(id => !attackers.Contains(id) && Named(id) && !taxes.Any(t => Taxed(t.Restriction, t.Source, State.Object(id), attacking: true))).ToList();
+            var eligible = candidates.Where(id => (!attackers.Contains(id) || targets.TryGetValue(id, out var elsewhere) && !AtYou(elsewhere)) && Named(id)
+                && legal.Contains((id, TargetRef.Of(source.Controller))) && !taxes.Any(t => Taxed(t.Restriction, t.Source, State.Object(id), attacking: true, at: TargetRef.Of(source.Controller)))).ToList();
             if (attackers.Count == 0 && shortBy == 1)
                 eligible.RemoveAll(id => Characteristics.Of(State, State.Object(id)).Rules.Any(r => r.Cant == "Attack" && r.Modifiers?.Contains("Alone") == true && RuleHolds(r)));
             var take = Math.Min(shortBy, eligible.Count);
@@ -313,18 +445,22 @@ public sealed partial class Game
                     .Where(x => x.IsObject && eligible.Contains(x.Object.Value)).Select(x => x.Object.Value).Distinct().Take(take).ToList();
             if (picked.Count < take)
                 picked.AddRange(eligible.Except(picked).Take(take - picked.Count));
-            attackers = attackers.AddRange(picked);
+            foreach (var id in picked)
+                targets[id] = TargetRef.Of(source.Controller);
+            attackers = attackers.AddRange(picked.Where(id => !attackers.Contains(id)));
         }
         return attackers;
     }
 
-    ImmutableList<ObjectId> SettleAttackers(ImmutableList<ObjectId> attackers, ImmutableList<ObjectId> candidates, PlayerId active)
+    ImmutableList<ObjectId> SettleAttackers(ImmutableList<ObjectId> attackers, ImmutableList<ObjectId> candidates, PlayerId active, Dictionary<ObjectId, TargetRef> targets,
+        ImmutableList<(ObjectId Attacker, TargetRef At)> legal)
     {
+        TargetRef At(ObjectId id) => targets.TryGetValue(id, out var at) ? at : DefaultAttack(id, legal);
         for (var round = 0; round <= candidates.Count; round++)
         {
-            var among = Reducer.Apply(State, new AttackersDeclared(active, attackers));
+            var among = Reducer.Apply(State, new AttackersDeclared(active, attackers, attackers.ToImmutableDictionary(id => id, At)));
             var joining = candidates.Where(id => !attackers.Contains(id) && Characteristics.Of(among, among.Object(id)).Cant("MustAttack")).ToList();
-            var leaving = attackers.Where(id => AttackForbidden(Characteristics.Of(among, among.Object(id)), id, among)).ToList();
+            var leaving = attackers.Where(id => AttackForbidden(Characteristics.Of(among, among.Object(id)), id, among, At(id))).ToList();
             if (joining.Count == 0 && leaving.Count == 0)
                 break;
             attackers = attackers.AddRange(joining).RemoveRange(leaving);
@@ -416,10 +552,38 @@ public sealed partial class Game
     static int CombatDamageOf(Characteristics traits) =>
         traits.Has("AssignsDamageByToughness") ? traits.Toughness : traits.Power;
 
+    /// <summary>"Trample over planeswalkers" (702.19e), as a keyword's name.</summary>
+    public const string TrampleOverPlaneswalkers = "TrampleOverPlaneswalkers";
+
     void DealCombatDamage(bool first)
     {
         var state = State;
         List<(ObjectId Source, TargetRef Target, int Amount)> assignments = [];
+        // What each planeswalker attacked has been assigned so far this step, which "lethal damage" to it is less (510.1c-d).
+        var assignedTo = new Dictionary<ObjectId, int>();
+
+        // Combat damage to what the attacker attacks (510.1a): the player, planeswalker or battle; none where what it attacked
+        // was removed from combat (506.4c). With trample over planeswalkers, damage beyond lethal to the planeswalker (its
+        // loyalty) goes to its controller (702.19e); plain trample keeps it on the planeswalker or battle (702.19c).
+        void ToWhatItAttacks(GameObject attacker, Characteristics traits, int amount)
+        {
+            if (amount <= 0 || AttackTargetOf(state, attacker) is not { } at)
+                return;
+            if (at.Object is { } attacked && traits.HasKeyword(TrampleOverPlaneswalkers) && state.Object(attacked) is { } walker && Characteristics.Of(state, walker).Types.Contains("Planeswalker"))
+            {
+                var lethal = Math.Max(0, walker.CountersOf("loyalty") - assignedTo.GetValueOrDefault(attacked));
+                var toWalker = Math.Min(amount, lethal);
+                if (toWalker > 0)
+                    assignments.Add((attacker.Id, at, toWalker));
+                assignedTo[attacked] = assignedTo.GetValueOrDefault(attacked) + toWalker;
+                if (amount > toWalker)
+                    assignments.Add((attacker.Id, TargetRef.Of(walker.Controller), amount - toWalker));
+                return;
+            }
+            if (at.Object is { } other)
+                assignedTo[other] = assignedTo.GetValueOrDefault(other) + amount;
+            assignments.Add((attacker.Id, at, amount));
+        }
 
         bool Deals(GameObject obj)
         {
@@ -441,19 +605,20 @@ public sealed partial class Game
             if (power <= 0)
                 continue;
             var blockers = state.Battlefield.Where(x => x.Blocks(attacker.Id)).OrderBy(x => x.Id.Value).ToList();
+            var tramples = traits.HasKeyword("Trample") || traits.HasKeyword(TrampleOverPlaneswalkers);
 
-            // "Assigns its combat damage as though it weren't blocked": all of it to the defender.
+            // "Assigns its combat damage as though it weren't blocked": all of it to what it attacks.
             if (blockers.Count > 0 && traits.Has("AssignsDamageAsThoughUnblocked"))
             {
-                assignments.Add((attacker.Id, TargetRef.Of(_defender), power));
+                ToWhatItAttacks(attacker, traits, power);
                 continue;
             }
 
             if (blockers.Count == 0)
             {
                 // A blocked creature stays blocked when its blockers are gone; only trample gets its damage through.
-                if (!History.WasBlocked(state, attacker.Id) || traits.HasKeyword("Trample"))
-                    assignments.Add((attacker.Id, TargetRef.Of(_defender), power));
+                if (!History.WasBlocked(state, attacker.Id) || tramples)
+                    ToWhatItAttacks(attacker, traits, power);
                 continue;
             }
 
@@ -466,12 +631,12 @@ public sealed partial class Game
                 var lethal = Math.Max(0, blockerTraits.Toughness - blocker.Damage);
                 if (traits.HasKeyword("Deathtouch"))
                     lethal = Math.Min(lethal, 1);
-                var amount = blocker == blockers[^1] && !traits.HasKeyword("Trample") ? remaining : Math.Min(remaining, Math.Max(lethal, 1));
+                var amount = blocker == blockers[^1] && !tramples ? remaining : Math.Min(remaining, Math.Max(lethal, 1));
                 assignments.Add((attacker.Id, TargetRef.Of(blocker.Id), amount));
                 remaining -= amount;
             }
-            if (remaining > 0 && traits.HasKeyword("Trample"))
-                assignments.Add((attacker.Id, TargetRef.Of(_defender), remaining));
+            if (remaining > 0 && tramples)
+                ToWhatItAttacks(attacker, traits, remaining);
         }
 
         foreach (var blocker in state.Battlefield.Where(x => x.Blocking is not null).ToList())
@@ -486,7 +651,7 @@ public sealed partial class Game
             if (attacked.Count > 1 && state.BandList.FirstOrDefault(b => attacked.Any(a => b.Contains(a.Id))) is { } band)
             {
                 var members = attacked.Where(a => band.Contains(a.Id)).Select(a => TargetRef.Of(a.Id)).ToImmutableList();
-                var picked = Decide(new ChooseTargets(attacked[0].Controller, $"Banding: the band member {blocker.Card.Name} deals its combat damage to", members, 1, 1)).Targets?.FirstOrDefault(members.Contains) ?? members[0];
+                var picked = Decide(new ChooseTargets(attacked[0].Controller, $"Banding: the band member {blocker.Card.Name} deals its combat damage to", members, 1, 1)).Targets?.Where(members.Contains).Select(x => (TargetRef?)x).FirstOrDefault() ?? members[0];
                 attacked = attacked.Where(a => a.Id == picked.Object.Value).ToList();
             }
             // A creature blocking several attackers divides its damage among them in order, lethal to each before the next.

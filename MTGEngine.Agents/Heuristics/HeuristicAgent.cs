@@ -34,7 +34,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseAction action => Act(state, action),
             ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
             ChooseTargets targets => DecisionResponse.Of(Targets(state, targets)),
-            ChooseAttackers attackers => DecisionResponse.Of(Attack(state, attackers)),
+            ChooseAttackers attackers => AtPlaneswalkers(state, attackers, Attack(state, attackers).ToList()),
             ChooseBlockers blockers => new DecisionResponse(Blocks: Block(state, blockers)),
             YesNo keep when keep.Prompt.StartsWith(Game.KeepPrompt) => new DecisionResponse(Yes: !mulligan || Mulligans.Keep(state, keep, mulliganColors)),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
@@ -608,6 +608,43 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         target.IsPlayer ? target.Player == me
         : target.IsAbility ? state.Stack.FirstOrDefault(x => x.Id == target.Ability)?.Controller == me
         : state.Object(target.Object.Value) is { } obj && (obj.Zone == Core.Zone.Battlefield || obj.Zone == Core.Zone.Stack ? obj.Controller == me : obj.Owner == me);
+
+    /// <summary>
+    /// What the chosen attackers attack: the defending player, except that where the attack isn't lethal on board, a
+    /// planeswalker the attackers can bring to zero loyalty is attacked by the fewest of them that can (the smallest one
+    /// that's enough alone, or the strongest few together).
+    /// </summary>
+    static DecisionResponse AtPlaneswalkers(GameState state, ChooseAttackers attackers, List<ObjectId> chosen)
+    {
+        var defender = attackers.Defenders.FirstOrDefault(x => x.IsPlayer);
+        var walkers = attackers.Defenders.Where(x => x.IsObject && state.Object(x.Object.Value) is { } walker && Characteristics.Of(state, walker).Types.Contains("Planeswalker"))
+            .Select(x => state.Object(x.Object.Value)).OrderByDescending(x => x.CountersOf("loyalty")).ToList();
+        int Power(ObjectId id) => Math.Max(0, Characteristics.Of(state, state.Object(id)).Power);
+        if (walkers.Count == 0 || attackers.LegalAttacks is not { } legal || !defender.IsPlayer
+            || chosen.Sum(Power) >= state.Player(defender.Player.Value).Life)
+            return DecisionResponse.Of(chosen);
+        var free = chosen.ToList();
+        List<(ObjectId, TargetRef)> attacks = [];
+        foreach (var walker in walkers)
+        {
+            var loyalty = walker.CountersOf("loyalty");
+            var able = free.Where(id => legal.Contains((id, TargetRef.Of(walker.Id)))).OrderBy(Power).ToList();
+            var one = able.FirstOrDefault(id => Power(id) >= loyalty);
+            List<ObjectId> team = one != default ? [one] : [];
+            if (team.Count == 0)
+                foreach (var id in able.OrderByDescending(Power))
+                {
+                    team.Add(id);
+                    if (team.Sum(Power) >= loyalty)
+                        break;
+                }
+            if (team.Count == 0 || team.Sum(Power) < loyalty)
+                continue;
+            attacks.AddRange(team.Select(id => (id, TargetRef.Of(walker.Id))));
+            free.RemoveAll(team.Contains);
+        }
+        return attacks.Count == 0 ? DecisionResponse.Of(chosen) : new DecisionResponse(Objects: free.ToImmutableList(), Attacks: attacks.ToImmutableList());
+    }
 
     IEnumerable<ObjectId> Attack(GameState state, ChooseAttackers attackers)
     {

@@ -1029,11 +1029,13 @@ public static class Triggers
                     Subject(trigger, assailant, source, after, before) is { Fires: true } hit ? hit with { Bound = assailant, Amount = cursed.Amount } : null,
                 "IsPutIntoExileFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile } exiled =>
                     Subject(trigger, exiled.Object, source, after, before),
-                "Attacks" or "AttacksOrBlocks" or "AttacksAlone" or "AttacksAPlayerAlone" or "AttacksYou" or "AttacksAPlayer" when evt is AttackersDeclared attackers =>
-                    name is "AttacksAlone" or "AttacksAPlayerAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
-                // "Whenever a creature attacks you or a planeswalker you control": an opponent's attack (there is no one else to attack).
-                "AttacksYouOrAPlaneswalkerYouControl" when evt is AttackersDeclared attackingMe && attackingMe.Player != source.Controller =>
-                    AnySubject(trigger, attackingMe.Attackers, source, after),
+                "Attacks" or "AttacksOrBlocks" or "AttacksAlone" when evt is AttackersDeclared attackers =>
+                    name is "AttacksAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
+                // What each attacker attacks (508.1b): "whenever a creature attacks you", "attacks a player", "attacks a player alone",
+                // "attacks you or a planeswalker you control", "attacks a planeswalker", "attacks a battle".
+                "AttacksYou" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" when evt is AttackersDeclared attacking =>
+                    name is "AttacksAPlayerAlone" && attacking.Attackers.Count != 1 ? null
+                        : AnySubject(trigger, attacking.Attackers.Where(id => AttacksAs(name, id, source, after)), source, after),
                 "Blocks" or "AttacksOrBlocks" or "BlocksOrBecomesBlocked" or "BlocksACreature" when evt is BlockersDeclared blockers =>
                     AnySubject(trigger, blockers.Blocks.Select(b => b.Blocker).Distinct(), source, after),
                 "BecomesBlocked" or "BlocksOrBecomesBlocked" when evt is BlockersDeclared blocked =>
@@ -1054,7 +1056,8 @@ public static class Triggers
                 "BecomesTapped" when evt is Tapped tapped => Subject(trigger, tapped.Object, source, after, before),
                 "BecomesUntapped" when evt is Untapped untapped => Subject(trigger, untapped.Object, source, after, before),
                 "DealsCombatDamageToAPlayer" or "DealsCombatDamageToAPlayerOrPlaneswalker" or "DealsCombatDamageToAPlayerOrBattle" or "DealsCombatDamageToAnOpponent" or "DealsCombatDamageToYou"
-                    when evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } dealer } combat && (name != "DealsCombatDamageToYou" || combat.Target.Player == source.Controller) && (name != "DealsCombatDamageToAnOpponent" || combat.Target.Player != source.Controller) =>
+                    when evt is DamageDealt { Combat: true, Source: { } dealer } combat && (combat.Target.IsPlayer || OfType(name == "DealsCombatDamageToAPlayerOrPlaneswalker" ? "Planeswalker" : name == "DealsCombatDamageToAPlayerOrBattle" ? "Battle" : null, combat.Target, before))
+                        && (name != "DealsCombatDamageToYou" || combat.Target.Player == source.Controller) && (name != "DealsCombatDamageToAnOpponent" || combat.Target.Player != source.Controller) =>
                     Subject(trigger, dealer, source, after, before) is { Fires: true } m ? m with { Subject = combat.Target, Bound = dealer, Amount = combat.Amount } : null,
                 "DealsCombatDamageToACreature" when evt is DamageDealt { Combat: true, Source: { } dealer5 } combat5 && Recipient("DealsDamageToACreature", combat5, source, after) =>
                     Subject(trigger, dealer5, source, after, before) is { Fires: true } m5 ? m5 with { Subject = combat5.Target, Bound = dealer5, Amount = combat5.Amount } : null,
@@ -1198,10 +1201,32 @@ public static class Triggers
     static Zone DealerZone(ObjectId dealer, GameState state) =>
         state.Object(dealer)?.Zone == Zone.Stack ? Zone.Stack : Zone.Battlefield;
 
+    /// <summary>Whether an attacker attacks what the trigger names (508.1b), as declared: "attacks you", "a player", "a planeswalker you control", "a battle".</summary>
+    static bool AttacksAs(string name, ObjectId id, GameObject source, GameState after)
+    {
+        if (Game.AttackTargetOf(after, after.Object(id)) is not { } at)
+            return false;
+        return name switch
+        {
+            "AttacksYou" => at.Player == source.Controller,
+            "AttacksAPlayer" or "AttacksAPlayerAlone" => at.IsPlayer,
+            "AttacksYouOrAPlaneswalkerYouControl" => at.Player == source.Controller || OfType("Planeswalker", at, after) && after.Object(at.Object.Value).Controller == source.Controller,
+            "AttacksAPlaneswalker" => OfType("Planeswalker", at, after),
+            "AttacksABattle" => OfType("Battle", at, after),
+            _ => false,
+        };
+    }
+
+    /// <summary>Whether <paramref name="target"/> is a permanent of the card type (a planeswalker, a battle); false with no type named.</summary>
+    static bool OfType(string type, TargetRef target, GameState state) =>
+        type is not null && target.Object is { } id && state?.Object(id) is { } obj && Characteristics.Of(state, obj).Types.Contains(type);
+
     static bool Recipient(string name, DamageDealt damage, GameObject source, GameState state) =>
         name switch
         {
-            "DealsDamageToAPlayer" or "DealsDamageToAPlayerOrPlaneswalker" => damage.Target.IsPlayer,
+            "DealsDamageToAPlayer" => damage.Target.IsPlayer,
+            // "Whenever this creature deals damage to a player or planeswalker."
+            "DealsDamageToAPlayerOrPlaneswalker" => damage.Target.IsPlayer || OfType("Planeswalker", damage.Target, state),
             "DealsDamageToAnOpponent" => damage.Target.IsPlayer && damage.Target.Player != source.Controller,
             "DealsDamageToAnOpponentOrBattle" => damage.Target.IsPlayer ? damage.Target.Player != source.Controller
                 : state.Object(damage.Target.Object.Value)?.Card.Types.Contains("Battle") == true,

@@ -219,6 +219,9 @@ public sealed record Reference(string Binding, string Text, string Antecedent = 
 /// <summary>Several selectors together: "you and each creature you control", "target player or planeswalker".</summary>
 public sealed record Union(IReadOnlyList<Selector> Members, Connective Conjunction = Connective.And) : Selector;
 
+/// <summary>What <paramref name="Attacker"/> is attacking: "the player or planeswalker it's attacking", a player, a planeswalker or a battle.</summary>
+public sealed record AttackedBy(Selector Attacker) : Selector;
+
 /// <summary>"Any number of targets, divided as you choose": the recipients of an amount shared out among them; the lowering gives the sharing to the effect (<see cref="PreventDamage.Divided"/>).</summary>
 public sealed record DividedAmong(Selector Recipients) : Selector;
 

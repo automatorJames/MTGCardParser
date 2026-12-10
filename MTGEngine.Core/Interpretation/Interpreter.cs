@@ -551,6 +551,48 @@ public static class Interpreter
                 return ctx;
             }
 
+            // An attack requirement for a time: "until your next turn, creatures your opponents control attack each combat if
+            // able", "during target opponent's next turn, creatures that player controls attack {this} if able", "up to one
+            // target creature an opponent controls attacks Gideon during its controller's next turn if able", "target creature an
+            // opponent controls attacks you this turn if able".
+            case Lasting { Effect: MustCombat { Actions: var actions } must, Duration: var lasted } when actions.Count > 0 && actions.All(x => x is "Attack" or "AttackThis" or "AttackYou"):
+            {
+                // "During its controller's next turn": through the next turn of the player whose creatures they are (they attack
+                // on no other turn); any other duration, as it reads ("until your next turn").
+                var nextTurn = lasted is DuringPhase { Phase: { Phase: "Turn", Next: true } };
+                var untilAll = nextTurn ? null : UntilTurn(lasted, state, ctx.Controller);
+                if (!nextTurn && untilAll is null)
+                    return Skipped(game, must, "duration", ctx);
+                int? Until(PlayerId whose) => nextTurn ? NextTurnOf(state, whose) : untilAll == -1 ? null : untilAll;
+                var attacksThis = actions.Contains("AttackThis");
+                var named = attacksThis && ctx.Source is { } named0 && state.Object(named0) is { Zone: Zone.Battlefield } walker ? walker : null;
+                if (attacksThis && named is null)
+                    return ctx;
+                var attacksYou = actions.Contains("AttackYou");
+                // "Creatures that player controls", "each creature": a rule on the players, so the creatures they control later are held to it too (611.2c).
+                if (!attacksYou && must.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter: { Kinds: [{ Value: "Creature" }], Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Zone: null, Controller: null or { Relation: "Control", Negated: false, Player: not null } } } everyone)
+                {
+                    var rule = attacksThis ? $"{Game.MustAttackRule}:{named.Id.Value}:{named.ZoneChangeCount}" : Game.MustAttackRule;
+                    foreach (var player in everyone.Filter.Controller is { } whose ? Resolver.Players(whose.Player, ctx) : [.. state.PlayersInGame])
+                        game.Emit(new LifeGainBanned(new LifeGainBan([player], Until(player), rule)));
+                    return ctx;
+                }
+                var held = must.Objects is null ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(must.Objects, ctx);
+                foreach (var id in held)
+                {
+                    if (state.Object(id) is not { } creature)
+                        continue;
+                    var temporary = new TemporaryEffect(id, 0, 0, [], Until(creature.Controller));
+                    // "Attacks Gideon": a rule on the creature naming the planeswalker, while that planeswalker is the one that said so;
+                    // "attacks you": naming the player, the rule's controller.
+                    game.Emit(new TemporaryEffectAdded(attacksThis
+                        ? temporary with { CombatRules = [new CombatRule(Game.MustAttackSource, null, null, null, null, named.Id, ctx.Controller)], WhileSource = named.Id, WhileSourceZoneChanges = named.ZoneChangeCount }
+                        : attacksYou ? temporary with { CombatRules = [new CombatRule(Game.MustAttackController, null, null, null, null, ctx.Source ?? default, ctx.Controller)] }
+                        : temporary with { Restrictions = ["MustAttack"] }));
+                }
+                return held.Count > 0 ? ctx with { Last = held.Select(TargetRef.Of).ToImmutableList() } : ctx;
+            }
+
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
 
@@ -2602,6 +2644,10 @@ public static class Interpreter
                     game.Emit(new LifeGainBanned(new LifeGainBan([ctx.Controller], until == -1 ? null : until, heldBy + Game.CounteredBySeparator + restriction)));
                 return ctx;
             }
+
+            // "Attacks {this} this turn if able", "attacks you this turn if able": as for a time, until the end of the turn.
+            case MustCombat { Actions: var named } namedMust when named.Contains("AttackThis") || named.Contains("AttackYou"):
+                return Execute(new Lasting(namedMust, new ThisTurn()), ctx);
 
             case MustCombat must:
             {

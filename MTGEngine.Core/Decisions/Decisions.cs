@@ -18,8 +18,15 @@ public sealed record ChooseAction(PlayerId Player, ImmutableList<LegalAction> Op
 /// </summary>
 public sealed record ChooseTargets(PlayerId Player, string Prompt, ImmutableList<TargetRef> Candidates, int Min, int Max, ObjectId? Source = null, IrNode Slot = null) : Decision(Player, Prompt);
 
-/// <summary>Which creatures attack (any subset of the candidates).</summary>
-public sealed record ChooseAttackers(PlayerId Player, ImmutableList<ObjectId> Candidates, ImmutableList<TargetRef> Defenders) : Decision(Player, "Declare attackers");
+/// <summary>
+/// Which creatures attack (any subset of the candidates), and what each attacks (508.1b): the defending player, a
+/// planeswalker they control or a battle they protect, among <paramref name="Defenders"/>. <paramref name="LegalAttacks"/>
+/// lists each creature with each thing it may attack ("creatures can't attack you" leaves it the planeswalkers). Answer
+/// with <see cref="DecisionResponse.Attacks"/>, or with <see cref="DecisionResponse.Objects"/> for creatures that attack
+/// the defending player (or, where they can't, the first thing they may attack); a pairing not listed is refused, and
+/// that creature doesn't attack.
+/// </summary>
+public sealed record ChooseAttackers(PlayerId Player, ImmutableList<ObjectId> Candidates, ImmutableList<TargetRef> Defenders, ImmutableList<(ObjectId Attacker, TargetRef Defender)> LegalAttacks = null) : Decision(Player, "Declare attackers");
 
 /// <summary>Which creatures block which attackers: each legal pairing is listed; answer with a subset giving each blocker at most once.</summary>
 public sealed record ChooseBlockers(PlayerId Player, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> LegalBlocks) : Decision(Player, "Declare blockers");
@@ -33,7 +40,8 @@ public sealed record ChooseOne(PlayerId Player, string Prompt, ImmutableList<str
 /// <summary>A number: X, or how much to pay.</summary>
 public sealed record ChooseNumber(PlayerId Player, string Prompt, int Min, int Max) : Decision(Player, Prompt);
 
-public sealed record DecisionResponse(int Index = 0, ImmutableList<TargetRef> Targets = null, ImmutableList<ObjectId> Objects = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, bool Yes = false, int Number = 0)
+public sealed record DecisionResponse(int Index = 0, ImmutableList<TargetRef> Targets = null, ImmutableList<ObjectId> Objects = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, bool Yes = false, int Number = 0,
+    ImmutableList<(ObjectId Attacker, TargetRef Defender)> Attacks = null)
 {
     public static readonly DecisionResponse Pass = new(0);
     public static DecisionResponse Choose(int index) => new(index);

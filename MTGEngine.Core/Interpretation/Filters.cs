@@ -638,9 +638,13 @@ public static class Filters
                 var others = paired.Other is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(paired.Other, ctx) : [];
                 return others.Contains(partner);
             }
-            // "Each creature attacking you": attacking, and not on that player's side (the defending player is the one not attacking, Resolver).
+            // "Each creature attacking you": attacking that player, not a planeswalker or battle of theirs (508.1b).
             case InCombatWith { Other: PlayerSelector defender, Relation: "Attacking" }:
-                return obj.Attacking && (ctx is not null ? Resolver.Players(defender, ctx) : Resolver.Players(state, defender, you, source)).Any(p => p != obj.Controller);
+                return Game.AttackTargetOf(state, obj) is { Player: { } attacked } && (ctx is not null ? Resolver.Players(defender, ctx) : Resolver.Players(state, defender, you, source)).Contains(attacked);
+            // "Attacking you and/or planeswalkers you control", "attacking a battle": what it attacks is among those named.
+            case InCombatWith { Other: Union or ObjectSelector, Relation: "Attacking" } attackingWhom:
+                return Game.AttackTargetOf(state, obj) is { } attackedNow
+                    && Resolver.Targets(attackingWhom.Other, ctx ?? EffectContext.Snapshot(state, you, source)).Contains(attackedNow);
             case InCombatWith combat:
             {
                 var others =combat.Other is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(combat.Other, ctx) : [];

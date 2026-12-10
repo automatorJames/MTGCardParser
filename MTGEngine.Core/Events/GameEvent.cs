@@ -67,7 +67,8 @@ public sealed record Resolved(int StackId) : GameEvent;
 /// <summary><paramref name="By"/> is the controller of the spell or ability that countered it, where one did.</summary>
 public sealed record Countered(int StackId, PlayerId? By = null) : GameEvent;
 public sealed record Fizzled(int StackId) : GameEvent;
-public sealed record AttackersDeclared(PlayerId Player, ImmutableList<ObjectId> Attackers) : GameEvent;
+/// <summary>Attackers were declared; <paramref name="Targets"/> is what each attacks (a player, a planeswalker, a battle), the defending player where it names none.</summary>
+public sealed record AttackersDeclared(PlayerId Player, ImmutableList<ObjectId> Attackers, ImmutableDictionary<ObjectId, TargetRef> Targets = null) : GameEvent;
 /// <summary>The creatures that could have been declared as attackers as attackers were declared, for "except for creatures that couldn't attack".</summary>
 public sealed record AttackersAvailable(PlayerId Player, ImmutableList<ObjectId> Creatures) : GameEvent;
 /// <summary>Blockers were declared: each (blocker, attacker) pairing; a blocker that may block more than one creature appears more than once.</summary>
@@ -110,7 +111,8 @@ public sealed record DelayedTriggerCreated(DelayedTrigger Trigger) : GameEvent;
 public sealed record DelayedTriggerRemoved(int Id) : GameEvent;
 /// <summary>A player's speed became <see cref="Speed"/> ("start your engines!"), on turn <see cref="Turn"/>.</summary>
 /// <summary>A permanent put onto the battlefield attacking (ninjutsu): attacking, but it wasn't declared as an attacker.</summary>
-public sealed record EnteredAttacking(ObjectId Object) : GameEvent;
+/// <paramref name="Target"/>: what it attacks (506.3); null for the defending player.
+public sealed record EnteredAttacking(ObjectId Object, TargetRef? Target = null) : GameEvent;
 /// <summary>A permanent put onto the battlefield blocking an attacking creature: blocking it, but it wasn't declared as a blocker.</summary>
 public sealed record EnteredBlocking(ObjectId Object, ObjectId Attacker) : GameEvent;
 
@@ -472,6 +474,11 @@ public static class Reducer
                 foreach (var attached in next.Objects.Values.Where(x => x.AttachedTo == obj.Id))
                     if (!entering || moved.From == Zone.Battlefield)
                         next = next.WithObject(attached with { AttachedTo = null });
+                // A planeswalker or battle being attacked that leaves the battlefield is removed from combat: its attackers go
+                // on attacking, but attack nothing (506.4c).
+                if (moved.From == Zone.Battlefield)
+                    foreach (var attacker in next.Objects.Values.Where(x => x.Attacking && x.AttackTarget is { Object: { } attacked } && attacked == obj.Id).ToList())
+                        next = next.WithObject(attacker with { AttackTarget = default(TargetRef) });
                 return next;
             }
 
@@ -538,7 +545,7 @@ public static class Reducer
             }
 
             case EnteredAttacking attacking:
-                return state.Object(attacking.Object) is { } entered ? state.WithObject(entered with { Attacking = true }) : state;
+                return state.Object(attacking.Object) is { } entered ? state.WithObject(entered with { Attacking = true, AttackTarget = attacking.Target }) : state;
 
             case EnteredBlocking blocking:
                 return state.Object(blocking.Object) is { } joining
@@ -680,7 +687,8 @@ public static class Reducer
                 var next = state with { AttackedThisTurn = (state.AttackedThisTurn ?? ImmutableList<ObjectId>.Empty).AddRange(attackers.Attackers) };
                 foreach (var id in attackers.Attackers)
                     if (next.Object(id) is { } obj)
-                        next = next.WithObject(obj with { Attacking = true, Tapped = obj.Tapped || !Characteristics.Of(next, obj).HasKeyword("Vigilance") });
+                        next = next.WithObject(obj with { Attacking = true, Tapped = obj.Tapped || !Characteristics.Of(next, obj).HasKeyword("Vigilance"),
+                            AttackTarget = attackers.Targets is { } targets && targets.TryGetValue(id, out var target) ? target : null });
                 return next;
             }
 
@@ -699,8 +707,8 @@ public static class Reducer
             case CombatEnded:
             {
                 var next = state;
-                foreach (var obj in next.Objects.Values.Where(x => x.Attacking || x.Blocking is not null))
-                    next = next.WithObject(obj with { Attacking = false, Blocking = null, AlsoBlocking = null });
+                foreach (var obj in next.Objects.Values.Where(x => x.Attacking || x.Blocking is not null || x.AttackTarget is not null))
+                    next = next.WithObject(obj with { Attacking = false, Blocking = null, AlsoBlocking = null, AttackTarget = null });
                 return next with { Bands = null };
             }
 

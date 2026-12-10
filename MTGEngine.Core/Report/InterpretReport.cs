@@ -175,7 +175,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _selectors =
     [
-        typeof(Self), typeof(Creator), typeof(ObjectSelector), typeof(PlayerSelector), typeof(Reference), typeof(Union), typeof(SelfAbility), typeof(AbilitiesOf),
+        typeof(Self), typeof(Creator), typeof(ObjectSelector), typeof(PlayerSelector), typeof(Reference), typeof(Union), typeof(SelfAbility), typeof(AbilitiesOf), typeof(AttackedBy),
     ];
 
     static readonly HashSet<Type> _quantities =
@@ -223,7 +223,7 @@ public static class InterpreterSupport
         "EntersTheBattlefield", "CountersRemoved", "TimeCounterRemovedWhileExiled", "EntersTransformed", "BecomesCrewed", "BecomesRenowned", "IsReturnedToHand", "DealsCombatDamageToEnchantedPlayer", "IsReturnedToYourHandFromTheBattlefield", "IsReturnedToAPlayersHand",
         "IsPutIntoAGraveyardFromAnywhereOtherThanTheBattlefield", "PutIntoAnOpponentsGraveyardFromTheirLibrary", "PutIntoExile", "ExiledFromYourGraveyard", "DealsDamageToACreatureOrOpponent", "PutIntoAGraveyardFromAnywhere", "IsReturnedToYourHand", "Evolves", "Trains", "EnlistsACreature", "Fights", "DealsDamageToOneOrMoreCreatures", "DealsCombatDamageToOneOrMoreBlockingCreatures", "BecomesSaddled", "BlocksTwoOrMoreCreatures", "DealsNoncombatDamageToAnOpponent", "ExiledFromGraveyardsOrTheBattlefield", "ControlLost", "ControlGained", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "EntersFromYourHand", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
         "IsPutIntoAGraveyard", "LeavesTheBattlefield", "LeavesTheBattlefieldWithoutDying", "IsPutIntoExileFromTheBattlefield", "Attacks", "AttacksOrBlocks",
-        "CrewsAVehicle", "SaddlesAMount", "PutIntoAGraveyardFromALibrary", "AttacksAlone", "AttacksAPlayerAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
+        "CrewsAVehicle", "SaddlesAMount", "PutIntoAGraveyardFromALibrary", "AttacksAlone", "AttacksAPlayerAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "AttacksAPlaneswalker", "AttacksABattle", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
         "DealsCombatDamage", "DealsDamage", "DealsDamageToAPlayer", "DealsDamageToAnOpponent", "DealsDamageToAnOpponentOrBattle", "DealsDamageToACreature", "DealsDamageToYou",
         "DealsDamageToAPlayerOrPlaneswalker", "IsDealtDamage", "IsDealtCombatDamage", "IsDealtExcessDamage", "IsDealtExcessNoncombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp",
@@ -670,7 +670,8 @@ public static class InterpreterSupport
             PlayCard { Duration: { } duration } when !Keeps(duration) => $"PlayCard.Duration[{Describe(duration)}]",
             PlayCard { ByPaying: not null } play when !Game.PaidInstead(play.ByPaying) => "PlayCard.ByPaying",
             PlayCard { From: { } from } when !Enum.TryParse<Zone>(from, out _) => "PlayCard.From",
-            MustCombat must when must.Period is not (null or "EachCombat" or "ThisTurn" or "ThisCombat") || must.Actions.Any(x => x is not ("Attack" or "Block")) => "MustCombat.Kind",
+            // "Attacks {this} if able": a requirement for a time, naming the planeswalker that says it (Interpreter, Lasting MustCombat).
+            MustCombat must when must.Period is not (null or "EachCombat" or "ThisTurn" or "ThisCombat") || must.Actions.Any(x => x is not ("Attack" or "Block" or "AttackThis" or "AttackYou")) => "MustCombat.Kind",
             // "Must attack you … with at least one creature each combat if able": a standing count of attackers (Game.WithAttackMinimums).
             MustCombat { Objects: ObjectSelector { Quantifier: Quantifier.Count } } counted when counted.Period is not (null or "EachCombat") || counted.Actions is not ["Attack"] => "MustCombat.Counted",
             CantBeTargeted { Objects: Self, By: ["Copied"], Duration: null } => null,
