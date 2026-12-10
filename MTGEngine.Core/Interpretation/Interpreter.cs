@@ -3906,6 +3906,33 @@ public static class Interpreter
         var state = ctx.State;
         var chooser = Resolver.Players(choose.Chooser, ctx).FirstOrDefault(ctx.Controller);
 
+        // "Choose a land type and a basic land type. Each land of the first chosen type becomes the second chosen type":
+        // the two in order, recorded as the first and the second (as "choose two basic land types" is).
+        if (choose.Kinds is [var firstKind, var secondKind] && Choices.Category(firstKind) == "LandType" && Choices.Category(secondKind) == "LandType")
+        {
+            var firstOptions = Choices.Options(firstKind, chooser, ctx, choose.Except);
+            var secondOptions = Choices.Options(secondKind, chooser, ctx, choose.Except);
+            if (firstOptions is not { Count: > 0 } || secondOptions is not { Count: > 0 })
+                return Skipped(game, choose, "choice of two land types", ctx);
+            var first = firstOptions[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose the first land type", firstOptions)).Index, 0, firstOptions.Count - 1)];
+            var second = secondOptions[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose the second land type", secondOptions)).Index, 0, secondOptions.Count - 1)];
+            game.Emit(new ChoiceMade(chooser, Choices.FirstLandType, first));
+            game.Emit(new ChoiceMade(chooser, Choices.SecondLandType, second));
+            if (ctx.Source is { } holder)
+            {
+                game.Emit(new ChoiceRecorded(holder, Choices.FirstLandType, first));
+                game.Emit(new ChoiceRecorded(holder, Choices.SecondLandType, second));
+            }
+            return ctx;
+        }
+        // "Choose a color and a creature type", "choose a color and an opponent": each in turn, each recorded as its kind.
+        if (choose.Kinds is { Count: > 1 } several && !several.Contains(Choices.TwoBasicLandTypes))
+        {
+            foreach (var each in several)
+                ctx = Choose(choose with { Kinds = [each] }, ctx);
+            return ctx;
+        }
+
         if (choose.Kinds is [var kind, ..])
         {
             // "Choose a number": the x of what follows ("with mana value equal to that number").

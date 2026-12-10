@@ -431,6 +431,9 @@ public static class Triggers
 
     public static readonly ImmutableHashSet<string> EncounterKinds = ["Blocks", "BecomesBlockedBy", "BlocksOrBecomesBlockedBy"];
 
+    /// <summary>The event "whenever a land's ability causes you to add one or more mana of the chosen color" names.</summary>
+    public const string AddsManaOfTheChosenColor = "AddsManaOfTheChosenColor";
+
     /// <summary>
     /// The context a played or cast card is judged in when its filter needs one: a condition of it ("from anywhere other
     /// than your hand"), or other objects it's compared with ("with the same name as one of the exiled cards"); null when
@@ -1136,6 +1139,12 @@ public static class Triggers
                     Subject(trigger, exploiter, source, after, before) is { Fires: true } exploited ? exploited with { Bound = eaten } : null,
                 "IsTappedForMana" when evt is TappedForMana tappedForMana =>
                     Subject(trigger, tappedForMana.Object, source, after, before) is { Fires: true } forMana ? forMana with { Subject = TargetRef.Of(tappedForMana.Player), Bound = tappedForMana.Object } : null,
+                // "Whenever a land's ability causes you to add one or more mana of the chosen color": mana of the color chosen for
+                // this permanent, made by the subject's ability for the player the trigger names. Once for all the mana one
+                // ability makes (Game.PutTriggersOnStack), and not for what another permanent's ability adds on top of it.
+                AddsManaOfTheChosenColor when evt is ManaAdded { Source: { } producer, Color: { } made, Amount: > 0 } added
+                    && Colors.OfName(source.Chosen("Color")) == made && PlayerIs(trigger.Actor, added.Player, source) =>
+                    Subject(trigger, producer, source, after, before) is { Fires: true } adding ? adding with { Subject = TargetRef.Of(added.Player), Bound = producer } : null,
                 "BecomesTarget" when TargetsOf(evt) is { Count: > 0 } targeted && TargetedBy(trigger, ItemOf(evt), source, after) =>
                     targeted.Where(x => x.IsObject).Select(x => Subject(trigger, x.Object.Value, source, after, before)).FirstOrDefault(x => x is { Fires: true }) is { } hit
                         ? hit with { Subject = ItemOf(evt) is { } targeting ? (targeting.Spell is { } spell ? TargetRef.Of(spell) : TargetRef.OfAbility(targeting.Id)) : hit.Subject }

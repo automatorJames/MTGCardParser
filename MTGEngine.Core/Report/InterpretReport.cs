@@ -228,7 +228,7 @@ public static class InterpreterSupport
         "DealsCombatDamage", "DealsDamage", "DealsDamageToAPlayer", "DealsDamageToAnOpponent", "DealsDamageToAnOpponentOrBattle", "DealsDamageToACreature", "DealsDamageToYou",
         "DealsDamageToAPlayerOrPlaneswalker", "IsDealtDamage", "IsDealtCombatDamage", "IsDealtExcessDamage", "IsDealtExcessNoncombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp",
         "DealsCombatDamageToACreature", "LeaveYourGraveyard", "LeavesYourGraveyard", "LeaveAnOpponentsGraveyard", "PutIntoYourHandFromYourGraveyard", "Destroyed", "IsDestroyed",
-        "CumulativeUpkeepPaid", "CumulativeUpkeepNotPaid",
+        "CumulativeUpkeepPaid", "CumulativeUpkeepNotPaid", Triggers.AddsManaOfTheChosenColor,
     ];
 
     static readonly HashSet<string> _qualifierVocabularies =
@@ -558,6 +558,7 @@ public static class InterpreterSupport
             Qualifier { Vocabulary: "CardGroup", Quality: not ("Historic" or "Outlaw") } group => $"Qualifier[CardGroup.{group.Quality}]",
             Term { Vocabulary: "CardGroup", Value: not ("Historic" or "Outlaw") } group => $"Term[CardGroup.{group.Value}]",
             Qualifier { Vocabulary: "CountSuffix", Quality: not ("Other" or "OrMore") } suffix => $"Qualifier[CountSuffix.{suffix.Quality}]",
+            Qualifier { Vocabulary: "AbilityPresence", Quality: not ("NoAbilities" or Filters.NonManaActivatedAbility or Filters.ManaAbility) } presence => $"Qualifier[AbilityPresence.{presence.Quality}]",
             Qualifier { Vocabulary: "Manner", Quality: not "AtRandom" } manner => $"Qualifier[Manner.{manner.Quality}]",
             Qualifier { Vocabulary: "Distinction", Quality: not (nameof(Distinction.Other) or nameof(Distinction.NamedThis) or nameof(Distinction.OrTied) or nameof(Distinction.NotOnTheBattlefield) or nameof(Distinction.BeyondTheFirst)) } distinction => $"Qualifier[Distinction.{distinction.Quality}]",
             Term term when term.Vocabulary != "PermanentDesignation" && term is not { Vocabulary: "SetColor" or "AllColors", Value: "AllColors" } && !_kindVocabularies.Contains(term.Vocabulary ?? "") => $"Term[{term.Vocabulary}]",
@@ -708,10 +709,11 @@ public static class InterpreterSupport
             // "… on target permanent or suspended card": either of the targets one slot takes (TargetSlots.Of).
             ChooseEffect { Kinds: [Interpreter.ChosenCounterKind], From: var from } when from is not [ObjectSelector { Quantifier: Quantifier.Target }, ..]
                 && !(from is [Union { Conjunction: Connective.Or, Members: var either }, ..] && either.All(x => x is ObjectSelector { Quantifier: Quantifier.Target })) => "ChooseEffect.CounterKind",
-            ChooseEffect { Kinds: [var kind, ..] } when kind is not ("Opponent" or "OneOfYourOpponents" or "Player" or "Number" or Choices.TwoBasicLandTypes or Interpreter.ChosenCounterKind) && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
+            // "Choose a color and a creature type": each kind in turn (Interpreter.Choose), so each must be one the engine makes.
+            ChooseEffect { Kinds: { Count: > 0 } kinds } when kinds.FirstOrDefault(kind => kind is not ("Opponent" or "OneOfYourOpponents" or "Player" or "Number" or Choices.TwoBasicLandTypes or Interpreter.ChosenCounterKind) && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven")) is { } kind => $"ChooseEffect.{kind}",
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
             OfChosen chosen when !Choices.Supported.Contains(chosen.Characteristic) => $"OfChosen.{chosen.Characteristic}",
-            SharesCharacteristic shares when shares.Characteristic is not ("Name" or "ManaValue" or "Color" or "CreatureType" or "CardType" or "PermanentType" or "TotalPowerAndToughness")
+            SharesCharacteristic shares when shares.Characteristic is not ("Name" or "ManaValue" or "Color" or "CreatureType" or "CardType" or "PermanentType" or "TotalPowerAndToughness" or Filters.ManaType)
                 && !shares.Characteristic.StartsWith(Filters.SharedTypePrefix, StringComparison.Ordinal) => $"SharesCharacteristic.{shares.Characteristic}",
             BecomesAspect { Negated: true } negated when negated.Aspects.Any(x => !TypeChange.Removable([x]) && x is not { Vocabulary: "PermanentDesignation", Value: "Prepared" or "Suspected" }) => "BecomesAspect.Negated",
             BecomesAspect { Duration: { } duration } when !Keeps(duration) => $"BecomesAspect.Duration[{Describe(duration)}]",

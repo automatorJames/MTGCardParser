@@ -20,6 +20,9 @@ public static class Choices
     /// <summary>"You and an opponent each choose a card name": the second player's name, kept beside the first's ("CardName").</summary>
     public const string SecondCardName = "SecondCardName";
 
+    /// <summary>A choice among card types that names "non-aura enchantment": an enchantment that isn't an aura.</summary>
+    public const string NonAuraEnchantment = "NonAuraEnchantment";
+
     static readonly ImmutableList<string> _cardTypes = ["Artifact", "Creature", "Enchantment", "Instant", "Land", "Planeswalker", "Sorcery", "Battle", "Kindred"];
 
     static readonly ImmutableList<string> _commonCreatureTypes = ["Human", "Elf", "Goblin", "Zombie", "Soldier", "Wizard", "Warrior", "Knight", "Spirit", "Merfolk", "Vampire", "Dragon", "Angel", "Beast", "Elemental", "Cleric", "Rogue", "Shaman", "Faerie", "Sliver"];
@@ -92,6 +95,9 @@ public static class Choices
             case "OfTheChosenType" or "OfThatType" or "OfTheChosenCreatureType":
             {
                 var chosen = holder?.Chosen("CreatureType") ?? holder?.Chosen("LandType") ?? holder?.Chosen("CardType");
+                // "That player chooses artifact, creature, land, or non-aura enchantment. All nontoken permanents of that type …"
+                if (chosen == NonAuraEnchantment)
+                    return traits.Types.Contains("Enchantment") && !traits.Subtypes.Contains("Aura");
                 return chosen is not null && (traits.Subtypes.Contains(chosen) || traits.Types.Contains(chosen));
             }
             case OfTheFirstChosenType:

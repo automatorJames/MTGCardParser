@@ -9,7 +9,7 @@ public static class History
 {
     /// <summary>The events the state keeps as the turn's history.</summary>
     public static bool Kept(GameEvent evt) =>
-        evt is SpellCast or BlockersDeclared or BecameBlocked or AttackersAvailable or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed or Countered or Destroyed or KeywordActionTaken { Keyword: "Exert" } or StepBegan { Step: Step.BeginCombat } or TurnBeganWith or Regenerated or ControlChanged or CumulativeUpkeepPaid;
+        evt is SpellCast or BlockersDeclared or BecameBlocked or AttackersAvailable or Drew { Card: not null } or Discarded or Sacrificed or LifeChanged or DamageDealt or ZoneMoved or AttackersDeclared or Scryed or LandPlayed or Milled or LibrarySearched or CastOptionsChosen or CountersChanged or AbilityActivated or Crewed or Countered or Destroyed or KeywordActionTaken { Keyword: "Exert" } or StepBegan { Step: Step.BeginCombat } or TurnBeganWith or Regenerated or ControlChanged or CumulativeUpkeepPaid or TappedForMana;
 
     /// <summary>Whether an attacking creature was blocked this combat, even if its blockers have since left.</summary>
     public static bool WasBlocked(GameState state, ObjectId attacker) =>
@@ -26,7 +26,7 @@ public static class History
     public static readonly ImmutableHashSet<string> PlayerActions =
     [
         "Cast", "DidntCast", "Discarded", "Drew", "Sacrificed", "GainedLife", "LostLife", "WasDealtDamage", "WasDealtNoncombatDamage", "WasDealtCombatDamage", "AttackedWith", "CompletedADungeon",
-        "Attacked", "Played", "SearchedLibrary", "CardsLeftGraveyard", "WasDealtDamageAmount", "WasDealtCombatDamageAmount",
+        "Attacked", "Played", "SearchedLibrary", "CardsLeftGraveyard", "WasDealtDamageAmount", "WasDealtCombatDamageAmount", "TappedForMana",
     ];
 
     public static readonly ImmutableHashSet<string> ObjectEvents =
@@ -101,6 +101,9 @@ public static class History
             if (thisWay.Action == "SearchedLibrary")
                 return ctx.Game?.SearchedThisWay;
             var pool = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
+            // "Each player who sacrificed a plains this way": what it was as it was sacrificed (a forest that was a plains then).
+            if (thisWay.Action is "Sacrifice" or "Sacrificed")
+                pool = pool.Select(x => x.Zone != Zone.Battlefield && state.LastKnownOf(x.Id) is { } was ? was with { Zone = Zone.Battlefield } : x).ToList();
             // "Each player who didn't discard a creature card this way": only the cards that player owns count for them.
             if (thisWay.Player is not null && Resolver.Players(thisWay.Player, ctx) is { Count: > 0 } whose)
                 pool = pool.Where(x => whose.Contains(x.Owner)).ToList();
@@ -173,6 +176,8 @@ public static class History
                     "Attacked" => events.OfType<AttackersDeclared>().Count(x => players.Contains(x.Player) && x.Attackers.Count > 0),
                     "Played" => events.OfType<LandPlayed>().Count(x => players.Contains(x.Player) && Is(x.Land, Zone.Battlefield)),
                     "SearchedLibrary" => events.OfType<LibrarySearched>().Count(x => players.Contains(x.Player)),
+                    // "Each player who tapped a land for mana this turn": a permanent the filter names, tapped for its mana by that player.
+                    "TappedForMana" => events.OfType<TappedForMana>().Count(x => players.Contains(x.Player) && Is(x.Object, Zone.Battlefield)),
                     "Discarded" => events.OfType<Discarded>().Count(x => players.Contains(x.Player) && Is(x.Card, Zone.Graveyard)),
                     "Drew" => events.OfType<Drew>().Count(x => players.Contains(x.Player)),
                     // "If a card left your graveyard this turn", "three or more cards left your graveyard this turn".

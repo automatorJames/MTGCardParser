@@ -734,6 +734,18 @@ public sealed record Characteristics(
             try { found = found.Where(x => !LostWith(state, x.Source, x.Effect, losses)).ToList(); }
             finally { _readingPlain = reading; }
         }
+        // And what a land given a land type no longer says (Urborg under Blood Moon).
+        if (found.Count > 0)
+        {
+            var reading = _readingPlain;
+            _readingPlain = true;
+            try
+            {
+                if (Retyped(state, found) is { Count: > 0 } retyped)
+                    found = found.Where(x => !LostToLandType(state, x.Source, x.Effect, retyped)).ToList();
+            }
+            finally { _readingPlain = reading; }
+        }
         var plain = found.ToArray();
         _plainStatics.AddOrUpdate(state, plain);
         return plain;
@@ -755,9 +767,38 @@ public sealed record Characteristics(
             var losses = found.Where(x => x.Effect is LoseAllAbilities).ToList();
             found = found.Where(x => !LostWith(state, x.Source, x.Effect, losses)).ToArray();
         }
+        if (Retyped(state, found) is { Count: > 0 } retyped)
+            found = found.Where(x => !LostToLandType(state, x.Source, x.Effect, retyped)).ToArray();
         _statics.AddOrUpdate(state, found);
         return found;
     }
+
+    /// <summary>
+    /// The lands another effect gives a land type ("nonbasic lands are mountains", "enchanted land is an island", "each land
+    /// of the first chosen type becomes the second chosen type until end of turn"): such a land loses the abilities of its
+    /// rules text (305.7), and what its statics say with them. The effect that gives the type applies first, whatever the
+    /// timestamps, as the land's own effect depends on it (613.8): under Blood Moon, Urborg makes no land a swamp.
+    /// </summary>
+    static HashSet<ObjectId> Retyped(GameState state, IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> found)
+    {
+        static bool SetsLandType(TypeChange change) => change is { InAddition: false, Subtypes: { Count: > 0 } subtypes } && subtypes.All(IsLandType);
+        var setters = found.Where(x => SetsLandType(TypeChangeOf(x.Effect, x.Source))).ToList();
+        var lasting = state.Temporary.Where(x => SetsLandType(x.TypeChange) && x.ActiveIn(state)).Select(x => x.Target).ToHashSet();
+        HashSet<ObjectId> retyped = [];
+        if (setters.Count == 0 && lasting.Count == 0)
+            return retyped;
+        foreach (var land in state.Battlefield)
+            if (!land.FaceDown && land.Card.IsLand && land.Card.Abilities.Any(x => x is StaticAbility)
+                && (lasting.Contains(land.Id) || setters.Any(x => x.Source.Id != land.Id && Applies(state, x.Objects, x.Source, land))))
+                retyped.Add(land.Id);
+        return retyped;
+    }
+
+    /// <summary>Whether a static of <paramref name="source"/> is one of its rules text, which it no longer has as a land given a land type (<see cref="Retyped"/>).</summary>
+    static bool LostToLandType(GameState state, GameObject source, Effect effect, HashSet<ObjectId> retyped) =>
+        source.Zone == Zone.Battlefield && retyped.Contains(source.Id)
+        && !state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []).OfType<StaticAbility>()
+            .SelectMany(x => Flatten(x.Effect)).Any(granted => ReferenceEquals(granted, effect));
 
     /// <summary>
     /// Whether a static effect of <paramref name="source"/> is gone because the source lost its abilities, to an effect
@@ -1038,6 +1079,9 @@ public sealed record Characteristics(
             var losses = found.Where(x => x.Effect is LoseAllAbilities).Select(x => (x.Effect, ObjectsOf(x.Effect), x.Source)).ToList();
             found = found.Where(x => x.Source.Zone != Zone.Battlefield || !LostWith(state, x.Source, x.Effect, losses)).ToArray();
         }
+        // "Reliquary Tower" under Blood Moon: a mountain, without its rules text.
+        if (Retyped(state, found.Where(x => x.Source.Zone == Zone.Battlefield && ObjectsOf(x.Effect) is not null).Select(x => (x.Effect, ObjectsOf(x.Effect), x.Source)).ToList()) is { Count: > 0 } retyped)
+            found = found.Where(x => !LostToLandType(state, x.Source, x.Effect, retyped)).ToArray();
         _active.AddOrUpdate(state, found);
         return found;
     }

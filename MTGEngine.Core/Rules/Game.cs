@@ -658,7 +658,12 @@ public sealed partial class Game
 
     bool DoesntUntap(GameObject obj) =>
         State.Temporary.Any(x => x.Target == obj.Id && x.DoesntUntap && x.ActiveIn(State))
-        || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap && Characteristics.Covers(State, x.Objects, x.Source, obj));
+        || Characteristics.StaticEffects(State).Any(x => x.Effect is DoesntUntap && (x.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.Qualifiers: { } qualifiers } every
+            && qualifiers.Any(q => q.Vocabulary == "AbilityPresence")
+            // "Each land with an activated ability that isn't a mana ability doesn't untap": what the permanent is now, every
+            // continuous effect applied (a land that lost the ability to "all lands lose all abilities except mana abilities" untaps).
+            ? Filters.Matches(State, every.Filter, obj, x.Source.Controller, x.Source.Id, every.Other ? x.Source.Id : null)
+            : Characteristics.Covers(State, x.Objects, x.Source, obj)));
 
     /// <summary>The lasting rule (held with the per-player rules) that changes a player's maximum hand size by the number after it.</summary>
     public const string HandSizeChange = "MaximumHandSizeChange:";
@@ -2960,6 +2965,13 @@ public sealed partial class Game
             else
                 dealt[key] = i;
         }
+        // "Whenever a land's ability causes you to add one or more mana of the chosen color": the mana one ability makes
+        // ("add {r}{r}", each mana of "two mana in any combination of colors") triggers it once.
+        HashSet<(ObjectId, TriggeredAbility, ObjectId?)> adding = [];
+        for (var i = 0; i < triggered.Count; i++)
+            if (triggered[i].Ability.Trigger is ObjectEvent { Events: [Triggers.AddsManaOfTheChosenColor] }
+                && !adding.Add((triggered[i].Source.Id, triggered[i].Ability, triggered[i].Bound)))
+                triggered.RemoveAt(i--);
 
         if (triggered.Count == 0)
             return false;

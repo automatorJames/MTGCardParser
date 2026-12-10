@@ -50,6 +50,12 @@ public static class Filters
     /// <summary>A shared characteristic that is one of some card types only: "CardType:Artifact,Creature" ("shares one of those types with it").</summary>
     public const string SharedTypePrefix = "CardType:";
 
+    /// <summary>Of an object's abilities (vocabulary "AbilityPresence"): "with an activated ability that isn't a mana ability", "with mana abilities".</summary>
+    public const string NonManaActivatedAbility = "NonManaActivatedAbility", ManaAbility = "ManaAbility";
+
+    /// <summary>A shared characteristic: "that could produce any type of mana that land could produce".</summary>
+    public const string ManaType = "ManaType";
+
     /// <summary>Whether <paramref name="obj"/> satisfies <paramref name="filter"/>, read from the point of view of <paramref name="you"/> (the controller of the ability) and <paramref name="source"/> (the object it's on).</summary>
     public static bool Matches(GameState state, ObjectFilter filter, GameObject obj, PlayerId you, ObjectId? source, ObjectId? other = null, bool withStatics = true, EffectContext ctx = null)
     {
@@ -328,6 +334,18 @@ public static class Filters
             "AbilityPresence" when qualifier.Quality == "NoAbilities" => traits is { } now
                 ? now.Abilities.Count == 0 && now.Keywords.Count == 0
                 : obj.Card.Abilities.Count == 0,
+            // "Each land with an activated ability that isn't a mana ability" (one that works only from another zone, as
+            // cycling does, is had all the same); "lands with mana abilities", the one a basic land type gives among them.
+            "AbilityPresence" when qualifier.Quality == NonManaActivatedAbility =>
+                (traits?.Abilities ?? obj.Card.Abilities).Any(x => (x is ZoneAbility zoned ? zoned.Ability : x) switch
+                {
+                    LoyaltyAbility => true,
+                    ActivatedAbility activated => !Game.IsManaEffect(activated.Effect),
+                    _ => false,
+                }),
+            "AbilityPresence" when qualifier.Quality == ManaAbility =>
+                traits is { NoIntrinsicMana: false } && traits.Subtypes.Any(x => Colors.OfBasicLandType(x) is not null)
+                || (traits?.Abilities ?? obj.Card.Abilities).Any(x => x is ActivatedAbility { Effect: var made } && Game.IsManaEffect(made)),
             "Position" => true,
             "Provenance" => true,
             // "Enchanted creature": what the selector is attached to. "That isn't enchanted": no aura on it.
@@ -690,6 +708,9 @@ public static class Filters
                             named[SharedTypePrefix.Length..].Split(',').Any(type => traits.Types.Contains(type) && theirs.Types.Contains(type)),
                         // "A creature card with the same total power and toughness" as the creature that entered, as it is now.
                         "TotalPowerAndToughness" => Characteristics.Of(state, other) is var current && traits.Power + traits.Toughness == current.Power + current.Toughness,
+                        // "Lands that player controls that could produce any type of mana that land could produce" (106.7: by its
+                        // mana abilities, tapped or not).
+                        ManaType => ManaPayment.Produces(state, obj).Overlaps(ManaPayment.Produces(state, other)),
                         _ => false,
                     };
                 }) != shares.Negated;

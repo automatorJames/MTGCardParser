@@ -105,15 +105,30 @@ public static class Keywords
     /// <summary>"Landwalk of the chosen type": the keyword's name until the type its source chose is read in.</summary>
     public const string ChosenTypeLandwalk = "ChosenTypewalk";
 
+    /// <summary>"Landwalk of each of the land types of the sacrificed land" (a "Landwalk" keyword with that parameter), until the types are read in.</summary>
+    public const string SacrificedLandTypesLandwalk = "LandTypesOfTheSacrificedLandwalk";
+
     public static IEnumerable<string> NamesChosenNow(KeywordInstance keyword, EffectContext ctx, PlayerId chooser)
     {
         foreach (var named in KeywordAbilities.NamesOf(keyword))
         {
-            // "This creature gains landwalk of the chosen type until end of turn": the type the source chose, now.
-            if (named == ChosenTypeLandwalk)
+            // "This creature gains landwalk of the chosen type until end of turn": the type the source chose, now. "Snow
+            // landwalk of the chosen type": a land of that type with the supertype ("SnowSwampwalk").
+            if (named.EndsWith(ChosenTypeLandwalk, StringComparison.Ordinal))
             {
                 if (ctx.Source is { } source && ctx.State.Object(source)?.Chosen("LandType") is { } landType)
-                    yield return landType + "walk";
+                    yield return named[..^ChosenTypeLandwalk.Length] + landType + "walk";
+                continue;
+            }
+            // "Gains landwalk of each of the land types of the sacrificed land": each land type it had as it was sacrificed
+            // to pay for the ability.
+            if (named == SacrificedLandTypesLandwalk)
+            {
+                var state = ctx.State;
+                foreach (var paid in ctx.Bindings?.GetValueOrDefault("#cost") ?? [])
+                    if (paid.IsObject && (state.LastKnownOf(paid.Object.Value) ?? state.Object(paid.Object.Value)) is { } sacrificed)
+                        foreach (var landType in Characteristics.Of(state, sacrificed with { Zone = Zone.Battlefield }).Subtypes.Where(Characteristics.IsLandType))
+                            yield return landType + "walk";
                 continue;
             }
             // "Choose a color. … gains hexproof from that color", "becomes the color of your choice and gains hexproof from
