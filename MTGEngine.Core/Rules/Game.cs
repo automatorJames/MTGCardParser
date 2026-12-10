@@ -1293,9 +1293,12 @@ public sealed partial class Game
                         return false;
                     break;
                 case PayLife life:
-                    if (life.Amount is not Fixed amount || State.Player(player).Life < amount.Value || CantPayLife(player))
+                {
+                    var due = Quantities.Evaluate(life.Amount, EffectContext.Snapshot(State, player, source.Id));
+                    if (due is null || due > 0 && (State.Player(player).Life < due.Value || CantPayLife(player)))
                         return false;
                     break;
+                }
                 // "Sacrifice two other creatures", "sacrifice one or more artifacts", "sacrifice a creature and a swamp" go the
                 // general way below, which counts.
                 case ActionCost { Action: Sacrifice sacrifice } when SacrificesOne(sacrifice):
@@ -1517,9 +1520,8 @@ public sealed partial class Game
             }
             cost = (cost with { Colored = colored.Where(x => x.Value > 0).ToImmutableDictionary() }).AdjustGeneric(-generic);
         }
-        // "You may spend mana as though it were mana of any color."
-        if (SpendsAsAny(activator ?? source.Controller, null, source) is { } anyType)
-            cost = AsAnyColor(cost, anyType);
+        // "You may spend mana as though it were mana of any color" / "white mana as though it were red mana".
+        cost = ApplySpendRules(cost, activator ?? source.Controller, null, source);
         return cost;
     }
 
@@ -1972,8 +1974,9 @@ public sealed partial class Game
                     if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), purpose: new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect)))
                         return;
                     break;
-                case PayLife { Amount: Fixed life }:
-                    ChangeLife(player, -life.Value, "cost");
+                case PayLife life:
+                    if (Quantities.Evaluate(life.Amount, EffectContext.Snapshot(State, player, source)) is > 0 and var due)
+                        ChangeLife(player, -due, "cost");
                     break;
                 case ActionCost { Action: Sacrifice { Objects: Self } }:
                     Sacrifice(player, source);

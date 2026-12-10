@@ -561,7 +561,15 @@ public sealed partial class Game
             var abilities = Characteristics.AbilitiesOf(State, holder);
             for (var i = 0; i < abilities.Count; i++)
             {
-                if (abilities[i] is not AlternativeCost granted)
+                AlternativeCost granted = abilities[i] switch
+                {
+                    AlternativeCost direct => direct,
+                    // "You may pay {x} rather than pay the mana cost for samurai spells you cast, where x is that spell's mana value" (Kentaro).
+                    StaticAbility { Effect: LetVariable { Definition: CharacteristicOf { Characteristic: "ManaValue" }, Effect: AlternativeCostOffer { Alternative: { Cost: PayMana { Symbols: ["{x}"] }, Replaces: "Mana", Spells: ObjectSelector } alt } } } =>
+                        alt with { Cost = new PayMana([$"{{{obj.Card.ManaCost.ManaValue}}}"]) },
+                    _ => null,
+                };
+                if (granted is null)
                     continue;
                 var index = 1000 + n++;
                 var once = i + 1 < abilities.Count && abilities[i + 1] is ActivationLimits { ForCasting: true } limits && limits.Timings.Any(t => t.Kind == nameof(TimingKind.OnceEachTurn));
@@ -815,7 +823,7 @@ public sealed partial class Game
         if (withoutManaCost && !manaCostUnpaid)
             cost = cost.Without(spell.Card.ManaCost.WithX(0));
         var total = cost.AdjustGeneric(-reduction);
-        return SpendsAsAny(player, asSpell) is { } anyType ? AsAnyColor(total, anyType) : total;
+        return ApplySpendRules(total, player, asSpell);
     }
 
     /// <summary>
@@ -861,7 +869,59 @@ public sealed partial class Game
     /// creatures you control").
     /// </summary>
     public static bool SpendRuleRead(SpendManaAsThough rule) =>
-        rule.Spent is null or "AnyType" && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast" or "Activate", What: ObjectSelector { Quantifier: Quantifier.All } }));
+        (rule.Spent is null or "AnyType" || Colors.OfName(rule.Spent) is not null && Colors.OfName(rule.AsThough) is not null)
+        && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast" or "Activate", What: ObjectSelector { Quantifier: Quantifier.All } }));
+
+    /// <summary>Applies any standing mana-spending rules (any color/type, or color-as-color like Sunglasses of Urza) to <paramref name="cost"/>.</summary>
+    ManaCost ApplySpendRules(ManaCost cost, PlayerId player, GameObject spell, GameObject activating = null)
+    {
+        if (SpendsAsAny(player, spell, activating) is { } anyType)
+            return AsAnyColor(cost, anyType);
+        var subs = ColorSubstitutions(player, spell, activating).ToList();
+        if (subs.Count == 0)
+            return cost;
+        var colored = cost.Colored;
+        var hybrid = cost.Hybrid;
+        foreach (var group in subs.GroupBy(x => x.AsThough))
+        {
+            var target = group.Key;
+            var alts = group.Select(x => x.Spent).Distinct().ToList();
+            if (colored.TryGetValue(target, out var count) && count > 0)
+            {
+                colored = colored.Remove(target);
+                var choices = ImmutableArray.CreateRange(alts.Prepend(target).Distinct());
+                for (var i = 0; i < count; i++)
+                    hybrid = hybrid.Add(choices);
+            }
+            hybrid = hybrid.Select(h => h.Contains(target) ? ImmutableArray.CreateRange(h.Concat(alts).Distinct()) : h).ToImmutableList();
+        }
+        return cost with { Colored = colored, Hybrid = hybrid };
+    }
+
+    IEnumerable<(Color Spent, Color AsThough)> ColorSubstitutions(PlayerId player, GameObject spell, GameObject activating = null)
+    {
+        foreach (var source in State.Battlefield)
+        {
+            if (source.Card.Abilities.Count == 0 || source.FaceDown)
+                continue;
+            foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
+            {
+                if (ability.Effect is not SpendManaAsThough rule || Colors.OfName(rule.Spent) is not { } spent || Colors.OfName(rule.AsThough) is not { } asThough)
+                    continue;
+                var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+                if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)
+                    continue;
+                if (!Resolver.Players(rule.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(player))
+                    continue;
+                if (rule.For is { Count: > 0 } purposes
+                    && !purposes.Any(x => x.What is ObjectSelector { Filter: var filter } && (x.Verb == "Activate" ? activating : spell) is { } named
+                        && (Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, named, source.Controller, source.Id)
+                            || x.Verb == "Cast" && State.Object(named.Id) is { Zone: not Zone.Stack } where && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, where, source.Controller, source.Id))))
+                    continue;
+                yield return (spent, asThough);
+            }
+        }
+    }
 
     /// <summary>
     /// Whether <paramref name="player"/> may spend mana as though it were mana of any color on <paramref name="spell"/>
@@ -878,7 +938,7 @@ public sealed partial class Game
                 continue;
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
             {
-                if (ability.Effect is not SpendManaAsThough rule || !SpendRuleRead(rule))
+                if (ability.Effect is not SpendManaAsThough rule || rule.Spent is not (null or "AnyType") || !SpendRuleRead(rule))
                     continue;
                 var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                 if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)

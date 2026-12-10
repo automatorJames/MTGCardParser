@@ -35,7 +35,7 @@ public sealed record CardDefinition(
         var cost = ManaCost.Parse(info.ManaCost);
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, SameForKeywords(DelayedThisTurn(line, WithoutCastingReminders(line))))))).Select(Unwrap))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, WithoutCastingReminders(line)))))))).Select(Unwrap))
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             // "Permanents enter tapped this turn" on an instant or sorcery is set up as the spell resolves too.
@@ -362,6 +362,30 @@ public sealed record CardDefinition(
         return list;
     }
 
+    /// <summary>
+    /// Folds permanent effect-line idioms into their underlying static/keyword abilities:
+    /// "you may look at the cards exiled with this, and you may play lands and cast spells from among those cards" (Colfenor's Plans),
+    /// and "equip—pay 1 life for each card in your hand" (Hand of Vecna).
+    /// </summary>
+    public static IEnumerable<Ability> FoldSpecialEffectLines(IEnumerable<Ability> abilities)
+    {
+        foreach (var ability in abilities)
+        {
+            if (ability is EffectLine { Effect: Sequence { Steps: [Optional { Effect: LookAt { What: var exiled } }, Optional { Effect: MayPlayFrom { Among: ObjectSelector { Quantifier: Quantifier.Those } } play }] } }
+                && Game.ExiledWithThis(exiled))
+            {
+                yield return new StaticAbility(play with { Among = exiled });
+                continue;
+            }
+            if (ability is EffectLine { Effect: ForEachOf { Count: { } count, Effect: KeywordAction { Actions: [{ Keyword: "Equip", Cost: ActionCost { Action: PayCost { Cost: PayLife { Amount: Fixed { Value: 1 } } } } }] } } })
+            {
+                yield return new KeywordLine([new KeywordInstance("Equip", Cost: new PayLife(count))]);
+                continue;
+            }
+            yield return ability;
+        }
+    }
+
     public static IEnumerable<Ability> SameForKeywords(IEnumerable<Ability> abilities)
     {
         var list = abilities.ToList();
@@ -653,6 +677,8 @@ public sealed record CardDefinition(
             EffectLine { Effect: Optional { Effect: CastAsThoughFlash flash } } => new StaticAbility(flash),
             // "You may spend mana as though it were mana of any color": the "may" is the permission itself (Game.SpendsAsAny).
             EffectLine { Effect: Optional { Effect: SpendManaAsThough spend } } when Game.SpendRuleRead(spend) => new StaticAbility(spend),
+            // "You may pay {x} rather than pay the mana cost for samurai spells you cast, where x is that spell's mana value" (Kentaro).
+            EffectLine { Effect: LetVariable { Definition: CharacteristicOf { Characteristic: "ManaValue" }, Effect: AlternativeCostOffer { Alternative: { Cost: PayMana { Symbols: ["{x}"] }, Replaces: "Mana", Spells: ObjectSelector } } } letAlt } => new StaticAbility(letAlt),
             // "You may activate abilities of creatures you control as though those creatures had haste": likewise (Characteristics.AsThough).
             EffectLine { Effect: Optional { Effect: CanAsThough { Action: "Activate", Keyword: "Haste", Duration: null, During: null } asThoughHaste } } => new StaticAbility(asThoughHaste),
             // "You may activate equip abilities any time you could cast an instant": likewise (Game.ActivatesAnyTime).

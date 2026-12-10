@@ -313,8 +313,8 @@ public sealed partial class Game
         && !(from.Free && from.Duration is null)
         && (from.Among is Reference or ObjectSelector { Quantifier: Quantifier.Those }
             ? from.Plays.All(x => x.What is Self or Reference or ObjectSelector)
-            : from.Among is null && from.Plays.All(x => x.What is Reference))
-        && from.From?.Zone is null or nameof(Zone.Exile) or nameof(Zone.Graveyard)
+            : from.Among is null && (from.Plays.All(x => x.What is Reference) || from.From?.Zone == "OutsideTheGame" && from.Plays.All(x => x.What is ObjectSelector)))
+        && from.From?.Zone is null or nameof(Zone.Exile) or nameof(Zone.Graveyard) or "OutsideTheGame"
         && from.Duration is null or ThisTurn or While { Condition: IsInZone } or UntilPhase { Phase.Phase: "EndOfTurn" } or UntilPhase { Phase: { Phase: "Turn", Next: true } }
             or UntilPhase { Phase: { Phase: "Turn", Part: "End", Whose: PlayerSelector { Kind: PlayerKind.You } } };
 
@@ -329,7 +329,7 @@ public sealed partial class Game
         && ExiledWithThis(from.Among) && from.Plays.All(x => x.What is ObjectSelector);
 
     /// <summary>Whether a selector means the cards exiled with the permanent itself.</summary>
-    static bool ExiledWithThis(Selector among) =>
+    public static bool ExiledWithThis(Selector among) =>
         among is ObjectSelector { Filter.With: { } with } && with.Any(x => x is Related { Relation: Relation.ExiledWith, To: Self });
 
     /// <summary>

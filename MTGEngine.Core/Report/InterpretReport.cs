@@ -106,7 +106,7 @@ public sealed class InterpretReport
     /// <summary>What keeps the engine from running a line of <paramref name="face"/>, by kind; none when it runs.</summary>
 
     static List<string> LineBlockers(CardRules face, LineRules line, bool permanent) =>
-        CardDefinition.SameForKeywords(CardDefinition.DelayedThisTurn(line, CardDefinition.WithoutCastingReminders(line))).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : CardDefinition.SpellKeywordAction(x)).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line))
+        CardDefinition.FoldSpecialEffectLines(CardDefinition.SameForKeywords(CardDefinition.DelayedThisTurn(line, CardDefinition.WithoutCastingReminders(line)))).Select(x => permanent ? CardDefinition.FoldDelayedTrigger(x) : CardDefinition.SpellKeywordAction(x)).SelectMany(InterpreterSupport.Unsupported).Concat(InterpreterSupport.OnPermanent(face, line)).Concat(InterpreterSupport.PoolRestrictions(line))
             // "If that spell would be put into your graveyard, exile it instead" with no play before it to carry it (ReplacementRiders).
             .Concat(ReplacementRiders.SpellRiderUnheld(line) ? ["Replacement.ThatSpell"] : []).Distinct().ToList();
 
@@ -259,6 +259,9 @@ public static class InterpreterSupport
             yield break;
         if (line.Abilities is not [var first, ..] || CardDefinition.Unwrap(first) is not EffectLine effectLine)
             yield break;
+        // Folded into a static or keyword ability before CardDefinition runs (Colfenor's Plans, Hand of Vecna).
+        if (CardDefinition.FoldSpecialEffectLines([effectLine]).FirstOrDefault() is not EffectLine)
+            yield break;
         // "When you sacrifice this aura, search …, then shuffle": a triggered ability (CardDefinition.FoldDelayedTrigger).
         if (CardDefinition.FoldDelayedTrigger(effectLine) is TriggeredAbility)
             yield break;
@@ -399,6 +402,9 @@ public static class InterpreterSupport
             // "As long as you have seven or more cards in hand, you may pay {0} rather than pay cycling costs" (Game.CostsAsPaid).
             else if (node is AlternativeCostOffer { Alternative: { Replaces: "Cycling", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } freeCycling)
                 replaced.Add(freeCycling);
+            // "You may pay {x} rather than pay the mana cost for samurai spells you cast, where x is that spell's mana value" (Kentaro).
+            else if (node is LetVariable { Definition: CharacteristicOf { Characteristic: "ManaValue" }, Effect: AlternativeCostOffer { Alternative: { Cost: PayMana { Symbols: ["{x}"] }, Replaces: "Mana", Spells: ObjectSelector } } altOffer })
+                replaced.Add(altOffer);
         // "As this creature enters or is turned face up": read as it enters (Game.EntryReplacements) and as it's turned up (Game.TurnFaceUp), not matched as a trigger.
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is AsEventHappens { When: ObjectEvent { Subject: null or Self, Events: ["EntersOrIsTurnedFaceUp"] } asFaceUp })
@@ -738,8 +744,8 @@ public static class InterpreterSupport
             PreventDamage { Amount: Special { Kind: "ThatMuch" } } => "PreventDamage.ThatMuch",
             RedirectDamage { Amount: Special { Kind: not ("All" or "X") } } => "RedirectDamage.Amount",
             MayPlayFrom from when !Game.PlayFromHandled(from) && !Game.SneakFromGraveyard(from) => "MayPlayFrom",
-            // "You may spend white mana as though it were mana of any color" (a kind of mana) and the static form aren't read; the permission form is.
-            SpendManaAsThough { Spent: not (null or "AnyType") } => "SpendManaAsThough.Spent",
+            // "You may spend white mana as though it were mana of any color" (a kind of mana) and the static form aren't read; color-as-color and permission forms are.
+            SpendManaAsThough spend when !Game.SpendRuleRead(spend) && spend.Spent is not (null or "AnyType") => "SpendManaAsThough.Spent",
             ActivateAnyTime anyTime when !Game.AnyTimeRead(anyTime) && !Game.ForetellAnyTurnRead(anyTime) => "ActivateAnyTime",
             ActivateTwice twice when !Game.TwiceRead(twice) => "ActivateTwice",
             ManaProductionChange change when !ManaPayment.ProductionRead(change) => "ManaProductionChange",
@@ -798,6 +804,7 @@ public static class InterpreterSupport
             Pump { Duration: null } => true,
             AlternativeCostOffer { Alternative: { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } => true,
             AlternativeCostOffer { Alternative: { Replaces: "Cycling", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } => true,
+            LetVariable { Definition: CharacteristicOf { Characteristic: "ManaValue" }, Effect: AlternativeCostOffer { Alternative: { Cost: PayMana { Symbols: ["{x}"] }, Replaces: "Mana", Spells: ObjectSelector } } } => true,
             // "Those spells cost {g} less to cast if you paid life this way": the reduction half of a life-for-mana pair (Game.TakeLifeForMana).
             CostModification { Change: "Less", Action: "Cast", Condition: OutcomeCondition { Result: "Did" }, Spells: Reference, Amount.Symbols.Count: 1 } => true,
             CantBeRegenerated { Duration: null or ThisTurn } => true,

@@ -2627,6 +2627,9 @@ public static class Interpreter
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(holding, 0, 0, [], state.Turn, Abilities: [new StaticAbility(fromTop with { Duration = null })])));
                 return ctx;
 
+            case MayPlayFrom { From.Zone: "OutsideTheGame" }:
+                return ctx;
+
             case MayPlayFrom from when from.Among is not null || from.Plays.All(x => x.What is Self) || from.Plays.All(x => x.What is Reference) || from.From is { Zone: nameof(Zone.Graveyard) or nameof(Zone.Exile) } && from.Plays.All(x => x.What is ObjectSelector):
             {
                 var player = from.Player is null ? ctx.Controller : Resolver.Players(from.Player, ctx).FirstOrDefault(ctx.Controller);
