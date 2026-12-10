@@ -59,17 +59,56 @@ public sealed partial class Game
         Emit(new CountersChanged(id, "time", count));
     }
 
-    /// <summary>The upkeep's suspend step for <paramref name="active"/>'s suspended cards: a time counter off each, and casting those whose last is removed.</summary>
-    void TickSuspended(PlayerId active)
+    /// <summary>
+    /// "A card is 'suspended' if it's in the exile zone, has suspend, and has a time counter on it" (702.62b): its own
+    /// suspend, or one an effect gave it there ("if it doesn't have suspend, it gains suspend").
+    /// </summary>
+    public static bool IsSuspended(GameState state, GameObject obj) =>
+        obj is { Zone: Zone.Exile } && obj.CountersOf("time") > 0 && HasSuspend(state, obj);
+
+    static bool HasSuspend(GameState state, GameObject obj) =>
+        obj.Card.Keywords.Contains("Suspend") || Characteristics.Of(state, obj).HasKeyword("Suspend");
+
+    /// <summary>
+    /// Suspend's two triggered abilities, which work in exile (702.62a): "at the beginning of your upkeep, if this card is
+    /// suspended, remove a time counter from it", and "when the last time counter is removed from this card, if it's
+    /// exiled, you may cast it without paying its mana cost if able" - the last counter whatever removed it ("remove two
+    /// time counters from target permanent or suspended card"), and on the stack where players may respond to either.
+    /// </summary>
+    internal static IEnumerable<PendingTrigger> SuspendTriggers(GameEvent evt, GameState after, GameState before)
     {
-        foreach (var obj in State.Objects.Values.Where(x => x.Owner == active && x.Zone == Zone.Exile && x.CountersOf("time") > 0 && SuspendKeyword(x.Card) is not null).ToList())
-        {
-            Emit(new CountersChanged(obj.Id, "time", -1));
-            if (State.Object(obj.Id) is not { Zone: Zone.Exile } card || card.CountersOf("time") > 0)
-                continue;
-            if (!TargetsAvailable(SpellSlots(card.Card), active, card.Id) || !Decide(new YesNo(active, $"Cast {card.Card.Name} without paying its mana cost?")).Yes)
-                continue;
-            Cast(card.Id, active, 0, free: true, also: "Suspended");
-        }
+        if (evt is StepBegan { Step: Step.Upkeep } upkeep)
+            foreach (var card in after.Player(upkeep.Player).ZoneList(Zone.Exile).Select(after.Object).Where(x => x is not null && IsSuspended(after, x)).ToList())
+                yield return new PendingTrigger(card with { Controller = card.Owner }, new TriggeredAbility(new NamedEvent("SuspendUpkeep"), new SuspendTimeCounterOff(card.ZoneChangeCount)), null, card.Owner);
+        if (evt is CountersChanged { Kind: "time", Delta: < 0 } removed && before.Object(removed.Object) is { Zone: Zone.Exile } was && was.CountersOf("time") > 0
+            && after.Object(removed.Object) is { Zone: Zone.Exile } bare && bare.CountersOf("time") == 0 && bare.ZoneChangeCount == was.ZoneChangeCount && HasSuspend(after, bare))
+            yield return new PendingTrigger(bare with { Controller = bare.Owner }, new TriggeredAbility(new NamedEvent("SuspendLastCounter"), new CastSuspendedCard(bare.ZoneChangeCount)), null, bare.Owner);
+    }
+
+    /// <summary>The upkeep trigger resolving: a time counter off the card, if it's still that card and still suspended.</summary>
+    internal void RemoveSuspendTimeCounter(ObjectId id, int zoneChanges)
+    {
+        if (State.Object(id) is { } card && card.ZoneChangeCount == zoneChanges && IsSuspended(State, card))
+            Emit(new CountersChanged(id, "time", -1));
+    }
+
+    /// <summary>
+    /// The last-counter trigger resolving: if the card is still exiled (the same object), its owner may cast it without
+    /// paying its mana cost, as the trigger resolves and whatever the timing, if able (targets to choose, no rule
+    /// against it). A creature spell cast so has haste (Characteristics).
+    /// </summary>
+    internal void CastSuspended(ObjectId id, PlayerId owner, int zoneChanges)
+    {
+        if (State.Object(id) is not { Zone: Zone.Exile } card || card.ZoneChangeCount != zoneChanges || card.Card.IsLand)
+            return;
+        if (!TargetsAvailable(SpellSlots(card.Card), owner, id) || Forbidden(owner, card) || !Decide(new YesNo(owner, $"Cast {card.Card.Name} without paying its mana cost?")).Yes)
+            return;
+        Cast(id, owner, 0, free: true, also: "Suspended");
     }
 }
+
+/// <summary>Suspend's upkeep trigger: "remove a time counter from it", for the card as it was when the trigger went on the stack (<see cref="ZoneChanges"/>).</summary>
+public sealed record SuspendTimeCounterOff(int ZoneChanges) : Effect;
+
+/// <summary>Suspend's last-counter trigger: "you may cast it without paying its mana cost", for the card as it was when the trigger went on the stack.</summary>
+public sealed record CastSuspendedCard(int ZoneChanges) : Effect;

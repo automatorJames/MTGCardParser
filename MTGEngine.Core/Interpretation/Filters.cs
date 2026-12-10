@@ -365,6 +365,9 @@ public static class Filters
     {
         if (!ZonesOf(zone).Contains(obj.Zone))
             return false;
+        // "Suspended card": in exile, with suspend and a time counter on it (702.62b).
+        if (zone.State == "Suspended" && !(state is not null && Game.IsSuspended(state, obj)))
+            return false;
         if (zone.Owner is null)
             return true;
         var owners = ctx is not null ? Resolver.Players(zone.Owner, ctx) : Resolver.Players(state, zone.Owner, you, null);

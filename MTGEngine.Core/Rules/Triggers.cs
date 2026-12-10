@@ -30,6 +30,16 @@ public static class Triggers
     static bool HasGraveyardTriggers(CardDefinition card) =>
         (bool)_graveyardCards.GetValue(card, x => x.Abilities.OfType<TriggeredAbility>().Any(WorksFromGraveyard));
 
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TriggeredAbility, object> _whileSuspended = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, object> _suspendedCards = new();
+
+    /// <summary>"Whenever an opponent casts a spell, if this card is suspended, remove a time counter from it": a triggered ability that works while its card is suspended, in exile.</summary>
+    public static bool WorksWhileSuspended(TriggeredAbility ability) =>
+        (bool)_whileSuspended.GetValue(ability, x => MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(node => node is IsInZone { Object: Self, Place: { Zone: "Exile", State: "Suspended" } }));
+
+    static bool HasSuspendedTriggers(CardDefinition card) =>
+        (bool)_suspendedCards.GetValue(card, x => x.Abilities.OfType<TriggeredAbility>().Any(WorksWhileSuspended));
+
     /// <summary>The triggered abilities that <paramref name="evt"/> sets off, given the state just after it (and the state just before, for leaves-the-battlefield triggers).</summary>
     public static IEnumerable<PendingTrigger> For(GameEvent evt, GameState after, GameState before)
     {
@@ -79,6 +89,17 @@ public static class Triggers
                     inGraveyards.Add(card.Id);
                 }
 
+        // "Whenever an opponent casts a spell, if this card is suspended, …": suspended cards in exile, for the abilities
+        // that work there (the intervening "if" judged as it triggers here, and again as it resolves).
+        HashSet<ObjectId> suspendedCards = [];
+        foreach (var player in after.Players)
+            foreach (var card in player.ZoneList(Zone.Exile).Select(after.Object))
+                if (card is not null && HasSuspendedTriggers(card.Card) && !sources.Any(x => x.Id == card.Id) && Game.IsSuspended(after, card))
+                {
+                    sources.Add(card with { Controller = card.Owner });
+                    suspendedCards.Add(card.Id);
+                }
+
         foreach (var source in sources)
         {
             // What just left has the abilities it had there, granted ones too ("when it dies or is exiled, return it").
@@ -95,6 +116,9 @@ public static class Triggers
                     continue;
                 // An ability about "this card in your graveyard" works there and nowhere else.
                 if (WorksFromGraveyard(ability) != inGraveyards.Contains(source.Id) && (inGraveyards.Contains(source.Id) || source.Zone == Zone.Battlefield))
+                    continue;
+                // An ability about "this card is suspended" likewise works in exile and nowhere else.
+                if (WorksWhileSuspended(ability) != suspendedCards.Contains(source.Id) && (suspendedCards.Contains(source.Id) || source.Zone == Zone.Battlefield))
                     continue;
                 // "This ability triggers only once each turn": the limit follows the ability it limits.
                 if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits limits && limits.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))
@@ -188,6 +212,10 @@ public static class Triggers
                     yield return new PendingTrigger(card, new TriggeredAbility(new NamedEvent("Recover"), new Sequence([
                         new Optional(new PayCost(recover), new PlayerSelector(PlayerKind.You)),
                         new Conditional(new OutcomeCondition(new PlayerSelector(PlayerKind.You), "Did"), new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Hand))), new Exile(new Self()))])), null, card.Owner);
+
+        // Suspend's upkeep and last-counter triggers, from the suspended card in exile.
+        foreach (var suspended in Game.SuspendTriggers(evt, after, before))
+            yield return suspended;
 
         // Persist and undying: a creature that died without a -1/-1 (or +1/+1) counter returns with one.
         if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } died && before.Object(died.Object) is { } fallen)

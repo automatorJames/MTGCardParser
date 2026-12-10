@@ -803,6 +803,12 @@ public static class TargetSlots
             foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability && !later.Contains(x)))
                 switch (node)
                 {
+                    // "Target permanent or suspended card", "target nonland permanent or suspended card": one target, of
+                    // either kind - the parts name the same target. (Its parts then add no slots of their own.)
+                    case Union { Conjunction: Connective.Or, Members: [ObjectSelector { Quantifier: Quantifier.Target, Binding: { } shared } first, _, ..] } either
+                        when either.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Target } part && part.Binding == shared) && Fresh(node, shared):
+                        yield return new TargetSlot(either, shared, first.UpTo, 1);
+                        break;
                     case ObjectSelector { Quantifier: Quantifier.Target } objects when Fresh(node, objects.Binding):
                         // "Each of one or two target creatures": up to two, at least one.
                         yield return new TargetSlot(objects, objects.Binding, objects.UpTo || objects.Count is Special { Kind: "AnyNumber" },
@@ -912,6 +918,9 @@ public static class TargetSlots
 
                 return candidates.ToImmutableList();
             }
+            // "Target permanent or suspended card": what either part could be.
+            case Union either:
+                return either.Members.SelectMany(part => Candidates(slot with { Selector = part }, game, controller, source, x, chosen, about, amount)).Distinct().ToImmutableList();
             default:
                 return [];
         }

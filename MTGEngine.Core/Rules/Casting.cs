@@ -1051,6 +1051,8 @@ public sealed partial class Game
             Tap { Objects: ObjectSelector or Self } or Untap { Objects: ObjectSelector or Self } => true,
             PutCounters { Objects: null or Self or ObjectSelector or PlayerSelector } => true,
             RemoveCounters { Objects: null or Self or ObjectSelector } => true,
+            // "Remove a time counter from a permanent you control or suspended card you own".
+            RemoveCounters { Objects: Union { Conjunction: Connective.Or, Members: var anyOf } } => anyOf.All(x => x is ObjectSelector { Quantifier: Quantifier.Any }),
             Exert { Objects: null or Self } => true,
             KeywordAction { Actions: [{ Keyword: "Behold" }], Objects: ObjectSelector } => true,
             KeywordAction { Actions: [{ Keyword: "Blight" or "CollectEvidence" }] } => true,
@@ -1206,6 +1208,8 @@ public sealed partial class Game
                         return self is not null && (remove.Counters.Kind is { } kind ? self.CountersOf(kind) : self.CounterMap.Values.Sum()) >= (remove.Counters.Count is Special { Kind: "All" } ? 0 : Count(remove.Counters.Count));
                     case RemoveCounters { Objects: ObjectSelector objects } remove:
                         return Matching(objects, o => remove.Counters.Kind is { } kind ? o.CountersOf(kind) > 0 : o.CounterMap.Count > 0) >= 1;
+                    case RemoveCounters { Objects: Union { Conjunction: Connective.Or, Members: var anyOf } } remove:
+                        return anyOf.OfType<ObjectSelector>().Any(objects => Matching(objects, o => remove.Counters.Kind is { } kind ? o.CountersOf(kind) > 0 : o.CounterMap.Count > 0) >= 1);
                     case PutCounters { Objects: null or Self }:
                         return self is not null;
                     // "Gain control of a land you don't control", for each age counter: that many such lands to take.

@@ -905,7 +905,9 @@ public static class Conditions
             {
                 var objects = Resolver.Objects(inZone.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
                 // "If you haven't played it": a reference to nothing (the card was not found, or is gone) is not in the zone.
-                return objects.Count == 0 ? (inZone.Object is Reference ? false : null) : Enum.TryParse<Zone>(inZone.Place.Zone, out var zone) && objects.All(x => x.Zone == zone);
+                // "If this card is suspended": in exile, with suspend and a time counter on it.
+                return objects.Count == 0 ? (inZone.Object is Reference ? false : null) : Enum.TryParse<Zone>(inZone.Place.Zone, out var zone)
+                    && objects.All(x => x.Zone == zone && (inZone.Place.State != "Suspended" || Game.IsSuspended(state, x)));
             }
             case DuringCombat:
                 return Game.IsCombatStep(state.Step);

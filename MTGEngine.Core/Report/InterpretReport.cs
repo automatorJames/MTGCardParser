@@ -704,7 +704,9 @@ public static class InterpreterSupport
             // "All lands lose all abilities except mana abilities": the one exception kept (Characteristics).
             LoseAllAbilities { Except: not (null or Characteristics.ManaAbilities) } => "LoseAllAbilities.Except",
             // "Choose a counter on target permanent": among the counters on what the choice is from (Interpreter.Choose).
-            ChooseEffect { Kinds: [Interpreter.ChosenCounterKind], From: not [ObjectSelector { Quantifier: Quantifier.Target }, ..] } => "ChooseEffect.CounterKind",
+            // "… on target permanent or suspended card": either of the targets one slot takes (TargetSlots.Of).
+            ChooseEffect { Kinds: [Interpreter.ChosenCounterKind], From: var from } when from is not [ObjectSelector { Quantifier: Quantifier.Target }, ..]
+                && !(from is [Union { Conjunction: Connective.Or, Members: var either }, ..] && either.All(x => x is ObjectSelector { Quantifier: Quantifier.Target })) => "ChooseEffect.CounterKind",
             ChooseEffect { Kinds: [var kind, ..] } when kind is not ("Opponent" or "OneOfYourOpponents" or "Player" or "Number" or Choices.TwoBasicLandTypes or Interpreter.ChosenCounterKind) && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven") => $"ChooseEffect.{kind}",
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
             OfChosen chosen when !Choices.Supported.Contains(chosen.Characteristic) => $"OfChosen.{chosen.Characteristic}",

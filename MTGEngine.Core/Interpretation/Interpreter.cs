@@ -981,6 +981,15 @@ public static class Interpreter
                 if (kind is null)
                     return ctx with { LastAmount = 0 };
                 var objects = remove.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(remove.Objects, ctx);
+                // "Remove a +1/+1 counter from a creature you control", "… a time counter from a permanent you control or
+                // suspended card you own": from one of them that has such a counter, the remover's choice - not from each.
+                if (remove.Objects is ObjectSelector { Quantifier: Quantifier.Any } || remove.Objects is Union { Conjunction: Connective.Or, Members: var anyOf } && anyOf.All(x => x is ObjectSelector { Quantifier: Quantifier.Any }))
+                {
+                    var having = objects.Where(id => state.Object(id)?.CountersOf(kind) > 0).Select(TargetRef.Of).ToImmutableList();
+                    var one = having.Count <= 1 ? having.FirstOrDefault()
+                        : game.Decide(new ChooseTargets(ctx.Controller, $"Remove a {kind} counter from", having, 1, 1)).Targets?.Where(having.Contains).ToList() is [var picked, ..] ? picked : having[0];
+                    objects = having.Count == 0 ? [] : [one.Object.Value];
+                }
                 var removed = 0;
                 foreach (var id in objects)
                 {
@@ -2951,6 +2960,17 @@ public static class Interpreter
             case ExileForLater:
                 if (ctx.Source is { } warped)
                     game.ExileForLater(warped);
+                return ctx;
+
+            // Suspend's triggers resolving (Game.SuspendTriggers): "remove a time counter from it", "you may cast it without paying its mana cost".
+            case SuspendTimeCounterOff tick:
+                if (ctx.Source is { } ticking)
+                    game.RemoveSuspendTimeCounter(ticking, tick.ZoneChanges);
+                return ctx;
+
+            case CastSuspendedCard last:
+                if (ctx.Source is { } suspended)
+                    game.CastSuspended(suspended, ctx.Controller, last.ZoneChanges);
                 return ctx;
 
             case GrantUntilEndOfTurn granted:

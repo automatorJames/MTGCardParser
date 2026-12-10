@@ -39,7 +39,8 @@ public sealed record CardDefinition(
             .Select(x => spell && x is ReplacementAbility { Effect: EntersBattlefield { Duration: not null, Objects: ObjectSelector or Union } thisTurn } ? new SpellAbility(thisTurn) : x)
             .Select(x => spell ? SpellKeywordAction(x) : x)
             // On an instant or sorcery, "at the beginning of your next end step, you lose the game" is a delayed trigger the spell sets up.
-            .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later ? new SpellAbility(new Delayed(later.Trigger, later.Effect)) : x)
+            // (Not "at the beginning of each player's upkeep, if this card is suspended, …": the card's own, from exile.)
+            .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later && !Triggers.WorksWhileSuspended(later) ? new SpellAbility(new Delayed(later.Trigger, later.Effect)) : x)
             .SelectMany(x => spell ? new[] { x } : AsStatics(x))))).ToImmutableList();
         abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
@@ -463,6 +464,9 @@ public sealed record CardDefinition(
             zone = Zone.Graveyard;
         if (zone is null && movesItself && text.Contains("this card from your hand"))
             zone = Zone.Hand;
+        // "Remove a time counter from this card. Activate only if this card is suspended": from exile.
+        if (zone is null && limits?.Timings.Any(x => x is { Kind: "If", If: IsInZone { Object: Self, Place: { Zone: "Exile", State: "Suspended" } } }) == true)
+            zone = Zone.Exile;
         return zone is { } works ? new ZoneAbility(works, activated with { Costs = costs }) : ability;
     }
 

@@ -610,11 +610,6 @@ public sealed partial class Game
                 Priority();
                 return;
 
-            case Step.Upkeep:
-                TickSuspended(active);
-                Priority();
-                return;
-
             default:
                 Priority();
                 return;
@@ -962,8 +957,9 @@ public sealed partial class Game
         actions.AddRange(PlotActions(player, sorcerySpeed));
         actions.AddRange(SneakActions(player));
 
-        // Abilities that work from the hand or graveyard (cycling, unearth), and flashback.
-        foreach (var obj in playerState.Hand.Concat(playerState.Graveyard).Select(state.Object).Where(x => x is not null).ToList())
+        // Abilities that work from the hand or graveyard (cycling, unearth), and flashback; and from exile, "activate only if this card is suspended".
+        var fromExile = playerState.ZoneList(Zone.Exile).Where(id => state.Object(id)?.Card.Abilities.Any(x => x is ZoneAbility { Zone: Zone.Exile }) == true);
+        foreach (var obj in playerState.Hand.Concat(playerState.Graveyard).Concat(fromExile).Select(state.Object).Where(x => x is not null).ToList())
         {
             // The card's own, and after them those a permanent gives it there ("each creature card in your graveyard has unearth {2}{b}").
             var abilities = Characteristics.AbilitiesOf(state, obj);
