@@ -35,7 +35,7 @@ public static class History
         "PutThere", "PutThereFromTheBattlefield", "Blocked", "AttackedOrBlocked", "LeftTheBattlefield", "CountersPut", "DealtDamageToAnOpponent", "WasBlocked", "Discarded",
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
-        "SaddlesAMount", "Countered", "Destroyed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack", "WasDealtExcessDamage", "AttackedABattle",
+        "SaddlesAMount", "Countered", "Destroyed", "Sacrificed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack", "WasDealtExcessDamage", "AttackedABattle",
     ];
 
     /// <summary>
@@ -276,6 +276,7 @@ public static class History
                     // "If a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled."
                     "Destroyed" => events.OfType<Destroyed>().Count(x => about(x.Object, Zone.Battlefield)
                         && (objectEvent.ByController is not { } destroyer || x.By is { } by && Resolver.Players(destroyer.Player, ctx).Contains(by) != destroyer.Negated)),
+                    "Sacrificed" => events.OfType<Sacrificed>().Count(x => about(x.Object, Zone.Battlefield)),
                     "DidntDealCombatDamageToACreature" => events.OfType<DamageDealt>().Any(x => x.Combat && x.Target.IsObject && x.Source is { } dealer && about(dealer, Zone.Battlefield)) ? 0 : 1,
                     "WasntDealtDamage" => events.OfType<DamageDealt>().Any(x => x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)) ? 0 : 1,
                     "DidntEnter" => events.OfType<ZoneMoved>().Any(x => x.To == Zone.Battlefield && about(x.Object, Zone.Battlefield)) ? 0 : 1,
