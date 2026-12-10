@@ -33,7 +33,8 @@ public sealed record PreventionShield(
     bool NoncombatOnly = false,
     Condition Holds = null,
     IrNode Origin = null,
-    bool ThisCombat = false)
+    bool ThisCombat = false,
+    bool KeepDamage = false)
 {
     /// <summary>Where a redirecting shield sends damage from <paramref name="source"/>: a fixed recipient, the source itself ("deals that damage to itself"), or the source's controller.</summary>
     public TargetRef? RedirectedTo(GameState state, ObjectId? source) =>
@@ -68,7 +69,7 @@ public sealed partial class Game
     /// creature while it has a +1/+1 counter on it, prevent that damage and remove a +1/+1 counter" meeting two blockers'
     /// damage prevents both and removes one counter. What it does besides preventing is done as the event ends.
     /// </summary>
-    readonly Dictionary<(int Id, ObjectId? Source, IrNode Origin, TargetRef Target), (PreventionShield Shield, int Prevented)> _appliedThisDamageEvent = [];
+    readonly Dictionary<(int Id, ObjectId? Source, IrNode Origin, TargetRef Target), (PreventionShield Shield, int Prevented, ObjectId? Dealer)> _appliedThisDamageEvent = [];
 
     static (int, ObjectId?, IrNode, TargetRef) KeyOf(PreventionShield shield, TargetRef target) => (shield.Id, shield.Source, shield.Origin, target);
 
@@ -95,9 +96,9 @@ public sealed partial class Game
         _appliedThisDamageEvent.Clear();
         foreach (var id in spent)
             Emit(new ShieldUsed(id, int.MaxValue));
-        foreach (var (key, (shield, prevented)) in applied)
+        foreach (var (key, (shield, prevented, dealer)) in applied)
             if (prevented > 0)
-                AfterPreventing(shield, key.Target, prevented);
+                AfterPreventing(shield, key.Target, prevented, dealer);
     }
 
     /// <summary>
@@ -108,15 +109,15 @@ public sealed partial class Game
     static bool EventWide(PreventionShield shield) => shield.From is null && shield.FromSelector is null;
 
     /// <summary>Notes what a shield prevented: done with at once outside a damage event or for one source's damage, else added to what it prevented in the event open now.</summary>
-    void Prevented(PreventionShield shield, TargetRef target, int prevented)
+    void Prevented(PreventionShield shield, TargetRef target, int prevented, ObjectId? dealer = null)
     {
         if (_damageEventDepth <= 0 || !EventWide(shield))
         {
-            AfterPreventing(shield, target, prevented);
+            AfterPreventing(shield, target, prevented, dealer);
             return;
         }
         var key = KeyOf(shield, target);
-        _appliedThisDamageEvent[key] = _appliedThisDamageEvent.TryGetValue(key, out var before) ? (before.Shield, before.Prevented + prevented) : (shield, prevented);
+        _appliedThisDamageEvent[key] = _appliedThisDamageEvent.TryGetValue(key, out var before) ? (before.Shield, before.Prevented + prevented, dealer ?? before.Dealer) : (shield, prevented, dealer);
     }
 
     /// <summary>Uses up what a shield made by an effect prevented: its amount, or all of a "next time" one (at the end of the damage event it met).</summary>
@@ -402,13 +403,16 @@ public sealed partial class Game
             // "You may have that damage dealt to you instead", "you may prevent x of that damage".
             if (shield.Optional && !Decide(new YesNo(shield.Controller, instead is null ? $"Prevent {prevented} damage to {target}?" : $"Have {prevented} damage to {target} dealt to {instead} instead?")).Yes)
                 continue;
-            amount -= prevented;
-            if (instead is { } redirectTo)
-                redirected.Add((redirectTo, prevented, shield.Id));
-            else
-                Emit(new DamagePrevented(source, target, prevented));
+            if (!shield.KeepDamage)
+            {
+                amount -= prevented;
+                if (instead is { } redirectTo)
+                    redirected.Add((redirectTo, prevented, shield.Id));
+                else
+                    Emit(new DamagePrevented(source, target, prevented));
+            }
             UseShield(shield, prevented);
-            Prevented(shield, target, prevented);
+            Prevented(shield, target, prevented, source);
         }
 
         foreach (var (to, dealt, shieldId) in redirected)
@@ -431,7 +435,7 @@ public sealed partial class Game
                 if (cantRedirect || instead is not { } to || _redirecting.Contains(shield.Id) || to == target || to.IsObject && State.Object(to.Object.Value) is not { Zone: Zone.Battlefield })
                     return false;
             }
-            else if (cantPrevent)
+            else if (cantPrevent && !shield.KeepDamage)
                 return false;
             // "If a source would deal 3 or less damage to this creature": only damage of that size.
             if (shield.Threshold is not null && !MeetsThreshold(shield.Threshold, amount))
@@ -443,11 +447,12 @@ public sealed partial class Game
     }
 
     /// <summary>What a replacement does besides preventing: "prevent that damage. remove a +1/+1 counter from this creature".</summary>
-    void AfterPreventing(PreventionShield shield, TargetRef target, int prevented)
+    void AfterPreventing(PreventionShield shield, TargetRef target, int prevented, ObjectId? dealer = null)
     {
         if (shield.Then is not { } then)
             return;
-        var ctx = new EffectContext(this, shield.Controller, shield.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [target], LastAmount: prevented);
+        var about = shield.KeepDamage && dealer is { } src ? TargetRef.Of(src) : target;
+        var ctx = new EffectContext(this, shield.Controller, shield.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [about], LastAmount: prevented);
         Interpreter.Execute(then, ctx);
     }
 

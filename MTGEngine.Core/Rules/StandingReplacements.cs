@@ -72,8 +72,78 @@ public sealed partial class Game
             (CreateTokens { Token: TokenSpec }, CreateTokens { Token: ThoseTokens, Count: null, PerEach: null, Player: PlayerSelector }) => would.Subject is PlayerSelector,
             // "Those tokens plus a 1/1 white soldier creature token are created instead".
             (CreateTokens { Token: TokenSpec }, Sequence { Steps: [CreateTokens { Token: ThoseTokens }, CreateTokens { Token: TokenSpec }] }) => would.Subject is null or PlayerSelector,
+            // "If you would lose the game, instead exile this creature and your life total becomes equal to your starting life total" (Exquisite Archangel).
+            (GameOutcome { Result: "Lose" }, _) => would.Subject is null or PlayerSelector,
+            // "If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost" (Guile).
+            (MTGRulesIR.Model.CounterSpell, _) => would.Subject is ObjectSelector,
             _ => false,
         };
+
+    /// <summary>"If a creature would enter the battlefield under an opponent's control this turn, it enters under your control instead" (Gather Specimens).</summary>
+    public static bool IsEnterControlReplacement(Replacement replacement) =>
+        replacement is { Would: ObjectEvent { Events: ["EntersTheBattlefield" or "Enters"], Subject: ObjectSelector, UnderControlOf: PlayerSelector }, Instead: var instead }
+        && Unwrapped(instead) is EntersBattlefield { Objects: Reference or ObjectSelector };
+
+    readonly HashSet<ObjectId> _replacingLoss = [];
+
+    /// <summary>Replaces a player losing the game ("if you would lose the game, instead exile this creature and your life total becomes equal to your starting life total").</summary>
+    public bool ReplaceLoss(PlayerId player)
+    {
+        foreach (var (replacement, would, holder) in Standing<GameOutcome>().ToList())
+        {
+            if (would.What is not GameOutcome { Result: "Lose" } || _replacingLoss.Contains(holder.Id))
+                continue;
+            if (!Resolver.Players(State, would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id).Contains(player))
+                continue;
+            _replacingLoss.Add(holder.Id);
+            try
+            {
+                Interpreter.Execute(Unwrapped(replacement.Instead), StandingContext(holder, 0, TargetRef.Of(player)));
+                return true;
+            }
+            finally
+            {
+                _replacingLoss.Remove(holder.Id);
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Replaces a spell being countered ("if a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost").</summary>
+    bool ReplaceCounter(ObjectId spell, PlayerId by)
+    {
+        foreach (var (replacement, would, holder) in Standing<MTGRulesIR.Model.CounterSpell>().ToList())
+        {
+            if (would.What is not MTGRulesIR.Model.CounterSpell counter || holder.Controller != by)
+                continue;
+            var bindings = new Dictionary<string, ImmutableList<TargetRef>>();
+            if (counter.Objects is ObjectSelector { Binding: { } binding })
+                bindings[binding] = [TargetRef.Of(spell)];
+            var ctx = new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, bindings, Last: [TargetRef.Of(spell)]);
+            Interpreter.Execute(Unwrapped(replacement.Instead), ctx);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Who controls a permanent entering the battlefield after standing/held control replacements ("if a creature would enter under an opponent's control this turn, it enters under your control instead").</summary>
+    PlayerId EnterControllerInstead(GameObject obj, PlayerId controller)
+    {
+        var entering = obj with { Zone = Zone.Battlefield, Controller = controller };
+        foreach (var kept in State.Temporary)
+        {
+            if (!kept.Standing || kept.Abilities is not { Count: > 0 } || !kept.ActiveIn(State) || (State.Object(kept.Target) ?? State.LastKnownOf(kept.Target)) is not { } holder)
+                continue;
+            var you = kept.WhileController ?? holder.Controller;
+            foreach (var ability in kept.Abilities)
+                if (ability is ReplacementAbility { Effect: Replacement { Would: ObjectEvent { Subject: ObjectSelector subject, UnderControlOf: PlayerSelector under } } rep }
+                    && IsEnterControlReplacement(rep)
+                    && Resolver.Players(State, under, you, holder.Id).Contains(controller)
+                    && Filters.Matches(State, (subject.Filter ?? new ObjectFilter()) with { Zone = null }, entering, you, holder.Id))
+                    controller = you;
+        }
+        return controller;
+    }
 
     /// <summary>"If an effect would put …": the event's subject marked as an effect (the lowering's <c>Effect</c> object kind), not a player.</summary>
     public static bool ByAnEffect(WouldHappen would) =>

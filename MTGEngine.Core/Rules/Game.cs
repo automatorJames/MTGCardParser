@@ -2640,6 +2640,9 @@ public sealed partial class Game
             Emit(new Note($"{obj.Card.Name} can't be countered"));
             return;
         }
+        // "If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost" (Guile).
+        if (by is { } countererPlayer && ReplaceCounter(spell, countererPlayer))
+            return;
         Emit(new Countered(item.Id, by));
         // "Put it on top of its owner's library instead of into that player's graveyard": where the countering says.
         if (to is { } elsewhere && State.Object(spell) is { } put && (elsewhere != Zone.Battlefield || put.Card.IsPermanentCard))
@@ -2791,6 +2794,11 @@ public sealed partial class Game
             foreach (var player in State.Players.Where(x => !x.Lost))
                 if (player.Life <= 0 && !OutcomeBarred(player.Id, "Lose", forLife: true) || (player.DrewFromEmptyLibrary || player.Poison >= 10) && !OutcomeBarred(player.Id, "Lose"))
                 {
+                    if (ReplaceLoss(player.Id))
+                    {
+                        changed = true;
+                        continue;
+                    }
                     Emit(new PlayerLost(player.Id, player.Life <= 0 ? "life" : player.Poison >= 10 ? "poison" : "empty library"));
                     changed = true;
                 }
@@ -3216,6 +3224,9 @@ public sealed partial class Game
         if (zone == Zone.Battlefield && obj.Zone != Zone.Battlefield && EntersUnderAnOpponent(obj.Card) && State.OpponentsOf(to).ToImmutableList() is { Count: > 0 } opponents)
             to = opponents.Count == 1 ? opponents[0]
                 : opponents[Math.Clamp(Decide(new ChooseOne(to, $"Choose the opponent {obj.Card.Name} enters under the control of", opponents.Select(x => State.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];
+        // "If a creature would enter the battlefield under an opponent's control this turn, it enters under your control instead" (Gather Specimens).
+        if (zone == Zone.Battlefield && obj.Zone != Zone.Battlefield)
+            to = EnterControllerInstead(obj, to);
 
         List<Effect> onEntry = [];
         if (zone == Zone.Battlefield)
@@ -3909,6 +3920,8 @@ public sealed partial class Game
             var wouldBe = replacing ?? original;
             var id = new ObjectId(State.NextObjectId);
             var preview = new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Command, CastWith: castWith);
+            controller = EnterControllerInstead(preview, controller);
+            preview = preview with { Controller = controller };
             if (RedirectWith(preview, Zone.Battlefield, countered: false).Zone is var elsewhere and not Zone.Battlefield)
             {
                 Emit(new ObjectCreated(preview with { Zone = elsewhere }));
@@ -3982,6 +3995,8 @@ public sealed partial class Game
         var id = new ObjectId(State.NextObjectId);
         var definition = CardDefinition.FromToken(spec);
         var wouldBe = replacing ?? definition;
+        var tokenPreview = new GameObject(id, definition, controller, controller, Zone.Command);
+        controller = EnterControllerInstead(tokenPreview, controller);
         // "If a creature would enter and it wasn't cast, exile it instead": the token is created in exile, and is gone.
         if (RedirectWith(new GameObject(id, definition, controller, controller, Zone.Command), Zone.Battlefield, countered: false).Zone is var elsewhere and not Zone.Battlefield)
         {

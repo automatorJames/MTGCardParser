@@ -184,7 +184,7 @@ public sealed partial class Game
                 from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires ?? State.Turn, replacement.NextTime, damage.Then,
                 redirectTo, damage.AllBut, rule, damage.Optional, Half: damage.Half,
                 // "The next time target creature would deal combat damage to one or more players this combat": gone as the combat ends.
-                ThisCombat: replacement.Duration is ThisTurn { Period: "Combat" })));
+                ThisCombat: replacement.Duration is ThisTurn { Period: "Combat" }, KeepDamage: damage.KeepDamage)));
             return true;
         }
 
@@ -402,7 +402,7 @@ public sealed partial class Game
     }
 
     /// <summary>A damage replacement's parts: "the next time target creature would deal damage, prevent that damage", "if damage would be dealt to this creature, prevent that damage. remove a counter".</summary>
-    public static (Selector From, Selector To, bool CombatOnly, Effect Then, int? Amount, int AllBut, Selector RedirectTo, bool Optional, string Half)? DamageReplacement(Replacement replacement)
+    public static (Selector From, Selector To, bool CombatOnly, Effect Then, int? Amount, int AllBut, Selector RedirectTo, bool Optional, string Half, bool KeepDamage)? DamageReplacement(Replacement replacement)
     {
         if (replacement.Would is not WouldHappen { What: DealDamage dealt } would)
             return null;
@@ -421,6 +421,8 @@ public sealed partial class Game
         var optional = replacement.Instead is Optional { Effect: Instead or MTGRulesIR.Model.DealDamage or PreventDamage };
         var stated = optional ? ((Optional)replacement.Instead).Effect : replacement.Instead;
         var inner = InsteadEffect(stated);
+        // "If damage would be dealt to you, exile that many cards from your graveyard instead. If you can't, you lose the game" (Nefarious Lich).
+        var keepDamage = false;
         if (stated is PreventDamage only)
             prevent = only;
         // "If damage would be dealt to this creature, put that many -1/-1 counters on it instead": the damage is
@@ -429,6 +431,18 @@ public sealed partial class Game
         {
             prevent = new PreventDamage(Amount: new Special("All"));
             then = inner;
+        }
+        else if (stated is Sequence { Steps: [var firstStep, Conditional { If: OutcomeCondition { Result: "Cannot" }, Then: GameOutcome { Result: "Lose" } } loseIfCant] } && Replaces(InsteadEffect(firstStep)))
+        {
+            prevent = new PreventDamage(Amount: new Special("All"));
+            then = new Sequence([InsteadEffect(firstStep), loseIfCant]);
+        }
+        // "Instead that source deals that much damage to you and {this} deals that much damage to that source's controller" (Eye for an Eye).
+        else if (inner is Sequence { Steps: [DealDamage { Source: Reference, Portions: [{ Amount: Special { Kind: "ThatMuch" } }] }, DealDamage { Source: Self, Portions: [{ Amount: Special { Kind: "ThatMuch" }, To: PlayerSelector { Kind: PlayerKind.ControllerOf, Of: Reference } }] } mirror] })
+        {
+            prevent = new PreventDamage(Amount: new Special("All"));
+            then = mirror;
+            keepDamage = true;
         }
         // "That source deals that damage to you instead", "to its controller", "to itself", "to any target": the same
         // damage sent elsewhere (the same recipient with another amount is a modifier, DamageModifier).
@@ -454,7 +468,7 @@ public sealed partial class Game
             // "The next time damage would be dealt to this creature and/or you this turn."
             || to is Union recipients && would.Subject is Union subjects && recipients.Members.SequenceEqual(subjects.Members);
         var from = dealt.Source ?? (recipientIsSubject ? null : would.Subject);
-        return (from, to, dealt.Kind == "Combat", then, prevent.Amount is Fixed { Value: var some } ? some : null, allBut, redirectTo, optional, null);
+        return (from, to, dealt.Kind == "Combat", then, prevent.Amount is Fixed { Value: var some } ? some : null, allBut, redirectTo, optional, null, keepDamage);
 
         // What can stand in for the damage: counters, milling, exile, sacrifice, destruction, or a sequence of those.
         static bool Replaces(Effect effect) =>
@@ -502,7 +516,7 @@ public sealed partial class Game
             }
             then.Add(step is WhenDone done ? done.Effect : step);
         }
-        if (to is null || then.Any(x => x is not (Reveal or CreateTokens or GainLife or LoseLife or MTGRulesIR.Model.Draw or PutCounters or ExtraTurn)))
+        if (to is null || then.Any(x => x is not (Reveal or CreateTokens or GainLife or LoseLife or MTGRulesIR.Model.Draw or PutCounters or ExtraTurn or Optional or Conditional)))
             return null;
         return (would.Subject ?? new Self(), name, to.Value, position, shuffle, then.Count == 0 ? null : then.Count == 1 ? then[0] : new Sequence(then), optional);
     }

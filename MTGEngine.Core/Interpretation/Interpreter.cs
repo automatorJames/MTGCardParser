@@ -137,12 +137,17 @@ public static class Interpreter
                 return Execute(step, ctx);
         }
         var before = game.Log.Count;
+        var exileWanted = inner is Exile { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: { } exileCount, UpTo: false } }
+            ? Quantities.Evaluate(exileCount, ctx) : null;
         ctx = Execute(step, ctx);
         var did = false;
         for (var i = before; i < game.Log.Count && !did; i++)
             did = game.Log[i] is not (EffectSkipped or MTGEngine.Core.ChoiceMade or ChoiceRecorded);
         // "Sacrifice two Swamps. If you can't, …": with one there, it's sacrificed, and still the two weren't.
         if (inner is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } wanted, UpTo: false } } && ctx.LastAmount < wanted.Value)
+            did = false;
+        // "Exile that many cards from your graveyard instead. If you can't, you lose the game" (Nefarious Lich).
+        if (exileWanted is > 0 && (ctx.Affected?.Count ?? 0) < exileWanted)
             did = false;
         game.LastOptionalTaken = did;
         return ctx;
@@ -1649,7 +1654,8 @@ public static class Interpreter
 
             // "Until end of turn, if one or more tokens would be created under your control, twice that many of those tokens are
             // created instead": the replacement a permanent would state, held for the turn (Game.Standing).
-            case Replacement { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } } forTheTurn when ctx.Source is { } stating && Game.IsStandingReplacement(forTheTurn with { Duration = null }):
+            // "If a creature would enter the battlefield under an opponent's control this turn, it enters under your control instead" (Gather Specimens).
+            case Replacement { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } } forTheTurn when ctx.Source is { } stating && (Game.IsStandingReplacement(forTheTurn with { Duration = null }) || Game.IsEnterControlReplacement(forTheTurn with { Duration = null })):
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(stating, 0, 0, [], state.Turn, Abilities: [new ReplacementAbility(forTheTurn with { Duration = null })], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
 
@@ -2153,8 +2159,8 @@ public static class Interpreter
                         game.Win(player);
                     else if (outcome.Result == "Lose" && !outcome.Cant)
                     {
-                        // "You can't lose the game" stops an effect that says you do.
-                        if (!game.OutcomeBarred(player, "Lose"))
+                        // "You can't lose the game" stops an effect that says you do; "if you would lose the game, instead …" replaces it.
+                        if (!game.OutcomeBarred(player, "Lose") && !game.ReplaceLoss(player))
                             game.Emit(new PlayerLost(player, "effect"));
                     }
                     // "You can't lose the game this turn and your opponents can't win the game this turn": held for the turn (Game.OutcomeBarred).

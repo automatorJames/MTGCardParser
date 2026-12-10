@@ -369,6 +369,8 @@ public static class Quantities
             // "For each time it was kicked": how many times the kicker or multikicker was paid as the spell was cast.
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? ctx.State.Object(kickedSpell)?.CastWith?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
+            case Special { Kind: "X" }:
+                return ctx.X;
             case Special { Kind: "ThatMany" or "ThatMuch" or "ThatNumber" }:
                 return ctx.LastAmount;
             // "If you win two or more flips", "for each flip you won": what the last coin-flipping effect won, however much
