@@ -112,7 +112,7 @@ public static class Filters
                 if (among == qualifier.Negated)
                     return false;
             }
-            else if (!QualifierMatches(qualifier, obj, traits, source, state))
+            else if (!QualifierMatches(qualifier, obj, traits, source, state, ctx))
                 return false;
 
         if (filter.Controller is { } controlled)
@@ -263,7 +263,7 @@ public static class Filters
         };
     }
 
-    public static bool QualifierMatches(Qualifier qualifier, GameObject obj, Characteristics traits, ObjectId? source, GameState state = null)
+    public static bool QualifierMatches(Qualifier qualifier, GameObject obj, Characteristics traits, ObjectId? source, GameState state = null, EffectContext ctx = null)
     {
         var holds = qualifier.Vocabulary switch
         {
@@ -350,7 +350,8 @@ public static class Filters
                 traits is { NoIntrinsicMana: false } && traits.Subtypes.Any(x => Colors.OfBasicLandType(x) is not null)
                 || (traits?.Abilities ?? obj.Card.Abilities).Any(x => x is ActivatedAbility { Effect: var made } && Game.IsManaEffect(made)),
             "Position" => true,
-            "Provenance" => true,
+            // "The chosen creatures" (pool-supplied when positive); "other creatures" / not-chosen (negated) checks ctx.Chosen.
+            "Provenance" => !qualifier.Negated || qualifier.Quality == "Chosen" && ctx?.Chosen?.Contains(TargetRef.Of(obj.Id)) == true,
             // "Enchanted creature": what the selector is attached to. "That isn't enchanted": no aura on it.
             "AttachedBy" => !qualifier.Negated || Designated(state, obj, qualifier.Quality),
             "Kind" => qualifier.Quality == "Token" ? obj.IsToken : qualifier.Quality == "Nontoken" ? !obj.IsToken : false,

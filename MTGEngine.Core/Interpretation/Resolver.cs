@@ -28,6 +28,9 @@ public sealed record EffectContext(
     /// <summary>What a "choose …" earlier in the effect picked ("choose two target creature cards … return the chosen cards"), whatever was acted on since.</summary>
     public ImmutableList<TargetRef> Chosen { get; init; }
 
+    /// <summary>Per-object counts from a distribution step ("distribute three +1/+1 counters … for each +1/+1 counter you put on a creature this way").</summary>
+    public IReadOnlyDictionary<ObjectId, int> DistributedCounts { get; init; }
+
     /// <summary>
     /// In a trigger about an object, the one other player its effect names ("defending player", "target player", "each
     /// opponent"): whom "they" and "that player" mean there, rather than the controller of what the trigger is about.
@@ -89,7 +92,8 @@ public sealed record EffectContext(
                 bindings[binding] = chosen;
 
         // A trigger's "that much" / "that many": the amount of the event that set it off.
-        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: bindings.TryGetValue(DelayedSubjects, out var several) ? several : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null };
+        var delayedSubjects = bindings.TryGetValue(DelayedSubjects, out var several) ? several : null;
+        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null };
     }
 }
 
@@ -303,17 +307,18 @@ public static class Resolver
                 {
                     var atRandom = pooled.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true;
                     var picked = atRandom ? matching.OrderBy(_ => ctx.Game.Rng.Next()).Take(count).ToImmutableList() : Choose(matching, count, pooled.UpTo, ctx);
-                    ctx.Binds["#rest"] = pool.Except(picked).Select(TargetRef.Of).ToImmutableList();
                     matching = picked;
                 }
+                // "Put all creature cards revealed this way into your hand and the rest into your graveyard": what wasn't taken from the pool.
+                ctx.Binds["#rest"] = pool.Except(matching).Select(TargetRef.Of).ToImmutableList();
                 if (pooled.Binding is { } poolBinding)
                     ctx.Binds[poolBinding] = matching.Select(TargetRef.Of).ToImmutableList();
                 return matching;
             }
             case ObjectSelector { Quantifier: Quantifier.Those } those:
             {
-                // "Return the chosen cards": what a "choose …" picked, whatever was acted on since.
-                var theChosen = those.Filter?.Qualifiers?.Any(x => x is { Quality: "Chosen", Vocabulary: "Provenance" }) == true && ctx.Chosen is { Count: > 0 } ? ctx.Chosen : null;
+                // "Return the chosen cards": what a "choose …" picked, whatever was acted on since (even none).
+                var theChosen = those.Filter?.Qualifiers?.Any(x => x is { Quality: "Chosen", Vocabulary: "Provenance" }) == true && ctx.Chosen is not null ? ctx.Chosen : null;
                 var pool = (theChosen ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
                 // "Counter that spell or ability": where a spell set the trigger off, that spell (an ability is found by Abilities).
                 var spellOrAbility = those.Filter?.Kinds?.Any(k => k.Value == "SpellOrAbility") == true;

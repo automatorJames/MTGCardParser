@@ -1284,7 +1284,7 @@ public static class Interpreter
                     each[targets[i % targets.Count]]++;
                 foreach (var (id, count) in each.Where(x => x.Value > 0))
                     game.Emit(new CountersChanged(id, kind, count));
-                return ctx with { Affected = each.Where(x => x.Value > 0).Select(x => TargetRef.Of(x.Key)).ToImmutableList(), LastAmount = total };
+                return ctx with { Affected = each.Where(x => x.Value > 0).Select(x => TargetRef.Of(x.Key)).ToImmutableList(), LastAmount = total, DistributedCounts = each };
             }
 
             // "Move a +1/+1 counter from target creature onto a second target creature", "move all counters from this onto target creature".
@@ -2195,7 +2195,7 @@ public static class Interpreter
                     all.AddRange(Resolver.Objects(reveal.What, ctx with { Last = [TargetRef.Of(player)] }).Select(TargetRef.Of));
                 if (all.Count > 0)
                     game.Emit(new Revealed(all.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
-                return all.Count == 0 ? ctx : ctx with { Last = all.ToImmutableList(), Affected = all.ToImmutableList() };
+                return all.Count == 0 ? ctx : ctx with { Last = all.ToImmutableList(), Affected = all.ToImmutableList(), Rest = null };
             }
 
             case Reveal reveal:
@@ -2206,7 +2206,7 @@ public static class Interpreter
                 var shown = (reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } ? Resolver.ForEffect(reveal.What, revealing) : Resolver.Objects(reveal.What, revealing)).Select(TargetRef.Of).ToImmutableList();
                 if (shown.Count > 0)
                     game.Emit(new Revealed(shown.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
-                return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown };
+                return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown, Rest = null };
             }
 
             case RevealUntil until when until.Until is PlayerAction { What: ObjectSelector wanted }:
@@ -3044,7 +3044,7 @@ public static class Interpreter
                     Power = zombie.Size ?? card.Card.Power,
                     Toughness = zombie.Size ?? card.Card.Toughness,
                 };
-                var token = game.CreateCopyToken(copy, ctx.Controller);
+                var token = game.CreateCopyToken(copy, ctx.Controller, castWith: zombie.Size is null ? ["Embalmed"] : null);
                 return ctx with { Affected = [TargetRef.Of(token)], Last = [TargetRef.Of(token)] };
             }
 
@@ -3138,8 +3138,23 @@ public static class Interpreter
                     later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is PlayerSelector same && same == targeted ? new Reference(null, "that player") : node);
                     subject = TargetRef.Of(chosen);
                 }
+                // "For each +1/+1 counter you put on a creature this way, remove a +1/+1 counter from that creature at the
+                // beginning of the next cleanup step" (Bounty of the Hunt): one delayed trigger per recipient with its own count.
+                if (delayed.Effect is RemoveCounters { Objects: Reference or ObjectSelector { Quantifier: Quantifier.Those }, Counters.Count: Special { Kind: "ThatMany" } } removeEach
+                    && ctx.DistributedCounts is { Count: > 0 } distributed)
+                {
+                    foreach (var (id, count) in distributed.Where(x => x.Value > 0))
+                    {
+                        var perTarget = removeEach with { Objects = new Reference(null, "it"), Counters = removeEach.Counters with { Count = new Fixed(count) } };
+                        game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, perTarget, ctx.Controller, ctx.Source, TargetRef.Of(id), expires)));
+                    }
+                    return ctx;
+                }
                 // "Exile each creature that crewed it this turn. Return them … at the beginning of the next end step": "those" is all of them.
-                var all = bound is null && acted is { Count: > 1 } && MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<ObjectSelector>().Any(x => x.Quantifier == Quantifier.Those) ? acted : null;
+                // "Target opponent chooses any number of creatures they control. During that player's next turn, the chosen creatures …": carry ctx.Chosen even when 0 or 1.
+                var all = bound is null && acted is { Count: > 1 } && MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<ObjectSelector>().Any(x => x.Quantifier == Quantifier.Those) ? acted
+                    : ctx.Chosen is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is ObjectSelector { Quantifier: Quantifier.Those } or Qualifier { Vocabulary: "Provenance", Quality: "Chosen" }) ? ctx.Chosen
+                    : null;
                 // "There's an additional combat phase …. At the beginning of that combat": the combat this effect added, not merely the next.
                 int? atCombat = delayed.When is PhaseEvent { At: { Phase: "CombatPhase" or "Combat", Part: "Beginning", Next: true } } && game.AddedCombat is { } addedCombat
                     && addedCombat.Turn == state.Turn && addedCombat.Source == ctx.Source ? addedCombat.Combat : null;

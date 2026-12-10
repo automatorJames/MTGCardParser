@@ -51,8 +51,12 @@ public sealed partial class Game
             _drawStepDraw = false;
             try
             {
-                // "That player", "they": the player who would have drawn.
-                var ctx = new EffectContext(this, chosen.Controller, chosen.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, new Dictionary<string, ImmutableList<TargetRef>>(),
+                // "That player", "they": the player who would have drawn. Where a cycling ability caused the draw, "#cycled" is the cycled card.
+                var bindings = new Dictionary<string, ImmutableList<TargetRef>>();
+                if (State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { Costs: { } resolvingCosts, Source: { } cycledCard }
+                    && resolvingCosts.Any(c => c is DiscardThis { Cycling: true }))
+                    bindings["#cycled"] = [TargetRef.Of(cycledCard)];
+                var ctx = new EffectContext(this, chosen.Controller, chosen.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, bindings,
                     Last: chosen.Controller == player ? null : [TargetRef.Of(player)], TriggerSubject: TargetRef.Of(player));
                 var before = Log.Count;
                 Interpreter.Execute(chosen.Instead, ctx);
@@ -114,6 +118,9 @@ public sealed partial class Game
                 {
                     null => true,
                     DrawCircumstance { Kind: "ExceptFirstDraw" } => !_drawStepDraw,
+                    // "If a cycling ability of another nonland card would cause you to draw a card" (Unpredictable Cyclone).
+                    DrawCircumstance { Kind: "CyclingAnotherNonland" } => State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { Costs: { } c, Source: { } cycled }
+                        && c.Any(x => x is DiscardThis { Cycling: true }) && cycled != holder.Id && State.Object(cycled) is { Card.IsLand: false },
                     var circumstance => Conditions.Evaluate(circumstance, EffectContext.Snapshot(State, holder.Controller, holder.Id)) == true,
                 };
                 if (holds)

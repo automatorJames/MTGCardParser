@@ -241,12 +241,12 @@ public static class InterpreterSupport
     /// <summary>The ways of casting the engine records on a spell (Casting.CastFace), which "if this spell was cast using …" reads.</summary>
     static readonly HashSet<string> _castOptions =
     [
-        "Kicked", "AdditionalCost", "AdditionalCostPaid", "Bargained", "Madness", "Foretell", "Surge", "Spectacle", "Sneak", "Mayhem", "Warped", "Prowl", "WebSlinging", "Teamwork", "Casualty", "Conspired", "Flashback", "Buyback", "Offspring", "ManaFromTreasure", "Alternative", "Escaped",
+        "Kicked", "AdditionalCost", "AdditionalCostPaid", "Bargained", "Madness", "Foretell", "Surge", "Spectacle", "Sneak", "Mayhem", "Warped", "Prowl", "WebSlinging", "Teamwork", "Casualty", "Conspired", "Flashback", "Buyback", "Offspring", "ManaFromTreasure", "Alternative", "Escaped", "Embalmed",
     ];
 
     static readonly HashSet<string> _kindVocabularies =
     [
-        nameof(ObjectKind), "CardGroup", "TokenWord", "PlayerIdentity", "ManaColor", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CreatureTypeGroup", "CardAspectWord", "ManaValueParity", "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation", "TarkirFaction",
+        nameof(ObjectKind), "CardGroup", "TokenWord", "PlayerIdentity", "ManaColor", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CreatureTypeGroup", "CardAspectWord", "CardAspect", "ManaValueParity", "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation", "TarkirFaction",
     ];
 
     /// <summary>
@@ -658,7 +658,7 @@ public static class InterpreterSupport
             NoMaximumHandSize { Duration: not (null or RestOfGame or UntilPhase { Phase: { Phase: "Turn", Next: true } }) } => "NoMaximumHandSize.Duration",
             // "For the rest of the game" is read where it's known to be kept: on having no maximum hand size.
             RestOfGame => "Duration[RestOfGame]",
-            DrawCircumstance { Kind: not "ExceptFirstDraw" } circumstance => $"DrawCircumstance.{circumstance.Kind}",
+            DrawCircumstance { Kind: not ("ExceptFirstDraw" or "CyclingAnotherNonland") } circumstance => $"DrawCircumstance.{circumstance.Kind}",
             LifeTotalFloor { Floor: not Fixed } or LifeTotalFloor { ReducedTo: not Fixed } => "LifeTotalFloor.Amount",
             Lasting { Effect: LifeTotalFloor, Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "LifeTotalFloor.Duration",
             CombatantLimit { Recipient: not (null or PlayerSelector { Kind: PlayerKind.You }) } => "CombatantLimit.Recipient",
@@ -931,6 +931,7 @@ public static class InterpreterSupport
             "Supertype" => aspect.Value is "Snow" or "Legendary",
             "SetColor" or "AllColors" => aspect.Value == "AllColors",
             "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared" or "Renowned" or "Suspected" or "Solved" or "Plotted",
+            "CardAspect" => aspect.Value is "NoManaCost",
             nameof(ChosenCharacteristic) => aspect.Value is "ColorOfYourChoice" or "ColorOrColorsOfYourChoice" or "BasicLandTypeOfYourChoice" or "CreatureTypeOfYourChoice",
             _ => false,
         };

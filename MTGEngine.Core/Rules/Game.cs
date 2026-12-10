@@ -3078,8 +3078,8 @@ public sealed partial class Game
                 // "Whenever one or more creatures you control attack, they gain indestructible": "they" is all of them.
                 else if (trigger.Group is { Count: > 0 } group && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } groupBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(groupBinding, group);
-                // A delayed trigger set up for several objects ("return those cards at the beginning of the next end step") is about all of them.
-                if (trigger.Delayed is { Subjects: { Count: > 1 } several })
+                // A delayed trigger set up for chosen or several objects ("return those cards at the beginning of the next end step", Oracle en-Vec) carries all of them (even 0 or 1).
+                if (trigger.Delayed is { Subjects: { } several })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.DelayedSubjects, several);
                 // "Choose target opponent. … When it regenerates this way, that player may draw a card": what the ability that set it up bound.
                 if (trigger.Delayed is { Bindings: { Count: > 0 } carried })
@@ -3882,13 +3882,13 @@ public sealed partial class Game
     public const string StunCounter = "stun", ShieldCounter = "shield", FinalityCounter = "finality";
 
     /// <summary>A token copy of a card, for populate and the like.</summary>
-    public ObjectId CreateCopyToken(CardDefinition original, PlayerId controller) => CreateCopyToken(original, controller, replacing: null);
+    public ObjectId CreateCopyToken(CardDefinition original, PlayerId controller, ImmutableHashSet<string> castWith = null) => CreateCopyToken(original, controller, replacing: null, castWith: castWith);
 
     /// <summary>
     /// A token copy of a card; <paramref name="replacing"/> is the token it's made in place of, where the replacements on
     /// creating it have already applied ("you may instead create that many tokens that are copies of enchanted permanent").
     /// </summary>
-    ObjectId CreateCopyToken(CardDefinition original, PlayerId controller, CardDefinition replacing)
+    ObjectId CreateCopyToken(CardDefinition original, PlayerId controller, CardDefinition replacing, ImmutableHashSet<string> castWith = null)
     {
         BeginTokenBatch();
         try
@@ -3903,19 +3903,25 @@ public sealed partial class Game
                     case TokenSpec instead:
                         return CreateToken(instead, controller, original);
                     case CardDefinition copied:
-                        return CreateCopyToken(copied, controller, original);
+                        return CreateCopyToken(copied, controller, original, castWith);
                 }
             }
             var wouldBe = replacing ?? original;
             var id = new ObjectId(State.NextObjectId);
-            if (RedirectWith(new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Command), Zone.Battlefield, countered: false).Zone is var elsewhere and not Zone.Battlefield)
+            var preview = new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Command, CastWith: castWith);
+            if (RedirectWith(preview, Zone.Battlefield, countered: false).Zone is var elsewhere and not Zone.Battlefield)
             {
-                Emit(new ObjectCreated(new GameObject(id, original with { IsToken = true }, controller, controller, elsewhere)));
+                Emit(new ObjectCreated(preview with { Zone = elsewhere }));
                 return id;
             }
-            Emit(new ObjectCreated(new GameObject(id, original with { IsToken = true }, controller, controller, Zone.Battlefield, EnteredThisTurn: true)));
-            Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller));
-            CreateExtraTokens(id, controller, wouldBe, () => CreateCopyToken(original, controller, wouldBe));
+            // A copy token enters under replacements as any permanent does: its own ("enter as a copy", Vizier of Many Faces),
+            // and others' ("creatures your opponents control enter tapped").
+            List<Effect> onEntry = [];
+            var tapped = EntryReplacements(preview, controller, onEntry);
+            Emit(new ObjectCreated(preview with { Zone = Zone.Battlefield, Tapped = tapped, EnteredThisTurn = true }));
+            Emit(new ZoneMoved(id, Zone.Command, Zone.Battlefield, controller, tapped));
+            Entered(id, controller, onEntry);
+            CreateExtraTokens(id, controller, wouldBe, () => CreateCopyToken(original, controller, wouldBe, castWith));
             TokenCreated(id, wouldBe);
             return id;
         }

@@ -135,9 +135,9 @@ public sealed class EngineRoundTwoHundredSeventyEightTests
     [Fact]
     public void ABattleWithoutADefenseInTheDataStaysWithNoCounters()
     {
-        // The data as it is: no defense, so no counters, and it isn't put into the graveyard for having none.
+        // A battle with no defense in the data enters with no counters and isn't put into the graveyard for having none.
         var game = Started(new Script(), new Script());
-        var siege = Put(game, Cards.Named("Invasion of Belenon // Belenon War Anthem"), 0);
+        var siege = Put(game, Cards.Named("Invasion of Belenon // Belenon War Anthem") with { Defense = null }, 0);
         Settle(game);
 
         Assert.Equal(Zone.Battlefield, game.State.Object(siege).Zone);

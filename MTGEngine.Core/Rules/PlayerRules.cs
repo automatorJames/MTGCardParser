@@ -197,13 +197,14 @@ public sealed partial class Game
     /// <summary>
     /// "No more than one creature can attack each combat", "no more than two creatures can attack you each combat", "no more
     /// than one creature can block each combat": the most that may against <paramref name="defender"/>, or null for no limit.
+    /// <paramref name="playerOnly"/> splits "attack you" (<c>true</c>) from global limits (<c>false</c>); <c>null</c> merges both.
     /// </summary>
-    int? CombatantLimitFor(string action, PlayerId defender)
+    int? CombatantLimitFor(string action, PlayerId defender, bool? playerOnly = null)
     {
         int? most = null;
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
             if (effect is CombatantLimit limit && limit.Action == action
-                && (limit.Recipient is null || limit.Recipient is PlayerSelector { Kind: PlayerKind.You } && source.Controller == defender)
+                && (playerOnly != true && limit.Recipient is null || playerOnly != false && limit.Recipient is PlayerSelector { Kind: PlayerKind.You } && source.Controller == defender)
                 && Quantities.Evaluate(limit.Count, EffectContext.Snapshot(State, source.Controller, source.Id)) is { } count)
                 most = Math.Min(most ?? count, count);
         return most;

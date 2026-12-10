@@ -436,8 +436,8 @@ public static class Reducer
                     // (A card manifested from the library enters face down too.)
                     FaceDown = entering && moved.From is Zone.Stack or Zone.Library && obj.FaceDown,
                     ZoneChangeCount = obj.ZoneChangeCount + 1,
-                    // A permanent spell keeps how it was cast; anything else is a new object without history.
-                    CastWith = entering && moved.From == Zone.Stack ? obj.CastWith : null,
+                    // A permanent spell keeps how it was cast, and a newly created token keeps how it was created (e.g. Embalmed); anything else is a new object without history.
+                    CastWith = entering && moved.From is Zone.Stack or Zone.Command ? obj.CastWith : null,
                     SpentToCast = entering && moved.From == Zone.Stack ? obj.SpentToCast : null,
                     SpentFrom = entering && moved.From == Zone.Stack ? obj.SpentFrom : null,
                     // (The x a permanent spell was cast with is the x its entering reads.)

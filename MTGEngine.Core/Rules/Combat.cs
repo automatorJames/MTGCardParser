@@ -59,9 +59,18 @@ public sealed partial class Game
                 targets[id] = DefaultAttack(id, legal);
         // What a requirement made attack: the creatures that must, and those the engine added to the declaration.
         var required = attackers.Where(id => !declared.Contains(id) || MustAttack(id, legal) is not null).ToHashSet();
-        // "No more than two creatures can attack each combat": as many requirements obeyed as the limit allows, so the
-        // creatures that must attack are kept before those merely chosen (508.1d).
-        if (CombatantLimitFor("Attack", _defender) is { } mostAttackers && attackers.Count > mostAttackers)
+        // "No more than two creatures can attack you each combat": caps only attackers attacking the player, leaving those
+        // attacking planeswalkers or battles alone; "no more than one creature can attack each combat" caps every attacker (508.1d).
+        if (CombatantLimitFor("Attack", _defender, playerOnly: true) is { } mostAtPlayer)
+        {
+            var atPlayer = attackers.Where(id => targets[id] == TargetRef.Of(_defender)).ToList();
+            if (atPlayer.Count > mostAtPlayer)
+            {
+                var dropped = atPlayer.OrderBy(id => required.Contains(id) ? 0 : 1).Skip(Math.Max(0, mostAtPlayer)).ToHashSet();
+                attackers = attackers.RemoveAll(dropped.Contains);
+            }
+        }
+        if (CombatantLimitFor("Attack", _defender, playerOnly: false) is { } mostAttackers && attackers.Count > mostAttackers)
             attackers = attackers.OrderBy(id => required.Contains(id) ? 0 : 1).Take(Math.Max(0, mostAttackers)).ToImmutableList();
         // "Can only attack alone": named first it attacks by itself, otherwise it stays home while others attack.
         if (attackers.Count > 1 && attackers.Where(AttacksOnlyAlone).ToList() is { Count: > 0 } loners)

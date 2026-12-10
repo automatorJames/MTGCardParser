@@ -106,6 +106,10 @@ public sealed partial class Game
                         card = WithKeywords(card, [new KeywordInstance("Changeling")]);
                     return;
                 }
+                // "Except the token has no mana cost" (Vizier of Many Faces).
+                case BecomesAspect { Duration: null, Aspects: [{ Value: "NoManaCost", Vocabulary: "CardAspect" }] } aspect when It(aspect.Objects):
+                    card = card with { ManaCost = ManaCost.Free, NoManaCost = true };
+                    return;
                 // "Except it's legendary and snow in addition to its other types", "except those creatures aren't legendary".
                 case BecomesAspect { Duration: null } aspect when It(aspect.Objects)
                     && (aspect.Negated ? TypeChange.Removable(aspect.Aspects) : aspect.Aspects.All(x => x.Vocabulary is "CardType" or "Supertype" or "ManaColor" || TypeChange.SubtypeVocabularies.Contains(x.Vocabulary)))
