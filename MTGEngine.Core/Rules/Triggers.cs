@@ -639,6 +639,13 @@ public static class Triggers
             // "Whenever you roll one or more dice": the roll of one effect, however many dice it was.
             case PlayerEvent { Event: "RollsOneOrMoreDice" } rolls when evt is ChoiceMade { Prompt: { Length: > 1 } die } rolled && die[0] == 'd' && char.IsDigit(die[1]):
                 return new Matched(PlayerIs(rolls.Player, rolled.Player, source), TargetRef.Of(rolled.Player));
+            case PlayerEvent { Event: "RollsANatural20" } nat20 when evt is ChoiceMade { Prompt: "d20", Choice: "20" } rolled20:
+                return new Matched(PlayerIs(nat20.Player, rolled20.Player, source), TargetRef.Of(rolled20.Player));
+            case PlayerEvent { Event: "ActivatesLoyaltyAbilityRemovingTwoOrMore" } loy2 when evt is AbilityActivated { Item: { Kind: StackKind.Activated, Source: { } loySrc, AbilityIndex: >= 0 and var loyIdx } loyItem }
+                && (after.Object(loySrc) ?? before.Object(loySrc)) is { } walker
+                && Characteristics.AbilitiesOf(after, walker).ElementAtOrDefault(loyIdx) is LoyaltyAbility loyAb
+                && (loyAb.Change is Fixed { Value: <= -2 } || loyAb.Change is Negated { Of: Variable } && loyItem.X >= 2):
+                return new Matched(PlayerIs(loy2.Player, loyItem.Controller, source), TargetRef.Of(loyItem.Controller));
 
             case PlayerEvent { Event: "WinsACoinFlip" or "LosesACoinFlip" } flips when evt is ChoiceMade { Prompt: "flip" } flipped && flipped.Choice == (flips.Event == "WinsACoinFlip" ? "won" : "lost"):
                 return new Matched(PlayerIs(flips.Player, flipped.Player, source), TargetRef.Of(flipped.Player));
@@ -1076,6 +1083,8 @@ public static class Triggers
                     Subject(trigger, assailant, source, after, before) is { Fires: true } hit ? hit with { Bound = assailant, Amount = cursed.Amount } : null,
                 "IsPutIntoExileFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile } exiled =>
                     Subject(trigger, exiled.Object, source, after, before),
+                "IsExiledWithThis" when evt is ExiledWith { Link: var linked } && linked.Source == source.Id =>
+                    Subject(trigger, linked.Card, source, after, before),
                 "Attacks" or "AttacksOrBlocks" or "AttacksAlone" when evt is AttackersDeclared attackers =>
                     name is "AttacksAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
                 // What each attacker attacks (508.1b): "whenever a creature attacks you", "attacks a player", "attacks a player alone",

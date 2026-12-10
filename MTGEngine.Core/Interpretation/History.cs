@@ -42,7 +42,7 @@ public static class History
     /// The spans a history condition may look over besides the turn's: "since your last upkeep" (Wiitigo), and "previously"
     /// (as long as the source has been the object it is: "target opponent previously dealt damage by it").
     /// </summary>
-    public static readonly ImmutableHashSet<string> GameSpans = ["SinceYourLastUpkeep", "Previously", "ThisGame"];
+    public static readonly ImmutableHashSet<string> GameSpans = ["SinceYourLastUpkeep", "SinceYourLastTurnEnded", "Previously", "ThisGame"];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
     public static readonly ImmutableHashSet<string> ThisWayObjectEvents = ["Died", "Destroyed", "Entered", "EntersTheBattlefield", "DealtDamageToYou", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary"];
@@ -77,6 +77,7 @@ public static class History
             "DuringYourLastTurn" => state.LastTurnEventsOf(ctx.Controller),
             "DuringItsControllersLastTurn" => happened.Event is ObjectEvent { Subject: var its } && Subjects(its, ctx).FirstOrDefault() is { } about && state.Object(about) is { } whose ? state.LastTurnEventsOf(whose.Controller) : ImmutableList<GameEvent>.Empty,
             "SinceYourLastUpkeep" => SinceLastUpkeep(state, ctx.Controller),
+            "SinceYourLastTurnEnded" => SinceLastTurnEnded(state, ctx.Controller),
             "Previously" => SinceItBecame(state, ctx.Source),
             "ThisGame" => state.GameEventList,
             // "As long as they haven't dealt combat damage yet" (Ruric Thar, Magecrusher): since this permanent entered.
@@ -379,6 +380,31 @@ public static class History
         for (var i = all.Count - 1; i >= 0; i--)
             if (all[i] is StepBegan { Step: Step.Upkeep } upkeep && upkeep.Player == player && skip-- == 0)
                 return all.GetRange(i + 1, all.Count - i - 1);
+        return all;
+    }
+
+    static ImmutableList<GameEvent> SinceLastTurnEnded(GameState state, PlayerId player)
+    {
+        var all = state.GameEventList;
+        var seenOwnTurn = false;
+        var cut = -1;
+        for (var i = all.Count - 1; i >= 0; i--)
+        {
+            if (all[i] is TurnBegan turn)
+            {
+                if (turn.Player == player)
+                {
+                    if (state.ActivePlayer == player && !seenOwnTurn)
+                    {
+                        seenOwnTurn = true;
+                        cut = i;
+                        continue;
+                    }
+                    return cut >= 0 ? all.GetRange(cut, all.Count - cut) : ImmutableList<GameEvent>.Empty;
+                }
+                cut = i;
+            }
+        }
         return all;
     }
 

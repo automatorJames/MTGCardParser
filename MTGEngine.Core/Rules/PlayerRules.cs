@@ -120,7 +120,8 @@ public sealed partial class Game
         if (permanent is null)
             return false;
         var traits = Characteristics.Of(State, permanent);
-        return traits.IsCreature && Barred(player, "PayLifeOrSacrificeCreaturesAsCosts")
+        return traits.Cant("BeSacrificed")
+            || traits.IsCreature && Barred(player, "PayLifeOrSacrificeCreaturesAsCosts")
             || !traits.Types.Contains("Land") && Barred(player, "PayLifeOrSacrificeNonlandPermanentsAsCosts");
     }
 

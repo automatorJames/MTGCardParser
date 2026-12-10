@@ -3820,7 +3820,7 @@ public sealed partial class Game
     public bool Sacrifice(PlayerId player, ObjectId id)
     {
         var obj = State.Object(id);
-        if (obj is null || obj.Zone != Zone.Battlefield || obj.Controller != player)
+        if (obj is null || obj.Zone != Zone.Battlefield || obj.Controller != player || Characteristics.Of(State, obj).Cant("BeSacrificed"))
             return false;
         Emit(new Sacrificed(player, id));
         MoveToZone(id, Zone.Graveyard);
