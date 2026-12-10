@@ -72,25 +72,40 @@ public sealed partial class Game
         new ActionCost(new MTGRulesIR.Model.Sacrifice(_you, new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(_you),
             With: [new CharacteristicBound(["Power"], new Fixed(power), Comparison.GreaterOrEqual)]))));
 
-    /// <summary>Casualty, decided as the spell is cast: the sacrifice is planned with its other costs.</summary>
+    /// <summary>
+    /// Casualty, decided as the spell is cast: the sacrifice is planned with its other costs. "Each instant and sorcery spell
+    /// you cast has casualty 1": what a permanent gives the spell counts too, each instance paid on its own ("Casualty",
+    /// "Casualty2", …), a different creature for each.
+    /// </summary>
     bool PlanCasualty(CardDefinition card, PlayerId player, ObjectId id, ref ManaCost mana, List<Effect> actions, ImmutableHashSet<string>.Builder options)
     {
-        if (KeywordAmount(card, "Casualty") is not { } power)
-            return true;
-        var cost = CasualtyCost(power);
-        if (!AdditionalPayable(cost, player, id, 0) || !Decide(new YesNo(player, $"Casualty {power}: sacrifice a creature with power {power} or greater to copy {card.Name}?")).Yes)
-            return true;
-        options.Add("Casualty");
-        return PlanAdditional(cost, player, id, 0, ref mana, actions, options);
+        List<int> instances = KeywordAmount(card, "Casualty") is { } own ? [own] : [];
+        if (State.Object(id) is { } spell)
+            instances.AddRange(GrantedKeywords(State, spell, player).Where(x => CardDefinition.Normalize(x.Keyword) == "Casualty").Select(x => x.Amount is Fixed { Value: var n } ? n : 1));
+        var paid = 0;
+        foreach (var power in instances)
+        {
+            var cost = CasualtyCost(power);
+            // A creature for each instance paid: one more than those already planned must be there to sacrifice.
+            var fodder = State.Battlefield.Count(x => x.Controller == player && Characteristics.Of(State, x) is { IsCreature: true, Power: var p } && p >= power);
+            if (fodder <= paid || !AdditionalPayable(cost, player, id, 0) || !Decide(new YesNo(player, $"Casualty {power}: sacrifice a creature with power {power} or greater to copy {card.Name}?")).Yes)
+                continue;
+            options.Add(paid == 0 ? "Casualty" : $"Casualty{paid + 1}");
+            paid++;
+            if (!PlanAdditional(cost, player, id, 0, ref mana, actions, options))
+                return false;
+        }
+        return true;
     }
 
     /// <summary>The triggers a spell's casting keywords add as it's cast: a copy for casualty, cascade.</summary>
     internal static IEnumerable<PendingTrigger> CastKeywordTriggers(GameState state, GameObject spell, PlayerId controller)
     {
-        if (spell.WasCastWith("Casualty"))
+        // (One trigger for each instance paid: "Casualty", "Casualty2", ….)
+        for (var casualties = spell.CastWith?.Count(x => x.StartsWith("Casualty", StringComparison.Ordinal)) ?? 0; casualties > 0; casualties--)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Casualty"), new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);
         // Conspire: "when you do, copy it and you may choose new targets for the copy."
-        if (spell.WasCastWith("Conspired"))
+        for (var conspired = spell.CastWith?.Count(x => x.StartsWith("Conspired", StringComparison.Ordinal)) ?? 0; conspired > 0; conspired--)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Conspire"), new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);
         // Ripple N: "you may reveal the top N cards of your library. you may cast spells with the same name as this spell from among those cards without paying their mana costs. put the rest on the bottom."
         // What a permanent gives the spell counts beside what its card has, each instance on its own.

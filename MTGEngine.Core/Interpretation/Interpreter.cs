@@ -2377,6 +2377,8 @@ public static class Interpreter
             case CopySpell copy:
             {
                 var spells = copy.Spell is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Spell, ctx);
+                // (What the copy is of where nothing was named: the spell that set the trigger off, a spell, not a card.)
+                var named = copy.Spell is not Self && spells.Count > 0;
                 if (spells.Count == 0 && ctx.TriggerSubject is { IsObject: true } subject)
                     spells = [subject.Object.Value];
                 var times = copy.Times is null ? 1 : Quantities.Evaluate(copy.Times, ctx) ?? 1;
@@ -2398,6 +2400,12 @@ public static class Interpreter
                     else
                         foreach (var one in copiers)
                             copies.AddRange(game.CopySpell(spell, one, times, copy.NewTargets).Select(TargetRef.Of));
+                // "Copy that card. You may cast the copy", "copy each card exiled with this enchantment": a card off the stack is
+                // copied where it is (rule 707.12), for the cast that follows (Game.GrantPlay casts it then or it ceases to exist).
+                foreach (var card in (named ? spells : []).Select(state.Object).Where(x => x is { Zone: not (Zone.Stack or Zone.Battlefield or Zone.Command) }).ToList())
+                    foreach (var one in copiers)
+                        for (var i = 0; i < times; i++)
+                            copies.Add(TargetRef.Of(game.CopyCard(card, one)));
                 var abilities = Resolver.Abilities(copy.Spell, ctx);
                 // "Copy that ability" after a payment between: the ability whose activation set the trigger off.
                 if (abilities.Count == 0 && copies.Count == 0 && ctx.Binds.TryGetValue(Game.ActivatedAbilityBinding, out var activated))
@@ -3078,7 +3086,9 @@ public static class Interpreter
             case Delayed delayed:
             {
                 // "When you next cast an instant or sorcery spell this turn": gone with the turn if none is cast.
-                var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } || delayed.When is PhaseEvent { At.Next: false } || delayed.When is SpellCastEvent { NextThisTurn: true } ? state.Turn : (int?)null;
+                // "When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn": likewise.
+                var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } || delayed.When is PhaseEvent { At.Next: false } || delayed.When is SpellCastEvent { NextThisTurn: true }
+                    || delayed.When is EitherEvent { Events: var either } && either.Any(x => x is SpellCastEvent { NextThisTurn: true }) ? state.Turn : (int?)null;
                 // What the trigger is about: what its effect names by a binding, else what was just affected, else what set it off.
                 // "Exile up to one target creature. return that card at the beginning of the next end step" with nothing exiled sets up nothing.
                 var named = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.Effect).OfType<Reference>().Select(r => r.Binding).Where(b => b is not null).Distinct().ToList();

@@ -315,6 +315,8 @@ public static class Triggers
                 yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), about, delayed.Controller, delayed, Amount: matched.Amount)
                 {
                     Group = delayed.Repeats && together && matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
+                    // "When you next … activate a loyalty ability this turn, copy that … ability": the ability that set it off.
+                    Activated = matched.Activated,
                 };
                 // "Whenever a creature attacks this turn, put a +1/+1 counter on it": a trigger that lasts fires once for each
                 // that did, as a permanent's own "whenever a creature attacks" does.
@@ -778,10 +780,17 @@ public static class Triggers
                 return new Matched(Filters.Matches(after, filter, landObj, source.Controller, source.Id, played.Other ? source.Id : null, ctx: JudgingPlayed(filter, after, source, land.Land)), TargetRef.Of(land.Land));
             }
             // "Whenever an opponent casts an enchantment spell", said as playing a card.
+            // "Whenever a player casts an instant or sorcery card": a card, so not a copy of one cast (rule 707.12), a token.
             case EffectEvent { Effect: PlayCard { Card: ObjectSelector cast } castPlay } when evt is SpellCast:
                 return Match(new SpellCastEvent(castPlay.Player, cast with
                 {
-                    Filter = cast.Filter with { Kinds = cast.Filter.Kinds?.Select(x => x.Value == nameof(ObjectKind.Card) ? new Term(nameof(ObjectKind.Spell), nameof(ObjectKind)) : x).ToList() },
+                    Filter = cast.Filter with
+                    {
+                        Kinds = cast.Filter.Kinds?.Select(x => x.Value == nameof(ObjectKind.Card) ? new Term(nameof(ObjectKind.Spell), nameof(ObjectKind)) : x).ToList(),
+                        Qualifiers = cast.Filter.Kinds?.Any(x => x is { Value: nameof(ObjectKind.Card), Vocabulary: nameof(ObjectKind) }) == true
+                            ? [.. cast.Filter.Qualifiers ?? [], new Qualifier("Nontoken", Vocabulary: "Kind")]
+                            : cast.Filter.Qualifiers,
+                    },
                 }), evt, source, after, before);
 
             // "Whenever a spell or ability causes a player to shuffle their library, … deals 2 damage to that player."

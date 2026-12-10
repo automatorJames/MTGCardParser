@@ -35,6 +35,38 @@ public sealed partial class Game
     }
 
     /// <summary>
+    /// "Copy that card. You may cast the copy", "… without paying its mana cost", "… by paying {1} rather than paying its mana
+    /// cost", "cast the copies if able" (<paramref name="must"/>): a copy of a card (<see cref="CopyCard"/>) cast now, while the
+    /// effect resolves, from the zone it was made in, whatever the timing (rule 707.12); one not cast (a land, no legal
+    /// targets, a rule forbids it, its costs can't be paid, declined) ceases to exist.
+    /// </summary>
+    void CastCardCopy(ObjectId id, PlayerId player, PlayCard play, bool must, SpellRider rider, ObjectId? source)
+    {
+        if (State.Object(id) is not { } copy || !IsCardCopy(copy))
+            return;
+        var free = play.Free;
+        var permission = free ? null : new PlayPermission(id, player, copy.ZoneChangeCount, State.Turn, false, Cost: InsteadOfManaCost(play.ByPaying),
+            ForLife: LifeForMana(play.ByPaying), Extra: play.ByPaying is ActionCost ? play.ByPaying : null, Source: source);
+        var castable = !copy.Card.IsLand && TargetsAvailable(SpellSlots(copy.Card), player, id) && ModesAvailable(copy.Card, player, id) && !Forbidden(player, copy)
+            && (free ? CanAffordFreeCast(copy, player) : CanAffordToCast(copy, player, permission));
+        var asked = free ? $"Cast the copy of {copy.Card.Name} without paying its mana cost?" : $"Cast the copy of {copy.Card.Name}?";
+        if (castable && (must || Decide(new YesNo(player, asked)).Yes))
+        {
+            if (permission is not null)
+                Emit(new PermissionGranted(permission));
+            var maxX = free || XCostOf(copy.Card).X == 0 ? 0 : PayableX(copy, player, ManaPayment.MaxX(State, player, CostToCast(copy, player, permission?.Cost ?? copy.Card.ManaCost, null)));
+            Cast(id, player, maxX, free: free);
+            if (State.Object(id) is { Zone: Zone.Stack })
+            {
+                RideSpell(id, player, rider, source);
+                return;
+            }
+        }
+        if (State.Object(id) is { } left && left.Zone != Zone.Stack)
+            Emit(new ObjectCeased(id));
+    }
+
+    /// <summary>
     /// "Copy that spell for each other creature you control that the spell could target. Each copy targets a different one
     /// of those creatures": a spell with one target slot, copied once for each legal target for it that <paramref name="among"/>
     /// takes in, other than what it targets now, each copy aimed at one of them.

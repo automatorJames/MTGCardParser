@@ -192,7 +192,10 @@ public static class Filters
             nameof(ObjectKind) => kind.Value switch
             {
                 nameof(ObjectKind.Any) => true,
-                nameof(ObjectKind.Card) => obj.Zone != Zone.Battlefield && obj.Zone != Zone.Stack && !obj.IsToken,
+                // (A copy of a card made to be cast is one, until it's cast: "you may cast any number of the copies".)
+                nameof(ObjectKind.Card) => obj.Zone != Zone.Battlefield && obj.Zone != Zone.Stack && (!obj.IsToken || Game.IsCardCopy(obj)),
+                // "The copy", "the copies": what a copying step made, a copy of a spell or of a card (both tokens).
+                nameof(ObjectKind.Copy) => obj.IsToken,
                 nameof(ObjectKind.Permanent) => obj.Zone == Zone.Battlefield,
                 nameof(ObjectKind.Spell) => obj.Zone == Zone.Stack,
                 nameof(ObjectKind.Token) => obj.IsToken,

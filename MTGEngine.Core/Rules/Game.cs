@@ -2514,11 +2514,24 @@ public sealed partial class Game
         return true;
     }
 
-    /// <summary>A copy of a card, as a token card in <paramref name="controller"/>'s hand (to be cast right away: the state-based actions remove a token anywhere but the battlefield or the stack).</summary>
+    /// <summary>The choice a copy of a card (rule 707.12) carries: the card it copies.</summary>
+    public const string CardCopyOf = "CopyOfCard";
+
+    /// <summary>Whether <paramref name="obj"/> is a copy of a card made to be cast (<see cref="CopyCard"/>), not yet cast.</summary>
+    public static bool IsCardCopy(GameObject obj) => obj.IsToken && obj.Chosen(CardCopyOf) is not null;
+
+    /// <summary>
+    /// "Copy that card. You may cast the copy", cipher's and paradigm's copies: a copy of a card, made in the zone the card is
+    /// in (rule 707.12) under <paramref name="controller"/>, to be cast while the effect resolves. It is a token, so a copy left
+    /// uncast ceases to exist (rule 704.5e, the state-based actions remove a token anywhere but the battlefield or the stack),
+    /// and a copy of a permanent spell resolves into a token (rule 707.10f).
+    /// </summary>
     public ObjectId CopyCard(GameObject card, PlayerId controller)
     {
         var id = new ObjectId(State.NextObjectId);
-        Emit(new ObjectCreated(new GameObject(id, card.Card with { IsToken = true }, controller, controller, Zone.Hand)));
+        var zone = card.Zone is Zone.Battlefield or Zone.Stack or Zone.Command ? Zone.Exile : card.Zone;
+        Emit(new ObjectCreated(new GameObject(id, card.Card with { IsToken = true }, controller, controller, zone,
+            Choices: ImmutableDictionary<string, string>.Empty.Add(CardCopyOf, card.Id.Value.ToString()))));
         return id;
     }
 

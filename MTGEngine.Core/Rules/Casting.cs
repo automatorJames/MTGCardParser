@@ -292,7 +292,7 @@ public sealed partial class Game
                 return;
         if (!PlanCasualty(card, player, id, ref mana, actions, options))
             return;
-        PlanConspire(card, player, actions, options);
+        PlanConspire(card, player, id, actions, options);
         PlanTeamwork(card, player, options);
 
         List<Effect> effects = [];
@@ -649,16 +649,23 @@ public sealed partial class Game
     static readonly Effect _conspireCost = new Tap(new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Untapped", false, "TapState")],
         Controller: new Controlled(new PlayerSelector(PlayerKind.You)), With: [new SharesCharacteristic("Color", new Self())]), new Fixed(2)));
 
-    /// <summary>Conspire, decided as the spell is cast: two untapped creatures sharing a color with it are tapped (with its other costs), and the spell is copied (CastKeywordTriggers).</summary>
-    void PlanConspire(CardDefinition card, PlayerId player, List<Effect> actions, ImmutableHashSet<string>.Builder options)
+    /// <summary>
+    /// Conspire, decided as the spell is cast: two untapped creatures sharing a color with it are tapped (with its other costs),
+    /// and the spell is copied (CastKeywordTriggers). "Each noncreature spell you cast has conspire": what a permanent gives the
+    /// spell counts too, each instance paid on its own ("Conspired", "Conspired2", …), two more creatures for each.
+    /// </summary>
+    void PlanConspire(CardDefinition card, PlayerId player, ObjectId id, List<Effect> actions, ImmutableHashSet<string>.Builder options)
     {
-        if (!card.Keywords.Contains("Conspire"))
-            return;
+        var instances = (card.Keywords.Contains("Conspire") ? 1 : 0)
+            + (State.Object(id) is { } spell ? GrantedKeywords(State, spell, player).Count(x => CardDefinition.Normalize(x.Keyword) == "Conspire") : 0);
         var able = State.Battlefield.Count(x => x.Controller == player && !x.Tapped && Characteristics.Of(State, x) is { IsCreature: true } traits && traits.Colors.Overlaps(card.Colors));
-        if (able < 2 || !Decide(new YesNo(player, $"Conspire: tap two untapped creatures that share a color with {card.Name} to copy it?")).Yes)
-            return;
-        actions.Add(_conspireCost);
-        options.Add("Conspired");
+        for (var paid = 0; paid < instances && able >= 2 * (paid + 1); paid++)
+        {
+            if (!Decide(new YesNo(player, $"Conspire: tap two untapped creatures that share a color with {card.Name} to copy it?")).Yes)
+                return;
+            actions.Add(_conspireCost);
+            options.Add(paid == 0 ? "Conspired" : $"Conspired{paid + 1}");
+        }
     }
 
     /// <summary>What bargaining sacrifices: an artifact, an enchantment or a token the caster controls.</summary>

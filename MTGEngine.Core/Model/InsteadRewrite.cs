@@ -19,7 +19,8 @@ public static class InsteadRewrite
         {
             if (list[i] is not DieResultRow row)
                 continue;
-            var roller = list.FindLastIndex(i - 1, a => a is not DieResultRow);
+            // ("{t}: … roll a d20. Activate only as a sorcery.": the limits said after the roll are no roller.)
+            var roller = list.FindLastIndex(i - 1, a => a is not (DieResultRow or ActivationLimits));
             if (roller < 0)
                 continue;
             var step = new Conditional(new DieResult(row.Low, row.High), row.Effect);
@@ -28,6 +29,8 @@ public static class InsteadRewrite
                 SpellAbility spell => spell with { Effect = new Sequence([spell.Effect, step]) },
                 TriggeredAbility triggered => triggered with { Effect = new Sequence([triggered.Effect, step]) },
                 ActivatedAbility activated => activated with { Effect = new Sequence([activated.Effect, step]) },
+                // "{3}{G}: Roll a d20. Activate only if this card is in your graveyard.": an ability that works from there.
+                ZoneAbility { Ability: var there } zoned => zoned with { Ability = there with { Effect = new Sequence([there.Effect, step]) } },
                 LoyaltyAbility loyalty => loyalty with { Effect = new Sequence([loyalty.Effect, step]) },
                 ChapterAbility chapter => chapter with { Effect = new Sequence([chapter.Effect, step]) },
                 _ => null,

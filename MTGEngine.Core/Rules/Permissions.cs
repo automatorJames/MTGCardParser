@@ -38,6 +38,15 @@ public sealed partial class Game
     /// <param name="rider">"If that spell would be put into your graveyard, exile it instead": set up on each spell cast under the play.</param>
     public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false, SpellRider rider = null)
     {
+        // "Copy that card. You may cast the copy": a copy of a card is cast now, as the effect resolves, or not at all (rule 707.12).
+        if (cards.Any(id => State.Object(id) is { } made && IsCardCopy(made)))
+        {
+            foreach (var id in cards.Where(id => State.Object(id) is { } made && IsCardCopy(made)).ToList())
+                CastCardCopy(id, player, play, must, rider, ctx.Source);
+            cards = cards.Where(id => State.Object(id) is { } other && !IsCardCopy(other)).ToList();
+            if (cards.Count == 0)
+                return;
+        }
         if (play.Free && play.Duration is null)
         {
             foreach (var id in cards)
