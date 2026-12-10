@@ -351,10 +351,14 @@ public static class Resolver
             {
                 var position = selector2.Filter?.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "Position")?.Quality;
                 var matches = Filters.DistinctBy(Candidates(selector2.Filter, ctx).Where(obj => Filters.Matches(state, selector2.Filter, obj, ctx.Controller, ctx.Source, selector2.Other ? ctx.Source : null, ctx: ctx)), selector2.Filter, state, x => x).Select(x => x.Id).ToImmutableList();
-                if (position is "Top" or "Bottom" && selector2.Filter?.Zone?.Zone == nameof(Zone.Library))
+                if (position is "Top" or "Bottom" && selector2.Filter?.Zone?.Zone is nameof(Zone.Library) or nameof(Zone.Graveyard))
                 {
                     var owners = selector2.Filter.Zone.Owner is null ? [ctx.Controller] : Players(selector2.Filter.Zone.Owner, ctx);
-                    var ordered = owners.SelectMany(p => position == "Top" ? state.Player(p).Library : state.Player(p).Library.Reverse()).Where(matches.Contains).ToImmutableList();
+                    var isGraveyard = selector2.Filter.Zone.Zone == nameof(Zone.Graveyard);
+                    var ordered = owners.SelectMany(p =>
+                        isGraveyard
+                            ? (position == "Top" ? state.Player(p).Graveyard.Reverse() : state.Player(p).Graveyard)
+                            : (position == "Top" ? state.Player(p).Library : state.Player(p).Library.Reverse())).Where(matches.Contains).ToImmutableList();
                     var wanted = selector2.Quantifier == Quantifier.Count ? Quantities.Evaluate(selector2.Count, ctx) ?? 1 : 1;
                     var top = ordered.Take(wanted).ToImmutableList();
                     // "Reveal the top card of your library. Put that card into your hand": the card is what a later step names.

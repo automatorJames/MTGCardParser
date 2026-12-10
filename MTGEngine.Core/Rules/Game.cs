@@ -3423,6 +3423,8 @@ public sealed partial class Game
         foreach (var rider in (obj.SpentFrom ?? []).Where(x => x.Rider is { Trigger: false } kept && !AboutTheSpell(kept)).Select(x => (x.Source, x.Rider)).Distinct().Select(x => x.Rider))
             if (rider.Effect is EntersBattlefield { With: { } with })
                 onEntry.AddRange(with);
+            else if (rider.Effect is Pump { Keywords: [{ Keyword: "Riot" }] })
+                onEntry.Add(new ChoiceOf([new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))), new Pump(new Self(), Keywords: [new KeywordInstance("Haste")], Duration: new ThisTurn())]));
             else
                 onEntry.Add(rider.Effect);
         // "Lands you control enter untapped": whatever else would have them enter tapped, their controller has this apply last.
