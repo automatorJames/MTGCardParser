@@ -241,7 +241,7 @@ public static class InterpreterSupport
     /// <summary>The ways of casting the engine records on a spell (Casting.CastFace), which "if this spell was cast using …" reads.</summary>
     static readonly HashSet<string> _castOptions =
     [
-        "Kicked", "AdditionalCost", "AdditionalCostPaid", "Bargained", "Madness", "Foretell", "Surge", "Spectacle", "Sneak", "Mayhem", "Warped", "Prowl", "WebSlinging", "Teamwork", "Casualty", "Conspired", "Flashback", "Buyback", "Offspring", "ManaFromTreasure", "Alternative", "Escaped", "Embalmed",
+        "Cast", "Kicked", "AdditionalCost", "AdditionalCostPaid", "Bargained", "Madness", "Foretell", "Surge", "Spectacle", "Sneak", "Mayhem", "Warped", "Prowl", "WebSlinging", "Teamwork", "Casualty", "Conspired", "Flashback", "Buyback", "Offspring", "ManaFromTreasure", "Alternative", "Escaped", "Embalmed",
     ];
 
     static readonly HashSet<string> _kindVocabularies =
@@ -597,7 +597,7 @@ public static class InterpreterSupport
             PayCost { Cost: PayMana mana } when mana.Symbols.Any(x => x.Contains('e', StringComparison.OrdinalIgnoreCase)) && !mana.Symbols.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)) => "PayCost.Energy",
             // "Poison counters your opponents have": read where counters are counted (Quantities).
             Controlled { Relation: "Has", Player: PlayerSelector or Self } => null,
-            Controlled { Relation: not ("Control" or "Own" or "BothOwnAndControl" or "OwnOrControl") } controlled => $"Controlled.{controlled.Relation}",
+            Controlled { Relation: not ("Control" or "Own" or "BothOwnAndControl" or "OwnOrControl" or "Protect") } controlled => $"Controlled.{controlled.Relation}",
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => x != "OutsideTheGame" && !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
             ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "SeventhFromTheTop" or "Bottom" or "TopOrBottom" or "SecondFromTheTopOrBottom" or Game.BeneathTheTopX) } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
@@ -631,7 +631,7 @@ public static class InterpreterSupport
             CantPhase { Direction: not ("In" or "Out") } => "CantPhase.Direction",
             CantPhase { Duration: { } duration } when !(Keeps(duration) || duration is UntilPhase { Phase.Phase: "Turn", Phase.Part: "End", Phase.Whose: PlayerSelector { Kind: PlayerKind.You } }) => $"CantPhase.Duration[{Describe(duration)}]",
             AssignsNoCombatDamage { Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "AssignsNoCombatDamage.Duration",
-            ActedOn { Action: not ("Cast" or "Drawn" or "Discarded" or "CycledOrDiscarded" or "Sacrificed" or "PutIntoAGraveyardFromTheBattlefield" or "Descended" or "Attacked") } or ActedOn { Span: not ("ThisTurn" or null) } => "ActedOn",
+            ActedOn { Action: not ("Cast" or "Drawn" or "Discarded" or "CycledOrDiscarded" or "Sacrificed" or "PutIntoAGraveyardFromTheBattlefield" or "PutIntoAGraveyardFromLibrary" or "Descended" or "Attacked") } or ActedOn { Span: not ("ThisTurn" or null) } => "ActedOn",
             DistinctCount { Aspect: not ("Color" or "Colors" or "CardType" or "CardTypes" or "CreatureType" or "CreatureTypes" or "Name" or "Names" or "BasicLandTypes" or "BasicLandType" or "ManaValues" or "ManaValue" or "ManaCosts" or "ManaCost" or "PermanentTypes" or "Power" or "Powers" or "CounterKinds" or "CounterKind") } distinct => $"DistinctCount.{distinct.Aspect}",
             DistributeCounters { Among: not ObjectSelector } => "DistributeCounters.Untargeted",
             // A characteristic the engine can't read would compare as 0 (Filters.CharacteristicValue).

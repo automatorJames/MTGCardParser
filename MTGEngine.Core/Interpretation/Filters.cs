@@ -121,9 +121,10 @@ public static class Filters
             var owner = controlled.Relation == "Own" ? obj.Owner : obj.Controller;
             var holds = controlled.Relation switch
             {
-                // "Target permanent you both own and control", "target permanent you own or control".
+                // "Target permanent you both own and control", "target permanent you own or control", "each battle they protect".
                 "BothOwnAndControl" => players.Contains(obj.Owner) && players.Contains(obj.Controller),
                 "OwnOrControl" => players.Contains(obj.Owner) || players.Contains(obj.Controller),
+                "Protect" => Game.ProtectorOf(obj) is { } protector && players.Contains(protector),
                 _ => players.Contains(owner),
             };
             if (holds == controlled.Negated)

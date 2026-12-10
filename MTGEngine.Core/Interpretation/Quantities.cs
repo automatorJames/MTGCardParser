@@ -177,6 +177,9 @@ public static class Quantities
                     "PutIntoAGraveyardFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && x.To == Zone.Graveyard
                         && (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object)) is { } buried
                         && Filters.Matches(ctx.State, rest with { Kinds = acted.Filter.Kinds }, (ctx.State.LastKnownOf(x.Object) ?? buried) with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx)),
+                    // "The number of cards that were put into target player's graveyard from their library this turn" (Cruel Calculations).
+                    "PutIntoAGraveyardFromLibrary" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Library && x.To == Zone.Graveyard
+                        && (ctx.State.Object(x.Object) ?? ctx.State.LastKnownOf(x.Object)) is { } milled && players.Contains(milled.Owner)),
                     _ => null,
                 };
             }

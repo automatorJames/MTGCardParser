@@ -367,8 +367,9 @@ public sealed record Characteristics(
             };
             if (stats is not null)
             {
-                if (stats.Power is Fixed p) power = p.Value;
-                if (stats.Toughness is Fixed t) toughness = t.Value;
+                var snap = EffectContext.Snapshot(state, source.Controller, source.Id);
+                if (stats.Power is not null && Quantities.Evaluate(stats.Power, snap) is { } p) power = p;
+                if (stats.Toughness is not null && Quantities.Evaluate(stats.Toughness, snap) is { } t) toughness = t;
             }
         }
 
