@@ -276,7 +276,7 @@ public static class InterpreterSupport
             // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead": read as it is discarded (Game.Discard).
             Conditional when Game.DiscardedOnto(effectLine) is not null => true,
             // "If a spell or ability an opponent controls causes you to discard a card, you may … put it on top of your library instead": likewise.
-            Conditional when Game.DiscardedToLibrary(effectLine) => true,
+            Conditional when Game.DiscardedToLibrary(effectLine) || Game.DiscardedToLibraryByAnEffect(effectLine) => true,
             Conditional { Then: EntersBattlefield, Else: null } => true,
             // "If it's neither day nor night, it becomes day as this creature enters": done as it enters (Game.EntryReplacements).
             Conditional { If: MTGRulesIR.Model.DayNight, Then: SetDayNight, Else: null } => true,
@@ -551,7 +551,7 @@ public static class InterpreterSupport
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
             Term { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Value) => $"Term[PermanentDesignation.{designation.Value}]",
             // "Each +1/+1 counter you've put on creatures this turn": counted from the turn's history (Quantities).
-            Qualifier { Vocabulary: "History", Quality: "PutThisTurn" or "PlusOneCountersPutOnThisTurn" or "ControlledSinceBeginningOfTurn" } => null,
+            Qualifier { Vocabulary: "History", Quality: "PutThisTurn" or "PlusOneCountersPutOnThisTurn" or "ControlledSinceBeginningOfTurn" or "DrawnThisTurn" } => null,
             // "Untapped lands they controlled at the beginning of this turn": counted from the battlefield as the turn began (Quantities).
             Qualifier { Vocabulary: "History", Quality: "AtBeginningOfTurn" } => null,
             Qualifier qualifier when qualifier.Vocabulary != "PermanentDesignation" && !_qualifierVocabularies.Contains(qualifier.Vocabulary ?? "") => $"Qualifier[{qualifier.Vocabulary}]",
@@ -578,7 +578,7 @@ public static class InterpreterSupport
             Controlled { Relation: "Has", Player: PlayerSelector or Self } => null,
             Controlled { Relation: not ("Control" or "Own" or "BothOwnAndControl" or "OwnOrControl") } controlled => $"Controlled.{controlled.Relation}",
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => x != "OutsideTheGame" && !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
-            ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "Bottom" or "TopOrBottom" or "SecondFromTheTopOrBottom") } zone => $"ZoneRef.Position.{zone.Position}",
+            ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "Bottom" or "TopOrBottom" or "SecondFromTheTopOrBottom" or Game.BeneathTheTopX) } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
             AdditionalTriggers { Event: not (null or "Entering" or "Dying" or "Attacking") } or AdditionalTriggers { Event: null, Cause: not null } => $"AdditionalTriggers.{((AdditionalTriggers)node).Event}",
             PlayerCant cant when !Game.BarredActions.Contains(cant.Action) => $"PlayerCant.{cant.Action}",

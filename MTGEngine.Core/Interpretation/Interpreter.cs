@@ -1602,7 +1602,9 @@ public static class Interpreter
                     return Skipped(game, change, $"zone {change.To?.Zone}", ctx);
                 var objects = Resolver.ForEffect(change.Objects, ctx);
                 var controller = change.UnderControlOf is null ? (PlayerId?)null : Resolver.Players(change.UnderControlOf, ctx).FirstOrDefault(ctx.Controller);
-                var position = change.To.Position switch { nameof(Position.Top) => 0, "Second" => 1, "Third" => 2, nameof(Position.Bottom) => int.MaxValue, _ => -1 };
+                // "Into its owner's library just beneath the top x cards of that library, where x is …": x cards above it (beneath
+                // them all with fewer).
+                var position = change.To.Position switch { nameof(Position.Top) => 0, "Second" => 1, "Third" => 2, nameof(Position.Bottom) => int.MaxValue, Game.BeneathTheTopX => Math.Max(0, ctx.X), _ => -1 };
                 // "Put an aura card from your hand onto the battlefield attached to this creature": what it comes in on.
                 var onto = zone == Zone.Battlefield ? change.With?.OfType<Attach>().FirstOrDefault()?.To : null;
                 // "Return any number of aura cards … to the battlefield attached to creatures you control": each card's host
@@ -2143,9 +2145,14 @@ public static class Interpreter
                 // cards together, not one of them, meet the bound; all of them are what was found ("from among them").
                 var totalBound = wanted.Filter?.With is [CharacteristicBound { Total: true, Characteristics: [var totaled] } bound] ? bound : null;
                 var threshold = totalBound is null ? 0 : Quantities.Evaluate(totalBound.Value, ctx) ?? 0;
+                // "Until you reveal that many creature cards": that many found, not the first.
+                var wantedCount = until.Until is PlayerAction { Count: { } howMany } ? Quantities.Evaluate(howMany, ctx) ?? 1 : 1;
                 foreach (var player in players)
                 {
                     var total = 0;
+                    var foundHere = 0;
+                    if (totalBound is null && wantedCount <= 0)
+                        continue;
                     foreach (var id in game.State.Player(player).Library.ToList())
                     {
                         revealed.Add(TargetRef.Of(id));
@@ -2163,7 +2170,8 @@ public static class Interpreter
                         if (game.State.Object(id) is { } card && Resolver.PoolMatches(wanted.Filter ?? new ObjectFilter(), card, ctx))
                         {
                             found.Add(TargetRef.Of(id));
-                            break;
+                            if (++foundHere >= wantedCount)
+                                break;
                         }
                     }
                 }
@@ -3014,11 +3022,13 @@ public static class Interpreter
                     return ctx;
                 // "Players can't search libraries": nothing is looked for or found; whatever follows the search (a shuffle) still happens.
                 // "… can't cause their controller to search their library": the effect's own controller, in a library of their own.
-                var searching = searchers.Where(x => !game.Barred(x, "SearchLibraries")
+                // "Search that player's library": the player who searches isn't the library's owner.
+                PlayerId? searchedBy = search.By is null ? null : Resolver.Players(search.By, ctx).FirstOrDefault(ctx.Controller);
+                var searching = searchers.Where(x => !game.Barred(searchedBy ?? x, "SearchLibraries")
                     && !(x == ctx.Controller && search.Searcher is null or PlayerSelector { Kind: PlayerKind.You } && game.Barred(x, Game.SearchOwnLibraryByOwnEffects))).ToImmutableList();
                 game.SearchedThisWay = searching.Count > 0;
                 foreach (var searcher in searching)
-                    game.Emit(new LibrarySearched(searcher));
+                    game.Emit(new LibrarySearched(searchedBy ?? searcher));
                 List<TargetRef> found = [];
                 Dictionary<PlayerId, List<TargetRef>> foundBy = [];
                 foreach (var searcher in searching)
@@ -3036,13 +3046,25 @@ public static class Interpreter
                             "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary" => state.InZone(Zone.Graveyard, searcher).Concat(state.InZone(Zone.Hand, searcher)).Concat(state.InZone(Zone.Library, searcher)),
                             _ => state.InZone(Zone.Library, searcher),
                         };
-                        var chooser = search.Searcher is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } || search.Zones.Contains("Hand") ? ctx.Controller : searcher;
+                        var chooser = searchedBy ?? (search.Searcher is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } || search.Zones.Contains("Hand") ? ctx.Controller : searcher);
+                        // "If an opponent would search a library, that player searches the top four cards of that library instead":
+                        // the library's part of the search is its top cards; a search of part of a library is still a search (701.19).
+                        if (game.SearchDepth(chooser) is { } depth)
+                        {
+                            var top = state.Player(searcher).Library.Take(depth).ToHashSet();
+                            searched = searched.Where(x => x.Zone != Zone.Library || top.Contains(x.Id));
+                        }
                         var library = Filters.DistinctBy(searched.Where(x => Filters.Matches(state, (selector.Filter ?? new ObjectFilter()) with { Zone = null }, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx) || Filters.Matches(state, selector.Filter, x, searcher, ctx.Source, ctx: ctx)), selector.Filter, state, x => x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                         var take = Math.Min(count, library.Count);
                         if (take == 0)
                             continue;
                         // "For all cards with that name": every one found.
-                        var chosen = all ? library.ToList() : game.Decide(new ChooseTargets(chooser, "Search: choose cards", library, 0, take)).Targets?.Where(library.Contains).Distinct().Take(take).ToList() ?? library.Take(take).ToList();
+                        // "Search that player's library for that many cards": cards of no stated quality can't fail to be found (701.19b).
+                        var plain = selector.Filter is null || selector.Filter is { Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Controller: null } && selector.Filter.Kinds is null or [] or [{ Value: nameof(ObjectKind.Card) }];
+                        var least = plain && !selector.UpTo && selector.Count is not (Bound or Special { Kind: "AnyNumber" }) ? take : 0;
+                        var chosen = all ? library.ToList() : game.Decide(new ChooseTargets(chooser, "Search: choose cards", library, least, take)).Targets?.Where(library.Contains).Distinct().Take(take).ToList() ?? library.Take(take).ToList();
+                        if (chosen.Count < least)
+                            chosen.AddRange(library.Where(x => !chosen.Contains(x)).Take(least - chosen.Count));
                         found.AddRange(chosen);
                         if (!foundBy.TryGetValue(searcher, out var theirs))
                             foundBy[searcher] = theirs = [];
@@ -3302,6 +3324,11 @@ public static class Interpreter
         // that creature's controller pays {2}" is paid by whoever it's against, below).
         if (unless.Effect is Discard { Player: PlayerSelector { Kind: PlayerKind.You } } or LoseLife { Player: PlayerSelector { Kind: PlayerKind.You } })
             return ctx.Controller;
+        // "If a player would draw a card, instead they draw a card and reveal it. If it's a creature card, that player discards
+        // it unless they pay 3 life": the player the effect names is the one who pays to be spared it.
+        if (unless.Effect is Discard { Player: Reference } or LoseLife { Player: Reference } && unless.Effect.GetType().GetProperty("Player")?.GetValue(unless.Effect) is Reference sparing
+            && Resolver.Players(sparing, ctx) is [var spared])
+            return spared;
         foreach (var target in ctx.TargetsBySelector.Values.SelectMany(x => x))
         {
             if (target.IsPlayer)

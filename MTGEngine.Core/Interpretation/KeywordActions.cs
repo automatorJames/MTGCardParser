@@ -323,7 +323,7 @@ public static class KeywordActions
                     if (hand.Count > 0 && game.Decide(new YesNo(ctx.Controller, "Learn: discard a card to draw a card?")).Yes)
                     {
                         var pick = game.Decide(new ChooseTargets(ctx.Controller, "Learn: discard", hand.Select(TargetRef.Of).ToImmutableList(), 1, 1)).Targets?.FirstOrDefault(x => x.IsObject && hand.Contains(x.Object.Value));
-                        game.Discard(ctx.Controller, pick?.Object ?? hand[0]);
+                        game.Discard(ctx.Controller, pick?.Object ?? hand[0], ctx.Controller);
                         game.Draw(ctx.Controller, 1);
                     }
                     break;
@@ -399,7 +399,7 @@ public static class KeywordActions
                     var pick = hand.Count == 1 ? hand[0] : game.Decide(new ChooseTargets(ctx.Controller, "Discard", hand, 1, 1)).Targets?.FirstOrDefault(hand.Contains) ?? hand[0];
                     var discarded = pick.Object.Value;
                     var nonland = ctx.State.Object(discarded)?.Card.IsLand == false;
-                    game.Discard(ctx.Controller, discarded);
+                    game.Discard(ctx.Controller, discarded, ctx.Controller);
                     if (nonland)
                         actedOn = game.CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Human", "Soldier"], Colors: ["White"], Power: new Fixed(1), Toughness: new Fixed(1)), ctx.Controller);
                     break;

@@ -345,6 +345,9 @@ public static class Filters
             // counters put with no one named count as yours).
             "History" when qualifier.Quality == "PlusOneCountersPutOnThisTurn" => state is not null && state.ThisTurnEventList.OfType<CountersChanged>()
                 .Any(x => x.Object == obj.Id && x.Kind == "+1/+1" && x.Delta > 0 && (x.By is null || source is { } putter && x.By == state.Object(putter)?.Controller)),
+            // "Two cards in your hand drawn this turn": in hand by a draw this turn, not moved anywhere since.
+            "History" when qualifier.Quality == "DrawnThisTurn" => state is not null && obj.Zone == Zone.Hand
+                && state.ThisTurnEventList.LastOrDefault(x => x is Drew { Card: { } drawn } && drawn == obj.Id || x is ZoneMoved { Object: var moved } && moved == obj.Id) is Drew,
             // "A creature of their choice that they controlled since the beginning of the turn".
             "History" when qualifier.Quality == "ControlledSinceBeginningOfTurn" => state is not null && History.ControlledSinceTurnBegan(state, obj),
             // "Each creature dealt damage this turn".

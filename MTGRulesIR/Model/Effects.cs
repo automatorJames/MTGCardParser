@@ -231,7 +231,11 @@ public sealed record ChoiceOf(IReadOnlyList<Effect> Options, string Manner = nul
 public sealed record EntersBattlefield(Selector Objects, IReadOnlyList<string> States = null, IReadOnlyList<Effect> With = null, Condition If = null, Duration Duration = null) : Effect;
 
 /// <summary>Searching zones for cards and putting them somewhere.</summary>
-public sealed record SearchLibrary(Selector Searcher, string Zones, IReadOnlyList<Selector> Wanted, bool Reveal = false, Effect Placement = null, Effect Ending = null, bool Optional = false) : Effect;
+/// <remarks>
+/// <see cref="Searcher"/> is whose zones are searched; <see cref="By"/> the player who searches them when that's someone
+/// else ("search that player's library": you), null when it's the owner or a target's library searched by you.
+/// </remarks>
+public sealed record SearchLibrary(Selector Searcher, string Zones, IReadOnlyList<Selector> Wanted, bool Reveal = false, Effect Placement = null, Effect Ending = null, bool Optional = false, Selector By = null) : Effect;
 
 public sealed record Shuffle(Selector Player = null) : Effect;
 

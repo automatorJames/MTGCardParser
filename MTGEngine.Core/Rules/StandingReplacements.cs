@@ -63,6 +63,8 @@ public sealed partial class Game
             (LoseUnspentMana { Player: null or PlayerSelector }, ManaBecomes) => would.Subject is null or PlayerSelector,
             (PutCounters { Counters: not null } put, _) => PutInstead(replacement.Instead).Put is { Counters.Count: not null } && CountersGoOn(would, put) is not null,
             (CreateTokens { Token: TokenSpec }, CreateTokens { Token: ThoseTokens, Count: not null }) => would.Subject is null or PlayerSelector,
+            // "If an opponent would search a library, that player searches the top four cards of that library instead" (SearchDepth).
+            (SearchLibrary, SearchLibrary { Wanted: [ObjectSelector { Quantifier: Quantifier.Count, Count: not null, Filter.Qualifiers: [{ Vocabulary: "Position", Quality: "Top" }] }] }) => would.Subject is PlayerSelector,
             // "That many 4/4 white angel creature tokens with flying and vigilance are created instead", "you may instead create
             // that many 2/2 green cat creature tokens with haste or that many 3/1 green dog creature tokens with vigilance".
             (CreateTokens { Token: TokenSpec }, _) when TokenSubstitutes(replacement.Instead) is not null => would.Subject is null or PlayerSelector,
@@ -137,6 +139,22 @@ public sealed partial class Game
                 if (ability.Effect is Replacement { Would: WouldHappen { Subject: ObjectSelector subject, What: KeywordAction { Actions: [{ Keyword: var named }] } } } replacement
                     && named == keyword && Characteristics.Covers(State, subject, holder, acting))
                     Interpreter.Execute(Unwrapped(replacement.Instead), StandingContext(holder, 1, TargetRef.Of(creature)));
+    }
+
+    /// <summary>
+    /// How many cards from the top of a library <paramref name="player"/> searches when they search one: "if an opponent would
+    /// search a library, that player searches the top four cards of that library instead" (the fewest any such permanent
+    /// allows); null for the whole library.
+    /// </summary>
+    public int? SearchDepth(PlayerId player)
+    {
+        int? depth = null;
+        foreach (var (replacement, would, holder) in Standing<SearchLibrary>().ToList())
+            if (Unwrapped(replacement.Instead) is SearchLibrary { Wanted: [ObjectSelector { Count: var top }] }
+                && Resolver.Players(State, would.Subject, holder.Controller, holder.Id).Contains(player)
+                && Quantities.Evaluate(top, StandingContext(holder, 0, TargetRef.Of(player))) is { } cards)
+                depth = Math.Max(0, Math.Min(depth ?? int.MaxValue, cards));
+        return depth;
     }
 
     /// <summary>The life <paramref name="player"/> loses once the standing replacements have applied ("they lose twice that much life instead").</summary>

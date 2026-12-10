@@ -3369,17 +3369,17 @@ public sealed partial class Game
     public void Draw(PlayerId player, int count)
     {
         // "If you would draw one or more cards, you draw that many cards plus one instead": the whole draw, replaced once.
-        if (count > 0 && !_replacingDraw && !CantDraw(player)
-            && StandingDrawReplacement(player) is { Holder: not null, Effect.Instead: MTGRulesIR.Model.Draw { Count: Special { Kind: "ThatManyPlusOne" } } })
+        if (count > 0 && !CantDraw(player)
+            && StandingDrawReplacements(player).FirstOrDefault(x => x.Effect.Instead is MTGRulesIR.Model.Draw { Count: Special { Kind: "ThatManyPlusOne" } } && !_drawReplacing.Contains((x.Holder.Id, x.Effect))) is { Holder: not null } plusOne)
         {
-            _replacingDraw = true;
+            _drawReplacing.Add((plusOne.Holder.Id, plusOne.Effect));
             try
             {
                 Draw(player, count + 1);
             }
             finally
             {
-                _replacingDraw = false;
+                _drawReplacing.Remove((plusOne.Holder.Id, plusOne.Effect));
             }
             return;
         }
@@ -3388,7 +3388,7 @@ public sealed partial class Game
             // "Players can't draw cards", "each opponent can't draw more than one card each turn".
             if (CantDraw(player))
                 continue;
-            if (!_replacingDraw && ReplaceDraw(player))
+            if (ReplaceDraw(player))
                 continue;
             if (Dredged(player))
                 continue;
@@ -3644,6 +3644,21 @@ public sealed partial class Game
             },
         };
 
+    /// <summary>
+    /// "If an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your
+    /// graveyard": the same for any effect's discard of its controller's, the card still discarded (Discard).
+    /// </summary>
+    public static bool DiscardedToLibraryByAnEffect(Ability ability) =>
+        ability is EffectLine
+        {
+            Effect: Conditional
+            {
+                If: Happened { Event: ObjectEvent { Subject: ObjectSelector { Filter.Kinds: [{ Value: "Card" }] }, Events: ["Discarded"], By: "Effect", ByController: null } },
+                Then: Optional { Chooser: null or PlayerSelector { Kind: PlayerKind.You }, Effect: Instead { Effect: ChangeZone { Objects: Reference, To: { Zone: "Library", Position: "Top" } } } },
+                Else: null,
+            },
+        };
+
     /// <summary>Whether an equipment that "can be attached only to a creature with toughness 4 or greater" may be on <paramref name="host"/>; true for any other attachment.</summary>
     public bool MayBeAttachedTo(GameObject attachment, GameObject host) =>
         attachment.Card.Abilities.All(ability => (ability is StaticAbility { Effect: AttachableOnlyTo only } ? only : ability is EffectLine { Effect: AttachableOnlyTo stated } ? stated : null) is not { Host: ObjectSelector wanted }
@@ -3704,11 +3719,15 @@ public sealed partial class Game
         Emit(new Discarded(player, id, causedBy));
         // "If a spell or ability an opponent controls causes you to discard a card, you may reveal that card and put it on top
         // of your library instead of putting it anywhere else": asked before the card's own replacements, which apply if declined.
-        if (causedBy is { } opposing && opposing != player && State.Object(id) is { } kept
-            && State.Battlefield.Any(x => x.Controller == player && Characteristics.Of(State, x).Abilities.Any(a => DiscardedToLibrary(CardDefinition.Unwrap(a))))
-            && Decide(new YesNo(player, $"Reveal {kept.Card.Name} and put it on top of your library instead?")).Yes)
+        // "If an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into
+        // your graveyard": any effect's discard (not a cost's, nor the cleanup step's), and nothing revealed.
+        bool Holds(Func<Ability, bool> rule) => State.Battlefield.Any(x => x.Controller == player && Characteristics.Of(State, x).Abilities.Any(a => rule(CardDefinition.Unwrap(a))));
+        var anyEffect = causedBy is not null && Holds(DiscardedToLibraryByAnEffect);
+        if (State.Object(id) is { } kept && (anyEffect || causedBy is { } opposing && opposing != player && Holds(DiscardedToLibrary))
+            && Decide(new YesNo(player, anyEffect ? $"Put {kept.Card.Name} on top of your library instead of into your graveyard?" : $"Reveal {kept.Card.Name} and put it on top of your library instead?")).Yes)
         {
-            Emit(new Revealed([id]));
+            if (!anyEffect)
+                Emit(new Revealed([id]));
             MoveToZone(id, Zone.Library, position: 0);
             return;
         }

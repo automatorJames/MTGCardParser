@@ -17,58 +17,90 @@ public sealed partial class Game
     /// <summary>Whether a replacement stands in for drawing a card.</summary>
     public static bool IsDrawReplacement(Replacement replacement) => replacement.Would is WouldHappen { What: MTGRulesIR.Model.Draw };
 
-    bool _replacingDraw;
+    /// <summary>
+    /// The draw replacements applied to the draw under way, and so to the draws standing in for it: each gets one chance
+    /// at an event and what replaces it (614.5). Keyed by the one-shot record, or the holder and the replacement it states.
+    /// </summary>
+    readonly List<object> _drawReplacing = [];
 
     /// <summary>True while the active player draws their draw step's card.</summary>
     bool _drawStepDraw;
 
+    /// <summary>A draw replacement that could apply to a draw: what it does instead, whose effect it is, and what to key it by.</summary>
+    sealed record DrawReplacementOption(object Key, Effect Instead, ObjectId? Source, PlayerId Controller, DrawReplacement OneShot, string Name);
+
     /// <summary>
-    /// "If you would draw a card, … instead": a one-shot replacement waiting for this player's next draw, else the first standing
-    /// one on a permanent they control. True when the draw was replaced; an optional replacement declined leaves the draw alone.
+    /// "If you would draw a card, … instead": the one-shot replacements waiting for this player's next draw and the standing
+    /// ones on permanents that cover it, less those already applied to this draw. With more than one, the player who would
+    /// draw chooses which applies (616.1). True when the draw was replaced; an optional replacement declined ("you may
+    /// instead") leaves the draw to the others, and to happen if none applies.
     /// </summary>
     bool ReplaceDraw(PlayerId player)
     {
-        var oneShot = State.DrawReplacementList.FirstOrDefault(x => x.Player == player);
-        Effect instead;
-        ObjectId? source;
-        PlayerId controller;
-        if (oneShot is not null)
-            (instead, source, controller) = (oneShot.Instead, oneShot.Source, oneShot.Controller);
-        else
+        List<object> declined = [];
+        while (true)
         {
-            var standing = StandingDrawReplacement(player);
-            if (standing.Holder is null)
+            var options = DrawReplacementOptions(player).Where(x => !_drawReplacing.Contains(x.Key) && !declined.Contains(x.Key)).ToList();
+            if (options.Count == 0)
                 return false;
-            (instead, source, controller) = (standing.Effect.Instead, standing.Holder.Id, standing.Holder.Controller);
-        }
-        _replacingDraw = true;
-        try
-        {
-            // "That player", "they": the player who would have drawn.
-            var ctx = new EffectContext(this, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, new Dictionary<string, ImmutableList<TargetRef>>(),
-                Last: controller == player ? null : [TargetRef.Of(player)], TriggerSubject: TargetRef.Of(player));
-            Interpreter.Execute(instead, ctx);
-            if (instead is Optional && !LastOptionalTaken)
-                return false;
-            // "The next time you would draw a card" is used up; "until end of turn, if target player would draw a card" isn't.
-            if (oneShot is { Repeats: false })
-                Emit(new DrawReplacementUsed(oneShot));
-            return true;
-        }
-        finally
-        {
-            _replacingDraw = false;
+            var chosen = options.Count == 1 ? options[0]
+                : options[Math.Clamp(Decide(new ChooseOne(player, "Choose the replacement to apply to your draw", options.Select(x => x.Name).ToImmutableList())).Index, 0, options.Count - 1)];
+            _drawReplacing.Add(chosen.Key);
+            // A draw the replacement makes isn't the draw step's own ("except the first one they draw in each of their draw steps").
+            var drawStep = _drawStepDraw;
+            _drawStepDraw = false;
+            try
+            {
+                // "That player", "they": the player who would have drawn.
+                var ctx = new EffectContext(this, chosen.Controller, chosen.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, new Dictionary<string, ImmutableList<TargetRef>>(),
+                    Last: chosen.Controller == player ? null : [TargetRef.Of(player)], TriggerSubject: TargetRef.Of(player));
+                var before = Log.Count;
+                Interpreter.Execute(chosen.Instead, ctx);
+                // "You may instead …": applied once its controller says so, even if it then finds nothing to do (an empty library).
+                if (chosen.Instead is Optional && !(Log.Skip(before).OfType<ChoiceMade>().FirstOrDefault(x => x.Prompt == "may") is { } may ? may.Choice == "yes" : LastOptionalTaken))
+                {
+                    declined.Add(chosen.Key);
+                    continue;
+                }
+                // "The next time you would draw a card" is used up; "until end of turn, if target player would draw a card" isn't.
+                if (chosen.OneShot is { Repeats: false } used)
+                    Emit(new DrawReplacementUsed(used));
+                return true;
+            }
+            finally
+            {
+                _drawReplacing.Remove(chosen.Key);
+                _drawStepDraw = drawStep;
+            }
         }
     }
 
     /// <summary>
-    /// The first permanent's standing "if [a player] would draw a card, … instead" that covers this player's draw now:
-    /// the player is one it names, and its circumstance holds ("except the first one they draw in each of their draw
-    /// steps", "while you have no cards in hand").
+    /// The draw replacements that cover this player's draw now: one-shots waiting for it first, then each permanent's
+    /// standing "if [a player] would draw a card, … instead" naming the player whose circumstance holds ("except the first
+    /// one they draw in each of their draw steps", "while you have no cards in hand"). "Draw that many cards plus one
+    /// instead" is the whole draw's (Draw), not a card's.
     /// </summary>
-    (GameObject Holder, Replacement Effect) StandingDrawReplacement(PlayerId player)
+    IEnumerable<DrawReplacementOption> DrawReplacementOptions(PlayerId player)
     {
-        foreach (var holder in State.Battlefield)
+        foreach (var oneShot in State.DrawReplacementList.Where(x => x.Player == player))
+            yield return new DrawReplacementOption(oneShot, oneShot.Instead, oneShot.Source, oneShot.Controller, oneShot, (oneShot.Source is { } named ? State.Object(named)?.Card.Name : null) ?? "a draw replacement");
+        foreach (var (holder, replacement) in StandingDrawReplacements(player))
+            if (replacement.Instead is not MTGRulesIR.Model.Draw { Count: Special { Kind: "ThatManyPlusOne" } })
+                yield return new DrawReplacementOption((holder.Id, replacement), replacement.Instead, holder.Id, holder.Controller, null, holder.Card.Name);
+    }
+
+    /// <summary>
+    /// Each permanent's standing "if [a player] would draw a card, … instead" that covers this player's draw now: the
+    /// player is one it names, and its circumstance holds.
+    /// </summary>
+    IEnumerable<(GameObject Holder, Replacement Effect)> StandingDrawReplacements(PlayerId player)
+    {
+        foreach (var holder in State.Battlefield.ToList())
+        {
+            // A face-down permanent, or one that lost its abilities, states none.
+            if (holder.FaceDown || State.Temporary.Any(x => x.Target == holder.Id && x.LosesAbilities))
+                continue;
             // The replacement as a line of its own, or as a static under a condition ("as long as you have one or fewer cards in hand, if you would draw …").
             foreach (var (effect, condition) in holder.Card.Abilities.Select(a => a switch { ReplacementAbility replaces => (replaces.Effect, (Condition)null), StaticAbility { Effect: Replacement } statics => (statics.Effect, statics.While), _ => (null, null) }))
             {
@@ -85,10 +117,13 @@ public sealed partial class Game
                     var circumstance => Conditions.Evaluate(circumstance, EffectContext.Snapshot(State, holder.Controller, holder.Id)) == true,
                 };
                 if (holds)
-                    return (holder, replacement);
+                    yield return (holder, replacement);
             }
-        return default;
+        }
     }
+
+    /// <summary>A place in a library: "just beneath the top x cards of that library", x being the effect's (a "where x is …").</summary>
+    public const string BeneathTheTopX = "BeneathTheTopX";
 
     /// <summary>The events a zone replacement can stand in for, as the IR names them.</summary>
     /// <summary>The event of "would enter and it wasn't cast": a move to the battlefield from anywhere but the stack.</summary>
