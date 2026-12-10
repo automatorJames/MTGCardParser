@@ -864,7 +864,15 @@ public static class Interpreter
                 if (ctx.Source is { } exiler && game.State.Object(exiler) is { } by)
                     foreach (var card in objects.Select(game.State.Object).Where(x => x is { Zone: Zone.Exile }))
                         game.Emit(new ExiledWith(new ExileLink(exiler, by.ZoneChangeCount, card.Id, card.ZoneChangeCount)));
-                if (exile.Until is UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } && ctx.Source is { } keeper && game.State.Object(keeper) is { Zone: Zone.Battlefield } holder)
+                // "Exile target creature until this leaves the battlefield" or "until target enchantment you control leaves the battlefield" (Calix, Destiny's Hand).
+                ObjectId? linkedHost = exile.Until switch
+                {
+                    UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } => ctx.Source,
+                    UntilEvent { Event: ObjectEvent { Subject: ObjectSelector { Quantifier: Quantifier.Target } hostTarget, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } =>
+                        Resolver.Chosen(hostTarget, hostTarget.Binding, ctx).FirstOrDefault(x => x.IsObject).Object,
+                    _ => null,
+                };
+                if (linkedHost is { } keeper && game.State.Object(keeper) is { Zone: Zone.Battlefield } holder)
                 {
                     var exiled = objects.Select(game.State.Object).Where(x => x is { Zone: Zone.Exile }).Select(x => (x.Id, x.ZoneChangeCount)).ToImmutableList();
                     if (exiled.Count > 0)
@@ -3230,7 +3238,7 @@ public static class Interpreter
                         // The zones are the searcher's; "search target player's library", "search its controller's graveyard, hand, and library" are searched by you.
                         var searched = search.Zones switch
                         {
-                            "LibraryAndOrGraveyard" or "LibraryAndGraveyard" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)),
+                            "LibraryAndOrGraveyard" or "LibraryAndGraveyard" or "LibraryGraveyardAndOrOutsideTheGame" => state.InZone(Zone.Library, searcher).Concat(state.InZone(Zone.Graveyard, searcher)),
                             "HandAndOrLibrary" => state.InZone(Zone.Hand, searcher).Concat(state.InZone(Zone.Library, searcher)),
                             "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary" => state.InZone(Zone.Graveyard, searcher).Concat(state.InZone(Zone.Hand, searcher)).Concat(state.InZone(Zone.Library, searcher)),
                             _ => state.InZone(Zone.Library, searcher),

@@ -288,6 +288,8 @@ public static class InterpreterSupport
             // "During turns other than yours, spells you cast cost {1} less to cast": read where the spell's cost is, with its turn.
             Lasting { Effect: CostModification, Duration: DuringPhase } => true,
             BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" or "EntersTappedAs" } } => true,
+            Conditional { Then: Optional { Effect: BecomeCopy { Verb: "EntersAs" } }, Else: null } => true,
+            Optional { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["EntersTheBattlefield" or "Enters"] } } } => true,
             Sequence copyThenGains when Game.EntersAsCopyThenGains(copyThenGains) => true,
             CantBeTargeted { Objects: Self } => true,
             // Looking at hidden cards changes nothing in the game (the engine keeps no secrets from its agents).
@@ -598,7 +600,7 @@ public static class InterpreterSupport
             MTGRulesIR.Model.ChoiceMade { Choice: not ("GiftPromised" or "GiftNotPromised" or "EvidenceCollected" or "TributeNotPaid" or "TributePaid" or "RevealedCard") } made => $"ChoiceMade.{made.Choice}",
             // "Until this leaves the battlefield" is kept as a linked exile; other events aren't watched for.
             // Exiling "until" something other than this leaving the battlefield isn't linked to anything yet.
-            Exile { Until: UntilEvent { Event: not ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } } => "Exile.Until",
+            Exile { Until: UntilEvent { Event: not ObjectEvent { Subject: Self or ObjectSelector { Quantifier: Quantifier.Target }, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } } => "Exile.Until",
             UntilEvent { Event: not (ObjectEvent or SpellCastEvent) } => "UntilEvent",
             PutCounters { Counters.Kind: null, Counters.Count: not (null or Special { Kind: "All" }) } => "PutCounters.Kind",
             ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "DifferentColors" or ManaPayment.AnyColorAmong or ManaPayment.ExiledCardsColors or ManaPayment.CommanderColorIdentity or ManaPayment.ItsColors or "TheChosenColor" or "ThatColor" or "AnyTypeProduced" or "AnyTypeCouldProduce" or "AnyColorCouldProduce") } choice => $"ManaChoice.{choice.Choice}",
@@ -692,7 +694,7 @@ public static class InterpreterSupport
             EffectEvent { Effect: KeywordAction { Actions: [var acted] } } when !KeywordActions.Supported.Contains(acted.Keyword) => $"EffectEvent.KeywordAction.{acted.Keyword}",
             EffectEvent { Effect: DealDamage { Portions: [{ To: not (null or Self or PlayerSelector or ObjectSelector or Union { Members: [PlayerSelector or ObjectSelector, PlayerSelector or ObjectSelector] }) } or { Amount: not (null or Bound { Value: Fixed }) }] } } => "EffectEvent.DealDamage.Portion",
             CombatRestriction { Duration: { } duration } when !Keeps(duration) => $"CombatRestriction.Duration[{Describe(duration)}]",
-            SearchLibrary { Zones: not (null or "Library" or "LibraryAndOrGraveyard" or "LibraryAndGraveyard" or "HandAndOrLibrary" or "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary") } search => $"SearchLibrary.{search.Zones}",
+            SearchLibrary { Zones: not (null or "Library" or "LibraryAndOrGraveyard" or "LibraryAndGraveyard" or "LibraryGraveyardAndOrOutsideTheGame" or "HandAndOrLibrary" or "GraveyardHandAndLibrary" or "GraveyardHandAndOrLibrary") } search => $"SearchLibrary.{search.Zones}",
             EntersBattlefield enters when enters.States?.Any(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking" or Game.UnderAnOpponentsControl)) == true => $"EntersBattlefield.{enters.States.First(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking" or Game.UnderAnOpponentsControl))}",
             EntersBattlefield { Duration: not null } lasting when lasting is not { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }, Objects: ObjectSelector or Union } => "EntersBattlefield.Duration",
             ReplacementAbility { Effect: not (EntersBattlefield or AsEventHappens or Replacement) } replacement when Game.StatedShield(replacement.Effect) is null && !(replacement.Effect is LetVariable scaling && Game.StatedModifier(scaling)) => $"ReplacementAbility[{replacement.Effect.GetType().Name}]",
@@ -743,7 +745,7 @@ public static class InterpreterSupport
             ManaDoesntEmpty { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "ManaDoesntEmpty.Duration",
             Repeat { ForEach: not null } => "Repeat.ForEach",
             SpendManaAsThough { For: null or { Count: 0 } } => "SpendManaAsThough.For",
-            DamageOrLifeTotal total when !(total is { Unit: "Damage", Change: "Prevented", When: "ThisWay" } || total is { Unit: "Damage", Change: "Dealt", When: "ThisTurn" } && (total.By is not null || total.To is not null) || total is { Unit: "Life", Change: "Lost" or "Gained", When: null } || total is { When: "ThisTurn", Player: not null } && (total.Unit == "Life" && total.Change is "Gained" or "Lost" || total.Unit == "Damage" && total.Change == "Dealt")) => $"DamageOrLifeTotal.{total.Unit}{total.Change}{total.When}",
+            DamageOrLifeTotal total when !(total is { Unit: "Damage", Change: "Prevented", When: "ThisWay" } || total is { Unit: "Damage", Change: "Dealt", When: "ThisTurn" } && (total.By is not null || total.To is not null) || total is { Unit: "Life", Change: "Lost" or "Gained", When: null or "ThisWay" } || total is { When: "ThisTurn", Player: not null } && (total.Unit == "Life" && total.Change is "Gained" or "Lost" || total.Unit == "Damage" && total.Change == "Dealt")) => $"DamageOrLifeTotal.{total.Unit}{total.Change}{total.When}",
             RedirectDamage { Duration: { } redirectFor } when !Keeps(redirectFor) => $"RedirectDamage.Duration[{Describe(redirectFor)}]",
             PreventDamage { Duration: { } duration } when !Keeps(duration) => $"PreventDamage.Duration[{Describe(duration)}]",
             CostModification { Action: "Activate", Spells: SelfAbility } => null,

@@ -408,7 +408,7 @@ public static class Quantities
             case Special { Kind: "LowestAmongPlayers" }:
                 return ctx.State.PlayersInGame.Min(p => ctx.State.Player(p).Life);
             // "Whenever you lose life, … for each 1 life you lost": the life of the event that set the ability off.
-            case DamageOrLifeTotal { Unit: "Life", Change: "Lost" or "Gained", When: null }:
+            case DamageOrLifeTotal { Unit: "Life", Change: "Lost" or "Gained", When: null or "ThisWay" }:
                 return ctx.LastAmount;
             case Special { Kind: "TwiceX" }:
                 return ctx.X * 2;

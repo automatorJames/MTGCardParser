@@ -3422,8 +3422,13 @@ public sealed partial class Game
         }
         // "You may have this creature enter as a copy of any creature on the battlefield."
         foreach (var line in obj.Card.Abilities.OfType<EffectLine>())
-            if (line.Effect is BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } } || EntersAsCopyThenGains(line.Effect))
+            if (line.Effect is BecomeCopy { Verb: "EntersAs" } or Optional { Effect: BecomeCopy { Verb: "EntersAs" } }
+                or Conditional { Then: Optional { Effect: BecomeCopy { Verb: "EntersAs" } } } || EntersAsCopyThenGains(line.Effect))
                 onEntry.Add(GainsAsExceptions(line.Effect));
+            // "As this creature enters, you may reveal any number of other artifact cards from your hand" (Arsenal Thresher):
+            // runs before the "enters with a +1/+1 counter for each card revealed this way" step so it sees what was revealed.
+            else if (line.Effect is Optional { Effect: AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["EntersTheBattlefield" or "Enters"] }, Effect: var asEnters } } opt)
+                onEntry.Insert(0, opt with { Effect = asEnters });
             // "You may have this land enter tapped as a copy of any land on the battlefield": asked as it enters, and tapped if so.
             else if (line.Effect is Optional { Effect: BecomeCopy { Verb: "EntersTappedAs" } tappedCopy }
                 && Decide(new YesNo(controller, $"Have {obj.Card.Name} enter tapped as a copy?")).Yes)
