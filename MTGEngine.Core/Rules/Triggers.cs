@@ -1024,6 +1024,8 @@ public static class Triggers
                     Subject(trigger, intoTheirs.Object, source, after, before, judgedIn: Zone.Graveyard) is { Fires: true } theirs ? theirs with { Subject = TargetRef.Of(theirCard.Owner), Bound = intoTheirs.Object } : null,
                 "LeavesTheBattlefield" or "LeaveTheBattlefield" or "LeavesTheBattlefieldWithoutDying" when evt is ZoneMoved { From: Zone.Battlefield } leaves =>
                     Subject(trigger, leaves.Object, source, after, before),
+                "PhasesOut" when evt is PhaseChanged { Out: true } phased =>
+                    Subject(trigger, phased.Object, source, after, before),
                 "IsReturnedToHand" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } bounced =>
                     Subject(trigger, bounced.Object, source, after, before),
                 // "Whenever this creature evolves", "… trains", "… enlists a creature": its evolve, training or enlist ability was carried out.
