@@ -131,7 +131,7 @@ public sealed partial class Game
                 return;
         }
 
-        if (alternative == ForetoldCast && ForetellCost(card) is { } foretold)
+        if (alternative == ForetoldCast && (ForetellCost(card) ?? ForetoldCost(obj)) is { } foretold)
         {
             options.Add("Foretold");
             if (!PlanAdditional(foretold, player, id, 0, ref mana, actions, options))
@@ -152,7 +152,7 @@ public sealed partial class Game
                 return;
         }
 
-        if (alternative == MadnessCast && KeywordCost(card, "Madness") is { } madness)
+        if (alternative == MadnessCast && (KeywordCost(card, "Madness") ?? (obj.Chosen(MadnessCostChoice) is { } givenMadness ? new PayMana([givenMadness]) : null)) is { } madness)
         {
             options.Add("Madness");
             if (!PlanAdditional(madness, player, id, 0, ref mana, actions, options))
@@ -245,11 +245,16 @@ public sealed partial class Game
             }
 
         // Replicate: the replicate cost may be paid any number of times; the spell is copied once for each as it's cast (CastKeywordTriggers).
-        foreach (var replicate in OptionalCosts(card, "Replicate"))
+        // Replicate given to the spell ("each instant and sorcery spell you cast has replicate. the replicate cost is equal to its
+        // mana cost") is an instance of its own, paid apart from the card's; the payments of all of them are counted together.
+        var replicated = 0;
+        var grantedReplicates = GrantedKeywords(State, obj, player).Where(k => CardDefinition.Normalize(k.Keyword) == "Replicate" && k.Cost is PayMana)
+            .Select(k => ManaCost.Parse(string.Concat(((PayMana)k.Cost).Symbols)).WithX(x));
+        foreach (var replicate in OptionalCosts(card, "Replicate").Concat(grantedReplicates).ToList())
             for (var times = 0; ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(replicate), null)) && Decide(new YesNo(player, $"Pay replicate {replicate} (paid {times} times so far)?")).Yes; times++)
             {
                 mana = mana.Plus(replicate);
-                options.Add(times == 0 ? "Replicated" : $"Replicated{times + 1}");
+                options.Add(++replicated == 1 ? "Replicated" : $"Replicated{replicated}");
             }
 
         // "Buyback costs cost {2} less."
@@ -626,7 +631,10 @@ public sealed partial class Game
         return true;
     }
 
-    /// <summary>Teamwork N, decided as the spell is cast: the caster may tap creatures they control with total power N or more (the strongest first), recorded as "Teamwork".</summary>
+    /// <summary>
+    /// Teamwork N, decided as the spell is cast: the caster may tap creatures they control with total power N or more, chosen
+    /// one at a time (the strongest offered first) until there's enough, recorded as "Teamwork".
+    /// </summary>
     void PlanTeamwork(CardDefinition card, PlayerId player, ImmutableHashSet<string>.Builder options)
     {
         if (KeywordAmount(card, "Teamwork") is not { } power)
@@ -635,12 +643,16 @@ public sealed partial class Game
         if (untapped.Sum(x => Characteristics.Of(State, x).Power) < power || !Decide(new YesNo(player, $"Teamwork {power}: tap creatures with total power {power} or more to cast {card.Name} using teamwork?")).Yes)
             return;
         var total = 0;
-        foreach (var creature in untapped)
+        while (total < power && untapped.Count > 0)
         {
-            if (total >= power)
-                break;
+            var candidates = untapped.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+            var picked = Decide(new ChooseTargets(player, $"Teamwork {power}: tap a creature ({total} power tapped so far)", candidates, 1, 1)).Targets?.FirstOrDefault(candidates.Contains) ?? candidates[0];
+            var creature = untapped.First(x => x.Id == picked.Object.Value);
+            untapped.Remove(creature);
             total += Characteristics.Of(State, creature).Power;
             Emit(new Tapped(creature.Id));
+            // "Whenever this creature becomes tapped to pay a teamwork cost."
+            Emit(new KeywordActionTaken("Teamwork", player, creature.Id));
         }
         options.Add("Teamwork");
     }

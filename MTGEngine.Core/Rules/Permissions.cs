@@ -270,6 +270,11 @@ public sealed partial class Game
         from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Duration: null, From.Zone: nameof(Zone.Graveyard), Plays.Count: > 0, Using: KeywordCost { Keyword.Keyword: var keyword } }
         && from.Plays.All(x => x.What is Self) && _keywordCasts.Any(x => x.Keyword == keyword) ? keyword : null;
 
+    /// <summary>"You may cast creature spells from your graveyard using their sneak abilities": read where sneak is offered (Game.SneakActions).</summary>
+    public static bool SneakFromGraveyard(MayPlayFrom from) =>
+        from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Duration: null, From.Zone: nameof(Zone.Graveyard), From.Owner: null or PlayerSelector { Kind: PlayerKind.You }, Plays.Count: > 0, Using: KeywordCost { Keyword.Keyword: "Sneak" } }
+        && from.Plays.All(x => x.Verb == "Cast" && x.What is ObjectSelector);
+
     /// <summary>Whether <paramref name="keyword"/> is a cost a card may be cast for from its graveyard when it says so ("using its blitz ability").</summary>
     public static bool CastFromGraveyardFor(string keyword) => _keywordCasts.Any(x => x.Keyword == keyword);
 

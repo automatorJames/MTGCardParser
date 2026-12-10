@@ -1277,7 +1277,7 @@ public sealed partial class Game
     bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player, Effect effect = null)
     {
         var traits = Characteristics.Of(State, source);
-        foreach (var cost in Flatten(costs))
+        foreach (var cost in CostsAsPaid(costs, player))
             switch (cost)
             {
                 case TapSelf:
@@ -1352,6 +1352,38 @@ public sealed partial class Game
         return offered && !State.ThisTurnEventList.OfType<AbilityActivated>().Any(x => x.Item.Controller == player && x.Item.Source is { } equipment
             && x.Item.Effects.Any(e => e is Attach { Attachment: Self })
             && (State.Object(equipment) ?? State.LastKnownOf(equipment)) is { } equipped && Characteristics.Of(State, equipped).Subtypes.Contains("Equipment"));
+    }
+
+    /// <summary>
+    /// "You may pay {0} rather than pay the echo cost for permanents you control", "as long as you have seven or more cards in
+    /// hand, you may pay {0} rather than pay cycling costs": the cost a permanent <paramref name="player"/> controls offers in
+    /// place of a keyword's, while its condition holds; null when none does.
+    /// </summary>
+    internal Cost KeywordCostOffered(PlayerId player, string keyword)
+    {
+        foreach (var holder in State.Battlefield.Where(x => x.Controller == player).ToList())
+            foreach (var ability in Characteristics.AbilitiesOf(State, holder))
+                switch (ability)
+                {
+                    case AlternativeCost { Spells: null, If: null } alternative when alternative.Replaces == keyword:
+                        return alternative.Cost;
+                    case StaticAbility { Effect: AlternativeCostOffer { Alternative: { Spells: null, If: null } offer } } standing when offer.Replaces == keyword
+                        && (standing.While is null || Conditions.Evaluate(standing.While, EffectContext.Snapshot(State, player, holder.Id)) == true):
+                        return offer.Cost;
+                }
+        return null;
+    }
+
+    /// <summary>
+    /// An activated ability's costs as <paramref name="player"/> pays them: with "you may pay {0} rather than pay cycling costs"
+    /// standing, a cycling ability's cost is only discarding the card (paying nothing is never worse, so it's always taken).
+    /// </summary>
+    List<Cost> CostsAsPaid(IReadOnlyList<Cost> costs, PlayerId player)
+    {
+        var flat = Flatten(costs).ToList();
+        return flat.Any(x => x is DiscardThis { Cycling: true }) && KeywordCostOffered(player, "Cycling") is PayMana { Symbols: ["{0}"] }
+            ? flat.Where(x => x is DiscardThis).ToList()
+            : flat;
     }
 
     /// <summary>An activated ability's mana cost after "this ability costs {1} less to activate for each …" on its permanent.</summary>
@@ -1711,6 +1743,9 @@ public sealed partial class Game
     /// <summary>The alternative index that marks casting for a madness cost.</summary>
     const int MadnessCast = -4;
 
+    /// <summary>The madness cost a card was given in the hand, kept on it in exile for casting it.</summary>
+    const string MadnessCostChoice = "MadnessCost";
+
     /// <summary>A card's flashback cost, if it has flashback.</summary>
     static Cost FlashbackCost(CardDefinition card) => KeywordCost(card, "Flashback");
 
@@ -1720,13 +1755,16 @@ public sealed partial class Game
     /// </summary>
     Cost FlashbackCostOf(GameObject card) =>
         FlashbackCost(card.Card) ?? (Characteristics.Of(State, card).HasKeyword("Flashback")
-            ? GrantedInZone(State, card).Where(x => x.Keyword == "Flashback").Select(x => x.Cost).FirstOrDefault(x => x is not null) ?? new PayMana([card.Card.ManaCost.ToString()])
+            ? GrantedInZone(State, card).Where(x => x.Keyword == "Flashback").Select(x => x.Cost).FirstOrDefault(x => x is not null) ?? ItsManaCost(card.Card)
             : null);
+
+    /// <summary>A cost "equal to its mana cost": none for a card with no mana cost (Ancestral Vision), which can't pay it (rule 118.6).</summary>
+    static PayMana ItsManaCost(CardDefinition card) => card.NoManaCost ? null : new PayMana([card.ManaCost.ToString()]);
 
     /// <summary>A card's harmonize cost: its own, or its mana cost when harmonize was given to it ("its harmonize cost is equal to its mana cost").</summary>
     Cost HarmonizeCostOf(GameObject card) =>
         KeywordCost(card.Card, "Harmonize") ?? (Characteristics.Of(State, card).HasKeyword("Harmonize")
-            ? GrantedInZone(State, card).Where(x => x.Keyword == "Harmonize").Select(x => x.Cost).FirstOrDefault(x => x is not null) ?? new PayMana([card.Card.ManaCost.ToString()])
+            ? GrantedInZone(State, card).Where(x => x.Keyword == "Harmonize").Select(x => x.Cost).FirstOrDefault(x => x is not null) ?? ItsManaCost(card.Card)
             : null);
 
     /// <summary>"You may cast this spell as though it had flash if you pay {2} more to cast it": the extra, if the card says so.</summary>
@@ -1904,7 +1942,8 @@ public sealed partial class Game
         // much as can be paid for at most (an X the ability defines is no choice: ActivationCost has filled it in).
         var x = 0;
         var xInCost = false;
-        if (Flatten(ability.Costs).OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
+        var costsPaid = CostsAsPaid(ability.Costs, player);
+        if (costsPaid.OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
         {
             xInCost = true;
             var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect));
@@ -1918,7 +1957,7 @@ public sealed partial class Game
 
         List<TargetRef> paid = [];
         Dictionary<string, ImmutableList<TargetRef>> costBindings = [];
-        foreach (var cost in Flatten(ability.Costs))
+        foreach (var cost in costsPaid)
             switch (cost)
             {
                 case TapSelf:
@@ -3795,9 +3834,13 @@ public sealed partial class Game
             return;
         }
         // Madness: the card is discarded into exile, and its owner may cast it for its madness cost; if not, it goes to the graveyard.
-        if (State.Object(id) is { IsToken: false } discarded && KeywordCost(discarded.Card, "Madness") is { } madness)
+        // Madness given to the card in the hand ("each vampire creature card you own that isn't on the battlefield has madness. the
+        // madness cost is equal to its mana cost") is the cost it's cast for from exile, as it was when it was discarded.
+        if (State.Object(id) is { IsToken: false } discarded && KeywordCost(WithGranted(discarded), "Madness") is { } madness)
         {
             MoveToZone(id, Zone.Exile);
+            if (KeywordCost(discarded.Card, "Madness") is null && madness is PayMana { Symbols: var given } && State.Object(id) is { Zone: Zone.Exile })
+                Emit(new ChoiceRecorded(id, MadnessCostChoice, string.Concat(given)));
             if (State.Object(id) is { Zone: Zone.Exile } exiled && AdditionalPayable(madness, player, id, 0) && TargetsAvailable(SpellSlots(exiled.Card), player, id)
                 && Decide(new YesNo(player, $"Cast {exiled.Card.Name} for its madness cost?")).Yes)
                 Cast(id, player, 0, alternative: MadnessCast);

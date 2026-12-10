@@ -22,7 +22,26 @@ public sealed partial class Game
                 && kinds.Any(x => x.Value == "Spell") && (pump.Duration is not DuringPhase during || Characteristics.PhaseHolds(during.Phase, state, source))
                 && Filters.Matches(state, filter, asSpell, source.Controller, source.Id))
                 foreach (var keyword in given)
-                    yield return keyword;
+                    yield return CostedFor(keyword, spell.Card);
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<KeywordInstance, System.Collections.Concurrent.ConcurrentDictionary<string, KeywordInstance>> _costed = new();
+
+    /// <summary>
+    /// A keyword given with the card's own mana cost as its cost ("each creature card in your graveyard has scavenge. the
+    /// scavenge cost is equal to its mana cost", "its foretell cost is equal to its mana cost reduced by {2}"): the mana cost
+    /// the card has when it's read, as a mana cost of its own. A card with no mana cost can't pay it (rule 118.6), so it has
+    /// the keyword with no cost, which nothing pays. The same instance each time for the same cost, so what the keyword
+    /// does is worked out once (<see cref="GrantedAbilities"/>).
+    /// </summary>
+    internal static KeywordInstance CostedFor(KeywordInstance keyword, CardDefinition card)
+    {
+        if (keyword.Cost is not PayManaCostOf { Of: null or Self or Reference } its)
+            return keyword;
+        var mana = card.NoManaCost ? null : card.ManaCost;
+        if (mana is not null && its.Less is { Count: > 0 } less)
+            mana = mana.AdjustGeneric(-ManaCost.Parse(string.Concat(less)).ManaValue);
+        return _costed.GetValue(keyword, _ => new()).GetOrAdd(mana?.ToString() ?? "", text => keyword with { Cost = mana is null ? null : new PayMana([text]) });
     }
 
     /// <summary>
@@ -37,14 +56,14 @@ public sealed partial class Game
         // "That card gains flashback {0} until end of turn": a lasting grant on the card, with its cost.
         foreach (var lasting in state.Temporary.Where(x => x.Target == card.Id && x.KeywordCosts is not null && x.ActiveIn(state)))
             foreach (var keyword in lasting.KeywordCosts)
-                yield return keyword;
+                yield return CostedFor(keyword, card.Card);
         foreach (var (effect, source) in Characteristics.ActiveStatics(state))
             // "During your turn, each lesson card in your graveyard has flashback {1}": only in that turn.
             if (effect is Pump { Remove: false, Keywords: { Count: > 0 } given, Objects: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any, Filter: { Zone: { } zone } filter } } pump
                 && zone.Zone == where && (pump.Duration is not DuringPhase during || Characteristics.PhaseHolds(during.Phase, state, source))
                 && Filters.Matches(state, filter, card, source.Controller, source.Id, withStatics: false))
                 foreach (var keyword in given)
-                    yield return keyword;
+                    yield return CostedFor(keyword, card.Card);
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<KeywordInstance, ImmutableList<Ability>> _grantedAbilities = new();

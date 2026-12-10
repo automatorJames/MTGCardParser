@@ -966,6 +966,12 @@ public static class Triggers
                     Subject(trigger, fromGraveyard.Object, source, after, before: null, under: trigger.UnderControlOf),
                 "EntersFromYourGraveyard" when evt is ZoneMoved { To: Zone.Battlefield, From: Zone.Graveyard } fromYours && after.Object(fromYours.Object)?.Owner == source.Controller =>
                     Subject(trigger, fromYours.Object, source, after, before: null, under: trigger.UnderControlOf),
+                // "Whenever this creature becomes tapped to pay a teamwork cost" (Game.PlanTeamwork).
+                "BecomesTappedToPayATeamworkCost" when evt is KeywordActionTaken { Keyword: "Teamwork", Object: { } teamed } =>
+                    Subject(trigger, teamed, source, after, before: null, under: trigger.UnderControlOf),
+                // "Whenever a permanent you control enters from exile."
+                "EntersFromExile" when evt is ZoneMoved { To: Zone.Battlefield, From: Zone.Exile } fromExile =>
+                    Subject(trigger, fromExile.Object, source, after, before: null, under: trigger.UnderControlOf),
                 // "When this creature enters from your hand": put onto the battlefield from there (ninjutsu), not cast.
                 "EntersFromYourHand" when evt is ZoneMoved { To: Zone.Battlefield, From: Zone.Hand } fromHand && after.Object(fromHand.Object)?.Owner == source.Controller =>
                     Subject(trigger, fromHand.Object, source, after, before: null, under: trigger.UnderControlOf),

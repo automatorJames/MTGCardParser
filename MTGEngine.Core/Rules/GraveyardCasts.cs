@@ -93,13 +93,21 @@ public sealed partial class Game
         new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Tapped", Vocabulary: "TapState")], Controller: new Controlled(new PlayerSelector(PlayerKind.You)))),
         new ZoneRef(nameof(Zone.Hand))));
 
-    /// <summary>The cards <paramref name="player"/> could cast for their sneak cost now: on their turn, once blockers are declared, with an unblocked attacker.</summary>
+    /// <summary>
+    /// The cards <paramref name="player"/> could cast for their sneak cost now: on their turn, once blockers are declared, with an
+    /// unblocked attacker; from the hand, and from the graveyard where a permanent of theirs says so ("you may cast creature
+    /// spells from your graveyard using their sneak abilities"), with the sneak the card has there.
+    /// </summary>
     IEnumerable<LegalAction> SneakActions(PlayerId player)
     {
         if (State.Step != Step.DeclareBlockers || State.ActivePlayer != player || !AdditionalPayable(_sneakReturn, player, default, 0))
             yield break;
-        foreach (var obj in State.Player(player).Hand.Select(State.Object).Where(x => x is not null).ToList())
-            if (KeywordCost(obj.Card, "Sneak") is { } cost && !Forbidden(player, obj) && AdditionalPayable(cost, player, obj.Id, 0) && KeywordCastPayable(obj, player, cost)
+        var fromGraveyard = Characteristics.StaticEffects(State).Where(x => x.Source.Controller == player && x.Effect is MayPlayFrom from && SneakFromGraveyard(from))
+            .Select(x => (Permission: (MayPlayFrom)x.Effect, x.Source)).ToList();
+        IEnumerable<GameObject> graveyard = fromGraveyard.Count == 0 ? [] : State.Player(player).Graveyard.Select(State.Object)
+            .Where(x => x is not null && fromGraveyard.Any(p => p.Permission.Plays.Any(play => PlayableBy(play, x, player, p.Source.Id))));
+        foreach (var obj in State.Player(player).Hand.Select(State.Object).Where(x => x is not null).Concat(graveyard).ToList())
+            if (KeywordCost(WithGranted(obj), "Sneak") is { } cost && !Forbidden(player, obj) && AdditionalPayable(cost, player, obj.Id, 0) && KeywordCastPayable(obj, player, cost)
                 && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
                 yield return new CastSpell(obj.Id, 0, Alternative: SneakCast);
     }
@@ -122,8 +130,9 @@ public sealed partial class Game
         // Harmonize: from the graveyard for its harmonize cost, less the power of a creature tapped for it.
         if (HarmonizeCostOf(obj) is { } harmonize && HarmonizePayable(obj, player, harmonize))
             yield return new CastSpell(obj.Id, 0, Alternative: HarmonizeCast);
-        // Mayhem: from the graveyard for its mayhem cost, if it was discarded this turn.
-        if (KeywordCost(obj.Card, "Mayhem") is { } mayhem && State.ThisTurnEventList.OfType<Discarded>().Any(x => x.Card == obj.Id) && AdditionalPayable(mayhem, player, obj.Id, 0) && KeywordCastPayable(obj, player, mayhem))
+        // Mayhem: from the graveyard for its mayhem cost, if it was discarded this turn; its own, or one it's given there
+        // ("each nonland card in your graveyard has mayhem. the mayhem cost is equal to its mana cost").
+        if (KeywordCost(WithGranted(obj), "Mayhem") is { } mayhem && State.ThisTurnEventList.OfType<Discarded>().Any(x => x.Card == obj.Id) && AdditionalPayable(mayhem, player, obj.Id, 0) && KeywordCastPayable(obj, player, mayhem))
             yield return new CastSpell(obj.Id, 0, Alternative: MayhemCast);
     }
 

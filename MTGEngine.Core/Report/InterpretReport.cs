@@ -221,7 +221,7 @@ public static class InterpreterSupport
     static readonly HashSet<string> _objectEvents =
     [
         "EntersTheBattlefield", "CountersRemoved", "TimeCounterRemovedWhileExiled", "EntersTransformed", "BecomesCrewed", "BecomesRenowned", "IsReturnedToHand", "DealsCombatDamageToEnchantedPlayer", "IsReturnedToYourHandFromTheBattlefield", "IsReturnedToAPlayersHand",
-        "IsPutIntoAGraveyardFromAnywhereOtherThanTheBattlefield", "PutIntoAnOpponentsGraveyardFromTheirLibrary", "PutIntoExile", "ExiledFromYourGraveyard", "DealsDamageToACreatureOrOpponent", "PutIntoAGraveyardFromAnywhere", "IsReturnedToYourHand", "Evolves", "Trains", "EnlistsACreature", "Fights", "DealsDamageToOneOrMoreCreatures", "DealsCombatDamageToOneOrMoreBlockingCreatures", "BecomesSaddled", "BlocksTwoOrMoreCreatures", "DealsNoncombatDamageToAnOpponent", "ExiledFromGraveyardsOrTheBattlefield", "ControlLost", "ControlGained", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "EntersFromYourHand", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
+        "IsPutIntoAGraveyardFromAnywhereOtherThanTheBattlefield", "PutIntoAnOpponentsGraveyardFromTheirLibrary", "PutIntoExile", "ExiledFromYourGraveyard", "DealsDamageToACreatureOrOpponent", "PutIntoAGraveyardFromAnywhere", "IsReturnedToYourHand", "Evolves", "Trains", "EnlistsACreature", "Fights", "DealsDamageToOneOrMoreCreatures", "DealsCombatDamageToOneOrMoreBlockingCreatures", "BecomesSaddled", "BlocksTwoOrMoreCreatures", "DealsNoncombatDamageToAnOpponent", "ExiledFromGraveyardsOrTheBattlefield", "ControlLost", "ControlGained", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "EntersFromYourHand", "EntersFromExile", "BecomesTappedToPayATeamworkCost", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
         "IsPutIntoAGraveyard", "LeavesTheBattlefield", "LeavesTheBattlefieldWithoutDying", "IsPutIntoExileFromTheBattlefield", "Attacks", "AttacksOrBlocks",
         "CrewsAVehicle", "SaddlesAMount", "PutIntoAGraveyardFromALibrary", "AttacksAlone", "AttacksAPlayerAlone", "AttacksYou", "AttacksAPlayer", "AttacksYouOrAPlaneswalkerYouControl", "AttacksAPlaneswalker", "AttacksABattle", "PutIntoYourGraveyardFromAnywhere", "PutIntoYourGraveyardFromYourLibrary", "PutIntoAnOpponentsGraveyardFromAnywhere", "DealsCombatDamageToAPlayerOrBattle", "AttacksAndIsntBlocked", "BecomesMonstrous", "Blocks", "BlocksOrBecomesBlocked", "BlocksACreature", "BecomesBlocked", "BecomesTapped",
         "BecomesUntapped", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToYou",
@@ -394,6 +394,9 @@ public static class InterpreterSupport
             // "As long as …, you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn" (Game.FirstEquipFree).
             else if (node is AlternativeCostOffer { Alternative: { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } freeEquip)
                 replaced.Add(freeEquip);
+            // "As long as you have seven or more cards in hand, you may pay {0} rather than pay cycling costs" (Game.CostsAsPaid).
+            else if (node is AlternativeCostOffer { Alternative: { Replaces: "Cycling", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } freeCycling)
+                replaced.Add(freeCycling);
         // "As this creature enters or is turned face up": read as it enters (Game.EntryReplacements) and as it's turned up (Game.TurnFaceUp), not matched as a trigger.
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is AsEventHappens { When: ObjectEvent { Subject: null or Self, Events: ["EntersOrIsTurnedFaceUp"] } asFaceUp })
@@ -439,6 +442,12 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is EffectEvent { Effect: PutCounters { Counters.Kind: null } ofAnyKind })
                 replaced.Add(ofAnyKind);
+            // "You may cast creature spells from your graveyard using their sneak abilities": the sneak the cards have there (Game.SneakActions).
+            else if (node is MayPlayFrom { Using: KeywordCost sneaking } sneak && Game.SneakFromGraveyard(sneak))
+                replaced.Add(sneaking);
+            // "Whenever you foretell a card": the special action, seen as it's taken (Game.Foretell), not a keyword action done.
+            else if (node is EffectEvent { Effect: KeywordAction { Actions: [{ Keyword: "Foretell" }], Objects: null } foretold })
+                replaced.Add(foretold);
         // "Unless its controller has this deal 5 damage to them": the damage is the payment (Interpreter UnlessPaid).
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is UnlessPaid { Payment: { Cost: ActionCost { Action: DealDamage { Portions: [{ To: null or Reference }] } } damage } taken })
@@ -682,6 +691,7 @@ public static class InterpreterSupport
             CantBeTargeted { Objects: Union { Members: var members } } when members.Any(x => x is PlayerSelector) => "CantBeTargeted.Players",
             CantBeTargeted { Duration: { } duration } when !Keeps(duration) => $"CantBeTargeted.Duration[{Describe(duration)}]",
             EffectEvent { Effect: not (Draw or Sacrifice or Discard or PlayCard { Card: ObjectSelector } or PutCounters { Objects: null or Self or ObjectSelector, Counters: not null } or DealDamage { Portions.Count: 1, Source: null or Self or ObjectSelector } or KeywordAction { Actions.Count: 1, Objects: null or ObjectSelector } or ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector } or Tap { Objects: ObjectSelector } or EntersBattlefield { Objects: ObjectSelector, States: ["Tapped"], With: null or { Count: 0 } } or Shuffle or Untap { During: DuringPhase { Phase.Phase: "UntapStep" or "Untap" } } or CreateTokens { Token: TokenSpec { Predefined: not null } } or Pump { Objects: Self, Keywords.Count: > 0, Power: null, Toughness: null, Remove: false } or Phasing { Objects: null or Self or ObjectSelector, Direction: "In" or "Out" } or BecomesAspect { Objects: null or Self, Aspects: [{ Value: "Plotted" }] }) } effectEvent => $"EffectEvent.{effectEvent.Effect?.GetType().Name}",
+            EffectEvent { Effect: KeywordAction { Actions: [{ Keyword: "Foretell" }], Objects: null } } => null,
             EffectEvent { Effect: KeywordAction { Actions: [var acted] } } when !KeywordActions.Supported.Contains(acted.Keyword) => $"EffectEvent.KeywordAction.{acted.Keyword}",
             EffectEvent { Effect: DealDamage { Portions: [{ To: not (null or Self or PlayerSelector or ObjectSelector or Union { Members: [PlayerSelector or ObjectSelector, PlayerSelector or ObjectSelector] }) } or { Amount: not (null or Bound { Value: Fixed }) }] } } => "EffectEvent.DealDamage.Portion",
             CombatRestriction { Duration: { } duration } when !Keeps(duration) => $"CombatRestriction.Duration[{Describe(duration)}]",
@@ -701,6 +711,10 @@ public static class InterpreterSupport
             AdditionalCost { Spells: not Self } => "AdditionalCost.Spells",
             // "You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn" (Game.FirstEquipFree).
             AlternativeCost { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } => null,
+            // "You may pay {0} rather than pay the echo cost for permanents you control": offered as echo is paid (Interpreter, UnlessPaid).
+            AlternativeCost { Replaces: "Echo", Cost: PayMana, If: null, Spells: null } => null,
+            // "You may pay {0} rather than pay cycling costs": what a standing offer offers (Game.CostsAsPaid).
+            AlternativeCost { Replaces: "Cycling", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } => null,
             AlternativeCost { Replaces: not "ThisSpellsManaCost" } alternative when !(alternative.Replaces is "Mana" or "ItsManaCost" && alternative.Spells is ObjectSelector) => $"AlternativeCost.{alternative.Replaces}",
             Convoke { Spells: not (null or Self or ObjectSelector) } => "Convoke.Spells",
             // "All lands lose all abilities except mana abilities": the one exception kept (Characteristics).
@@ -720,7 +734,7 @@ public static class InterpreterSupport
             BecomesAspect { Negated: false } aspect when aspect.Aspects.FirstOrDefault(x => !AspectHandled(x)) is { } unhandled => $"BecomesAspect[{unhandled.Vocabulary}]",
             PreventDamage { Amount: Special { Kind: "ThatMuch" } } => "PreventDamage.ThatMuch",
             RedirectDamage { Amount: Special { Kind: not "All" } } => "RedirectDamage.Amount",
-            MayPlayFrom from when !Game.PlayFromHandled(from) => "MayPlayFrom",
+            MayPlayFrom from when !Game.PlayFromHandled(from) && !Game.SneakFromGraveyard(from) => "MayPlayFrom",
             // "You may spend white mana as though it were mana of any color" (a kind of mana) and the static form aren't read; the permission form is.
             SpendManaAsThough { Spent: not (null or "AnyType") } => "SpendManaAsThough.Spent",
             ActivateAnyTime anyTime when !Game.AnyTimeRead(anyTime) && !Game.ForetellAnyTurnRead(anyTime) => "ActivateAnyTime",
@@ -780,6 +794,7 @@ public static class InterpreterSupport
         {
             Pump { Duration: null } => true,
             AlternativeCostOffer { Alternative: { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } => true,
+            AlternativeCostOffer { Alternative: { Replaces: "Cycling", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } => true,
             // "Those spells cost {g} less to cast if you paid life this way": the reduction half of a life-for-mana pair (Game.TakeLifeForMana).
             CostModification { Change: "Less", Action: "Cast", Condition: OutcomeCondition { Result: "Did" }, Spells: Reference, Amount.Symbols.Count: 1 } => true,
             CantBeRegenerated { Duration: null or ThisTurn } => true,
@@ -821,7 +836,7 @@ public static class InterpreterSupport
             Optional { Effect: CastAsThoughFlash { Extra: null }, Chooser: PlayerSelector { Kind: PlayerKind.AnyPlayer } } => true,
             // "As long as …, you may cast this spell as though it had flash", "you may look at the top card of your library any time", "you may play lands from the top of your library": the permission is the static (CardDefinition.AsStatic).
             Optional { Effect: CastAsThoughFlash { Extra: null } or LookAt } => true,
-            Optional { Effect: MayPlayFrom permitted } => Game.PlayFromHandled(permitted),
+            Optional { Effect: MayPlayFrom permitted } => Game.PlayFromHandled(permitted) || Game.SneakFromGraveyard(permitted),
             Optional { Effect: ExtraLandPlays { EachTurn: true, Duration: null, Count: Fixed or Special { Kind: "AnyNumber" } } } => true,
             // Attack and block taxes, paid as attackers or blockers are declared.
             UnlessPaid { Effect: CombatRestriction { Cant: var taxed, If: null, Modifiers: null or { Count: 0 } }, Payment: { Cost: PayMana or ActionCost, Player: null } } when taxed.All(x => x is "Attack" or "Block" or "BeBlocked") => true,
@@ -876,7 +891,7 @@ public static class InterpreterSupport
             PlayOnlyWhen only => Game.PlayTimeRead(only),
             KeepUnspentMana { Player: null or PlayerSelector } => true,
             CantEnterBattlefield { Objects: ObjectSelector } => true,
-            MayPlayFrom from => Game.PlayFromHandled(from),
+            MayPlayFrom from => Game.PlayFromHandled(from) || Game.SneakFromGraveyard(from),
             Replacement replacement => Game.DamageModifier(replacement) is not null || Game.StatedShield(replacement) is not null || Game.IsDrawReplacement(replacement) || Game.IsStandingReplacement(replacement),
             CostModification { Spells: Self or ObjectSelector or Union, Action: null or "Cast" } => true,
             // "… cost {x} less to cast, where x is this creature's power": the change with its x.

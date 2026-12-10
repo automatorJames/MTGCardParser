@@ -2868,6 +2868,16 @@ public static class Interpreter
                 var spentBefore = game.LastSpent;
                 // A cost paid "for each" of something that isn't mana (cumulative upkeep—pay 2 life, —sacrifice a creature): that many times over.
                 var times = unless.Payment.PerEach is { } eachOf ? Math.Max(0, Quantities.Evaluate(eachOf, ctx) ?? 1) : 1;
+                // "You may pay {0} rather than pay the echo cost for permanents you control": the other cost, offered as a choice
+                // before the keyword's own; paying it pays the echo cost.
+                if (payer is { } offeredTo && !state.Player(offeredTo).Lost && unless.Payment.Cost is KeywordCost { Keyword.Keyword: var keyword }
+                    && game.KeywordCostOffered(offeredTo, keyword) is PayMana { Symbols: var insteadSymbols } && ManaCost.Parse(string.Concat(insteadSymbols)) is var instead
+                    && ManaPayment.CanPay(state, offeredTo, instead) && game.Decide(new YesNo(offeredTo, $"Pay {instead} rather than the {keyword.ToLowerInvariant()} cost?")).Yes
+                    && game.PayMana(offeredTo, instead))
+                {
+                    game.LastOptionalTaken = true;
+                    return ctx;
+                }
                 if (payer is { } who && !state.Player(who).Lost)
                     switch (EachTime(Stated(KeywordAbilities.CostOf(unless.Payment.Cost), ctx), unless.Payment.PerEach, times))
                     {
@@ -3800,8 +3810,10 @@ public static class Interpreter
     /// What keywords an effect gives do, as abilities held with them: "gains flanking until end of turn" the flanking
     /// trigger, "becomes a 7/7 creature with ward {3}" the ward trigger (KeywordAbilities). Null when none does more than its name.
     /// </summary>
+    // A keyword whose cost is the card's mana cost ("gains embalm until end of turn. the embalm cost is equal to its mana cost")
+    // does its part where the card is, with the cost it has then (Game.GrantedInZone).
     static ImmutableList<Ability> GrantedNow(IReadOnlyList<KeywordInstance> keywords) =>
-        keywords.SelectMany(Game.GrantedAbilities).ToImmutableList() is { Count: > 0 } granted ? granted : null;
+        keywords.Where(x => x.Cost is not PayManaCostOf).SelectMany(Game.GrantedAbilities).ToImmutableList() is { Count: > 0 } granted ? granted : null;
 
     /// <summary>"Becomes the color of your choice": the choice made now, as the aspect it names.</summary>
     static Term ChosenNow(Term aspect, EffectContext ctx)

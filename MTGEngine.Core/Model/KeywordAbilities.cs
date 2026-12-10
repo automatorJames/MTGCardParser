@@ -260,10 +260,11 @@ public static class KeywordAbilities
                     new Attach(new Self(), new ObjectSelector(Quantifier.Those, new ObjectFilter()))]));
                 break;
             // Mobilize N: whenever this creature attacks, create N tapped and attacking 1/1 red Warrior tokens, each sacrificed at the beginning of the next end step.
-            case "Mobilize" when keyword.Amount is Fixed:
+            // "Mobilize x, where x is the number of creature cards in your graveyard": x counted as the trigger resolves.
+            case "Mobilize" when keyword.Amount is not null:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]),
                     new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Warrior"], Colors: ["Red"], Power: new Fixed(1), Toughness: new Fixed(1), Tapped: true, Attacking: true,
-                        Abilities: [new TriggeredAbility(new PhaseEvent(new PhaseRef("EndStep", "Beginning", Next: true)), new Sacrifice(You, new Self()))]), new Fixed(amount)));
+                        Abilities: [new TriggeredAbility(new PhaseEvent(new PhaseRef("EndStep", "Beginning", Next: true)), new Sacrifice(You, new Self()))]), keyword.Amount is Fixed ? new Fixed(amount) : keyword.Amount));
                 break;
             // Enlist: as this creature attacks, you may tap a nonattacking creature you control; when you do, add its power to this creature's until end of turn.
             case "Enlist":
@@ -376,7 +377,9 @@ public static class KeywordAbilities
             }
             case "Echo" when keyword.Cost is { } cost:
             {
-                Effect echo = new Sequence([new UnlessPaid(new Sacrifice(You, new Self()), new PayCost(cost)), new PutCounters(new Self(), new CounterSpec("echo-paid", new Fixed(1)))]);
+                // The payment is the keyword's, so "you may pay {0} rather than pay the echo cost" can be offered beside it (Interpreter, UnlessPaid).
+                Effect echo = new Sequence([new UnlessPaid(new Sacrifice(You, new Self()), new PayCost(new KeywordCost(new KeywordInstance("Echo", Cost: cost)))),
+                    new PutCounters(new Self(), new CounterSpec("echo-paid", new Fixed(1)))]);
                 // "Echo {x}, where x is your life total": x as the echo is paid.
                 if (keyword.Amount is { } x and not Fixed && cost is PayMana { Symbols: var symbols } && symbols.Any(s => s.Equals("{x}", StringComparison.OrdinalIgnoreCase)))
                     echo = new LetVariable(echo, "X", x);
@@ -509,8 +512,9 @@ public static class KeywordAbilities
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 break;
             // Transmute: {cost}, discard this card: search your library for a card with the same mana value, reveal it, put it into your hand, as a sorcery.
+            // Not cycling: "whenever you cycle a card" doesn't see it, nor does "you may pay {0} rather than pay cycling costs".
             case "Transmute" when keyword.Cost is { } cost:
-                yield return new ZoneAbility(Zone.Hand, new ActivatedAbility([cost, new DiscardThis()], new SearchLibrary(You, nameof(Zone.Library),
+                yield return new ZoneAbility(Zone.Hand, new ActivatedAbility([cost, new DiscardThis(Cycling: false)], new SearchLibrary(You, nameof(Zone.Library),
                     [new ObjectSelector(Quantifier.Count, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], With: [new CharacteristicBound(["ManaValue"], new CharacteristicOf(new Self(), "ManaValue"), Comparison.Equal)], Zone: new ZoneRef(nameof(Zone.Library))), new Fixed(1))], Reveal: true,
                     Placement: new ChangeZone(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], Qualifiers: [new Qualifier("Found", Vocabulary: "Provenance")])), new ZoneRef(nameof(Zone.Hand))),
                     Ending: new Shuffle())));
@@ -614,7 +618,7 @@ public static class KeywordAbilities
                 break;
             // Reinforce N, {cost}: {cost}, discard this card: N +1/+1 counters on target creature.
             case "Reinforce" when keyword.Cost is { } cost && keyword.Amount is Fixed:
-                yield return new ZoneAbility(Zone.Hand, new ActivatedAbility([cost, new DiscardThis()],
+                yield return new ZoneAbility(Zone.Hand, new ActivatedAbility([cost, new DiscardThis(Cycling: false)],
                     new PutCounters(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")])), new CounterSpec("+1/+1", new Fixed(amount)))));
                 break;
             // Ingest: whenever it deals combat damage to a player, that player exiles the top card of their library.
@@ -656,6 +660,8 @@ public static class KeywordAbilities
             KeywordCost { Keyword: { Keyword: "Blight", Amount: Fixed { Value: var blight } } } =>
                 new ActionCost(new PutCounters(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You))), new CounterSpec("-1/-1", new Fixed(blight)))),
             KeywordCost { Keyword: { Keyword: "CollectEvidence", Amount: Fixed { Value: var evidence } } } => new ActionCost(new CollectEvidence(evidence)),
+            // Echo's upkeep payment: the echo cost itself.
+            KeywordCost { Keyword: { Keyword: "Echo", Cost: { } echo } } => echo,
             // Waterbend {n}: paid in mana (tapping artifacts and creatures to help pay isn't offered yet, a narrower but legal payment).
             KeywordCost { Keyword: { Keyword: "Waterbend", Cost: PayMana waterbend } } => waterbend,
             // "You may waterbend {4}" as an additional cost: the keyword action's payment, as the cost it is.
