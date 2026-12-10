@@ -2220,11 +2220,13 @@ public static class Interpreter
             {
                 // "Defending player reveals the top card of their library": "their" is the one revealing.
                 var revealing = reveal.Player is PlayerSelector { Kind: not PlayerKind.You } && ctx.Acting is null && Resolver.Players(reveal.Player, ctx) is [var revealer] ? ctx with { Acting = revealer } : ctx;
-                // "You may reveal an angel card, a demon card, and/or a dragon card from among them": chosen part by part, "the rest" being what none took.
-                var shown = (reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } ? Resolver.ForEffect(reveal.What, revealing) : Resolver.Objects(reveal.What, revealing)).Select(TargetRef.Of).ToImmutableList();
+                // "You may reveal an angel card, a demon card, and/or a dragon card from among them", "reveal any number of creature cards from their hand": chosen part by part or any number.
+                var shown = (reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } or ObjectSelector { Count: Special { Kind: "AnyNumber" } }
+                    ? Resolver.ForEffect(reveal.What, revealing)
+                    : Resolver.Objects(reveal.What, revealing)).Select(TargetRef.Of).ToImmutableList();
                 if (shown.Count > 0)
                     game.Emit(new Revealed(shown.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
-                return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown, Rest = null };
+                return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown, LastAmount = shown.Count, Rest = null };
             }
 
             case RevealUntil until when until.Until is PlayerAction { What: ObjectSelector wanted }:
@@ -3267,10 +3269,14 @@ public static class Interpreter
                 List<TargetRef> found = [];
                 Dictionary<PlayerId, List<TargetRef>> foundBy = [];
                 foreach (var searcher in searching)
-                    foreach (var wanted in search.Wanted ?? [])
+                    foreach (var wanted in (search.Wanted ?? []).SelectMany(w => w is Union { Conjunction: Connective.And, Members: { } parts } ? parts : [w]))
                     {
-                        if (wanted is not ObjectSelector selector)
+                        var alternatives = wanted is Union { Conjunction: Connective.Or or Connective.AndOr, Members: { } orParts }
+                            ? orParts.OfType<ObjectSelector>().ToList()
+                            : wanted is ObjectSelector single ? [single] : [];
+                        if (alternatives.Count == 0)
                             continue;
+                        var selector = alternatives[0];
                         var all = selector.Quantifier == Quantifier.All || selector.Count is Special { Kind: "All" };
                         // "Any number of cards with that name": as many as are there, the searcher choosing which.
                         var count = selector.Count is Special { Kind: "AnyNumber" } || all ? int.MaxValue : selector.Quantifier == Quantifier.Count ? Quantities.Evaluate(selector.Count, ctx) ?? 1 : 1;
@@ -3290,14 +3296,17 @@ public static class Interpreter
                             var top = state.Player(searcher).Library.Take(depth).ToHashSet();
                             searched = searched.Where(x => x.Zone != Zone.Library || top.Contains(x.Id));
                         }
-                        var library = Filters.DistinctBy(searched.Where(x => Filters.Matches(state, (selector.Filter ?? new ObjectFilter()) with { Zone = null }, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx) || Filters.Matches(state, selector.Filter, x, searcher, ctx.Source, ctx: ctx)), selector.Filter, state, x => x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                        bool FitsAny(GameObject x) => alternatives.Any(alt =>
+                            Filters.Matches(state, (alt.Filter ?? new ObjectFilter()) with { Zone = null }, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx)
+                            || Filters.Matches(state, alt.Filter, x, searcher, ctx.Source, ctx: ctx));
+                        var library = Filters.DistinctBy(searched.Where(FitsAny), selector.Filter, state, x => x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                         var take = Math.Min(count, library.Count);
                         if (take == 0)
                             continue;
                         // "For all cards with that name": every one found.
                         // "Search that player's library for that many cards": cards of no stated quality can't fail to be found (701.19b).
-                        var plain = selector.Filter is null || selector.Filter is { Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Controller: null } && selector.Filter.Kinds is null or [] or [{ Value: nameof(ObjectKind.Card) }];
-                        var least = plain && !selector.UpTo && selector.Count is not (Bound or Special { Kind: "AnyNumber" }) ? take : 0;
+                        var plain = alternatives.Count == 1 && (selector.Filter is null || selector.Filter is { Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Controller: null } && selector.Filter.Kinds is null or [] or [{ Value: nameof(ObjectKind.Card) }]);
+                        var least = plain && !alternatives.Any(a => a.UpTo) && selector.Count is not (Bound or Special { Kind: "AnyNumber" }) ? take : 0;
                         var chosen = all ? library.ToList() : game.Decide(new ChooseTargets(chooser, "Search: choose cards", library, least, take)).Targets?.Where(library.Contains).Distinct().Take(take).ToList() ?? library.Take(take).ToList();
                         if (chosen.Count < least)
                             chosen.AddRange(library.Where(x => !chosen.Contains(x)).Take(least - chosen.Count));
