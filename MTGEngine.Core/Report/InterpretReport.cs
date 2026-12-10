@@ -738,7 +738,7 @@ public static class InterpreterSupport
             ChooseEffect { Kinds: { Count: > 0 } kinds } when kinds.FirstOrDefault(kind => kind is not ("Opponent" or "OneOfYourOpponents" or "Player" or "Number" or Choices.TwoBasicLandTypes or Interpreter.ChosenCounterKind) && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven")) is { } kind => $"ChooseEffect.{kind}",
             ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
             OfChosen chosen when !Choices.Supported.Contains(chosen.Characteristic) => $"OfChosen.{chosen.Characteristic}",
-            SharesCharacteristic shares when shares.Characteristic is not ("Name" or "ManaValue" or "Color" or "CreatureType" or "CardType" or "PermanentType" or "TotalPowerAndToughness" or Filters.ManaType)
+            SharesCharacteristic shares when shares.Characteristic is not ("Name" or "ManaValue" or "Color" or "ColorOrManaValue" or "CreatureType" or "CardType" or "PermanentType" or "TotalPowerAndToughness" or Filters.ManaType)
                 && !shares.Characteristic.StartsWith(Filters.SharedTypePrefix, StringComparison.Ordinal) => $"SharesCharacteristic.{shares.Characteristic}",
             BecomesAspect { Negated: true } negated when negated.Aspects.Any(x => !TypeChange.Removable([x]) && x is not { Vocabulary: "PermanentDesignation", Value: "Prepared" or "Suspected" }) => "BecomesAspect.Negated",
             BecomesAspect { Duration: { } duration } when !Keeps(duration) => $"BecomesAspect.Duration[{Describe(duration)}]",

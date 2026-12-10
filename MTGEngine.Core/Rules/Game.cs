@@ -874,6 +874,8 @@ public sealed partial class Game
             {
                 if (ability.Effect is CastAsThoughFlash { Extra: null } asFlash && source.Controller == player)
                 {
+                    if (ability.While is { } flashCond && Conditions.Evaluate(flashCond, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) != true)
+                        continue;
                     yield return new PlayRestriction(player, "Flash", asFlash.Spells, source.Id, source.Controller, null);
                     continue;
                 }
@@ -897,7 +899,9 @@ public sealed partial class Game
     /// <summary>Whether <paramref name="player"/> may cast <paramref name="card"/> as though it had flash ("you may cast creature spells as though they had flash").</summary>
     bool AsThoughFlash(PlayerId player, GameObject card) =>
         RestrictionsOn(player).Any(x => x.Verb == "Flash"
-            && (x.What is not ObjectSelector { Filter: var filter } || Filters.Matches(State, filter with { Zone = null }, card with { Zone = Zone.Stack, Controller = player }, x.Controller, x.Source)))
+            && (x.What is not ObjectSelector { Filter: var filter }
+                || Filters.Matches(State, filter with { Zone = null }, card with { Zone = Zone.Stack, Controller = player }, x.Controller, x.Source)
+                || (filter.Kinds?.Any(k => k.Value == nameof(ObjectKind.Card)) ?? false) && Filters.Matches(State, filter with { Zone = null }, card, x.Controller, x.Source)))
         // "As long as you control a green or blue permanent, you may cast this spell as though it had flash": the card's own rule, under its condition.
         || card.Card.Abilities.Any(a => a is StaticAbility { Effect: CastAsThoughFlash { Spells: null or Self, Extra: null }, While: { } condition }
             && Conditions.Evaluate(condition, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true);
@@ -1069,7 +1073,7 @@ public sealed partial class Game
                     actions.Add(new PlayLand(obj.Id));
                 continue;
             }
-            if (!(card.IsInstant || card.Keywords.Contains("Flash")) && !sorcerySpeed)
+            if (!(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)) && !sorcerySpeed)
                 continue;
             // "You may cast it without paying its mana cost": what is still due (additional costs, cost increases) must be affordable too.
             if (!CanAffordToCast(obj, player, permission.Free ? permission with { Cost = ManaCost.Free } : permission))
@@ -2063,6 +2067,8 @@ public sealed partial class Game
                     {
                         Sacrifice(player, pick.Object.Value);
                         paid.Add(pick);
+                        if (sacrifice.Objects is ObjectSelector { Binding: { } sacBinding })
+                            costBindings[sacBinding] = [pick];
                     }
                     break;
                 }

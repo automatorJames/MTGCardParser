@@ -518,8 +518,10 @@ public static class Quantities
                 // for, or the ability's own.
                 var counted = devotion.Of is null
                     ? ctx.State.Battlefield.Where(x => x.Controller == ctx.Controller)
-                    : (devotion.Of is Reference ? (ctx.TriggerSubject is { IsObject: true } its ? [its.Object.Value] : ctx.Source is { } own ? [own] : []) : Resolver.Objects(devotion.Of, ctx))
-                        .Select(ctx.State.Object).Where(x => x is not null);
+                    : (Resolver.Objects(devotion.Of, ctx) is { Count: > 0 } resolved
+                        ? resolved
+                        : devotion.Of is Reference ? (ctx.TriggerSubject is { IsObject: true } its ? [its.Object.Value] : ctx.Source is { } own ? [own] : []) : [])
+                        .Select(id => ctx.State.Object(id) ?? ctx.State.LastKnownOf(id)).Where(x => x is not null);
                 return counted.Sum(x => colors.Sum(c => x.Card.ManaCost.Colored.GetValueOrDefault(c)) + x.Card.ManaCost.Hybrid.Count(h => h.Any(colors.Contains)) + x.Card.ManaCost.TwoOrColors.Count(colors.Contains) + x.Card.ManaCost.Phyrexians.Count(p => p.Any(colors.Contains)));
             }
             default:

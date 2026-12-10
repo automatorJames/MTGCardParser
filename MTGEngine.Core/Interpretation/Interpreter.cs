@@ -3375,8 +3375,12 @@ public static class Interpreter
                 var from = Resolver.Objects(choose.From, ctx);
                 var pool = from.Count > 0 ? from : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
                 var candidates = pool.Where(id => state.Object(id) is { } obj && (choose.Filter is null || Resolver.PoolMatches(choose.Filter with { Zone = null }, obj, ctx))).Select(TargetRef.Of).ToImmutableList();
-                var count = Math.Min(Quantities.Evaluate(choose.Count, ctx) ?? 1, candidates.Count);
-                var picked = candidates.Count == 0 ? [] : game.Decide(new ChooseTargets(chooser, "Choose cards", candidates, choose.UpTo ? 0 : count, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
+                var anyNumber = choose.Count is Special { Kind: "AnyNumber" };
+                var count = anyNumber ? candidates.Count : Math.Min(Quantities.Evaluate(choose.Count, ctx) ?? 1, candidates.Count);
+                var min = anyNumber || choose.UpTo ? 0 : count;
+                var picked = candidates.Count == 0 ? [] : game.Decide(new ChooseTargets(chooser, "Choose cards", candidates, min, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
+                if (choose.Filter?.With?.OfType<Distinct>().Any() == true)
+                    picked = Filters.DistinctBy(picked, choose.Filter, state, x => state.Object(x.Object.Value)).ToImmutableList();
                 var rest = pool.Select(TargetRef.Of).Where(x => !picked.Contains(x)).ToImmutableList();
                 // "You choose a card from it, then choose a card from their graveyard. Exile the chosen cards": both.
                 var chosen = ctx.Chosen is { Count: > 0 } before && !picked.All(before.Contains) ? before.AddRange(picked.Except(before)) : picked;

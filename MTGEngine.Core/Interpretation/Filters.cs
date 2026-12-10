@@ -729,6 +729,7 @@ public static class Filters
                         "Name" => SameName(other, obj),
                         "ManaValue" => other.Card.ManaCost.ManaValue == obj.Card.ManaCost.ManaValue,
                         "Color" => traits.Colors.Overlaps(theirs.Colors),
+                        "ColorOrManaValue" => traits.Colors.Overlaps(theirs.Colors) || other.Card.ManaCost.ManaValue == obj.Card.ManaCost.ManaValue,
                         "CreatureType" => traits.Subtypes.Where(x => !Characteristics.IsLandType(x)).Any(theirs.Subtypes.Contains),
                         "CardType" or "PermanentType" => traits.Types.Overlaps(theirs.Types),
                         // "Target permanent an opponent controls that shares one of those types with it" after "target artifact,
