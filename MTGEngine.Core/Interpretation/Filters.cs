@@ -51,7 +51,7 @@ public static class Filters
     public const string SharedTypePrefix = "CardType:";
 
     /// <summary>Of an object's abilities (vocabulary "AbilityPresence"): "with an activated ability that isn't a mana ability", "with mana abilities".</summary>
-    public const string NonManaActivatedAbility = "NonManaActivatedAbility", ManaAbility = "ManaAbility";
+    public const string NonManaActivatedAbility = "NonManaActivatedAbility", ManaAbility = "ManaAbility", TapActivatedAbility = "TapActivatedAbility";
 
     /// <summary>A shared characteristic: "that could produce any type of mana that land could produce".</summary>
     public const string ManaType = "ManaType";
@@ -351,6 +351,8 @@ public static class Filters
             "AbilityPresence" when qualifier.Quality == ManaAbility =>
                 traits is { NoIntrinsicMana: false } && traits.Subtypes.Any(x => Colors.OfBasicLandType(x) is not null)
                 || (traits?.Abilities ?? obj.Card.Abilities).Any(x => x is ActivatedAbility { Effect: var made } && Game.IsManaEffect(made)),
+            "AbilityPresence" when qualifier.Quality == TapActivatedAbility =>
+                (traits?.Abilities ?? obj.Card.Abilities).Any(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility activated && activated.Costs.Any(c => c is TapSelf)),
             "Position" => true,
             // "The chosen creatures" (pool-supplied when positive); "other creatures" / not-chosen (negated) checks ctx.Chosen.
             "Provenance" => !qualifier.Negated || qualifier.Quality == "Chosen" && ctx?.Chosen?.Contains(TargetRef.Of(obj.Id)) == true,
@@ -612,6 +614,8 @@ public static class Filters
             // "Untap all creatures that attacked this turn": declared as an attacker this turn (not put onto the battlefield attacking).
             case ActedOn { Action: "Attacked", Span: "ThisTurn" or null }:
                 return state is not null && state.ThisTurnEventList.OfType<AttackersDeclared>().Any(x => x.Attackers.Contains(obj.Id));
+            case ActedOn { Action: "ActivatedAbility", Span: "ThisTurn" or null }:
+                return state is not null && state.ThisTurnEventList.OfType<AbilityActivated>().Any(x => x.Item.Source == obj.Id);
             // "A creature dealt damage by this creature this turn".
             case Related { Relation: Relation.DealtDamageBy } dealtBy:
             {

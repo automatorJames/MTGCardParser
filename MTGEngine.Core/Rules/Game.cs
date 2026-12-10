@@ -3159,6 +3159,8 @@ public sealed partial class Game
                 // player whose step it is stays who the step's binding names, whatever the steps between act on.
                 else if (trigger.Subject is { IsPlayer: true } stepPlayer && trigger.Ability.Trigger is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.EachPlayer, Binding: { } stepBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(stepBinding, [stepPlayer]);
+                else if (trigger.Bound is { } stateHolder && trigger.Ability.Trigger is ConditionEvent { Condition: HasCountersCondition { Holder: ObjectSelector { Binding: { } holderBinding } } })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(holderBinding, [TargetRef.Of(stateHolder)]);
                 // "Whenever you activate an ability of an artifact, … copy that ability": the ability is what the trigger's
                 // binding names, and "that ability" where nothing names it.
                 if (trigger.Activated is { } activatedAbility)
@@ -3224,7 +3226,14 @@ public sealed partial class Game
                 if (State.Stack.Any(x => x.Kind == StackKind.Triggered && x.Source == source.Id && x.AbilityIndex == index))
                     continue;
                 var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
-                if (Conditions.Evaluate(condition, ctx) == true)
+                if (condition is HasCountersCondition { Holder: ObjectSelector holder, Counters: var counters, Negated: false })
+                {
+                    var match = Resolver.Objects(holder, ctx).FirstOrDefault(id => State.Object(id) is { } obj
+                        && Filters.Matches(State, new ObjectFilter(With: [new WithCounters(counters)]), obj, source.Controller, source.Id, ctx: ctx));
+                    if (match != default)
+                        yield return new PendingTrigger(source, trigger, TargetRef.Of(match), source.Controller, AbilityIndex: index, Bound: match);
+                }
+                else if (Conditions.Evaluate(condition, ctx) == true)
                     yield return new PendingTrigger(source, trigger, null, source.Controller, AbilityIndex: index);
             }
         }

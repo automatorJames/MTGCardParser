@@ -578,7 +578,7 @@ public static class InterpreterSupport
             Qualifier { Vocabulary: "CardGroup", Quality: not ("Historic" or "Outlaw") } group => $"Qualifier[CardGroup.{group.Quality}]",
             Term { Vocabulary: "CardGroup", Value: not ("Historic" or "Outlaw") } group => $"Term[CardGroup.{group.Value}]",
             Qualifier { Vocabulary: "CountSuffix", Quality: not ("Other" or "OrMore") } suffix => $"Qualifier[CountSuffix.{suffix.Quality}]",
-            Qualifier { Vocabulary: "AbilityPresence", Quality: not ("NoAbilities" or Filters.NonManaActivatedAbility or Filters.ManaAbility) } presence => $"Qualifier[AbilityPresence.{presence.Quality}]",
+            Qualifier { Vocabulary: "AbilityPresence", Quality: not ("NoAbilities" or Filters.NonManaActivatedAbility or Filters.ManaAbility or Filters.TapActivatedAbility) } presence => $"Qualifier[AbilityPresence.{presence.Quality}]",
             Qualifier { Vocabulary: "Manner", Quality: not "AtRandom" } manner => $"Qualifier[Manner.{manner.Quality}]",
             Qualifier { Vocabulary: "Distinction", Quality: not (nameof(Distinction.Other) or nameof(Distinction.NamedThis) or nameof(Distinction.OrTied) or nameof(Distinction.NotOnTheBattlefield) or nameof(Distinction.BeyondTheFirst)) } distinction => $"Qualifier[Distinction.{distinction.Quality}]",
             Term term when term.Vocabulary != "PermanentDesignation" && term is not { Vocabulary: "SetColor" or "AllColors", Value: "AllColors" } && !_kindVocabularies.Contains(term.Vocabulary ?? "") => $"Term[{term.Vocabulary}]",
@@ -631,7 +631,7 @@ public static class InterpreterSupport
             CantPhase { Direction: not ("In" or "Out") } => "CantPhase.Direction",
             CantPhase { Duration: { } duration } when !(Keeps(duration) || duration is UntilPhase { Phase.Phase: "Turn", Phase.Part: "End", Phase.Whose: PlayerSelector { Kind: PlayerKind.You } }) => $"CantPhase.Duration[{Describe(duration)}]",
             AssignsNoCombatDamage { Duration: not (ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } => "AssignsNoCombatDamage.Duration",
-            ActedOn { Action: not ("Cast" or "Drawn" or "Discarded" or "CycledOrDiscarded" or "Sacrificed" or "PutIntoAGraveyardFromTheBattlefield" or "PutIntoAGraveyardFromLibrary" or "Descended" or "Attacked") } or ActedOn { Span: not ("ThisTurn" or null) } => "ActedOn",
+            ActedOn { Action: not ("Cast" or "Drawn" or "Discarded" or "CycledOrDiscarded" or "Sacrificed" or "PutIntoAGraveyardFromTheBattlefield" or "PutIntoAGraveyardFromLibrary" or "Descended" or "Attacked" or "ActivatedAbility") } or ActedOn { Span: not ("ThisTurn" or null) } => "ActedOn",
             DistinctCount { Aspect: not ("Color" or "Colors" or "CardType" or "CardTypes" or "CreatureType" or "CreatureTypes" or "Name" or "Names" or "BasicLandTypes" or "BasicLandType" or "ManaValues" or "ManaValue" or "ManaCosts" or "ManaCost" or "PermanentTypes" or "Power" or "Powers" or "CounterKinds" or "CounterKind") } distinct => $"DistinctCount.{distinct.Aspect}",
             DistributeCounters { Among: not ObjectSelector } => "DistributeCounters.Untargeted",
             // A characteristic the engine can't read would compare as 0 (Filters.CharacteristicValue).

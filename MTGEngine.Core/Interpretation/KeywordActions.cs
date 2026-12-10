@@ -89,8 +89,9 @@ public static class KeywordActions
                 }
                 case "Surveil":
                 {
-                    var binned = Scry(game, ctx.Controller, amount + Bonus(game, ctx, "Surveil"), toGraveyard: true).Select(TargetRef.Of).ToImmutableList();
-                    ctx = ctx with { Last = binned, Affected = binned };
+                    var (kept, away) = Scry(game, ctx.Controller, amount + Bonus(game, ctx, "Surveil"), toGraveyard: true);
+                    var binned = away.Select(TargetRef.Of).ToImmutableList();
+                    ctx = ctx with { Last = binned, Affected = binned, LastAmount = kept.Count };
                     break;
                 }
                 // Incubate N: a double-faced Incubator artifact token with N +1/+1 counters and "{2}: transform this token", whose back is a 0/0 Phyrexian artifact creature.
@@ -555,18 +556,18 @@ public static class KeywordActions
                 .Select(b => Quantities.Evaluate(b.Extra, EffectContext.Snapshot(game.State, x.Source.Controller, x.Source.Id)) ?? 0))
             .Sum();
 
-    public static ImmutableList<ObjectId> Scry(Game game, PlayerId player, int count, bool toGraveyard, PlayerId? chooser = null)
+    public static (ImmutableList<ObjectId> Kept, ImmutableList<ObjectId> Away) Scry(Game game, PlayerId player, int count, bool toGraveyard, PlayerId? chooser = null)
     {
         var library = game.State.Player(player).Library;
         var top = library.Take(count).ToImmutableList();
         if (top.Count == 0)
-            return [];
+            return ([], []);
         var away = game.Decide(new ChooseTargets(chooser ?? player, toGraveyard ? "Surveil: cards to put into your graveyard" : "Scry: cards to put on the bottom", top.Select(TargetRef.Of).ToImmutableList(), 0, top.Count))
             .Targets?.Where(x => x.IsObject).Select(x => x.Object.Value).Where(top.Contains).Distinct().ToImmutableList() ?? [];
         var kept = top.Where(x => !away.Contains(x)).ToImmutableList();
         game.Emit(new Scryed(player, kept, away, toGraveyard));
         foreach (var id in away)
             game.MoveToZone(id, toGraveyard ? Zone.Graveyard : Zone.Library, position: int.MaxValue);
-        return away;
+        return (kept, away);
     }
 }
