@@ -1080,7 +1080,7 @@ public static class Triggers
                     name is "AttacksAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
                 // What each attacker attacks (508.1b): "whenever a creature attacks you", "attacks a player", "attacks a player alone",
                 // "attacks you or a planeswalker you control", "attacks a planeswalker", "attacks a battle".
-                "AttacksYou" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" when evt is AttackersDeclared attacking =>
+                "AttacksYou" or "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" when evt is AttackersDeclared attacking =>
                     name is "AttacksAPlayerAlone" && attacking.Attackers.Count != 1 ? null
                         : AnySubject(trigger, attacking.Attackers.Where(id => AttacksAs(name, id, source, after)), source, after),
                 "Blocks" or "AttacksOrBlocks" or "BlocksOrBecomesBlocked" or "BlocksACreature" when evt is BlockersDeclared blockers =>
@@ -1262,6 +1262,7 @@ public static class Triggers
         return name switch
         {
             "AttacksYou" => at.Player == source.Controller,
+            "AttacksAnOpponent" => at.IsPlayer && at.Player != source.Controller,
             "AttacksAPlayer" or "AttacksAPlayerAlone" => at.IsPlayer,
             "AttacksYouOrAPlaneswalkerYouControl" => at.Player == source.Controller || OfType("Planeswalker", at, after) && after.Object(at.Object.Value).Controller == source.Controller,
             "AttacksAPlaneswalker" => OfType("Planeswalker", at, after),

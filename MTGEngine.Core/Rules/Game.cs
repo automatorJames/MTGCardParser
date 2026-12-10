@@ -3030,6 +3030,7 @@ public sealed partial class Game
             Self => source.Id == holder.Id,
             ObjectSelector { Quantifier: Quantifier.Attached } => holder.AttachedTo == source.Id,
             ObjectSelector selector => (!selector.Other || source.Id != holder.Id) && Filters.Matches(state, selector.Filter with { Zone = null }, source, holder.Controller, holder.Id, ctx: ctx),
+            Union union => union.Members.Any(m => TriggersAgainFor(m, source, holder, state, ctx)),
             _ => false,
         };
 

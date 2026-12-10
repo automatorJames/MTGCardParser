@@ -368,7 +368,13 @@ public sealed partial class Game
         if (play.What is Self)
             return card.Id == source;
         var asPlayed = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player };
-        return play.What is ObjectSelector { Filter: var filter } && (filter is null || Filters.Matches(State, filter with { Zone = null }, asPlayed, player, source));
+        if (play.What is not ObjectSelector { Filter: var filter })
+            return false;
+        if (filter is null)
+            return true;
+        var clean = filter with { Zone = null };
+        return Filters.Matches(State, clean, asPlayed, player, source)
+            || (clean.Kinds?.Any(k => k.Value == nameof(ObjectKind.Card)) ?? false) && Filters.Matches(State, clean, card, player, source);
     }
 
     /// <summary>The cards static abilities let <paramref name="player"/> play from elsewhere now: from the top of their library, or a card's own from its graveyard or exile.</summary>
