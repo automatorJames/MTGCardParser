@@ -217,6 +217,10 @@ public static class Triggers
         foreach (var suspended in Game.SuspendTriggers(evt, after, before))
             yield return suspended;
 
+        // A Siege defeated: "when this battle is defeated, exile it, then you may cast it transformed".
+        foreach (var defeated in Game.BattleTriggers(evt, after, before))
+            yield return defeated;
+
         // Persist and undying: a creature that died without a -1/-1 (or +1/+1) counter returns with one.
         if (evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } died && before.Object(died.Object) is { } fallen)
         {

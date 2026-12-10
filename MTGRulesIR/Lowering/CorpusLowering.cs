@@ -49,7 +49,8 @@ public sealed class CorpusLowering
             card.Toughness,
             card.Loyalty,
             string.IsNullOrEmpty(card.Keywords) ? null : card.Keywords.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-            string.IsNullOrEmpty(card.Colors) ? null : card.Colors);
+            string.IsNullOrEmpty(card.Colors) ? null : card.Colors,
+            string.IsNullOrEmpty(card.Defense) ? null : card.Defense);
 
     public LineRules LowerLine(IDocument document, string types, ProcessedLine line) =>
         LowerLineWithOrigins(document, types, line).Rules;

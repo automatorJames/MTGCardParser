@@ -13,6 +13,9 @@ public class Card : IDocument
     public string Power { get; set; }
     public string Toughness { get; set; }
     public string Loyalty { get; set; }
+
+    /// <summary>A battle's printed defense, where the data has a <c>Defense</c> column; null otherwise.</summary>
+    public string Defense { get; set; }
     public string SetCode { get; set; }
     public int SetSequence { get; set; }
 

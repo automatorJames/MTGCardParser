@@ -24,7 +24,8 @@ public sealed record CardDefinition(
     CardLayout Layout = CardLayout.Single,
     CardDefinition Cleaved = null,
     // No mana cost at all (a land, Ancestral Vision), unlike a cost of {0}: a cost "equal to its mana cost" is then unpayable (rule 118.6).
-    bool NoManaCost = false)
+    bool NoManaCost = false,
+    int? Defense = null)
 {
     static readonly char[] _separators = [',', ' '];
 
@@ -82,7 +83,9 @@ public sealed record CardDefinition(
             Layout: layout,
             // Cleave: the card as it reads without its bracketed words, which is what resolves when it's cast for its cleave cost.
             Cleaved: rules.Cleaved is null ? null : From(rules.Cleaved),
-            NoManaCost: string.IsNullOrWhiteSpace(info.ManaCost));
+            NoManaCost: string.IsNullOrWhiteSpace(info.ManaCost),
+            // A battle's printed defense: the defense counters it enters with (310.4b).
+            Defense: Stat(info.Defense));
     }
 
     /// <summary>

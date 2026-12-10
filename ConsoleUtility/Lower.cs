@@ -93,7 +93,7 @@ static class Lower
         return new Card
         {
             CardId = card.CardId, Name = card.Name, Text = string.Join("\n", lines.Where(x => x.Length > 0)), ManaCost = card.ManaCost, Types = card.Types, Supertypes = card.Supertypes,
-            Subtypes = card.Subtypes, Keywords = card.Keywords, Power = card.Power, Toughness = card.Toughness, Loyalty = card.Loyalty, SetCode = card.SetCode, SetSequence = card.SetSequence, Colors = card.Colors,
+            Subtypes = card.Subtypes, Keywords = card.Keywords, Power = card.Power, Toughness = card.Toughness, Loyalty = card.Loyalty, Defense = card.Defense, SetCode = card.SetCode, SetSequence = card.SetSequence, Colors = card.Colors,
         };
     }
 

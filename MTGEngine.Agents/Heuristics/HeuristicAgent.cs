@@ -612,22 +612,26 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// <summary>
     /// What the chosen attackers attack: the defending player, except that where the attack isn't lethal on board, a
     /// planeswalker the attackers can bring to zero loyalty is attacked by the fewest of them that can (the smallest one
-    /// that's enough alone, or the strongest few together).
+    /// that's enough alone, or the strongest few together). After the planeswalkers, a battle the attackers left over can
+    /// defeat is attacked the same way, the one with the fewest defense counters first: a Siege of one's own, defeated,
+    /// is cast transformed for free.
     /// </summary>
     static DecisionResponse AtPlaneswalkers(GameState state, ChooseAttackers attackers, List<ObjectId> chosen)
     {
         var defender = attackers.Defenders.FirstOrDefault(x => x.IsPlayer);
-        var walkers = attackers.Defenders.Where(x => x.IsObject && state.Object(x.Object.Value) is { } walker && Characteristics.Of(state, walker).Types.Contains("Planeswalker"))
-            .Select(x => state.Object(x.Object.Value)).OrderByDescending(x => x.CountersOf("loyalty")).ToList();
+        GameObject[] Attackable(string type) => attackers.Defenders.Where(x => x.IsObject && state.Object(x.Object.Value) is { } permanent && Characteristics.Of(state, permanent).Types.Contains(type))
+            .Select(x => state.Object(x.Object.Value)).ToArray();
+        var walkers = Attackable("Planeswalker").OrderByDescending(x => x.CountersOf("loyalty")).Select(x => (Permanent: x, Counters: x.CountersOf("loyalty")))
+            .Concat(Attackable("Battle").Where(x => x.CountersOf(Game.DefenseCounter) > 0).OrderBy(x => x.CountersOf(Game.DefenseCounter)).Select(x => (Permanent: x, Counters: x.CountersOf(Game.DefenseCounter))))
+            .DistinctBy(x => x.Permanent.Id).ToList();
         int Power(ObjectId id) => Math.Max(0, Characteristics.Of(state, state.Object(id)).Power);
         if (walkers.Count == 0 || attackers.LegalAttacks is not { } legal || !defender.IsPlayer
             || chosen.Sum(Power) >= state.Player(defender.Player.Value).Life)
             return DecisionResponse.Of(chosen);
         var free = chosen.ToList();
         List<(ObjectId, TargetRef)> attacks = [];
-        foreach (var walker in walkers)
+        foreach (var (walker, loyalty) in walkers)
         {
-            var loyalty = walker.CountersOf("loyalty");
             var able = free.Where(id => legal.Contains((id, TargetRef.Of(walker.Id)))).OrderBy(Power).ToList();
             var one = able.FirstOrDefault(id => Power(id) >= loyalty);
             List<ObjectId> team = one != default ? [one] : [];

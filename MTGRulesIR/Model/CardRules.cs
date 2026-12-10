@@ -59,6 +59,6 @@ public sealed record LineRules(int Line, string Text, IReadOnlyList<Ability> Abi
 
 /// <summary>
 /// What a card is besides its text, as the database gives it: mana cost ("{1}{G}"), supertypes, subtypes, power,
-/// toughness and loyalty as printed (so "*" and "X" survive), and the keywords the database lists for it.
+/// toughness, loyalty and a battle's defense as printed (so "*" and "X" survive), and the keywords the database lists for it.
 /// </summary>
-public sealed record CardInfo(string ManaCost = null, string Supertypes = null, string Subtypes = null, string Power = null, string Toughness = null, string Loyalty = null, IReadOnlyList<string> Keywords = null, string Colors = null);
+public sealed record CardInfo(string ManaCost = null, string Supertypes = null, string Subtypes = null, string Power = null, string Toughness = null, string Loyalty = null, IReadOnlyList<string> Keywords = null, string Colors = null, string Defense = null);

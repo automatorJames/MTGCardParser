@@ -3022,10 +3022,17 @@ public static class Interpreter
             }
 
             case NinjutsuEnter when ctx.Source is { } ninja && state.Object(ninja) is { Zone: Zone.Hand }:
+            {
+                // It attacks what the unblocked creature returned for the cost was attacking (702.49c): that player,
+                // planeswalker or battle, as the creature last was on the battlefield.
+                var returned = ctx.Bindings?.TryGetValue("#cost", out var paid) == true
+                    ? paid.Where(x => x.IsObject).Select(x => state.LastKnownOf(x.Object.Value)).FirstOrDefault(x => x is { Attacking: true })
+                    : null;
                 game.MoveToZone(ninja, Zone.Battlefield, ctx.Controller, tapped: true);
                 if (game.State.Object(ninja) is { Zone: Zone.Battlefield })
-                    game.Emit(new EnteredAttacking(ninja));
+                    game.Emit(new EnteredAttacking(ninja, returned?.AttackTarget));
                 return ctx;
+            }
 
             case ZombieCopyOfThis zombie when ctx.Source is { } embalmed && state.Object(embalmed) is { } card:
             {
@@ -3076,6 +3083,12 @@ public static class Interpreter
             case CastSuspendedCard last:
                 if (ctx.Source is { } suspended)
                     game.CastSuspended(suspended, ctx.Controller, last.ZoneChanges);
+                return ctx;
+
+            // A Siege's defeat trigger resolving (Game.BattleTriggers): "exile it, then you may cast it transformed".
+            case CastDefeatedSiege defeated:
+                if (ctx.Source is { } siege)
+                    game.CastDefeated(siege, ctx.Controller, defeated.ZoneChanges);
                 return ctx;
 
             case GrantUntilEndOfTurn granted:

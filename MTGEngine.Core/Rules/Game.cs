@@ -2802,6 +2802,10 @@ public sealed partial class Game
                 return;
             }
 
+            // A battle with no defense counters, a Siege without a protector (Battles).
+            if (BattleRules())
+                changed = true;
+
             foreach (var obj in State.Battlefield.ToList())
             {
                 if (State.Object(obj.Id)?.Zone != Zone.Battlefield)
@@ -3244,6 +3248,8 @@ public sealed partial class Game
             // Compleated: "if life was paid, this planeswalker enters with two fewer loyalty counters."
             if (obj.Card.IsPlaneswalker && obj.Card.Loyalty is { } loyalty)
                 Emit(new CountersChanged(id, "loyalty", obj.WasCastWith(PhyrexianLifePaid) && obj.Card.Keywords.Contains("Compleated") ? Math.Max(0, loyalty - 2) : loyalty));
+            // A battle's defense counters, and a Siege's protector (Battles).
+            BattleEnters(id, to);
             if (obj.Card.IsSaga)
             {
                 // Read ahead: "choose a chapter and start with that many lore counters" (the skipped chapters don't trigger: Triggers.For).
