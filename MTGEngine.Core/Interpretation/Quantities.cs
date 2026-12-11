@@ -432,6 +432,15 @@ public static class Quantities
             // "Whenever you lose life, … for each 1 life you lost": the life of the event that set the ability off.
             case DamageOrLifeTotal { Unit: "Life", Change: "Lost" or "Gained", When: null or "ThisWay" }:
                 return ctx.LastAmount;
+            // "Where X is the difference between the chosen creatures' powers" (Spry and Mighty).
+            case Special { Kind: "PowerDifferenceOfChosen" }:
+            {
+                var chosen = (ctx.Chosen ?? ctx.Affected ?? ctx.Last ?? [])
+                    .Where(x => x.IsObject).Select(x => ctx.State.Object(x.Object.Value)).Where(x => x is not null).Take(2).ToList();
+                if (chosen.Count < 2)
+                    return 0;
+                return Math.Abs(Characteristics.Of(ctx.State, chosen[0]).Power - Characteristics.Of(ctx.State, chosen[1]).Power);
+            }
             case Special { Kind: "TwiceX" }:
                 return ctx.X * 2;
             // "For each 1 damage prevented this way": what the shield just stopped.
@@ -817,6 +826,15 @@ public static class Conditions
             // "If two or more creatures are tied for least power, you choose one of them": the choice is made where the one with the least is picked.
             case TiedForExtreme extreme:
             {
+                if (extreme.Characteristic == "ManaValue" && ctx.Subject is { IsObject: true } objRef && state.Object(objRef.Object.Value) is { } testedObj)
+                {
+                    var pool = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value))
+                        .Where(x => x is not null && x.Card.IsCreature).ToList();
+                    if (pool.Count == 0)
+                        return false;
+                    var extremeMv = extreme.Which is "Least" or "Fewest" or "Lowest" ? pool.Min(o => o.Card.ManaCost.ManaValue) : pool.Max(o => o.Card.ManaCost.ManaValue);
+                    return testedObj.Card.ManaCost.ManaValue == extremeMv;
+                }
                 int Measure(PlayerId p) => extreme.Characteristic switch
                 {
                     "Creatures" => state.Battlefield.Count(o => o.Controller == p && Characteristics.Of(state, o).IsCreature),

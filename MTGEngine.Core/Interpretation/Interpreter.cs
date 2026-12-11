@@ -1809,6 +1809,32 @@ public static class Interpreter
                 return ctx;
             }
 
+            case Discard { Count: Special { Kind: "AllExceptOneOfEachColorNonland" } } vapors:
+            {
+                List<TargetRef> affected = [];
+                foreach (var player in Resolver.Players(vapors.Player, ctx))
+                {
+                    var nonlands = state.InZone(Zone.Hand, player).Where(x => !x.Card.IsLand).ToList();
+                    HashSet<ObjectId> kept = [];
+                    foreach (var color in Colors.All)
+                    {
+                        var ofColor = nonlands.Where(x => !kept.Contains(x.Id) && Characteristics.Of(state, x).Colors.Contains(color)).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                        if (ofColor.Count == 0)
+                            continue;
+                        var keep = ofColor.Count == 1 ? ofColor[0]
+                            : (game.Decide(new ChooseTargets(player, $"Choose a {color} card to keep", ofColor, 1, 1)).Targets?.FirstOrDefault(ofColor.Contains) ?? ofColor[0]);
+                        if (keep.IsObject)
+                            kept.Add(keep.Object.Value);
+                    }
+                    foreach (var card in nonlands.Where(x => !kept.Contains(x.Id)).ToList())
+                    {
+                        game.Discard(player, card.Id);
+                        affected.Add(TargetRef.Of(card.Id));
+                    }
+                }
+                return ctx with { Affected = affected.ToImmutableList(), Last = affected.Count > 0 ? affected.ToImmutableList() : ctx.Last, LastAmount = affected.Count };
+            }
+
             case Discard discard:
             {
                 var players = Resolver.Players(discard.Player, ctx);

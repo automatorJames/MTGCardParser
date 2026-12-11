@@ -687,6 +687,16 @@ public sealed partial class Game
             // "You can't untap more than one land during your untap step": only the players it names.
             if (limit.Players is { } limitedPlayers && !Resolver.Players(State, limitedPlayers, source.Controller, source.Id).Contains(active))
                 continue;
+            // "Each player chooses artifact, creature, or land during their untap step. That player can untap only permanents of the chosen type this step" (Storage Matrix).
+            if (limit.Max is Special { Kind: "ChosenTypeArtifactCreatureOrLand" })
+            {
+                ImmutableList<string> types = ["Artifact", "Creature", "Land"];
+                var pick = types[Math.Clamp(Decide(new ChooseOne(active, "Choose artifact, creature, or land to untap", types)).Index, 0, types.Count - 1)];
+                foreach (var obj in State.Battlefield.Where(x => x.Controller == active && x.Tapped && !held.Contains(x.Id)))
+                    if (!Characteristics.Of(State, obj).Types.Contains(pick))
+                        held.Add(obj.Id);
+                continue;
+            }
             var most = Quantities.Evaluate(limit.Max, EffectContext.Snapshot(State, source.Controller, source.Id)) ?? 1;
             var limited = State.Battlefield.Where(x => x.Controller == active && x.Tapped && !held.Contains(x.Id) && !DoesntUntap(x) && Filters.Matches(State, limit.Kind, x, source.Controller, source.Id))
                 .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
@@ -1149,7 +1159,7 @@ public sealed partial class Game
                         }
                         if (!limits.All(t => TimingAllows(t, obj, player)))
                             continue;
-                        if (!CanPayCosts(obj, activated.Costs, player, activated.Effect))
+                        if (!CanPayCosts(obj, activated.Costs, player, activated.Effect, convoke: limits.Any(t => t.Kind == "Convoke")))
                             continue;
                         if (limits.Any(t => t.Kind == "XCantBeZero") && Flatten(activated.Costs).OfType<PayMana>().FirstOrDefault(m => ManaCost.Parse(string.Concat(m.Symbols)).X > 0) is { } xMana
                             && ManaPayment.MaxX(state, player, ActivationCost(obj, xMana, activated.Effect, player), new ManaPayment.Purpose(Activating: obj, Ability: activated.Effect)) < 1)
@@ -1365,7 +1375,7 @@ public sealed partial class Game
     /// </summary>
     public ImmutableHashSet<PlayerId> TapsForManaByHand { get; set; } = ImmutableHashSet<PlayerId>.Empty;
 
-    bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player, Effect effect = null)
+    bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player, Effect effect = null, bool convoke = false)
     {
         var traits = Characteristics.Of(State, source);
         foreach (var cost in CostsAsPaid(costs, player).Concat(ActivationExtraCosts(source, effect, player)))
@@ -1380,7 +1390,7 @@ public sealed partial class Game
                         return false;
                     break;
                 case PayMana mana:
-                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect, player), purpose: new ManaPayment.Purpose(Activating: source, Ability: effect)))
+                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect, player), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: source, Ability: effect)))
                         return false;
                     break;
                 case PayLife life:
@@ -2079,6 +2089,7 @@ public sealed partial class Game
         // much as can be paid for at most (an X the ability defines is no choice: ActivationCost has filled it in).
         var x = 0;
         var xInCost = false;
+        var convoke = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits cl && cl.Timings.Any(t => t.Kind == "Convoke");
         var costsPaid = CostsAsPaid(ability.Costs, player).Concat(ActivationExtraCosts(obj, ability.Effect, player)).ToList();
         if (costsPaid.OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
         {
@@ -2119,7 +2130,7 @@ public sealed partial class Game
                 case PayMana mana:
                     if (EnergyIn(mana) is > 0 and var energy)
                         Emit(new EnergyChanged(player, -energy));
-                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), purpose: new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect)))
+                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect)))
                         return;
                     break;
                 case PayLife life:
