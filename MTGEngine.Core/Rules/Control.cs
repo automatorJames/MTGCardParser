@@ -40,7 +40,7 @@ public sealed partial class Game
                 break;
         }
         foreach (var id in objects)
-            if (State.Object(id) is { Zone: Zone.Battlefield } obj)
+            if (State.Object(id) is { Zone: Zone.Battlefield } obj && !(player != obj.Controller && Characteristics.Of(State, obj).Cant("BeGainedControlOfByOpponents")))
                 Emit(new ControlEffectCreated(new ControlEffect(NextControlId(), id, obj.ZoneChangeCount, player, obj.Controller, expires, holds, ctx.Source, ctx.Controller)));
         UpdateControl();
         return true;

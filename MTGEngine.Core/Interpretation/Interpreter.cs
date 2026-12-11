@@ -1289,9 +1289,12 @@ public static class Interpreter
                 if (until is null && pump.Duration is not null)
                     return Skipped(game, pump, $"duration {pump.Duration.GetType().Name}", ctx);
                 var granted = pump.Remove ? null : GrantedNow(given);
+                var baseStats = pump.BaseStats is null ? null : new StatsMod(
+                    pump.BaseStats.Power is { } bp && bp is not Fixed && Quantities.Evaluate(bp, ctx) is { } bpn ? new Fixed(bpn) : pump.BaseStats.Power,
+                    pump.BaseStats.Toughness is { } bt && bt is not Fixed && Quantities.Evaluate(bt, ctx) is { } btn ? new Fixed(btn) : pump.BaseStats.Toughness);
                 // "Target creature loses flying until end of turn": the keywords taken away, in their turn among the effects that give them (Characteristics).
                 foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, power, toughness, pump.Remove ? [] : keywords, until == -1 ? null : until, pump.BaseStats,
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, power, toughness, pump.Remove ? [] : keywords, until == -1 ? null : until, baseStats,
                         Abilities: granted,
                         KeywordCosts: pump.Remove || pump.Keywords is null || !pump.Keywords.Any(x => x.Cost is not null) ? null : pump.Keywords.Where(x => x.Cost is not null).ToImmutableList(),
                         LosesKeywords: pump.Remove && keywords.Count > 0 ? keywords : null), effect, ctx)));
