@@ -1151,6 +1151,9 @@ public sealed partial class Game
                             continue;
                         if (!CanPayCosts(obj, activated.Costs, player, activated.Effect))
                             continue;
+                        if (limits.Any(t => t.Kind == "XCantBeZero") && Flatten(activated.Costs).OfType<PayMana>().FirstOrDefault(m => ManaCost.Parse(string.Concat(m.Symbols)).X > 0) is { } xMana
+                            && ManaPayment.MaxX(state, player, ActivationCost(obj, xMana, activated.Effect, player), new ManaPayment.Purpose(Activating: obj, Ability: activated.Effect)) < 1)
+                            continue;
                         if (!TargetsAvailable(TargetSlots.Of([activated.Effect]).ToList(), player, obj.Id))
                             continue;
                         actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Describe(activated.Effect)));
@@ -2046,8 +2049,11 @@ public sealed partial class Game
         if (costsPaid.OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
         {
             xInCost = true;
+            var minX = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits xl && xl.Timings.Any(t => t.Kind == "XCantBeZero") ? 1 : 0;
             var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect));
-            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most)).Number, 0, most) : 0;
+            if (most < minX)
+                return;
+            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", minX, most)).Number, minX, most) : 0;
         }
         else if (costsPaid.OfType<ActionCost>().Select(c => c.Action).OfType<Discard>().FirstOrDefault(d => d.Count is Variable) is { } discardX)
         {

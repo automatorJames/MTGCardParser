@@ -70,6 +70,8 @@ public sealed partial class Game
     {
         if (State.Stack.FirstOrDefault(x => x.Id == stackId) is not { } item)
             return [];
+        if (item.Effects.Any(e => e is CantBeTargeted { By: ["Copied"] } || e is Sequence s && s.Steps.Any(x => x is CantBeTargeted { By: ["Copied"] })))
+            return [];
         List<int> copies = [];
         for (var i = 0; i < times; i++)
         {

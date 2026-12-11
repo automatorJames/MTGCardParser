@@ -171,6 +171,7 @@ public sealed record CostChangeCreated(CostChange Change) : GameEvent;
 /// <summary>"The next spell you cast this turn costs {1} less": that spell was cast.</summary>
 public sealed record CostChangeUsed(CostChange Change) : GameEvent;
 public sealed record PermissionGranted(PlayPermission Permission) : GameEvent;
+public sealed record PermissionRevoked(ObjectId Source) : GameEvent;
 public sealed record ShieldCreated(PreventionShield Shield) : GameEvent;
 public sealed record ShieldUsed(int Id, int Amount) : GameEvent;
 public sealed record DamagePrevented(ObjectId? Source, TargetRef Target, int Amount) : GameEvent;
@@ -886,6 +887,9 @@ public static class Reducer
 
             case PermissionGranted granted:
                 return state with { Permissions = state.PermissionList.Add(granted.Permission) };
+
+            case PermissionRevoked revoked:
+                return state with { Permissions = state.PermissionList.RemoveAll(p => p.Source == revoked.Source) };
 
             case AnyManaAllowed allowed:
                 return state with { Permissions = state.PermissionList.Select(x => x.Card == allowed.Card && x.Player == allowed.Player ? x with { AnyMana = true } : x).ToImmutableList() };

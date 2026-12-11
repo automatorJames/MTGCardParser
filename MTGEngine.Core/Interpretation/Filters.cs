@@ -385,7 +385,8 @@ public static class Filters
             "History" when qualifier.Quality == "ControlledSinceBeginningOfTurn" => state is not null && History.ControlledSinceTurnBegan(state, obj),
             // "Each creature dealt damage this turn".
             "DamageHistory" when qualifier.Quality == "DealtDamageThisTurn" => state is null || state.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Target.IsObject && x.Target.Object == obj.Id),
-            "LeftoverCards" or "AffectedThisWay" or "DamageHistory" or "ThisWayAction" => true,
+            "AffectedThisWay" => !qualifier.Negated,
+            "LeftoverCards" or "DamageHistory" or "ThisWayAction" => true,
             // "Each turn" in "your second spell each turn" is the period the ordinal counts over; "activated" in "activated abilities of …" is read where abilities are.
             "SpellCountPeriod" or "AbilityCategory" => true,
             _ => false,

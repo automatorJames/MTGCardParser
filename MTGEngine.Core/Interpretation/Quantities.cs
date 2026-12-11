@@ -866,6 +866,11 @@ public static class Conditions
                     var same = objects.Count >= 2 && objects.Skip(1).All(o => Characteristics.Of(state, o).Colors.SetEquals(firstColors));
                     return same != aspect.Negated;
                 }
+                if (aspect.Aspects is [{ Vocabulary: "CardAspect", Value: "DistinctNames" }])
+                {
+                    var distinct = objects.Count >= 2 && objects.Select(o => o.Card.Name).Distinct().Count() == objects.Count;
+                    return distinct != aspect.Negated;
+                }
                 var holds = objects.All(obj =>
                 {
                     var traits = Characteristics.Of(state, obj);
@@ -1106,7 +1111,7 @@ public static class Conditions
             "NextEndStep" or "TheNextEndStep" => Step.End,
             "Untap" or "UntapStep" => Step.Untap,
             "Cleanup" or "CleanupStep" => Step.Cleanup,
-            "MainPhase" or "PrecombatMainPhase" or "FirstMainPhase" => Step.Main1,
+            "MainPhase" or "PrecombatMainPhase" or "FirstMainPhase" or "EachMainPhase" => Step.Main1,
             "PostcombatMainPhase" or "SecondMainPhase" => Step.Main2,
             _ => null,
         };

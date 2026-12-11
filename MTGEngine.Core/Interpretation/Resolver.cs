@@ -418,7 +418,7 @@ public static class Resolver
         // "Each creature dealt damage this way": what the damage step before hit.
         if (filter.Qualifiers?.Any(q => q.Vocabulary == "DamageHistory" && q.Quality == "DealtDamageThisWay") == true)
             return (ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
-        if (filter.Qualifiers?.Any(q => q.Vocabulary == "AffectedThisWay") == true)
+        if (filter.Qualifiers?.Any(q => q.Vocabulary == "AffectedThisWay" && !q.Negated) == true)
         {
             // "Sacrifice this artifact and any number of creatures: … the total power of the creatures sacrificed this way":
             // what the ability's cost sacrificed, where it did (as "the sacrificed creature" reads it).
@@ -428,6 +428,12 @@ public static class Resolver
             if (filter.Qualifiers.Any(q => q is { Vocabulary: "Distinction", Quality: nameof(Distinction.Other) }) && ctx.Affected is not null && ctx.Last is not null && !ReferenceEquals(ctx.Affected, ctx.Last))
                 affected = affected.Except(ctx.Last.Where(x => x.IsObject).Select(x => x.Object.Value));
             return affected.ToImmutableList();
+        }
+        // "Return all nonland permanents not chosen this way": all objects in zone except those in ctx.Affected/Last.
+        if (filter.Qualifiers?.Any(q => q.Vocabulary == "AffectedThisWay" && q.Negated) == true)
+        {
+            var excluded = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToHashSet();
+            return ctx.State.Battlefield.Where(o => !excluded.Contains(o.Id)).Select(o => o.Id).ToImmutableList();
         }
         // "Creatures that died this way", "forests put onto the battlefield this way": among what the step before affected.
         if (filter.With?.Any(p => p is Satisfying { Condition: Happened { Span: "ThisWay", Event: ObjectEvent { Subject: null } } way } && History.Supported(way)) == true)

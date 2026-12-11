@@ -3734,7 +3734,7 @@ public static class Interpreter
         // "You may cast that card from exile": only where it is.
         if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
             cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();
-        if (UntilTurn(play.Duration, state, player) is null)
+        if (play.Duration is not UntilPhase { Phase.Phase: "AnotherExiledWithThis" } && UntilTurn(play.Duration, state, player) is null)
             return Skipped(game, play, "play duration", ctx);
         game.GrantPlay(play, cards, player, ctx, rider: rider);
         return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;

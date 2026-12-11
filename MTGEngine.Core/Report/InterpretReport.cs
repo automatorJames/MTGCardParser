@@ -946,7 +946,7 @@ public static class InterpreterSupport
             "Supertype" => aspect.Value is "Snow" or "Legendary",
             "SetColor" or "AllColors" => aspect.Value == "AllColors",
             "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared" or "Renowned" or "Suspected" or "Solved" or "Plotted",
-            "CardAspect" => aspect.Value is "NoManaCost",
+            "CardAspect" => aspect.Value is "NoManaCost" or "DistinctNames",
             nameof(ChosenCharacteristic) => aspect.Value is "ColorOfYourChoice" or "ColorOrColorsOfYourChoice" or "BasicLandTypeOfYourChoice" or "CreatureTypeOfYourChoice",
             _ => false,
         };
@@ -955,7 +955,7 @@ public static class InterpreterSupport
         duration switch
         {
             ThisTurn => true,
-            UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" } => true,
+            UntilPhase { Phase.Phase: "EndOfTurn" or "EndStep" or "Cleanup" or "End" or "AnotherExiledWithThis" } => true,
             UntilPhase { Phase.Phase: "Turn", Phase.Next: true } => true,
             UntilPhase { Phase.Phase: "UntapStep" or "Untap", Phase.Next: true } => true,
             UntilPhase { Phase: { Phase: "NextTurn", Part: "End" } } => true,

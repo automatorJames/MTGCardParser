@@ -79,6 +79,12 @@ public sealed partial class Game
                 lasting ??= holds;
         }
         int? expires = indefinite ? null : until is null or -1 ? State.Turn : until;
+        // "Until you exile another card with this enchantment": revoke previous play permissions granted by this source.
+        if (play.Duration is UntilPhase { Phase.Phase: "AnotherExiledWithThis" } && ctx.Source is { } revoking)
+        {
+            Emit(new PermissionRevoked(revoking));
+            expires = null;
+        }
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: InsteadOfManaCost(play.ByPaying),
@@ -462,7 +468,7 @@ public sealed partial class Game
     {
         switch (timing.Kind)
         {
-            case nameof(TimingKind.SorcerySpeed) or nameof(TimingKind.InstantSpeed) or nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once) or "AnyPlayer" or OpponentsOnly or "TimesEachTurn" or "Exhaust" or "PowerUp":
+            case nameof(TimingKind.SorcerySpeed) or nameof(TimingKind.InstantSpeed) or nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once) or "AnyPlayer" or OpponentsOnly or "TimesEachTurn" or "Exhaust" or "PowerUp" or "XCantBeZero":
                 return true;
             case "If":
                 return Conditions.Evaluate(timing.If, new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true;
@@ -504,7 +510,7 @@ public sealed partial class Game
         };
 
     public static readonly ImmutableHashSet<string> TimingKinds =
-        [nameof(TimingKind.SorcerySpeed), nameof(TimingKind.InstantSpeed), nameof(TimingKind.OnceEachTurn), nameof(TimingKind.Once), "If", "During", "Before", "After", "AnyPlayer", OpponentsOnly, "TimesEachTurn"];
+        [nameof(TimingKind.SorcerySpeed), nameof(TimingKind.InstantSpeed), nameof(TimingKind.OnceEachTurn), nameof(TimingKind.Once), "If", "During", "Before", "After", "AnyPlayer", OpponentsOnly, "TimesEachTurn", "XCantBeZero"];
 
     /// <summary>Whether a combat rule applies now: its condition holds (judged from its source).</summary>
     /// <summary>
