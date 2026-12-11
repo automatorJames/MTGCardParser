@@ -20,7 +20,7 @@ public static class History
     [
         "YouAttacked", "YouDidntAttack", "CreatureDied", "PermanentLeft", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
         "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
-        "YouCreatedTokens", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours", "LastExiledCardIsNonlandAndLibraryNonEmpty", "LastExiledSharesNameWithOtherExiledWithThis",
+        "YouCreatedTokens", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours", "LastExiledCardIsNonlandAndLibraryNonEmpty", "LastExiledSharesNameWithOtherExiledWithThis", "ThisAttackedThemThisTurn",
     ];
 
     public static readonly ImmutableHashSet<string> PlayerActions =
@@ -174,6 +174,10 @@ public static class History
                         && (ctx.Affected ?? ctx.Last ?? []) is { Count: > 0 } exiledList
                         && exiledList[^1] is { IsObject: true } lastExiled
                         && state.Object(lastExiled.Object.Value) is { } lastObj && !lastObj.Card.IsLand,
+                    // "Each player this creature attacked this turn loses the game": the player judged, as one this ability's source attacked.
+                    "ThisAttackedThemThisTurn" =>
+                        ctx.Subject is { IsPlayer: true } attackedWho && ctx.Source is { } attacker
+                        && events.OfType<AttackersDeclared>().Any(a => a.Attackers.Contains(attacker) && a.Targets?.GetValueOrDefault(attacker) is { IsPlayer: true } aimed && aimed.Player == attackedWho.Player),
                     "LastExiledSharesNameWithOtherExiledWithThis" =>
                         ctx.Source is { } pactSource
                         && (ctx.Affected ?? ctx.Last ?? []) is { Count: > 0 } pactList
