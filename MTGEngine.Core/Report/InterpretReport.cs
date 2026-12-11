@@ -805,6 +805,8 @@ public static class InterpreterSupport
         effect switch
         {
             Pump { Duration: null } => true,
+            // "X is the number of …", "x can't be greater than …": read by Game.XRule as the spell is cast.
+            LetVariable { Name: "X" or "x", Definition: Bound { Comparison: Comparison.Equal or Comparison.LessOrEqual }, Effect: Sequence { Steps.Count: 0 } } => true,
             AlternativeCostOffer { Alternative: { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } => true,
             AlternativeCostOffer { Alternative: { Replaces: "Cycling", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } => true,
             LetVariable { Definition: CharacteristicOf { Characteristic: "ManaValue" }, Effect: AlternativeCostOffer { Alternative: { Cost: PayMana { Symbols: ["{x}"] }, Replaces: "Mana", Spells: ObjectSelector } } } => true,

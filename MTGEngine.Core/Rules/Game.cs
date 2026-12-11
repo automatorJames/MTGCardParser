@@ -1001,8 +1001,8 @@ public sealed partial class Game
                     actions.Add(new CastSpell(id, 0, Free: true));
                 continue;
             }
-            if (CanAffordToCast(obj, player))
-                actions.Add(new CastSpell(id, xCost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, xCost, null))) : 0));
+            if (CanAffordToCast(obj, player) && (xCost.X > 0 ? PayableXOrNone(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, xCost, null))) : 0) is >= 0 and var payableX)
+                actions.Add(new CastSpell(id, payableX));
             // "You may cast spells from your hand without paying their mana costs", "you may cast dragon spells without paying their mana costs": a permanent's
             // standing permission, offered beside paying for it ("any player may …": the permission of whoever controls it, for each player).
             if (grant.Free)
@@ -1101,7 +1101,9 @@ public sealed partial class Game
                 continue;
             if (!TargetsAvailable(SpellSlots(card), player, obj.Id))
                 continue;
-            actions.Add(new CastSpell(obj.Id, !permission.Free && !permission.ForLife && card.ManaCost.X > 0 ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, card.ManaCost, null))) : 0, permission.Free));
+            var permittedX = !permission.Free && !permission.ForLife && card.ManaCost.X > 0 ? PayableXOrNone(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, card.ManaCost, null))) : 0;
+            if (permittedX >= 0)
+                actions.Add(new CastSpell(obj.Id, permittedX, permission.Free));
         }
 
         var noActivating = RestrictionsOn(player).Any(x => x.OrActivate);
@@ -1324,10 +1326,17 @@ public sealed partial class Game
             modal.Modes.Count(m => TargetsAvailable(TargetSlots.Of([m.Effect]).ToList(), player, source)) >= (modal.Count is "AnyNumber" or "UpToOne" or "UpToTwo" or "UpToFour" or "UpToX" or "UpToThatMany" or "UpToFivePawprints" ? 0 : modal.Count is "Two" or "Both" ? 2 : modal.Count == "Three" ? 3 : modal.Count == "Four" ? 4 : 1));
 
     /// <summary>The largest X up to <paramref name="max"/> the spell's additional costs allow too ("as an additional cost, discard x cards").</summary>
-    int PayableX(GameObject obj, PlayerId player, int max)
+    /// <summary>The largest X the spell can be cast for, within what its text allows (0 when its text fixes an X that can't be paid).</summary>
+    int PayableX(GameObject obj, PlayerId player, int max) => Math.Max(0, PayableXOrNone(obj, player, max));
+
+    /// <summary>As <see cref="PayableX"/>, but -1 when the spell's text fixes an X that can't be paid ("x is the number of …"), so it isn't offered.</summary>
+    int PayableXOrNone(GameObject obj, PlayerId player, int max)
     {
         var costs = AdditionalCostsOf(obj.Card).ToList();
-        var x = max;
+        var (exact, most) = XRule(State, obj, player);
+        if (exact is { } stated)
+            return stated <= max && costs.All(cost => AdditionalPayable(cost, player, obj.Id, stated)) ? stated : -1;
+        var x = most is { } bound ? Math.Min(max, bound) : max;
         while (x > 0 && !costs.All(cost => AdditionalPayable(cost, player, obj.Id, x)))
             x--;
         return x;

@@ -64,6 +64,9 @@ public sealed partial class Game
         // With what a permanent gives it where it is ("each instant and sorcery card in your hand has miracle {2}"), whose cost may be what's paid.
         var card = WithGranted(obj);
         var x = maxX > 0 && (XCostOf(card).X > 0 && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) : 0;
+        // "X is the number of …": not a choice; cast without paying its mana cost, X is still that number.
+        if (XCostOf(card).X > 0 && alternative is -1 && XRule(State, obj, player).Exact is { } stated)
+            x = free ? stated : Math.Max(0, Math.Min(stated, maxX));
         var mana = free || alternative >= 0 || alternative is Flashback or MadnessCast or ForetoldCast or PlottedCast or DisturbCast || KeywordCast(card, alternative) is not null || alternative == HarmonizeCast ? ManaCost.Free : card.ManaCost.WithX(x);
         var options = ImmutableHashSet.CreateBuilder<string>();
         if (also is not null)
@@ -738,6 +741,26 @@ public sealed partial class Game
 
     static ManaCost AdditionalManaOf(CardDefinition card) =>
         AdditionalCostsOf(card).Select(KeywordAbilities.CostOf).OfType<PayMana>().Aggregate(ManaCost.Free, (sum, mana) => sum.Plus(ManaCost.Parse(string.Concat(mana.Symbols))));
+
+    /// <summary>
+    /// What a spell's text says its X is: "x is the number of artifact and/or creature cards in an opponent's graveyard as you
+    /// cast this spell" (exactly that), "x can't be greater than the number of players in the game" (at most that). Stated as a
+    /// static <see cref="LetVariable"/> of X whose definition is a <see cref="Bound"/>, judged as the spell is cast.
+    /// </summary>
+    internal static (int? Exact, int? Most) XRule(GameState state, GameObject obj, PlayerId player)
+    {
+        int? exact = null, most = null;
+        foreach (var rule in obj.Card.Abilities.OfType<StaticAbility>())
+            if (rule.Effect is LetVariable { Name: "X" or "x", Definition: Bound bound }
+                && Quantities.Evaluate(bound.Value, EffectContext.Snapshot(state, player, obj.Id)) is { } value)
+            {
+                if (bound.Comparison == Comparison.Equal)
+                    exact = value;
+                else if (bound.Comparison == Comparison.LessOrEqual)
+                    most = Math.Min(most ?? value, value);
+            }
+        return (exact, most);
+    }
 
     /// <summary>What a card's X is paid in: its mana cost, and an additional cost that has one ("as an additional cost to cast this spell, waterbend {X}").</summary>
     internal static ManaCost XCostOf(CardDefinition card) =>
