@@ -1368,7 +1368,7 @@ public sealed partial class Game
     bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player, Effect effect = null)
     {
         var traits = Characteristics.Of(State, source);
-        foreach (var cost in CostsAsPaid(costs, player))
+        foreach (var cost in CostsAsPaid(costs, player).Concat(ActivationExtraCosts(source, effect, player)))
             switch (cost)
             {
                 case TapSelf:
@@ -1623,6 +1623,40 @@ public sealed partial class Game
     /// ("you activate"), of what ("of creatures you control"), their kind ("equip", "cycling", "ninjutsu", "boast",
     /// "exhaust", "that aren't mana abilities") and what they target.
     /// </summary>
+    /// <summary>Additional non-mana activation costs (e.g. Brutal Suppression: "activated abilities of nontoken Rebels cost an additional 'Sacrifice a land' to activate").</summary>
+    List<Cost> ActivationExtraCosts(GameObject source, Effect effect, PlayerId activator)
+    {
+        List<Cost> extras = [];
+        foreach (var holder in State.Battlefield)
+        {
+            var ctx = EffectContext.Snapshot(State, holder.Controller, holder.Id);
+            foreach (var stat in Characteristics.Of(State, holder).Abilities.OfType<StaticAbility>())
+            {
+                if (stat.While is not null && Conditions.Evaluate(stat.While, ctx) != true)
+                    continue;
+                if (stat.Effect is not CostModification { Action: "Activate", ExtraCost: { } extra, Spells: ObjectSelector { Filter: { } filter } } mod)
+                    continue;
+                if (filter.Controller is { Relation: "Activate" or "Control", Player: { } whose } && !Resolver.Players(whose, ctx).Contains(activator))
+                    continue;
+                if (filter.Qualifiers?.Any(q => q.Vocabulary is not ("SpellOrdinal" or "SpellTurnScope") && AbilityIs(q, source, effect) == q.Negated) == true)
+                    continue;
+                var belongs = true;
+                foreach (var with in filter.With ?? [])
+                    belongs &= with switch
+                    {
+                        Related { Relation: Relation.AbilityOf } of => of.To is Self ? source.Id == holder.Id : Resolver.Objects(of.To, ctx).Contains(source.Id),
+                        _ => true,
+                    };
+                if (!belongs)
+                    continue;
+                if (mod.Condition is not null && Conditions.Evaluate(mod.Condition, ctx) != true)
+                    continue;
+                extras.Add(extra);
+            }
+        }
+        return extras;
+    }
+
     public static bool ReadsActivationFilter(Selector abilities) =>
         abilities is ObjectSelector { Filter: { } filter }
         && filter.Kinds?.Any(x => x.Value == nameof(ObjectKind.Ability)) == true
@@ -2045,7 +2079,7 @@ public sealed partial class Game
         // much as can be paid for at most (an X the ability defines is no choice: ActivationCost has filled it in).
         var x = 0;
         var xInCost = false;
-        var costsPaid = CostsAsPaid(ability.Costs, player);
+        var costsPaid = CostsAsPaid(ability.Costs, player).Concat(ActivationExtraCosts(obj, ability.Effect, player)).ToList();
         if (costsPaid.OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
         {
             xInCost = true;

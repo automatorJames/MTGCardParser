@@ -728,7 +728,10 @@ public static class Filters
                     _ => [],
                 };
                 // "That doesn't have the same name as a room you control": the others are judged apart from the object itself.
-                return others.Where(other => other.Id != obj.Id).Any(other =>
+                // "Shares a creature type with each creature tapped this way" (Cryptic Gateway): requires sharing with ALL others.
+                var requireAll = shares.With is ObjectSelector { Quantifier: Quantifier.All, Filter.Qualifiers: { } qs } && qs.Any(q => q.Vocabulary == "ThisWayAction");
+                var candidates = others.Where(other => other.Id != obj.Id).ToList();
+                bool MatchesOther(GameObject other)
                 {
                     // Read as the object itself is, continuous effects and all (where those are being worked out, both without them).
                     var theirs = Characteristics.Of(state, other, withStatics);
@@ -751,7 +754,8 @@ public static class Filters
                         ManaType => ManaPayment.Produces(state, obj).Overlaps(ManaPayment.Produces(state, other)),
                         _ => false,
                     };
-                }) != shares.Negated;
+                }
+                return (requireAll ? candidates.Count > 0 && candidates.All(MatchesOther) : candidates.Any(MatchesOther)) != shares.Negated;
             }
             // "Creatures of the creature type of your choice": chosen as the effect is read, once per effect.
             case OfChosen { Characteristic: "OfTheColorOfYourChoice" } when ctx?.Game is { } chooser:

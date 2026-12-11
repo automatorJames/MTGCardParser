@@ -1756,6 +1756,11 @@ public static class Interpreter
                     if (arriving && change.States?.Contains("Attacking") == true && Game.IsCombatStep(game.State.Step)
                         && game.State.Object(id) is { Zone: Zone.Battlefield } && game.State.Object(id) is var attacker && Characteristics.Of(game.State, attacker).IsCreature)
                         game.Emit(new EnteredAttacking(id));
+                    // "Put a creature card from your hand onto the battlefield blocking that creature" (Aetherplasm).
+                    if (arriving && change.States?.Contains("Blocking") == true && Game.IsCombatStep(game.State.Step)
+                        && game.State.Object(id) is { Zone: Zone.Battlefield } blocker && Characteristics.Of(game.State, blocker).IsCreature
+                        && ctx.TriggerSubject is { IsObject: true } atkRef && game.State.Object(atkRef.Object.Value) is { Zone: Zone.Battlefield, Attacking: true } atk)
+                        game.Emit(new EnteredBlocking(id, atk.Id));
                     // "Return it to the battlefield with a finality counter on it", "… with two stun counters on it": on what arrived.
                     if (arriving && game.State.Object(id) is { Zone: Zone.Battlefield })
                         foreach (var counters in change.With?.OfType<PutCounters>() ?? [])
@@ -1996,6 +2001,17 @@ public static class Interpreter
                                 var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", Colors.All.Select(x => x.ToString()).ToImmutableList()));
                                 game.Emit(new ManaAdded(ctx.Controller, Colors.All[Math.Clamp(pick.Index, 0, 4)], 1, Source: ctx.Source));
                             }
+                            break;
+                        }
+                        // "For each colored mana symbol in the milled card's mana cost, add one mana of that color" (Charmed Pendant).
+                        case ManaChoice { Choice: "MilledCardColoredSymbols" }:
+                        {
+                            var milled = (ctx.Bindings?.TryGetValue("#cost", out var paidCost) == true && paidCost.Count > 0 ? paidCost : ctx.Affected ?? ctx.Last ?? [])
+                                .Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).FirstOrDefault(x => x is not null);
+                            if (milled is not null)
+                                foreach (var (color, symCount) in milled.Card.ManaCost.Colored)
+                                    if (symCount > 0)
+                                        game.Emit(new ManaAdded(ctx.Controller, color, symCount, Source: ctx.Source));
                             break;
                         }
                         default:

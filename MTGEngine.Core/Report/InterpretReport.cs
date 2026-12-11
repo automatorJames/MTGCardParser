@@ -613,7 +613,7 @@ public static class InterpreterSupport
             Exile { Until: UntilEvent { Event: not ObjectEvent { Subject: Self or ObjectSelector { Quantifier: Quantifier.Target }, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } } => "Exile.Until",
             UntilEvent { Event: not (ObjectEvent or SpellCastEvent) } => "UntilEvent",
             PutCounters { Counters.Kind: null, Counters.Count: not (null or Special { Kind: "All" }) } => "PutCounters.Kind",
-            ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "DifferentColors" or ManaPayment.AnyColorAmong or ManaPayment.ExiledCardsColors or ManaPayment.CommanderColorIdentity or ManaPayment.ItsColors or "TheChosenColor" or "ThatColor" or "AnyTypeProduced" or "AnyTypeCouldProduce" or "AnyColorCouldProduce") } choice => $"ManaChoice.{choice.Choice}",
+            ManaChoice { Choice: not ("AnyColor" or "AnyOneColor" or "AnyCombination" or "DifferentColors" or ManaPayment.AnyColorAmong or ManaPayment.ExiledCardsColors or ManaPayment.CommanderColorIdentity or ManaPayment.ItsColors or "TheChosenColor" or "ThatColor" or "AnyTypeProduced" or "AnyTypeCouldProduce" or "AnyColorCouldProduce" or "MilledCardColoredSymbols") } choice => $"ManaChoice.{choice.Choice}",
             ManaChoice { Choice: "AnyTypeCouldProduce" or "AnyColorCouldProduce", Producer: null } => "ManaChoice.CouldProduce.Producer",
             Destroy { Manner: not (null or "CantBeRegenerated") } destroy when destroy is not { Manner: "AtRandom", Objects: ObjectSelector { Quantifier: Quantifier.Count } } => $"Destroy.{destroy.Manner}",
             Exile { Until: not (null or UntilThisLeaves or UntilEvent) } => "Exile.Until",
