@@ -289,6 +289,7 @@ public static class Filters
             "SpellStatus" => qualifier.Quality == "Kicked" && obj.WasCastWith("Kicked"),
             "SpellTurnScope" => true,
             "TapState" => qualifier.Quality == "Tapped" ? obj.Tapped : !obj.Tapped,
+            "CardHistory" => qualifier.Quality == "LastDrawnThisTurn" && state is not null && state.ThisTurnEventList.OfType<Drew>().LastOrDefault(x => x.Player == (ctx?.Controller ?? obj.Owner) && x.Card is not null)?.Card == obj.Id,
             "CardState" => qualifier.Quality switch { "FaceDown" => obj.FaceDown, "FaceUp" => !obj.FaceDown, "Foretold" => obj.Chosen("ForetoldTurn") is not null, _ => false },
             "CombatState" => qualifier.Quality switch
             {

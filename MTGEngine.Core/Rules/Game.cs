@@ -910,6 +910,15 @@ public sealed partial class Game
     /// <summary>Whether a restriction forbids <paramref name="player"/> casting (or playing, for a land) <paramref name="card"/> now.</summary>
     bool Forbidden(PlayerId player, GameObject card)
     {
+        if (!card.Card.IsLand && Barred(player, "CastSpellSharingColorWithLastSpellThisTurn")
+            && State.ThisTurnEventList.OfType<SpellCast>().LastOrDefault() is { Item.Spell: { } lastSpellId }
+            && (State.Object(lastSpellId) ?? State.LastKnownOf(lastSpellId)) is { } lastSpell)
+        {
+            var lastColors = Characteristics.Of(State, lastSpell).Colors;
+            var cardColors = Characteristics.Of(State, card).Colors;
+            if (lastColors.Any(cardColors.Contains))
+                return true;
+        }
         foreach (var restriction in RestrictionsOn(player))
         {
             if (restriction.Verb is not ("Cast" or "Play") || restriction.Verb == "Cast" && card.Card.IsLand)
@@ -2939,7 +2948,10 @@ public sealed partial class Game
                         changed = true;
                         continue;
                     }
-                    if ((obj.Damage >= LethalThreshold(traits) || obj.CounterMap.ContainsKey("deathtouch-damage")) && Destroy(obj.Id))
+                    var lethalByDamage = traits.Cant("LethalDamageFromMultipleSources")
+                        ? (obj.DamageBySource?.Values.Any(d => d >= LethalThreshold(traits)) == true)
+                        : obj.Damage >= LethalThreshold(traits);
+                    if ((lethalByDamage || obj.CounterMap.ContainsKey("deathtouch-damage")) && Destroy(obj.Id))
                     {
                         changed = true;
                         continue;

@@ -33,7 +33,8 @@ public sealed record GameObject(
     ImmutableDictionary<string, int> CounterStamps = null,
     ImmutableList<CopyLayer> CopyLayers = null,
     GameObject MeldedWith = null,
-    TargetRef? AttackTarget = null)
+    TargetRef? AttackTarget = null,
+    ImmutableDictionary<ObjectId, int> DamageBySource = null)
 {
     // AttackTarget: what an attacking creature attacks (508.1b), a player, a planeswalker or a battle; null for the
     // defending player (a creature put onto the battlefield attacking), and an empty TargetRef for nothing once what it

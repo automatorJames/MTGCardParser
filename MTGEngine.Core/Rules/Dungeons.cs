@@ -57,10 +57,14 @@ public sealed partial class Game
         var room = options.Length == 1 ? options[0]
             : options[Math.Clamp(Decide(new ChooseOne(player, "Venture into the dungeon", options.Select(x => rooms[x].Name).ToImmutableList())).Index, 0, options.Length - 1)];
         Emit(new Ventured(player, room, dungeon));
-        if (dungeon == TombOfAnnihilation)
-            EnterTombRoom(player, room);
-        else
-            EnterRoom(player, room, ctx);
+        var roomTimes = 1 + Characteristics.ActiveStatics(State).Count(x => x.Source.Controller == player && x.Effect is AdditionalTriggers { Event: "DungeonRoom" });
+        for (var i = 0; i < roomTimes; i++)
+        {
+            if (dungeon == TombOfAnnihilation)
+                EnterTombRoom(player, room);
+            else
+                EnterRoom(player, room, ctx);
+        }
         if (rooms[room].Next.Length == 0)
             Emit(new DungeonCompleted(player, dungeon));
     }

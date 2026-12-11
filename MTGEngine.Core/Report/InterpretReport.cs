@@ -235,7 +235,7 @@ public static class InterpreterSupport
     [
         "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "ManaColor",
         "ColorCount", "Colorfulness", "ManaValueParity", "TapState", "CardState", "CombatState", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
-        "LeftoverCards", "AffectedThisWay", "BattlefieldScope", "TargetPlayerProviso", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards", "AbilityPresence",
+        "LeftoverCards", "AffectedThisWay", "BattlefieldScope", "TargetPlayerProviso", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards", "AbilityPresence", "CardHistory",
     ];
 
     /// <summary>The ways of casting the engine records on a spell (Casting.CastFace), which "if this spell was cast using …" reads.</summary>
@@ -246,7 +246,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _kindVocabularies =
     [
-        nameof(ObjectKind), "CardGroup", "TokenWord", "PlayerIdentity", "ManaColor", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CreatureTypeGroup", "CardAspectWord", "CardAspect", "ManaValueParity", "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation", "TarkirFaction",
+        nameof(ObjectKind), "CardGroup", "TokenWord", "PlayerIdentity", "ManaColor", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CreatureTypeGroup", "CardAspectWord", "CardAspect", "ManaValueParity", "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation", "TarkirFaction", "ColorRelation",
     ];
 
     /// <summary>
@@ -602,7 +602,7 @@ public static class InterpreterSupport
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => x != "OutsideTheGame" && !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
             ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "SeventhFromTheTop" or "Bottom" or "TopOrBottom" or "SecondFromTheTopOrBottom" or Game.BeneathTheTopX) } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
-            AdditionalTriggers { Event: not (null or "Entering" or "Dying" or "Attacking") } or AdditionalTriggers { Event: null, Cause: not null } => $"AdditionalTriggers.{((AdditionalTriggers)node).Event}",
+            AdditionalTriggers { Event: not (null or "Entering" or "Dying" or "Attacking" or "DungeonRoom") } or AdditionalTriggers { Event: null, Cause: not null } => $"AdditionalTriggers.{((AdditionalTriggers)node).Event}",
             PlayerCant cant when !Game.BarredActions.Contains(cant.Action) => $"PlayerCant.{cant.Action}",
             ExchangeZones zones when Interpreter.ExchangedZone(zones.First) is null || Interpreter.ExchangedZone(zones.Second) is null => "ExchangeZones.Zone",
             PlayerCant { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } barredFor => $"PlayerCant.Duration[{Describe(barredFor.Duration)}]",
@@ -688,7 +688,7 @@ public static class InterpreterSupport
             UnlessPaid { Payment.PerEach: not null, Payment.Cost: not PayMana } perEach when !(perEach is { Effect: CombatRestriction, Payment.Cost: PayLife or ActionCost } && Game.PerCreatureTax(perEach.Payment.PerEach)) => "UnlessPaid.PerEach",
             CombatRestriction { Modifiers: { Count: > 0 } modifiers } when modifiers.Any(x => x is not ("Alone" or "OnlyAlone" or "Except")) => "CombatRestriction.Modifiers",
             CombatRestriction { By: not (null or Self or ObjectSelector or Union) } => "CombatRestriction.By",
-            CombatRestriction restriction when restriction.Cant.Any(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles" or "BeSacrificed" or "HaveDamageRemovedDuringCleanup" or "LethalDamageByPower" or "WinFirstCoinFlipEachTurn" or "AdaptAsThoughNoCounters")) => $"CombatRestriction.Cant.{restriction.Cant.First(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles" or "BeSacrificed" or "HaveDamageRemovedDuringCleanup" or "LethalDamageByPower" or "WinFirstCoinFlipEachTurn" or "AdaptAsThoughNoCounters"))}",
+            CombatRestriction restriction when restriction.Cant.Any(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles" or "BeSacrificed" or "HaveDamageRemovedDuringCleanup" or "LethalDamageByPower" or "WinFirstCoinFlipEachTurn" or "AdaptAsThoughNoCounters" or "LethalDamageFromMultipleSources")) => $"CombatRestriction.Cant.{restriction.Cant.First(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles" or "BeSacrificed" or "HaveDamageRemovedDuringCleanup" or "LethalDamageByPower" or "WinFirstCoinFlipEachTurn" or "AdaptAsThoughNoCounters" or "LethalDamageFromMultipleSources"))}",
             CombatRestriction { Recipient: not (null or "You" or "YouOrYourPlaneswalkers") } restriction => $"CombatRestriction.Recipient.{restriction.Recipient}",
             PlayCard { Duration: { } duration } when !Keeps(duration) => $"PlayCard.Duration[{Describe(duration)}]",
             PlayCard { ByPaying: not null } play when !Game.PaidInstead(play.ByPaying) => "PlayCard.ByPaying",
@@ -888,7 +888,7 @@ public static class InterpreterSupport
             // "You may begin the game with it on the battlefield": read as the game starts (Game.OpeningHands).
             BeginGameOnBattlefield => true,
             // Panharmonicon: read as triggers go on the stack (Game.AdditionalTriggersFor).
-            AdditionalTriggers { Event: "Entering" or "Dying" or "Attacking", Cause: null or ObjectSelector, Source: null or ObjectSelector } => true,
+            AdditionalTriggers { Event: "Entering" or "Dying" or "Attacking" or "DungeonRoom", Cause: null or ObjectSelector, Source: null or ObjectSelector } => true,
             // "If a triggered ability of another elemental you control triggers, it triggers an additional time."
             AdditionalTriggers { Event: null, Cause: null, Source: null or Self or ObjectSelector or Union } => true,
             // "Players can't cycle cards": read where the action happens (Game.Barred).

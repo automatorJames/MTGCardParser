@@ -842,6 +842,12 @@ public static class Conditions
                 // "If it's white" about the equipped creature when nothing is equipped: it isn't.
                 if (objects.Count == 0)
                     return aspect.Object is ObjectSelector { Quantifier: Quantifier.Those or Quantifier.Attached } or Reference ? aspect.Negated : null;
+                if (aspect.Aspects is [{ Vocabulary: "ColorRelation", Value: "SameColors" }])
+                {
+                    var firstColors = Characteristics.Of(state, objects[0]).Colors;
+                    var same = objects.Count >= 2 && objects.Skip(1).All(o => Characteristics.Of(state, o).Colors.SetEquals(firstColors));
+                    return same != aspect.Negated;
+                }
                 var holds = objects.All(obj =>
                 {
                     var traits = Characteristics.Of(state, obj);

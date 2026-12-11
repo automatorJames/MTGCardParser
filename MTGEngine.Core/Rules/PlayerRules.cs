@@ -11,7 +11,7 @@ public sealed partial class Game
     /// <summary>The actions a "players can't …" names that the engine reads.</summary>
     public static readonly ImmutableHashSet<string> BarredActions =
     [
-        "DrawCards", "DrawMoreThanOne", "VentureMoreThanOne", "SearchLibraries", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
+        "DrawCards", "DrawMoreThanOne", "VentureMoreThanOne", "SearchLibraries", "SearchLibrariesUnlessPaidTwo", "CastSpellSharingColorWithLastSpellThisTurn", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
         "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts", "ChangeLifeTotal",
         BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects,
     ];
@@ -103,6 +103,26 @@ public sealed partial class Game
                     .Any(who => Resolver.Players(state, who, source.Controller, source.Id).Contains(player)))
                 return true;
         return false;
+    }
+
+    /// <summary>Whether <paramref name="searcher"/> may search a library now, offering to pay {2} for each Leonin Arbiter-style effect not yet ignored this turn.</summary>
+    public bool CanSearchLibrary(PlayerId searcher)
+    {
+        if (Barred(searcher, "SearchLibraries"))
+            return false;
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State).ToList())
+            if (effect is PlayerCant { Duration: null, Action: "SearchLibrariesUnlessPaidTwo" } cant
+                && Resolver.Players(State, cant.Player ?? new PlayerSelector(PlayerKind.EachPlayer), source.Controller, source.Id).Contains(searcher)
+                && State.Object(source.Id)?.Chosen($"IgnoreSearchTax:{searcher.Value}") != State.Turn.ToString())
+            {
+                var tax = ManaCost.Parse("{2}");
+                if (!ManaPayment.CanPay(State, searcher, tax)
+                    || !Decide(new YesNo(searcher, $"Pay {{2}} to ignore {source.Card.Name} until end of turn?")).Yes
+                    || !Pay(searcher, tax))
+                    return false;
+                Emit(new ChoiceRecorded(source.Id, $"IgnoreSearchTax:{searcher.Value}", State.Turn.ToString()));
+            }
+        return true;
     }
 
     /// <summary>Whether <paramref name="player"/> can't draw another card now: none at all, or no more than the one already drawn this turn.</summary>

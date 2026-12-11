@@ -540,7 +540,12 @@ public static class Reducer
             case DamageDealt damage:
             {
                 if (damage.Target.Object is { } id && state.Object(id) is { } obj)
-                    return state.WithObject(obj with { Damage = obj.Damage + (damage.AsCounters ? 0 : damage.Amount), Counters = damage.Deathtouch ? obj.CounterMap.SetItem("deathtouch-damage", 1) : obj.Counters });
+                {
+                    var bySource = !damage.AsCounters && damage.Amount > 0 && damage.Source is { } dmgSrc
+                        ? (obj.DamageBySource ?? ImmutableDictionary<ObjectId, int>.Empty).SetItem(dmgSrc, (obj.DamageBySource?.GetValueOrDefault(dmgSrc) ?? 0) + damage.Amount)
+                        : obj.DamageBySource;
+                    return state.WithObject(obj with { Damage = obj.Damage + (damage.AsCounters ? 0 : damage.Amount), Counters = damage.Deathtouch ? obj.CounterMap.SetItem("deathtouch-damage", 1) : obj.Counters, DamageBySource = bySource });
+                }
                 return state;
             }
 
@@ -910,6 +915,7 @@ public static class Reducer
                     next = next.WithObject(obj with
                     {
                         Damage = keepDamage ? obj.Damage : 0,
+                        DamageBySource = keepDamage ? obj.DamageBySource : null,
                         Counters = (keepDamage ? obj.CounterMap : obj.CounterMap.Remove("deathtouch-damage")).Remove("regeneration-shield"),
                     });
                 }
@@ -917,7 +923,7 @@ public static class Reducer
             }
 
             case DamageRemovedFrom removedFrom:
-                return state.Object(removedFrom.Object) is { } healed ? state.WithObject(healed with { Damage = 0, Counters = healed.CounterMap.Remove("deathtouch-damage") }) : state;
+                return state.Object(removedFrom.Object) is { } healed ? state.WithObject(healed with { Damage = 0, DamageBySource = null, Counters = healed.CounterMap.Remove("deathtouch-damage") }) : state;
 
             case SummoningSicknessCleared cleared:
             {

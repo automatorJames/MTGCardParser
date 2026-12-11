@@ -3274,7 +3274,7 @@ public static class Interpreter
                 // "… can't cause their controller to search their library": the effect's own controller, in a library of their own.
                 // "Search that player's library": the player who searches isn't the library's owner.
                 PlayerId? searchedBy = search.By is null ? null : Resolver.Players(search.By, ctx).FirstOrDefault(ctx.Controller);
-                var searching = searchers.Where(x => !game.Barred(searchedBy ?? x, "SearchLibraries")
+                var searching = searchers.Where(x => game.CanSearchLibrary(searchedBy ?? x)
                     && !(x == ctx.Controller && search.Searcher is null or PlayerSelector { Kind: PlayerKind.You } && game.Barred(x, Game.SearchOwnLibraryByOwnEffects))).ToImmutableList();
                 game.SearchedThisWay = searching.Count > 0;
                 foreach (var searcher in searching)
