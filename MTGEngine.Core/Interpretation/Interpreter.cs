@@ -2032,6 +2032,26 @@ public static class Interpreter
                                 game.Emit(new ManaAdded(who, null, count, Source: ctx.Source));
                             break;
                         }
+                        // "Add mana equal to enchanted permanent's mana cost. (Mana cost includes color. If a mana symbol has multiple
+                        // colors, choose one.)": a mana for each symbol - generic, colorless and snow as colorless, X as 0, a
+                        // hybrid or Phyrexian symbol as one of its colors.
+                        case ManaChoice { Choice: "ManaCostOf", Producer: { } costed }:
+                        {
+                            if (Resolver.Objects(costed, ctx).Select(x => state.Object(x)).FirstOrDefault(x => x is not null) is not { } of)
+                                break;
+                            var cost = of.Card.ManaCost;
+                            if (cost.Generic + cost.Colorless + cost.Snow is var plain and > 0)
+                                game.Emit(new ManaAdded(ctx.Controller, null, plain, Source: ctx.Source));
+                            foreach (var (color, n) in cost.Colored.Where(x => x.Value > 0))
+                                game.Emit(new ManaAdded(ctx.Controller, color, n, Source: ctx.Source));
+                            foreach (var colors in cost.Hybrid.Concat(cost.Phyrexians).Concat(cost.TwoOrColors.Select(x => ImmutableArray.Create(x))))
+                            {
+                                var color = colors.Length == 1 ? colors[0]
+                                    : colors[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Choose a color", colors.Select(x => x.ToString()).ToImmutableList())).Index, 0, colors.Length - 1)];
+                                game.Emit(new ManaAdded(ctx.Controller, color, 1, Source: ctx.Source));
+                            }
+                            break;
+                        }
                         // "Add one mana of any color among legendary creatures and planeswalkers you control": one of the colors they have, if any.
                         // "Add one mana of any of the exiled card's colors": of the cards exiled with this permanent.
                         case ManaChoice amongst when ManaPayment.ColorsFromTheGame(amongst) && ctx.Source is { } amongSource && state.Object(amongSource) is { } making:
