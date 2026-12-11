@@ -544,7 +544,7 @@ public static class KeywordActions
             }
             // "Whenever a creature you control explores", "whenever you clash": the action as an event of its own.
             if (handled)
-                game.Emit(new KeywordActionTaken(keyword.Keyword, ctx.Controller, actedOn, eaten));
+                game.Emit(new KeywordActionTaken(keyword.Keyword, ctx.Controller, actedOn, eaten, amount));
         }
         return ctx;
     }

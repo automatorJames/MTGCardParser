@@ -912,7 +912,8 @@ public static class Interpreter
                 var objects = Resolver.ForEffect(tap.Objects, ctx);
                 foreach (var id in objects)
                     game.Tap(id, ctx.Controller);
-                return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
+                var tapped = objects.Select(TargetRef.Of).ToImmutableList();
+                return ctx with { Last = tapped, Affected = tapped };
             }
 
             case Untap untap:

@@ -1123,13 +1123,21 @@ public sealed partial class Game
                         // "Max speed — {ability}" can be activated only at max speed.
                         if (Withheld(activated.Effect, obj, player))
                             continue;
-                        if (onceEachTurn && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0)
+                        var isBoast = limits.Any(t => t.Kind == "Boast");
+                        if (isBoast && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") >= ExtraActivationsAllowed(player, obj, "Boast"))
+                            continue;
+                        if (!isBoast && onceEachTurn && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0)
                             continue;
                         if (timesEachTurn is { } most && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") >= most)
                             continue;
-                        // An exhaust or power-up ability: only once, for as long as the permanent stays.
-                        if (limits.Any(t => t.Kind is "Exhaust" or "PowerUp") && obj.Chosen($"Exhausted:{index}") is not null)
-                            continue;
+                        // An exhaust or power-up ability: only once (or more under "can be activated an additional time"), for as long as the permanent stays.
+                        if (limits.Any(t => t.Kind is "Exhaust" or "PowerUp"))
+                        {
+                            var usedCount = int.TryParse(obj.Chosen($"Exhausted:{index}"), out var parsedUses) ? parsedUses : 0;
+                            var maxUses = limits.Any(t => t.Kind == "PowerUp") ? ExtraActivationsAllowed(player, obj, "PowerUp") : 1;
+                            if (usedCount >= maxUses)
+                                continue;
+                        }
                         if (!limits.All(t => TimingAllows(t, obj, player)))
                             continue;
                         if (!CanPayCosts(obj, activated.Costs, player, activated.Effect))
@@ -1663,35 +1671,42 @@ public sealed partial class Game
             ? new PayMana([ManaCost.Parse(string.Concat(mana.Symbols)).AdjustGeneric(change).ToString()])
             : cost;
 
-    /// <summary>Whether a "may activate … twice each turn rather than only once" rule is one the engine reads: loyalty abilities, named by whose they are.</summary>
+    /// <summary>Whether a "may activate … twice each turn rather than only once" rule is one the engine reads: loyalty, boast, or power-up abilities.</summary>
     public static bool TwiceRead(ActivateTwice rule) =>
-        rule.Abilities is ObjectSelector { Filter: { Qualifiers: [{ Vocabulary: "AbilityCategory", Quality: "Loyalty", Negated: false }] } filter }
+        rule.Abilities is ObjectSelector { Filter: { Qualifiers: [{ Vocabulary: "AbilityCategory", Quality: "Loyalty", Negated: false }] or [{ Vocabulary: "Keyword", Quality: "Boast", Negated: false }] or [{ Vocabulary: "AbilityWord", Quality: "PowerUp", Negated: false }] } filter }
         && (filter.With ?? []).All(x => x is Related { Relation: Relation.AbilityOf });
 
-    /// <summary>How many times <paramref name="player"/> may activate loyalty abilities of <paramref name="source"/> each turn: once, or twice under a rule that says so.</summary>
-    int LoyaltyActivationsAllowed(PlayerId player, GameObject source)
+    /// <summary>How many times <paramref name="player"/> may activate abilities of <paramref name="kind"/> ("Loyalty", "Boast", "PowerUp") on <paramref name="source"/>.</summary>
+    int ExtraActivationsAllowed(PlayerId player, GameObject source, string kind)
     {
         bool Fits(ActivateTwice rule, GameObject holder, PlayerId controller)
         {
             if (controller != player || !TwiceRead(rule) || rule.Abilities is not ObjectSelector { Filter: { } filter })
                 return false;
+            if (filter.Qualifiers?.Any(q => q.Quality == kind && !q.Negated) != true)
+                return false;
             var of = (filter.With ?? []).OfType<Related>().ToList();
             if (of.Count == 0)
-                return holder.Id == source.Id || !holder.Card.Abilities.Any(x => x is LoyaltyAbility);
+                return holder.Id == source.Id || (kind == "Loyalty" && !holder.Card.Abilities.Any(x => x is LoyaltyAbility));
             var ctx = new EffectContext(this, controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
             return of.All(x => x.To is Self ? source.Id == holder.Id : Resolver.Objects(x.To, ctx).Contains(source.Id));
         }
 
+        var extra = 0;
         foreach (var (effect, holder) in Characteristics.ActiveStatics(State))
             if (effect is ActivateTwice rule && Fits(rule, holder, holder.Controller))
-                return 2;
+                extra++;
         foreach (var held in State.Temporary)
             if (held.Standing && held.Abilities is { Count: > 0 } && held.ActiveIn(State) && State.Object(held.Target) is { } holder)
                 foreach (var ability in held.Abilities.OfType<StaticAbility>())
                     if (ability.Effect is ActivateTwice rule && Fits(rule, holder, held.WhileController ?? holder.Controller))
-                        return 2;
-        return 1;
+                        extra++;
+        // "Twice rather than once" (Loyalty / Boast) caps at 2; "an additional time" (PowerUp) adds per instance.
+        return kind == "PowerUp" ? 1 + extra : (extra > 0 ? 2 : 1);
     }
+
+    /// <summary>How many times <paramref name="player"/> may activate loyalty abilities of <paramref name="source"/> each turn: once, or twice under a rule that says so.</summary>
+    int LoyaltyActivationsAllowed(PlayerId player, GameObject source) => ExtraActivationsAllowed(player, source, "Loyalty");
 
     /// <summary>What a spell is recorded as cast with when life paid for one of its Phyrexian mana symbols.</summary>
     public const string PhyrexianLifePaid = "PhyrexianLifePaid";
@@ -2199,7 +2214,10 @@ public sealed partial class Game
             // "Remove any number of charge counters: it deals that much damage": what the cost took is "that much".
             Amount: ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removedByCost) ? removedByCost : null);
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
-            Emit(new ChoiceRecorded(source, $"Exhausted:{index}", "1"));
+        {
+            var prevUses = int.TryParse(obj.Chosen($"Exhausted:{index}"), out var parsedPrev) ? parsedPrev : 0;
+            Emit(new ChoiceRecorded(source, $"Exhausted:{index}", (prevUses + 1).ToString()));
+        }
         RememberLinked(item, obj);
         Emit(new AbilityActivated(item));
     }
@@ -2915,7 +2933,7 @@ public sealed partial class Game
                         changed = true;
                         continue;
                     }
-                    if ((obj.Damage >= traits.Toughness || obj.CounterMap.ContainsKey("deathtouch-damage")) && Destroy(obj.Id))
+                    if ((obj.Damage >= LethalThreshold(traits) || obj.CounterMap.ContainsKey("deathtouch-damage")) && Destroy(obj.Id))
                     {
                         changed = true;
                         continue;
@@ -3721,12 +3739,15 @@ public sealed partial class Game
     /// already marked on it, but 1 from a source with deathtouch and none once deathtouch damage is marked on it; for a
     /// planeswalker, its loyalty; for a battle, its defense; the greatest of them for one that's several. Null for anything else.
     /// </summary>
+    /// <summary>The stat that determines lethal damage for a creature: normally toughness, or power under "lethal damage dealt to creatures you control is determined by their power rather than their toughness".</summary>
+    public static int LethalThreshold(Characteristics traits) => traits.Cant("LethalDamageByPower") ? traits.Power : traits.Toughness;
+
     public static int? LethalDamage(GameState state, GameObject hit, bool deathtouch)
     {
         var traits = Characteristics.Of(state, hit);
         int? lethal = null;
         if (traits.IsCreature)
-            lethal = hit.CounterMap.ContainsKey("deathtouch-damage") ? 0 : Math.Max(0, deathtouch ? Math.Min(1, traits.Toughness - hit.Damage) : traits.Toughness - hit.Damage);
+            lethal = hit.CounterMap.ContainsKey("deathtouch-damage") ? 0 : Math.Max(0, deathtouch ? Math.Min(1, LethalThreshold(traits) - hit.Damage) : LethalThreshold(traits) - hit.Damage);
         if (traits.Types.Contains("Planeswalker"))
             lethal = Math.Max(lethal ?? 0, hit.CountersOf("loyalty"));
         // "Deals 5 damage to target creature, planeswalker, or battle … the excess damage dealt this way": beyond its defense.

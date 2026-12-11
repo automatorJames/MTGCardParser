@@ -211,6 +211,23 @@ public sealed partial class Game
         return most;
     }
 
+    int? CombatantLimitForObject(string action, ObjectId recipient)
+    {
+        int? most = null;
+        if (State.Object(recipient) is { } target)
+            foreach (var ability in Characteristics.Of(State, target).Abilities.OfType<StaticAbility>())
+                if (ability.Effect is CombatantLimit { Recipient: Self } selfLimit && selfLimit.Action == action
+                    && Quantities.Evaluate(selfLimit.Count, EffectContext.Snapshot(State, target.Controller, target.Id)) is { } selfCount)
+                    most = Math.Min(most ?? selfCount, selfCount);
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State))
+            if (effect is CombatantLimit limit && limit.Action == action
+                && (limit.Recipient is Self && source.Id == recipient
+                    || limit.Recipient is ObjectSelector sel && Resolver.Objects(sel, EffectContext.Snapshot(State, source.Controller, source.Id)).Contains(recipient))
+                && Quantities.Evaluate(limit.Count, EffectContext.Snapshot(State, source.Controller, source.Id)) is { } count)
+                most = Math.Min(most ?? count, count);
+        return most;
+    }
+
     /// <summary>True while a spell's or ability's costs are being paid, so a sacrifice chosen then is one made as a cost.</summary>
     public bool PayingCosts { get; private set; }
 

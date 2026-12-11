@@ -697,6 +697,9 @@ public static class Triggers
             case PlayerEvent { Event: "Investigates" } investigates when evt is KeywordActionTaken { Keyword: "Investigate" } investigated:
                 return new Matched(PlayerIs(investigates.Player, investigated.Player, source), TargetRef.Of(investigated.Player));
 
+            case PlayerEvent { Event: "Discovers" } discovers when evt is KeywordActionTaken { Keyword: "Discover" } discovered:
+                return new Matched(PlayerIs(discovers.Player, discovered.Player, source), TargetRef.Of(discovered.Player), Amount: discovered.Amount);
+
             case PlayerEvent { Event: "Scries" } onlyScries when evt is Scryed { Surveil: false } scried:
                 return new Matched(PlayerIs(onlyScries.Player, scried.Player, source), TargetRef.Of(scried.Player));
 

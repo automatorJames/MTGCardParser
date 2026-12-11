@@ -189,7 +189,7 @@ public sealed record ManaKept(PlayerId Player, int UntilTurn) : GameEvent;
 public sealed record Ventured(PlayerId Player, int Room, string Dungeon = null) : GameEvent;
 
 /// <summary>A keyword action was taken: a player explored (with a creature), clashed, proliferated, blighted ...; <see cref="Object"/> is what it was done with or to, when there is one.</summary>
-public sealed record KeywordActionTaken(string Keyword, PlayerId Player, ObjectId? Object = null, ObjectId? Other = null) : GameEvent;
+public sealed record KeywordActionTaken(string Keyword, PlayerId Player, ObjectId? Object = null, ObjectId? Other = null, int Amount = 0) : GameEvent;
 
 /// <summary>
 /// A permanent's cumulative upkeep was asked for: <see cref="Player"/> paid it or didn't ("whenever you pay this enchantment's

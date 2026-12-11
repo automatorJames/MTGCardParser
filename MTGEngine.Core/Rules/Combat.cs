@@ -70,6 +70,17 @@ public sealed partial class Game
                 attackers = attackers.RemoveAll(dropped.Contains);
             }
         }
+        // "No more than one creature can attack this planeswalker each combat": caps attackers aimed at that permanent.
+        foreach (var targetObj in attackers.Select(id => targets[id]).Where(t => t.IsObject).Select(t => t.Object.Value).Distinct().ToList())
+            if (CombatantLimitForObject("Attack", targetObj) is { } mostAtObj)
+            {
+                var atObj = attackers.Where(id => targets[id] == TargetRef.Of(targetObj)).ToList();
+                if (atObj.Count > mostAtObj)
+                {
+                    var dropped = atObj.OrderBy(id => required.Contains(id) ? 0 : 1).Skip(Math.Max(0, mostAtObj)).ToHashSet();
+                    attackers = attackers.RemoveAll(dropped.Contains);
+                }
+            }
         if (CombatantLimitFor("Attack", _defender, playerOnly: false) is { } mostAttackers && attackers.Count > mostAttackers)
             attackers = attackers.OrderBy(id => required.Contains(id) ? 0 : 1).Take(Math.Max(0, mostAttackers)).ToImmutableList();
         // "Can only attack alone": named first it attacks by itself, otherwise it stays home while others attack.
@@ -637,7 +648,7 @@ public sealed partial class Game
                 if (remaining <= 0)
                     break;
                 var blockerTraits = Characteristics.Of(state, blocker);
-                var lethal = Math.Max(0, blockerTraits.Toughness - blocker.Damage);
+                var lethal = Math.Max(0, LethalThreshold(blockerTraits) - blocker.Damage);
                 if (traits.HasKeyword("Deathtouch"))
                     lethal = Math.Min(lethal, 1);
                 var amount = blocker == blockers[^1] && !tramples ? remaining : Math.Min(remaining, Math.Max(lethal, 1));
@@ -669,7 +680,7 @@ public sealed partial class Game
             {
                 if (remaining <= 0)
                     break;
-                var lethal = Math.Max(0, Characteristics.Of(state, attacker).Toughness - attacker.Damage);
+                var lethal = Math.Max(0, LethalThreshold(Characteristics.Of(state, attacker)) - attacker.Damage);
                 if (traits.HasKeyword("Deathtouch"))
                     lethal = Math.Min(lethal, 1);
                 var amount = attacker == attacked[^1] ? remaining : Math.Min(remaining, Math.Max(lethal, 1));

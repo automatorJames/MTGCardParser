@@ -862,7 +862,12 @@ public static class Conditions
                 if (objects.Count == 0)
                     return null;
                 var wanted = IrJson.Serialize<Ability>(has.Ability);
-                return objects.All(obj => Characteristics.AbilitiesOf(state, obj).Any(x => IrJson.Serialize(x) == wanted)) != has.Negated;
+                static bool MatchesAbility(Ability x, string wanted)
+                {
+                    try { return IrJson.Serialize(x) == wanted; }
+                    catch (NotSupportedException) { return false; }
+                }
+                return objects.All(obj => Characteristics.AbilitiesOf(state, obj).Any(x => MatchesAbility(x, wanted))) != has.Negated;
             }
             case HasCountersCondition counters:
             {
