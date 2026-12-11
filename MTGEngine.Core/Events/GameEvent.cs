@@ -14,7 +14,7 @@ public sealed record StepBegan(Step Step, PlayerId Player) : GameEvent;
 public sealed record PriorityGiven(PlayerId Player) : GameEvent;
 public sealed record Passed(PlayerId Player) : GameEvent;
 public sealed record ObjectCreated(GameObject Object, ImmutableList<ObjectId> LibraryOrder = null) : GameEvent;
-public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null) : GameEvent;
+public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false) : GameEvent;
 public sealed record ObjectCeased(ObjectId Object) : GameEvent;
 public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order) : GameEvent;
 public sealed record Drew(PlayerId Player, ObjectId? Card) : GameEvent;
@@ -94,7 +94,7 @@ public sealed record ControlEffectEnded(int Id) : GameEvent;
 public sealed record Attached(ObjectId Attachment, ObjectId? To) : GameEvent;
 /// <summary>A player discarded a card; <see cref="By"/> is the controller of the spell or ability that made them, when one did.</summary>
 public sealed record Discarded(PlayerId Player, ObjectId Card, PlayerId? By = null) : GameEvent;
-public sealed record Sacrificed(PlayerId Player, ObjectId Object) : GameEvent;
+public sealed record Sacrificed(PlayerId Player, ObjectId Object, string Cause = null) : GameEvent;
 /// <summary>A permanent destroyed; <paramref name="By"/> controls the spell or ability that destroyed it, when one was resolving.</summary>
 public sealed record Destroyed(ObjectId Object, PlayerId? By = null) : GameEvent;
 /// <summary>A permanent regenerated (tapped, removed from combat and its damage removed instead of being destroyed; "for each time it regenerated this turn"), by a standing "regenerate it instead" or a regeneration shield. <paramref name="Shield"/> is the delayed trigger ("when it regenerates this way") set up with that shield, when it was one.</summary>

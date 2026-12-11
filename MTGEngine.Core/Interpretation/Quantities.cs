@@ -417,6 +417,16 @@ public static class Quantities
                 return ctx.Source is { } numSrc && int.TryParse(ctx.State.Object(numSrc)?.Chosen("Number"), out var chosenNum) ? chosenNum : ctx.LastAmount;
             case Special { Kind: "DifferentlyNamedDungeonsCompleted" }:
                 return ctx.State.Player(ctx.Controller).CompletedDungeonNames?.Count ?? 0;
+            case Special { Kind: "CardTypesSharedWithExiled" }:
+            {
+                if (ctx.Source is not { } exiler || ctx.TriggerSubject is not { IsObject: true } spellRef || ctx.State.Object(spellRef.Object.Value) is not { } castSpell)
+                    return 0;
+                var exiledTypes = ctx.State.ExileLinkList
+                    .Where(l => l.Source == exiler && ctx.State.Object(l.Card) is { Zone: Zone.Exile })
+                    .SelectMany(l => ctx.State.Object(l.Card)!.Card.Types)
+                    .ToHashSet();
+                return castSpell.Card.Types.Count(exiledTypes.Contains);
+            }
             // "Whenever you lose life, … for each 1 life you lost": the life of the event that set the ability off.
             case DamageOrLifeTotal { Unit: "Life", Change: "Lost" or "Gained", When: null or "ThisWay" }:
                 return ctx.LastAmount;

@@ -641,7 +641,7 @@ public sealed partial class Game
         var candidates = fodder.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
         var picked = Decide(new ChooseTargets(player, $"Emerge: sacrifice a creature to cast {obj.Card.Name}", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
         var eaten = State.Object(picked.Object.Value);
-        if (eaten is null || !Sacrifice(player, eaten.Id))
+        if (eaten is null || !Sacrifice(player, eaten.Id, "Emerge"))
             return false;
         mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)).AdjustGeneric(-eaten.Card.ManaCost.ManaValue));
         return true;
@@ -826,7 +826,7 @@ public sealed partial class Game
                     };
                     if (selectors.Count == 0)
                         continue;
-                    var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+                    var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), TriggerSubject: TargetRef.Of(spell.Id));
                     if (condition is not null && Conditions.Evaluate(condition, ctx) != true)
                         continue;
                     if (!selectors.Any(selector => SpellFits(selector, source, ctx)))

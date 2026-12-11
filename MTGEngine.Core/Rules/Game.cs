@@ -2054,6 +2054,10 @@ public sealed partial class Game
 
         List<TargetRef> paid = [];
         Dictionary<string, ImmutableList<TargetRef>> costBindings = [];
+        var prevCraft = _activatingCraft;
+        _activatingCraft = obj.Card.Keywords.Contains("Craft") && ability.Effect is ChangeZone { States: ["Transformed"] };
+        try
+        {
         foreach (var cost in costsPaid)
             switch (cost)
             {
@@ -2165,6 +2169,8 @@ public sealed partial class Game
                     break;
                 }
             }
+        }
+        finally { _activatingCraft = prevCraft; }
         // What the costs took, for "the sacrificed creature's power", "the discarded card's mana value".
         bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(costBindings).SetItem("#cost", paid.ToImmutableList());
 
@@ -3086,14 +3092,21 @@ public sealed partial class Game
         _forced.Clear();
         if (pending.Count == 0 && triggered.Count == 0)
             return false;
+        HashSet<PendingTrigger> fromEntering = new(ReferenceEqualityComparer.Instance);
         foreach (var (evt, before, after) in pending)
         {
             // "Creatures entering don't cause abilities to trigger."
             // "… don't cause abilities of permanents your opponents control to trigger": only those permanents' abilities.
             var silencers = TriggerSilencers(evt, before, after);
             var fromEvent = silencers.Any(x => x.Rule.Holders is null) ? [] : Triggers.For(evt, after, before).Where(x => silencers.Count == 0 || !Silenced(x, silencers, after)).ToList();
+            var extra = AdditionalTriggersFor(evt, fromEvent, after);
             triggered.AddRange(fromEvent);
-            triggered.AddRange(AdditionalTriggersFor(evt, fromEvent, after));
+            triggered.AddRange(extra);
+            if (evt is ZoneMoved { To: Zone.Battlefield })
+            {
+                foreach (var t in fromEvent) fromEntering.Add(t);
+                foreach (var t in extra) fromEntering.Add(t);
+            }
             // "Until a player casts a creature spell", "until this card is cast from exile": a lasting effect ends on its event.
             foreach (var lasting in State.Temporary.Where(x => x.Until is not null).ToList())
                 if ((lasting.WhileSource is { } holder ? after.Object(holder) ?? after.LastKnownOf(holder) : null) is { } source && Triggers.Match(lasting.Until, evt, source, after, before) is { Fires: true })
@@ -3216,6 +3229,23 @@ public sealed partial class Game
                     Emit(new DelayedTriggerRemoved(fired.Id));
                 Emit(new Triggered(item));
                 any = true;
+                // "Whenever a permanent entering causes a triggered ability to trigger, counter that ability unless its controller pays {2}."
+                if (fromEntering.Contains(trigger))
+                    foreach (var watcher in State.Battlefield.ToList())
+                    {
+                        var watcherTraits = Characteristics.Of(State, watcher);
+                        if (watcherTraits.LostAbilities) continue;
+                        foreach (var watcherAbility in watcherTraits.Abilities.OfType<TriggeredAbility>())
+                            if (watcherAbility.Trigger is ObjectEvent { Events: ["TriggeredByPermanentEntering"] })
+                            {
+                                var targetRef = TargetRef.OfAbility(item.Id);
+                                var watcherItem = new StackItem(State.NextStackId, watcher.Controller, watcher.Id, StackKind.Triggered, [watcherAbility.Effect],
+                                    ImmutableList<TargetRef>.Empty, 0,
+                                    Description: $"{watcher.Card.Name} trigger", Subject: targetRef,
+                                    Bindings: ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty.Add(ActivatedAbilityBinding, [targetRef]));
+                                Emit(new Triggered(watcherItem));
+                            }
+                    }
             }
 
         // Putting triggers on the stack emits events of its own; those don't trigger anything, so drop them.
@@ -3348,7 +3378,7 @@ public sealed partial class Game
         if (zone == Zone.Battlefield)
             tapped = EntryReplacements(obj, to, onEntry, tapped);
 
-        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer));
+        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft));
         // A spell an effect takes off the stack ("exile target spell", "return target spell to its owner's hand") is gone
         // from it: it doesn't resolve.
         if (obj.Zone == Zone.Stack && zone != Zone.Stack && State.Stack.FirstOrDefault(x => x.Spell == id) is { } taken && taken.Id != _resolvingItem)
@@ -3843,12 +3873,24 @@ public sealed partial class Game
         return true;
     }
 
-    public bool Sacrifice(PlayerId player, ObjectId id)
+    bool _activatingCraft;
+
+    /// <summary>Whether <paramref name="player"/> automatically wins their first coin flip(s) each turn (e.g. Edgar, King of Figaro).</summary>
+    public bool FirstCoinFlipWins(PlayerId player)
+    {
+        foreach (var (effect, source) in Characteristics.ActiveStatics(State))
+            if (effect is CombatRestriction { Cant: ["WinFirstCoinFlipEachTurn"] } rule
+                && Resolver.Players(State, rule.Objects ?? new PlayerSelector(PlayerKind.You), source.Controller, source.Id).Contains(player))
+                return true;
+        return false;
+    }
+
+    public bool Sacrifice(PlayerId player, ObjectId id, string cause = null)
     {
         var obj = State.Object(id);
         if (obj is null || obj.Zone != Zone.Battlefield || obj.Controller != player || Characteristics.Of(State, obj).Cant("BeSacrificed"))
             return false;
-        Emit(new Sacrificed(player, id));
+        Emit(new Sacrificed(player, id, cause));
         MoveToZone(id, Zone.Graveyard);
         return true;
     }

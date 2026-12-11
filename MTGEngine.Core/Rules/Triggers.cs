@@ -1198,6 +1198,10 @@ public static class Triggers
                     Subject(trigger, exploiter, source, after, before) is { Fires: true } exploited ? exploited with { Bound = eaten } : null,
                 "IsTappedForMana" when evt is TappedForMana tappedForMana =>
                     Subject(trigger, tappedForMana.Object, source, after, before) is { Fires: true } forMana ? forMana with { Subject = TargetRef.Of(tappedForMana.Player), Bound = tappedForMana.Object } : null,
+                "SacrificedForEmerge" when evt is Sacrificed { Cause: "Emerge" } emerged =>
+                    Subject(trigger, emerged.Object, source, after, before),
+                "ExiledFromBattlefieldWhileCrafting" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile, WhileCrafting: true } crafted =>
+                    Subject(trigger, crafted.Object, source, after, before),
                 // "Whenever a land's ability causes you to add one or more mana of the chosen color": mana of the color chosen for
                 // this permanent, made by the subject's ability for the player the trigger names. Once for all the mana one
                 // ability makes (Game.PutTriggersOnStack), and not for what another permanent's ability adds on top of it.

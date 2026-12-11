@@ -188,8 +188,16 @@ public static class KeywordActions
                     break;
                 }
                 case "Adapt":
-                    if (ctx.Source is { } adapting && ctx.State.Object(adapting) is { } creature && creature.CountersOf("+1/+1") == 0)
-                        game.Emit(new CountersChanged(adapting, "+1/+1", amount));
+                    if (ctx.Source is { } adapting && ctx.State.Object(adapting) is { } creature)
+                    {
+                        var ignoreCounters = ctx.State.Temporary.FirstOrDefault(t => t.Target == adapting && t.ActiveIn(ctx.State) && t.Restrictions?.Contains("AdaptAsThoughNoCounters") == true);
+                        if (creature.CountersOf("+1/+1") == 0 || ignoreCounters is not null)
+                        {
+                            if (ignoreCounters is not null)
+                                game.Emit(new TemporaryEffectEnded(ignoreCounters));
+                            game.Emit(new CountersChanged(adapting, "+1/+1", amount));
+                        }
+                    }
                     break;
                 // Earthbend N: target land you control becomes a 0/0 creature with haste that's still a land, with N +1/+1
                 // counters; when it dies or is exiled, it returns to the battlefield tapped.

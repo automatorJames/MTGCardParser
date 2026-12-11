@@ -2566,7 +2566,8 @@ public static class Interpreter
                 List<TargetRef> tails = [];
                 foreach (var player in flippers)
                 {
-                    var heads = Coin(game, player, "your coin");
+                    var autoWin = game.FirstCoinFlipWins(player) && !state.ThisTurnEventList.OfType<ChoiceMade>().Any(c => c.Player == player && c.Prompt == "flip");
+                    var heads = autoWin || Coin(game, player, "your coin");
                     game.Emit(new ChoiceMade(player, "flip", heads ? "heads" : "tails"));
                     if (!heads)
                         tails.Add(TargetRef.Of(player));
@@ -2585,13 +2586,15 @@ public static class Interpreter
                 // "Flip five coins": each coin a flip of its own, "the coins that came up heads" the flips won. "Flip a coin that
                 // many times or until you lose a flip, whichever comes first": that many, stopping at the first lost.
                 var flips = flip.Count is null || asChosen ? (flip.UntilLost ? 64 : 1) : Math.Clamp(Quantities.Evaluate(flip.Count, ctx) ?? 0, 0, 64);
+                // "The first time you flip one or more coins each turn, those coins come up heads and you win those flips."
+                var autoWin = game.FirstCoinFlipWins(flipper) && !state.ThisTurnEventList.OfType<ChoiceMade>().Any(c => c.Player == flipper && c.Prompt == "flip");
                 // "Flip a coin until you lose a flip": "for each flip you won" is the amount the next step reads.
                 var wins = 0;
                 for (var n = 0; n < flips; n++)
                 {
                     if (asChosen && n > 0 && !game.Decide(new YesNo(flipper, $"You have won {wins} flip{(wins == 1 ? "" : "s")}. Flip again?")).Yes)
                         break;
-                    var won = Coin(game, flipper);
+                    var won = autoWin || Coin(game, flipper);
                     game.WonLastFlip = won;
                     game.LastOptionalTaken = won;
                     game.Emit(new ChoiceMade(flipper, "flip", won ? "won" : "lost"));
