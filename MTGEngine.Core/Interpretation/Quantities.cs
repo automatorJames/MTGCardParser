@@ -413,6 +413,9 @@ public static class Quantities
                 return ctx.State.PlayersInGame.Min(p => ctx.State.Player(p).Life);
             case Special { Kind: "TimesResolvedThisTurn" }:
                 return ctx.Source is { } resolving ? (ctx.State.AbilityResolutionsThisTurn?.GetValueOrDefault(resolving) ?? 0) : 0;
+            // "Equal to the life paid as it entered", "where x is the life paid as this artifact entered": what its "pay any amount" paid.
+            case Special { Kind: "AmountPaidAsEntered" }:
+                return ctx.Source is { } paidSrc && int.TryParse(ctx.State.Object(paidSrc)?.Chosen("AmountPaid"), out var paidAmount) ? paidAmount : 0;
             case Special { Kind: "ChosenNumber" }:
                 return ctx.Source is { } numSrc && int.TryParse(ctx.State.Object(numSrc)?.Chosen("Number"), out var chosenNum) ? chosenNum : ctx.LastAmount;
             case Special { Kind: "DifferentlyNamedDungeonsCompleted" }:

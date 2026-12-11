@@ -3529,6 +3529,9 @@ public static class Interpreter
                         game.ChangeLife(payer, -amount, "cost");
                     else if (amount > 0 && !game.PayMana(payer, open.WithX(amount)))
                         amount = 0;
+                    // "As this creature enters, pay any amount of life": remembered on it for "the life paid as it entered".
+                    if (ctx.Source is { } paidFor)
+                        game.Emit(new ChoiceRecorded(paidFor, "AmountPaid", amount.ToString()));
                     game.LastOptionalTaken = amount > 0;
                     return ctx with { LastAmount = amount };
                 }
