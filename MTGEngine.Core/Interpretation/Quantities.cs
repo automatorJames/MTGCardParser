@@ -413,6 +413,15 @@ public static class Quantities
                 return ctx.State.PlayersInGame.Min(p => ctx.State.Player(p).Life);
             case Special { Kind: "TimesResolvedThisTurn" }:
                 return ctx.Source is { } resolving ? (ctx.State.AbilityResolutionsThisTurn?.GetValueOrDefault(resolving) ?? 0) : 0;
+            // "Where x is the number of creatures that were exiled under your opponents' control this turn": each move from the
+            // battlefield to exile this turn of a creature an opponent controlled as it left.
+            case Special { Kind: "CreaturesExiledFromOpponentsThisTurn" }:
+            {
+                var opponents = ctx.State.OpponentsOf(ctx.Controller).ToHashSet();
+                return ctx.State.ThisTurnEventList.OfType<ZoneMoved>().Count(z => z.From == Zone.Battlefield && z.To == Zone.Exile
+                    && z.LeftController is { } left && opponents.Contains(left)
+                    && (ctx.State.LastKnownOf(z.Object) ?? ctx.State.Object(z.Object)) is { } was && was.Card.IsCreature);
+            }
             // "Equal to the life paid as it entered", "where x is the life paid as this artifact entered": what its "pay any amount" paid.
             case Special { Kind: "AmountPaidAsEntered" }:
                 return ctx.Source is { } paidSrc && int.TryParse(ctx.State.Object(paidSrc)?.Chosen("AmountPaid"), out var paidAmount) ? paidAmount : 0;
