@@ -722,6 +722,8 @@ public static class Filters
                     _ when ctx is not null => Resolver.Objects(shares.With, ctx).Select(state.Object).Where(x => x is not null).ToList(),
                     _ when source is { } exiler && Game.ExiledWithThis(shares.With) =>
                         state.ExileLinkList.Where(x => x.Source == exiler).Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Exile }).ToList(),
+                    _ when shares.With is ObjectSelector =>
+                        Resolver.Objects(shares.With, EffectContext.Snapshot(state, you, source)).Select(state.Object).Where(x => x is not null).ToList(),
                     _ => [],
                 };
                 // "That doesn't have the same name as a room you control": the others are judged apart from the object itself.

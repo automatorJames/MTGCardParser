@@ -700,6 +700,10 @@ public static class Triggers
             case PlayerEvent { Event: "Discovers" } discovers when evt is KeywordActionTaken { Keyword: "Discover" } discovered:
                 return new Matched(PlayerIs(discovers.Player, discovered.Player, source), TargetRef.Of(discovered.Player), Amount: discovered.Amount);
 
+            case PlayerEvent { Event: "InstantOrSorceryTargetingSingleCreatureDealsDamage" } imodane when evt is DamageDealt { SingleCreatureTargetSpell: true, Source: { } dmgSrc } singleDmg
+                && (after.Object(dmgSrc) ?? after.LastKnownOf(dmgSrc)) is { } srcSpell:
+                return new Matched(PlayerIs(imodane.Player, srcSpell.Controller, source), TargetRef.Of(srcSpell.Controller), Amount: singleDmg.Amount);
+
             case PlayerEvent { Event: "Scries" } onlyScries when evt is Scryed { Surveil: false } scried:
                 return new Matched(PlayerIs(onlyScries.Player, scried.Player, source), TargetRef.Of(scried.Player));
 

@@ -430,8 +430,15 @@ public sealed partial class Game
         Emit(new SpellCast(item));
         // "The next spell you cast this turn costs {1} less": used up by the spell it was for.
         if (State.Object(id) is { } cast)
+        {
             foreach (var change in State.CostChangeList.Where(x => x.NextOnly && x.Player == player && HeldChangeFits(x, cast)).ToList())
                 Emit(new CostChangeUsed(change));
+            // "For one spell this turn, you may spend mana as though it were mana of any type": consumed when a spell is cast.
+            foreach (var held in State.Temporary.Where(t => t.Standing && t.ActiveIn(State) && t.WhileController == player && t.Abilities is { Count: > 0 }
+                && t.Abilities.OfType<StaticAbility>().Any(a => a.Effect is SpendManaAsThough { For: { Count: > 0 } f }
+                    && f.Any(p => p.What is ObjectSelector { Filter.Qualifiers: { } q } && q.Any(k => k is { Vocabulary: "SpellOrdinal", Quality: "Next" })))).ToList())
+                Emit(new TemporaryEffectEnded(held));
+        }
     }
 
     /// <summary>Whether <paramref name="player"/> could cast <paramref name="obj"/> now as far as its costs go: mana (with cost changes) and additional costs; under <paramref name="permission"/>, for the cost it names or with any mana.</summary>
@@ -894,7 +901,7 @@ public sealed partial class Game
     /// </summary>
     public static bool SpendRuleRead(SpendManaAsThough rule) =>
         (rule.Spent is null or "AnyType" || Colors.OfName(rule.Spent) is not null && Colors.OfName(rule.AsThough) is not null)
-        && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast" or "Activate", What: ObjectSelector { Quantifier: Quantifier.All } }));
+        && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast" or "Activate", What: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Count } }));
 
     /// <summary>Applies any standing mana-spending rules (any color/type, or color-as-color like Sunglasses of Urza) to <paramref name="cost"/>.</summary>
     ManaCost ApplySpendRules(ManaCost cost, PlayerId player, GameObject spell, GameObject activating = null)
@@ -980,6 +987,15 @@ public sealed partial class Game
                 found = found == true || anyType;
             }
         }
+        foreach (var held in State.Temporary.Where(t => t.Standing && t.ActiveIn(State) && t.WhileController == player && t.Abilities is { Count: > 0 }))
+            foreach (var ability in held.Abilities.OfType<StaticAbility>())
+                if (ability.Effect is SpendManaAsThough rule && rule.Spent is null or "AnyType" && SpendRuleRead(rule))
+                {
+                    if (rule.For is { Count: > 0 } && spell is null)
+                        continue;
+                    var anyType = rule.Spent == "AnyType" || rule.AsThough == "Type";
+                    found = found == true || anyType;
+                }
         return found;
     }
 

@@ -545,6 +545,13 @@ public static class Interpreter
                     game.Emit(new TemporaryEffectAdded(new TemporaryEffect(producer, 0, 0, [], producingUntil == -1 ? null : producingUntil, Abilities: [new StaticAbility(madeInstead)], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
 
+            case Lasting { Effect: SpendManaAsThough spend } lasting when Game.SpendRuleRead(spend) && ctx.Source is { } spendSource && UntilTurn(lasting.Duration, state, ctx.Controller) is { } spendUntil:
+            {
+                var player = spend.Player is null ? ctx.Controller : Resolver.Players(spend.Player, ctx).FirstOrDefault(ctx.Controller);
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(spendSource, 0, 0, [], spendUntil == -1 ? null : spendUntil, Abilities: [new StaticAbility(spend)], WhileController: player, Standing: true)));
+                return ctx;
+            }
+
             // "Until end of turn, target creature loses all abilities", "that permanent loses all abilities for as long as this
             // creature remains on the battlefield": the loss has no time of its own, so it's held for the one it's given
             // (it had been held for good).

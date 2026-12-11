@@ -3749,8 +3749,12 @@ public sealed partial class Game
             var victim = State.Object(target.Object.Value);
             if (victim is null || victim.Zone != Zone.Battlefield)
                 return;
-            var asCounters = wither && Characteristics.Of(State, victim).IsCreature;
-            Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, asCounters, ExcessDamage(State, victim, amount, deathtouch)));
+            var isCreature = Characteristics.Of(State, victim).IsCreature;
+            var asCounters = wither && isCreature;
+            var singleCreatureSpell = dealer is { Zone: Zone.Stack } && (dealer.Card.Types.Contains("Instant") || dealer.Card.Types.Contains("Sorcery"))
+                && isCreature && State.Stack.LastOrDefault(x => x.Id == _resolvingItem) is { } stackSpell
+                && stackSpell.Targets.Count == 1 && stackSpell.Targets[0] == target;
+            Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, asCounters, ExcessDamage(State, victim, amount, deathtouch), singleCreatureSpell));
             if (victim.Card.IsPlaneswalker)
                 Emit(new CountersChanged(victim.Id, "loyalty", -amount));
             // Damage dealt to a battle removes that many defense counters from it (310.6).

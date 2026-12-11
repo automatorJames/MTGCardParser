@@ -417,6 +417,8 @@ public static class Quantities
                 return ctx.Source is { } numSrc && int.TryParse(ctx.State.Object(numSrc)?.Chosen("Number"), out var chosenNum) ? chosenNum : ctx.LastAmount;
             case Special { Kind: "DifferentlyNamedDungeonsCompleted" }:
                 return ctx.State.Player(ctx.Controller).CompletedDungeonNames?.Count ?? 0;
+            case Special { Kind: "LastDieRoll" }:
+                return ctx.Game?.LastDieRoll ?? 0;
             case Special { Kind: "CardTypesSharedWithExiled" }:
             {
                 if (ctx.Source is not { } exiler || ctx.TriggerSubject is not { IsObject: true } spellRef || ctx.State.Object(spellRef.Object.Value) is not { } castSpell)
