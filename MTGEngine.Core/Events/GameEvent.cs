@@ -83,7 +83,7 @@ public sealed record TemporaryEffectAdded(TemporaryEffect Effect) : GameEvent;
 public sealed record TemporaryEffectsExpired(int Turn) : GameEvent;
 /// <summary>A lasting effect ended on the event it lasted until ("until a player casts a creature spell").</summary>
 public sealed record TemporaryEffectEnded(TemporaryEffect Effect) : GameEvent;
-public sealed record DamageRemoved : GameEvent;
+public sealed record DamageRemoved(ImmutableHashSet<ObjectId> Kept = null) : GameEvent;
 public sealed record DamageRemovedFrom(ObjectId Object) : GameEvent;
 public sealed record SummoningSicknessCleared(PlayerId Player) : GameEvent;
 public sealed record ControlChanged(ObjectId Object, PlayerId Controller) : GameEvent;
@@ -899,13 +899,20 @@ public static class Reducer
             case DelayedTriggerRemoved removed:
                 return state with { Delayed = state.DelayedTriggers.RemoveAll(x => x.Id == removed.Id) };
 
-            case DamageRemoved:
+            case DamageRemoved removed:
             {
                 // As the turn ends, damage wears off, and so do regeneration shields ("the next time this creature would be
-                // destroyed this turn").
+                // destroyed this turn"). Permanents with "damage isn't removed during cleanup steps" keep their marked damage.
                 var next = state;
                 foreach (var obj in next.Objects.Values.Where(x => x.Damage > 0 || x.CounterMap.ContainsKey("deathtouch-damage") || x.CounterMap.ContainsKey("regeneration-shield")))
-                    next = next.WithObject(obj with { Damage = 0, Counters = obj.CounterMap.Remove("deathtouch-damage").Remove("regeneration-shield") });
+                {
+                    var keepDamage = removed.Kept?.Contains(obj.Id) == true;
+                    next = next.WithObject(obj with
+                    {
+                        Damage = keepDamage ? obj.Damage : 0,
+                        Counters = (keepDamage ? obj.CounterMap : obj.CounterMap.Remove("deathtouch-damage")).Remove("regeneration-shield"),
+                    });
+                }
                 return next;
             }
 

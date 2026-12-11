@@ -415,6 +415,8 @@ public static class Quantities
                 return ctx.Source is { } resolving ? (ctx.State.AbilityResolutionsThisTurn?.GetValueOrDefault(resolving) ?? 0) : 0;
             case Special { Kind: "ChosenNumber" }:
                 return ctx.Source is { } numSrc && int.TryParse(ctx.State.Object(numSrc)?.Chosen("Number"), out var chosenNum) ? chosenNum : ctx.LastAmount;
+            case Special { Kind: "DifferentlyNamedDungeonsCompleted" }:
+                return ctx.State.Player(ctx.Controller).CompletedDungeonNames?.Count ?? 0;
             // "Whenever you lose life, … for each 1 life you lost": the life of the event that set the ability off.
             case DamageOrLifeTotal { Unit: "Life", Change: "Lost" or "Gained", When: null or "ThisWay" }:
                 return ctx.LastAmount;

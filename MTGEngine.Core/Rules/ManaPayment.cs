@@ -107,7 +107,7 @@ public static class ManaPayment
     /// Something a payment can tap for mana: <c>Amount</c> mana of one of its <c>Options</c>, or for a source that makes
     /// different kinds at once ("add {r}{g}") exactly its <c>Mixed</c> mana.
     /// </summary>
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0)
     {
         /// <summary>The mana tapping this for <paramref name="color"/> makes.</summary>
         public IEnumerable<Color?> Made(Color? color) => Mixed.IsDefault ? Enumerable.Repeat(color, Amount) : Mixed;
@@ -399,11 +399,19 @@ public static class ManaPayment
                     options = [];
             }
 
+            var extraLife = AdditionalManaAbilityLifeCost(obj, traits);
+            if (extraLife > 0 && (state.Player(player).Life < extraLife || !CanPayLife(state, player, 0)))
+                continue;
+
             if (options.Count > 0)
-                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default));
+                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife));
             else if (mixed is not null)
-                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray()));
+                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife));
         }
+
+        // Prefer painless mana sources over those with an additional life cost.
+        if (sources.Any(s => s.LifeCost > 0))
+            sources = [.. sources.OrderBy(s => s.LifeCost)];
 
         // Convoke: each untapped creature (summoning sick or not) can pay for {1} or one mana of its color.
         if (convoke)
@@ -424,6 +432,18 @@ public static class ManaPayment
         }
 
         return sources.ToImmutableList();
+    }
+
+    /// <summary>Additional life cost to activate mana abilities of <paramref name="obj"/> (e.g. "mana abilities of this land cost an additional 1 life to activate").</summary>
+    public static int AdditionalManaAbilityLifeCost(GameObject obj, Characteristics traits)
+    {
+        var life = 0;
+        foreach (var ability in traits.Abilities.OfType<StaticAbility>())
+            if (ability.Effect is CostModification { Action: "Activate", Change: "More", ExtraCost: PayLife { Amount: Fixed { Value: > 0 } amount }, Spells: ObjectSelector { Filter: { } filter } }
+                && filter.Qualifiers?.Any(q => q is { Vocabulary: "AbilityCategory" or "AbilityKindWord", Quality: "Mana", Negated: false }) == true
+                && filter.With?.OfType<Related>().Any(r => r.Relation == Relation.AbilityOf && r.To is Self) == true)
+                life += amount.Value;
+        return life;
     }
 
     /// <summary>The kinds of mana a permanent's mana abilities could produce (a basic land type's color, the symbols it adds; null for colorless), tapped or not.</summary>

@@ -700,6 +700,9 @@ public static class Triggers
             case PlayerEvent { Event: "Scries" } onlyScries when evt is Scryed { Surveil: false } scried:
                 return new Matched(PlayerIs(onlyScries.Player, scried.Player, source), TargetRef.Of(scried.Player));
 
+            case PlayerEvent { Event: "PutsCardsOnBottomWhileScrying" } bottomed when evt is Scryed { Surveil: false, Bottom.Count: > 0 } scryBottom:
+                return new Matched(PlayerIs(bottomed.Player, scryBottom.Player, source), TargetRef.Of(scryBottom.Player), Amount: scryBottom.Bottom.Count);
+
             // "Whenever you get one or more {E}."
             case PlayerEvent { Event: "GetsEnergy" } gets when evt is EnergyChanged { Delta: > 0 } energy:
                 return new Matched(PlayerIs(gets.Player, energy.Player, source), TargetRef.Of(energy.Player), Amount: energy.Delta);

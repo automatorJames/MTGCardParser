@@ -762,7 +762,8 @@ public sealed partial class Game
                 Discard(active, id);
         }
 
-        Emit(new DamageRemoved());
+        var keptDamage = State.Battlefield.Where(o => Characteristics.Of(State, o).Cant("HaveDamageRemovedDuringCleanup")).Select(o => o.Id).ToImmutableHashSet();
+        Emit(new DamageRemoved(keptDamage.Count > 0 ? keptDamage : null));
         Emit(new TemporaryEffectsExpired(State.Turn));
         EmptyPools();
         CheckStateAndTriggers();
@@ -1609,7 +1610,7 @@ public sealed partial class Game
         && (filter.Qualifiers ?? []).All(q => q switch
         {
             { Vocabulary: "AbilityCategory", Quality: "Activated" or "Loyalty", Negated: false } => true,
-            { Vocabulary: "AbilityCategory" or "AbilityKindWord", Quality: "Mana", Negated: true } => true,
+            { Vocabulary: "AbilityCategory" or "AbilityKindWord", Quality: "Mana" } => true,
             { Vocabulary: "Keyword", Quality: "Equip" or "Cycling" or "Ninjutsu" or "Boast" or "Exhaust", Negated: false } => true,
             { Vocabulary: "AbilityWord", Quality: "PowerUp", Negated: false } => true,
             { Vocabulary: "SpellOrdinal", Quality: "First", Negated: false } or { Vocabulary: "SpellTurnScope", Quality: "EachTurn", Negated: false } => true,
@@ -1921,6 +1922,8 @@ public sealed partial class Game
             // As payment taps a source: the same events, so "whenever this is tapped for mana" and pain riders happen alike.
             case TapForMana tap when ManaPayment.Sources(State, player).FirstOrDefault(x => x.Id == tap.Source) is { } source:
                 Emit(new Tapped(source.Id));
+                if (source.LifeCost > 0)
+                    Emit(new LifeChanged(player, -source.LifeCost, "cost"));
                 Emit(new TappedForMana(source.Id, player));
                 foreach (var made in source.Made(tap.Color).GroupBy(x => x))
                     Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
@@ -2398,6 +2401,8 @@ public sealed partial class Game
                 continue;
             }
             Emit(new Tapped(source.Id));
+            if (source.LifeCost > 0)
+                Emit(new LifeChanged(player, -source.LifeCost, "cost"));
             // A creature tapped for convoke isn't tapped for mana.
             if (!source.Convoke)
                 Emit(new TappedForMana(source.Id, player));

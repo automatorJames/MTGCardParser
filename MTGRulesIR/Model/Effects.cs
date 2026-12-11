@@ -341,7 +341,7 @@ public sealed record Mill(Selector Player, Quantity Count) : Effect;
 
 /// <summary>A change to what spells or abilities cost.</summary>
 /// <remarks><see cref="AtLeastOne"/>: "this effect can't reduce the mana in that cost to less than one mana".</remarks>
-public sealed record CostModification(Selector Spells, PayMana Amount, string Change, string Action = null, Quantity PerEach = null, Condition Condition = null, bool? AtLeastOne = null) : Effect;
+public sealed record CostModification(Selector Spells, PayMana Amount, string Change, string Action = null, Quantity PerEach = null, Condition Condition = null, bool? AtLeastOne = null, Cost ExtraCost = null) : Effect;
 
 /// <summary>Something done as an event happens rather than after it: "as {this} enters, choose an opponent".</summary>
 public sealed record AsEventHappens(Event When, Effect Effect) : Effect;

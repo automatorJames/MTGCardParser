@@ -98,7 +98,7 @@ public static class Choices
                 // "That player chooses artifact, creature, land, or non-aura enchantment. All nontoken permanents of that type …"
                 if (chosen == NonAuraEnchantment)
                     return traits.Types.Contains("Enchantment") && !traits.Subtypes.Contains("Aura");
-                return chosen is not null && (traits.Subtypes.Contains(chosen) || traits.Types.Contains(chosen));
+                return chosen is not null && chosen.Split(',').Any(t => traits.Subtypes.Contains(t) || traits.Types.Contains(t));
             }
             case OfTheFirstChosenType:
                 return holder?.Chosen(FirstLandType) is { } first && traits.Subtypes.Contains(first);

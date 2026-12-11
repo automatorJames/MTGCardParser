@@ -43,6 +43,8 @@ public sealed partial class Game
     /// <summary>Ventures into the dungeon for <paramref name="player"/>: into the first room, or on to a next room of their choice, whose effect happens.</summary>
     public void Venture(PlayerId player, EffectContext ctx)
     {
+        if (Barred(player, "VentureMoreThanOne") && State.ThisTurnEventList.OfType<Ventured>().Any(x => x.Player == player))
+            return;
         var p = State.Player(player);
         var current = p.DungeonRoom;
         var dungeon = current == 0

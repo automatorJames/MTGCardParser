@@ -4162,6 +4162,23 @@ public static class Interpreter
                 }
                 return ctx;
             }
+            var choosers = Resolver.Players(choose.Chooser, ctx);
+            if (choosers.Count > 1)
+            {
+                List<string> pickedValues = [];
+                foreach (var each in choosers)
+                {
+                    var eachOptions = Choices.Options(kind, each, ctx, choose.Except);
+                    if (eachOptions is not { Count: > 0 })
+                        continue;
+                    var eachValue = eachOptions[Math.Clamp(game.Decide(new ChooseOne(each, $"Choose a {kind}", eachOptions)).Index, 0, eachOptions.Count - 1)];
+                    game.Emit(new ChoiceMade(each, kind, eachValue));
+                    pickedValues.Add(eachValue);
+                }
+                if (ctx.Source is { } multiSource && pickedValues.Count > 0)
+                    game.Emit(new ChoiceRecorded(multiSource, Choices.Category(kind), string.Join(",", pickedValues.Distinct())));
+                return ctx;
+            }
             var value = options[Math.Clamp(game.Decide(new ChooseOne(chooser, $"Choose a {kind}", options)).Index, 0, options.Count - 1)];
             game.Emit(new ChoiceMade(chooser, kind, value));
             if (ctx.Source is { } source)
