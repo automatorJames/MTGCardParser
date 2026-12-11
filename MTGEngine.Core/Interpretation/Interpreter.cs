@@ -1370,6 +1370,9 @@ public static class Interpreter
                 return ctx;
             }
 
+            case PlayWithHandRevealed:
+                return ctx;
+
             case AssignsNoCombatDamage noDamage when noDamage.Duration is ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }:
             {
                 foreach (var id in noDamage.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(noDamage.Objects, ctx))

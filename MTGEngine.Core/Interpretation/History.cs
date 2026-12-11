@@ -20,7 +20,7 @@ public static class History
     [
         "YouAttacked", "YouDidntAttack", "CreatureDied", "PermanentLeft", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
         "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
-        "YouCreatedTokens", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours",
+        "YouCreatedTokens", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours", "LastExiledCardIsNonlandAndLibraryNonEmpty", "LastExiledSharesNameWithOtherExiledWithThis",
     ];
 
     public static readonly ImmutableHashSet<string> PlayerActions =
@@ -169,6 +169,17 @@ public static class History
                         && (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList() is var discardedCards
                         && discardedCards.FirstOrDefault(c => c.Owner == you) is { } yourCard
                         && discardedCards.Any(c => c.Owner == testedOpp.Player.Value && c.Card.Types.Overlaps(yourCard.Card.Types)),
+                    "LastExiledCardIsNonlandAndLibraryNonEmpty" =>
+                        state.Player(you).Library.Count > 0
+                        && (ctx.Affected ?? ctx.Last ?? []) is { Count: > 0 } exiledList
+                        && exiledList[^1] is { IsObject: true } lastExiled
+                        && state.Object(lastExiled.Object.Value) is { } lastObj && !lastObj.Card.IsLand,
+                    "LastExiledSharesNameWithOtherExiledWithThis" =>
+                        ctx.Source is { } pactSource
+                        && (ctx.Affected ?? ctx.Last ?? []) is { Count: > 0 } pactList
+                        && pactList[^1] is { IsObject: true } pactLast
+                        && state.Object(pactLast.Object.Value) is { } pactObj
+                        && state.ExileLinkList.Any(l => l.Source == pactSource && l.Card != pactObj.Id && state.Object(l.Card) is { } earlier && Filters.SameName(pactObj, earlier)),
                     _ => null,
                 };
             }

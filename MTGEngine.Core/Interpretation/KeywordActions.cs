@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple"];
+    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple", "ReduceSpeedByOneToMinOne"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
     static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
@@ -493,6 +493,21 @@ public static class KeywordActions
                     if (amount > 0)
                         game.Emit(new CountersChanged(jace, "loyalty", amount));
                     ctx = ctx with { Last = [TargetRef.Of(jace)], Affected = [TargetRef.Of(jace)] };
+                    break;
+                }
+                // The bounced permanent's controller loses 1 speed (never below 1) if their speed is greater than every other player's.
+                case "ReduceSpeedByOneToMinOne":
+                {
+                    var state = game.State;
+                    var target = (ctx.Affected ?? ctx.Last ?? []).FirstOrDefault(x => x.IsObject);
+                    PlayerId? opp = null;
+                    if (target.IsObject)
+                    {
+                        var moved = state.ThisTurnEventList.OfType<ZoneMoved>().LastOrDefault(z => z.Object == target.Object.Value && z.From == Zone.Battlefield);
+                        opp = moved?.LeftController ?? state.LastKnownOf(target.Object.Value)?.Controller ?? state.Object(target.Object.Value)?.Controller;
+                    }
+                    if (opp is { } p && state.Player(p).Speed is > 1 and var spd && state.PlayersInGame.Where(o => o != p).All(o => spd > state.Player(o).Speed))
+                        game.Emit(new SpeedChanged(p, Math.Max(1, spd - 1), state.Turn));
                     break;
                 }
                 // Support N: a +1/+1 counter on each of up to N other creatures, chosen as it happens.
