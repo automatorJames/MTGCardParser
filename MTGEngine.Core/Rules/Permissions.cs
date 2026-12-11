@@ -88,7 +88,7 @@ public sealed partial class Game
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: InsteadOfManaCost(play.ByPaying),
-                    ForLife: LifeForMana(play.ByPaying), Extra: play.ByPaying is ActionCost ? play.ByPaying : null, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure)));
+                    ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure)));
     }
 
     /// <summary>

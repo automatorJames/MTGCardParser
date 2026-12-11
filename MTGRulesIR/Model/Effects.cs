@@ -375,7 +375,8 @@ public sealed record ChooseEffect(Selector Chooser, IReadOnlyList<string> Kinds 
 
 /// <summary>Playing or casting a card: "cast it without paying its mana cost", "play that card this turn".</summary>
 /// <param name="If">"You may play it if you control a kavu": what must hold each time it's played.</param>
-public sealed record PlayCard(Selector Player, Selector Card, string From = null, bool Free = false, Cost ByPaying = null, Duration Duration = null, Condition If = null) : Effect;
+/// <param name="Extra">A cost on top of the card's own, as it's cast this way: "a spell cast this way costs {2} more to cast".</param>
+public sealed record PlayCard(Selector Player, Selector Card, string From = null, bool Free = false, Cost ByPaying = null, Duration Duration = null, Condition If = null, Cost Extra = null) : Effect;
 
 /// <summary>Objects becoming, or being, some aspects: a color, a type, a designation; "is a black zombie in addition to its other colors and types", "becomes white until end of turn".</summary>
 public sealed record BecomesAspect(Selector Objects, IReadOnlyList<Term> Aspects, bool InAddition = false, bool Negated = false, Duration Duration = null, string Verb = null) : Effect;

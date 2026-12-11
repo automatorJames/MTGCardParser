@@ -457,7 +457,10 @@ public sealed partial class Game
         var mana = permission?.Cost ?? obj.Card.ManaCost.WithX(0);
         if (permission?.AnyMana == true)
             mana = AsGeneric(mana);
-        if (permission?.Extra is { } extra && !AdditionalPayable(extra, player, obj.Id, 0))
+        // "A spell cast this way costs {2} more to cast": paid with the rest of its mana.
+        if (permission?.Extra is PayMana more)
+            mana = mana.Plus(ManaCost.Parse(string.Concat(more.Symbols)));
+        else if (permission?.Extra is { } extra && !AdditionalPayable(extra, player, obj.Id, 0))
             return false;
         // "Pay life equal to its mana value rather than pay its mana cost": the life in place of the mana.
         if (permission?.ForLife == true)
