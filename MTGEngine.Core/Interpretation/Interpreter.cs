@@ -1282,8 +1282,11 @@ public static class Interpreter
                     .Select(k => k == "ChosenKeyword" && ctx.Source is { } kwSrc ? state.Object(kwSrc)?.Chosen("Option") ?? k : k).ToImmutableList();
                 if (pump.ChoiceOf is { Count: > 0 } options)
                 {
-                    var choice = game.Decide(new ChooseOne(ctx.Controller, "Choose a keyword", options.Select(x => x.Keyword).ToImmutableList()));
-                    keywords = keywords.AddRange(KeywordAbilities.NamesOf(options[Math.Clamp(choice.Index, 0, options.Count - 1)]));
+                    var choice = game.Decide(new ChooseOne(ctx.Controller, "Choose a keyword", options.Select(x => x.Amount is Fixed { Value: var n } ? $"{x.Keyword} {n}" : x.Keyword).ToImmutableList()));
+                    var picked = options[Math.Clamp(choice.Index, 0, options.Count - 1)];
+                    keywords = keywords.AddRange(KeywordAbilities.NamesOf(picked));
+                    // "Choose flying, first strike, trample, or rampage 3": what the chosen one does (rampage's trigger) with it.
+                    given = [.. given, picked];
                 }
                 var until = UntilTurn(pump.Duration, state, ctx.Controller);
                 if (until is null && pump.Duration is not null)
