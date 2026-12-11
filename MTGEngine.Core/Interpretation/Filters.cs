@@ -317,7 +317,12 @@ public static class Filters
                 nameof(Distinction.NotOnTheBattlefield) => obj.Zone != Zone.Battlefield,
                 _ => false,
             },
-            "Keyword" => traits.HasKeyword(qualifier.Quality),
+            "Keyword" => qualifier.Quality switch
+            {
+                "ProtectionFromAnyColor" => traits.Keywords.Any(k => k.StartsWith("Protection", StringComparison.OrdinalIgnoreCase)),
+                "ChosenKeyword" => ctx?.Source is { } kwSrc && state?.Object(kwSrc)?.Chosen("Option") is { } chosenKw && traits.HasKeyword(chosenKw),
+                _ => traits.HasKeyword(qualifier.Quality),
+            },
             // "Historic" (artifacts, legendaries and sagas), "outlaw" (assassins, mercenaries, pirates, rogues and warlocks).
             "CardGroup" => qualifier.Quality switch
             {
@@ -386,7 +391,7 @@ public static class Filters
             // "Each creature dealt damage this turn".
             "DamageHistory" when qualifier.Quality == "DealtDamageThisTurn" => state is null || state.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Target.IsObject && x.Target.Object == obj.Id),
             "AffectedThisWay" => !qualifier.Negated,
-            "LeftoverCards" or "DamageHistory" or "ThisWayAction" => true,
+            "LeftoverCards" or "DamageHistory" or "ThisWayAction" or "Payable" => true,
             // "Each turn" in "your second spell each turn" is the period the ordinal counts over; "activated" in "activated abilities of …" is read where abilities are.
             "SpellCountPeriod" or "AbilityCategory" => true,
             _ => false,

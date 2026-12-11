@@ -817,6 +817,22 @@ public static class Interpreter
             case ExchangeLifeTotals exchange:
             {
                 var players = Resolver.Players(exchange.Players, ctx).Concat(exchange.With is null ? [] : Resolver.Players(exchange.With, ctx)).Distinct().ToList();
+                // "Redistribute any number of players' life totals" (Reverse the Sands).
+                if (exchange.With is null && exchange.Players is PlayerSelector { Kind: PlayerKind.EachPlayer } && players.Count >= 2)
+                {
+                    var pool = players.Select(p => state.Player(p).Life).ToList();
+                    var assignments = new List<(PlayerId Player, int Life)>(players.Count);
+                    foreach (var p in players)
+                    {
+                        var idx = pool.Count == 1 ? 0
+                            : Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, $"Choose life total for {state.Player(p).Name}", pool.Select(l => l.ToString()).ToImmutableList())).Index, 0, pool.Count - 1);
+                        assignments.Add((p, pool[idx]));
+                        pool.RemoveAt(idx);
+                    }
+                    foreach (var (p, life) in assignments)
+                        game.ChangeLife(p, life - state.Player(p).Life, "set");
+                    return ctx;
+                }
                 if (players.Count != 2)
                     return ctx;
                 var (first, second) = (state.Player(players[0]).Life, state.Player(players[1]).Life);
@@ -1260,7 +1276,8 @@ public static class Interpreter
                 // "Gains protection from the color of your choice": the color is chosen now, once for all it's given to.
                 var chooser = (pump.Keywords ?? []).Any(k => k.Parameter?.Contains("its controller's choice") == true) && objects.Count > 0 && state.Object(objects[0]) is { } first ? first.Controller : ctx.Controller;
                 var given = KeywordsNow(pump.Keywords, ctx);
-                var keywords = given.SelectMany(k => Keywords.NamesChosenNow(k, ctx, chooser)).ToImmutableList();
+                var keywords = given.SelectMany(k => Keywords.NamesChosenNow(k, ctx, chooser))
+                    .Select(k => k == "ChosenKeyword" && ctx.Source is { } kwSrc ? state.Object(kwSrc)?.Chosen("Option") ?? k : k).ToImmutableList();
                 if (pump.ChoiceOf is { Count: > 0 } options)
                 {
                     var choice = game.Decide(new ChooseOne(ctx.Controller, "Choose a keyword", options.Select(x => x.Keyword).ToImmutableList()));
@@ -2134,6 +2151,21 @@ public static class Interpreter
                     if (state.Object(id) is { } owned && !game.GainControl([id], owned.Owner, owners.Duration, ctx))
                         return Skipped(game, owners, "control change duration", ctx);
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
+            }
+
+            // "For each nonland permanent, choose a player at random. Then each player gains control of each permanent for which they were chosen" (Scrambleverse).
+            case GainControl { Player: PlayerSelector { Kind: PlayerKind.AnyPlayer, Binding: "#random" } } randomControl:
+            {
+                var objects = Resolver.Objects(randomControl.Objects, ctx);
+                var players = state.PlayersInGame.ToList();
+                if (players.Count > 0)
+                    foreach (var id in objects)
+                    {
+                        var picked = players[game.Rng.Next(players.Count)];
+                        game.GainControl([id], picked, randomControl.Duration, ctx);
+                    }
+                var refs = objects.Select(TargetRef.Of).ToImmutableList();
+                return ctx with { Affected = refs, Last = refs };
             }
 
             case GainControl control:

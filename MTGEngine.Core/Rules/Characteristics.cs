@@ -459,6 +459,14 @@ public sealed record Characteristics(
                 case Pump pump:
                     foreach (var keyword in pump.Keywords)
                     {
+                        if (keyword.Keyword == "ProtectionFromAnyColor" && !pump.Remove)
+                        {
+                            foreach (var opp in state.Battlefield.Where(o => o.Controller != source.Controller && !Filters.HasName(o, source.Card.Name) && o.Id != obj.Id))
+                                if (Of(state, opp, withStatics: false) is { IsCreature: true } oppTraits)
+                                    foreach (var prot in oppTraits.Keywords.Where(k => k.StartsWith("Protection", StringComparison.OrdinalIgnoreCase)))
+                                        keywords.Add(prot);
+                            continue;
+                        }
                         foreach (var named in KeywordAbilities.NamesOf(keyword).Select(x => ChosenBySource(x, source, obj)))
                             if (pump.Remove)
                                 LoseWithAbilities(named);

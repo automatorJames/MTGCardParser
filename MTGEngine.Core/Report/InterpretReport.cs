@@ -235,7 +235,7 @@ public static class InterpreterSupport
     [
         "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "ManaColor",
         "ColorCount", "Colorfulness", "ManaValueParity", "TapState", "CardState", "CombatState", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
-        "LeftoverCards", "AffectedThisWay", "BattlefieldScope", "TargetPlayerProviso", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards", "AbilityPresence", "CardHistory",
+        "LeftoverCards", "AffectedThisWay", "BattlefieldScope", "TargetPlayerProviso", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards", "AbilityPresence", "CardHistory", "Payable",
     ];
 
     /// <summary>The ways of casting the engine records on a spell (Casting.CastFace), which "if this spell was cast using …" reads.</summary>
@@ -246,7 +246,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _kindVocabularies =
     [
-        nameof(ObjectKind), "CardGroup", "TokenWord", "PlayerIdentity", "ManaColor", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CreatureTypeGroup", "CardAspectWord", "CardAspect", "ManaValueParity", "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation", "TarkirFaction", "ColorRelation",
+        nameof(ObjectKind), "CardGroup", "TokenWord", "PlayerIdentity", "ManaColor", "TapState", "CombatState", "RetargetedObject", "CopiedSpell", "SourceNoun", "StackAbilityKind", "StackObjectKind", "CreatureTypeGroup", "CardAspectWord", "CardAspect", "ManaValueParity", "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "PermanentKind", nameof(ChosenCharacteristic), "TypeDesignation", "TarkirFaction", "ColorRelation", "Option",
     ];
 
     /// <summary>

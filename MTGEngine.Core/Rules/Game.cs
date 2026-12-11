@@ -1426,6 +1426,15 @@ public sealed partial class Game
                     if (CrewCandidates(source, player, crew.Saddle).Sum(x => CrewPower(x, crew)) < crew.Power)
                         return false;
                     break;
+                case ActionCost { Action: Exile { Objects: ObjectSelector { Filter: { Qualifiers: { } pqs } } exileSel } } when pqs.Any(q => q is { Vocabulary: "Payable", Quality: "AndPayManaCost" }):
+                {
+                    var exileCtx = EffectContext.Snapshot(State, player, source.Id);
+                    var payable = Resolver.Objects(exileSel, exileCtx)
+                        .Select(State.Object).Where(o => o is not null && ManaPayment.CanPay(State, player, o.Card.ManaCost)).Any();
+                    if (!payable)
+                        return false;
+                    break;
+                }
                 case ActionCost { Action: var action }:
                     if (!ActionPayable(action, player, source.Id, 0))
                         return false;
@@ -2198,6 +2207,24 @@ public sealed partial class Game
                     if (taken > 0)
                         Emit(new CountersChanged(source, remove.Counters.Kind, -taken));
                     Emit(new ChoiceRecorded(source, CountersRemoved, taken.ToString()));
+                    break;
+                }
+                case ActionCost { Action: Exile { Objects: ObjectSelector { Filter: { Qualifiers: { } pqs } } exileSel } } when pqs.Any(q => q is { Vocabulary: "Payable", Quality: "AndPayManaCost" }):
+                {
+                    var exileCtx = EffectContext.Snapshot(State, player, source);
+                    var payable = Resolver.Objects(exileSel, exileCtx)
+                        .Select(State.Object).Where(o => o is not null && ManaPayment.CanPay(State, player, o.Card.ManaCost))
+                        .Select(o => TargetRef.Of(o.Id)).ToImmutableList();
+                    if (payable.Count == 0)
+                        return;
+                    var picked = payable.Count == 1 ? payable[0]
+                        : (Decide(new ChooseTargets(player, "Exile a card and pay its mana cost", payable, 1, 1)).Targets?.FirstOrDefault(payable.Contains) ?? payable[0]);
+                    if (!picked.IsObject || State.Object(picked.Object.Value) is not { } chosenCard)
+                        return;
+                    if (!Pay(player, chosenCard.Card.ManaCost))
+                        return;
+                    MoveToZone(chosenCard.Id, Zone.Exile);
+                    paid.Add(picked);
                     break;
                 }
                 case ActionCost { Action: var action }:
@@ -3437,6 +3464,14 @@ public sealed partial class Game
         if (zone == Zone.Graveyard && obj.Zone == Zone.Battlefield && obj.CountersOf(FinalityCounter) > 0)
             zone = Zone.Exile;
         var to = controller ?? (zone == Zone.Battlefield ? obj.Controller : obj.Owner);
+        // Land Equilibrium: "If an opponent who controls at least as many lands as you do would put a land onto the battlefield,
+        // that player instead puts that land onto the battlefield then sacrifices a land of their choice."
+        var landEquilibriumSacrifice = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield && obj.Card.IsLand
+            && Characteristics.ActiveStatics(State).Any(s =>
+                s.Effect is PlayerCant { Action: "PutLandWithoutSacrificingIfAtLeastAsManyLands" }
+                && s.Source.Controller != to
+                && State.Battlefield.Count(x => x.Controller == to && Characteristics.Of(State, x).Types.Contains("Land"))
+                    >= State.Battlefield.Count(x => x.Controller == s.Source.Controller && Characteristics.Of(State, x).Types.Contains("Land")));
         // "This enchantment enters under the control of an opponent of your choice": chosen by whoever it would enter under.
         if (zone == Zone.Battlefield && obj.Zone != Zone.Battlefield && EntersUnderAnOpponent(obj.Card) && State.OpponentsOf(to).ToImmutableList() is { Count: > 0 } opponents)
             to = opponents.Count == 1 ? opponents[0]
@@ -3478,6 +3513,18 @@ public sealed partial class Game
                 Emit(new CountersChanged(id, "loyalty", obj.WasCastWith(PhyrexianLifePaid) && obj.Card.Keywords.Contains("Compleated") ? Math.Max(0, loyalty - 2) : loyalty));
             // A battle's defense counters, and a Siege's protector (Battles).
             BattleEnters(id, to);
+            if (landEquilibriumSacrifice)
+            {
+                var lands = State.Battlefield.Where(x => x.Controller == to && Characteristics.Of(State, x).Types.Contains("Land") && !Characteristics.Of(State, x).Cant("BeSacrificed"))
+                    .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                if (lands.Count > 0)
+                {
+                    var pick = lands.Count == 1 ? lands[0]
+                        : (Decide(new ChooseTargets(to, "Sacrifice a land", lands, 1, 1)).Targets?.FirstOrDefault(lands.Contains) ?? lands[0]);
+                    if (pick.IsObject)
+                        Sacrifice(to, pick.Object.Value);
+                }
+            }
             if (obj.Card.IsSaga)
             {
                 // Read ahead: "choose a chapter and start with that many lore counters" (the skipped chapters don't trigger: Triggers.For).
