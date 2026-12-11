@@ -459,12 +459,17 @@ public static class Resolver
     /// <summary>Whether a pooled object fits the rest of its selector's filter, wherever it is (a card looked at in the library is still "a creature card").</summary>
     public static bool PoolMatches(ObjectFilter filter, GameObject obj, EffectContext ctx)
     {
+        // "Cards who discarded this way" ("for each opponent who didn't discard two nonland cards this way"): the pool is
+        // where they went, but whose they are still counts.
+        if (filter.Zone?.Owner is { } owner && !Players(owner, ctx).Contains(obj.Owner))
+            return false;
         var rest = filter with
         {
             Zone = null,
             Kinds = filter.Kinds?.Any(k => k.Vocabulary is "RetargetedObject" or "CopiedSpell") == true ? null : filter.Kinds,
             Qualifiers = filter.Qualifiers?.Where(q => q.Vocabulary is not ("LeftoverCards" or "AffectedThisWay" or "DamageHistory" or "ThisWayAction" or "Position" or "FromAmongCards")).ToList(),
-            With = filter.With?.Where(p => p is not Related { Relation: Relation.Among }).ToList(),
+            // "Cards discarded this way": the pool is what that step affected, so the "this way" predicate is already met.
+            With = filter.With?.Where(p => p is not (Related { Relation: Relation.Among } or Satisfying { Condition: Happened { Span: "ThisWay", Event: ObjectEvent { Subject: null } } })).ToList(),
         };
         // "Cast a spell from among them": a card in the pool that isn't on the stack yet is "a spell" when it could be cast, so not a land.
         if (obj.Zone != Zone.Stack && rest.Kinds?.Any(x => x.Value == nameof(ObjectKind.Spell)) == true)

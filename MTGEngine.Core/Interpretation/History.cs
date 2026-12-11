@@ -45,7 +45,7 @@ public static class History
     public static readonly ImmutableHashSet<string> GameSpans = ["SinceYourLastUpkeep", "SinceYourLastTurnEnded", "Previously", "ThisGame"];
 
     /// <summary>What "… this way" can ask of an object: "creatures that died this way", "forests put onto the battlefield this way", "if this creature deals damage to you this way".</summary>
-    public static readonly ImmutableHashSet<string> ThisWayObjectEvents = ["Died", "Destroyed", "Entered", "EntersTheBattlefield", "DealtDamageToYou", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary"];
+    public static readonly ImmutableHashSet<string> ThisWayObjectEvents = ["Died", "Destroyed", "Discarded", "Entered", "EntersTheBattlefield", "DealtDamageToYou", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary"];
 
     /// <summary>Whether <see cref="Evaluate"/> can answer this condition.</summary>
     public static readonly ImmutableHashSet<string> ThisWayActions = ["Discard", "Discarded", "Sacrifice", "Sacrificed", "Cast", "Exile", "Exiled", "Mill", "Milled", "Reveal", "Revealed", "SearchedLibrary"];

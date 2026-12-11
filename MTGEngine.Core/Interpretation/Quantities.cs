@@ -547,6 +547,8 @@ public static class Quantities
                     // "Each different mana cost among nonland cards": {2}{B} and {1}{B}{B} are different, the order of symbols isn't.
                     "ManaCosts" or "ManaCost" => objects.Select(x => CostKey(x.Card.ManaCost)).Distinct().Count(),
                     "Power" or "Powers" => objects.Select(x => Characteristics.Of(ctx.State, x).Power).Distinct().Count(),
+                    // "The number of planeswalker types among planeswalkers you control": a planeswalker's subtypes are its planeswalker types.
+                    "PlaneswalkerTypes" => objects.Where(x => Characteristics.Of(ctx.State, x).Types.Contains("Planeswalker")).SelectMany(x => Characteristics.Of(ctx.State, x).Subtypes).Distinct().Count(),
                     "PermanentTypes" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Types).Where(_permanentTypes.Contains).Distinct().Count(),
                     // "Three or more different kinds of counters among creatures you control."
                     "CounterKinds" or "CounterKind" => objects.SelectMany(x => (x.Counters ?? ImmutableDictionary<string, int>.Empty).Where(c => c.Value > 0).Select(c => c.Key)).Distinct().Count(),
