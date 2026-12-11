@@ -1129,7 +1129,7 @@ public static class Interpreter
 
             case PlayerDoes does:
             {
-                List<TargetRef> last = [], affected = [];
+                List<TargetRef> last = [], affected = [], chosen = [];
                 var any = false;
                 var players = 0;
                 var amount = ctx.LastAmount;
@@ -1138,14 +1138,16 @@ public static class Interpreter
                     var done = Execute(does.Effect, ctx with { Controller = player, Acting = player });
                     last.AddRange(done.Last ?? []);
                     affected.AddRange(done.Affected ?? done.Last ?? []);
+                    chosen.AddRange(done.Chosen ?? []);
                     any = true;
                     // "That player shuffles … then draws that many cards": the amount one player's part left is for what follows.
                     amount = done.LastAmount;
                     players++;
                 }
+                var mergedChosen = chosen.Count > 0 ? chosen.Distinct().ToImmutableList() : ctx.Chosen;
                 if (any && players == 1)
-                    return ctx with { Last = last.ToImmutableList(), Affected = affected.ToImmutableList(), LastAmount = amount };
-                return any ? ctx with { Last = last.ToImmutableList(), Affected = affected.ToImmutableList() } : ctx;
+                    return ctx with { Last = last.ToImmutableList(), Affected = affected.ToImmutableList(), Chosen = mergedChosen, LastAmount = amount };
+                return any ? ctx with { Last = last.ToImmutableList(), Affected = affected.ToImmutableList(), Chosen = mergedChosen } : ctx;
             }
 
             case CreateTokens create:
@@ -3473,7 +3475,7 @@ public static class Interpreter
                     picked = Filters.DistinctBy(picked, choose.Filter, state, x => state.Object(x.Object.Value)).ToImmutableList();
                 var rest = pool.Select(TargetRef.Of).Where(x => !picked.Contains(x)).ToImmutableList();
                 // "You choose a card from it, then choose a card from their graveyard. Exile the chosen cards": both.
-                var chosen = ctx.Chosen is { Count: > 0 } before && !picked.All(before.Contains) ? before.AddRange(picked.Except(before)) : picked;
+                var chosen = ctx.Chosen is { Count: > 0 } before ? (picked.Count == 0 ? before : before.AddRange(picked.Except(before))) : picked;
                 return ctx with { Affected = picked, Last = picked, Chosen = chosen, Rest = rest };
             }
 

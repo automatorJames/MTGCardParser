@@ -1290,6 +1290,8 @@ public sealed partial class Game
                         return Matching(objects) >= Wanted(objects);
                     case Tap { Objects: ObjectSelector objects }:
                         return Matching(objects, o => !o.Tapped) >= Wanted(objects);
+                    case ChangeZone { Objects: Self }:
+                        return self is { Zone: Zone.Battlefield };
                     case ChangeZone { Objects: ObjectSelector objects }:
                         return Matching(objects) >= Wanted(objects);
                     case PutCounters { Objects: ObjectSelector objects }:

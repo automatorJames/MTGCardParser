@@ -621,6 +621,9 @@ public static class Filters
             // "Untap all creatures that attacked this turn": declared as an attacker this turn (not put onto the battlefield attacking).
             case ActedOn { Action: "Attacked", Span: "ThisTurn" or null }:
                 return state is not null && state.ThisTurnEventList.OfType<AttackersDeclared>().Any(x => x.Attackers.Contains(obj.Id));
+            case ActedOn { Action: "Cast", Span: "ThisTurn" or null } castThisTurn:
+                return state is not null && state.ThisTurnEventList.OfType<SpellCast>().Any(x => x.Item.Spell == obj.Id
+                    && (castThisTurn.By is null || Resolver.Players(state, castThisTurn.By, you, source).Contains(x.Item.Controller)));
             case ActedOn { Action: "ActivatedAbility", Span: "ThisTurn" or null }:
                 return state is not null && state.ThisTurnEventList.OfType<AbilityActivated>().Any(x => x.Item.Source == obj.Id);
             // "A creature dealt damage by this creature this turn".

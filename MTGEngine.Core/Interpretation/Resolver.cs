@@ -206,7 +206,8 @@ public static class Resolver
         }
         // "Return up to two lands you control to their owner's hand", "exiles two permanents they control": which ones
         // is the player's choice, where there are more than are wanted or fewer may be taken.
-        if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Special or Bound), Filter: null or { Zone: null } } counted && ctx.Game is not null
+        if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Special or Bound) } counted && ctx.Game is not null
+            && (counted.Filter is null or { Zone: null } || counted.Filter.Zone.Zone?.Contains('/') == true)
             && counted.Filter?.Kinds is not [{ Value: nameof(ObjectKind.Pile) }] && PoolOf(counted, ctx) is null && Quantities.Evaluate(counted.Count, ctx) is { } wanted)
         {
             var all = Objects(counted with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx);
