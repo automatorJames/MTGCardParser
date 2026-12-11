@@ -20,7 +20,7 @@ public static class History
     [
         "YouAttacked", "YouDidntAttack", "CreatureDied", "PermanentLeft", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
         "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
-        "YouCreatedTokens", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn",
+        "YouCreatedTokens", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours",
     ];
 
     public static readonly ImmutableHashSet<string> PlayerActions =
@@ -164,6 +164,11 @@ public static class History
                     "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn" =>
                         events.OfType<ZoneMoved>().Any(z => z.To == Zone.Battlefield && z.Controller == you && (state.Object(z.Object) ?? state.LastKnownOf(z.Object))?.FaceDown == true)
                         || events.OfType<TurnedFace>().Any(f => !f.FaceDown && (state.Object(f.Object) ?? state.LastKnownOf(f.Object))?.Controller == you),
+                    "DiscardedCardSharingTypeWithYours" =>
+                        ctx.Subject is { IsPlayer: true } testedOpp
+                        && (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList() is var discardedCards
+                        && discardedCards.FirstOrDefault(c => c.Owner == you) is { } yourCard
+                        && discardedCards.Any(c => c.Owner == testedOpp.Player.Value && c.Card.Types.Overlaps(yourCard.Card.Types)),
                     _ => null,
                 };
             }

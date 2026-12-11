@@ -441,6 +441,22 @@ public static class Quantities
                     return 0;
                 return Math.Abs(Characteristics.Of(ctx.State, chosen[0]).Power - Characteristics.Of(ctx.State, chosen[1]).Power);
             }
+            // "For each opponent who controlled a creature returned this way" (Faerie Slumber Party).
+            case Special { Kind: "OpponentsWhoControlledAffected" }:
+            {
+                var opponents = ctx.State.OpponentsOf(ctx.Controller).ToHashSet();
+                var matched = new HashSet<PlayerId>();
+                foreach (var r in ctx.Affected ?? ctx.Last ?? [])
+                {
+                    if (!r.IsObject) continue;
+                    var id = r.Object.Value;
+                    var moved = ctx.State.ThisTurnEventList.OfType<ZoneMoved>().LastOrDefault(z => z.Object == id && z.From == Zone.Battlefield);
+                    var ctrl = moved?.LeftController ?? ctx.State.LastKnownOf(id)?.Controller ?? ctx.State.Object(id)?.Controller;
+                    if (ctrl is { } c && opponents.Contains(c))
+                        matched.Add(c);
+                }
+                return matched.Count;
+            }
             case Special { Kind: "TwiceX" }:
                 return ctx.X * 2;
             // "For each 1 damage prevented this way": what the shield just stopped.

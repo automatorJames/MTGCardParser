@@ -460,6 +460,7 @@ public sealed partial class Game
             "CombatPhase" or "Combat" => [Step.BeginCombat, Step.DeclareAttackers, Step.DeclareBlockers, Step.CombatDamage, Step.EndCombat],
             "Upkeep" or "UpkeepStep" => [Step.Upkeep],
             "MainPhase" or "Main" => [Step.Main2],
+            "EndStep" or "End" => [Step.End],
             _ => null,
         };
         if (steps is null)
