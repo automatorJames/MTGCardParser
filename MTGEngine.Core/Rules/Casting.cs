@@ -342,7 +342,7 @@ public sealed partial class Game
                 }
         // Bestowed, it's an aura spell with enchant creature.
         var slots = options.Contains("FaceDown") ? [] : options.Contains("Bestowed") ? [_bestowSlot] : options.Contains("Mutated") ? [_mutateSlot] : card.IsPermanentCard ? SpellSlots(card) : TargetSlots.Of(effects).ToList();
-        var targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0);
+        var targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0, flagbearers: true);
         if (targets is null)
             return;
         var targetCounts = _lastTargetCounts;

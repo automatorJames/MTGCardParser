@@ -815,8 +815,24 @@ public static class Conditions
                 return objects.Count > 0;
             }
             // "If two or more creatures are tied for least power, you choose one of them": the choice is made where the one with the least is picked.
-            case TiedForExtreme:
-                return false;
+            case TiedForExtreme extreme:
+            {
+                int Measure(PlayerId p) => extreme.Characteristic switch
+                {
+                    "Creatures" => state.Battlefield.Count(o => o.Controller == p && Characteristics.Of(state, o).IsCreature),
+                    "Lands" => state.Battlefield.Count(o => o.Controller == p && Characteristics.Of(state, o).Types.Contains("Land")),
+                    "Permanents" => state.Battlefield.Count(o => o.Controller == p),
+                    "CardsInHand" => state.Player(p).Hand.Count,
+                    "Life" => state.Player(p).Life,
+                    _ => 0,
+                };
+                var scores = state.PlayersInGame.Select(Measure).ToList();
+                if (scores.Count == 0)
+                    return false;
+                var target = extreme.Which is "Least" or "Fewest" or "Lowest" ? scores.Min() : scores.Max();
+                var testedPlayer = ctx.Subject is { IsPlayer: true } sp ? sp.Player.Value : (ctx.Acting ?? ctx.Controller);
+                return Measure(testedPlayer) == target;
+            }
             case IsKind kind:
             {
                 var objects = Resolver.Objects(kind.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
@@ -860,6 +876,7 @@ public static class Conditions
                         "TapState" => term.Value == "Tapped" ? obj.Tapped : !obj.Tapped,
                         // Attacking, blocking, blocked, unblocked, attacking alone: read as a description's qualifier is.
                         "CombatState" => Filters.QualifierMatches(new Qualifier(term.Value, Vocabulary: term.Vocabulary), obj, traits, ctx.Source, state),
+                        nameof(ChosenCharacteristic) => Choices.Matches(term.Value, ctx.Source is { } ch ? state.Object(ch) : null, obj, traits) == true,
                         _ => Filters.KindMatches(term, obj, traits, state) || Filters.QualifierMatches(new Qualifier(term.Value, Vocabulary: term.Vocabulary), obj, traits, ctx.Source, state),
                     }));
                 });

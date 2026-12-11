@@ -2020,7 +2020,7 @@ public sealed partial class Game
             var change = (loyalty.Change as Fixed)?.Value ?? 0;
             var (loyaltyEffect, loyaltyBindings) = ResolveModes(loyalty.Effect, player, source: source);
             var loyaltySlots = TargetSlots.Of([loyaltyEffect]).ToList();
-            var loyaltyTargets = ChooseTargetsFor(loyaltySlots, player, source);
+            var loyaltyTargets = ChooseTargetsFor(loyaltySlots, player, source, flagbearers: true);
             if (loyaltyTargets is null)
                 return;
             var loyaltyCounts = _lastTargetCounts;
@@ -2056,7 +2056,7 @@ public sealed partial class Game
             x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most)).Number, 0, most) : 0;
         }
         var slots = TargetSlots.Of([effect]).ToList();
-        var targets = ChooseTargetsFor(slots, player, source, x, xChosen: xInCost);
+        var targets = ChooseTargetsFor(slots, player, source, x, xChosen: xInCost, flagbearers: true);
         if (targets is null)
             return;
         var targetCounts = _lastTargetCounts;
@@ -2252,7 +2252,7 @@ public sealed partial class Game
     /// <param name="judgedBy">Whose spell or ability the targets are for, where another player chooses them ("you may choose new
     /// targets for target spell"): what is legal is judged as that player would choose (rule 115.7).</param>
     /// <param name="allowed">What may be chosen besides being legal: not the spell itself (115.5).</param>
-    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, TargetRef? about = null, int amount = 0, bool xChosen = false, PlayerId? judgedBy = null, Func<TargetRef, bool> allowed = null)
+    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, TargetRef? about = null, int amount = 0, bool xChosen = false, PlayerId? judgedBy = null, Func<TargetRef, bool> allowed = null, bool flagbearers = false)
     {
         var judge = judgedBy ?? player;
         List<TargetRef> targets = [];
@@ -2279,6 +2279,13 @@ public sealed partial class Game
             }
             // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can.
             var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount).Where(c => (c.IsPlayer || !targets.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
+            // Flagbearer rule: while an opponent is choosing targets for a spell or ability they control, they must choose at least one Flagbearer if able.
+            if (flagbearers && !targets.Any(t => t.IsObject && State.Object(t.Object.Value) is { } chosenFlag && chosenFlag.Controller != judge && Characteristics.Of(State, chosenFlag).Cant("MustBeTargetedByOpponentsIfAble")))
+            {
+                var flags = candidates.Where(c => c.IsObject && State.Object(c.Object.Value) is { } f && f.Controller != judge && Characteristics.Of(State, f).Cant("MustBeTargetedByOpponentsIfAble")).ToImmutableList();
+                if (flags.Count > 0 && slot.Count == 1 && !slot.UpTo)
+                    candidates = flags;
+            }
             // "Its controller chooses target permanent …": that player picks, among what the ability's controller may target.
             var picker = slot.ChosenBy is { } by && Resolver.Players(by, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, TriggerSubject: about, Last: about is { } subject ? [subject] : null)) is [var named, ..] ? named : player;
             var shared = slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates } ? predicates.OfType<SharedController>().FirstOrDefault()?.Which : null;
