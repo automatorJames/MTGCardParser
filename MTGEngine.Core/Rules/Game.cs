@@ -2187,7 +2187,8 @@ public sealed partial class Game
         // no mining counters on this land, sacrifice it"); "spend this mana only to …" after it restricts what it made.
         if (IsManaEffect(effect) && targets.Count == 0)
         {
-            Emit(new ManaAbilityActivated(source, index));
+            var hasTap = Flatten(ability.Costs).Any(c => c is TapSelf);
+            Emit(new ManaAbilityActivated(source, index, hasTap));
             // A permanent tapped for mana: "whenever a land is tapped for mana" sees it, and what it makes is changed by the
             // standing rules about that ("it produces {b} instead of any other type", "twice as much of that mana").
             var tappedFor = ability.Costs.Any(x => x is TapSelf);
@@ -2234,7 +2235,7 @@ public sealed partial class Game
             Emit(new ChoiceRecorded(source, $"Exhausted:{index}", (prevUses + 1).ToString()));
         }
         RememberLinked(item, obj);
-        Emit(new AbilityActivated(item));
+        Emit(new AbilityActivated(item, Flatten(ability.Costs).Any(c => c is TapSelf)));
     }
 
     /// <summary>"Max speed — {ability}" before its controller is at max speed, "solved — {ability}" of a Case not yet solved: not to be activated.</summary>

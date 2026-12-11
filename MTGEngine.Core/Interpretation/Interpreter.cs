@@ -498,7 +498,7 @@ public static class Interpreter
                     return ctx;
                 }
                 TargetRef? subject = targets.Count > 0 ? targets[0] : ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
-                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, scoped.When, scoped.Effect, ctx.Controller, ctx.Source, subject, expires == -1 ? null : expires, Repeats: true)));
+                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, scoped.When, scoped.Effect, ctx.Controller, ctx.Source, subject, expires == -1 ? null : expires, Repeats: scoped.When is not PlayerAction { Action: "Activate" })));
                 return ctx;
             }
 
@@ -3046,6 +3046,11 @@ public static class Interpreter
                 var until = UntilTurn(restriction.Duration, state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, restriction, $"duration {restriction.Duration?.GetType().Name}", ctx);
+                if (restriction.Recipient is not null && restriction.Objects is ObjectSelector && restriction.Duration is UntilPhase { Phase.Phase: "Turn" } && ctx.Source is { } holder)
+                {
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(holder, 0, 0, [], until == -1 ? null : until, Abilities: [new StaticAbility(restriction with { Duration = null })], WhileController: ctx.Controller, Standing: true), effect, ctx)));
+                    return ctx;
+                }
                 if (restriction.If is not null || restriction.By is not null || restriction.Modifiers is { Count: > 0 } || restriction.Recipient is not null)
                 {
                     var rules = restriction.Cant.Select(cant => new CombatRule(cant, restriction.By, restriction.If, restriction.Modifiers, restriction.Recipient, ctx.Source ?? default, ctx.Controller)).ToImmutableList();

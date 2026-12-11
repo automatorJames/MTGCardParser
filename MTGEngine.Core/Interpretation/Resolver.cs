@@ -116,6 +116,11 @@ public static class Resolver
                 return Players(selector, ctx).Select(TargetRef.Of).ToImmutableList();
             case Union union:
                 return union.Members.SelectMany(x => Targets(x, ctx)).Distinct().ToImmutableList();
+            case Reference { Text: "each opponent and planeswalker it has dealt damage to this game" }:
+                return ctx.Source is { } fallenId && ctx.State.Object(fallenId)?.DealtDamageTo is { Count: > 0 } dealtTo
+                    ? dealtTo.Where(t => t.IsPlayer ? ctx.State.OpponentsOf(ctx.Controller).Contains(t.Player.Value)
+                        : t.IsObject && ctx.State.Object(t.Object.Value) is { Zone: Zone.Battlefield } pw && Characteristics.Of(ctx.State, pw).Types.Contains("Planeswalker")).ToImmutableList()
+                    : [];
             case Reference reference:
                 return Referenced(reference, ctx);
             // "The player or planeswalker it's attacking": what each attacker named attacks, as it last attacked where it has

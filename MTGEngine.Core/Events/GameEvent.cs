@@ -55,12 +55,12 @@ public sealed record PoolEmptied(PlayerId Player, ManaPool Keep = null, Immutabl
 /// <summary>A land played; <paramref name="From"/> is where it was played from ("from anywhere other than your hand").</summary>
 public sealed record LandPlayed(PlayerId Player, ObjectId Land, Zone From = Zone.Hand) : GameEvent;
 public sealed record SpellCast(StackItem Item) : GameEvent;
-public sealed record AbilityActivated(StackItem Item) : GameEvent;
+public sealed record AbilityActivated(StackItem Item, bool HasTapCost = false) : GameEvent;
 /// <summary>Hidden cards were shown: to <paramref name="To"/> only ("look at"), or to every player.</summary>
 /// <param name="By">The permanent whose standing rule revealed them ("reveal the first card you draw each turn"), for "whenever you reveal … this way".</param>
 public sealed record Revealed(ImmutableList<ObjectId> Objects, PlayerId? To = null, ObjectId? By = null) : GameEvent;
 /// <summary>A mana ability was activated (it doesn't use the stack): counted for "activate only once each turn".</summary>
-public sealed record ManaAbilityActivated(ObjectId Source, int AbilityIndex) : GameEvent;
+public sealed record ManaAbilityActivated(ObjectId Source, int AbilityIndex, bool HasTapCost = false) : GameEvent;
 public sealed record Triggered(StackItem Item) : GameEvent;
 public sealed record ResolutionBegan(int StackId) : GameEvent;
 public sealed record Resolved(int StackId) : GameEvent;
@@ -539,14 +539,18 @@ public static class Reducer
 
             case DamageDealt damage:
             {
-                if (damage.Target.Object is { } id && state.Object(id) is { } obj)
+                var next = state;
+                if (damage.Target.Object is { } id && next.Object(id) is { } obj)
                 {
                     var bySource = !damage.AsCounters && damage.Amount > 0 && damage.Source is { } dmgSrc
                         ? (obj.DamageBySource ?? ImmutableDictionary<ObjectId, int>.Empty).SetItem(dmgSrc, (obj.DamageBySource?.GetValueOrDefault(dmgSrc) ?? 0) + damage.Amount)
                         : obj.DamageBySource;
-                    return state.WithObject(obj with { Damage = obj.Damage + (damage.AsCounters ? 0 : damage.Amount), Counters = damage.Deathtouch ? obj.CounterMap.SetItem("deathtouch-damage", 1) : obj.Counters, DamageBySource = bySource });
+                    next = next.WithObject(obj with { Damage = obj.Damage + (damage.AsCounters ? 0 : damage.Amount), Counters = damage.Deathtouch ? obj.CounterMap.SetItem("deathtouch-damage", 1) : obj.Counters, DamageBySource = bySource });
                 }
-                return state;
+                if (damage.Amount > 0 && damage.Source is { } dealerId && next.Object(dealerId) is { } dealer
+                    && (damage.Target.IsPlayer || damage.Target.Object is { } hitId && next.Object(hitId)?.Card.IsPlaneswalker == true))
+                    next = next.WithObject(dealer with { DealtDamageTo = (dealer.DealtDamageTo ?? ImmutableHashSet<TargetRef>.Empty).Add(damage.Target) });
+                return next;
             }
 
             case EnteredAttacking attacking:

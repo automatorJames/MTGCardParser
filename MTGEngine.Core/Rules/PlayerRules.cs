@@ -11,7 +11,7 @@ public sealed partial class Game
     /// <summary>The actions a "players can't …" names that the engine reads.</summary>
     public static readonly ImmutableHashSet<string> BarredActions =
     [
-        "DrawCards", "DrawMoreThanOne", "VentureMoreThanOne", "SearchLibraries", "SearchLibrariesUnlessPaidTwo", "CastSpellSharingColorWithLastSpellThisTurn", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
+        "DrawCards", "DrawMoreThanOne", "VentureMoreThanOne", "SearchLibraries", "SearchLibrariesUnlessPaidTwo", "CastSpellSharingColorWithLastSpellThisTurn", "BeAttackedUnlessActiveLastTurn", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
         "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts", "ChangeLifeTotal",
         BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects,
     ];

@@ -306,10 +306,17 @@ public sealed partial class Game
     /// the attackers to be declared, or on the attackers provisionally declared (<paramref name="among"/>), where every rule is judged.
     /// </summary>
     bool AttackForbidden(Characteristics traits, ObjectId creature, GameState among = null, TargetRef? at = null) =>
-        (at is { } one ? [one] : AttackTargets()).All(target => traits.Rules.Any(r => r.Cant == "Attack" && r.Modifiers is not { Count: > 0 } && r.By is null
-            && RecipientCovers(r.Recipient, r.Controller, target, among ?? State)
-            && (among is not null || !AboutThisCombat(r.If))
-            && RuleHolds(r, creature, among)));
+        (at is { } one ? [one] : AttackTargets()).All(target =>
+            (target.IsPlayer && Barred(target.Player.Value, "BeAttackedUnlessActiveLastTurn") && !WasActiveOnLastTurn(target.Player.Value))
+            || traits.Rules.Any(r => r.Cant == "Attack" && r.Modifiers is not { Count: > 0 } && r.By is null
+                && RecipientCovers(r.Recipient, r.Controller, target, among ?? State)
+                && (among is not null || !AboutThisCombat(r.If))
+                && RuleHolds(r, creature, among)));
+
+    bool WasActiveOnLastTurn(PlayerId player) =>
+        State.LastTurnEventsOf(player).Any(e =>
+            e is SpellCast sc && sc.Item.Controller == player
+            || e is ZoneMoved { To: Zone.Battlefield } zm && zm.Controller == player && (State.Object(zm.Object) ?? State.LastKnownOf(zm.Object)) is { IsToken: false });
 
     /// <summary>
     /// Whether "can't attack you", "… you or planeswalkers you control" (a rule's or a tax's recipient, its controller's

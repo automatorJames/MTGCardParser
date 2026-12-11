@@ -802,10 +802,11 @@ public static class Triggers
                             _ => true,
                         }))
                         fits = false;
-                // "An ability that isn't a mana ability" (abilities on the stack never are), "a loyalty ability".
+                // "An ability that isn't a mana ability" (abilities on the stack never are), "a loyalty ability", "an exhaust ability".
                 var loyalty = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex) is LoyaltyAbility;
-                foreach (var kind in (activated.What as ObjectSelector)?.Filter?.Qualifiers?.Where(q => q.Vocabulary == "AbilityKindWord") ?? [])
-                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, _ => true }) == kind.Negated)
+                var exhaust = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex + 1) is ActivationLimits al && al.Timings.Any(t => t.Kind == "Exhaust");
+                foreach (var kind in (activated.What as ObjectSelector)?.Filter?.Qualifiers?.Where(q => q.Vocabulary is "AbilityKindWord" or "Keyword") ?? [])
+                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, "Exhaust" => exhaust, _ => true }) == kind.Negated)
                         fits = false;
                 return new Matched(fits, TargetRef.Of(ability.Item.Controller), Activated: TargetRef.OfAbility(ability.Item.Id));
             }
@@ -1206,6 +1207,14 @@ public static class Triggers
                     Subject(trigger, emerged.Object, source, after, before),
                 "ExiledFromBattlefieldWhileCrafting" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile, WhileCrafting: true } crafted =>
                     Subject(trigger, crafted.Object, source, after, before),
+                "BecomesTappedOrNonTapAbilityActivated" when evt is Tapped tappedArt =>
+                    Subject(trigger, tappedArt.Object, source, after, before) is { Fires: true } mTap ? mTap with { Bound = tappedArt.Object } : null,
+                "BecomesTappedOrNonTapAbilityActivated" when evt is AbilityActivated { HasTapCost: false, Item: { Source: { } actSrc, Controller: var actPlayer } }
+                    && (trigger.Actor is null || PlayerIs(trigger.Actor, actPlayer, source)) =>
+                    Subject(trigger, actSrc, source, after, before) is { Fires: true } mAct ? mAct with { Bound = actSrc } : null,
+                "BecomesTappedOrNonTapAbilityActivated" when evt is ManaAbilityActivated { HasTapCost: false, Source: var manaSrc }
+                    && (trigger.Actor is null || after.Object(manaSrc) is { } mObj && PlayerIs(trigger.Actor, mObj.Controller, source)) =>
+                    Subject(trigger, manaSrc, source, after, before) is { Fires: true } mMana ? mMana with { Bound = manaSrc } : null,
                 // "Whenever a land's ability causes you to add one or more mana of the chosen color": mana of the color chosen for
                 // this permanent, made by the subject's ability for the player the trigger names. Once for all the mana one
                 // ability makes (Game.PutTriggersOnStack), and not for what another permanent's ability adds on top of it.
