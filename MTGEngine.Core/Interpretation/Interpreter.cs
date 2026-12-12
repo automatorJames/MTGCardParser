@@ -2757,7 +2757,10 @@ public static class Interpreter
             case SpendManaAsThough { Spent: null or "AnyType", For.Count: > 0 } asThough:
             {
                 var player = asThough.Player is null ? ctx.Controller : Resolver.Players(asThough.Player, ctx).FirstOrDefault(ctx.Controller);
-                game.AllowAnyMana((ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value), player);
+                // "Mana of any type can be spent to cast spells this way": the cards it names where it names them ("the cards exiled with
+                // this"), else what the step before acted on.
+                var named = asThough.For[0].What is ObjectSelector { Quantifier: not Quantifier.Those } spells ? Resolver.Objects(spells, ctx).Select(TargetRef.Of).ToImmutableList() : null;
+                game.AllowAnyMana((named ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value), player);
                 return ctx;
             }
 
