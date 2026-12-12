@@ -336,7 +336,11 @@ public static class Triggers
             // "Whenever that creature is dealt damage by an attacking creature this turn": the other party named is it.
             else if (when is ObjectEvent { Other: ObjectSelector { Quantifier: Quantifier.Target } or Reference } otherEvent && delayed.Subject is { IsObject: true })
                 when = otherEvent with { Other = new Self() };
-            var matched = when is ObjectEvent && delayed.Subject is { IsObject: true } subject
+            // "Exile that creature when this creature leaves the battlefield or you lose control of it": "this creature" is the
+            // permanent that set the trigger up, watched for itself, while the trigger stays about what it was set up for.
+            var watchesSource = delayed.When is ObjectEvent { Subject: Self } && delayed.Source is not null && delayed.Subject is { IsObject: true } setFor && setFor.Object != delayed.Source;
+            var matched = watchesSource ? Match(when, evt, source with { Controller = delayed.Controller }, after, before)
+                : when is ObjectEvent && delayed.Subject is { IsObject: true } subject
                 ? Match(when, evt, (after.Object(subject.Object.Value) ?? before.Object(subject.Object.Value) ?? source) with { Controller = delayed.Controller }, after, before)
                 : Match(when, evt, matchSource, after, before);
             // "At the beginning of that combat": only the combat it was set up for.
@@ -345,7 +349,7 @@ public static class Triggers
             if (matched is { Fires: true })
             {
                 // "At the beginning of your next upkeep, if you haven't played it, put it into its owner's graveyard": "it" is the card the trigger was set up for, not the player whose upkeep it is.
-                var about = delayed.Subject is { IsObject: true } && matched.Subject is null or { IsPlayer: true } ? delayed.Subject : matched.Subject ?? delayed.Subject;
+                var about = watchesSource || delayed.Subject is { IsObject: true } && matched.Subject is null or { IsPlayer: true } ? delayed.Subject : matched.Subject ?? delayed.Subject;
                 var together = delayed.When is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } };
                 yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), about, delayed.Controller, delayed, Amount: matched.Amount)
                 {
