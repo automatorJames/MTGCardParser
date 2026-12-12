@@ -1203,6 +1203,9 @@ public sealed partial class Game
                         var change = (loyalty.Change as Fixed)?.Value ?? 0;
                         if (obj.CountersOf("loyalty") + change < 0)
                             continue;
+                        // "Activate only if there are twenty-five or more loyalty counters among jaces you control."
+                        if (!limits.All(t => TimingAllows(t, obj, player)))
+                            continue;
                         if (!TargetsAvailable(TargetSlots.Of([loyalty.Effect]).ToList(), player, obj.Id))
                             continue;
                         actions.Add(new ActivateAbility(obj.Id, index, $"[{change:+#;-#;0}] {Interpreter.Describe(loyalty.Effect)}"));
