@@ -34,7 +34,8 @@ public sealed record PreventionShield(
     Condition Holds = null,
     IrNode Origin = null,
     bool ThisCombat = false,
-    bool KeepDamage = false)
+    bool KeepDamage = false,
+    bool ByTargeting = false)
 {
     /// <summary>Where a redirecting shield sends damage from <paramref name="source"/>: a fixed recipient, the source itself ("deals that damage to itself"), or the source's controller.</summary>
     public TargetRef? RedirectedTo(GameState state, ObjectId? source) =>
@@ -147,6 +148,8 @@ public sealed partial class Game
         var until = Interpreter.UntilTurn(prevent.Duration, State, ctx.Controller);
         var expires = until is null or -1 ? State.Turn : until;
         var combat = prevent.Kind == "Combat";
+        // "If a spell or ability that targets that creature would cause a source to deal damage to that creature, prevent that damage."
+        var byTargeting = prevent.Kind == "ByTargeting";
         // "Prevent all combat damage that would be dealt to and dealt by that creature this combat."
         var thisCombat = prevent.Duration is ThisTurn { Period: "Combat" };
         var (to, toSelector) = Fix(prevent.To, ctx, choose: false);
@@ -164,7 +167,7 @@ public sealed partial class Game
             return;
         }
 
-        Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, to, toSelector, from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires, ThisCombat: thisCombat)));
+        Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, to, toSelector, from?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), fromSelector, expires, ThisCombat: thisCombat, ByTargeting: byTargeting)));
         if (prevent.ToAndBy)
             Emit(new ShieldCreated(new PreventionShield(State.NextShieldId, ctx.Controller, ctx.Source, amount, combat, null, null, to?.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), toSelector, expires, ThisCombat: thisCombat)));
     }
@@ -504,6 +507,9 @@ public sealed partial class Game
         if (shield.CombatOnly && !combat || shield.NoncombatOnly && combat || shield.ExpiresAfterTurn is { } until && until < State.Turn)
             return false;
         if (shield.To is { } to && !to.Contains(target))
+            return false;
+        // Only damage a resolving spell or ability that targets the recipient causes.
+        if (shield.ByTargeting && !(State.Stack.FirstOrDefault(x => x.Id == _resolvingItem) is { } causing && causing.Targets.Contains(target)))
             return false;
         if (shield.ToSelector is { } toSelector && !Means(toSelector, target, shield))
             return false;
