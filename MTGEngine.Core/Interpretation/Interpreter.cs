@@ -2406,6 +2406,10 @@ public static class Interpreter
                     : Resolver.Objects(reveal.What, revealing)).Select(TargetRef.Of).ToImmutableList();
                 if (shown.Count > 0)
                     game.Emit(new Revealed(shown.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
+                // "You may reveal up to two instant and/or sorcery cards from among them and put the revealed cards into your hand"
+                // with none among them: none were revealed, not every card looked at, and "the rest" are all of those.
+                if (shown.Count == 0 && reveal.What is ObjectSelector { Filter.With: { } among } && among.Any(x => x is Related { Relation: Relation.Among }))
+                    return ctx with { Last = [], Affected = [], LastAmount = 0, Rest = ctx.Rest ?? ctx.Affected ?? ctx.Last };
                 return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown, LastAmount = shown.Count, Rest = null };
             }
 
