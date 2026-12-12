@@ -837,6 +837,8 @@ public static class Filters
             // "An odd number of counters", "the number of permanents is even" (zero is even).
             Comparison.Odd => left % 2 != 0,
             Comparison.Even => left % 2 == 0,
+            // "You control a prime number of lands": 2, 3, 5, 7, 11, ….
+            Comparison.Prime => left >= 2 && Enumerable.Range(2, Math.Max(0, (int)Math.Sqrt(left) - 1)).All(d => left % d != 0),
             _ => false,
         };
 }

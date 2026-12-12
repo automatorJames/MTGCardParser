@@ -213,8 +213,8 @@ public enum DamageHistory { DealtDamageThisTurn, DealtDamageThisWay }
 public enum Zone { Battlefield, Hand, Library, Graveyard, Exile, Stack, Command, OutsideTheGame }
 
 /// <summary>How two amounts compare.</summary>
-/// <remarks><see cref="Odd"/> and <see cref="Even"/>: "if it has an odd number of counters on it", "if the number of permanents is even" (the threshold isn't read).</remarks>
-public enum Comparison { Equal, Less, LessOrEqual, Greater, GreaterOrEqual, Odd, Even }
+/// <remarks><see cref="Odd"/> and <see cref="Even"/>: "if it has an odd number of counters on it", "if the number of permanents is even" (the threshold isn't read); <see cref="Prime"/>: "a prime number of lands" (likewise).</remarks>
+public enum Comparison { Equal, Less, LessOrEqual, Greater, GreaterOrEqual, Odd, Even, Prime }
 
 /// <summary>Kinds of object the lowering names itself, beside the grammar's card types: "card", "spell", "counter", "any target".</summary>
 /// <remarks><see cref="Effect"/>: "if an effect would put one or more counters …", the subject of an event done by an effect (not as a cost).</remarks>
