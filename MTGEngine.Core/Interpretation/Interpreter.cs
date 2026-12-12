@@ -3341,6 +3341,10 @@ public static class Interpreter
             // counters go on the permanent that just entered.
             case EntersBattlefield { Duration: null, States: null or { Count: 0 }, With: { Count: > 0 } with } entered when entered.Objects is not (null or Self):
             {
+                // "When you cast a bolas planeswalker spell, … that planeswalker enters with an additional loyalty counter on it": a
+                // spell still on the stack carries the counters to the permanent it becomes.
+                foreach (var spell in Resolver.Objects(entered.Objects, ctx).Select(state.Object).Where(x => x is { Zone: Zone.Stack }).ToList())
+                    game.Emit(new EntryRiderAdded(new EntryRider(spell.Id, spell.ZoneChangeCount, with.ToImmutableList())));
                 foreach (var id in Resolver.Objects(entered.Objects, ctx).Where(x => state.Object(x) is { Zone: Zone.Battlefield, EnteredThisTurn: true }).ToList())
                     foreach (var step in with)
                         Execute(step, ctx with { Source = id, Last = [TargetRef.Of(id)] });

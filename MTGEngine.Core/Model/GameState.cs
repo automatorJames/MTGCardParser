@@ -166,6 +166,9 @@ public sealed record BlockRequirement(ObjectId? Blocker, ObjectId Attacker, int 
 
 public sealed record ExileLink(ObjectId Source, int SourceZoneChanges, ObjectId Card, int CardZoneChanges);
 
+/// <summary>"That planeswalker enters with an additional loyalty counter on it": what a spell on the stack does as the permanent it becomes enters (Game.EntryReplacements).</summary>
+public sealed record EntryRider(ObjectId Spell, int SpellZoneChanges, ImmutableList<MTGRulesIR.Model.Effect> With);
+
 /// <summary>A link from a permanent to what it exiled "until this leaves the battlefield".</summary>
 public sealed record LinkedExile(ObjectId Source, int SourceZoneChanges, ImmutableList<(ObjectId Card, int ZoneChangeCount)> Exiled);
 
@@ -291,8 +294,12 @@ public sealed record GameState(
     ImmutableList<GameEvent> GameEvents = null,
     int Clock = 0,
     ImmutableDictionary<ObjectId, GameObject> LastOnStack = null,
-    ImmutableDictionary<ObjectId, ImmutableList<GameObject>> AttachedAsLeft = null)
+    ImmutableDictionary<ObjectId, ImmutableList<GameObject>> AttachedAsLeft = null,
+    ImmutableList<EntryRider> EntryRiders = null)
 {
+    /// <summary>What spells on the stack will do as they enter (<see cref="EntryRider"/>).</summary>
+    public ImmutableList<EntryRider> EntryRiderList => EntryRiders ?? ImmutableList<EntryRider>.Empty;
+
     // Clock: the last timestamp given (a permanent entering or being attached, an effect beginning); see GameObject.Timestamp.
     /// <summary>
     /// What a spell was as it last left the stack (resolved, countered, or moved): "that spell's mana value" read after it

@@ -143,6 +143,7 @@ public sealed record StepSkipScheduled(PlayerId Player, Step Step) : GameEvent;
 public sealed record StepSkipped(PlayerId Player, Step Step) : GameEvent;
 public sealed record TappedForMana(ObjectId Object, PlayerId Player) : GameEvent;
 public sealed record ExiledWith(ExileLink Link) : GameEvent;
+public sealed record EntryRiderAdded(EntryRider Rider) : GameEvent;
 public sealed record PlayRestricted(PlayRestriction Restriction) : GameEvent;
 public sealed record EnergyChanged(PlayerId Player, int Delta) : GameEvent;
 
@@ -845,6 +846,9 @@ public static class Reducer
 
             case ExiledWith exiled:
                 return state with { ExileLinks = state.ExileLinkList.Add(exiled.Link) };
+
+            case EntryRiderAdded rider:
+                return state with { EntryRiders = state.EntryRiderList.Add(rider.Rider) };
 
             case PlayRestricted restricted:
                 return state with { PlayRestrictions = state.PlayRestrictionList.Add(restricted.Restriction) };

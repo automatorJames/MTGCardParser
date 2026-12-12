@@ -3698,6 +3698,9 @@ public sealed partial class Game
                 onEntry.Add(new ChoiceOf([new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))), new Pump(new Self(), Keywords: [new KeywordInstance("Haste")], Duration: new ThisTurn())]));
             else
                 onEntry.Add(rider.Effect);
+        // "When you cast a bolas planeswalker spell, … that planeswalker enters with an additional loyalty counter on it."
+        foreach (var rider in State.EntryRiderList.Where(x => x.Spell == obj.Id && x.SpellZoneChanges == obj.ZoneChangeCount))
+            onEntry.AddRange(rider.With);
         // "Lands you control enter untapped": whatever else would have them enter tapped, their controller has this apply last.
         var untapped = false;
         var entering = obj with { Zone = Zone.Battlefield, Controller = controller };
