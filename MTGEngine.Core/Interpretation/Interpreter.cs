@@ -804,7 +804,7 @@ public static class Interpreter
                     return ctx;
                 }
                 foreach (var player in Resolver.Players(gain.Player, ctx))
-                    game.ChangeLife(player, amount.Value, "gain");
+                    game.ChangeLife(player, amount.Value, "gain", ctx.Source);
                 return ctx with { LastAmount = amount.Value };
             }
 

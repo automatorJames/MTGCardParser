@@ -1185,6 +1185,9 @@ public static class Triggers
                 "IsDealtExcessDamage" or "IsDealtExcessNoncombatDamage" when evt is DamageDealt { Target.IsObject: true } over && (name == "IsDealtExcessDamage" || !over.Combat)
                     && ExcessOf(over, before) is > 0 and var excess =>
                     Subject(trigger, over.Target.Object.Value, source, after, before) is { Fires: true } m5 ? m5 with { Amount = excess } : null,
+                // "Whenever a white instant or sorcery spell causes you to gain life": what gained the source's controller life.
+                "CausesYouToGainLife" when evt is LifeChanged { Delta: > 0, Source: { } giver } gained && gained.Player == source.Controller =>
+                    Subject(trigger, giver, source, after, before, judgedIn: DealerZone(giver, after)) is { Fires: true } m7 ? m7 with { Amount = gained.Delta } : null,
                 "Cast" when evt is SpellCast cast && cast.Item.Spell is { } spellId =>
                     Subject(trigger, spellId, source, after, before),
                 // "Whenever a spell or ability you control counters a spell": countered by that player's.

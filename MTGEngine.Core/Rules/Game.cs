@@ -3885,7 +3885,7 @@ public sealed partial class Game
         return false;
     }
 
-    public void ChangeLife(PlayerId player, int delta, string reason)
+    public void ChangeLife(PlayerId player, int delta, string reason, ObjectId? source = null)
     {
         if (delta == 0 || State.Player(player).Lost || Barred(player, "ChangeLifeTotal"))
             return;
@@ -3897,7 +3897,7 @@ public sealed partial class Game
         // "If an opponent would lose life during your turn, they lose twice that much life instead."
         if (delta < 0 && (delta = -LifeLossInstead(player, -delta)) >= 0)
             return;
-        Emit(new LifeChanged(player, delta, reason));
+        Emit(new LifeChanged(player, delta, reason, source));
     }
 
     public void DealDamage(ObjectId? source, TargetRef target, int amount, bool combat)
@@ -3962,7 +3962,7 @@ public sealed partial class Game
         }
 
         if (lifelink && dealer is not null)
-            ChangeLife(dealer.Controller, amount, "lifelink");
+            ChangeLife(dealer.Controller, amount, "lifelink", dealer.Id);
     }
 
     /// <summary>While damage is dealt whose "excess damage is dealt to that creature's controller instead" (Interpreter.DealWithExcessInstead).</summary>
