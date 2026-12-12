@@ -624,6 +624,10 @@ public static class Filters
             case ActedOn { Action: "Cast", Span: "ThisTurn" or null } castThisTurn:
                 return state is not null && state.ThisTurnEventList.OfType<SpellCast>().Any(x => x.Item.Spell == obj.Id
                     && (castThisTurn.By is null || Resolver.Players(state, castThisTurn.By, you, source).Contains(x.Item.Controller)));
+            // "If one or more of them entered from exile": put onto the battlefield from exile this turn.
+            case ActedOn { Action: "EnteredFromExile", Span: "ThisTurn" or null }:
+                return state is not null && obj.Zone == Zone.Battlefield
+                    && state.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x is { From: Zone.Exile, To: Zone.Battlefield } && x.Object == obj.Id);
             case ActedOn { Action: "ActivatedAbility", Span: "ThisTurn" or null }:
                 return state is not null && state.ThisTurnEventList.OfType<AbilityActivated>().Any(x => x.Item.Source == obj.Id);
             // "A creature dealt damage by this creature this turn".
