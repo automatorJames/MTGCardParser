@@ -377,6 +377,9 @@ public static class Quantities
             case Special { Kind: "TimesMutated" }:
                 return ctx.Source is { } mutating ? ctx.Game?.TimesMutated(mutating) ?? 0 : 0;
             // "For each time it was kicked": how many times the kicker or multikicker was paid as the spell was cast.
+            // "For each additional {1}{g} you paid": the times an additional cost paid any number of times was (Game.PlanAdditional).
+            case Special { Kind: "TimesAdditionalCostPaid" }:
+                return ctx.Source is { } paidSpell ? (ctx.State.Object(paidSpell) ?? ctx.State.LastKnownOf(paidSpell))?.CastWith?.Count(x => x.StartsWith(Game.TimesPaidPrefix, StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? ctx.State.Object(kickedSpell)?.CastWith?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "X" }:

@@ -1079,6 +1079,9 @@ public sealed partial class Game
             };
     }
 
+    /// <summary>How each payment of an additional cost paid "any number of times" is recorded among what a spell was cast with.</summary>
+    public const string TimesPaidPrefix = "AdditionalCost#";
+
     /// <summary>Plans one additional cost: mana joins the spell's cost; other costs become actions done as it's cast. False when it can't be paid.</summary>
     bool PlanAdditional(Cost cost, PlayerId player, ObjectId spell, int x, ref ManaCost mana, List<Effect> actions, ImmutableHashSet<string>.Builder options)
     {
@@ -1099,6 +1102,22 @@ public sealed partial class Game
                 return PlanChoice(choice.Options, player, spell, x, ref mana, actions, options);
             case ActionCost { Action: ChoiceOf choice }:
                 return PlanChoice(choice.Options.Select(o => (Cost)new ActionCost(o)).ToList(), player, spell, x, ref mana, actions, options);
+            // "As an additional cost to cast this spell, you may pay {1}{g} any number of times": as many times as the player
+            // pays and can afford, each recorded ("AdditionalCost#n") for "for each additional {1}{g} you paid".
+            case ActionCost { Action: Optional { Effect: PayCost { Times: Special { Kind: "AnyNumber" }, Cost: var eachTime } } } when KeywordAbilities.CostOf(eachTime) is PayMana perTime:
+            {
+                var per = ManaCost.Parse(string.Concat(perTime.Symbols)).WithX(x);
+                var times = 0;
+                while (times < 20 && ManaPayment.CanPay(State, player, mana.Plus(per))
+                    && Decide(new YesNo(player, times == 0 ? $"Pay {per} as an additional cost?" : $"Pay {per} again?")).Yes)
+                {
+                    mana = mana.Plus(per);
+                    options.Add($"{TimesPaidPrefix}{++times}");
+                }
+                if (times > 0)
+                    options.Add("AdditionalCost");
+                return true;
+            }
             case ActionCost { Action: Optional optional }:
             {
                 var inner = optional.Effect is PayCost pay ? pay.Cost : new ActionCost(optional.Effect);
