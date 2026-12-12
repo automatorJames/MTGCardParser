@@ -47,7 +47,15 @@ public sealed partial class Game
                     break;
             }
         }
-        Walk(JsonSerializer.SerializeToNode(card.Abilities.ToList(), IrJson.Options), null);
+        // Each ability as written in the IR; one an expanded keyword built of the engine's own nodes (crew's TapCreaturesWithPower)
+        // has no IR form, and its words are the keyword's, found through the card's lines and subtypes.
+        foreach (var ability in card.Abilities)
+        {
+            JsonNode node;
+            try { node = JsonSerializer.SerializeToNode(ability, IrJson.Options); }
+            catch (NotSupportedException) { continue; }
+            Walk(node, null);
+        }
         if (kind == BasicLandTypeWord)
             found.UnionWith(card.Subtypes.Where(x => _basicLandWords.Contains(x)));
         if (kind == CreatureTypeWord && (card.Types.Contains("Creature") || card.Types.Contains("Kindred")))
