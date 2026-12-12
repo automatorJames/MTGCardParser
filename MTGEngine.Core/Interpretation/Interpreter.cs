@@ -2786,6 +2786,9 @@ public static class Interpreter
                 var ignored = game.DiceIgnored(ctx.Controller);
                 var rolls = Enumerable.Range(0, count + ignored).Select(_ => game.Rng.Next(1, Math.Max(2, roll.Faces) + 1)).OrderByDescending(x => x).ToList();
                 var total = rolls.Take(count).Sum();
+                // "Roll a d20 and subtract the number of cards in your hand": the result is the roll modified.
+                if (roll.Modifier is { } modifier)
+                    total += Quantities.Evaluate(modifier, ctx) ?? 0;
                 game.LastDieRoll = total;
                 game.Emit(new ChoiceMade(ctx.Controller, $"d{roll.Faces}", total.ToString()));
                 return ctx with { LastAmount = total };

@@ -475,7 +475,8 @@ public sealed record ExchangeZones(Selector Player, string First, string Second)
 public sealed record DamageCantBePrevented(string Which = null, Selector Source = null, Duration Duration = null, Selector To = null, bool NoRedirect = false) : Effect;
 
 /// <summary>Dice rolled: "roll a d20".</summary>
-public sealed record RollDice(Selector Player, Quantity Count, int Faces, int IgnoreLowest = 0) : Effect;
+/// <remarks><see cref="Modifier"/>: added to the total ("roll a d20 and subtract the number of cards in your hand"), counted after the roll.</remarks>
+public sealed record RollDice(Selector Player, Quantity Count, int Faces, int IgnoreLowest = 0, Quantity Modifier = null) : Effect;
 
 /// <summary>Players who can't gain life: "your opponents can't gain life this turn".</summary>
 public sealed record CantGainLife(Selector Player, Duration Duration = null, bool RestOfGame = false) : Effect;
