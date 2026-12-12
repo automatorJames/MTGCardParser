@@ -94,8 +94,13 @@ public sealed partial class Game
     /// control as though they didn't have hexproof": a standing rule of a permanent <paramref name="by"/> controls naming
     /// <paramref name="player"/> among the players it is about (the permanents it names are read by Resolver.Protected).
     /// </summary>
+    /// <summary>The player-rule action a lasting "can be the target of … you control as though they didn't have hexproof" records for its players.</summary>
+    public static string TargetableDespiteHexproofBy(PlayerId by) => $"TargetableDespiteHexproof:{by.Value}";
+
     static bool TargetableDespiteHexproof(GameState state, PlayerId player, PlayerId by)
     {
+        if (state.LifeGainBanList.Any(x => x.Action == TargetableDespiteHexproofBy(by) && x.Players.Contains(player)))
+            return true;
         foreach (var (effect, source) in Characteristics.ActiveStatics(state))
             if (effect is CanAsThough { Action: Characteristics.TargetedAction, Keyword: "Hexproof", Had: false, By: null or PlayerSelector { Kind: PlayerKind.You } } asThough
                 && source.Controller == by

@@ -2551,6 +2551,12 @@ public static class Interpreter
                     : [allowance];
                 if (allowed.Count == 0)
                     return ctx;
+                // "Until end of turn, your opponents … can be the targets of spells and abilities you control as though they didn't have
+                // hexproof": the players named, for that long (Game.TargetableDespiteHexproof).
+                if (asThough is { Action: Characteristics.TargetedAction, Keyword: "Hexproof", Had: false })
+                    foreach (var named in (asThough.Objects is Union union ? union.Members : [asThough.Objects]).OfType<PlayerSelector>())
+                        foreach (var by in asThough.By is null ? [ctx.Controller] : Resolver.Players(asThough.By, ctx))
+                            game.Emit(new LifeGainBanned(new LifeGainBan(Resolver.Players(named, ctx).ToImmutableList(), until == -1 ? null : until, Game.TargetableDespiteHexproofBy(by))));
                 foreach (var id in objects)
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, Restrictions: allowed), effect, ctx)));
                 return ctx;
