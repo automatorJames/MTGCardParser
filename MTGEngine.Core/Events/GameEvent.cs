@@ -92,7 +92,8 @@ public sealed record ControlEffectCreated(ControlEffect Effect) : GameEvent;
 /// <summary>"You may play an additional land this turn."</summary>
 public sealed record ExtraLandsGranted(PlayerId Player, int Count) : GameEvent;
 public sealed record ControlEffectEnded(int Id) : GameEvent;
-public sealed record Attached(ObjectId Attachment, ObjectId? To) : GameEvent;
+/// <summary>An attachment attached to an object, or (<see cref="ToPlayer"/>) to a player, or (neither) unattached.</summary>
+public sealed record Attached(ObjectId Attachment, ObjectId? To, PlayerId? ToPlayer = null) : GameEvent;
 /// <summary>A player discarded a card; <see cref="By"/> is the controller of the spell or ability that made them, when one did.</summary>
 public sealed record Discarded(PlayerId Player, ObjectId Card, PlayerId? By = null) : GameEvent;
 public sealed record Sacrificed(PlayerId Player, ObjectId Object, string Cause = null) : GameEvent;
@@ -964,7 +965,7 @@ public static class Reducer
             // An aura or equipment attached to an object gets a new timestamp (613.7e).
             case Attached attached:
                 return state.Object(attached.Attachment) is { } attachment
-                    ? state.WithObject(attachment with { AttachedTo = attached.To, Timestamp = attached.To is null ? attachment.Timestamp : state.Clock + 1 }) with { Clock = attached.To is null ? state.Clock : state.Clock + 1 }
+                    ? state.WithObject(attachment with { AttachedTo = attached.To, AttachedToPlayer = attached.ToPlayer, Timestamp = attached.To is null && attached.ToPlayer is null ? attachment.Timestamp : state.Clock + 1 }) with { Clock = attached.To is null && attached.ToPlayer is null ? state.Clock : state.Clock + 1 }
                     : state;
 
             case CastOptionsChosen options:

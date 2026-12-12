@@ -1,0 +1,2 @@
+// Batch 347: Curse of Leeches.
+{"Card": "Curse of Leeches // Leeching Lurker", "Text": "as this permanent transforms into curse of leeches, attach it to a player.", "Abilities": [{"$kind": "EffectLine", "Effect": {"$kind": "AttachToPlayerAsTransforms"}}], "Note": "Turning to this face, it's attached to a player its controller chooses."}

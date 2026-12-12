@@ -148,6 +148,9 @@ public sealed record Untap(Selector Objects, Duration During = null) : Effect;
 
 public sealed record TapOrUntap(Selector Objects, Duration During = null) : Effect;
 
+/// <summary>"As this permanent transforms into Curse of Leeches, attach it to a player."</summary>
+public sealed record AttachToPlayerAsTransforms() : Effect;
+
 /// <summary>"During your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though they haven't been activated."</summary>
 public sealed record ExhaustAgain(Selector Player) : Effect;
 

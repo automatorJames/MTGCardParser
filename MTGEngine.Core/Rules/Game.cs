@@ -3493,6 +3493,18 @@ public sealed partial class Game
         if ((obj.FrontFace ?? obj.Card).Layout is not (CardLayout.Transform or CardLayout.Single))
             return false;
         Emit(new Transformed(id));
+        // "As this permanent transforms into Curse of Leeches, attach it to a player": its controller chooses which.
+        if (State.Object(id) is { Zone: Zone.Battlefield } turned
+            && Characteristics.AbilitiesOf(State, turned).Any(x => x is EffectLine { Effect: AttachToPlayerAsTransforms }))
+        {
+            var players = State.Players.Where(x => !x.Lost).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+            var chosen = Decide(new ChooseTargets(turned.Controller, $"Attach {turned.Card.Name} to a player", players, 1, 1)).Targets?.FirstOrDefault(players.Contains);
+            if ((chosen ?? players.FirstOrDefault()) is { IsPlayer: true } player)
+                Emit(new Attached(id, null, player.Player.Value));
+        }
+        // A curse turned into a creature (Leeching Lurker) is attached to no one.
+        else if (State.Object(id) is { AttachedToPlayer: not null } loosed && !Characteristics.Of(State, loosed).Subtypes.Contains("Aura"))
+            Emit(new Attached(id, null));
         return true;
     }
 
