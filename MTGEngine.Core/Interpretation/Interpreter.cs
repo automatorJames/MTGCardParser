@@ -1705,7 +1705,7 @@ public static class Interpreter
                 var cards = Resolver.Objects(piles.Objects, ctx);
                 if (cards.Count == 0)
                     return ctx;
-                var separator = state.OpponentsOf(ctx.Controller).FirstOrDefault(ctx.Controller);
+                var separator = piles.By is { } by ? Resolver.Players(by, ctx).FirstOrDefault(ctx.Controller) : state.OpponentsOf(ctx.Controller).FirstOrDefault(ctx.Controller);
                 var candidates = cards.Select(TargetRef.Of).ToImmutableList();
                 var first = game.Decide(new ChooseTargets(separator, "Separate into piles: choose the cards of the first pile", candidates, 0, cards.Count)).Targets?.Where(candidates.Contains).Distinct().ToImmutableList() ?? [];
                 var second = candidates.Where(x => !first.Contains(x)).ToImmutableList();

@@ -488,7 +488,8 @@ public sealed record SwitchStats(Selector Objects, Duration Duration = null) : E
 public sealed record TurnFace(Selector Objects, string Direction) : Effect;
 
 /// <summary>Objects separated into piles: "separate all creatures target player controls into two piles".</summary>
-public sealed record SeparateIntoPiles(Selector Objects, int Piles, bool FaceDown = false) : Effect;
+/// <summary>"Each player separates all nontoken lands they control into two piles": <see cref="By"/> names who separates (an opponent when null).</summary>
+public sealed record SeparateIntoPiles(Selector Objects, int Piles, bool FaceDown = false, Selector By = null) : Effect;
 
 /// <summary>Power and/or toughness doubled: "double target creature's power until end of turn".</summary>
 public sealed record DoubleStats(Selector Objects, string Which, Duration Duration = null, int Factor = 2) : Effect;
