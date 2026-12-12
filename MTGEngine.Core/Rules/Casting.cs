@@ -934,8 +934,9 @@ public sealed partial class Game
     /// creatures you control").
     /// </summary>
     public static bool SpendRuleRead(SpendManaAsThough rule) =>
-        (rule.Spent is null or "AnyType" || Colors.OfName(rule.Spent) is not null && Colors.OfName(rule.AsThough) is not null)
-        && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast" or "Activate", What: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Count } }));
+        (rule.Spent is null or "AnyType" || Colors.OfName(rule.Spent) is not null && (Colors.OfName(rule.AsThough) is not null || rule.AsThough == "Color"))
+        && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast" or "Activate", What: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Count } }
+            || rule.Spent is not (null or "AnyType") && x is { Verb: "Activate", What: Self }));
 
     /// <summary>Applies any standing mana-spending rules (any color/type, or color-as-color like Sunglasses of Urza) to <paramref name="cost"/>.</summary>
     ManaCost ApplySpendRules(ManaCost cost, PlayerId player, GameObject spell, GameObject activating = null)
@@ -971,19 +972,25 @@ public sealed partial class Game
                 continue;
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
             {
-                if (ability.Effect is not SpendManaAsThough rule || Colors.OfName(rule.Spent) is not { } spent || Colors.OfName(rule.AsThough) is not { } asThough)
+                if (ability.Effect is not SpendManaAsThough rule || Colors.OfName(rule.Spent) is not { } spent)
+                    continue;
+                // "Spend blue mana as though it were mana of any color": blue in place of each color.
+                Color[] asThoughs = rule.AsThough == "Color" ? Colors.All : Colors.OfName(rule.AsThough) is { } one ? [one] : [];
+                if (asThoughs.Length == 0)
                     continue;
                 var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                 if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)
                     continue;
                 if (!Resolver.Players(rule.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(player))
                     continue;
+                // "… to pay the activation costs of this creature's abilities": its own abilities, the ones it has gained too.
                 if (rule.For is { Count: > 0 } purposes
-                    && !purposes.Any(x => x.What is ObjectSelector { Filter: var filter } && (x.Verb == "Activate" ? activating : spell) is { } named
+                    && !purposes.Any(x => x is { Verb: "Activate", What: Self } && activating?.Id == source.Id || x.What is ObjectSelector { Filter: var filter } && (x.Verb == "Activate" ? activating : spell) is { } named
                         && (Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, named, source.Controller, source.Id)
                             || x.Verb == "Cast" && State.Object(named.Id) is { Zone: not Zone.Stack } where && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, where, source.Controller, source.Id))))
                     continue;
-                yield return (spent, asThough);
+                foreach (var asThough in asThoughs)
+                    yield return (spent, asThough);
             }
         }
     }
