@@ -821,7 +821,7 @@ public static class Filters
     }
 
     /// <summary>The characteristics <see cref="CharacteristicValue"/> reads; any other would read as 0.</summary>
-    public static readonly IReadOnlySet<string> KnownCharacteristics = new HashSet<string> { "Power", "Toughness", "ManaValue", "BasePower", "BaseToughness", "Loyalty" };
+    public static readonly IReadOnlySet<string> KnownCharacteristics = new HashSet<string> { "Power", "Toughness", "ManaValue", "BasePower", "BaseToughness", "Loyalty", "Colors" };
 
     public static int CharacteristicValue(string characteristic, GameObject obj, Characteristics traits) =>
         characteristic switch
@@ -835,6 +835,8 @@ public static class Filters
             "BaseToughness" => traits.BaseToughness ?? obj.Card.Toughness ?? 0,
             // "Deals damage equal to its loyalty."
             "Loyalty" => obj.CountersOf("loyalty"),
+            // "Count the colors of the sacrificed creature", "a creature card that's exactly that many colors plus one".
+            "Colors" => traits.Colors.Count,
             // "For each point of bushido it has": the amounts of each instance of that keyword it has, added up.
             _ when CardDefinition.Normalize(characteristic) is var keyword && MTGEngine.Core.Keywords.Handles(keyword) => traits.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords)
                 .Where(x => CardDefinition.Normalize(x.Keyword) == keyword).Sum(x => x.Amount is Fixed { Value: var points } ? points : 0),

@@ -355,7 +355,7 @@ public static class Quantities
                 var obj = ctx.State.Object(objects[0]) ?? ctx.State.LastKnownOf(objects[0]);
                 // "The power of the creature that died", "the sacrificed creature's toughness": of a permanent that has
                 // just left the battlefield, as it last was there, counters and all.
-                if (obj is { Zone: not Zone.Battlefield } gone && characteristic.Characteristic is "Power" or "Toughness"
+                if (obj is { Zone: not Zone.Battlefield } gone && characteristic.Characteristic is "Power" or "Toughness" or "Colors"
                     && ctx.State.LastKnownOf(gone.Id) is { } known && known.ZoneChangeCount == gone.ZoneChangeCount - 1)
                     obj = known;
                 // Station: the tapped creature's power, or its toughness while it "stations permanents using its toughness".
