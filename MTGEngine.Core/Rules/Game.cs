@@ -1173,7 +1173,7 @@ public sealed partial class Game
                         {
                             var usedCount = int.TryParse(obj.Chosen($"Exhausted:{index}"), out var parsedUses) ? parsedUses : 0;
                             var maxUses = limits.Any(t => t.Kind == "PowerUp") ? ExtraActivationsAllowed(player, obj, "PowerUp") : 1;
-                            if (usedCount >= maxUses)
+                            if (usedCount >= maxUses && !(limits.Any(t => t.Kind == "Exhaust") && ExhaustsAgain(player)))
                                 continue;
                         }
                         if (!limits.All(t => TimingAllows(t, obj, player)))
@@ -3914,6 +3914,18 @@ public sealed partial class Game
     /// to <paramref name="player"/>'s life once a permanent of theirs under <see cref="TransformsInsteadOfDying"/> transforms (the
     /// "then if it didn't transform, you lose" can't arise: only a front face still able to transform is chosen).
     /// </summary>
+    /// <summary>
+    /// "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though
+    /// they haven't been activated" (<see cref="ExhaustAgain"/>).
+    /// </summary>
+    bool ExhaustsAgain(PlayerId player) =>
+        State.ActivePlayer == player
+        && Characteristics.ActiveStatics(State).Any(x => x.Effect is ExhaustAgain again
+            && Resolver.Players(State, again.Player ?? new PlayerSelector(PlayerKind.You), x.Source.Controller, x.Source.Id).Contains(player))
+        && !State.ThisTurnEventList.OfType<AbilityActivated>().Any(a => a.Item.Controller == player && a.Item.Source is { } from
+            && (State.Object(from) ?? State.LastKnownOf(from)) is { } activator
+            && Characteristics.AbilitiesOf(State, activator).ElementAtOrDefault(a.Item.AbilityIndex + 1) is ActivationLimits used && used.Timings.Any(t => t.Kind == "Exhaust"));
+
     /// <summary>
     /// "If you would pay life while your library has at least that many cards in it, exile that many cards from the top of your library
     /// instead": true when <paramref name="player"/>'s payment of <paramref name="amount"/> life was replaced so.

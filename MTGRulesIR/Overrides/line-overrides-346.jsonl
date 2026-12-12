@@ -1,0 +1,2 @@
+// Batch 346: Elvish Refueler.
+{"Card": "Elvish Refueler", "Text": "during your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though they haven't been activated.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "ExhaustAgain", "Player": {"$kind": "PlayerSelector", "Kind": "You"}}}], "Note": "On your turn, until you activate one, used exhaust abilities may be activated again."}
