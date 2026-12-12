@@ -1658,6 +1658,18 @@ public static class Interpreter
                 return ctx;
             }
 
+            // Crewed some other way than by tapping creatures: what the crew ability does, and the vehicle becomes crewed.
+            case BecomeCrewed crewed:
+            {
+                var vehicles = crewed.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(crewed.Objects, ctx);
+                foreach (var id in vehicles.Where(x => game.State.Object(x) is { Zone: Zone.Battlefield }).ToList())
+                {
+                    Execute(new Animate(new Self(), Types: ["Creature"], InAddition: true, Duration: new ThisTurn()), ctx with { Source = id });
+                    game.Emit(new BecameCrewed(id));
+                }
+                return ctx;
+            }
+
             case BecomeSaddled saddle:
             {
                 foreach (var id in saddle.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(saddle.Objects, ctx))

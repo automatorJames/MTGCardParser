@@ -530,6 +530,12 @@ public sealed record CastTargetRestriction(ObjectFilter Filter) : Effect;
 /// <summary>"Your devotion to each color and each combination of colors is increased by one": added to a player's devotion.</summary>
 public sealed record DevotionIncrease(Selector Player, Quantity Amount) : Effect;
 
+/// <summary>
+/// The vehicle crewed some other way than by tapping creatures ("you may remove a loyalty counter from a planeswalker you control rather
+/// than pay this vehicle's crew cost"): it becomes an artifact creature until end of turn and becomes crewed, as crewing makes it.
+/// </summary>
+public sealed record BecomeCrewed(Selector Objects) : Effect;
+
 /// <summary>"Unlock a locked door of target Room you control", without paying; <see cref="OrLock"/> for "lock or unlock a door of".</summary>
 public sealed record UnlockDoors(Selector Rooms, bool OrLock = false) : Effect;
 
