@@ -983,7 +983,8 @@ public sealed partial class Game
 
             // Offering: any time an instant could be cast, by sacrificing a creature of the named type.
             actions.AddRange(OfferingActions(obj, player));
-            var instantSpeed = card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj) || PaidFlashExtra(card) is not null;
+            var instantSpeed = card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj) || PaidFlashExtra(card) is not null
+                || FlashExtraCost(card) is { } flashCost && AdditionalPayable(flashCost, player, obj.Id, 0);
             var grant = FreeCastGrant(obj, player);
             // "Any player may cast creature spells with mana value 3 or less without paying their mana costs and as though they
             // had flash": when only the permission's flash allows it now, only its free cast is offered.
@@ -1994,6 +1995,16 @@ public sealed partial class Game
             : null);
 
     /// <summary>"You may cast this spell as though it had flash if you pay {2} more to cast it": the extra, if the card says so.</summary>
+    /// <summary>"You may cast this spell as though it had flash if you behold a dragon as an additional cost to cast it": that cost.</summary>
+    static Cost FlashExtraCost(CardDefinition card) =>
+        card.Abilities.Select(a => a switch
+        {
+            SpellAbility { Effect: Optional { Effect: CastAsThoughFlash { Spells: null or Self, ExtraCost: { } extra } } } => extra,
+            SpellAbility { Effect: CastAsThoughFlash { Spells: null or Self, ExtraCost: { } extra } } => extra,
+            StaticAbility { Effect: CastAsThoughFlash { Spells: null or Self, ExtraCost: { } extra }, While: null } => extra,
+            _ => null,
+        }).FirstOrDefault(x => x is not null);
+
     static PayMana PaidFlashExtra(CardDefinition card) =>
         card.Abilities.Select(a => a switch
         {

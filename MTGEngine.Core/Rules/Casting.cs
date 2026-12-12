@@ -278,6 +278,13 @@ public sealed partial class Game
             mana = mana.Plus(ManaCost.Parse(string.Concat(flashExtra.Symbols)));
             options.Add("FlashExtra");
         }
+        // "… as though it had flash if you behold a dragon as an additional cost to cast it": that cost, when only it allows the cast now.
+        if (FlashExtraCost(card) is { } flashCost && !SorceryTimingNow(player) && !(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)))
+        {
+            if (!PlanAdditional(flashCost, player, id, 0, ref mana, actions, options))
+                return;
+            options.Add("FlashExtra");
+        }
 
         // Bargain: the caster may sacrifice an artifact, enchantment or token as the spell is cast (chosen as the cost is paid).
         if (card.Keywords.Contains("Bargain") && State.Battlefield.Any(x => x.Controller == player && (x.Card.IsArtifact || x.Card.IsEnchantment || x.IsToken))

@@ -62,7 +62,8 @@ public sealed record CreateEmblem(Selector Player, Ability Ability) : Effect;
 public sealed record FlipCoin(Selector Player, int Ignored = 0, bool UntilLost = false, Quantity Count = null) : Effect;
 
 /// <summary>Spells castable as though they had flash, perhaps for a period, perhaps for more mana.</summary>
-public sealed record CastAsThoughFlash(Selector Spells, Duration Duration = null, PayMana Extra = null) : Effect;
+/// <remarks><see cref="ExtraCost"/>: "if you behold a dragon as an additional cost to cast it".</remarks>
+public sealed record CastAsThoughFlash(Selector Spells, Duration Duration = null, PayMana Extra = null, Cost ExtraCost = null) : Effect;
 
 /// <summary>Permanents their controller may choose not to untap during a step.</summary>
 public sealed record MayNotUntap(Selector Objects, PhaseRef Step) : Effect;
