@@ -1163,6 +1163,12 @@ public static class Triggers
                 "LeaveAnOpponentsGraveyard" when evt is ZoneMoved { From: Zone.Graveyard } leftTheirs && before.Object(leftTheirs.Object) is { } theirs
                     && theirs.Owner != source.Controller =>
                     Subject(trigger, leftTheirs.Object, source, after, before, judgedIn: Zone.Graveyard),
+                // "Whenever a source you control deals noncombat damage to a creature equal to that creature's toughness": the toughness
+                // as it was when the damage was dealt.
+                "DealsNoncombatDamageEqualToToughness" when evt is DamageDealt { Combat: false, Source: { } dealer6, Target.IsObject: true } exact
+                    && (before.Object(exact.Target.Object.Value) ?? after.Object(exact.Target.Object.Value)) is { } struck
+                    && Characteristics.Of(before.Object(struck.Id) is not null ? before : after, struck) is { IsCreature: true } struckTraits && struckTraits.Toughness == exact.Amount =>
+                    Subject(trigger, dealer6, source, after, before, judgedIn: DealerZone(dealer6, after)) is { Fires: true } m6 ? m6 with { Subject = exact.Target, Bound = dealer6, Amount = exact.Amount } : null,
                 "DealsCombatDamage" when evt is DamageDealt { Combat: true, Source: { } dealer2 } combat2 =>
                     Subject(trigger, dealer2, source, after, before) is { Fires: true } m2 ? m2 with { Subject = combat2.Target, Bound = dealer2, Amount = combat2.Amount } : null,
                 "DealsDamage" or "DealsDamageToAPlayer" or "DealsDamageToAnOpponent" or "DealsDamageToAnOpponentOrBattle" or "DealsDamageToACreature" or "DealsDamageToYou" or "DealsDamageToAPlayerOrPlaneswalker"
