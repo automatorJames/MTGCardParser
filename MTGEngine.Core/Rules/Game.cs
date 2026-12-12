@@ -94,6 +94,9 @@ public sealed partial class Game
     /// <summary>Whether the last coin flip was won, for "if you win the flip".</summary>
     public bool WonLastFlip { get; set; }
 
+    /// <summary>Whether the last guess (<see cref="GuessWhether"/>) was right; null before any.</summary>
+    public bool? GuessedRight { get; set; }
+
     /// <summary>How many flips the last coin-flipping effect won (or how many of its coins came up heads), for "if you win two or more flips".</summary>
     public int FlipsWon { get; set; }
 

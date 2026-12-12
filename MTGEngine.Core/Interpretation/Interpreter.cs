@@ -2764,6 +2764,17 @@ public static class Interpreter
                 return ctx with { Last = tails.ToImmutableList(), Affected = tails.ToImmutableList(), LastAmount = tails.Count };
             }
 
+            // "That player guesses whether the card's mana value is greater than 4": asked blind, then the statement is checked.
+            case GuessWhether guess:
+            {
+                var guesser = Resolver.Players(guess.Player, ctx).FirstOrDefault(ctx.Controller);
+                var said = game.Decide(new YesNo(guesser, "Guess: is it so?")).Yes;
+                var truth = Conditions.Evaluate(guess.Statement, ctx) ?? false;
+                game.Emit(new ChoiceMade(guesser, "guess", said ? "yes" : "no"));
+                game.GuessedRight = said == truth;
+                return ctx;
+            }
+
             case FlipCoin flip:
             {
                 var flipper = flip.Player is null ? ctx.Controller : Resolver.Players(flip.Player, ctx).FirstOrDefault(ctx.Controller);

@@ -1186,6 +1186,10 @@ public static class Conditions
                 return Resolver.Players(story.Player ?? new PlayerSelector(PlayerKind.You), ctx).Any(p => state.Player(p).EnduringStory);
             case SelfOnBattlefield:
                 return ctx.Source is { } here && state.Object(here)?.Zone == Zone.Battlefield;
+            case OutcomeCondition { Result: "GuessedWrong" }:
+                return ctx.Game?.GuessedRight is { } right ? !right : null;
+            case OutcomeCondition { Result: "GuessedRight" }:
+                return ctx.Game?.GuessedRight;
             case OutcomeCondition { Result: "WonFlip" or "Won" }:
                 return ctx.Game?.WonLastFlip;
             case OutcomeCondition { Result: "LostFlip" or "Lost" }:

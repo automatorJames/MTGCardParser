@@ -152,6 +152,10 @@ public sealed record TapOrUntap(Selector Objects, Duration During = null) : Effe
 /// <summary>"As this permanent transforms into Curse of Leeches, attach it to a player."</summary>
 public sealed record AttachToPlayerAsTransforms() : Effect;
 
+/// <summary>"That player guesses whether the card's mana value is greater than 4": they answer yes or no, and whether they were right is
+/// what "if the player guessed wrong" reads.</summary>
+public sealed record GuessWhether(Selector Player, Condition Statement) : Effect;
+
 /// <summary>"During your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though they haven't been activated."</summary>
 public sealed record ExhaustAgain(Selector Player) : Effect;
 
