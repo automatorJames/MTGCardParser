@@ -355,7 +355,8 @@ public static class Resolver
             }
             case ObjectSelector selector2:
             {
-                var position = selector2.Filter?.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "Position")?.Quality;
+                var positioned = selector2.Filter?.Qualifiers?.FirstOrDefault(q => q.Vocabulary == "Position");
+                var position = positioned?.Quality;
                 var matches = Filters.DistinctBy(Candidates(selector2.Filter, ctx).Where(obj => Filters.Matches(state, selector2.Filter, obj, ctx.Controller, ctx.Source, selector2.Other ? ctx.Source : null, ctx: ctx)), selector2.Filter, state, x => x).Select(x => x.Id).ToImmutableList();
                 if (position is "Top" or "Bottom" && selector2.Filter?.Zone?.Zone is nameof(Zone.Library) or nameof(Zone.Graveyard))
                 {
@@ -366,7 +367,11 @@ public static class Resolver
                             ? (position == "Top" ? state.Player(p).Graveyard.Reverse() : state.Player(p).Graveyard)
                             : (position == "Top" ? state.Player(p).Library : state.Player(p).Library.Reverse())).Where(matches.Contains).ToImmutableList();
                     var wanted = selector2.Quantifier == Quantifier.Count ? Quantities.Evaluate(selector2.Count, ctx) ?? 1 : 1;
-                    var top = ordered.Take(wanted).ToImmutableList();
+                    // "Exile all but the bottom card of target player's library": every card but that one, each owner's own.
+                    var top = positioned.Negated
+                        ? owners.SelectMany(p => (isGraveyard ? (position == "Top" ? state.Player(p).Graveyard.Reverse() : state.Player(p).Graveyard)
+                            : (position == "Top" ? state.Player(p).Library : state.Player(p).Library.Reverse())).Where(matches.Contains).Skip(wanted)).ToImmutableList()
+                        : ordered.Take(wanted).ToImmutableList();
                     // "Reveal the top card of your library. Put that card into your hand": the card is what a later step names.
                     if (selector2.Binding is { } topBinding)
                         ctx.Binds[topBinding] = top.Select(TargetRef.Of).ToImmutableList();

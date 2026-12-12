@@ -361,7 +361,8 @@ public static class Filters
                 || (traits?.Abilities ?? obj.Card.Abilities).Any(x => x is ActivatedAbility { Effect: var made } && Game.IsManaEffect(made)),
             "AbilityPresence" when qualifier.Quality == TapActivatedAbility =>
                 (traits?.Abilities ?? obj.Card.Abilities).Any(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility activated && activated.Costs.Any(c => c is TapSelf)),
-            "Position" => true,
+            // Where in its zone a card is, Resolver picks (negated, "all but the bottom card": everything else); every card passes here.
+            "Position" => !qualifier.Negated,
             // "The chosen creatures" (pool-supplied when positive); "other creatures" / not-chosen (negated) checks ctx.Chosen.
             "Provenance" => !qualifier.Negated || qualifier.Quality == "Chosen" && ctx?.Chosen?.Contains(TargetRef.Of(obj.Id)) == true,
             // "Enchanted creature": what the selector is attached to. "That isn't enchanted": no aura on it.
