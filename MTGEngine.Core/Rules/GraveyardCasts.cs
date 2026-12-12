@@ -47,10 +47,9 @@ public sealed partial class Game
     /// </summary>
     void RevealFirstDraw(ObjectId card, PlayerId player)
     {
-        if (State.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == player && x.Card is not null) != 1)
-            return;
+        var first = State.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == player && x.Card is not null) == 1;
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
-            if (effect is RevealFirstDraw reveal && (!reveal.YourTurnsOnly || State.ActivePlayer == player)
+            if (effect is RevealFirstDraw reveal && (first || reveal.EachDraw) && (!reveal.YourTurnsOnly || State.ActivePlayer == player)
                 && Resolver.Players(State, reveal.Player ?? new PlayerSelector(PlayerKind.You), source.Controller, source.Id).Contains(player))
                 Emit(new Revealed([card], By: source.Id));
     }

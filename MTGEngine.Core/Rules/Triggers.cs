@@ -489,6 +489,8 @@ public static class Triggers
             PlayerSelector { Kind: PlayerKind.You } => player == source.Controller,
             PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } => player != source.Controller,
             PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.AnyPlayer or PlayerKind.Players } => true,
+            // "When the chosen player draws a card": the player chosen as this entered.
+            PlayerSelector { Kind: PlayerKind.Chosen } => source.Chosen("Player") is { } picked && int.TryParse(picked, out var number) && new PlayerId(number) == player,
             _ => false,
         };
 
@@ -945,6 +947,10 @@ public static class Triggers
                 return new Matched(outcome.Player is null || PlayerIs(outcome.Player, lost.Player, source), TargetRef.Of(lost.Player));
 
             case EffectEvent { Effect: Draw draw } when evt is Drew { Card: not null } drew:
+                // "When the chosen player draws a card with the chosen name": the card drawn, as it is in hand.
+                if (draw.Filter is { } drawnFilter && (after.Object(drew.Card.Value) is not { } drawnCard
+                    || !Filters.Matches(after, drawnFilter with { Zone = null }, drawnCard, source.Controller, source.Id)))
+                    return null;
                 return new Matched(PlayerIs(draw.Player, drew.Player, source), TargetRef.Of(drew.Player));
 
             case EffectEvent { Effect: ChangeZone { To.Zone: nameof(Zone.Battlefield), Objects: ObjectSelector arriving } } when evt is ZoneMoved { To: Zone.Battlefield } arrived:

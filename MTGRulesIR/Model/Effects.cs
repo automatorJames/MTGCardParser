@@ -25,7 +25,8 @@ public sealed record Optional(Effect Effect, Selector Chooser = null) : Effect;
 /// <summary>An effect put off to a later point in the turn ("destroy it at the beginning of the next end step").</summary>
 public sealed record Delayed(Event When, Effect Effect) : Effect;
 
-public sealed record Draw(Selector Player, Quantity Count, bool UpTo = false, bool Additional = false) : Effect;
+/// <summary>Drawing cards; as a trigger's event, <see cref="Filter"/> is what the drawn card must be ("draws a card with the chosen name").</summary>
+public sealed record Draw(Selector Player, Quantity Count, bool UpTo = false, bool Additional = false, ObjectFilter Filter = null) : Effect;
 
 public sealed record Discard(Selector Player, Quantity Count, ObjectFilter Filter = null, bool AtRandom = false, bool UpTo = false) : Effect;
 
@@ -319,7 +320,8 @@ public sealed record LookAt(Selector Player, Selector What, bool AnyTime = false
 /// "Reveal the first card you draw each turn", "… on each of your turns": a standing rule; the card is revealed by the
 /// permanent as it's drawn, which "whenever you reveal a land card this way" reads.
 /// </summary>
-public sealed record RevealFirstDraw(Selector Player = null, bool YourTurnsOnly = false) : Effect;
+/// <summary>"Reveal the first card you draw each turn"; with <see cref="EachDraw"/>, "the chosen player reveals each card they draw".</summary>
+public sealed record RevealFirstDraw(Selector Player = null, bool YourTurnsOnly = false, bool EachDraw = false) : Effect;
 
 /// <summary>A player taking an extra turn.</summary>
 /// <param name="Count">"An extra turn after this one for each coin that comes up heads": how many; one when absent.</param>
