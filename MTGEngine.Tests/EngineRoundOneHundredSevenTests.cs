@@ -135,14 +135,12 @@ public sealed class EngineRoundOneHundredSevenTests
     }
 
     [Fact]
-    public void TheRoundsCardsHaveNoBlockersButTheOneWhoseCleavedTextDidNotLower()
+    public void TheRoundsCardsHaveNoBlockers()
     {
+        // (Alchemist's Gambit's cleaved text lowered since, in round 335.)
         var report = new InterpretReport();
-        foreach (var name in new[] { "Parasitic Grasp", "Fierce Retribution", "Lantern Flare", "Inspired Idea", "Wash Away", "Path of Peril" })
+        foreach (var name in new[] { "Parasitic Grasp", "Fierce Retribution", "Lantern Flare", "Inspired Idea", "Wash Away", "Path of Peril", "Alchemist's Gambit" })
             report.Add(Cards.Rules(name));
         Assert.Empty(report.Blocked);
-
-        report.Add(Cards.Rules("Alchemist's Gambit"));
-        Assert.Contains("Keyword.Cleave", Assert.Single(report.Blocked).Item2);
     }
 }

@@ -1,0 +1,2 @@
+// Batch 224: Alchemist's Gambit cleaved.
+{"Card": "Alchemist's Gambit", "Text": "take an extra turn after this one. during that turn, damage can't be prevented.", "Abilities": [{"$kind": "SpellAbility", "Effect": {"$kind": "Sequence", "Steps": [{"$kind": "ExtraTurn", "Player": {"$kind": "PlayerSelector", "Kind": "You"}, "AfterThisOne": true}, {"$kind": "DamageCantBePrevented", "Duration": {"$kind": "UntilPhase", "Phase": {"Phase": "Turn", "Next": true}}}]}}], "Note": "The cleaved reading: the extra turn without the loss at its end step."}
