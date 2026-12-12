@@ -18,7 +18,7 @@ public static class History
 
     public static readonly ImmutableHashSet<string> NamedEvents =
     [
-        "YouAttacked", "YouDidntAttack", "CreatureDied", "PermanentLeft", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
+        "YouAttacked", "YouDidntAttack", "CreatureDied", "PermanentLeft", "OilCounterRemovedFromYoursOrOiledPermanentToGraveyard", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
         "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
         "YouCreatedTokens", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours", "LastExiledCardIsNonlandAndLibraryNonEmpty", "LastExiledSharesNameWithOtherExiledWithThis", "ThisAttackedThemThisTurn",
     ];
@@ -142,6 +142,11 @@ public static class History
                     "YouDidntAttack" => !events.OfType<AttackersDeclared>().Any(x => x.Player == you && x.Attackers.Count > 0),
                     "CreatureDied" => events.OfType<ZoneMoved>().Any(x => x is { From: Zone.Battlefield, To: Zone.Graveyard } && state.Object(x.Object)?.Card.IsCreature == true),
                     "PermanentLeft" => events.OfType<ZoneMoved>().Any(x => x.From == Zone.Battlefield && (x.LeftController ?? state.Object(x.Object)?.Owner) == you),
+                    // "If an oil counter was removed from a permanent you controlled this turn or a permanent with an oil counter on
+                    // it was put into a graveyard this turn": as each was then.
+                    "OilCounterRemovedFromYoursOrOiledPermanentToGraveyard" =>
+                        events.OfType<CountersChanged>().Any(x => x is { Kind: "oil", Delta: < 0 } && (state.Object(x.Object) is { Zone: Zone.Battlefield } live ? live : state.LastKnownOf(x.Object))?.Controller == you)
+                        || events.OfType<ZoneMoved>().Any(x => x is { From: Zone.Battlefield, To: Zone.Graveyard } && state.LastKnownOf(x.Object)?.CountersOf("oil") > 0),
                     "YouGainedLife" => Life(p => p == you, d => d > 0) > 0,
                     "YouLostLife" => Life(p => p == you, d => d < 0) > 0,
                     "OpponentLostLife" => Life(p => p != you, d => d < 0) > 0,
