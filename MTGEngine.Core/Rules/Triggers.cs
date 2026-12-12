@@ -167,7 +167,11 @@ public static class Triggers
                     var together = ability.Trigger is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } };
                     yield return new PendingTrigger(source, ability, matched.Subject, source.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount)
                     {
-                        Group = together && matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
+                        // (Of "whenever one or more creatures you control deal combat damage to a player", the creatures - the
+                        // damage's subject is the player, and the creature that dealt it is what's bound.)
+                        Group = !together ? null
+                            : matched is { Subject.IsPlayer: true, Bound: { } dealer } ? [TargetRef.Of(dealer)]
+                            : matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
                         Activated = matched.Activated,
                     };
                     // "Whenever a creature you control attacks": once for each that did (an ability limited to once each turn, once).
