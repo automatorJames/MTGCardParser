@@ -772,6 +772,20 @@ public static class Interpreter
                 return drawn.Count > 0 ? ctx with { LastAmount = drawn.Count, Last = drawn, Affected = drawn } : ctx with { LastAmount = 0 };
             }
 
+            // "Note your life total": recorded on the source as its chosen number.
+            case NoteNumber note:
+            {
+                var noted = Quantities.Evaluate(note.Amount, ctx);
+                if (noted is null)
+                {
+                    game.Skip(note.Amount, "amount not evaluable");
+                    return ctx;
+                }
+                if (ctx.Source is { } noter)
+                    game.Emit(new ChoiceRecorded(noter, "Number", noted.Value.ToString()));
+                return ctx with { LastAmount = noted.Value };
+            }
+
             case GainLife gain:
             {
                 var amount = Quantities.Evaluate(gain.Amount, ctx);

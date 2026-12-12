@@ -434,6 +434,12 @@ public sealed record MustBeBlocked(Selector Objects, Duration Duration = null) :
 /// <summary>Creatures that assign no combat damage: "assigns no combat damage this turn".</summary>
 public sealed record AssignsNoCombatDamage(Selector Objects, Duration Duration = null) : Effect;
 
+/// <summary>
+/// "Note your life total": a number noted for the source, read back as its chosen number ("the last noted life total for this
+/// enchantment"). Noting again replaces what was noted.
+/// </summary>
+public sealed record NoteNumber(Quantity Amount) : Effect;
+
 /// <summary>A life total set to an amount: "target player's life total becomes 20".</summary>
 public sealed record SetLifeTotal(Selector Player, Quantity Amount) : Effect;
 
