@@ -2440,6 +2440,17 @@ public static class Interpreter
             case Skip { Event: "ThatDraw" }:
                 return ctx;
 
+            // "The player skips each instance of the chosen step or phase this turn" with the main phase chosen: both main phases.
+            case Skip { Phase.Phase: "MainPhase" or "Main" } skipMain:
+            {
+                foreach (var player in skipMain.Player is null ? [ctx.Controller] : Resolver.Players(skipMain.Player, ctx))
+                {
+                    game.Emit(new StepSkipScheduled(player, Step.Main1));
+                    game.Emit(new StepSkipScheduled(player, Step.Main2));
+                }
+                return ctx;
+            }
+
             case Skip skip when Game.SkippableStep(skip.Phase?.Phase) is { } skipped:
             {
                 foreach (var player in skip.Player is null ? [ctx.Controller] : Resolver.Players(skip.Player, ctx))

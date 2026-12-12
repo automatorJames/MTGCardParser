@@ -646,7 +646,7 @@ public static class InterpreterSupport
             BecomeCopy { Duration: { } duration } when !Keeps(duration) => $"BecomeCopy.Duration[{Describe(duration)}]",
             CastAsThoughFlash { Extra: not null, Spells: not (null or Self) } => "CastAsThoughFlash.Extra",
             KeywordCostIsManaCost { Keyword: not ("Flashback" or "Harmonize") } keywordCost => $"KeywordCostIsManaCost.{keywordCost.Keyword}",
-            Skip skip when skip.Event is not ("ThatDraw" or "ExtraTurn") && (skip.Event is not null || skip.Phase?.Phase != "Turn" && Game.SkippableStep(skip.Phase?.Phase) is null) => $"Skip.{skip.Phase?.Phase ?? skip.Event}",
+            Skip skip when skip.Event is not ("ThatDraw" or "ExtraTurn") && (skip.Event is not null || skip.Phase?.Phase != "Turn" && Game.SkippableStep(skip.Phase?.Phase) is null && skip.Phase?.Phase is not ("MainPhase" or "Main")) => $"Skip.{skip.Phase?.Phase ?? skip.Event}",
             // "The new target must be a player", "change the target to enchanted creature if able": one of what it names (Game.ChangeTheTarget).
             ChangeTargets { To: not (null or Self or PlayerSelector or ObjectSelector) } => "ChangeTargets.To",
             CanBlock { Count: not (null or "AnAdditionalCreature" or "AnyNumberOfCreatures" or "AnyNumber") } counted when Characteristics.AdditionalBlocks(counted.Count) < 2 => "CanBlock.Count",
