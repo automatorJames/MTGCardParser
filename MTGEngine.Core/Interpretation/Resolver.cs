@@ -960,7 +960,8 @@ public static class TargetSlots
 
                 if (!playersToo || anyTarget || objectKinds is { Count: > 0 })
                     foreach (var obj in Resolver.Candidates(objectFilter, ctx))
-                        if (Filters.Matches(state, objectFilter, obj, controller, source, objects.Other ? source : null, ctx: ctx) && !Protected(state, obj, controller, source))
+                        if (Filters.Matches(state, objectFilter, obj, controller, source, objects.Other ? source : null, ctx: ctx) && !Protected(state, obj, controller, source)
+                            && !BarredFromOnlyKind(state, obj, objectFilter))
                             candidates.Add(TargetRef.Of(obj.Id));
 
                 return candidates.ToImmutableList();
@@ -971,6 +972,20 @@ public static class TargetSlots
             default:
                 return [];
         }
+    }
+
+    /// <summary>
+    /// "This creature can't be the target of spells that can target only walls or of abilities that can target only walls": a target
+    /// slot that names only that creature type (a CantBeTargeted rule of the object's with a "TargetingOnly" qualifier of the type).
+    /// </summary>
+    static bool BarredFromOnlyKind(GameState state, GameObject obj, ObjectFilter filter)
+    {
+        if (filter?.Kinds is not [{ Vocabulary: "CreatureType", Value: var only }])
+            return false;
+        foreach (var (effect, holder) in Characteristics.ActiveStatics(state))
+            if (holder.Id == obj.Id && effect is CantBeTargeted { Objects: null or Self, ByQualifiers: { } qualifiers } && qualifiers.Any(q => q.Vocabulary == "TargetingOnly" && q.Quality == only))
+                return true;
+        return false;
     }
 
     static bool Protected(GameState state, GameObject obj, PlayerId by, ObjectId? source)
@@ -1046,7 +1061,7 @@ public static class TargetSlots
     {
         foreach (var (effect, holder) in Characteristics.ActiveStatics(state))
         {
-            if (effect is not CantBeTargeted { ByQualifiers: { Count: > 0 } qualifiers } rule)
+            if (effect is not CantBeTargeted { ByQualifiers: { Count: > 0 } qualifiers } rule || qualifiers.Any(q => q.Vocabulary == "TargetingOnly"))
                 continue;
             var covers = rule.Objects switch
             {

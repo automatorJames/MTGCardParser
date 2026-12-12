@@ -234,7 +234,7 @@ public static class InterpreterSupport
     static readonly HashSet<string> _qualifierVocabularies =
     [
         "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "ManaColor",
-        "ColorCount", "Colorfulness", "ManaValueParity", "TapState", "CardState", "CombatState", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "DelvedBy", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
+        "ColorCount", "Colorfulness", "ManaValueParity", "TapState", "CardState", "CombatState", "TargetingOnly", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "DelvedBy", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
         "LeftoverCards", "AffectedThisWay", "BattlefieldScope", "TargetPlayerProviso", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards", "AbilityPresence", "CardHistory", "Payable",
     ];
 

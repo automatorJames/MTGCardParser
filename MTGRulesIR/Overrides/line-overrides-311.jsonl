@@ -1,0 +1,2 @@
+// Batch 311: Wall of Shadows.
+{"Card": "Wall of Shadows", "Text": "this creature can't be the target of spells that can target only walls or of abilities that can target only walls.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "CantBeTargeted", "Objects": {"$kind": "Self"}, "By": ["SpellsOrAbilities"], "ByQualifiers": [{"Quality": "Wall", "Negated": false, "Vocabulary": "TargetingOnly"}]}}], "Note": "Not a legal target for a slot that can target only walls."}
