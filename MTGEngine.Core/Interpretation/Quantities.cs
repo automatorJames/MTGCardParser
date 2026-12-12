@@ -424,6 +424,10 @@ public static class Quantities
                     : 0;
             // "If you had no cards in hand at the beginning of this turn": the hand now, less what came into it this turn and
             // with what left it put back.
+            // "Draw cards equal to its total toxic value": the toxic amounts the creature just chosen has, added up.
+            case Special { Kind: "TotalToxicValue" }:
+                return (ctx.Last ?? []).Where(x => x.IsObject).Select(x => ctx.State.Object(x.Object.Value)).Where(x => x is { Zone: Zone.Battlefield })
+                    .Sum(x => Characteristics.Of(ctx.State, x).Keywords.Where(k => k.StartsWith("Toxic:", StringComparison.Ordinal)).Sum(k => int.TryParse(k[6..], out var n) ? n : 0));
             case Special { Kind: "CardsInYourHandAtTurnStart" }:
             {
                 var you = ctx.Controller;
