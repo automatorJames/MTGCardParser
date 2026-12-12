@@ -1085,7 +1085,10 @@ public static class Interpreter
                 var kind = CounterKindOf(remove.Counters.Kind, ctx);
                 if (kind is null)
                     return ctx with { LastAmount = 0 };
-                var objects = remove.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(remove.Objects, ctx);
+                // "Remove a lore counter from each of any number of sagas you control": which ones is the remover's choice.
+                var objects = remove.Objects is null ? (ctx.Source is { } s ? [s] : [])
+                    : remove.Objects is ObjectSelector { Count: Special { Kind: "AnyNumber" } } ? Resolver.ForEffect(remove.Objects, ctx)
+                    : Resolver.Objects(remove.Objects, ctx);
                 // "Remove a +1/+1 counter from a creature you control", "… a time counter from a permanent you control or
                 // suspended card you own": from one of them that has such a counter, the remover's choice - not from each.
                 if (remove.Objects is ObjectSelector { Quantifier: Quantifier.Any } || remove.Objects is Union { Conjunction: Connective.Or, Members: var anyOf } && anyOf.All(x => x is ObjectSelector { Quantifier: Quantifier.Any }))
