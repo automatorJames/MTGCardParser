@@ -55,8 +55,24 @@ public sealed partial class Game
     ManaCost FaceUpMana(GameObject obj) =>
         FaceUpKeyword(obj.Card) is { Cost: PayMana mana } keyword
             // "All morph costs cost {2} more": megamorph is a morph cost too; disguise isn't.
-            ? ManaCost.Parse(string.Concat(mana.Symbols)).AdjustGeneric(CardDefinition.Normalize(keyword.Keyword) is "Morph" or "Megamorph" ? KeywordCostChange(obj.Controller, "Morph") : 0)
+            ? ManaCost.Parse(string.Concat(mana.Symbols)).AdjustGeneric((CardDefinition.Normalize(keyword.Keyword) is "Morph" or "Megamorph" ? KeywordCostChange(obj.Controller, "Morph") : 0) + OwnFaceUpCostChange(obj))
             : obj.Chosen("Manifested") is not null && obj.Card.IsCreature ? obj.Card.ManaCost.WithX(0) : null;
+
+    /// <summary>
+    /// "Disguise {5}{r}. This cost is reduced by {1} for each instant and sorcery card in your graveyard": a change to its own
+    /// face-up cost the card states, read from the card itself (face down it has none of its abilities).
+    /// </summary>
+    int OwnFaceUpCostChange(GameObject obj)
+    {
+        var change = 0;
+        var ctx = EffectContext.Snapshot(State, obj.Controller, obj.Id);
+        foreach (var modification in obj.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<CostModification>().Where(x => x is { Action: "TurnFaceUp", Spells: SelfAbility }))
+        {
+            var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).Generic * (modification.PerEach is { } each ? Quantities.Evaluate(each, ctx) ?? 0 : 1);
+            change += modification.Change == "Less" ? -amount : amount;
+        }
+        return change;
+    }
 
     /// <summary>Turns a permanent face up: for its cost when it's the special action, free when an effect does it. Megamorph adds a +1/+1 counter.</summary>
     public void TurnUp(ObjectId id, bool pay)
