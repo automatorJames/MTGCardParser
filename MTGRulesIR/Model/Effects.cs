@@ -611,7 +611,9 @@ public sealed record KeywordCostIsManaCost(string Keyword, Selector Of) : Effect
 public sealed record ManaDoesntEmpty(Duration Duration = null) : Effect;
 
 /// <summary>A card that may begin the game on the battlefield from the opening hand.</summary>
-public sealed record BeginGameOnBattlefield : Effect;
+/// <param name="NotStartingPlayer">"If … you're not the starting player": only for a player who doesn't take the first turn.</param>
+/// <param name="Then">"… on the battlefield with a luck counter on it. If you do, exile a card from your hand": what follows, done for the card.</param>
+public sealed record BeginGameOnBattlefield(bool NotStartingPlayer = false, Effect Then = null) : Effect;
 
 /// <summary>Creatures that assign combat damage by their toughness rather than their power (the Doran rule).</summary>
 public sealed record AssignsDamageByToughness(Selector Objects, Duration Duration = null) : Effect;

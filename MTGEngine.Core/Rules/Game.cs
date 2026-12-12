@@ -199,9 +199,14 @@ public sealed partial class Game
             {
                 if (State.Object(id) is not { Zone: Zone.Hand } card)
                     continue;
-                if (card.Card.Abilities.OfType<StaticAbility>().Any(x => x.Effect is BeginGameOnBattlefield) && Decide(new YesNo(player, $"Begin the game with {card.Card.Name} on the battlefield?")).Yes)
+                // (Player 0 takes the first turn: "if you're not the starting player" is any other.)
+                if (card.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<BeginGameOnBattlefield>().FirstOrDefault() is { } begin
+                    && !(begin.NotStartingPlayer && player == new PlayerId(0)) && Decide(new YesNo(player, $"Begin the game with {card.Card.Name} on the battlefield?")).Yes)
                 {
                     MoveToZone(id, Zone.Battlefield, player);
+                    // "With a luck counter on it. If you do, exile a card from your hand."
+                    if (begin.Then is { } then)
+                        Interpreter.Execute(then, new EffectContext(this, player, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, new Dictionary<string, ImmutableList<TargetRef>>()));
                     continue;
                 }
                 var lines = card.Card.Abilities.ToList();
