@@ -701,6 +701,10 @@ public static class Triggers
             case PlayerEvent { Event: "Investigates" } investigates when evt is KeywordActionTaken { Keyword: "Investigate" } investigated:
                 return new Matched(PlayerIs(investigates.Player, investigated.Player, source), TargetRef.Of(investigated.Player));
 
+            // "Whenever you manifest dread, put a card you put into your graveyard this way into your hand": that card is the subject.
+            case PlayerEvent { Event: "ManifestsDread" } dreads when evt is KeywordActionTaken { Keyword: "ManifestDread" } dreaded:
+                return new Matched(PlayerIs(dreads.Player, dreaded.Player, source), dreaded.Other is { } milled ? TargetRef.Of(milled) : TargetRef.Of(dreaded.Player));
+
             case PlayerEvent { Event: "Discovers" } discovers when evt is KeywordActionTaken { Keyword: "Discover" } discovered:
                 return new Matched(PlayerIs(discovers.Player, discovered.Player, source), TargetRef.Of(discovered.Player), Amount: discovered.Amount);
 

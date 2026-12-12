@@ -346,7 +346,11 @@ public static class KeywordActions
                     var choice = top.Count == 1 ? null : game.Decide(new ChooseTargets(ctx.Controller, "Manifest dread: the card to manifest", top.Select(TargetRef.Of).ToImmutableList(), 1, 1)).Targets;
                     var pick = choice?.Where(x => x.IsObject && top.Contains(x.Object.Value)).Select(x => x.Object.Value).FirstOrDefault() is { } chosen && top.Contains(chosen) ? chosen : top[0];
                     foreach (var other in top.Where(x => x != pick).ToList())
+                    {
                         game.MoveToZone(other, Zone.Graveyard);
+                        // "A card you put into your graveyard this way" (a ManifestsDread trigger's subject).
+                        eaten = other;
+                    }
                     if (game.Manifest(pick, ctx.Controller) is { } dread)
                         ctx = ctx with { Last = [TargetRef.Of(dread)], Affected = [TargetRef.Of(dread)] };
                     break;
