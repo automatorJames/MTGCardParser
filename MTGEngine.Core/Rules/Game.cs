@@ -3939,8 +3939,15 @@ public sealed partial class Game
             var victim = State.Object(target.Object.Value);
             if (victim is null || victim.Zone != Zone.Battlefield)
                 return;
-            var isCreature = Characteristics.Of(State, victim).IsCreature;
+            var victimTraits = Characteristics.Of(State, victim);
+            var isCreature = victimTraits.IsCreature;
             var asCounters = wither && isCreature;
+            // "If damage would be dealt to Wolverine, instead that damage is dealt, but all other damage already dealt to him is healed."
+            // Combat damage is one simultaneous event: what other creatures dealt it in the same step stays (Combat._combatDamaged).
+            if (isCreature && !asCounters && victim.Damage > 0 && victimTraits.Has("HealedByNewDamage") && !(combat && _combatDamaged.Contains(victim.Id)))
+                Emit(new DamageRemovedFrom(victim.Id));
+            if (combat)
+                _combatDamaged.Add(victim.Id);
             var singleCreatureSpell = dealer is { Zone: Zone.Stack } && (dealer.Card.Types.Contains("Instant") || dealer.Card.Types.Contains("Sorcery"))
                 && isCreature && State.Stack.LastOrDefault(x => x.Id == _resolvingItem) is { } stackSpell
                 && stackSpell.Targets.Count == 1 && stackSpell.Targets[0] == target;

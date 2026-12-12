@@ -654,6 +654,9 @@ public sealed record Characteristics(
                 case AssignsDamageAsThoughPowerPositive:
                     restrictions.Add("AssignsDamageAsThoughPowerPositive");
                     break;
+                case HealedByNewDamage:
+                    restrictions.Add("HealedByNewDamage");
+                    break;
                 case AssignsDamageAsThoughUnblocked:
                     restrictions.Add("AssignsDamageAsThoughUnblocked");
                     break;
@@ -1030,6 +1033,7 @@ public sealed record Characteristics(
             AssignsDamageByToughness { Duration: null } => [effect],
             StationsByToughness => [effect],
             AssignsDamageAsThoughPowerPositive => [effect],
+            HealedByNewDamage => [effect],
             AssignsDamageAsThoughUnblocked { Duration: null } => [effect],
             GainAbilitiesOf { Duration: null } => [effect],
             HasCharacteristicsOf => [effect],
@@ -1108,6 +1112,7 @@ public sealed record Characteristics(
             AssignsDamageByToughness doran => doran.Objects ?? new Self(),
             StationsByToughness stations => stations.Objects ?? new Self(),
             AssignsDamageAsThoughPowerPositive positive => positive.Objects ?? new Self(),
+            HealedByNewDamage healed => healed.Objects ?? new Self(),
             AssignsDamageAsThoughUnblocked unblocked => unblocked.Objects ?? new Self(),
             GainAbilitiesOf gained => gained.Objects ?? new Self(),
             HasCharacteristicsOf having => having.Objects ?? new Self(),

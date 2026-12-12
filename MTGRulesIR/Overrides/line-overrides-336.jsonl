@@ -1,0 +1,2 @@
+// Batch 336: Wolverine, Fierce Fighter.
+{"Card": "Wolverine, Fierce Fighter", "Text": "if damage would be dealt to wolverine, instead that damage is dealt, but all other damage already dealt to him is healed.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "HealedByNewDamage", "Objects": {"$kind": "Self"}}}], "Note": "Damage dealt to it heals the damage it already had."}

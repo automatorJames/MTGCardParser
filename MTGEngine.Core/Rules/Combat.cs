@@ -587,8 +587,12 @@ public sealed partial class Game
     /// <summary>"Trample over planeswalkers" (702.19e), as a keyword's name.</summary>
     public const string TrampleOverPlaneswalkers = "TrampleOverPlaneswalkers";
 
+    /// <summary>The creatures dealt combat damage so far in this combat damage step's one simultaneous event (Game.HealedByNewDamage).</summary>
+    readonly HashSet<ObjectId> _combatDamaged = [];
+
     void DealCombatDamage(bool first)
     {
+        _combatDamaged.Clear();
         var state = State;
         List<(ObjectId Source, TargetRef Target, int Amount)> assignments = [];
         // What each planeswalker attacked has been assigned so far this step, which "lethal damage" to it is less (510.1c-d).
