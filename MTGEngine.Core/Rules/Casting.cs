@@ -334,14 +334,19 @@ public sealed partial class Game
 
         mana = mana.Plus(_modeCost);
         // Splice onto Arcane: as an Arcane spell is cast, cards with splice in the hand may be revealed and their splice
-        // costs paid to add their effects to it (they stay in the hand).
+        // costs paid to add their effects to it (they stay in the hand). A splice cost that isn't mana ("splice onto arcane—exile
+        // four cards from your graveyard", "—an opponent gains 5 life") is done as the spell is cast, like an additional cost.
         if (!card.IsPermanentCard && card.Subtypes.Contains("Arcane"))
             foreach (var spliced in State.Player(player).Hand.Where(h => h != id).Select(State.Object).Where(x => x is not null).ToList())
-                if (OptionalCosts(spliced.Card, "Splice").FirstOrDefault() is { } splice
+                if (SpliceCostOf(spliced.Card) is { } spliceCost
+                    && (spliceCost is PayMana || spliceCost is ActionCost && AdditionalPayable(spliceCost, player, id, x))
+                    && (spliceCost is PayMana symbols ? ManaCost.Parse(string.Concat(symbols.Symbols)) : ManaCost.Free) is var splice
                     && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(splice), null), HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj))
-                    && Decide(new YesNo(player, $"Splice {spliced.Card.Name} onto {card.Name} for {splice}?")).Yes)
+                    && Decide(new YesNo(player, $"Splice {spliced.Card.Name} onto {card.Name}{(spliceCost is PayMana ? $" for {splice}" : "")}?")).Yes)
                 {
                     mana = mana.Plus(splice);
+                    if (spliceCost is ActionCost { Action: var spliceAction })
+                        actions.Add(spliceAction);
                     foreach (var added in spliced.Card.SpellEffects)
                         if (Specialize(added, options) is { } specializedAdded)
                             effects.Add(Rebound(ResolveModes(specializedAdded, player, source: id).Effect, $"splice{spliced.Id.Value}"));
@@ -731,6 +736,11 @@ public sealed partial class Game
         card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords)
             .Where(x => CardDefinition.Normalize(x.Keyword) == keyword && x.Cost is PayMana)
             .Select(x => ManaCost.Parse(string.Concat(((PayMana)x.Cost).Symbols)));
+
+    /// <summary>A card's splice cost, mana or not.</summary>
+    static Cost SpliceCostOf(CardDefinition card) =>
+        card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords)
+            .FirstOrDefault(x => CardDefinition.Normalize(x.Keyword) == "Splice" && x.Cost is not null) is { Cost: var cost } ? KeywordAbilities.CostOf(cost) : null;
 
     static IEnumerable<Cost> AdditionalCostsOf(CardDefinition card) =>
         card.Abilities.OfType<AdditionalCost>().Where(x => x.Spells is Self).Select(x => x.Cost);

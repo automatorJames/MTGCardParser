@@ -1,0 +1,2 @@
+// Batch 327: Roar of Jukai.
+{"Card": "Roar of Jukai", "Text": "splice onto arcane\u2014an opponent gains 5 life. (as you cast an arcane spell, you may reveal this card from your hand and pay its splice cost. if you do, add this card's effects to that spell.)", "Abilities": [{"$kind": "KeywordLine", "Keywords": [{"Keyword": "Splice", "Cost": {"$kind": "ActionCost", "Action": {"$kind": "GainLife", "Player": {"$kind": "PlayerSelector", "Kind": "EachOpponent"}, "Amount": {"$kind": "Fixed", "Value": 5}}}}]}], "Note": "Splice with an opponent gaining 5 life as its cost."}
