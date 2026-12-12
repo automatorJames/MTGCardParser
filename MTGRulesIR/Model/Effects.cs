@@ -527,6 +527,9 @@ public sealed record StateRuleExemption(Selector Objects, string Rule) : Effect;
 /// </summary>
 public sealed record CastTargetRestriction(ObjectFilter Filter) : Effect;
 
+/// <summary>"Your devotion to each color and each combination of colors is increased by one": added to a player's devotion.</summary>
+public sealed record DevotionIncrease(Selector Player, Quantity Amount) : Effect;
+
 /// <summary>"Unlock a locked door of target Room you control", without paying; <see cref="OrLock"/> for "lock or unlock a door of".</summary>
 public sealed record UnlockDoors(Selector Rooms, bool OrLock = false) : Effect;
 

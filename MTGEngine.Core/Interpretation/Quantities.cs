@@ -614,7 +614,16 @@ public static class Quantities
                         ? resolved
                         : devotion.Of is Reference ? (ctx.TriggerSubject is { IsObject: true } its ? [its.Object.Value] : ctx.Source is { } own ? [own] : []) : [])
                         .Select(id => ctx.State.Object(id) ?? ctx.State.LastKnownOf(id)).Where(x => x is not null);
-                return counted.Sum(x => colors.Sum(c => x.Card.ManaCost.Colored.GetValueOrDefault(c)) + x.Card.ManaCost.Hybrid.Count(h => h.Any(colors.Contains)) + x.Card.ManaCost.TwoOrColors.Count(colors.Contains) + x.Card.ManaCost.Phyrexians.Count(p => p.Any(colors.Contains)));
+                var devotionTotal = counted.Sum(x => colors.Sum(c => x.Card.ManaCost.Colored.GetValueOrDefault(c)) + x.Card.ManaCost.Hybrid.Count(h => h.Any(colors.Contains)) + x.Card.ManaCost.TwoOrColors.Count(colors.Contains) + x.Card.ManaCost.Phyrexians.Count(p => p.Any(colors.Contains)));
+                // "Your devotion to each color and each combination of colors is increased by one" (a player's devotion, not one object's).
+                // Read from the permanents' printed abilities: devotion decides whether a god is a creature, so going through the
+                // active statics (which compute characteristics) would come back here.
+                if (devotion.Of is null && colors.Count > 0)
+                    foreach (var altar in ctx.State.Battlefield.Where(x => !x.FaceDown))
+                        foreach (var more in altar.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<DevotionIncrease>())
+                            if (Resolver.Players(ctx.State, more.Player ?? new PlayerSelector(PlayerKind.You), altar.Controller, altar.Id).Contains(ctx.Controller))
+                                devotionTotal += Evaluate(more.Amount, ctx) ?? 0;
+                return devotionTotal;
             }
             default:
                 return null;
