@@ -587,7 +587,8 @@ public sealed partial class Game
                 var untappedBefore = State.Battlefield.Count(x => x.Controller == active && x.Tapped);
                 var held = HeldByUntapLimits(active);
                 foreach (var obj in State.Battlefield.Where(x => x.Controller == active && x.Tapped).ToList())
-                    if (!held.Contains(obj.Id) && !DoesntUntap(obj) && !(MayStayTapped(obj) && !Decide(new YesNo(active, $"Untap {obj.Card.Name}?")).Yes))
+                    if (!held.Contains(obj.Id) && !DoesntUntap(obj) && !(MayStayTapped(obj) && !Decide(new YesNo(active, $"Untap {obj.Card.Name}?")).Yes)
+                        && UntapsInUntapStep(obj))
                         Untap(obj.Id);
                 foreach (var stale in State.Temporary.Where(x => x.DoesntUntap && State.Object(x.Target)?.Controller == active).ToList())
                     Emit(new TemporaryEffectsExpired(State.Turn));

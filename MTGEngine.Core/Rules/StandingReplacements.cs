@@ -76,6 +76,8 @@ public sealed partial class Game
             (GameOutcome { Result: "Lose" }, _) => would.Subject is null or PlayerSelector,
             // "If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost" (Guile).
             (MTGRulesIR.Model.CounterSpell, _) => would.Subject is ObjectSelector,
+            // "If a permanent with a wind counter on it would untap during its controller's untap step, remove all wind counters from it instead."
+            (Untap { During: DuringPhase { Phase.Phase: "UntapStep" or "Untap" } }, RemoveCounters { Objects: Reference }) => would.Subject is ObjectSelector,
             _ => false,
         };
 
@@ -213,6 +215,21 @@ public sealed partial class Game
                 if (ability.Effect is Replacement { Would: WouldHappen { Subject: ObjectSelector subject, What: KeywordAction { Actions: [{ Keyword: var named }] } } } replacement
                     && named == keyword && Characteristics.Covers(State, subject, holder, acting))
                     Interpreter.Execute(Unwrapped(replacement.Instead), StandingContext(holder, 1, TargetRef.Of(creature)));
+    }
+
+    /// <summary>
+    /// Whether a permanent untaps in its controller's untap step, or a standing replacement does something else instead ("if a
+    /// permanent with a wind counter on it would untap during its controller's untap step, remove all wind counters from it instead").
+    /// </summary>
+    bool UntapsInUntapStep(GameObject permanent)
+    {
+        foreach (var (replacement, would, holder) in Standing<Untap>().ToList())
+            if (would.Subject is ObjectSelector subject && Characteristics.Covers(State, subject, holder, permanent))
+            {
+                Interpreter.Execute(Unwrapped(replacement.Instead), StandingContext(holder, 0, TargetRef.Of(permanent.Id)));
+                return false;
+            }
+        return true;
     }
 
     /// <summary>
