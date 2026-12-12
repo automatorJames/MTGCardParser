@@ -358,6 +358,15 @@ public static class KeywordActions
                 // Learn: there's no sideboard to get a lesson from, so it's "you may discard a card. if you do, draw a card".
                 case "Learn":
                 {
+                    // "As long as this card is in your graveyard, if you would learn, you may instead return this card to the battlefield."
+                    var returner = ctx.State.Player(ctx.Controller).Graveyard.FirstOrDefault(id => ctx.State.Object(id)?.Card.Abilities
+                        .Any(x => CardDefinition.Unwrap(x) is StaticAbility { Effect: ReturnInsteadOfLearning }) == true);
+                    if (returner != default && game.Decide(new YesNo(ctx.Controller, $"Return {ctx.State.Object(returner).Card.Name} to the battlefield instead of learning?")).Yes)
+                    {
+                        game.MoveToZone(returner, Zone.Battlefield);
+                        ctx = ctx with { Last = [TargetRef.Of(returner)] };
+                        break;
+                    }
                     var hand = ctx.State.Player(ctx.Controller).Hand;
                     if (hand.Count > 0 && game.Decide(new YesNo(ctx.Controller, "Learn: discard a card to draw a card?")).Yes)
                     {

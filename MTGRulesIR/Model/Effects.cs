@@ -148,6 +148,9 @@ public sealed record Untap(Selector Objects, Duration During = null) : Effect;
 
 public sealed record TapOrUntap(Selector Objects, Duration During = null) : Effect;
 
+/// <summary>"As long as this card is in your graveyard, if you would learn, you may instead return this card to the battlefield."</summary>
+public sealed record ReturnInsteadOfLearning(Selector Objects) : Effect;
+
 /// <summary>
 /// "If your life total would be reduced to 0 or less, instead transform this creature and your life total becomes 3. Then if this
 /// creature didn't transform this way, you lose the game."
