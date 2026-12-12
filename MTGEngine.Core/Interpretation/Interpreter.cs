@@ -412,6 +412,12 @@ public static class Interpreter
                 {
                     game.LastOptionalTaken = false;
                     game.LastOptionalTaker = null;
+                    // "May put a creature card from among them onto the battlefield, then puts the rest into their graveyard": declined,
+                    // the rest is all of them.
+                    if (optional.Effect is ChangeZone { Objects: ObjectSelector { Filter.With: { } among } }
+                        && among.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.Among) is { To: { } pool })
+                        ctx = ctx with { Rest = Resolver.Targets(pool, ctx).Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } pooled ? pooled
+                            : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).ToImmutableList() };
                     // "If they don't, they lose 3 life": the one who declined.
                     return optional.Chooser is null ? ctx : ctx with { Last = [TargetRef.Of(askable[0])] };
                 }
