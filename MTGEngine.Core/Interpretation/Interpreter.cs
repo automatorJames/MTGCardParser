@@ -2420,13 +2420,15 @@ public static class Interpreter
                 var threshold = totalBound is null ? 0 : Quantities.Evaluate(totalBound.Value, ctx) ?? 0;
                 // "Until you reveal that many creature cards": that many found, not the first.
                 var wantedCount = until.Until is PlayerAction { Count: { } howMany } ? Quantities.Evaluate(howMany, ctx) ?? 1 : 1;
+                // "… or x cards are revealed, whichever comes first".
+                var most = until.AtMost is { } cap ? Math.Max(0, Quantities.Evaluate(cap, ctx) ?? 0) : int.MaxValue;
                 foreach (var player in players)
                 {
                     var total = 0;
                     var foundHere = 0;
                     if (totalBound is null && wantedCount <= 0)
                         continue;
-                    foreach (var id in game.State.Player(player).Library.ToList())
+                    foreach (var id in game.State.Player(player).Library.Take(most).ToList())
                     {
                         revealed.Add(TargetRef.Of(id));
                         game.Emit(new Revealed([id]));

@@ -449,7 +449,8 @@ public sealed record CanAsThough(Selector Objects, string Action, string Keyword
 public sealed record CantBeRegenerated(Selector Objects, Duration Duration = null) : Effect;
 
 /// <summary>Revealing cards from the top of a library until one of some kind turns up.</summary>
-public sealed record RevealUntil(Selector Player, string Verb, ZoneRef Library, Event Until) : Effect;
+/// <param name="AtMost">"Until an artifact card or x cards are revealed, whichever comes first": no more than that many.</param>
+public sealed record RevealUntil(Selector Player, string Verb, ZoneRef Library, Event Until, Quantity AtMost = null) : Effect;
 
 /// <summary>A standing permission to play cards from somewhere other than the hand, or from among particular cards ("from among those cards").</summary>
 public sealed record MayPlayFrom(Selector Player, IReadOnlyList<Playable> Plays, ZoneRef From, bool Free = false, Cost Using = null, Duration Duration = null, Selector Among = null) : Effect;
