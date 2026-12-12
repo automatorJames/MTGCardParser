@@ -263,12 +263,15 @@ public static class Quantities
             {
                 var players = tally.Player is null ? null : Resolver.Players(tally.Player, ctx).ToHashSet();
                 var objects = tally.To is null ? null : Resolver.Objects(tally.To, ctx).ToHashSet();
+                // "If Chandra has dealt 3 or more damage this turn": by the source itself, to anything (no recipient named).
                 bool From(ObjectId? dealer) =>
-                    tally.By is not ObjectSelector by
+                    tally.By is Self ? dealer is { } own && own == ctx.Source
+                    : tally.By is not ObjectSelector by
                     || dealer is { } id && (ctx.State.Object(id) is { Zone: Zone.Battlefield or Zone.Stack } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)) is { } source
                         && Filters.Matches(ctx.State, by.Filter, source, ctx.Controller, ctx.Source, by.Other ? ctx.Source : null, ctx: ctx);
+                var anyone = players is null && objects is null;
                 return ctx.State.ThisTurnEventList.OfType<DamageDealt>()
-                    .Where(x => (x.Target.IsPlayer ? players?.Contains(x.Target.Player.Value) == true : x.Target.IsObject && objects?.Contains(x.Target.Object.Value) == true) && From(x.Source) && OfKind(tally, x))
+                    .Where(x => (anyone || (x.Target.IsPlayer ? players?.Contains(x.Target.Player.Value) == true : x.Target.IsObject && objects?.Contains(x.Target.Object.Value) == true)) && From(x.Source) && OfKind(tally, x))
                     .Sum(x => x.Amount);
             }
             case TurnsTaken turns:
