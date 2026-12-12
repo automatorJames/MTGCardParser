@@ -539,6 +539,9 @@ public sealed record BecomeCrewed(Selector Objects) : Effect;
 /// <summary>"Ward abilities of those creatures don't trigger": the abilities a keyword gives the objects don't trigger.</summary>
 public sealed record KeywordDoesntTrigger(Selector Objects, string Keyword) : Effect;
 
+/// <summary>"The next time target land would be destroyed this turn, remove all damage marked on it instead."</summary>
+public sealed record DestructionRemovesDamage(Selector Objects) : Effect;
+
 /// <summary>"Unlock a locked door of target Room you control", without paying; <see cref="OrLock"/> for "lock or unlock a door of".</summary>
 public sealed record UnlockDoors(Selector Rooms, bool OrLock = false) : Effect;
 

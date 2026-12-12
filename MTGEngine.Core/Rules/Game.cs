@@ -3998,6 +3998,9 @@ public sealed partial class Game
         return rider.Id;
     }
 
+    /// <summary>A shield of "the next time it would be destroyed this turn, remove all damage marked on it instead", gone with the turn.</summary>
+    public const string DamageRemovalShield = "damage-removal-shield";
+
     public bool Destroy(ObjectId id, bool cantBeRegenerated = false)
     {
         var obj = State.Object(id);
@@ -4010,6 +4013,13 @@ public sealed partial class Game
         if (obj.CountersOf(ShieldCounter) > 0)
         {
             Emit(new CountersChanged(id, ShieldCounter, -1));
+            return false;
+        }
+        // "The next time target land would be destroyed this turn, remove all damage marked on it instead."
+        if (obj.CountersOf(DamageRemovalShield) > 0)
+        {
+            Emit(new CountersChanged(id, DamageRemovalShield, -1));
+            Emit(new DamageRemovedFrom(id));
             return false;
         }
         if (TotemArmorSaves(id))

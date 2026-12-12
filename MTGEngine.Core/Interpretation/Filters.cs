@@ -261,7 +261,7 @@ public static class Filters
             "Plotted" => obj.Zone == Zone.Exile && obj.Chosen("PlottedTurn") is not null,
             "Suspected" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Suspected") == true && x.ActiveIn(state)),
             "Monstrous" => obj.CountersOf("monstrous") > 0,
-            "Modified" => obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous")) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
+            "Modified" => obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous" or Game.DamageRemovalShield)) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
             _ => false,
         };
     }
@@ -667,7 +667,7 @@ public static class Filters
                 return obj.Zone == Zone.Stack && (ctx is not null ? Resolver.Players(cast.Player, ctx) : Resolver.Players(state, cast.Player, you, source)).Contains(obj.Controller);
             // "Creatures with no counters on them".
             case WithCounters { Counters.Count: Fixed { Value: 0 } } none:
-                return none.Counters.Kind is { } noneOf ? obj.CountersOf(noneOf) == 0 : !obj.CounterMap.Any(x => x.Value > 0 && x.Key is not ("deathtouch-damage" or "regeneration-shield"));
+                return none.Counters.Kind is { } noneOf ? obj.CountersOf(noneOf) == 0 : !obj.CounterMap.Any(x => x.Value > 0 && x.Key is not ("deathtouch-damage" or "regeneration-shield" or Game.DamageRemovalShield));
             case WithCounters counters:
                 return counters.Counters.Kind is { } kind
                     ? (counters.Counters.Count is Fixed count ? obj.CountersOf(kind) >= count.Value : obj.CountersOf(kind) > 0)

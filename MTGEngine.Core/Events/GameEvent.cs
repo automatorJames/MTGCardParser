@@ -917,14 +917,14 @@ public static class Reducer
                 // As the turn ends, damage wears off, and so do regeneration shields ("the next time this creature would be
                 // destroyed this turn"). Permanents with "damage isn't removed during cleanup steps" keep their marked damage.
                 var next = state;
-                foreach (var obj in next.Objects.Values.Where(x => x.Damage > 0 || x.CounterMap.ContainsKey("deathtouch-damage") || x.CounterMap.ContainsKey("regeneration-shield")))
+                foreach (var obj in next.Objects.Values.Where(x => x.Damage > 0 || x.CounterMap.ContainsKey("deathtouch-damage") || x.CounterMap.ContainsKey("regeneration-shield") || x.CounterMap.ContainsKey(Game.DamageRemovalShield)))
                 {
                     var keepDamage = removed.Kept?.Contains(obj.Id) == true;
                     next = next.WithObject(obj with
                     {
                         Damage = keepDamage ? obj.Damage : 0,
                         DamageBySource = keepDamage ? obj.DamageBySource : null,
-                        Counters = (keepDamage ? obj.CounterMap : obj.CounterMap.Remove("deathtouch-damage")).Remove("regeneration-shield"),
+                        Counters = (keepDamage ? obj.CounterMap : obj.CounterMap.Remove("deathtouch-damage")).Remove("regeneration-shield").Remove(Game.DamageRemovalShield),
                     });
                 }
                 return next;

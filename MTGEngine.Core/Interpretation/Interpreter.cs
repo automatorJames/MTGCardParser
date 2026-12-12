@@ -3704,6 +3704,14 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "The next time target land would be destroyed this turn, remove all damage marked on it instead" (Game.Destroy).
+            case DestructionRemovesDamage removes:
+            {
+                foreach (var id in Resolver.Objects(removes.Objects, ctx))
+                    game.Emit(new CountersChanged(id, Game.DamageRemovalShield, 1));
+                return ctx;
+            }
+
             case Regenerate regenerate:
             {
                 foreach (var id in Resolver.Objects(regenerate.Objects, ctx))

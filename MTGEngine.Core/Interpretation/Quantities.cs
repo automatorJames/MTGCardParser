@@ -131,7 +131,7 @@ public static class Quantities
                     holders = [ceased];
                 // "The number of +1/+1 counters on this creature" as it dies: as it last was on the battlefield.
                 return holders.Select(id => ctx.State.Object(id) is { Zone: Zone.Battlefield } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)).Where(x => x is not null)
-                    .Sum(x => kind is null ? x.CounterMap.Where(c => c.Key != "deathtouch-damage" && c.Key != "regeneration-shield").Sum(c => c.Value) : x.CountersOf(kind));
+                    .Sum(x => kind is null ? x.CounterMap.Where(c => c.Key != "deathtouch-damage" && c.Key != "regeneration-shield" && c.Key != Game.DamageRemovalShield).Sum(c => c.Value) : x.CountersOf(kind));
             }
             // "The number of creatures in your party": up to one each of cleric, rogue, warrior and wizard.
             case CountOf { Of: ObjectSelector { Filter.With: { } with } party } when with.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.InPartyOf) is { } inParty:
