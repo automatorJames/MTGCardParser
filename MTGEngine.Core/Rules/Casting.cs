@@ -830,7 +830,16 @@ public sealed partial class Game
             var amount = ManaCost.Parse(string.Concat(modification.Amount?.Symbols ?? [])).WithX(Math.Max(0, ctx.X));
             for (var i = 0; i < times; i++)
                 if (modification.Change == "Less")
+                {
                     reduction += amount.Generic;
+                    // "Costs {u} (or {1}) less to cast": a colored reduction takes that color's mana from the cost, else a generic one.
+                    foreach (var (color, count) in amount.Colored)
+                        for (var c = 0; c < count; c++)
+                            if (cost.Colored.GetValueOrDefault(color) > 0)
+                                cost = cost with { Colored = cost.Colored[color] == 1 ? cost.Colored.Remove(color) : cost.Colored.SetItem(color, cost.Colored[color] - 1) };
+                            else if (!modification.ColoredOnly)
+                                reduction++;
+                }
                 else if (modification.Change == "More")
                     cost = cost.Plus(amount);
         }
