@@ -594,8 +594,10 @@ public static class Resolver
                 // "Its controller" of an ability on the stack is the ability's controller.
                 var ofAbilities = Abilities(player.Of, ctx).Select(id => state.Stack.FirstOrDefault(x => x.Id == id)).Where(x => x is not null).Select(x => x.Controller);
                 // "Destroy target permanent. Its controller creates …": who controlled it as it last was on the battlefield (a token is gone by then).
+                // "That player or that planeswalker's controller": a player it names is the player.
+                var ofPlayers = player.Of is Reference { Binding: { } named } && ctx.Binds.TryGetValue(named, out var bound) ? bound.Where(x => x.IsPlayer).Select(x => x.Player.Value) : [];
                 return objects.Select(id => state.Object(id) is { Zone: Zone.Battlefield or Zone.Stack } live ? live : state.LastKnownOf(id) ?? state.Object(id)).Where(x => x is not null)
-                    .Select(x => player.Kind == PlayerKind.OwnerOf ? x.Owner : x.Controller).Concat(ofAbilities).Distinct().ToImmutableList();
+                    .Select(x => player.Kind == PlayerKind.OwnerOf ? x.Owner : x.Controller).Concat(ofAbilities).Concat(ofPlayers).Distinct().ToImmutableList();
             }
             case PlayerKind.DefendingPlayer:
                 return state.PlayersInGame.Where(p => p != state.ActivePlayer).Take(1).ToImmutableList();
