@@ -585,6 +585,9 @@ public sealed record BeginGameOnBattlefield : Effect;
 /// <summary>Creatures that assign combat damage by their toughness rather than their power (the Doran rule).</summary>
 public sealed record AssignsDamageByToughness(Selector Objects, Duration Duration = null) : Effect;
 
+/// <summary>Creatures that station permanents using their toughness rather than their power.</summary>
+public sealed record StationsByToughness(Selector Objects) : Effect;
+
 /// <summary>A player's maximum hand size set to an amount or changed by one (signed): "your maximum hand size is two", "each opponent's maximum hand size is reduced by one".</summary>
 public sealed record MaximumHandSize(Selector Player, Quantity Size = null, Quantity Change = null, bool RestOfGame = false) : Effect;
 

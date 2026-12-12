@@ -592,10 +592,11 @@ public static class KeywordAbilities
                 yield return new ActivatedAbility([new TapCreaturesWithPower(amount, Saddle: true)], new BecomeSaddled());
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 break;
-            // Station: tap another creature you control: charge counters equal to its power on this permanent, as a sorcery.
+            // Station: tap another creature you control: charge counters equal to its power on this permanent, as a sorcery (its
+            // toughness under "stations permanents using its toughness rather than its power").
             case "Station":
                 yield return new ActivatedAbility([new ActionCost(new Tap(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You)), Other: true)))],
-                    new PutCounters(new Self(), new CounterSpec("charge", new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Tapped", Vocabulary: "ThisWayAction")])), "Power"))));
+                    new PutCounters(new Self(), new CounterSpec("charge", new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Tapped", Vocabulary: "ThisWayAction")])), StationPower))));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 break;
             // Riot: it enters with a +1/+1 counter or with haste (haste matters only the turn it enters).
@@ -729,6 +730,9 @@ public static class KeywordAbilities
     }
 
     /// <summary>What a hexproof's quality is named under in a keyword set: "HexproofFromBlack", "HexproofFromPlaneswalkers".</summary>
+    /// <summary>The characteristic a station counts: power, or toughness under a "stations using its toughness" rule.</summary>
+    public const string StationPower = "StationPower";
+
     public const string HexproofFrom = "HexproofFrom";
 
     /// <summary>A keyword's names in a characteristics' keyword set: the keyword, and for protection or toxic its parameter ("ProtectionFromRed", "Toxic:2").</summary>

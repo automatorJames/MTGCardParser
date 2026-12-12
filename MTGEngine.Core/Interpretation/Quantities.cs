@@ -353,6 +353,12 @@ public static class Quantities
                 if (obj is { Zone: not Zone.Battlefield } gone && characteristic.Characteristic is "Power" or "Toughness"
                     && ctx.State.LastKnownOf(gone.Id) is { } known && known.ZoneChangeCount == gone.ZoneChangeCount - 1)
                     obj = known;
+                // Station: the tapped creature's power, or its toughness while it "stations permanents using its toughness".
+                if (obj is not null && characteristic.Characteristic == KeywordAbilities.StationPower)
+                {
+                    var traits = Characteristics.Of(ctx.State, obj);
+                    return traits.Has("StationsByToughness") ? traits.Toughness : traits.Power;
+                }
                 if (obj is not null && characteristic.Characteristic == Choices.NumberOfTheChosenColors)
                 {
                     var chooserOf = ctx.Source is { } source ? ctx.State.Object(source) ?? ctx.State.LastKnownOf(source) : null;

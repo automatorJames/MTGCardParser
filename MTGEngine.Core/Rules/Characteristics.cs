@@ -648,6 +648,9 @@ public sealed record Characteristics(
                 case AssignsDamageByToughness:
                     restrictions.Add("AssignsDamageByToughness");
                     break;
+                case StationsByToughness:
+                    restrictions.Add("StationsByToughness");
+                    break;
                 case AssignsDamageAsThoughUnblocked:
                     restrictions.Add("AssignsDamageAsThoughUnblocked");
                     break;
@@ -1022,6 +1025,7 @@ public sealed record Characteristics(
             MustBlock { Duration: null } => [effect],
             MustBeBlocked { Duration: null } => [effect],
             AssignsDamageByToughness { Duration: null } => [effect],
+            StationsByToughness => [effect],
             AssignsDamageAsThoughUnblocked { Duration: null } => [effect],
             GainAbilitiesOf { Duration: null } => [effect],
             HasCharacteristicsOf => [effect],
@@ -1098,6 +1102,7 @@ public sealed record Characteristics(
             MustBlock must => must.Blockers ?? new Self(),
             MustBeBlocked lure => lure.Objects ?? new Self(),
             AssignsDamageByToughness doran => doran.Objects ?? new Self(),
+            StationsByToughness stations => stations.Objects ?? new Self(),
             AssignsDamageAsThoughUnblocked unblocked => unblocked.Objects ?? new Self(),
             GainAbilitiesOf gained => gained.Objects ?? new Self(),
             HasCharacteristicsOf having => having.Objects ?? new Self(),
