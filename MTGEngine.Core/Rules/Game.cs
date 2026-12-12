@@ -1097,6 +1097,12 @@ public sealed partial class Game
             }
             if (!(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)) && !sorcerySpeed)
                 continue;
+            // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast from exile": a permanent's alternative
+            // cost, for a card cast by permission from where it is.
+            if (!permission.Free && TargetsAvailable(SpellSlots(card), player, obj.Id))
+                foreach (var (index, alternative) in GrantedAlternatives(obj, player))
+                    if (CanAffordAlternative(obj, player, alternative))
+                        actions.Add(new CastSpell(obj.Id, 0, Alternative: index));
             // "You may cast it without paying its mana cost": what is still due (additional costs, cost increases) must be affordable too.
             if (!CanAffordToCast(obj, player, permission.Free ? permission with { Cost = ManaCost.Free } : permission))
                 continue;
