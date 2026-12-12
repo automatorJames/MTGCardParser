@@ -66,6 +66,9 @@ public sealed record GameObject(
     /// <summary>The choice that records the x a spell was cast with: "this creature enters with x +1/+1 counters on it", "when this creature enters, draw x cards".</summary>
     public const string PaidX = "X";
 
+    /// <summary>The cards a spell's delve exiled, as ids ("if a creature card with flying was exiled with this creature's delve ability").</summary>
+    public const string Delved = "Delved";
+
     /// <summary>The x this spell, or the permanent it became, was cast with; 0 where none was chosen.</summary>
     public int XPaid => int.TryParse(Chosen(PaidX), out var x) ? x : 0;
 

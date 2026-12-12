@@ -2560,10 +2560,13 @@ public sealed partial class Game
 
     /// <summary>The creatures the last payment tapped for convoke ("each creature that convoked it").</summary>
     readonly List<ObjectId> _lastConvoked = [];
+    // The cards the last payment's delve exiled (the spell knows them once it's on the stack: Casting).
+    readonly List<ObjectId> _lastDelved = [];
 
     bool Pay(PlayerId player, ManaCost cost, bool convoke = false, ManaPayment.Purpose purpose = null)
     {
         _lastConvoked.Clear();
+        _lastDelved.Clear();
         LastLifeForMana = 0;
         var plan = ManaPayment.Plan(State, player, cost, convoke, purpose);
         if (plan is null)
@@ -2578,6 +2581,7 @@ public sealed partial class Game
             if (source.Delve)
             {
                 MoveToZone(source.Id, Zone.Exile);
+                _lastDelved.Add(source.Id);
                 Emit(new ManaAdded(player, color, 1));
                 continue;
             }

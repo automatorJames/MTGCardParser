@@ -365,6 +365,9 @@ public static class Filters
             "Position" => !qualifier.Negated,
             // "The chosen creatures" (pool-supplied when positive); "other creatures" / not-chosen (negated) checks ctx.Chosen.
             "Provenance" => !qualifier.Negated || qualifier.Quality == "Chosen" && ctx?.Chosen?.Contains(TargetRef.Of(obj.Id)) == true,
+            // "A card exiled with this creature's delve ability": among those its spell's delve exiled (Game.Pay).
+            "DelvedBy" => source is { } delver && state.Object(delver)?.Chosen(GameObject.Delved) is { } delved
+                && delved.Split(',').Contains(obj.Id.Value.ToString()) && obj.Zone == Zone.Exile,
             // "Enchanted creature": what the selector is attached to. "That isn't enchanted": no aura on it.
             "AttachedBy" => !qualifier.Negated || Designated(state, obj, qualifier.Quality),
             "Kind" => qualifier.Quality == "Token" ? obj.IsToken : qualifier.Quality == "Nontoken" ? !obj.IsToken : false,

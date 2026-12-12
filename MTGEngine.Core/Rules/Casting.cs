@@ -401,10 +401,14 @@ public sealed partial class Game
                 options.Add("ManaFrom" + kind);
         foreach (var creature in _lastConvoked)
             options.Add($"ConvokedBy:{creature.Value}");
+        var delved = _lastDelved.Count > 0 ? string.Join(",", _lastDelved.Select(x => x.Value)) : null;
         options.Add("Cast");
         options.Add("From" + obj.Zone);
 
         MoveToZone(id, Zone.Stack, player);
+        // "If a creature card with flying was exiled with this creature's delve ability": the cards it delved, carried to the battlefield.
+        if (delved is not null)
+            Emit(new ChoiceRecorded(id, GameObject.Delved, delved));
         if ((options.Contains("Flashback") || options.Contains("JumpStart") || options.Contains("Aftermath") || options.Contains("Harmonized")) && State.Object(id) is { } onStack)
             Emit(new ZoneReplacementCreated(new ZoneReplacement("LeaveTheStack", [(id, onStack.ZoneChangeCount)], Zone.Exile, null)));
         if (actions.Count > 0)

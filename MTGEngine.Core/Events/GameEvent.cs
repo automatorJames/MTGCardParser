@@ -441,8 +441,8 @@ public static class Reducer
                     CastWith = entering && moved.From is Zone.Stack or Zone.Command ? obj.CastWith : null,
                     SpentToCast = entering && moved.From == Zone.Stack ? obj.SpentToCast : null,
                     SpentFrom = entering && moved.From == Zone.Stack ? obj.SpentFrom : null,
-                    // (The x a permanent spell was cast with is the x its entering reads.)
-                    Choices = entering && moved.From == Zone.Stack && obj.Chosen(GameObject.PaidX) is { } paidX ? ImmutableDictionary<string, string>.Empty.SetItem(GameObject.PaidX, paidX) : null,
+                    // (The x a permanent spell was cast with is the x its entering reads, and the cards its delve exiled what it knows of them.)
+                    Choices = entering && moved.From == Zone.Stack && obj.Choices?.Where(x => x.Key is GameObject.PaidX or GameObject.Delved).ToImmutableDictionary() is { Count: > 0 } carried ? carried : null,
                     // A card that goes to a hand or library from where everyone saw it is known to everyone; one moving between
                     // hidden zones stays known to whoever knew it; anywhere else every player sees it.
                     KnownTo = moved.To is Zone.Hand or Zone.Library
