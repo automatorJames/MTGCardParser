@@ -1173,7 +1173,7 @@ public sealed partial class Game
     [
         typeof(Optional), typeof(PayCost), typeof(ChoiceOf), typeof(Sequence), typeof(Sacrifice), typeof(Discard), typeof(Exile), typeof(Reveal), typeof(Tap), typeof(Attach),
         typeof(Untap), typeof(ChangeZone), typeof(PutCounters), typeof(RemoveCounters), typeof(Mill), typeof(ChooseEffect), typeof(CollectEvidence), typeof(Exert), typeof(GainLife),
-        typeof(AddMana), typeof(FlipCoin), typeof(Draw),
+        typeof(AddMana), typeof(FlipCoin), typeof(Draw), typeof(CreateTokens),
     ];
 
     /// <summary>
@@ -1183,7 +1183,7 @@ public sealed partial class Game
     public static bool PayableShape(Effect action) =>
         action switch
         {
-            Optional or ChooseEffect or GainLife or MTGRulesIR.Model.Discard or Mill or CollectEvidence or AddMana or FlipCoin or MTGRulesIR.Model.Draw => true,
+            Optional or ChooseEffect or GainLife or MTGRulesIR.Model.Discard or Mill or CollectEvidence or AddMana or FlipCoin or MTGRulesIR.Model.Draw or CreateTokens => true,
             PayCost pay => KeywordAbilities.CostOf(pay.Cost) is not ActionCost { Action: var inner } || PayableShape(inner),
             ChoiceOf choice => choice.Options.All(PayableShape),
             Sequence sequence => sequence.Steps.All(PayableShape),
@@ -1297,8 +1297,9 @@ public sealed partial class Game
                     case Exile { Objects: Union { Conjunction: Connective.And } parts }:
                         return Parts(parts, null);
                     // "Cumulative upkeep—add {r}", "—flip a coin", "—draw a card": things a player can always do (drawing from an
-                    // empty library too, losing the game for it).
-                    case AddMana or FlipCoin or MTGRulesIR.Model.Draw:
+                    // empty library too, losing the game for it). "Cumulative upkeep—have an opponent create a 1/1 red survivor
+                    // creature token": tokens can always be made.
+                    case AddMana or FlipCoin or MTGRulesIR.Model.Draw or CreateTokens:
                         return true;
                     // "Ward—get five poison counters": a player to get them.
                     case PutCounters { Objects: PlayerSelector getting }:
