@@ -573,6 +573,8 @@ public static class Filters
                 {
                     Fixed fixedValue => (int?)fixedValue.Value,
                     Special { Kind: "ChosenNumber" } when source is { } numSrc && int.TryParse(state.Object(numSrc)?.Chosen("Number"), out var chosenNum) => chosenNum,
+                    // "A spell with mana value less than or equal to the number of elves and faeries you control": counted as its source sees it.
+                    CountOf when source is { } counting && withStatics => Quantities.Evaluate(bound.Value, EffectContext.Snapshot(state, you, counting)),
                     _ => null,
                 };
                 return threshold is not null && Either(bound, characteristic =>
