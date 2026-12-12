@@ -1227,8 +1227,21 @@ public sealed partial class Game
         return actions.ToImmutableList();
     }
 
-    /// <summary>The targets a spell asks for: its effects' target selectors, or for an aura what it enchants.</summary>
-    List<TargetSlot> SpellSlots(CardDefinition card)
+    /// <summary>
+    /// The targets a spell asks for: its effects' target selectors, or for an aura what it enchants. <paramref name="casting"/>: as it is
+    /// cast, when "you can't choose an untapped creature as this spell's target as you cast it" narrows them too.
+    /// </summary>
+    List<TargetSlot> SpellSlots(CardDefinition card, bool casting = true)
+    {
+        var slots = SpellSlotsOf(card);
+        if (!casting || card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<CastTargetRestriction>().FirstOrDefault() is not { Filter.Qualifiers: { Count: > 0 } narrower })
+            return slots;
+        return slots.Select(slot => slot.Selector is ObjectSelector { Filter: { } filter } objects
+            ? slot with { Selector = objects with { Filter = filter with { Qualifiers = [.. (filter.Qualifiers ?? []), .. narrower] } } }
+            : slot).ToList();
+    }
+
+    List<TargetSlot> SpellSlotsOf(CardDefinition card)
     {
         if (card.IsPermanentCard)
         {

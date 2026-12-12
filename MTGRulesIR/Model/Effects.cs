@@ -521,6 +521,12 @@ public sealed record CrewsUsingToughness(Selector Objects, string Action) : Effe
 /// </summary>
 public sealed record StateRuleExemption(Selector Objects, string Rule) : Effect;
 
+/// <summary>
+/// "You can't choose an untapped creature as this spell's target as you cast it": what a target chosen as the spell is cast must also
+/// be (<see cref="Filter"/>'s qualifiers). Not a condition of the target's legality afterwards, nor of a copy's targets.
+/// </summary>
+public sealed record CastTargetRestriction(ObjectFilter Filter) : Effect;
+
 /// <summary>"Unlock a locked door of target Room you control", without paying; <see cref="OrLock"/> for "lock or unlock a door of".</summary>
 public sealed record UnlockDoors(Selector Rooms, bool OrLock = false) : Effect;
 

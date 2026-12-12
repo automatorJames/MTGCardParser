@@ -102,7 +102,7 @@ public sealed partial class Game
     /// <summary>A stack item's target slots: its effects' target selectors, or for an aura spell (or a copy of one) what it enchants.</summary>
     List<TargetSlot> SlotsOf(StackItem item) =>
         TargetSlots.Of(item.Effects).ToList() is { Count: > 0 } slots ? slots
-        : item.Spell is { } spell && State.Object(spell) is { Card.IsAura: true } aura ? SpellSlots(aura.Card) : [];
+        : item.Spell is { } spell && State.Object(spell) is { Card.IsAura: true } aura ? SpellSlots(aura.Card, casting: false) : [];
 
     /// <summary>Whether <paramref name="target"/> is the stack item itself: the spell (or copy) it is, or the ability.</summary>
     static bool Itself(StackItem item, TargetRef target) =>

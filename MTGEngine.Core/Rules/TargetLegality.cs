@@ -54,7 +54,7 @@ public sealed partial class Game
     List<TargetSlot> ResolutionSlots(StackItem item)
     {
         if (item.Spell is { } spellId && State.Object(spellId) is { } spell && spell.Card.IsPermanentCard)
-            return spell.FaceDown ? null : spell.WasCastWith("Bestowed") ? [_bestowSlot] : spell.WasCastWith("Mutated") ? [_mutateSlot] : SpellSlots(spell.Card);
+            return spell.FaceDown ? null : spell.WasCastWith("Bestowed") ? [_bestowSlot] : spell.WasCastWith("Mutated") ? [_mutateSlot] : SpellSlots(spell.Card, casting: false);
         return TargetSlots.Of(item.Effects).ToList();
     }
 
