@@ -518,7 +518,8 @@ public sealed partial class Game
             }
             then.Add(step is WhenDone done ? done.Effect : step);
         }
-        if (to is null || then.Any(x => x is not (Reveal or CreateTokens or GainLife or LoseLife or MTGRulesIR.Model.Draw or PutCounters or ExtraTurn or Optional or Conditional)))
+        // ("Return it to its owner's hand instead. Until that player's next turn, … can't play it": a play restriction after.)
+        if (to is null || then.Any(x => x is not (Reveal or CreateTokens or GainLife or LoseLife or MTGRulesIR.Model.Draw or PutCounters or ExtraTurn or Optional or Conditional or CantPlay)))
             return null;
         return (would.Subject ?? new Self(), name, to.Value, position, shuffle, then.Count == 0 ? null : then.Count == 1 ? then[0] : new Sequence(then), optional);
     }
