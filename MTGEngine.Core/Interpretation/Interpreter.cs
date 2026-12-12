@@ -970,6 +970,20 @@ public static class Interpreter
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
+            // "Simultaneously untaps each tapped artifact, creature, and land they control and taps each untapped one": which is which
+            // read once, before any flips.
+            case ToggleTapped toggle:
+            {
+                var objects = Resolver.Objects(toggle.Objects, ctx);
+                var wasTapped = objects.Where(id => game.State.Object(id) is { Tapped: true }).ToHashSet();
+                foreach (var id in objects)
+                    if (wasTapped.Contains(id))
+                        game.Untap(id);
+                    else
+                        game.Tap(id);
+                return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
+            }
+
             case TapOrUntap either:
             {
                 var objects = Resolver.Objects(either.Objects, ctx);

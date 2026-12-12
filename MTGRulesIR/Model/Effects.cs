@@ -148,6 +148,9 @@ public sealed record Untap(Selector Objects, Duration During = null) : Effect;
 
 public sealed record TapOrUntap(Selector Objects, Duration During = null) : Effect;
 
+/// <summary>"Simultaneously untaps each tapped … and taps each untapped …": each object's tapped state flips at once.</summary>
+public sealed record ToggleTapped(Selector Objects) : Effect;
+
 public sealed record PutCounters(Selector Objects, CounterSpec Counters) : Effect;
 
 public sealed record RemoveCounters(Selector Objects, CounterSpec Counters) : Effect;
