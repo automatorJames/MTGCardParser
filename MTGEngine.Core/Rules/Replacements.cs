@@ -242,9 +242,10 @@ public sealed partial class Game
             return null;
         if (instead.Source is not (Reference or Self or null))
             return null;
-        // "If a source would deal 4 or more damage …": a threshold on the amount that would be dealt.
+        // "If a source would deal 4 or more damage …": a threshold on the amount that would be dealt; "an amount of noncombat
+        // damage less than Ojer Axonil's power": one read as the damage is dealt.
         var threshold = dealt.Portions?.FirstOrDefault()?.Amount;
-        if (threshold is not (null or Bound { Value: Fixed }))
+        if (threshold is not (null or Bound { Value: Fixed or CharacteristicOf }))
             return null;
         return ModifiedAmount(amount) ? (dealt.Source ?? would.Subject, dealt.Portions?.FirstOrDefault()?.To, dealt.Kind, amount, threshold as Bound) : null;
     }
@@ -274,6 +275,8 @@ public sealed partial class Game
             Scaled { Base: Special { Kind: "ThatMuch" }, Factor: "Twice" or "Thrice" or "Half" } => true,
             Arithmetic { Left: Special { Kind: "ThatMuch" }, Operator: "Plus" or "Minus", Right: not null } => true,
             Fixed => true,
+            // "That source deals damage equal to Ojer Axonil's power instead."
+            CharacteristicOf => true,
             _ => false,
         };
 
@@ -303,20 +306,23 @@ public sealed partial class Game
             }
             case Fixed fixedValue:
                 return fixedValue.Value;
+            case CharacteristicOf characteristic:
+                return Quantities.Evaluate(characteristic, ctx);
             default:
                 return null;
         }
     }
 
     /// <summary>Whether <paramref name="amount"/> satisfies a "4 or more damage" threshold on the damage that would be dealt.</summary>
-    static bool MeetsThreshold(Bound threshold, int amount) =>
-        threshold is null || threshold.Comparison switch
+    static bool MeetsThreshold(Bound threshold, int amount, EffectContext ctx = null) =>
+        threshold is null || (threshold.Value is Fixed { Value: var stated } ? stated : ctx is null ? null : Quantities.Evaluate(threshold.Value, ctx)) is { } size
+        && threshold.Comparison switch
         {
-            Comparison.Greater => amount > ((Fixed)threshold.Value).Value,
-            Comparison.GreaterOrEqual => amount >= ((Fixed)threshold.Value).Value,
-            Comparison.Less => amount < ((Fixed)threshold.Value).Value,
-            Comparison.LessOrEqual => amount <= ((Fixed)threshold.Value).Value,
-            _ => amount == ((Fixed)threshold.Value).Value,
+            Comparison.Greater => amount > size,
+            Comparison.GreaterOrEqual => amount >= size,
+            Comparison.Less => amount < size,
+            Comparison.LessOrEqual => amount <= size,
+            _ => amount == size,
         };
 
     /// <summary>A damage modifier that would apply to one damage: how it changes the amount, the size of damage it's for, the context it's read in, and the shield it rides on if an effect made it.</summary>

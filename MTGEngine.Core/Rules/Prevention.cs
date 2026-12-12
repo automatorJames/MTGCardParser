@@ -375,7 +375,7 @@ public sealed partial class Game
         {
             var usable = new List<(DamageModifierStep Modifier, PreventionShield Shield, TargetRef? Instead)>();
             foreach (var modifier in modifiers)
-                if (MeetsThreshold(modifier.Threshold, amount))
+                if (MeetsThreshold(modifier.Threshold, amount, modifier.Ctx))
                     usable.Add((modifier, null, null));
             foreach (var candidate in shields)
                 if (Usable(candidate, out var elsewhere))
