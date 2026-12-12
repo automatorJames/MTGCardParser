@@ -3897,7 +3897,28 @@ public sealed partial class Game
         // "If an opponent would lose life during your turn, they lose twice that much life instead."
         if (delta < 0 && (delta = -LifeLossInstead(player, -delta)) >= 0)
             return;
+        if (delta < 0 && SavedByTransforming(player, delta) is var saved && saved != delta)
+            (delta, reason) = (saved, "set");
+        if (delta == 0)
+            return;
         Emit(new LifeChanged(player, delta, reason, source));
+    }
+
+    /// <summary>
+    /// "If your life total would be reduced to 0 or less, instead transform this creature and your life total becomes 3": the change
+    /// to <paramref name="player"/>'s life once a permanent of theirs under <see cref="TransformsInsteadOfDying"/> transforms (the
+    /// "then if it didn't transform, you lose" can't arise: only a front face still able to transform is chosen).
+    /// </summary>
+    int SavedByTransforming(PlayerId player, int delta)
+    {
+        var life = State.Player(player).Life;
+        if (life + delta > 0)
+            return delta;
+        foreach (var (effect, holder) in Characteristics.ActiveStatics(State).ToList())
+            if (effect is TransformsInsteadOfDying saving && holder.Controller == player && holder is { Zone: Zone.Battlefield, Transformed: false }
+                && holder.Card.Back is not null && Transform(holder.Id, toBack: true))
+                return saving.LifeBecomes - life;
+        return delta;
     }
 
     public void DealDamage(ObjectId? source, TargetRef target, int amount, bool combat)
@@ -3927,8 +3948,9 @@ public sealed partial class Game
             if (infect)
                 Emit(new PoisonChanged(target.Player.Value, amount));
             // "Damage that would reduce your life total to less than 1 reduces it to 1 instead": the damage is dealt all the same.
-            else if (LifeLossInstead(target.Player.Value, LifeLostToDamage(target.Player.Value, amount)) is > 0 and var lost)
-                Emit(new LifeChanged(target.Player.Value, -lost, "damage"));
+            else if (LifeLossInstead(target.Player.Value, LifeLostToDamage(target.Player.Value, amount)) is > 0 and var lost
+                && SavedByTransforming(target.Player.Value, -lost) is var change && change != 0)
+                Emit(new LifeChanged(target.Player.Value, change, change == -lost ? "damage" : "set"));
             if (combat && toxic > 0)
                 Emit(new PoisonChanged(target.Player.Value, toxic));
         }

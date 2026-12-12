@@ -148,6 +148,12 @@ public sealed record Untap(Selector Objects, Duration During = null) : Effect;
 
 public sealed record TapOrUntap(Selector Objects, Duration During = null) : Effect;
 
+/// <summary>
+/// "If your life total would be reduced to 0 or less, instead transform this creature and your life total becomes 3. Then if this
+/// creature didn't transform this way, you lose the game."
+/// </summary>
+public sealed record TransformsInsteadOfDying(Selector Objects, int LifeBecomes) : Effect;
+
 /// <summary>"Simultaneously untaps each tapped … and taps each untapped …": each object's tapped state flips at once.</summary>
 public sealed record ToggleTapped(Selector Objects) : Effect;
 
