@@ -1640,8 +1640,8 @@ public static class Interpreter
             }
 
             // "It becomes renowned": recorded on the permanent (Filters.Designated).
-            // A Case becomes solved the same way.
-            case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Renowned" or "Solved" } designation], Negated: false } renowned:
+            // A Case becomes solved the same way, and a permanent harnessed.
+            case BecomesAspect { Aspects: [{ Vocabulary: "PermanentDesignation", Value: "Renowned" or "Solved" or "Harnessed" } designation], Negated: false } renowned:
             {
                 foreach (var id in renowned.Objects is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(renowned.Objects, ctx))
                     if (state.Object(id) is { Zone: Zone.Battlefield })

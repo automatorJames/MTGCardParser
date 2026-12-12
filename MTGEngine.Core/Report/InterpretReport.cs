@@ -948,7 +948,7 @@ public static class InterpreterSupport
             "TypeDesignation" => aspect.Value is "ChosenType" or "ChosenColor" or "EveryBasicLandType" or TypeChange.SecondChosenType,
             "Supertype" => aspect.Value is "Snow" or "Legendary",
             "SetColor" or "AllColors" => aspect.Value == "AllColors",
-            "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared" or "Renowned" or "Suspected" or "Solved" or "Plotted",
+            "PermanentDesignation" => aspect.Value is "Saddled" or "Prepared" or "Renowned" or "Suspected" or "Solved" or "Plotted" or "Harnessed",
             "CardAspect" => aspect.Value is "NoManaCost" or "DistinctNames",
             nameof(ChosenCharacteristic) => aspect.Value is "ColorOfYourChoice" or "ColorOrColorsOfYourChoice" or "BasicLandTypeOfYourChoice" or "CreatureTypeOfYourChoice",
             _ => false,
