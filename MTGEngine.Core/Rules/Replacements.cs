@@ -7,7 +7,8 @@ namespace MTGEngine.Core;
 /// </summary>
 /// <param name="Owner">Whose cards it applies to, for "would be put into your graveyard"; null for anyone's.</param>
 /// <param name="Position">Where in a library: "put it on the bottom of its owner's library instead"; -1 for anywhere else.</param>
-public sealed record ZoneReplacement(string Event, ImmutableList<(ObjectId Object, int ZoneChangeCount)> Objects, Zone To, int? ExpiresAfterTurn, ObjectFilter Any = null, PlayerId? Controller = null, PlayerId? Owner = null, int Position = -1);
+/// <remarks><see cref="Then"/>: what the replacement adds once the object is moved ("if you do, it becomes plotted"), run for <see cref="Holder"/>.</remarks>
+public sealed record ZoneReplacement(string Event, ImmutableList<(ObjectId Object, int ZoneChangeCount)> Objects, Zone To, int? ExpiresAfterTurn, ObjectFilter Any = null, PlayerId? Controller = null, PlayerId? Owner = null, int Position = -1, Effect Then = null, ObjectId? Holder = null);
 
 /// <summary>"The next time you would draw a card this turn, … instead": what replaces the player's next draw, run as the source's controller's effect.</summary>
 public sealed record DrawReplacement(PlayerId Player, Effect Instead, ObjectId? Source, PlayerId Controller, int? ExpiresAfterTurn, bool Repeats = false);
@@ -136,7 +137,10 @@ public sealed partial class Game
     /// <summary>The event of "would enter and it wasn't cast": a move to the battlefield from anywhere but the stack.</summary>
     public const string EntersUncast = "EntersUncast";
 
-    public static readonly ImmutableHashSet<string> ZoneEvents = ["Die", "Dies", "IsPutIntoAGraveyard", "IsPutIntoAGraveyardFromAnywhere", "IsPutIntoAGraveyardFromTheBattlefield", "LeaveTheBattlefield", "LeavesTheBattlefield", "Countered"];
+    /// <summary>"Exile that spell instead of putting it into your graveyard as it resolves": a spell's own trip, not a countered one's.</summary>
+    public const string ResolvesIntoGraveyard = "ResolvesIntoGraveyard";
+
+    public static readonly ImmutableHashSet<string> ZoneEvents = ["Die", "Dies", "IsPutIntoAGraveyard", "IsPutIntoAGraveyardFromAnywhere", "IsPutIntoAGraveyardFromTheBattlefield", "LeaveTheBattlefield", "LeavesTheBattlefield", "Countered", ResolvesIntoGraveyard];
 
     /// <summary>Sets up a replacement an effect describes: a prevention shield for damage, a zone replacement for dying or leaving. False when it's neither.</summary>
     public bool CreateReplacement(Replacement replacement, EffectContext ctx)
@@ -221,7 +225,7 @@ public sealed partial class Game
                 _ => Resolver.Objects(zone.Subject, ctx),
             };
             var held = subjects.Select(State.Object).Where(x => x is not null).Select(x => (x.Id, x.ZoneChangeCount)).ToImmutableList();
-            Emit(new ZoneReplacementCreated(new ZoneReplacement(zone.Event, held, zone.To, expires)));
+            Emit(new ZoneReplacementCreated(new ZoneReplacement(zone.Event, held, zone.To, expires, Then: zone.Then, Holder: zone.Then is null ? null : ctx.Source)));
             return true;
         }
 
@@ -525,7 +529,9 @@ public sealed partial class Game
             then.Add(step is WhenDone done ? done.Effect : step);
         }
         // ("Return it to its owner's hand instead. Until that player's next turn, … can't play it": a play restriction after.)
-        if (to is null || then.Any(x => x is not (Reveal or CreateTokens or GainLife or LoseLife or MTGRulesIR.Model.Draw or PutCounters or ExtraTurn or Optional or Conditional or CantPlay)))
+        if (to is null || then.Any(x => x is not (Reveal or CreateTokens or GainLife or LoseLife or MTGRulesIR.Model.Draw or PutCounters or ExtraTurn or Optional or Conditional or CantPlay
+            // "Exile that spell instead … if you do, it becomes plotted."
+            or BecomesAspect { Aspects: [{ Value: "Plotted" }], Negated: false })))
             return null;
         return (would.Subject ?? new Self(), name, to.Value, position, shuffle, then.Count == 0 ? null : then.Count == 1 ? then[0] : new Sequence(then), optional);
     }
@@ -543,6 +549,7 @@ public sealed partial class Game
             "Die" or "Dies" => obj.Zone == Zone.Battlefield && zone == Zone.Graveyard && Characteristics.Of(State, obj).IsCreature,
             "IsPutIntoAGraveyard" or "IsPutIntoAGraveyardFromAnywhere" => zone == Zone.Graveyard,
             "IsPutIntoAGraveyardFromTheBattlefield" => obj.Zone == Zone.Battlefield && zone == Zone.Graveyard,
+            ResolvesIntoGraveyard => obj.Zone == Zone.Stack && zone == Zone.Graveyard && !countered,
             "LeaveTheBattlefield" or "LeavesTheBattlefield" => obj.Zone == Zone.Battlefield && zone != Zone.Battlefield,
             "Countered" => countered,
             "LeaveTheStack" => obj.Zone == Zone.Stack,
@@ -562,7 +569,8 @@ public sealed partial class Game
         foreach (var replacement in State.ZoneReplacementList)
             if (replacement.To != zone && Fits(replacement.Event) && (replacement.Owner is null || replacement.Owner == obj.Owner)
                 && (replacement.Objects.Contains((obj.Id, obj.ZoneChangeCount)) || replacement.Any is { } any && Named(any, replacement.Event, replacement.Controller ?? obj.Controller, null, null)))
-                return new Redirection(replacement.To, replacement.Position);
+                return new Redirection(replacement.To, replacement.Position, Then: replacement.Then,
+                    Holder: replacement.Holder is { } holder ? State.Object(holder) ?? State.LastKnownOf(holder) : null);
 
         foreach (var source in State.Battlefield.ToList())
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<ReplacementAbility>())

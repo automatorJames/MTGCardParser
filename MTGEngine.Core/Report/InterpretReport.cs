@@ -220,6 +220,8 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _objectEvents =
     [
+        // A spell going to the graveyard as it resolves (a zone replacement's event, Game.ResolvesIntoGraveyard).
+        Game.ResolvesIntoGraveyard,
         "EntersTheBattlefield", "DealsNoncombatDamageEqualToToughness", "CountersRemoved", "TimeCounterRemovedWhileExiled", "EntersTransformed", "BecomesCrewed", "BecomesRenowned", "IsReturnedToHand", "DealsCombatDamageToEnchantedPlayer", "IsReturnedToYourHandFromTheBattlefield", "IsReturnedToAPlayersHand",
         "IsPutIntoAGraveyardFromAnywhereOtherThanTheBattlefield", "PutIntoAnOpponentsGraveyardFromTheirLibrary", "PutIntoExile", "ExiledFromYourGraveyard", "DealsDamageToACreatureOrOpponent", "PutIntoAGraveyardFromAnywhere", "IsReturnedToYourHand", "Evolves", "Trains", "EnlistsACreature", "Fights", "DealsDamageToOneOrMoreCreatures", "DealsCombatDamageToOneOrMoreBlockingCreatures", "BecomesSaddled", "BlocksTwoOrMoreCreatures", "DealsNoncombatDamageToAnOpponent", "ExiledFromGraveyardsOrTheBattlefield", "ControlLost", "ControlGained", "EntersOrTransforms", "Transforms", "TransformsInto", "EntersUntapped", "EntersFromAGraveyard", "EntersFromYourGraveyard", "EntersFromYourHand", "EntersFromExile", "BecomesTappedToPayATeamworkCost", "ExploitsACreature", "Mutates", "BecomesAttached", "BecomesUnattached", "Dies", "IsPutIntoAGraveyardFromTheBattlefield", "IsPutIntoAGraveyardFromAnywhere",
         "IsPutIntoAGraveyard", "LeavesTheBattlefield", "LeavesTheBattlefieldWithoutDying", "IsPutIntoExileFromTheBattlefield", "Attacks", "AttacksOrBlocks",
