@@ -124,7 +124,8 @@ public sealed partial class Game
             yield return new CastSpell(obj.Id, 0, Alternative: EscapeCast);
         if (obj.Card.Keywords.Contains("Retrace") && CanAffordToCast(obj, player) && AdditionalPayable(_retraceCost, player, obj.Id, 0))
             yield return new CastSpell(obj.Id, 0, Alternative: RetraceCast);
-        if (obj.Card.Keywords.Contains("JumpStart") && CanAffordToCast(obj, player) && AdditionalPayable(_jumpStartCost, player, obj.Id, 0))
+        // Its own jump-start, or one it's given there ("each instant and sorcery card in your graveyard that's exactly two colors has jump-start").
+        if ((obj.Card.Keywords.Contains("JumpStart") || Characteristics.Of(State, obj).HasKeyword("JumpStart")) && CanAffordToCast(obj, player) && AdditionalPayable(_jumpStartCost, player, obj.Id, 0))
             yield return new CastSpell(obj.Id, 0, Alternative: JumpStartCast);
         // Harmonize: from the graveyard for its harmonize cost, less the power of a creature tapped for it.
         if (HarmonizeCostOf(obj) is { } harmonize && HarmonizePayable(obj, player, harmonize))
