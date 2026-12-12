@@ -1119,8 +1119,9 @@ public sealed partial class Game
         }
 
         var noActivating = RestrictionsOn(player).Any(x => x.OrActivate);
-        // "Any player may activate this ability" lets others activate it too.
-        foreach (var obj in state.Battlefield.Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly)))))
+        // "Any player may activate this ability" lets others activate it too, "only the controller of the enchanted creature may" that player.
+        foreach (var obj in state.Battlefield.Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly))
+            || ControlsEnchanted(x, player) && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == EnchantedControllerOnly)))))
         {
             var traits = Characteristics.Of(state, obj);
             if (traits.LostAbilities || traits.Cant("Activate") || traits.Cant("ActivateNonMana"))
@@ -1144,8 +1145,11 @@ public sealed partial class Game
                     // "Only your opponents may activate this ability": not its controller.
                     case ActivatedAbility when limits.Any(t => t.Kind == OpponentsOnly) && !State.OpponentsOf(obj.Controller).Contains(player):
                         break;
+                    // "Only the controller of the enchanted creature may activate this ability."
+                    case ActivatedAbility when limits.Any(t => t.Kind == EnchantedControllerOnly) && !ControlsEnchanted(obj, player):
+                        break;
                     case ActivatedAbility activated when obj.Controller == player
-                        || limits.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly) && !Flatten(activated.Costs).Any(c => c is TapSelf or UntapSelf or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: Self } }):
+                        || limits.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly or EnchantedControllerOnly) && !Flatten(activated.Costs).Any(c => c is TapSelf or UntapSelf or ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: Self } }):
                         // Mana abilities that only tap are used as payment needs them; others ("{1}: add {r}", "sacrifice this: add {c}",
                         // "add {g} for each elf", which payment doesn't count) are activated for the pool.
                         if (activated.Effect is AddMana && ManaPayment.PaysAutomatically(activated))
@@ -1431,7 +1435,7 @@ public sealed partial class Game
     bool CanPayCosts(GameObject source, IReadOnlyList<Cost> costs, PlayerId player, Effect effect = null, bool convoke = false)
     {
         var traits = Characteristics.Of(State, source);
-        foreach (var cost in CostsAsPaid(costs, player).Concat(ActivationExtraCosts(source, effect, player)))
+        foreach (var cost in CostsAsPaid(costs, player, source).Concat(ActivationExtraCosts(source, effect, player)))
             switch (cost)
             {
                 case TapSelf:
@@ -1546,9 +1550,14 @@ public sealed partial class Game
     /// An activated ability's costs as <paramref name="player"/> pays them: with "you may pay {0} rather than pay cycling costs"
     /// standing, a cycling ability's cost is only discarding the card (paying nothing is never worse, so it's always taken).
     /// </summary>
-    List<Cost> CostsAsPaid(IReadOnlyList<Cost> costs, PlayerId player)
+    List<Cost> CostsAsPaid(IReadOnlyList<Cost> costs, PlayerId player, GameObject source = null)
     {
         var flat = Flatten(costs).ToList();
+        // "Pay enchanted creature's mana cost: …": that object's mana cost as it is now.
+        for (var i = 0; i < flat.Count; i++)
+            if (flat[i] is PayManaCostOf { Of: ObjectSelector named } && source is not null
+                && Resolver.Objects(named, EffectContext.Snapshot(State, player, source.Id)).Select(State.Object).FirstOrDefault(x => x is not null) is { } owner)
+                flat[i] = new PayMana([(owner.Card.ManaCost with { X = 0 }).ToString()]);
         return flat.Any(x => x is DiscardThis { Cycling: true }) && KeywordCostOffered(player, "Cycling") is PayMana { Symbols: ["{0}"] }
             ? flat.Where(x => x is DiscardThis).ToList()
             : flat;
@@ -1767,6 +1776,11 @@ public sealed partial class Game
 
     /// <summary>The activation limit of "only your opponents may activate this ability".</summary>
     public const string OpponentsOnly = "OpponentsOnly";
+
+    /// <summary>"Only the controller of the enchanted creature may activate this ability."</summary>
+    public const string EnchantedControllerOnly = "EnchantedControllerOnly";
+
+    bool ControlsEnchanted(GameObject aura, PlayerId player) => aura.AttachedTo is { } host && State.Object(host) is { Zone: Zone.Battlefield } on && on.Controller == player;
 
     /// <summary>The generic mana the cost of <paramref name="keyword"/> changes by for <paramref name="payer"/> under the standing rules about that keyword's costs (more is positive).</summary>
     internal int KeywordCostChange(PlayerId payer, string keyword)
@@ -2156,7 +2170,7 @@ public sealed partial class Game
         var x = 0;
         var xInCost = false;
         var convoke = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits cl && cl.Timings.Any(t => t.Kind == "Convoke");
-        var costsPaid = CostsAsPaid(ability.Costs, player).Concat(ActivationExtraCosts(obj, ability.Effect, player)).ToList();
+        var costsPaid = CostsAsPaid(ability.Costs, player, obj).Concat(ActivationExtraCosts(obj, ability.Effect, player)).ToList();
         if (costsPaid.OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
         {
             xInCost = true;
