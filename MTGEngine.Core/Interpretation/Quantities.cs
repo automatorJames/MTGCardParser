@@ -455,8 +455,9 @@ public static class Quantities
             // "Equal to the life paid as it entered", "where x is the life paid as this artifact entered": what its "pay any amount" paid.
             case Special { Kind: "AmountPaidAsEntered" }:
                 return ctx.Source is { } paidSrc && int.TryParse(ctx.State.Object(paidSrc)?.Chosen("AmountPaid"), out var paidAmount) ? paidAmount : 0;
+            // "The life you lost when it entered": a number noted on a permanent that has since left, as it last was.
             case Special { Kind: "ChosenNumber" }:
-                return ctx.Source is { } numSrc && int.TryParse(ctx.State.Object(numSrc)?.Chosen("Number"), out var chosenNum) ? chosenNum : ctx.LastAmount;
+                return ctx.Source is { } numSrc && int.TryParse(ctx.State.Object(numSrc)?.Chosen("Number") ?? ctx.State.LastKnownOf(numSrc)?.Chosen("Number"), out var chosenNum) ? chosenNum : ctx.LastAmount;
             case Special { Kind: "DifferentlyNamedDungeonsCompleted" }:
                 return ctx.State.Player(ctx.Controller).CompletedDungeonNames?.Count ?? 0;
             case Special { Kind: "LastDieRoll" }:

@@ -1168,7 +1168,7 @@ public sealed partial class Game
                         if (limits.Any(t => t.Kind == "XCantBeZero") && Flatten(activated.Costs).OfType<PayMana>().FirstOrDefault(m => ManaCost.Parse(string.Concat(m.Symbols)).X > 0) is { } xMana
                             && ManaPayment.MaxX(state, player, ActivationCost(obj, xMana, activated.Effect, player), new ManaPayment.Purpose(Activating: obj, Ability: activated.Effect)) < 1)
                             continue;
-                        if (!TargetsAvailable(TargetSlots.Of([activated.Effect]).ToList(), player, obj.Id))
+                        if (!TargetsAvailableForSomeX(activated, obj, player))
                             continue;
                         actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Describe(activated.Effect)));
                         break;
@@ -1341,6 +1341,24 @@ public sealed partial class Game
         while (x > 0 && !costs.All(cost => AdditionalPayable(cost, player, obj.Id, x)))
             x--;
         return x;
+    }
+
+    /// <summary>
+    /// Whether an activated ability has targets to choose: for "{X}: … target creature card with mana value X", with some X
+    /// that could be paid for (X is chosen before targets as it's activated); otherwise with X as 0.
+    /// </summary>
+    bool TargetsAvailableForSomeX(ActivatedAbility activated, GameObject obj, PlayerId player)
+    {
+        var slots = TargetSlots.Of([activated.Effect]).ToList();
+        if (TargetsAvailable(slots, player, obj.Id))
+            return true;
+        if (Flatten(activated.Costs).OfType<PayMana>().FirstOrDefault(m => ManaCost.Parse(string.Concat(m.Symbols)).X > 0) is not { } xMana)
+            return false;
+        var most = ManaPayment.MaxX(State, player, ActivationCost(obj, xMana, activated.Effect, player), new ManaPayment.Purpose(Activating: obj, Ability: activated.Effect));
+        for (var x = 1; x <= most; x++)
+            if (TargetsAvailable(slots, player, obj.Id, x))
+                return true;
+        return false;
     }
 
     bool TargetsAvailable(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0)
