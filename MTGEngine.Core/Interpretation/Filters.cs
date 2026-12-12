@@ -290,6 +290,7 @@ public static class Filters
                 "Colorless" => traits.Colors.Count == 0,
                 "Monocolored" => traits.Colors.Count == 1,
                 "ExactlyTwo" => traits.Colors.Count == 2,
+                "ExactlyThree" => traits.Colors.Count == 3,
                 "Multicolored" => traits.Colors.Count > 1,
                 "OneOrMoreColors" => traits.Colors.Count > 0,
                 _ => false,
