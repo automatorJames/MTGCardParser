@@ -393,7 +393,9 @@ public static class Reducer
                 var entering = moved.To == Zone.Battlefield;
                 // An object that changes zones is a new object: effects on the old one don't follow it. (A standing one is a
                 // rule its card only holds for the turn — a spell's "permanents enter tapped this turn" — and stays.)
-                if (state.Temporary.Any(x => x.Target == obj.Id && !x.Standing))
+                // But what changed a permanent spell's characteristics on the stack ("the copy gains haste") goes on applying to
+                // the permanent it becomes (400.7a).
+                if (!(entering && moved.From == Zone.Stack) && state.Temporary.Any(x => x.Target == obj.Id && !x.Standing))
                     next = next with { Temporary = next.Temporary.RemoveAll(x => x.Target == obj.Id && !x.Standing) };
                 // Nor do the old object's uses this turn: what it activated or triggered "once each turn" is not what the new one has done.
                 if (UsesOf(next, obj.Id) is { Count: > 0 } uses)
