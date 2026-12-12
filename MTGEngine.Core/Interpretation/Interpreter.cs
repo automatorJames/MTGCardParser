@@ -3538,7 +3538,13 @@ public static class Interpreter
                         }
                         bool FitsAny(GameObject x) => alternatives.Any(alt =>
                             Filters.Matches(state, (alt.Filter ?? new ObjectFilter()) with { Zone = null }, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx)
-                            || Filters.Matches(state, alt.Filter, x, searcher, ctx.Source, ctx: ctx));
+                            || Filters.Matches(state, alt.Filter, x, searcher, ctx.Source, ctx: ctx)
+                            // "Search its owner's graveyard, hand, and library for all cards with the same name": a card where it is.
+                            || x.Zone != Zone.Library && Filters.Matches(state, (alt.Filter ?? new ObjectFilter()) with { Zone = null }, x, searcher, ctx.Source, ctx: ctx)
+                            // ... the targeted card among them, as it has its own name.
+                            || alt.Filter?.With is { } with && with.OfType<SharesCharacteristic>().FirstOrDefault(p => p is { Characteristic: "Name", Negated: false }) is { } same
+                                && Resolver.Objects(same.With, ctx).Contains(x.Id)
+                                && Filters.Matches(state, alt.Filter with { Zone = null, With = with.Where(p => p != same).ToList() }, x, searcher, ctx.Source, ctx: ctx));
                         var library = Filters.DistinctBy(searched.Where(FitsAny), selector.Filter, state, x => x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                         var take = Math.Min(count, library.Count);
                         if (take == 0)
