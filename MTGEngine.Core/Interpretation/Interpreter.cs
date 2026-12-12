@@ -1773,6 +1773,9 @@ public static class Interpreter
                         : change.To.Position == "SecondFromTheTopOrBottom" ? (game.Decide(new YesNo(obj.Owner, $"Put {obj.Card.Name} second from the top of your library?")).Yes ? 1 : int.MaxValue)
                         : position;
                     var arriving = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield;
+                    // "Return it to the battlefield with one fewer revival counter on it": how many, judged before it moves (as it was).
+                    var entering = arriving ? (change.With?.OfType<PutCounters>() ?? []).Select(c => c.Counters?.Count is null or Fixed ? c
+                        : Quantities.Evaluate(c.Counters.Count, ctx with { Last = [TargetRef.Of(id)] }) is { } n ? c with { Counters = c.Counters with { Count = new Fixed(Math.Max(0, n)) } } : c).ToList() : [];
                     game.MoveToZone(id, zone, under, change.Tapped, at, attachTo: attachTo, attachToPlayer: attachToPlayer);
                     // "Return it to the battlefield transformed."
                     // It enters as its back face: a planeswalker there with that face's loyalty.
@@ -1791,7 +1794,7 @@ public static class Interpreter
                         game.Emit(new EnteredBlocking(id, atk.Id));
                     // "Return it to the battlefield with a finality counter on it", "… with two stun counters on it": on what arrived.
                     if (arriving && game.State.Object(id) is { Zone: Zone.Battlefield })
-                        foreach (var counters in change.With?.OfType<PutCounters>() ?? [])
+                        foreach (var counters in entering)
                             Execute(counters with { Objects = new Reference(null, "it") }, ctx with { TriggerSubject = null, Last = [TargetRef.Of(id)] });
                 }
                 var moved = objects.Where(x => !stayed.Contains(x)).Select(TargetRef.Of).ToImmutableList();
