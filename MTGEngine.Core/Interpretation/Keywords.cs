@@ -77,6 +77,9 @@ public static class Keywords
             // "From spells that are one or more colors": a colored spell (on the stack, or being cast), not a colored permanent.
             "SpellsThatAreOneOrMoreColors" => source.Zone != Zone.Battlefield && theirs.Colors.Count > 0,
             "InstantSpells" => theirs.Types.Contains("Instant"),
+            // "Protection from each of the exiled card's card types" (imprint): the card types of what was exiled with the holder.
+            "TheCardTypesOfTheExiledCard" => holder is not null && state.ExileLinkList.Where(x => x.Source == holder.Id).Select(x => state.Object(x.Card))
+                .Where(x => x is { Zone: Zone.Exile }).SelectMany(x => x.Card.Types).Any(theirs.Types.Contains),
             "SorcerySpells" => theirs.Types.Contains("Sorcery"),
             _ when quality.StartsWith(OfType, StringComparison.Ordinal) => theirs.Subtypes.Contains(quality[OfType.Length..]),
             _ when Colors.OfName(quality) is { } color => theirs.Colors.Contains(color),
