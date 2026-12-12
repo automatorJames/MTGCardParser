@@ -892,6 +892,11 @@ public sealed partial class Game
         if (withoutManaCost && !manaCostUnpaid)
             cost = cost.Without(spell.Card.ManaCost.WithX(0));
         var total = cost.AdjustGeneric(-reduction);
+        // "Each spell that would cost less than three mana to cast costs three mana to cast": after every other change, the
+        // shortfall in generic mana (Trinisphere).
+        foreach (var (effect, holder) in Characteristics.ActiveStatics(state))
+            if (effect is SpellCostFloor floor && Quantities.Evaluate(floor.Minimum, Context(holder.Controller, holder.Id)) is { } least && total.ManaValue < least)
+                total = total.AdjustGeneric(least - total.ManaValue);
         return ApplySpendRules(total, player, asSpell);
     }
 

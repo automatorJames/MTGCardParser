@@ -548,6 +548,9 @@ public sealed record DestructionRemovesDamage(Selector Objects) : Effect;
 /// </summary>
 public sealed record SharesKeywords(Selector Objects, Selector From, IReadOnlyList<string> Keywords) : Effect;
 
+/// <summary>"Each spell that would cost less than three mana to cast costs three mana to cast": the generic part makes up the difference.</summary>
+public sealed record SpellCostFloor(Quantity Minimum) : Effect;
+
 /// <summary>"Unlock a locked door of target Room you control", without paying; <see cref="OrLock"/> for "lock or unlock a door of".</summary>
 public sealed record UnlockDoors(Selector Rooms, bool OrLock = false) : Effect;
 
