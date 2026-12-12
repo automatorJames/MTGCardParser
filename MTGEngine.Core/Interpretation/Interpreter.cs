@@ -3433,6 +3433,8 @@ public static class Interpreter
                     game.Emit(new LibrarySearched(searchedBy ?? searcher));
                 List<TargetRef> found = [];
                 Dictionary<PlayerId, List<TargetRef>> foundBy = [];
+                // "Search your library for three cards and reveal them. Target opponent chooses one": "them" is what was found.
+                Dictionary<string, List<TargetRef>> foundAs = [];
                 foreach (var searcher in searching)
                     foreach (var wanted in (search.Wanted ?? []).SelectMany(w => w is Union { Conjunction: Connective.And, Members: { } parts } ? parts : [w]))
                     {
@@ -3476,11 +3478,20 @@ public static class Interpreter
                         if (chosen.Count < least)
                             chosen.AddRange(library.Where(x => !chosen.Contains(x)).Take(least - chosen.Count));
                         found.AddRange(chosen);
+                        if (selector.Binding is { } foundName)
+                            (foundAs.TryGetValue(foundName, out var named) ? named : foundAs[foundName] = []).AddRange(chosen);
                         if (!foundBy.TryGetValue(searcher, out var theirs))
                             foundBy[searcher] = theirs = [];
                         theirs.AddRange(chosen);
                     }
                 ctx = ctx with { Affected = found.ToImmutableList(), Last = found.Count > 0 ? found.ToImmutableList() : ctx.Last };
+                if (foundAs.Count > 0)
+                {
+                    var withFound = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
+                    foreach (var (name, cards) in foundAs)
+                        withFound[name] = cards.ToImmutableList();
+                    ctx = ctx with { Bindings = withFound };
+                }
                 // "Its controller may search their library for a basic land card, put that card onto the battlefield": what another
                 // player finds and puts onto the battlefield is under that player's control, each player's cards their own.
                 if (search.Placement is not null && foundBy.Keys.Any(x => x != ctx.Controller)
