@@ -17,6 +17,16 @@ public static class Choices
     /// <summary>"Basic lands of the first chosen type": of the first of two land types chosen.</summary>
     public const string OfTheFirstChosenType = "OfTheFirstChosenType";
 
+    /// <summary>"As this artifact enters, choose two colors": two different ones, recorded together as the chosen "Color", comma-joined.</summary>
+    public const string TwoColors = "TwoColors";
+
+    /// <summary>"Gain 1 life for each of the chosen colors it is": how many of the colors chosen for <paramref name="holder"/> the characteristics have.</summary>
+    public const string NumberOfTheChosenColors = "NumberOfTheChosenColors";
+
+    /// <summary>The colors recorded as chosen for <paramref name="holder"/>: one, or several where more were chosen ("choose two colors").</summary>
+    public static IEnumerable<Color> ChosenColors(GameObject holder) =>
+        (holder?.Chosen("Color") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Colors.OfName).Where(x => x is not null).Select(x => x.Value);
+
     /// <summary>"You and an opponent each choose a card name": the second player's name, kept beside the first's ("CardName").</summary>
     public const string SecondCardName = "SecondCardName";
 
@@ -47,7 +57,7 @@ public static class Choices
         var state = ctx.State;
         IEnumerable<string> options = kind switch
         {
-            "Color" => Colors.All.Select(x => x.ToString()),
+            "Color" or TwoColors => Colors.All.Select(x => x.ToString()),
             "BasicLandType" or TwoBasicLandTypes => _basicLandTypes,
             "LandType" => _basicLandTypes.Concat(state.Objects.Values.Where(x => x.Card.IsLand).SelectMany(x => x.Card.Subtypes).Distinct().Order(StringComparer.Ordinal)),
             "CardType" => _cardTypes,
@@ -103,7 +113,7 @@ public static class Choices
             case OfTheFirstChosenType:
                 return holder?.Chosen(FirstLandType) is { } first && traits.Subtypes.Contains(first);
             case "OfTheChosenColor" or "OfThatColor":
-                return Colors.OfName(holder?.Chosen("Color")) is { } color && traits.Colors.Contains(color);
+                return ChosenColors(holder).Any(traits.Colors.Contains);
             case "Name" or "WithTheChosenName" or "OfTheChosenName":
                 return Filters.HasName(obj, holder?.Chosen("CardName")) || Filters.HasName(obj, holder?.Chosen(SecondCardName));
             // "With mana value of the chosen quality": odd or even, zero being even.

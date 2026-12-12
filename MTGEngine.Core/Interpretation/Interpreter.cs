@@ -4292,6 +4292,18 @@ public static class Interpreter
                 }
                 return ctx;
             }
+            // "As this artifact enters, choose two colors": two different ones, recorded together as the chosen color.
+            if (kind == Choices.TwoColors)
+            {
+                var first = options[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose the first color", options)).Index, 0, options.Count - 1)];
+                var rest = options.Remove(first);
+                var second = rest[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose the second color", rest)).Index, 0, rest.Count - 1)];
+                game.Emit(new ChoiceMade(chooser, "Color", first));
+                game.Emit(new ChoiceMade(chooser, "Color", second));
+                if (ctx.Source is { } holder)
+                    game.Emit(new ChoiceRecorded(holder, "Color", first + "," + second));
+                return ctx;
+            }
             var choosers = Resolver.Players(choose.Chooser, ctx);
             if (choosers.Count > 1)
             {

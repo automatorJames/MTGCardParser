@@ -353,6 +353,12 @@ public static class Quantities
                 if (obj is { Zone: not Zone.Battlefield } gone && characteristic.Characteristic is "Power" or "Toughness"
                     && ctx.State.LastKnownOf(gone.Id) is { } known && known.ZoneChangeCount == gone.ZoneChangeCount - 1)
                     obj = known;
+                if (obj is not null && characteristic.Characteristic == Choices.NumberOfTheChosenColors)
+                {
+                    var chooserOf = ctx.Source is { } source ? ctx.State.Object(source) ?? ctx.State.LastKnownOf(source) : null;
+                    var colors = Characteristics.Of(ctx.State, obj).Colors;
+                    return Choices.ChosenColors(chooserOf).Distinct().Count(colors.Contains);
+                }
                 return obj is null ? null : Filters.CharacteristicValue(characteristic.Characteristic, obj, Characteristics.Of(ctx.State, obj));
             }
             // "Your starting life total".
