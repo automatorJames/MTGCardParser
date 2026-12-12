@@ -64,6 +64,14 @@ public sealed partial class Game
     /// <summary>The attackers that stay declared once the active player has paid, or not, each attack tax on them.</summary>
     ImmutableList<ObjectId> AfterAttackTaxes(ImmutableList<ObjectId> attackers, PlayerId active, IReadOnlyDictionary<ObjectId, TargetRef> targets)
     {
+        var outer = Filters.DeclaringAttackers;
+        Filters.DeclaringAttackers = [.. attackers];
+        try { return AttackTaxesPaid(attackers, active, targets); }
+        finally { Filters.DeclaringAttackers = outer; }
+    }
+
+    ImmutableList<ObjectId> AttackTaxesPaid(ImmutableList<ObjectId> attackers, PlayerId active, IReadOnlyDictionary<ObjectId, TargetRef> targets)
+    {
         foreach (var (tax, restriction, source) in CombatTaxes("Attack").ToList())
         {
             var covered = attackers.Select(State.Object).Where(x => x is not null && Taxed(restriction, source, x, attacking: true, targets.TryGetValue(x.Id, out var at) ? at : null)).Select(x => x.Id).ToList();
@@ -77,6 +85,14 @@ public sealed partial class Game
 
     /// <summary>The blocks that stay declared once the defender has paid, or not, each block tax on them: on the blocker ("can't block unless"), or on the attacker ("can't be blocked unless").</summary>
     List<(ObjectId Blocker, ObjectId Attacker)> AfterBlockTaxes(List<(ObjectId Blocker, ObjectId Attacker)> blocks, PlayerId defender)
+    {
+        var outer = Filters.DeclaringBlockers;
+        Filters.DeclaringBlockers = [.. blocks.Select(x => x.Blocker)];
+        try { return BlockTaxesPaid(blocks, defender); }
+        finally { Filters.DeclaringBlockers = outer; }
+    }
+
+    List<(ObjectId Blocker, ObjectId Attacker)> BlockTaxesPaid(List<(ObjectId Blocker, ObjectId Attacker)> blocks, PlayerId defender)
     {
         foreach (var (tax, restriction, source) in CombatTaxes("Block").ToList())
         {

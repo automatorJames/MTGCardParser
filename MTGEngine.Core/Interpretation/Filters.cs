@@ -266,6 +266,13 @@ public static class Filters
         };
     }
 
+    /// <summary>
+    /// The creatures being declared as attackers or blockers while their taxes are paid (Game.AfterAttackTaxes): "an untapped creature
+    /// you control not declared as an attacking or blocking creature this combat" isn't one of them.
+    /// </summary>
+    [ThreadStatic] internal static HashSet<ObjectId> DeclaringAttackers;
+    [ThreadStatic] internal static HashSet<ObjectId> DeclaringBlockers;
+
     public static bool QualifierMatches(Qualifier qualifier, GameObject obj, Characteristics traits, ObjectId? source, GameState state = null, EffectContext ctx = null)
     {
         var holds = qualifier.Vocabulary switch
@@ -295,8 +302,8 @@ public static class Filters
             "CardState" => qualifier.Quality switch { "FaceDown" => obj.FaceDown, "FaceUp" => !obj.FaceDown, "Foretold" => obj.Chosen("ForetoldTurn") is not null, _ => false },
             "CombatState" => qualifier.Quality switch
             {
-                "Attacking" => obj.Attacking,
-                "Blocking" => obj.Blocking is not null,
+                "Attacking" => obj.Attacking || DeclaringAttackers?.Contains(obj.Id) == true,
+                "Blocking" => obj.Blocking is not null || DeclaringBlockers?.Contains(obj.Id) == true,
                 "Blocked" => state is not null && History.WasBlocked(state, obj.Id),
                 "Unblocked" => obj.Attacking && (state is null || !History.WasBlocked(state, obj.Id)),
                 // "As long as it's attacking alone": attacking, and no other creature is.
