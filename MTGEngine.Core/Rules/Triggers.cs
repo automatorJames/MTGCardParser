@@ -25,6 +25,13 @@ public static class Triggers
             node is IsInZone { Object: Self, Place.Zone: "Graveyard" }
             || node is ObjectSelector { Filter: { Zone.Zone: "Graveyard", With: { } with } } && with.Any(w => w is Related { Relation: Relation.Is, To: Self })));
 
+    /// <summary>
+    /// Whether a graveyard ability works on the battlefield as well: its condition names this card there too ("if this card is in
+    /// your graveyard or on the battlefield", "triggers only if this is on the battlefield or if this is in your graveyard and …").
+    /// </summary>
+    static bool AlsoOnBattlefield(TriggeredAbility ability) =>
+        ability.If is Or { Conditions: var either } && either.Any(c => c is IsInZone { Object: Self, Place.Zone: nameof(Zone.Battlefield) });
+
     static bool OwnEvent(Event trigger) => trigger is ObjectEvent { Subject: Self } || trigger is EitherEvent either && either.Events.Any(OwnEvent);
 
     static bool HasGraveyardTriggers(CardDefinition card) =>
@@ -131,7 +138,8 @@ public static class Triggers
                 if (ReferenceEquals(source, raisedUp) && ability.Trigger is not ObjectEvent { Events: ["PutIntoYourHandFromYourGraveyard"] })
                     continue;
                 // An ability about "this card in your graveyard" works there and nowhere else.
-                if (WorksFromGraveyard(ability) != inGraveyards.Contains(source.Id) && (inGraveyards.Contains(source.Id) || source.Zone == Zone.Battlefield))
+                if (WorksFromGraveyard(ability) != inGraveyards.Contains(source.Id) && (inGraveyards.Contains(source.Id) || source.Zone == Zone.Battlefield)
+                    && !(source.Zone == Zone.Battlefield && AlsoOnBattlefield(ability)))
                     continue;
                 // An ability about "this card is suspended" likewise works in exile and nowhere else.
                 if (WorksWhileSuspended(ability) != suspendedCards.Contains(source.Id) && (suspendedCards.Contains(source.Id) || source.Zone == Zone.Battlefield))
