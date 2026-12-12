@@ -386,7 +386,7 @@ public static class Quantities
             case Special { Kind: "TimesAdditionalCostPaid" }:
                 return ctx.Source is { } paidSpell ? (ctx.State.Object(paidSpell) ?? ctx.State.LastKnownOf(paidSpell))?.CastWith?.Count(x => x.StartsWith(Game.TimesPaidPrefix, StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "TimesKicked" }:
-                return ctx.Source is { } kickedSpell ? ctx.State.Object(kickedSpell)?.CastWith?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
+                return ctx.Source is { } kickedSpell ? (ctx.State.Object(kickedSpell)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "X" }:
                 return ctx.X;
             case Special { Kind: "ThatMany" or "ThatMuch" or "ThatNumber" }:

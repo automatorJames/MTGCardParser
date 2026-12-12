@@ -7,6 +7,9 @@ namespace MTGEngine.Core;
 /// </summary>
 public sealed partial class Game
 {
+    /// <summary>The options (kicks, alternatives) of the spell being cast, while its targets are chosen; null otherwise.</summary>
+    public ImmutableHashSet<string> CastingOptions { get; private set; }
+
     /// <summary>The subtypes of the permanents whose mana abilities made the mana waiting in a player's pool: what was activated since the pool was last empty.</summary>
     /// <summary>
     /// What the mana spent on a spell does as it's cast: "if that mana is spent on an instant or sorcery spell, that spell can't
@@ -69,6 +72,7 @@ public sealed partial class Game
             x = free ? stated : Math.Max(0, Math.Min(stated, maxX));
         var mana = free || alternative >= 0 || alternative is Flashback or MadnessCast or ForetoldCast or PlottedCast or DisturbCast || KeywordCast(card, alternative) is not null || alternative == HarmonizeCast ? ManaCost.Free : card.ManaCost.WithX(x);
         var options = ImmutableHashSet.CreateBuilder<string>();
+        CastingOptions = null;
         if (also is not null)
             options.Add(also);
         var lifeInstead = 0;
@@ -345,7 +349,11 @@ public sealed partial class Game
                 }
         // Bestowed, it's an aura spell with enchant creature.
         var slots = options.Contains("FaceDown") ? [] : options.Contains("Bestowed") ? [_bestowSlot] : options.Contains("Mutated") ? [_mutateSlot] : card.IsPermanentCard ? SpellSlots(card) : TargetSlots.Of(effects).ToList();
-        var targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0, flagbearers: true);
+        // Targets are chosen after the optional costs are decided (601.2b–c): "for each time this spell was kicked" counts them.
+        CastingOptions = options.ToImmutable();
+        ImmutableList<TargetRef> targets;
+        try { targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0, flagbearers: true); }
+        finally { CastingOptions = null; }
         if (targets is null)
             return;
         var targetCounts = _lastTargetCounts;

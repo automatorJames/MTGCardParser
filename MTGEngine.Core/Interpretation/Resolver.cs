@@ -858,7 +858,9 @@ public static class TargetSlots
                         // "Each of one or two target creatures": up to two, at least one.
                         yield return new TargetSlot(objects, objects.Binding, objects.UpTo || objects.Count is Special { Kind: "AnyNumber" },
                             objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
-                            objects.Count is Variable { Name: "X" or "x" } variable ? defined.GetValueOrDefault(objects) ?? variable : null, choosers.GetValueOrDefault(objects));
+                            objects.Count is Variable { Name: "X" or "x" } variable ? defined.GetValueOrDefault(objects) ?? variable
+                            // "Choose target creature, then another target creature for each time this spell was kicked": counted as it's cast.
+                            : objects.Count is Arithmetic or Special { Kind: "TimesKicked" } ? objects.Count : null, choosers.GetValueOrDefault(objects));
                         break;
                     case KeywordAction { Actions: [{ Keyword: "Earthbend" }, ..] } when Fresh(KeywordActions.EarthbendTarget, null):
                         yield return new TargetSlot(KeywordActions.EarthbendTarget, null, false, 1);
