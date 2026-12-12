@@ -1949,10 +1949,10 @@ public static class Interpreter
 
             case Mill mill:
             {
-                var count = Quantities.Evaluate(mill.Count, ctx) ?? 1;
                 List<TargetRef> affected = [];
                 foreach (var player in Resolver.Players(mill.Player, ctx))
-                    foreach (var id in game.State.Player(player).Library.Take(game.MillInstead(player, count)).ToList())
+                    // "Defending player mills half their library": counted for the player milling.
+                    foreach (var id in game.State.Player(player).Library.Take(game.MillInstead(player, Quantities.Evaluate(mill.Count, ctx with { Acting = player }) ?? 1)).ToList())
                     {
                         game.Emit(new Milled(player, id));
                         game.MoveToZone(id, Zone.Graveyard);
