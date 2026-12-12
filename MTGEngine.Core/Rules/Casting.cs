@@ -1327,7 +1327,7 @@ public sealed partial class Game
                         return true;
                     // Behold a dragon: choose a dragon you control or reveal a dragon card from your hand.
                     case KeywordAction { Actions: [{ Keyword: "Behold" }], Objects: ObjectSelector beheld }:
-                        return KeywordActions.Beholdable(beheld, ctx).Count > 0;
+                        return KeywordActions.Beholdable(beheld, ctx).Count >= KeywordActions.BeholdCount(beheld, ctx);
                     // "… and exile it": what the step before chose.
                     case Exile { Objects: Reference } or ChangeZone { Objects: Reference }:
                         return true;

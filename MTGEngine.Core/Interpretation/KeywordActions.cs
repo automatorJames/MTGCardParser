@@ -10,6 +10,10 @@ public static class KeywordActions
         Abilities: [new LoyaltyAbility(new Fixed(-1), new KeywordAction([new KeywordInstance("Surveil", new Fixed(1))])), new LoyaltyAbility(new Fixed(-3), new Draw(new PlayerSelector(PlayerKind.You), new Fixed(1)))]);
 
     /// <summary>What a player could behold: a permanent they control, or a card in their hand, that matches.</summary>
+    /// <summary>How many to behold: one, or as many as "behold three elementals" counts.</summary>
+    public static int BeholdCount(ObjectSelector beheld, EffectContext ctx) =>
+        beheld is { Quantifier: Quantifier.Count, Count: { } count } ? Math.Max(1, Quantities.Evaluate(count, ctx) ?? 1) : 1;
+
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
         ctx.State.Battlefield.Where(x => x.Controller == ctx.Controller && Filters.Matches(ctx.State, beheld.Filter, x, ctx.Controller, ctx.Source, ctx: ctx))
             .Concat(ctx.State.InZone(Zone.Hand, ctx.Controller).Where(x => x.Id != ctx.Source && Resolver.PoolMatches(beheld.Filter, x, ctx)))
@@ -220,6 +224,15 @@ public static class KeywordActions
                     var candidates = Beholdable(beheld, ctx);
                     if (candidates.Count == 0)
                         break;
+                    // "Behold three elementals": that many different ones.
+                    var wanted = Math.Min(candidates.Count, BeholdCount(beheld, ctx));
+                    if (wanted > 1)
+                    {
+                        var several = game.Decide(new ChooseTargets(ctx.Controller, "Behold", candidates, wanted, wanted)).Targets?.Where(candidates.Contains).Distinct().Take(wanted).ToList() ?? [];
+                        several.AddRange(candidates.Except(several).Take(wanted - several.Count));
+                        ctx = ctx with { Last = [.. several], Affected = [.. several] };
+                        break;
+                    }
                     var chosen = candidates.Count == 1 ? candidates[0] : game.Decide(new ChooseTargets(ctx.Controller, "Behold", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
                     ctx = ctx with { Last = [chosen], Affected = [chosen] };
                     break;
