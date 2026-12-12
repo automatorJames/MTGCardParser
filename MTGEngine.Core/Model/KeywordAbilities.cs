@@ -210,10 +210,15 @@ public static class KeywordAbilities
             // graveyard: return this card transformed under its owner's control. Craft only as a sorcery." The material is a card type or a subtype.
             case "Craft" when keyword.Cost is { } cost:
             {
-                var qualifier = TypeQualifier(keyword.Parameter ?? "artifact");
+                // "Craft with one or more dinosaurs": any number of them, at least one.
+                var parameter = keyword.Parameter ?? "artifact";
+                var oneOrMore = parameter.StartsWith("one or more ", StringComparison.OrdinalIgnoreCase);
+                if (oneOrMore)
+                    parameter = parameter["one or more ".Length..].TrimEnd('s');
+                var qualifier = TypeQualifier(parameter);
                 var materials = new ObjectSelector(Quantifier.Count,
                     new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Any), nameof(ObjectKind))], Qualifiers: [qualifier], Zone: new ZoneRef($"{nameof(Zone.Battlefield)}/{nameof(Zone.Graveyard)}", new PlayerSelector(PlayerKind.You))),
-                    new Fixed(1), Other: true);
+                    oneOrMore ? new Special("OneOrMore") : new Fixed(1), Other: true);
                 yield return new ActivatedAbility([cost, new ActionCost(new Exile(new Self())), new ActionCost(new Exile(materials))],
                     new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield)), UnderControlOf: new PlayerSelector(PlayerKind.OwnerOf, new Self()), States: ["Transformed"]));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);

@@ -378,6 +378,11 @@ public static class Quantities
                 return ctx.Source is { } mutating ? ctx.Game?.TimesMutated(mutating) ?? 0 : 0;
             // "For each time it was kicked": how many times the kicker or multikicker was paid as the spell was cast.
             // "For each additional {1}{g} you paid": the times an additional cost paid any number of times was (Game.PlanAdditional).
+            // "The mana value of the exiled card used to craft it", "the total power of the exiled cards used to craft it".
+            case Special { Kind: "ManaValueOfCraftMaterials" }:
+                return CraftMaterials(ctx).Sum(x => x.Card.ManaCost.ManaValue);
+            case Special { Kind: "TotalPowerOfCraftMaterials" }:
+                return CraftMaterials(ctx).Sum(x => x.Card.Power ?? 0);
             case Special { Kind: "TimesAdditionalCostPaid" }:
                 return ctx.Source is { } paidSpell ? (ctx.State.Object(paidSpell) ?? ctx.State.LastKnownOf(paidSpell))?.CastWith?.Count(x => x.StartsWith(Game.TimesPaidPrefix, StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "TimesKicked" }:
@@ -614,6 +619,15 @@ public static class Quantities
             default:
                 return null;
         }
+    }
+
+    /// <summary>The cards exiled to craft the source, as it is now (Game.CraftedInto): none if it wasn't crafted, or has moved since.</summary>
+    static IEnumerable<GameObject> CraftMaterials(EffectContext ctx)
+    {
+        if (ctx.Source is not { } id || ctx.State.Object(id) is not { } crafted)
+            return [];
+        var mark = $"{id.Value}:{crafted.ZoneChangeCount}";
+        return ctx.State.Objects.Values.Where(x => x.Chosen(Game.CraftedInto) == mark);
     }
 }
 

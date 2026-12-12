@@ -1198,7 +1198,8 @@ public static class Triggers
                 // "Whenever this equipment becomes unattached from a permanent, destroy that permanent": what it was attached to is bound, and what it's about.
                 "BecomesUnattached" when evt is Attached { To: null } detached && before.Object(detached.Attachment)?.AttachedTo is { } wasOn =>
                     Subject(trigger, detached.Attachment, source, after, before) is { Fires: true } m7 ? m7 with { Bound = wasOn, Subject = trigger.Subject is Self ? TargetRef.Of(wasOn) : m7.Subject } : null,
-                "Transforms" or "EntersOrTransforms" or "TransformsInto" when evt is Transformed transformed =>
+                // A permanent transforms; a card turned over as it's put onto the battlefield transformed enters transformed instead.
+                "Transforms" or "EntersOrTransforms" or "TransformsInto" when evt is Transformed transformed && before.Object(transformed.Object)?.Zone is Zone.Battlefield or Zone.Stack =>
                     Subject(trigger, transformed.Object, source, after, before),
                 // "When this creature exploits a creature": the exploit sacrificed something; "that creature" is what was sacrificed.
                 // "Whenever a creature you control exploits a nontoken creature": what was sacrificed, as it last was.

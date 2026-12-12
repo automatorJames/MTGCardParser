@@ -2289,6 +2289,11 @@ public sealed partial class Game
             }
         }
         finally { _activatingCraft = prevCraft; }
+        // "The exiled cards used to craft it": each material marked with the crafted card as it will be once returned
+        // (exiled now, it comes back with one more zone change), read by Quantities.CraftMaterials.
+        if (obj.Card.Keywords.Contains("Craft") && ability.Effect is ChangeZone { States: ["Transformed"] } && State.Object(source) is { } crafting)
+            foreach (var material in paid.Where(x => x.IsObject && x.Object.Value != source).Select(x => x.Object.Value).Distinct())
+                Emit(new ChoiceRecorded(material, CraftedInto, $"{source.Value}:{crafting.ZoneChangeCount + 1}"));
         // What the costs took, for "the sacrificed creature's power", "the discarded card's mana value".
         bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(costBindings).SetItem("#cost", paid.ToImmutableList());
 
@@ -4027,6 +4032,9 @@ public sealed partial class Game
     }
 
     bool _activatingCraft;
+
+    /// <summary>Recorded on a card exiled to craft another: that card, as "id:zone changes" once it's back transformed.</summary>
+    public const string CraftedInto = "CraftedInto";
 
     /// <summary>Whether <paramref name="player"/> automatically wins their first coin flip(s) each turn (e.g. Edgar, King of Figaro).</summary>
     public bool FirstCoinFlipWins(PlayerId player)

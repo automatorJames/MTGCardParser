@@ -1793,10 +1793,13 @@ public static class Interpreter
                     // "Return it to the battlefield with one fewer revival counter on it": how many, judged before it moves (as it was).
                     var entering = arriving ? (change.With?.OfType<PutCounters>() ?? []).Select(c => c.Counters?.Count is null or Fixed ? c
                         : Quantities.Evaluate(c.Counters.Count, ctx with { Last = [TargetRef.Of(id)] }) is { } n ? c with { Counters = c.Counters with { Count = new Fixed(Math.Max(0, n)) } } : c).ToList() : [];
+                    // "Return it to the battlefield transformed": turned over before it arrives, so it enters as its back face
+                    // (the back's enters triggers, not the front's, see it arrive).
+                    var enterTransformed = zone == Zone.Battlefield && change.States?.Contains("Transformed") == true;
+                    var turnedFirst = enterTransformed && arriving && game.Transform(id, toBack: true);
                     game.MoveToZone(id, zone, under, change.Tapped, at, attachTo: attachTo, attachToPlayer: attachToPlayer);
-                    // "Return it to the battlefield transformed."
                     // It enters as its back face: a planeswalker there with that face's loyalty.
-                    if (zone == Zone.Battlefield && change.States?.Contains("Transformed") == true && game.Transform(id, toBack: true)
+                    if (enterTransformed && (turnedFirst || game.Transform(id, toBack: true))
                         && arriving && game.State.Object(id) is { Zone: Zone.Battlefield, Card: { IsPlaneswalker: true, Loyalty: { } loyalty } } turned && turned.CountersOf("loyalty") == 0)
                         game.Emit(new CountersChanged(id, "loyalty", loyalty));
                     // "Put it onto the battlefield tapped and attacking", "return it … tapped and attacking": attacking in the combat
