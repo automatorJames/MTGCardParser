@@ -3447,13 +3447,19 @@ public static class Interpreter
                 }
                 // "Exile each creature that crewed it this turn. Return them … at the beginning of the next end step": "those" is all of them.
                 // "Target opponent chooses any number of creatures they control. During that player's next turn, the chosen creatures …": carry ctx.Chosen even when 0 or 1.
-                var all = bound is null && acted is { Count: > 1 } && MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<ObjectSelector>().Any(x => x.Quantifier == Quantifier.Those) ? acted
+                // "Exile the top x cards … at the beginning of your next end step, … for each of those cards that are still exiled": a
+                // binding of several is all of them, not the first.
+                var all = bound is { Count: > 1 } && named.Count > 0 ? bound
+                    : bound is null && acted is { Count: > 1 } && MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<ObjectSelector>().Any(x => x.Quantifier == Quantifier.Those) ? acted
                     : ctx.Chosen is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is ObjectSelector { Quantifier: Quantifier.Those } or Qualifier { Vocabulary: "Provenance", Quality: "Chosen" }) ? ctx.Chosen
                     : null;
                 // "There's an additional combat phase …. At the beginning of that combat": the combat this effect added, not merely the next.
                 int? atCombat = delayed.When is PhaseEvent { At: { Phase: "CombatPhase" or "Combat", Part: "Beginning", Next: true } } && game.AddedCombat is { } addedCombat
                     && addedCombat.Turn == state.Turn && addedCombat.Source == ctx.Source ? addedCombat.Combat : null;
-                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, atCombat is null ? expires : state.Turn, Subjects: all, AtCombat: atCombat)));
+                // … and the binding that named them names all of them then too.
+                var carried = bound is { Count: > 1 } ? named.Where(b => ctx.Binds.TryGetValue(b, out var held) && held.Count > 0).ToImmutableDictionary(b => b, b => ctx.Binds[b]) : null;
+                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, atCombat is null ? expires : state.Turn, Subjects: all, AtCombat: atCombat,
+                    Bindings: carried is { Count: > 0 } ? carried : null)));
                 return ctx;
             }
 

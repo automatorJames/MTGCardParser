@@ -447,6 +447,9 @@ public static class Resolver
         if (filter.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among) is { } among)
         {
             var named = Objects(among.To, ctx);
+            // "Each of those cards that are still exiled": among them, only those still where the filter says.
+            if (named.Count > 0 && filter.Zone is { Zone: { } where } && Enum.TryParse<Zone>(where, out var zone))
+                return named.Where(id => ctx.State.Object(id)?.Zone == zone).ToImmutableList();
             return named.Count > 0 ? named : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         }
         // "You may cast a spell from among them": what the step before looked at, revealed or exiled; "from among cards exiled with this".
