@@ -1257,8 +1257,10 @@ public sealed record Characteristics(
         objects switch
         {
             Union union => union.Members.Count > 0 && union.Members.All(ReachesElsewhere),
-            ObjectSelector { Quantifier: Quantifier.All, Filter: { With: null or { Count: 0 }, Zone: null, Qualifiers: { Count: > 0 } qualities, Kinds: [{ Value: "Spell" or "Card" } kind], Controller: { Player: PlayerSelector { Kind: PlayerKind.You } } } } =>
-                (kind.Value == "Spell" || qualities.Any(x => x is { Quality: NotOnTheBattlefield, Negated: false }))
+            // "All cards that aren't on the battlefield, spells, and permanents are colorless": with no controller, everyone's.
+            ObjectSelector { Quantifier: Quantifier.All, Filter: { With: null or { Count: 0 }, Zone: null, Kinds: [{ Value: "Spell" or "Card" } kind], Controller: null or { Player: PlayerSelector { Kind: PlayerKind.You } } } filter } =>
+                (filter.Qualifiers ?? []) is var qualities
+                && (kind.Value == "Spell" || qualities.Any(x => x is { Quality: NotOnTheBattlefield, Negated: false }))
                 && qualities.All(x => x.Quality is NotOnTheBattlefield or "Permanent" && !x.Negated || _cardTypes.Contains(x.Quality)),
             _ => false,
         };
@@ -1271,8 +1273,10 @@ public sealed record Characteristics(
         objects switch
         {
             Union union => union.Members.Any(member => AppliesElsewhere(member, source, obj)),
-            ObjectSelector { Filter: { Kinds: [{ Value: var kind }], Qualifiers: var qualities } } when ReachesElsewhere(objects) =>
-                (kind == "Spell" ? obj.Zone == Zone.Stack && obj.Controller == source.Controller : obj.Zone is Zone.Hand or Zone.Library or Zone.Graveyard or Zone.Exile && obj.Owner == source.Controller)
+            ObjectSelector { Filter: { Kinds: [{ Value: var kind }], Qualifiers: var named, Controller: var controlled } } when ReachesElsewhere(objects) =>
+                (named ?? []) is var qualities
+                && (kind == "Spell" ? obj.Zone == Zone.Stack && (controlled is null || obj.Controller == source.Controller)
+                    : obj.Zone is Zone.Hand or Zone.Library or Zone.Graveyard or Zone.Exile && (controlled is null || obj.Owner == source.Controller))
                 && !obj.FaceDown
                 && qualities.All(x => x.Quality switch
                 {
