@@ -156,6 +156,9 @@ public sealed record AttachToPlayerAsTransforms() : Effect;
 /// what "if the player guessed wrong" reads.</summary>
 public sealed record GuessWhether(Selector Player, Condition Statement) : Effect;
 
+/// <summary>"If this enchantment leaves the battlefield, this effect continues until end of turn": its standing rules outlast it until the turn ends.</summary>
+public sealed record LingersUntilEndOfTurn() : Effect;
+
 /// <summary>"During your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though they haven't been activated."</summary>
 public sealed record ExhaustAgain(Selector Player) : Effect;
 

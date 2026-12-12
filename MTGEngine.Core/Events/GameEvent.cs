@@ -759,6 +759,9 @@ public static class Reducer
                 return state.Object(ended.Object) is { CopyLayers: not null } layered ? state.WithObject(CopyLayer.Without(layered, layer => layer == ended.Layer)) : state;
 
             case TemporaryEffectsExpired expired:
+                // A lingering stand-in for a permanent's standing rules goes as the turn's effects end.
+                foreach (var stand in state.Objects.Values.Where(x => x.Zone == Zone.Command && int.TryParse(x.Chosen(Game.LingersUntilTurn), out var through) && through <= expired.Turn).ToList())
+                    state = state with { Objects = state.Objects.Remove(stand.Id) };
                 return state with
                 {
                     Temporary = state.Temporary.RemoveAll(x => x.UntilEndOfTurn is { } until && until <= expired.Turn),

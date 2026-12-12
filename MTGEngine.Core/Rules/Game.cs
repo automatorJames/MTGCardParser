@@ -94,6 +94,9 @@ public sealed partial class Game
     /// <summary>Whether the last coin flip was won, for "if you win the flip".</summary>
     public bool WonLastFlip { get; set; }
 
+    /// <summary>The turn a lingering stand-in (<see cref="LingersUntilEndOfTurn"/>) lasts through.</summary>
+    public const string LingersUntilTurn = "LingersUntilTurn";
+
     /// <summary>Whether the last guess (<see cref="GuessWhether"/>) was right; null before any.</summary>
     public bool? GuessedRight { get; set; }
 
@@ -3605,6 +3608,16 @@ public sealed partial class Game
             Shuffle(obj.Owner);
         if (redirect.Then is { } then && redirect.Holder is { } holder)
             Interpreter.Execute(then, new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Last: [TargetRef.Of(id)]));
+
+        // "If this enchantment leaves the battlefield, this effect continues until end of turn": its standing rules, held in the
+        // command zone by a stand-in that goes when the turn's effects end (TemporaryEffectsExpired).
+        if (obj.Zone == Zone.Battlefield && zone != Zone.Battlefield && !obj.FaceDown && obj.Card.Abilities.Any(x => x is EffectLine { Effect: LingersUntilEndOfTurn }))
+        {
+            var lingering = new ObjectId(State.NextObjectId);
+            var held = obj.Card with { Types = ["Emblem"], Supertypes = [], Subtypes = [], Abilities = obj.Card.Abilities.Where(x => x is StaticAbility).ToImmutableList(), IsToken = false };
+            Emit(new ObjectCreated(new GameObject(lingering, held, obj.Controller, obj.Controller, Zone.Command)));
+            Emit(new ChoiceRecorded(lingering, LingersUntilTurn, State.Turn.ToString()));
+        }
 
         // What this permanent exiled "until it leaves the battlefield" comes back.
         if (obj.Zone == Zone.Battlefield && zone != Zone.Battlefield)

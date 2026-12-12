@@ -371,8 +371,15 @@ public sealed record Characteristics(
             if (stats is not null)
             {
                 var snap = EffectContext.Snapshot(state, source.Controller, source.Id);
-                if (stats.Power is not null && Quantities.Evaluate(stats.Power, snap) is { } p) power = p;
-                if (stats.Toughness is not null && Quantities.Evaluate(stats.Toughness, snap) is { } t) toughness = t;
+                // "Each noncreature artifact … becomes an artifact creature with power and toughness each equal to its mana value":
+                // "its" in a static's stats is each object it speaks of, its mana value read from the card (no layer changes it).
+                // ("Each noncreature artifact is …, equal to its mana value": "its" bound to the static's own objects, March of the Machines.)
+                var own = (effect as Animate)?.Objects is ObjectSelector { Binding: { } named } ? named : null;
+                int? Stat(Quantity quantity) => quantity is CharacteristicOf { Of: Reference { Binding: var bound }, Characteristic: "ManaValue" } && (bound is null || bound == own) && obj.Id != source.Id
+                    ? obj.Card.ManaCost.ManaValue
+                    : Quantities.Evaluate(quantity, snap);
+                if (stats.Power is not null && Stat(stats.Power) is { } p) power = p;
+                if (stats.Toughness is not null && Stat(stats.Toughness) is { } t) toughness = t;
             }
         }
 
