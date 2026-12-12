@@ -46,7 +46,7 @@ public sealed partial class Game
             return;
         var free = play.Free;
         var permission = free ? null : new PlayPermission(id, player, copy.ZoneChangeCount, State.Turn, false, Cost: InsteadOfManaCost(play.ByPaying),
-            ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), Source: source);
+            ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), LandsEnterTapped: play.LandsEnterTapped, Source: source);
         var castable = !copy.Card.IsLand && TargetsAvailable(SpellSlots(copy.Card), player, id) && ModesAvailable(copy.Card, player, id) && !Forbidden(player, copy)
             && (free ? CanAffordFreeCast(copy, player) : CanAffordToCast(copy, player, permission));
         var asked = free ? $"Cast the copy of {copy.Card.Name} without paying its mana cost?" : $"Cast the copy of {copy.Card.Name}?";

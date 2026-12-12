@@ -2028,8 +2028,10 @@ public sealed partial class Game
                     Emit(new Transformed(land.Card));
                 var playedFrom = State.Object(land.Card)?.Zone ?? Zone.Hand;
                 // "Once during each of your turns, you may play a land or cast a spell from among …": a land played under the permission uses it.
-                var landOnce = playedFrom is not (Zone.Hand or Zone.Battlefield or Zone.Stack) ? PermissionFor(land.Card, player)?.Once : null;
-                MoveToZone(land.Card, Zone.Battlefield, player);
+                var landPermission = playedFrom is not (Zone.Hand or Zone.Battlefield or Zone.Stack) ? PermissionFor(land.Card, player) : null;
+                var landOnce = landPermission?.Once;
+                // "Each land played this way enters tapped."
+                MoveToZone(land.Card, Zone.Battlefield, player, tapped: landPermission?.LandsEnterTapped == true);
                 Emit(new LandPlayed(player, land.Card, playedFrom));
                 if (landOnce is { } usedBy)
                     Emit(new ChoiceRecorded(usedBy, PermissionUsed, State.Turn.ToString()));
