@@ -419,7 +419,7 @@ public sealed record Characteristics(
         foreach (var (stamp, keyword) in counted)
             layer6.Add((stamp, layer6.Count, null, null, null, keyword));
         foreach (var (effect, _, source) in statics.Concat(plain))
-            if (effect is Pump { Keywords.Count: > 0 } or Animate or GrantAbility or GainAbilitiesOf or LoseAllAbilities)
+            if (effect is Pump { Keywords.Count: > 0 } or Animate or GrantAbility or GainAbilitiesOf or LoseAllAbilities or SharesKeywords)
                 layer6.Add((source.Timestamp, layer6.Count, effect, source, null, null));
         foreach (var effect in temporary)
             if (effect.Keywords.Count > 0 || effect.Abilities is { Count: > 0 } || effect.LosesAbilities || effect.LosesKeywords is { Count: > 0 })
@@ -484,6 +484,18 @@ public sealed record Characteristics(
                     }
                     if (!pump.Remove)
                         lost = false;
+                    break;
+                // "As long as a creature card with flying is in a graveyard, this creature has flying. The same is true for …": the
+                // keywords those cards print (read as printed, so this doesn't come back through the statics).
+                case SharesKeywords shares:
+                    foreach (var id in Resolver.Objects(shares.From, EffectContext.Snapshot(state, source.Controller, source.Id)))
+                        if (id != obj.Id && state.Object(id) is { } from)
+                            foreach (var named in from.Card.Keywords.Where(k => shares.Keywords.Any(wanted => k == wanted
+                                || wanted == "Landwalk" && k.EndsWith("walk", StringComparison.Ordinal) || wanted == "Protection" && k.StartsWith("ProtectionFrom", StringComparison.Ordinal))))
+                            {
+                                keywords.Add(named);
+                                lost = false;
+                            }
                     break;
                 case Animate animate:
                     foreach (var keyword in animate.Keywords ?? [])
@@ -986,6 +998,7 @@ public sealed record Characteristics(
         {
             null => [],
             Pump { Duration: null } => [effect],
+            SharesKeywords => [effect],
             CombatRestriction { Duration: null } => [effect],
             MustCombat { Period: null or "EachCombat" } => [effect],
             CantBeTargeted { Duration: null } => [effect],
@@ -1047,6 +1060,7 @@ public sealed record Characteristics(
         effect switch
         {
             Pump pump => pump.Objects ?? new Self(),
+            SharesKeywords shares => shares.Objects ?? new Self(),
             CombatRestriction restriction => restriction.Objects ?? new Self(),
             GrantAbility grant => grant.Objects ?? new Self(),
             LoseAllAbilities lose => lose.Objects ?? new Self(),

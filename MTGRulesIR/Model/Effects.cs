@@ -542,6 +542,12 @@ public sealed record KeywordDoesntTrigger(Selector Objects, string Keyword) : Ef
 /// <summary>"The next time target land would be destroyed this turn, remove all damage marked on it instead."</summary>
 public sealed record DestructionRemovesDamage(Selector Objects) : Effect;
 
+/// <summary>
+/// "As long as a creature card with flying is in a graveyard, this creature has flying. The same is true for fear, first strike, …":
+/// the objects have each of <see cref="Keywords"/> any of <see cref="From"/> has ("Landwalk" and "Protection" for any of their kind).
+/// </summary>
+public sealed record SharesKeywords(Selector Objects, Selector From, IReadOnlyList<string> Keywords) : Effect;
+
 /// <summary>"Unlock a locked door of target Room you control", without paying; <see cref="OrLock"/> for "lock or unlock a door of".</summary>
 public sealed record UnlockDoors(Selector Rooms, bool OrLock = false) : Effect;
 
