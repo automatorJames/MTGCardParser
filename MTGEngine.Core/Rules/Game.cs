@@ -1446,10 +1446,12 @@ public sealed partial class Game
                     if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect, player), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: source, Ability: effect)))
                         return false;
                     break;
-                case PayLife life:
+                // "Pay 1 life" as a cost, bare or as "{t}, pay 1 life:" lowers it.
+                case PayLife or ActionCost { Action: PayCost { Cost: PayLife } }:
                 {
+                    var life = cost as PayLife ?? (PayLife)((PayCost)((ActionCost)cost).Action).Cost;
                     var due = Quantities.Evaluate(life.Amount, EffectContext.Snapshot(State, player, source.Id));
-                    if (due is null || due > 0 && (State.Player(player).Life < due.Value || CantPayLife(player)))
+                    if (due is null || due > 0 && (State.Player(player).Life < due.Value || CantPayLifeAsCost(player, manaAbility: effect is not null && IsManaEffect(effect))))
                         return false;
                     break;
                 }

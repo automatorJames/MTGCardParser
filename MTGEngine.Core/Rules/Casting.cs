@@ -380,7 +380,7 @@ public sealed partial class Game
         var standingLife = StandingAdditionalLife(obj, player, bySelector);
         if (standingLife > 0)
         {
-            if (CantPayLife(player) || State.Player(player).Life < standingLife)
+            if (CantPayLifeAsCost(player) || State.Player(player).Life < standingLife)
                 return;
             actions.Add(new PayCost(new PayLife(new Fixed(standingLife))));
         }
@@ -473,7 +473,7 @@ public sealed partial class Game
         // "Pay life equal to its mana value rather than pay its mana cost": the life in place of the mana.
         if (permission?.ForLife == true)
         {
-            if (mana.ManaValue > 0 && (CantPayLife(player) || State.Player(player).Life < mana.ManaValue))
+            if (mana.ManaValue > 0 && (CantPayLifeAsCost(player) || State.Player(player).Life < mana.ManaValue))
                 return false;
             mana = ManaCost.Free;
         }
@@ -494,7 +494,7 @@ public sealed partial class Game
     {
         var ctx = new EffectContext(this, player, spell, targets, x);
         var due = actions.OfType<PayCost>().Select(pay => pay.Cost).OfType<PayLife>().Sum(life => Math.Max(0, Quantities.Evaluate(life.Amount, ctx) ?? 0));
-        return due > 0 && (CantPayLife(player) || State.Player(player).Life < due);
+        return due > 0 && (CantPayLifeAsCost(player) || State.Player(player).Life < due);
     }
 
     /// <summary>Whether a permanent makes some spells cost less for what they target ("for each creature it targets", "spells that target this creature cost {2} less").</summary>
@@ -1183,7 +1183,7 @@ public sealed partial class Game
                 return ManaPayment.CanPay(State, player, ManaCost.Parse(string.Concat(symbols.Symbols)));
             // Paying 0 life is always possible ("3 life more for each target", with none chosen).
             case PayLife life:
-                return Quantities.Evaluate(life.Amount, ctx) is var due && (due ?? 0) <= 0 || State.Player(player).Life >= (due ?? 0) && !CantPayLife(player);
+                return Quantities.Evaluate(life.Amount, ctx) is var due && (due ?? 0) <= 0 || State.Player(player).Life >= (due ?? 0) && !CantPayLifeAsCost(player);
             case CompoundCost compound:
                 return compound.Parts.All(p => AdditionalPayable(p, player, spell, x));
             case CostChoice choice:

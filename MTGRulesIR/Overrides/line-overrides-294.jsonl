@@ -1,0 +1,2 @@
+// Batch 294: Karn's Sylex.
+{"Card": "Karn's Sylex", "Text": "players can't pay life to cast spells or to activate abilities that aren't mana abilities.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "PlayerCant", "Player": {"$kind": "PlayerSelector", "Kind": "Players"}, "Action": "PayLifeAsCostsExceptManaAbilities"}}], "Note": "No life as a cost, but for mana abilities."}

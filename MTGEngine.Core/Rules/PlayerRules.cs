@@ -12,7 +12,7 @@ public sealed partial class Game
     public static readonly ImmutableHashSet<string> BarredActions =
     [
         "DrawCards", "DrawMoreThanOne", "VentureMoreThanOne", "SearchLibraries", "SearchLibrariesUnlessPaidTwo", "CastSpellSharingColorWithLastSpellThisTurn", "BeAttackedUnlessActiveLastTurn", "PutLandWithoutSacrificingIfAtLeastAsManyLands", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
-        "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts", "ChangeLifeTotal",
+        "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts", "ChangeLifeTotal", "PayLifeAsCostsExceptManaAbilities",
         BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects,
     ];
 
@@ -133,6 +133,13 @@ public sealed partial class Game
     /// <summary>Whether <paramref name="player"/> can't pay life as a cost ("players can't pay life or sacrifice creatures to cast spells or activate abilities").</summary>
     public bool CantPayLife(PlayerId player) =>
         Barred(player, "PayLifeOrSacrificeCreaturesAsCosts") || Barred(player, "PayLifeOrSacrificeNonlandPermanentsAsCosts") || Barred(player, "ChangeLifeTotal");
+
+    /// <summary>
+    /// Whether <paramref name="player"/> can't pay life as a cost to cast a spell or activate an ability: <see cref="CantPayLife"/>, or
+    /// "players can't pay life to cast spells or to activate abilities that aren't mana abilities" unless it's a mana ability's.
+    /// </summary>
+    public bool CantPayLifeAsCost(PlayerId player, bool manaAbility = false) =>
+        CantPayLife(player) || !manaAbility && Barred(player, "PayLifeAsCostsExceptManaAbilities");
 
     /// <summary>Whether <paramref name="player"/> can't sacrifice <paramref name="permanent"/> as a cost: a creature, or a nonland permanent, under those rules.</summary>
     public bool CantSacrificeAsCost(PlayerId player, GameObject permanent)
