@@ -415,6 +415,13 @@ public static class Quantities
                 return ctx.Source is { } resolving ? (ctx.State.AbilityResolutionsThisTurn?.GetValueOrDefault(resolving) ?? 0) : 0;
             // "Where x is the number of creatures that were exiled under your opponents' control this turn": each move from the
             // battlefield to exile this turn of a creature an opponent controlled as it left.
+            // "If it's the first time counters have been put on that creature this turn" (1), "… +1/+1 counters …": how many
+            // times this turn counters (of the kind) were put on what the trigger is about, this time included.
+            case Special { Kind: "TimesCountersPutOnItThisTurn" or "TimesPlusOneCountersPutOnItThisTurn" } times:
+                return ctx.TriggerSubject is { Object: { } putOn }
+                    ? ctx.State.ThisTurnEventList.OfType<CountersChanged>().Count(x => x.Object == putOn && x.Delta > 0
+                        && (times.Kind == "TimesCountersPutOnItThisTurn" || x.Kind == "+1/+1"))
+                    : 0;
             case Special { Kind: "CreaturesExiledFromOpponentsThisTurn" }:
             {
                 var opponents = ctx.State.OpponentsOf(ctx.Controller).ToHashSet();
