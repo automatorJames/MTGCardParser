@@ -86,6 +86,9 @@ public sealed record TapCreaturesWithPower(int Power, bool Saddle = false) : Cos
 /// </summary>
 public static class KeywordAbilities
 {
+    /// <summary>The triggered abilities expanded from a keyword, with its name ("ward abilities of those creatures don't trigger").</summary>
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TriggeredAbility, string> ExpandedFrom = new();
+
     static readonly PlayerSelector You = new(PlayerKind.You);
 
     /// <summary>A keyword's parameter as a qualifier: a card type ("artifact", "creature") or a subtype ("goblin", "island").</summary>
@@ -382,9 +385,12 @@ public static class KeywordAbilities
             case "Ward" when keyword.Cost is { } cost:
             {
                 var thatSpell = new Reference(null, "that spell");
-                yield return new TriggeredAbility(
+                var ward = new TriggeredAbility(
                     new ObjectEvent(new Self(), ["BecomesTarget"], By: "SpellOrAbility", ByController: new Controlled(new PlayerSelector(PlayerKind.YourOpponents))),
                     new UnlessPaid(new CounterSpell(thatSpell), new PayCost(cost, new PlayerSelector(PlayerKind.ControllerOf, thatSpell))));
+                // Known as ward's by reference: a written "counter it unless its controller pays" lowers the same.
+                ExpandedFrom.AddOrUpdate(ward, "Ward");
+                yield return ward;
                 break;
             }
             case "Echo" when keyword.Cost is { } cost:

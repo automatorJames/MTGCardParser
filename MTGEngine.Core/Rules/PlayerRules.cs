@@ -195,6 +195,12 @@ public sealed partial class Game
     /// "Permanents entering don't cause abilities of permanents your opponents control to trigger": whether the trigger
     /// this event set off is one a standing rule keeps from triggering, being an ability of a permanent the rule names.
     /// </summary>
+    /// <summary>"Ward abilities of those creatures don't trigger": a trigger a keyword gave its source, which a static silences.</summary>
+    static bool KeywordSilenced(PendingTrigger trigger, GameState after) =>
+        trigger.Source is { } source && KeywordAbilities.ExpandedFrom.TryGetValue(trigger.Ability, out var keyword)
+        && Characteristics.ActiveStatics(after).Any(x => x.Effect is KeywordDoesntTrigger { Objects: ObjectSelector silenced } rule && rule.Keyword == keyword
+            && Filters.Matches(after, silenced.Filter, after.Object(source.Id) ?? source, x.Source.Controller, x.Source.Id));
+
     bool Silenced(PendingTrigger trigger, IReadOnlyList<(EventsDontTrigger Rule, GameObject Source)> silencers, GameState after) =>
         silencers.Any(x => x.Rule.Holders is ObjectSelector holders && Filters.Matches(after, holders.Filter, trigger.Source, x.Source.Controller, x.Source.Id));
 

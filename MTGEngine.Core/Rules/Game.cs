@@ -3258,7 +3258,8 @@ public sealed partial class Game
             // "Creatures entering don't cause abilities to trigger."
             // "… don't cause abilities of permanents your opponents control to trigger": only those permanents' abilities.
             var silencers = TriggerSilencers(evt, before, after);
-            var fromEvent = silencers.Any(x => x.Rule.Holders is null) ? [] : Triggers.For(evt, after, before).Where(x => silencers.Count == 0 || !Silenced(x, silencers, after)).ToList();
+            var fromEvent = silencers.Any(x => x.Rule.Holders is null) ? [] : Triggers.For(evt, after, before).Where(x => silencers.Count == 0 || !Silenced(x, silencers, after))
+                .Where(x => !KeywordSilenced(x, after)).ToList();
             var extra = AdditionalTriggersFor(evt, fromEvent, after);
             triggered.AddRange(fromEvent);
             triggered.AddRange(extra);
