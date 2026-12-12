@@ -1187,6 +1187,8 @@ public sealed partial class Game
                             var maxUses = limits.Any(t => t.Kind == "PowerUp") ? ExtraActivationsAllowed(player, obj, "PowerUp") : 1;
                             if (usedCount >= maxUses && !(limits.Any(t => t.Kind == "Exhaust") && ExhaustsAgain(player)))
                                 continue;
+                            if (limits.Any(t => t.Kind == "PowerUp") && Barred(player, ActivatePowerUpAbilities))
+                                continue;
                         }
                         if (!limits.All(t => TimingAllows(t, obj, player)))
                             continue;

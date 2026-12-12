@@ -13,8 +13,11 @@ public sealed partial class Game
     [
         "DrawCards", "DrawMoreThanOne", "VentureMoreThanOne", "SearchLibraries", "SearchLibrariesUnlessPaidTwo", "CastSpellSharingColorWithLastSpellThisTurn", "BeAttackedUnlessActiveLastTurn", "PutLandWithoutSacrificingIfAtLeastAsManyLands", "CycleCards", "ActivateLoyaltyAbilities", "GetPoisonCounters", "GetCounters",
         "PayLifeOrSacrificeCreaturesAsCosts", "PayLifeOrSacrificeNonlandPermanentsAsCosts", "ChangeLifeTotal", "PayLifeAsCostsExceptManaAbilities",
-        BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects,
+        BeMadeToSacrifice, BeMadeToDiscard, SearchOwnLibraryByOwnEffects, ActivatePowerUpAbilities,
     ];
+
+    /// <summary>"During that turn, power-up abilities can't be activated."</summary>
+    public const string ActivatePowerUpAbilities = "ActivatePowerUpAbilities";
 
     /// <summary>"Spells and abilities your opponents control can't cause you to sacrifice permanents": what another player's effect can't have this player do.</summary>
     public const string BeMadeToSacrifice = "BeMadeToSacrifice";
