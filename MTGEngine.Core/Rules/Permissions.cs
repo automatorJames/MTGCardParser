@@ -75,8 +75,9 @@ public sealed partial class Game
                 && ctx.Source is { } granter && State.Object(granter) is { Zone: Zone.Battlefield } holder)
                 sourceZoneChanges = holder.ZoneChangeCount;
             // (Remaining somewhere is a zone-change count; anything else is judged as the permission is used.)
+            // "For as long as you control Hama, you may cast the exiled card during your turn": both, the stated one and the lasting one.
             if (holds is not Did { Effect: Remains })
-                lasting ??= holds;
+                lasting = lasting is null ? holds : new And([lasting, holds]);
         }
         int? expires = indefinite ? null : until is null or -1 ? State.Turn : until;
         // "Until you exile another card with this enchantment": revoke previous play permissions granted by this source.
@@ -87,7 +88,7 @@ public sealed partial class Game
         }
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
-                Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: InsteadOfManaCost(play.ByPaying),
+                Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: FixedX(InsteadOfManaCost(play.ByPaying), ctx),
                     ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure)));
     }
 
@@ -118,6 +119,9 @@ public sealed partial class Game
     /// "You may cast the copy by paying {1} rather than paying its mana cost": the mana paid instead; "by discarding a card rather
     /// than paying its mana cost": no mana, the discard paid as the permission's further cost.
     /// </summary>
+    /// <summary>"By waterbending {x} rather than paying its mana cost, where x is its mana value": X as the variable stood when the permission was granted.</summary>
+    static ManaCost FixedX(ManaCost cost, EffectContext ctx) => cost is { X: > 0 } open ? open.WithX(ctx.X) : cost;
+
     static ManaCost InsteadOfManaCost(Cost cost) =>
         cost switch
         {
