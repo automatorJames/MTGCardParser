@@ -13,7 +13,10 @@ public static class Interpreter
     /// </summary>
     /// <summary>Whether a step opens with "if you do", "if you don't" or "if you can't": it asks whether the step before it was done.</summary>
     static bool AsksWhetherDone(Effect step) =>
-        step is Conditional { If: { } asked } && MTGRulesIR.Lowering.NodeWalker.Nodes(asked).Any(x => x is OutcomeCondition { Result: "Did" or "DidNot" or "Cannot" });
+        step is Conditional { If: { } asked } && MTGRulesIR.Lowering.NodeWalker.Nodes(asked).Any(x => x is OutcomeCondition { Result: "Did" or "DidNot" or "Cannot" })
+        // "Remove that many +1/+1 counters from it. When one or more counters are removed this way, …": a reflexive trigger
+        // after something done without a choice asks whether that was done.
+        || step is WhenDone;
 
     /// <summary>Whether step <paramref name="index"/> is "prevent x of that damage" right after the damage it speaks of.</summary>
     public static bool PreventsOfThatDamage(IReadOnlyList<Effect> steps, int index) =>
