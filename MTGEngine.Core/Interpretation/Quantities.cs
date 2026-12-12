@@ -422,6 +422,19 @@ public static class Quantities
                     ? ctx.State.ThisTurnEventList.OfType<CountersChanged>().Count(x => x.Object == putOn && x.Delta > 0
                         && (times.Kind == "TimesCountersPutOnItThisTurn" || x.Kind == "+1/+1"))
                     : 0;
+            // "If you had no cards in hand at the beginning of this turn": the hand now, less what came into it this turn and
+            // with what left it put back.
+            case Special { Kind: "CardsInYourHandAtTurnStart" }:
+            {
+                var you = ctx.Controller;
+                PlayerId? OwnerOf(ObjectId id) => (ctx.State.Object(id) ?? ctx.State.LastKnownOf(id))?.Owner;
+                var events = ctx.State.ThisTurnEventList;
+                var came = events.OfType<Drew>().Count(x => x.Player == you && x.Card is not null)
+                    + events.OfType<ZoneMoved>().Count(x => x.To == Zone.Hand && x.From != Zone.Hand && OwnerOf(x.Object) == you)
+                    + events.OfType<ObjectCreated>().Count(x => x.Object.Zone == Zone.Hand && x.Object.Owner == you);
+                var left = events.OfType<ZoneMoved>().Count(x => x.From == Zone.Hand && x.To != Zone.Hand && OwnerOf(x.Object) == you);
+                return Math.Max(0, ctx.State.Player(you).Hand.Count - came + left);
+            }
             case Special { Kind: "CreaturesExiledFromOpponentsThisTurn" }:
             {
                 var opponents = ctx.State.OpponentsOf(ctx.Controller).ToHashSet();
