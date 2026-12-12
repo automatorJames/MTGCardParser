@@ -267,7 +267,9 @@ public static class Quantities
                 bool From(ObjectId? dealer) =>
                     tally.By is Self ? dealer is { } own && own == ctx.Source
                     : tally.By is not ObjectSelector by
-                    || dealer is { } id && (ctx.State.Object(id) is { Zone: Zone.Battlefield or Zone.Stack } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)) is { } source
+                    // A spell that has since left the stack: as it last was there ("damage dealt this turn by red instant spells").
+                    || dealer is { } id && (ctx.State.Object(id) is { Zone: Zone.Battlefield or Zone.Stack } live ? live
+                        : ctx.State.LastOnStackOf(id) is { } spell ? spell with { Zone = Zone.Stack } : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)) is { } source
                         && Filters.Matches(ctx.State, by.Filter, source, ctx.Controller, ctx.Source, by.Other ? ctx.Source : null, ctx: ctx);
                 var anyone = players is null && objects is null;
                 return ctx.State.ThisTurnEventList.OfType<DamageDealt>()

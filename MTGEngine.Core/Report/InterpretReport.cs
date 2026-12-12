@@ -716,7 +716,7 @@ public static class InterpreterSupport
             Replacement { Duration: { } duration } when !Keeps(duration) => $"Replacement.Duration[{Describe(duration)}]",
             WouldHappen { What: not (DealDamage or Draw or GameOutcome or CounterSpell) } would => $"WouldHappen.{would.What?.GetType().Name}",
             WouldHappen { What: Draw, Subject: not (null or PlayerSelector) } => "WouldHappen.Draw.Subject",
-            Qualifier { Vocabulary: "DamageHistory", Quality: not ("DealtDamageThisWay" or "DealtDamageThisTurn") } history => $"Qualifier[DamageHistory.{history.Quality}]",
+            Qualifier { Vocabulary: "DamageHistory", Quality: not ("DealtDamageThisWay" or "DealtDamageThisTurn" or Resolver.LastToDamageYou) } history => $"Qualifier[DamageHistory.{history.Quality}]",
             ReplacementAbility { Effect: AsEventHappens { When: not ObjectEvent } } => "AsEventHappens.When",
             AsEventHappens { When: ObjectEvent happens } when happens.Events.All(x => x is not ("EntersTheBattlefield" or "EntersOrTransforms" or "Enters" or "Attacks")) && happens is not { Subject: null or Self, Events: ["IsTurnedFaceUp" or "EntersOrIsTurnedFaceUp"] } => $"AsEventHappens.{happens.Events.FirstOrDefault()}",
             // "As an additional cost to cast green permanent spells, you may pay 2 life": the offer half of a life-for-mana pair (Game.TakeLifeForMana).

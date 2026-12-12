@@ -577,6 +577,9 @@ public static class Resolver
             _ => [],
         };
 
+    /// <summary>A qualifier on a ControllerOf's object: "the last … that dealt damage to you this turn".</summary>
+    public const string LastToDamageYou = "LastToDamageYou";
+
     static ImmutableList<PlayerId> PlayersOf(GameState state, PlayerSelector player, PlayerId you, ObjectId? source, EffectContext ctx)
     {
         switch (player.Kind)
@@ -595,6 +598,18 @@ public static class Resolver
             {
                 if (ctx is null)
                     return [];
+                // "The controller of the last red instant or sorcery spell that dealt damage to you this turn": the turn's damage to
+                // you, latest first, by a source that was such a spell as it last was on the stack.
+                if (player.Of is ObjectSelector { Filter: { Qualifiers: { } marks } lastFilter } && marks.Any(x => x.Quality == LastToDamageYou))
+                {
+                    var rest = lastFilter with { Qualifiers = marks.Where(x => x.Quality != LastToDamageYou).ToList() };
+                    foreach (var hit in state.ThisTurnEventList.OfType<DamageDealt>().Reverse())
+                        if (hit.Target.IsPlayer && hit.Target.Player == you && hit.Source is { } dealer
+                            && (state.LastOnStackOf(dealer) ?? state.LastKnownOf(dealer) ?? state.Object(dealer)) is { } was
+                            && Filters.Matches(state, rest, was with { Zone = Zone.Stack }, you, source, ctx: ctx))
+                            return [was.Controller];
+                    return [];
+                }
                 var objects = Objects(player.Of, ctx);
                 // "Its controller" of an ability on the stack is the ability's controller.
                 var ofAbilities = Abilities(player.Of, ctx).Select(id => state.Stack.FirstOrDefault(x => x.Id == id)).Where(x => x is not null).Select(x => x.Controller);
