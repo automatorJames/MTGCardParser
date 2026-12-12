@@ -159,7 +159,10 @@ public static class ReplacementRiders
 
     /// <summary>Whether a line keeps a "that spell would be put into your graveyard" replacement no play carries once folded: one about no object.</summary>
     public static bool SpellRiderUnheld(LineRules line) =>
-        Fold(line).Abilities is { } abilities && abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(x => x is Replacement said && SpellRiderOf(said) is not null));
+        Fold(line).Abilities is { } abilities && abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(x => x is Replacement said && SpellRiderOf(said) is not null))
+        // "You may cast this card from your graveyard … if you cast this card this way …, exile it instead": the card's own
+        // permission carries it (Game.StaticPermitted).
+        && !abilities.Any(a => a is StaticAbility && MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(x => x is MayPlayFrom { Plays: { Count: > 0 } plays } && plays.All(p => p.What is Self)));
 
     static bool CastThisWay(Qualifier qualifier) => qualifier is { Quality: "CastThisWay", Negated: false };
 

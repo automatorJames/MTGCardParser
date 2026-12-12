@@ -473,7 +473,9 @@ public sealed partial class Game
                 // "You may cast this card from your graveyard by paying {w}{u}{b}{r}{g} rather than paying its mana cost."
                 var cost = own.Using is PayMana paying ? ManaCost.Parse(string.Concat(paying.Symbols)) : null;
                 // "You may cast this card from your graveyard by discarding a card in addition to paying its other costs."
-                yield return (new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, false, Cost: cost, Extra: AdditionalFor(own.Using)), obj);
+                // "If you cast this card this way and it would be put into your graveyard, exile it instead": the card's own rider.
+                var rider = obj.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Replacement>().Select(ReplacementRiders.SpellRiderOf).FirstOrDefault(x => x is not null);
+                yield return (new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, false, Cost: cost, Extra: AdditionalFor(own.Using), Rider: rider), obj);
                 break;
             }
     }
