@@ -515,6 +515,12 @@ public sealed record CrewsAsThoughPowerGreater(Selector Objects, string Action, 
 /// <summary>"This creature crews Vehicles using its toughness rather than its power", "saddles Mounts and crews Vehicles using its toughness".</summary>
 public sealed record CrewsUsingToughness(Selector Objects, string Action) : Effect;
 
+/// <summary>
+/// "Planeswalkers you control aren't put into their owners' graveyards for having 0 loyalty": the objects a state-based rule passes
+/// over. <see cref="Rule"/> names the rule ("ZeroLoyalty").
+/// </summary>
+public sealed record StateRuleExemption(Selector Objects, string Rule) : Effect;
+
 /// <summary>"Unlock a locked door of target Room you control", without paying; <see cref="OrLock"/> for "lock or unlock a door of".</summary>
 public sealed record UnlockDoors(Selector Rooms, bool OrLock = false) : Effect;
 

@@ -546,6 +546,11 @@ public sealed partial class Game
         return false;
     }
 
+    /// <summary>"Planeswalkers you control aren't put into their owners' graveyards for having 0 loyalty": a static over this one.</summary>
+    bool ExemptFromZeroLoyalty(GameObject obj) =>
+        Characteristics.ActiveStatics(State).Any(x => x.Effect is StateRuleExemption { Rule: "ZeroLoyalty", Objects: ObjectSelector exempt }
+            && Filters.Matches(State, exempt.Filter, obj, x.Source.Controller, x.Source.Id));
+
     public static Step? SkippableStep(string phase) =>
         phase switch
         {
@@ -3095,7 +3100,7 @@ public sealed partial class Game
                     changed = true;
                     continue;
                 }
-                if (obj.Card.IsPlaneswalker && obj.CountersOf("loyalty") <= 0)
+                if (obj.Card.IsPlaneswalker && obj.CountersOf("loyalty") <= 0 && !ExemptFromZeroLoyalty(obj))
                 {
                     MoveToZone(obj.Id, Zone.Graveyard);
                     changed = true;
