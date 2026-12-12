@@ -595,6 +595,9 @@ public static class Quantities
                 return distinct.Aspect switch
                 {
                     "Color" or "Colors" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Colors).Distinct().Count(),
+                    // "The number of different color pairs among permanents you control that are exactly two colors".
+                    "ColorPair" or "ColorPairs" => objects.Select(x => Characteristics.Of(ctx.State, x).Colors).Where(x => x.Count == 2)
+                        .Select(x => string.Join(",", x.OrderBy(c => c))).Distinct().Count(),
                     "CardType" or "CardTypes" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Types).Distinct().Count(),
                     // A creature with changeling is every creature type.
                     "CreatureType" or "CreatureTypes" => objects.Any(x => Characteristics.Of(ctx.State, x).HasKeyword("Changeling")) ? 300
