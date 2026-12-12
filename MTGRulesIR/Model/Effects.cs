@@ -586,6 +586,9 @@ public sealed record BeginGameOnBattlefield : Effect;
 /// <summary>Creatures that assign combat damage by their toughness rather than their power (the Doran rule).</summary>
 public sealed record AssignsDamageByToughness(Selector Objects, Duration Duration = null) : Effect;
 
+/// <summary>Creatures that, with negative power, assign combat damage as though their power were positive.</summary>
+public sealed record AssignsDamageAsThoughPowerPositive(Selector Objects) : Effect;
+
 /// <summary>Creatures that station permanents using their toughness rather than their power.</summary>
 public sealed record StationsByToughness(Selector Objects) : Effect;
 

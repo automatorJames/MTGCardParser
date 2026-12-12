@@ -575,9 +575,14 @@ public sealed partial class Game
         DealCombatDamage(first: false);
     }
 
-    /// <summary>What a creature assigns as combat damage: its power, or its toughness under the Doran rule.</summary>
+    /// <summary>
+    /// What a creature assigns as combat damage: its power, or its toughness under the Doran rule; "if its power is negative,
+    /// it assigns combat damage as though its power were positive": that much.
+    /// </summary>
     static int CombatDamageOf(Characteristics traits) =>
-        traits.Has("AssignsDamageByToughness") ? traits.Toughness : traits.Power;
+        traits.Has("AssignsDamageByToughness") ? traits.Toughness
+        : traits.Power < 0 && traits.Has("AssignsDamageAsThoughPowerPositive") ? -traits.Power
+        : traits.Power;
 
     /// <summary>"Trample over planeswalkers" (702.19e), as a keyword's name.</summary>
     public const string TrampleOverPlaneswalkers = "TrampleOverPlaneswalkers";
