@@ -148,6 +148,9 @@ public sealed record Untap(Selector Objects, Duration During = null) : Effect;
 
 public sealed record TapOrUntap(Selector Objects, Duration During = null) : Effect;
 
+/// <summary>"If you would pay life while your library has at least that many cards in it, exile that many cards from the top of your library instead."</summary>
+public sealed record ExilesInsteadOfPayingLife(Selector Player) : Effect;
+
 /// <summary>"As long as this card is in your graveyard, if you would learn, you may instead return this card to the battlefield."</summary>
 public sealed record ReturnInsteadOfLearning(Selector Objects) : Effect;
 

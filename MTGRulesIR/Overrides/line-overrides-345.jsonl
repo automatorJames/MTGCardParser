@@ -1,0 +1,2 @@
+// Batch 345: Ashiok, Wicked Manipulator.
+{"Card": "Ashiok, Wicked Manipulator", "Text": "if you would pay life while your library has at least that many cards in it, exile that many cards from the top of your library instead.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "ExilesInsteadOfPayingLife", "Player": {"$kind": "PlayerSelector", "Kind": "You"}}}], "Note": "Life you'd pay is paid in cards exiled from the top of your library while it has enough."}

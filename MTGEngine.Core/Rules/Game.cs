@@ -2074,7 +2074,7 @@ public sealed partial class Game
             // As payment taps a source: the same events, so "whenever this is tapped for mana" and pain riders happen alike.
             case TapForMana tap when ManaPayment.Sources(State, player).FirstOrDefault(x => x.Id == tap.Source) is { } source:
                 Emit(new Tapped(source.Id));
-                if (source.LifeCost > 0)
+                if (source.LifeCost > 0 && !LifePaymentReplaced(player, source.LifeCost))
                     Emit(new LifeChanged(player, -source.LifeCost, "cost"));
                 Emit(new TappedForMana(source.Id, player));
                 foreach (var made in source.Made(tap.Color).GroupBy(x => x))
@@ -2603,7 +2603,7 @@ public sealed partial class Game
                 continue;
             }
             Emit(new Tapped(source.Id));
-            if (source.LifeCost > 0)
+            if (source.LifeCost > 0 && !LifePaymentReplaced(player, source.LifeCost))
                 Emit(new LifeChanged(player, -source.LifeCost, "cost"));
             // A creature tapped for convoke isn't tapped for mana.
             if (!source.Convoke)
@@ -2626,7 +2626,7 @@ public sealed partial class Game
         if (remaining is null)
             return false;
         LastLifeForMana = way.Life;
-        if (way.Life > 0)
+        if (way.Life > 0 && !LifePaymentReplaced(player, way.Life))
             Emit(new LifeChanged(player, -way.Life, "cost"));
         // What was spent, by color, comes out of the restricted mana that may pay for this first, then the rest of the pool.
         var spent = Colors.All.ToDictionary(c => c, c => usable.Of(c) - remaining.Of(c));
@@ -3890,6 +3890,8 @@ public sealed partial class Game
 
     public void ChangeLife(PlayerId player, int delta, string reason, ObjectId? source = null)
     {
+        if (reason == "cost" && delta < 0 && LifePaymentReplaced(player, -delta))
+            return;
         if (delta == 0 || State.Player(player).Lost || Barred(player, "ChangeLifeTotal"))
             return;
         if (delta > 0 && CantGainLife(player))
@@ -3912,6 +3914,23 @@ public sealed partial class Game
     /// to <paramref name="player"/>'s life once a permanent of theirs under <see cref="TransformsInsteadOfDying"/> transforms (the
     /// "then if it didn't transform, you lose" can't arise: only a front face still able to transform is chosen).
     /// </summary>
+    /// <summary>
+    /// "If you would pay life while your library has at least that many cards in it, exile that many cards from the top of your library
+    /// instead": true when <paramref name="player"/>'s payment of <paramref name="amount"/> life was replaced so.
+    /// </summary>
+    bool LifePaymentReplaced(PlayerId player, int amount)
+    {
+        var library = State.Player(player).Library;
+        if (amount <= 0 || library.Count < amount)
+            return false;
+        if (!Characteristics.ActiveStatics(State).Any(x => x.Effect is ExilesInsteadOfPayingLife paying
+                && Resolver.Players(State, paying.Player ?? new PlayerSelector(PlayerKind.You), x.Source.Controller, x.Source.Id).Contains(player)))
+            return false;
+        foreach (var card in library.Take(amount).ToList())
+            MoveToZone(card, Zone.Exile);
+        return true;
+    }
+
     int SavedByTransforming(PlayerId player, int delta)
     {
         var life = State.Player(player).Life;
