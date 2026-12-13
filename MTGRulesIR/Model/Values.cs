@@ -292,8 +292,8 @@ public sealed record PawprintCost(int Count) : Cost;
 /// <summary>How much mana - all of it, mana of a color or of snow ("{s}"), or mana from a kind of source ("mana from a cave") - was spent to cast a spell, as an amount.</summary>
 public sealed record AmountOfManaSpent(Selector For, string Kind = null, Selector From = null) : Quantity;
 
-/// <summary>A cost of any amount, the payer's choice: "pay any amount of mana", "pay any amount of life".</summary>
-public sealed record PayAnyAmount(string Resource) : Cost;
+/// <summary>A cost of any amount, the payer's choice: "pay any amount of mana", "pay any amount of life". Most: "the amount you pay can't be more than …".</summary>
+public sealed record PayAnyAmount(string Resource, Quantity Most = null) : Cost;
 
 /// <summary>Energy in a counted amount: "pay an amount of {e} equal to that permanent's mana value".</summary>
 public sealed record PayEnergy(Quantity Amount) : Cost;

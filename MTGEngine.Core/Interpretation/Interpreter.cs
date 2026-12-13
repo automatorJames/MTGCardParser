@@ -3706,6 +3706,9 @@ public static class Interpreter
                 {
                     var open = ManaCost.Parse("{X}");
                     var most = any.Resource == "Life" ? game.CantPayLife(payer) ? 0 : Math.Max(0, state.Player(payer).Life) : ManaPayment.MaxX(state, payer, open);
+                    // "The amount you pay can't be more than …".
+                    if (any.Most is { } cap)
+                        most = Math.Min(most, Math.Max(0, Quantities.Evaluate(cap, ctx) ?? 0));
                     var amount = most > 0 ? Math.Clamp(game.Decide(new ChooseNumber(payer, $"Pay how much {any.Resource.ToLowerInvariant()}?", 0, most)).Number, 0, most) : 0;
                     if (amount > 0 && any.Resource == "Life")
                         game.ChangeLife(payer, -amount, "cost");
