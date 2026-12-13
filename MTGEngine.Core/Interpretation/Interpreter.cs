@@ -2836,7 +2836,10 @@ public static class Interpreter
                     // A permission with a rider: the emblem holds the rider beside it (Game.StaticPermitted).
                     ImmutableList<Ability> abilities = emblem.Ability is RiddenAbility ridden ? [CardDefinition.Unwrap(ridden.Ability), ridden] : [CardDefinition.Unwrap(emblem.Ability)];
                     var card = new CardDefinition("Emblem", ManaCost.Free, [], ["Emblem"], [], null, null, null, abilities, [], [], IsToken: false);
-                    game.Emit(new ObjectCreated(new GameObject(id, card, player, player, Zone.Command)));
+                    // "Until end of turn, …": an emblem that ceases to exist in this turn's cleanup (Game.Cleanup).
+                    var expires = emblem.Duration is ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }
+                        ? ImmutableDictionary<string, string>.Empty.Add(Game.EmblemExpiresAfterTurn, state.Turn.ToString()) : null;
+                    game.Emit(new ObjectCreated(new GameObject(id, card, player, player, Zone.Command, Choices: expires)));
                 }
                 return ctx;
             }

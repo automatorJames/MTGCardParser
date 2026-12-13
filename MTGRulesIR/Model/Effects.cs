@@ -55,7 +55,8 @@ public sealed record CanBlock(Selector Objects, Selector Only = null, string Cou
 public sealed record CantPlay(Selector Player, string Verb, Selector What = null, Quantity MoreThan = null, Selector OrActivate = null, Duration Duration = null) : Effect;
 
 /// <summary>A player getting an emblem with an ability.</summary>
-public sealed record CreateEmblem(Selector Player, Ability Ability) : Effect;
+/// <summary>An emblem with an ability; with a Duration ("until end of turn, any time you could activate a mana ability, you may pay 1 life …"), one that lasts that long.</summary>
+public sealed record CreateEmblem(Selector Player, Ability Ability, Duration Duration = null) : Effect;
 
 /// <param name="Ignored">"Flip two coins and ignore one": how many more coins are flipped, the flipper keeping the one they like.</param>
 /// <param name="Count">"Flip five coins": how many coins, each a flip of its own; the flips won ("the coins that came up heads") are the amount the next step reads.</param>

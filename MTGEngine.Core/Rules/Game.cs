@@ -836,6 +836,9 @@ public sealed partial class Game
     static bool ProtectionExempt(GameObject aura) =>
         aura.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ProtectionDoesntRemoveThis>().Any();
 
+    /// <summary>The turn after whose cleanup an "until end of turn" emblem ceases to exist (Interpreter, CreateEmblem).</summary>
+    public const string EmblemExpiresAfterTurn = "EmblemExpiresAfterTurn";
+
     void Cleanup()
     {
         var active = State.ActivePlayer;
@@ -854,6 +857,8 @@ public sealed partial class Game
         var keptDamage = State.Battlefield.Where(o => Characteristics.Of(State, o).Cant("HaveDamageRemovedDuringCleanup")).Select(o => o.Id).ToImmutableHashSet();
         Emit(new DamageRemoved(keptDamage.Count > 0 ? keptDamage : null));
         Emit(new TemporaryEffectsExpired(State.Turn));
+        foreach (var emblem in State.Objects.Values.Where(x => x.Zone == Zone.Command && int.TryParse(x.Chosen(EmblemExpiresAfterTurn), out var turn) && turn <= State.Turn).ToList())
+            Emit(new ObjectCeased(emblem.Id));
         EmptyPools();
         CheckStateAndTriggers();
         if (!State.StackIsEmpty)
@@ -1212,7 +1217,8 @@ public sealed partial class Game
 
         var noActivating = RestrictionsOn(player).Any(x => x.OrActivate);
         // "Any player may activate this ability" lets others activate it too, "only the controller of the enchanted creature may" that player.
-        foreach (var obj in state.Battlefield.Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly))
+        // An emblem's activated ability ("until end of turn, any time you could activate a mana ability, you may pay 1 life …") is its owner's to activate too.
+        foreach (var obj in state.Battlefield.Concat(state.Objects.Values.Where(x => x.Zone == Zone.Command && x.Controller == player && x.Card.Types.Contains("Emblem"))).Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly))
             || ControlsEnchanted(x, player) && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == EnchantedControllerOnly)))))
         {
             var traits = Characteristics.Of(state, obj);
