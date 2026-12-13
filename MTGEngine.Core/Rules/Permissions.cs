@@ -59,6 +59,9 @@ public sealed partial class Game
                     continue;
                 Cast(id, player, 0, free: true);
                 RideSpell(id, player, rider, ctx.Source);
+                // "You may cast one of those two cards without paying its mana cost": the first taken, no more.
+                if (oneOf)
+                    break;
             }
             return;
         }
