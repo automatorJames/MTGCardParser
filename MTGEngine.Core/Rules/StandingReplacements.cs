@@ -729,7 +729,8 @@ public sealed partial class Game
                     Conditional { If: OutcomeCondition { Result: "DidNot" }, Then: ChangeZone { Objects: Self or Reference, To.Zone: nameof(Zone.Graveyard) }, Else: null },
                 ],
             },
-        } && price is Instead { Effect: MTGRulesIR.Model.Sacrifice or MTGRulesIR.Model.Discard } or Optional { Effect: Instead { Effect: MTGRulesIR.Model.Sacrifice or MTGRulesIR.Model.Discard } }
+        } && price is Instead { Effect: MTGRulesIR.Model.Sacrifice or MTGRulesIR.Model.Discard or Exile { Objects: ObjectSelector { Filter.Zone.Zone: nameof(Zone.Graveyard) } } }
+            or Optional { Effect: Instead { Effect: MTGRulesIR.Model.Sacrifice or MTGRulesIR.Model.Discard } }
             ? price
             : null;
 
@@ -741,7 +742,8 @@ public sealed partial class Game
     {
         if (obj.Card.Abilities.OfType<ReplacementAbility>().Select(x => EntryPrice(x.Effect)).FirstOrDefault(x => x is not null) is not { } price)
             return true;
-        var ctx = new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+        // (X as it was cast: "exile x creature cards from your graveyard".)
+        var ctx = new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), obj.Zone == Zone.Stack ? obj.XPaid : 0);
         if (price is Optional)
         {
             Interpreter.Execute(price, ctx);
@@ -755,6 +757,15 @@ public sealed partial class Game
             if (State.Battlefield.Count(x => x.Controller == player && Filters.Matches(State, wanted.Filter, x, player, obj.Id)) < needed)
                 return false;
             return (Interpreter.Execute(paying, ctx).Affected?.Count ?? 0) >= needed;
+        }
+        // "As this creature enters, exile x creature cards from your graveyard. If you can't, put this creature into its owner's
+        // graveyard instead": all of them or none.
+        if (paying is Exile { Objects: ObjectSelector exiling })
+        {
+            var needed = exiling.Quantifier == Quantifier.Count ? Quantities.Evaluate(exiling.Count, ctx) ?? 1 : 1;
+            if (Resolver.Candidates(exiling.Filter, ctx).Count(x => Filters.Matches(State, exiling.Filter, x, player, obj.Id, ctx: ctx)) < needed)
+                return false;
+            return needed == 0 || (Interpreter.Execute(paying, ctx).Affected?.Count ?? 0) >= needed;
         }
         var before = Log.Count;
         Interpreter.Execute(paying, ctx);
