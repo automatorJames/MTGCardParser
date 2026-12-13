@@ -3838,6 +3838,8 @@ public static class Interpreter
                 var picked = candidates.Count == 0 ? [] : game.Decide(new ChooseTargets(chooser, "Choose cards", candidates, min, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
                 if (choose.Filter?.With?.OfType<Distinct>().Any() == true)
                     picked = Filters.DistinctBy(picked, choose.Filter, state, x => state.Object(x.Object.Value)).ToImmutableList();
+                // "Up to two spells with total mana value 6 or less".
+                picked = Filters.WithinTotal(state, choose.Filter, picked, q => Quantities.Evaluate(q, ctx));
                 // "You choose a card from it, then choose a card from their graveyard. Exile the chosen cards": both.
                 var chosen = ctx.Chosen is { Count: > 0 } before ? (picked.Count == 0 ? before : before.AddRange(picked.Except(before))) : picked;
                 // "Choose a creature card and/or a land card from among them … the rest on the bottom": the rest is what none of the choices took.

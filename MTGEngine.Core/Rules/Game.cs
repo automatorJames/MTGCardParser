@@ -2588,6 +2588,9 @@ public sealed partial class Game
             var chosen = Decide(new ChooseTargets(picker, "Choose a target", candidates, min, max, source, slot.Selector)).Targets?.Where(candidates.Contains).Distinct().Take(max).ToList() ?? [];
             if (chosen.Count < min)
                 chosen = candidates.Take(min).ToList();
+            // "With total mana value 8 or less": no more than that among them.
+            if (slot.Selector is ObjectSelector { Filter: { } totaled } && Filters.WithinTotal(State, totaled, chosen, q => q is Fixed { Value: var v } ? v : null) is var within && within.Count >= min)
+                chosen = within.ToList();
             targets.AddRange(chosen);
             if (chosen.Count > 0)
                 chosenSoFar[slot.Selector] = chosen.ToImmutableList();

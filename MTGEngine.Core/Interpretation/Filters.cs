@@ -889,6 +889,29 @@ public static class Filters
             _ => 0,
         };
 
+    /// <summary>
+    /// "Any number of target creature cards with total mana value 8 or less", "up to two spells with total mana value 6 or less": of the
+    /// objects picked, in the order picked, those that keep the total within the bound (each alone is checked by the filter).
+    /// </summary>
+    public static ImmutableList<TargetRef> WithinTotal(GameState state, ObjectFilter filter, IEnumerable<TargetRef> picked, Func<Quantity, int?> evaluate)
+    {
+        var all = picked.ToImmutableList();
+        if (filter?.With?.OfType<CharacteristicBound>().FirstOrDefault(b => b.Total && b.Comparison is Comparison.LessOrEqual or Comparison.Less) is not { } bound
+            || evaluate(bound.Value) is not { } limit)
+            return all;
+        var kept = ImmutableList.CreateBuilder<TargetRef>();
+        var total = 0;
+        foreach (var one in all)
+        {
+            var value = one.IsObject && state.Object(one.Object.Value) is { } obj ? bound.Characteristics.Sum(c => CharacteristicValue(c, obj, Characteristics.Of(state, obj))) : 0;
+            if (!Compare(total + value, bound.Comparison, limit))
+                continue;
+            kept.Add(one);
+            total += value;
+        }
+        return kept.ToImmutable();
+    }
+
     public static bool Compare(int left, Comparison comparison, int right) =>
         comparison switch
         {
