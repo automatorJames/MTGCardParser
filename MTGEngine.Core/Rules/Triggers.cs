@@ -327,6 +327,9 @@ public static class Triggers
                 when = itsController with { At = itsController.At with { Whose = new PlayerSelector(PlayerKind.You) } };
                 if ((after.Object(thing.Object.Value) ?? before.Object(thing.Object.Value)) is { Zone: Zone.Battlefield } held)
                     matchSource = source with { Controller = held.Controller };
+                // "At the beginning of each of that player's upkeeps, if that card is exiled, …": a card in exile, its owner's.
+                else if (after.Object(thing.Object.Value) is { Zone: Zone.Exile } away)
+                    matchSource = source with { Controller = away.Owner };
                 else
                     continue;
             }
