@@ -500,9 +500,11 @@ public sealed record BidLife(Quantity Opening = null, Selector Bidders = null, s
 
 /// <summary>
 /// "Each player secretly chooses a number. Then those numbers are revealed." What follows reads the highest number as X, the players who
-/// chose it as Binding ("each player with the highest number"), and "if you are one of those players" as did.
+/// chose it as Binding ("each player with the highest number"), and "if you are one of those players" as did. Min is the least each may
+/// choose ("hides at least one item"); Lowest reads the lowest instead; EachLosesTheirs has each player lose life equal to their own number
+/// ("each player loses life equal to the number of items they revealed").
 /// </summary>
-public sealed record SecretNumbers(string Binding = null) : Effect;
+public sealed record SecretNumbers(string Binding = null, int Min = 0, bool Lowest = false, bool EachLosesTheirs = false) : Effect;
 
 /// <summary>
 /// "Starting with you, each player may pay any amount of life. Repeat this process until no one pays life." Then, for each player, what

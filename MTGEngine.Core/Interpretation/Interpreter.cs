@@ -858,10 +858,14 @@ public static class Interpreter
             // Each player secretly chooses a number (each asked without seeing the others'), then all are revealed.
             case SecretNumbers secret:
             {
-                var chosen = state.PlayersInGame.ToDictionary(p => p, p => Math.Max(0, game.Decide(new ChooseNumber(p, "Secretly choose a number", 0, Math.Max(0, state.Player(p).Life) + 20)).Number));
+                var least = Math.Max(0, secret.Min);
+                var chosen = state.PlayersInGame.ToDictionary(p => p, p => Math.Max(least, game.Decide(new ChooseNumber(p, "Secretly choose a number", least, Math.Max(least, Math.Max(0, state.Player(p).Life) + 20))).Number));
                 foreach (var (player, number) in chosen)
                     game.Emit(new ChoiceMade(player, "Number", number.ToString()));
-                var highest = chosen.Count == 0 ? 0 : chosen.Values.Max();
+                if (secret.EachLosesTheirs)
+                    foreach (var (player, number) in chosen)
+                        game.ChangeLife(player, -number, "lose");
+                var highest = chosen.Count == 0 ? 0 : secret.Lowest ? chosen.Values.Min() : chosen.Values.Max();
                 var those = chosen.Where(x => x.Value == highest).Select(x => TargetRef.Of(x.Key)).ToImmutableList();
                 game.LastOptionalTaken = those.Contains(TargetRef.Of(ctx.Controller));
                 ctx = ctx with { X = highest, LastAmount = highest, Last = those };
@@ -946,9 +950,14 @@ public static class Interpreter
                     return ctx;
                 }
                 var lost = 0;
-                foreach (var player in Resolver.Players(lose.Player, ctx))
+                var losers = Resolver.Players(lose.Player, ctx);
+                // "Each player tied for fewest loses half their life": each one's own life read for them.
+                var theirs = losers.Count > 1 && MTGRulesIR.Lowering.NodeWalker.Nodes(lose.Amount).Any(n => n is PlayerSelector { Kind: PlayerKind.ThatPlayer });
+                foreach (var player in losers)
                 {
                     var before = game.State.Player(player).Life;
+                    if (theirs && Quantities.Evaluate(lose.Amount, ctx with { Acting = player }) is { } own)
+                        amount = own;
                     game.ChangeLife(player, -amount.Value, "lose");
                     lost += Math.Max(0, before - game.State.Player(player).Life);
                 }
