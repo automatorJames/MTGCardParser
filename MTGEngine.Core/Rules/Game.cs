@@ -960,7 +960,8 @@ public sealed partial class Game
             // "You can't play lands or cast spells from your hand", "they can't play cards from their hand": only cards where it says.
             if (restriction.What is ObjectSelector { Filter.Zone: { Zone: { } fromName } } && Enum.TryParse<Zone>(fromName, out var from) && card.Zone != from)
                 continue;
-            var asCast = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player };
+            // ("Spells cast from graveyards": as cast from where it is now.)
+            var asCast = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player, CastWith = (card.CastWith ?? []).Add("From" + card.Zone) };
             // "Players can't cast spells with the same name as the exiled card", "… as a nontoken permanent": what the
             // name is compared with is read for the restriction's source, so the filter is matched with a context of its own.
             var readFor = new EffectContext(this, restriction.Controller, restriction.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));

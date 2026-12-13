@@ -327,10 +327,11 @@ public sealed partial class Game
     /// "for as long as it remains exiled").
     /// </summary>
     public static bool PlayFromGranted(MayPlayFrom from) =>
-        // "You may play lands and cast spells from that player's hand this turn" (Sen Triplets): the cards in it as the effect resolves.
-        from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Using: null, Duration: ThisTurn, From.Zone: nameof(Zone.Hand),
-            Among: ObjectSelector { Quantifier: Quantifier.All, Filter.Zone: { Zone: nameof(Zone.Hand), Owner: Reference or PlayerSelector { Kind: not PlayerKind.You } } }, Plays.Count: > 0 }
-            && from.Plays.All(x => x.What is ObjectSelector) ||
+        // "You may play lands and cast spells from that player's hand this turn" (Sen Triplets), "… from other players' graveyards
+        // this turn" (Shaman's Trance): the cards there as the effect resolves.
+        from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Using: null, Duration: ThisTurn, From.Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard),
+            Among: ObjectSelector { Quantifier: Quantifier.All, Filter.Zone: { Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard), Owner: Reference or PlayerSelector { Kind: not PlayerKind.You } } amongZone }, Plays.Count: > 0 }
+            && amongZone.Zone == from.From.Zone && from.Plays.All(x => x.What is ObjectSelector) ||
         from is { Player: null or PlayerSelector { Kind: PlayerKind.You }, Plays.Count: > 0 } && (from.Using is null || LifeForMana(from.Using))
         // "Without paying their mana costs" with no end stated is an offer to play/cast now (Gix, Yawgmoth Praetor).
         && (!(from.Free && from.Duration is null) || from.Among is Reference or ObjectSelector { Quantifier: Quantifier.Those } && from.Plays.All(x => x.What is ObjectSelector))
