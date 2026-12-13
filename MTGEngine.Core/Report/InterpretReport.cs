@@ -747,7 +747,7 @@ public static class InterpreterSupport
                 && !(from is [Union { Conjunction: Connective.Or, Members: var either }, ..] && either.All(x => x is ObjectSelector { Quantifier: Quantifier.Target })) => "ChooseEffect.CounterKind",
             // "Choose a color and a creature type": each kind in turn (Interpreter.Choose), so each must be one the engine makes.
             ChooseEffect { Kinds: { Count: > 0 } kinds } when kinds.FirstOrDefault(kind => kind is not ("Opponent" or "OneOfYourOpponents" or "Player" or "Number" or Interpreter.RandomNumber or Choices.TwoBasicLandTypes or Choices.TwoColors or Interpreter.ChosenCounterKind) && Choices.Category(kind) is not ("Color" or "CreatureType" or "CardName" or "LandType" or "CardType" or "OddOrEven")) is { } kind => $"ChooseEffect.{kind}",
-            ChooseEffect { Kinds: null or [], From: not [PlayerSelector or ObjectSelector, ..] } => "ChooseEffect.From",
+            ChooseEffect { Kinds: null or [], From: not ([PlayerSelector or ObjectSelector, ..] or [Union { Members: [ObjectSelector, ObjectSelector] }]) } => "ChooseEffect.From",
             OfChosen chosen when !Choices.Supported.Contains(chosen.Characteristic) => $"OfChosen.{chosen.Characteristic}",
             SharesCharacteristic shares when shares.Characteristic is not ("Name" or "ManaValue" or "Color" or "ColorOrManaValue" or "CreatureType" or "CardType" or "PermanentType" or "TotalPowerAndToughness" or Filters.ManaType)
                 && !shares.Characteristic.StartsWith(Filters.SharedTypePrefix, StringComparison.Ordinal) => $"SharesCharacteristic.{shares.Characteristic}",

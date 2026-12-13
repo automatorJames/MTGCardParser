@@ -4612,6 +4612,20 @@ public static class Interpreter
             return ctx with { Last = picked };
         }
 
+        // "Choose a creature you control or a warped creature card you own in exile": one from either pool, bound as the first names.
+        if (choose.From is [Union { Members: var pools } either] && pools.All(x => x is ObjectSelector))
+        {
+            var candidates = Resolver.Objects(either, ctx).Select(TargetRef.Of).Distinct().ToImmutableList();
+            ImmutableList<TargetRef> picked = candidates.Count switch
+            {
+                0 => [],
+                1 => candidates,
+                _ => [game.Decide(new ChooseTargets(chooser, "Choose", candidates, 1, 1)).FirstOffered(candidates, candidates[0])],
+            };
+            if (pools[0] is ObjectSelector { Binding: { } eitherBinding })
+                ctx.Binds[eitherBinding] = picked;
+            return ctx with { Affected = picked, Last = picked, Chosen = picked };
+        }
         if (choose.From is [ObjectSelector objects, ..])
         {
             // "Each player chooses five lands they control and sacrifices the rest", "each opponent chooses a creature they

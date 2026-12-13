@@ -1403,6 +1403,9 @@ public sealed partial class Game
                         return Matching(objects) >= Wanted(objects);
                     case PutCounters { Objects: ObjectSelector objects }:
                         return Matching(objects) >= 1;
+                    // "Choose a creature you control or a warped creature card you own in exile": one there to choose.
+                    case ChooseEffect { From: [Union { Members: var pools } either] } when pools.All(x => x is ObjectSelector):
+                        return Resolver.Objects(either, ctx).Count > 0;
                     case ChooseEffect:
                         return true;
                     // Behold a dragon: choose a dragon you control or reveal a dragon card from your hand.
@@ -1465,6 +1468,8 @@ public sealed partial class Game
             Exile { Objects: ObjectSelector { Binding: { } binding } } => binding,
             ChangeZone { Objects: ObjectSelector { Binding: { } binding } } => binding,
             Tap { Objects: ObjectSelector { Binding: { } binding } } => binding,
+            // "Choose a creature you control or a warped creature card you own in exile": the one chosen.
+            ChooseEffect { From: [Union { Members: [ObjectSelector { Binding: { } binding }, ..] }] } => binding,
             // "Choose a creature you control or reveal a creature card from your hand": the one beheld.
             KeywordAction { Actions: [{ Keyword: "Behold" }], Objects: ObjectSelector { Binding: { } binding } } => binding,
             _ => null,
