@@ -915,7 +915,7 @@ public static class InterpreterSupport
             // "You may begin the game with it on the battlefield": read as the game starts (Game.OpeningHands).
             BeginGameOnBattlefield => true,
             // Panharmonicon: read as triggers go on the stack (Game.AdditionalTriggersFor).
-            AdditionalTriggers { Event: "Entering" or "Dying" or "Attacking" or "DungeonRoom", Cause: null or ObjectSelector, Source: null or ObjectSelector } => true,
+            AdditionalTriggers { Event: "Entering" or "Dying" or "Attacking" or "DungeonRoom", Cause: null or ObjectSelector, Source: null or ObjectSelector or Self or Union } => true,
             // "If a triggered ability of another elemental you control triggers, it triggers an additional time."
             AdditionalTriggers { Event: null, Cause: null, Source: null or Self or ObjectSelector or Union } => true,
             // "Players can't cycle cards": read where the action happens (Game.Barred).

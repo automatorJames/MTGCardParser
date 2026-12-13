@@ -3276,6 +3276,9 @@ public sealed partial class Game
                     // The ability must be one of the permanents the holder names ("a permanent you control"), and about a cause that qualifies.
                     if (more.Source is ObjectSelector { Filter: var ofWhich } && !Filters.Matches(after, ofWhich with { Zone = null }, trigger.Source with { Zone = Zone.Battlefield }, holder.Controller, holder.Id, ctx: ctx))
                         continue;
+                    // "A triggered ability of this creature or an emblem you own": the holder itself, or what else the union names.
+                    if (more.Source is Self or Union && !TriggersAgainFor(more.Source, trigger.Source, holder, after, ctx))
+                        continue;
                     if (trigger.Subject is { IsObject: true } about && causes.Contains(about.Object.Value) && !caused.Contains(about.Object.Value))
                         continue;
                     yield return trigger;
