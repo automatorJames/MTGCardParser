@@ -307,7 +307,10 @@ public static class Interpreter
         node is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(node).Any(x => x is PlayerSelector { Kind: PlayerKind.ThatPlayer } or Reference { Binding: null, Text: "they" or "their" or "them" or "that player" });
 
     /// <summary>The binding of the objects an effect chooses itself ("sacrifice a creature", "exile a card from your hand"), if it has one.</summary>
+    /// <remarks>"Reveal cards … until you reveal x nonland cards. … from among the revealed cards": a binding on the cards
+    /// wanted names all the cards revealed (what the step affected).</remarks>
     static string ChosenBinding(Effect effect) =>
+        effect is RevealUntil { Until: PlayerAction { What: ObjectSelector { Binding: { } revealed } } } ? revealed :
         effect.GetType().GetProperty("Objects")?.GetValue(effect) is ObjectSelector { Binding: { } binding, Quantifier: not Quantifier.Target } ? binding : null;
 
     static EffectContext Run(Effect effect, EffectContext ctx)
