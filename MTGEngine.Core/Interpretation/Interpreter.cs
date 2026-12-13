@@ -3574,6 +3574,12 @@ public static class Interpreter
             }
 
             // Collect evidence: exile cards from your graveyard, the greatest mana values first, until their total is enough.
+            case ReselectTargetAtRandom:
+                foreach (var stacked in ctx.Binds.GetValueOrDefault(Game.ActivatedAbilityBinding) ?? [])
+                    if (stacked.Ability is { } stackId)
+                        game.ReselectTargetAtRandom(stackId);
+                return ctx;
+
             // "Restart the game, leaving in exile …": what's left there, as it is in the new game, is what "those cards" reads next.
             case RestartGame restart:
             {

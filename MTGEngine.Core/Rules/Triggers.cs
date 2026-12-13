@@ -745,6 +745,11 @@ public static class Triggers
                 return new Matched(PlayerIs(pays.Player, paid.Player, source), TargetRef.Of(paid.Player), Amount: -paid.Delta);
 
             // "Whenever you waterbend, earthbend, firebend, or airbend": any of the four.
+            // "Whenever a spell or ability is put onto the stack, if it has a single target": cast, activated or triggered, one target
+            // (the condition read as it triggers, so an ability without a target, this one's own, doesn't), the item bound as "that ability".
+            case PlayerEvent { Event: "PutsASpellOrAbilityWithASingleTargetOntoTheStack" } stacked when ItemOf(evt) is { Targets: [_] } item:
+                return new Matched(PlayerIs(stacked.Player, item.Controller, source), TargetRef.Of(item.Controller), Activated: TargetRef.OfAbility(item.Id));
+
             case PlayerEvent { Event: "Bends" } bends when evt is KeywordActionTaken { Keyword: "Waterbend" or "Earthbend" or "Firebend" or "Airbend" } bent:
                 return new Matched(PlayerIs(bends.Player, bent.Player, source), TargetRef.Of(bent.Player));
 

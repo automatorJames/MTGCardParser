@@ -185,6 +185,8 @@ public sealed record CasualtyCopy(bool NotLegendary = false, Quantity StartingLo
 public sealed record IgnoreThisEffect() : Effect;
 /// <summary>"Exile any number of black cards from your graveyard with fifteen or more black mana symbols among their mana costs": a cost like collecting evidence, of what Filter names, counting Measure.</summary>
 /// <summary>"Restart the game, leaving in exile all non-aura permanent cards exiled with karn": every card goes back to its owner's library and a new game begins, but for what LeaveInExile names, which stays in exile (what the step after reads).</summary>
+/// <summary>"Reselect its target at random. (Select from among all legal targets.)": the triggering spell or ability's one target chosen again at random, the one it had among the choices.</summary>
+public sealed record ReselectTargetAtRandom() : Effect;
 public sealed record RestartGame(Selector LeaveInExile = null) : Effect;
 public sealed record ExileFromGraveyardTotaling(int Total, ObjectFilter Filter = null, string Measure = null) : Effect;
 

@@ -140,6 +140,26 @@ public sealed partial class Game
     /// <paramref name="among"/> where the effect says what it must be. With no such other target it stays as it is, even if
     /// it has become illegal; a spell or ability with more than one target has no "the target" to change.
     /// </summary>
+    /// <summary>
+    /// "Reselect its target at random. (Select from among all legal targets.)": a spell or ability with one target has it chosen again at
+    /// random among every legal target for it, the one it has included.
+    /// </summary>
+    public void ReselectTargetAtRandom(int stackId)
+    {
+        if (State.Stack.FirstOrDefault(x => x.Id == stackId) is not { Targets: [var current] } item)
+            return;
+        var slots = SlotsOf(item);
+        var at = item.TargetCounts is { } counts && counts.Count == slots.Count ? counts.FindIndex(n => n > 0) : 0;
+        if (at < 0 || at >= slots.Count)
+            return;
+        var slot = slots[at] with { Count = 1, UpTo = false };
+        var legal = TargetSlots.Candidates(slot, this, item.Controller, item.Source, item.X, about: item.Subject, amount: item.Amount ?? 0)
+            .Where(x => !Itself(item, x)).Append(current).Distinct().ToList();
+        var picked = legal[Rng.Next(legal.Count)];
+        if (!picked.Equals(current))
+            Emit(new TargetsChanged(item.Id, [picked], item.TargetCounts));
+    }
+
     void ChangeTheTarget(StackItem item, PlayerId chooser, Func<TargetRef, bool> among)
     {
         if (item.Targets is not [var current])
