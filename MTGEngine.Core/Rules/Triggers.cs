@@ -639,6 +639,22 @@ public static class Triggers
             case PlayerEvent { Event: "DrawsFirstCardEachTurn" } firstDraw when evt is Drew { Card: not null } opening:
                 return new Matched(PlayerIs(firstDraw.Player, opening.Player, source) && after.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == opening.Player && x.Card is not null) == 1, TargetRef.Of(opening.Player));
 
+            // "Whenever you draw your first card during each of your draw steps": the first since their own draw step began, in it.
+            case PlayerEvent { Event: "DrawsFirstCardInDrawStep" } drawStep when evt is Drew { Card: not null } stepDraw:
+            {
+                // (Steps begin in the game's whole course, not the turn's.)
+                var events = after.GameEventList;
+                var drawnInStep = 0;
+                StepBegan began = null;
+                for (var i = events.Count - 1; i >= 0 && began is null; i--)
+                    if (events[i] is StepBegan step)
+                        began = step;
+                    else if (events[i] is Drew { Card: not null } earlier && earlier.Player == stepDraw.Player)
+                        drawnInStep++;
+                return new Matched(PlayerIs(drawStep.Player, stepDraw.Player, source) && began is { Step: Step.Draw } && began.Player == stepDraw.Player
+                    && drawnInStep == 1, TargetRef.Of(stepDraw.Player));
+            }
+
             case PlayerEvent { Event: "DrawsSecondCardEachTurn" } second when evt is Drew { Card: not null } drew:
                 return new Matched(PlayerIs(second.Player, drew.Player, source) && after.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == drew.Player && x.Card is not null) == 2, TargetRef.Of(drew.Player));
 
