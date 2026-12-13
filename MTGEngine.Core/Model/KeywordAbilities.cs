@@ -214,14 +214,18 @@ public static class KeywordAbilities
             case "Craft" when keyword.Cost is { } cost:
             {
                 // "Craft with one or more dinosaurs": any number of them, at least one.
-                var parameter = keyword.Parameter ?? "artifact";
-                var oneOrMore = parameter.StartsWith("one or more ", StringComparison.OrdinalIgnoreCase);
+                // "Craft with two creatures": that many; "craft with one or more" alone: any permanents you control and/or cards in your graveyard.
+                var parameter = (keyword.Parameter ?? "artifact").Trim();
+                var oneOrMore = parameter.StartsWith("one or more", StringComparison.OrdinalIgnoreCase);
                 if (oneOrMore)
-                    parameter = parameter["one or more ".Length..].TrimEnd('s');
-                var qualifier = TypeQualifier(parameter);
+                    parameter = parameter["one or more".Length..].Trim().TrimEnd('s');
+                var counted = parameter.Split(' ', 2) is [var word, var rest] && word.ToLowerInvariant() switch { "two" => 2, "three" => 3, "four" => 4, "five" => 5, _ => 0 } is > 0 and var number ? number : 1;
+                if (counted > 1)
+                    parameter = parameter.Split(' ', 2)[1].TrimEnd('s');
+                Qualifier[] qualifiers = parameter.Length == 0 ? [] : [TypeQualifier(parameter)];
                 var materials = new ObjectSelector(Quantifier.Count,
-                    new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Any), nameof(ObjectKind))], Qualifiers: [qualifier], Zone: new ZoneRef($"{nameof(Zone.Battlefield)}/{nameof(Zone.Graveyard)}", new PlayerSelector(PlayerKind.You))),
-                    oneOrMore ? new Special("OneOrMore") : new Fixed(1), Other: true);
+                    new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Any), nameof(ObjectKind))], Qualifiers: qualifiers, Zone: new ZoneRef($"{nameof(Zone.Battlefield)}/{nameof(Zone.Graveyard)}", new PlayerSelector(PlayerKind.You))),
+                    oneOrMore ? new Special("OneOrMore") : new Fixed(counted), Other: true);
                 yield return new ActivatedAbility([cost, new ActionCost(new Exile(new Self())), new ActionCost(new Exile(materials))],
                     new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield)), UnderControlOf: new PlayerSelector(PlayerKind.OwnerOf, new Self()), States: ["Transformed"]));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);

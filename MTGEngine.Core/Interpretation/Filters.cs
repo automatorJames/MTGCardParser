@@ -632,6 +632,9 @@ public static class Filters
                 var crew = crewedBy.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(crewedBy.To, ctx) : [];
                 return state.ThisTurnEventList.OfType<Crewed>().Any(x => !x.Saddle && x.Vehicle == obj.Id && crew.Contains(x.Creature));
             }
+            // "The exiled cards used to craft it": marked with the source as it is now (Game.CraftedInto).
+            case Related { Relation: Relation.UsedToCraft, To: Self }:
+                return source is { } crafted && state.Object(crafted) is { } craftedNow && obj.Chosen(Game.CraftedInto) == $"{crafted.Value}:{craftedNow.ZoneChangeCount}";
             // "The creature it haunts": the one the exiled card (the source) recorded as it left the graveyard.
             case Related { Relation: Relation.HauntedBy }:
                 return source is { } haunter && state.Object(haunter) is { Zone: Zone.Exile } card && card.Chosen("Haunting") == $"{obj.Id.Value}:{obj.ZoneChangeCount}";

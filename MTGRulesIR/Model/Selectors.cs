@@ -139,6 +139,8 @@ public enum Relation
     BandedWith,
     /// <summary>A vehicle crewed this turn by the object: "a vehicle crewed by Balthier and Fran this turn".</summary>
     CrewedBy,
+    /// <summary>A card exiled to craft the object: "the exiled cards used to craft it".</summary>
+    UsedToCraft,
 }
 
 /// <summary>Objects in a <see cref="Relation"/> to another object or group.</summary>
