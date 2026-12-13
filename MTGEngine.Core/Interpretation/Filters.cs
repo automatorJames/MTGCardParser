@@ -406,6 +406,10 @@ public static class Filters
             "History" when qualifier.Quality == "ControlledSinceBeginningOfTurn" => state is not null && History.ControlledSinceTurnBegan(state, obj),
             // "Each creature dealt damage this turn".
             "DamageHistory" when qualifier.Quality == "DealtDamageThisTurn" => state is null || state.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Target.IsObject && x.Target.Object == obj.Id),
+            // "A creature dealt damage this turn by a source you controlled": the damage's source controlled by whoever controls the
+            // ability's source (read from the source as it is now; the event keeps no controller).
+            "DamageHistory" when qualifier.Quality == "DealtDamageThisTurnByYou" => state is null || source is { } holder && state.Object(holder) is { } you
+                && state.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Target.IsObject && x.Target.Object == obj.Id && x.Source is { } dealer && state.Object(dealer) is { } by && by.Controller == you.Controller),
             "AffectedThisWay" => !qualifier.Negated,
             "LeftoverCards" or "DamageHistory" or "ThisWayAction" or "Payable" => true,
             // "Each turn" in "your second spell each turn" is the period the ordinal counts over; "activated" in "activated abilities of …" is read where abilities are.
