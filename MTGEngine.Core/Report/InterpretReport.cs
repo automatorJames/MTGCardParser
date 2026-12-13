@@ -405,6 +405,9 @@ public static class InterpreterSupport
             // "For the rest of the game, at the beginning of each player's upkeep, …": a delayed trigger that never expires (Interpreter Lasting Delayed).
             else if (node is Lasting { Effect: Delayed, Duration: RestOfGame foreverTriggered })
                 replaced.Add(foreverTriggered);
+            // "That enchantment gains 'cumulative upkeep {1}'": an ability granted with no end (Interpreter Lasting, until -1).
+            else if (node is Lasting { Effect: GrantAbility, Duration: RestOfGame foreverGranted })
+                replaced.Add(foreverGranted);
             // "As long as …, you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn" (Game.FirstEquipFree).
             else if (node is AlternativeCostOffer { Alternative: { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } freeEquip)
                 replaced.Add(freeEquip);
