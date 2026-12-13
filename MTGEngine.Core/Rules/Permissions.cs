@@ -399,7 +399,7 @@ public sealed partial class Game
         var you = State.Player(player);
         if (you.Library.Count > 0 && State.Object(you.Library[0]) is { } top)
             foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
-                if (effect is MayPlayFrom { From.Zone: nameof(Zone.Library) } fromTop && source.Controller == player && PlayFromHandled(fromTop) && fromTop.Plays.Any(x => PlayableBy(x, top, player, source.Id)))
+                if (effect is MayPlayFrom { From.Zone: nameof(Zone.Library) } fromTop && fromTop.From.Owner is null or PlayerSelector { Kind: PlayerKind.You } && source.Controller == player && PlayFromHandled(fromTop) && fromTop.Plays.Any(x => PlayableBy(x, top, player, source.Id)))
                 {
                     // "Once each turn, you may cast an instant or sorcery spell from the top of your library": not again this turn.
                     var once = OnceEachTurn(source, fromTop);
@@ -408,6 +408,16 @@ public sealed partial class Game
                     yield return (new PlayPermission(top.Id, player, top.ZoneChangeCount, null, false, ForLife: LifeForMana(fromTop.Using), Extra: AdditionalFor(fromTop.Using), Once: once ? source.Id : null), top);
                     break;
                 }
+        // "You may play the top card of their library" (Xanathar): an opponent's library, its top card (two players, so the one opponent).
+        foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
+            if (effect is MayPlayFrom { From: { Zone: nameof(Zone.Library), Position: "Top", Owner: PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent } } } theirTop
+                && source.Controller == player && PlayFromHandled(theirTop)
+                && State.Players.FirstOrDefault(x => x.Id != player) is { Library.Count: > 0 } opponent && State.Object(opponent.Library[0]) is { } theirs
+                && theirTop.Plays.Any(x => PlayableBy(x, theirs, player, source.Id)))
+            {
+                yield return (new PlayPermission(theirs.Id, player, theirs.ZoneChangeCount, null, false, Source: source.Id), theirs);
+                break;
+            }
         // "Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost."
         if (you.Library.Count > 0 && State.ActivePlayer == player && State.Object(you.Library[0]) is { Card.IsLand: false } freeTop)
             foreach (var (effect, _, source) in Characteristics.StaticEffects(State))

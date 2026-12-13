@@ -1054,10 +1054,7 @@ public sealed partial class Game
                     continue;
                 // A spell the rule names, or an ability of a permanent it names ("to activate abilities of creatures you control").
                 // A spell is judged as cast and, for "those spells" among cards exiled with it, as the card where it is now.
-                if (rule.For is { Count: > 0 } purposes
-                    && !purposes.Any(x => x.What is ObjectSelector { Filter: var filter } && (x.Verb == "Activate" ? activating : spell) is { } named
-                        && (Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, named, source.Controller, source.Id)
-                            || x.Verb == "Cast" && State.Object(named.Id) is { Zone: not Zone.Stack } where && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, where, source.Controller, source.Id))))
+                if (rule.For is { Count: > 0 } purposes && !SpendPurposeFits(purposes, spell, activating, source.Controller, source.Id))
                     continue;
                 var anyType = rule.Spent == "AnyType" || rule.AsThough == "Type";
                 found = found == true || anyType;
@@ -1067,13 +1064,23 @@ public sealed partial class Game
             foreach (var ability in held.Abilities.OfType<StaticAbility>())
                 if (ability.Effect is SpendManaAsThough rule && rule.Spent is null or "AnyType" && SpendRuleRead(rule))
                 {
-                    if (rule.For is { Count: > 0 } && spell is null)
+                    // "You may spend mana as though it were mana of any color to cast spells this way" (Xanathar): only for the spells it names.
+                    if (rule.For is { Count: > 0 } purposes && (spell is null || !SpendPurposeFits(purposes, spell, activating, player, held.Target)))
                         continue;
                     var anyType = rule.Spent == "AnyType" || rule.AsThough == "Type";
                     found = found == true || anyType;
                 }
         return found;
     }
+
+    /// <summary>
+    /// Whether a mana-spending rule's purposes take in <paramref name="spell"/> (or the permanent whose ability is
+    /// <paramref name="activating"/>). A spell is judged as cast and, for "those spells" among cards exiled with it, as the card where it is now.
+    /// </summary>
+    bool SpendPurposeFits(IReadOnlyList<Playable> purposes, GameObject spell, GameObject activating, PlayerId controller, ObjectId source) =>
+        purposes.Any(x => x.What is ObjectSelector { Filter: var filter } && (x.Verb == "Activate" ? activating : spell) is { } named
+            && (Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, named, controller, source)
+                || x.Verb == "Cast" && State.Object(named.Id) is { Zone: not Zone.Stack } where && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, where, controller, source)));
 
     /// <summary>Whether a cost change an effect set up is about <paramref name="spell"/> (whose spells it changes is settled as it's set up).</summary>
     bool HeldChangeFits(CostChange change, GameObject spell) =>
