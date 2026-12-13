@@ -3537,8 +3537,9 @@ public sealed partial class Game
                     }
             }
 
-        // Putting triggers on the stack emits events of its own; those don't trigger anything, so drop them.
-        _pending.Clear();
+        // Putting triggers on the stack emits events of its own; those don't trigger anything, so drop them, except a triggered
+        // ability's targets: those become the target of an ability ("whenever a creature you control becomes the target of a backup ability", ward).
+        _pending.RemoveAll(x => x.Event is not Triggered { Item.Targets.Count: > 0 });
         return any;
     }
 

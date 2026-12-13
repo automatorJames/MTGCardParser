@@ -404,7 +404,7 @@ public static class Triggers
 
     static ImmutableList<TargetRef> TargetsOf(GameEvent evt) => ItemOf(evt)?.Targets ?? [];
 
-    public static readonly ImmutableHashSet<string> TargetedByKinds = ["SpellOrAbility", "Spell", "InstantOrSorcerySpell", "AuraSpell", "Ability"];
+    public static readonly ImmutableHashSet<string> TargetedByKinds = ["SpellOrAbility", "Spell", "InstantOrSorcerySpell", "AuraSpell", "Ability", "BackupAbility"];
 
     /// <summary>Whether what's targeting is what "becomes the target of …" names: any spell or ability, a spell, an instant or sorcery spell, an aura spell, one an opponent controls.</summary>
     /// <summary>"When a spell or ability an opponent controls causes you to discard this card": a discard made by someone's effect, that someone fitting the trigger's "by".</summary>
@@ -433,6 +433,8 @@ public static class Triggers
             "InstantOrSorcerySpell" => spell is not null && (spell.Card.IsInstant || spell.Card.IsSorcery),
             "AuraSpell" => spell is not null && spell.Card.IsAura,
             "Ability" => item.Kind != StackKind.Spell,
+            // "Becomes the target of a backup ability": the backup keyword's trigger (KeywordAbilities, its "#backup" target).
+            "BackupAbility" => item.Kind != StackKind.Spell && item.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(n => n is ObjectSelector { Binding: "#backup" }),
             _ => false,
         };
         if (!kind)
