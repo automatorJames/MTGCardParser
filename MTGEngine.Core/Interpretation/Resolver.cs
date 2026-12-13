@@ -38,6 +38,9 @@ public sealed record EffectContext(
     /// <summary>The player doing the effect where the text names one for an effect with no place for it ("target opponent puts a card from their hand …"): "they" and "their" in it are that player.</summary>
     public PlayerId? Acting { get; init; }
 
+    /// <summary>Of an activated ability resolving, the colors of the mana spent on its cost.</summary>
+    public ImmutableHashSet<Color> SpentColors { get; init; }
+
     /// <summary>What a "choose …" earlier in the effect picked ("choose two target creature cards … return the chosen cards"), whatever was acted on since.</summary>
     public ImmutableList<TargetRef> Chosen { get; init; }
 
@@ -106,7 +109,7 @@ public sealed record EffectContext(
 
         // A trigger's "that much" / "that many": the amount of the event that set it off.
         var delayedSubjects = bindings.TryGetValue(DelayedSubjects, out var several) ? several : null;
-        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null };
+        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null } with { SpentColors = item.SpentColors };
     }
 }
 

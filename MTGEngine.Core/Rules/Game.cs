@@ -2247,6 +2247,7 @@ public sealed partial class Game
 
         List<TargetRef> paid = [];
         Dictionary<string, ImmutableList<TargetRef>> costBindings = [];
+        ImmutableHashSet<Color> spentColors = null;
         var prevCraft = _activatingCraft;
         _activatingCraft = obj.Card.Keywords.Contains("Craft") && ability.Effect is ChangeZone { States: ["Transformed"] };
         try
@@ -2265,6 +2266,7 @@ public sealed partial class Game
                         Emit(new EnergyChanged(player, -energy));
                     if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect)))
                         return;
+                    spentColors = (spentColors ?? []).Union(_lastSpent.Colored.Where(c => c.Value > 0).Select(c => c.Key));
                     break;
                 case PayLife life:
                     if (Quantities.Evaluate(life.Amount, EffectContext.Snapshot(State, player, source)) is > 0 and var due)
@@ -2437,7 +2439,8 @@ public sealed partial class Game
 
         var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, x, Description: $"{obj.Card.Name}: {Interpreter.Describe(effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts,
             // "Remove any number of charge counters: it deals that much damage": what the cost took is "that much".
-            Amount: ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removedByCost) ? removedByCost : null);
+            Amount: ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removedByCost) ? removedByCost : null,
+            SpentColors: spentColors);
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
         {
             var prevUses = int.TryParse(obj.Chosen($"Exhausted:{index}"), out var parsedPrev) ? parsedPrev : 0;

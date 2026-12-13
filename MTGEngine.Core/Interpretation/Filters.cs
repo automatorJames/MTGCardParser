@@ -384,6 +384,8 @@ public static class Filters
             "Position" => !qualifier.Negated,
             // "The chosen creatures" (pool-supplied when positive); "other creatures" / not-chosen (negated) checks ctx.Chosen.
             "Provenance" => !qualifier.Negated || qualifier.Quality == "Chosen" && ctx?.Chosen?.Contains(TargetRef.Of(obj.Id)) == true,
+            // "A source of your choice that shares a color with the mana spent on this activation cost" (colorless mana: none).
+            "ManaSpentColor" => ctx?.SpentColors is { } spentOn && (traits?.Colors ?? obj.Card.Colors).Any(spentOn.Contains),
             // "A card exiled with this creature's delve ability": among those its spell's delve exiled (Game.Pay).
             "DelvedBy" => source is { } delver && state.Object(delver)?.Chosen(GameObject.Delved) is { } delved
                 && delved.Split(',').Contains(obj.Id.Value.ToString()) && obj.Zone == Zone.Exile,
