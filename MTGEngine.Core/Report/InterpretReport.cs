@@ -602,7 +602,7 @@ public static class InterpreterSupport
             PayCost { Cost: ActionCost { Action: var paid } } when !Game.PayableActions.Contains(paid.GetType()) => $"PayCost[ActionCost.{paid.GetType().Name}]",
             // Any action paid as a cost, wherever it is (a keyword's "cumulative upkeep—…", "ward—…", a part of "… and …"):
             // one Game.ActionPayable can't judge is never paid.
-            ActionCost actionCost when KeywordAbilities.CostOf(actionCost) is ActionCost { Action: var costAction } && !Game.PayableShape(costAction) => $"ActionCost[{costAction.GetType().Name}]",
+            ActionCost actionCost when KeywordAbilities.CostOf(actionCost) is ActionCost { Action: var costAction } && !Game.PayableShape(costAction) && Game.UnlessTargeting(actionCost).Waived is null => $"ActionCost[{costAction.GetType().Name}]",
             // "Unless any opponent has you draw a card": the payer chooses, someone else acts; the payment is done by the payer (Interpreter UnlessPaid).
             UnlessPaid { Payment: { Player: PlayerSelector { Kind: not PlayerKind.You }, Cost: ActionCost { Action: var hadDone } } } when hadDone is not (DealDamage or Draw { Player: PlayerSelector { Kind: PlayerKind.You } }) && hadDone.GetType().GetProperty("Player")?.GetValue(hadDone) is PlayerSelector { Kind: PlayerKind.You } => "UnlessPaid.HasYouAct",
             // "Unless you waterbend {2}": a keyword cost is paid as the cost it stands for (KeywordAbilities.CostOf).

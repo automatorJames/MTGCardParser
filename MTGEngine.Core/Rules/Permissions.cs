@@ -10,7 +10,7 @@ namespace MTGEngine.Core;
 /// <param name="If">"… if you control a kavu": what must hold for it to be used, judged from <paramref name="Source"/>.</param>
 /// <param name="Rider">"If that spell would be put into your graveyard, exile it instead": set up on the spell cast under it.</param>
 /// <param name="SourceZoneChanges">"For as long as Intet remains on the battlefield": good only while <paramref name="Source"/> is the permanent it was (this zone-change count) on the battlefield; -1 for no such limit.</param>
-public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false, Cost Extra = null, ObjectId? Once = null, Condition If = null, ObjectId? Source = null, int SourceZoneChanges = -1, SpellRider Rider = null, bool AsAdventure = false, bool LandsEnterTapped = false, bool OneOf = false);
+public sealed record PlayPermission(ObjectId Card, PlayerId Player, int ZoneChangeCount, int? ExpiresAfterTurn, bool Free, bool AnyMana = false, ManaCost Cost = null, bool ForLife = false, Cost Extra = null, ObjectId? Once = null, Condition If = null, ObjectId? Source = null, int SourceZoneChanges = -1, SpellRider Rider = null, bool AsAdventure = false, bool LandsEnterTapped = false, bool OneOf = false, ObjectFilter WaivedIfTargeting = null);
 
 /// <summary>A rule about combat a permanent has: "can't be blocked by walls", "can't attack unless defending player controls a swamp", "can't block alone".</summary>
 public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnlyList<string> Modifiers, string Recipient, ObjectId Source, PlayerId Controller)
@@ -93,8 +93,17 @@ public sealed partial class Game
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
                 Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: FixedX(InsteadOfManaCost(play.ByPaying), ctx),
-                    ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null)));
+                    ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null)));
     }
+
+    /// <summary>
+    /// "If that spell doesn't target a creature you control, it costs {8} more to cast this way": the extra mana, and what a target
+    /// of the spell's waives it; for any other extra, that extra and no waiver.
+    /// </summary>
+    public static (Cost Extra, ObjectFilter Waived) UnlessTargeting(Cost extra) =>
+        extra is ActionCost { Action: Conditional { If: IsKind { Negated: true, Object: Self, Qualified.With: [Targeting { Target: ObjectSelector { Filter: { } waived } }] }, Then: PayCost { Cost: PayMana more }, Else: null } }
+            ? (more, waived)
+            : (extra, null);
 
     /// <summary>
     /// "If that spell would be put into your graveyard, exile it instead": the replacement set up on <paramref name="spell"/>

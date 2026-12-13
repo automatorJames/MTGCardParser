@@ -79,6 +79,8 @@ public sealed partial class Game
             options.Add(also);
         var lifeInstead = 0;
         Cost alsoPaid = null;
+        ObjectFilter waivedIfTargeting = null;
+        PayMana waivable = null;
         // Cast under a permission: for the cost it names rather than the mana cost, or with mana of any type.
         if (!free && alternative == -1 && obj.Zone is not Zone.Hand && PermissionFor(id, player) is { } permission)
         {
@@ -91,6 +93,13 @@ public sealed partial class Game
                 mana = AsGeneric(mana);
             // "By paying 1 life in addition to their other costs."
             alsoPaid = permission.Extra;
+            // "If that spell doesn't target a creature you control, it costs {8} more": added once the targets are known.
+            if (permission.WaivedIfTargeting is { } waived && permission.Extra is PayMana extraWaived)
+            {
+                waivedIfTargeting = waived;
+                waivable = extraWaived;
+                alsoPaid = null;
+            }
             // "Pay life equal to its mana value rather than pay its mana cost."
             if (permission.ForLife)
             {
@@ -389,6 +398,9 @@ public sealed partial class Game
 
         // Cost changes are judged with the targets known ("costs {1} less if it targets a tapped creature", strive's "for each target beyond the first").
         var bySelector = TargetSlots.BySlot(slots, targets, targetCounts);
+        if (waivedIfTargeting is not null && waivable is { } unwaived
+            && !targets.Any(t => t.IsObject && State.Object(t.Object.Value) is { } targeted && Filters.Matches(State, waivedIfTargeting with { Zone = null }, targeted, player, id)))
+            mana = mana.Plus(ManaCost.Parse(string.Concat(unwaived.Symbols)));
         // Cast without paying its mana cost, what is left (kicker, additional costs) still takes cost increases and reductions
         // (rule 601.2f): Thalia's {1} and Sphere of Resistance's are due on a free noncreature spell too.
         var total = options.Contains("FaceDown") ? mana : CostToCast(obj, player, mana, bySelector, manaCostUnpaid: free);
@@ -499,9 +511,9 @@ public sealed partial class Game
         if (permission?.AnyMana == true)
             mana = AsGeneric(mana);
         // "A spell cast this way costs {2} more to cast": paid with the rest of its mana.
-        if (permission?.Extra is PayMana more)
+        if (permission?.Extra is PayMana more && permission.WaivedIfTargeting is null)
             mana = mana.Plus(ManaCost.Parse(string.Concat(more.Symbols)));
-        else if (permission?.Extra is { } extra && !AdditionalPayable(extra, player, obj.Id, 0))
+        else if (permission?.Extra is { } extra && permission.WaivedIfTargeting is null && !AdditionalPayable(extra, player, obj.Id, 0))
             return false;
         // "Pay life equal to its mana value rather than pay its mana cost": the life in place of the mana.
         if (permission?.ForLife == true)
