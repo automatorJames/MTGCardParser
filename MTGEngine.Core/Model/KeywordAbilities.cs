@@ -676,8 +676,9 @@ public static class KeywordAbilities
     public static Cost CostOf(Cost cost) =>
         cost switch
         {
-            KeywordCost { Keyword: { Keyword: "Blight", Amount: Fixed { Value: var blight } } } =>
-                new ActionCost(new PutCounters(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You))), new CounterSpec("-1/-1", new Fixed(blight)))),
+            // "Blight X": X counters, X as the spell was cast with.
+            KeywordCost { Keyword: { Keyword: "Blight", Amount: Fixed or Variable { Name: "X" or "x" } } } blighted =>
+                new ActionCost(new PutCounters(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You))), new CounterSpec("-1/-1", blighted.Keyword.Amount))),
             KeywordCost { Keyword: { Keyword: "CollectEvidence", Amount: Fixed { Value: var evidence } } } => new ActionCost(new CollectEvidence(evidence)),
             // Echo's upkeep payment: the echo cost itself.
             KeywordCost { Keyword: { Keyword: "Echo", Cost: { } echo } } => echo,

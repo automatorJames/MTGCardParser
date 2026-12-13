@@ -66,7 +66,7 @@ public sealed partial class Game
         var obj = State.Object(id);
         // With what a permanent gives it where it is ("each instant and sorcery card in your hand has miracle {2}"), whose cost may be what's paid.
         var card = WithGranted(obj);
-        var x = maxX > 0 && (XCostOf(card).X > 0 && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) : 0;
+        var x = maxX > 0 && ((XCostOf(card).X > 0 || XInAdditionalCost(card)) && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) : 0;
         // "X is the number of …": not a choice; cast without paying its mana cost, X is still that number.
         if (XCostOf(card).X > 0 && alternative is -1 && XRule(State, obj, player).Exact is { } stated)
             x = free ? stated : Math.Max(0, Math.Min(stated, maxX));
@@ -755,6 +755,36 @@ public sealed partial class Game
 
     static IEnumerable<Cost> AdditionalCostsOf(CardDefinition card) =>
         card.Abilities.OfType<AdditionalCost>().Where(x => x.Spells is Self).Select(x => x.Cost);
+
+    /// <summary>
+    /// Whether a spell's X is chosen for an additional cost that isn't mana: "as an additional cost to cast this spell, discard X
+    /// cards / pay X life / sacrifice X lands / blight X". X is chosen as it's cast (601.2b), its mana cost having none.
+    /// </summary>
+    internal static bool XInAdditionalCost(CardDefinition card) =>
+        XCostOf(card).X == 0 && AdditionalCostsOf(card).Any(cost => MTGRulesIR.Lowering.NodeWalker.Nodes(cost).Any(n => n is Variable { Name: "X" or "x" }));
+
+    /// <summary>
+    /// The largest X such an additional cost can be paid for (any less can be too), within what the spell's text allows ("x can't be
+    /// greater than the greatest toughness among creatures you control"). Life paid for X leaves the payer at least 1: paying it all is
+    /// legal but loses the game, and isn't offered (a narrower but legal choice).
+    /// </summary>
+    int AdditionalX(GameObject obj, PlayerId player)
+    {
+        var costs = AdditionalCostsOf(obj.Card).ToList();
+        var most = XRule(State, obj, player).Most is { } bound ? Math.Min(bound, 99) : 99;
+        if (costs.Any(cost => MTGRulesIR.Lowering.NodeWalker.Nodes(KeywordAbilities.CostOf(cost)).Any(n => n is PayLife { Amount: Variable })))
+            most = Math.Min(most, State.Player(player).Life - 1);
+        int low = 0, high = Math.Max(0, most);
+        while (low < high)
+        {
+            var mid = (low + high + 1) / 2;
+            if (costs.All(cost => AdditionalPayable(cost, player, obj.Id, mid)))
+                low = mid;
+            else
+                high = mid - 1;
+        }
+        return low;
+    }
 
     /// <summary>Total additional life cost imposed by permanents on the battlefield ("spells your opponents cast that target this creature cost an additional 3 life to cast").</summary>
     int StandingAdditionalLife(GameObject spell, PlayerId caster, Dictionary<IrNode, ImmutableList<TargetRef>> bySelector)

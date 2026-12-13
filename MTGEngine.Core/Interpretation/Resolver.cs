@@ -22,6 +22,19 @@ public sealed record EffectContext(
 {
     public GameState State => Frozen ?? Game.State;
 
+    /// <summary>
+    /// "Each opponent and each creature they control": "they" in a later part of the union is the players an earlier part names.
+    /// A trigger about something of yours found them as the other player already; a spell has no such subject, and found no one.
+    /// </summary>
+    internal static Union TheyNamed(Union union)
+    {
+        if (union.Members.FirstOrDefault(x => x is PlayerSelector) is not PlayerSelector named)
+            return union;
+        var members = union.Members.Select(member => member is PlayerSelector ? member
+            : (Selector)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(member, x => x is Reference { Text: "they" or "their" or "them", Binding: null } ? named : x)).ToList();
+        return members.Zip(union.Members).Any(p => !ReferenceEquals(p.First, p.Second)) ? union with { Members = members } : union;
+    }
+
     /// <summary>The player doing the effect where the text names one for an effect with no place for it ("target opponent puts a card from their hand …"): "they" and "their" in it are that player.</summary>
     public PlayerId? Acting { get; init; }
 
@@ -115,7 +128,7 @@ public static class Resolver
             case PlayerSelector:
                 return Players(selector, ctx).Select(TargetRef.Of).ToImmutableList();
             case Union union:
-                return union.Members.SelectMany(x => Targets(x, ctx)).Distinct().ToImmutableList();
+                return EffectContext.TheyNamed(union).Members.SelectMany(x => Targets(x, ctx)).Distinct().ToImmutableList();
             case Reference { Text: "each opponent and planeswalker it has dealt damage to this game" }:
                 return ctx.Source is { } fallenId && ctx.State.Object(fallenId)?.DealtDamageTo is { Count: > 0 } dealtTo
                     ? dealtTo.Where(t => t.IsPlayer ? ctx.State.OpponentsOf(ctx.Controller).Contains(t.Player.Value)
@@ -273,7 +286,7 @@ public static class Resolver
             case Reference reference:
                 return Referenced(reference, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             case Union union:
-                return union.Members.SelectMany(x => Objects(x, ctx)).Distinct().ToImmutableList();
+                return EffectContext.TheyNamed(union).Members.SelectMany(x => Objects(x, ctx)).Distinct().ToImmutableList();
             case ObjectSelector { Quantifier: Quantifier.Target } targeted:
                 return Chosen(targeted, targeted.Binding, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             // "Sacrifice this aura: regenerate enchanted creature": once it has left, what it was last attached to.
