@@ -120,7 +120,8 @@ public sealed partial class Game
         if (obj.Zone != Zone.Graveyard || obj.Owner != player || Forbidden(player, obj) || !(sorcerySpeed || obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash"))
             || !TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
             yield break;
-        if (KeywordCost(obj.Card, "Escape") is { } escape && AdditionalPayable(escape, player, obj.Id, 0) && KeywordCastPayable(obj, player, escape))
+        // Its own escape, or one it's given there ("each nonland card in your graveyard has escape", Underworld Breach).
+        if (KeywordCost(WithGranted(obj), "Escape") is { } escape && AdditionalPayable(escape, player, obj.Id, 0) && KeywordCastPayable(obj, player, escape))
             yield return new CastSpell(obj.Id, 0, Alternative: EscapeCast);
         if (obj.Card.Keywords.Contains("Retrace") && CanAffordToCast(obj, player) && AdditionalPayable(_retraceCost, player, obj.Id, 0))
             yield return new CastSpell(obj.Id, 0, Alternative: RetraceCast);

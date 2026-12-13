@@ -26,6 +26,7 @@ public sealed partial class Game
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<KeywordInstance, System.Collections.Concurrent.ConcurrentDictionary<string, KeywordInstance>> _costed = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<KeywordInstance, System.Collections.Concurrent.ConcurrentDictionary<string, KeywordInstance>> _costedCompound = new();
 
     /// <summary>
     /// A keyword given with the card's own mana cost as its cost ("each creature card in your graveyard has scavenge. the
@@ -36,6 +37,11 @@ public sealed partial class Game
     /// </summary>
     internal static KeywordInstance CostedFor(KeywordInstance keyword, CardDefinition card)
     {
+        // "The escape cost is equal to the card's mana cost plus exile three other cards from your graveyard": the mana part
+        // read for the card, the rest as written.
+        if (keyword.Cost is CompoundCost { Parts: var parts } compound && parts.Any(x => x is PayManaCostOf { Of: null or Self or Reference }))
+            return _costedCompound.GetValue(keyword, _ => new()).GetOrAdd(card.NoManaCost ? "" : card.ManaCost.ToString(), _ =>
+                keyword with { Cost = compound with { Parts = parts.Select(x => x is PayManaCostOf ? CostedFor(keyword with { Cost = x }, card).Cost : x).Where(x => x is not null).ToList() } });
         if (keyword.Cost is not PayManaCostOf { Of: null or Self or Reference } its)
             return keyword;
         var mana = card.NoManaCost ? null : card.ManaCost;
