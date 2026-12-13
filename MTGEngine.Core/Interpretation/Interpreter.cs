@@ -364,6 +364,10 @@ public static class Interpreter
                 return ctx;
 
             // "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield": each in turn, for themselves.
+            // "Each player may play the cards they exiled this way": a permission each of them holds, not a choice made now.
+            case Optional { Chooser: PlayerSelector { Kind: PlayerKind.EachPlayer }, Effect: PlayCard { Player: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.Players }, Free: false } permission }:
+                return Execute(permission, ctx);
+
             case Optional { Chooser: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } } eachMay when Resolver.Players(eachMay.Chooser, ctx) is { Count: > 1 } mayPlayers:
             {
                 foreach (var player in mayPlayers)
@@ -4089,8 +4093,15 @@ public static class Interpreter
         // "You may cast that card from exile": only where it is.
         if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
             cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();
-        if (play.Duration is not UntilPhase { Phase.Phase: "AnotherExiledWithThis" } && UntilTurn(play.Duration, state, player) is null)
+        if (play.Duration is not UntilPhase { Phase.Phase: "AnotherExiledWithThis" } && UntilTurn(play.Duration, state, ctx.Controller) is null)
             return Skipped(game, play, "play duration", ctx);
+        // "Each player may play the cards they exiled this way": each player the cards they own.
+        if (play.Player is PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.Players })
+        {
+            foreach (var owned in cards.GroupBy(id => state.Object(id)?.Owner).Where(g => g.Key is not null))
+                game.GrantPlay(play, owned.ToImmutableList(), owned.Key.Value, ctx, rider: rider);
+            return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
+        }
         game.GrantPlay(play, cards, player, ctx, rider: rider, oneOf: oneOf && cards.Count > 1);
         return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
     }

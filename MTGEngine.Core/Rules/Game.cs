@@ -957,11 +957,17 @@ public sealed partial class Game
                 if (State.ThisTurnEventList.OfType<SpellCast>().Count(x => x.Item.Controller == player) < (Quantities.Evaluate(most, ctx) ?? 1))
                     continue;
             }
+            // "You can't play lands or cast spells from your hand", "they can't play cards from their hand": only cards where it says.
+            if (restriction.What is ObjectSelector { Filter.Zone: { Zone: { } fromName } } && Enum.TryParse<Zone>(fromName, out var from) && card.Zone != from)
+                continue;
             var asCast = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player };
             // "Players can't cast spells with the same name as the exiled card", "… as a nontoken permanent": what the
             // name is compared with is read for the restriction's source, so the filter is matched with a context of its own.
             var readFor = new EffectContext(this, restriction.Controller, restriction.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
-            if (restriction.What is not ObjectSelector { Filter: var filter } || Filters.Matches(State, filter with { Zone = null }, asCast, restriction.Controller, restriction.Source, ctx: readFor))
+            // ("Cards": any card, as the land or spell it's played as.)
+            if (restriction.What is not ObjectSelector { Filter: var filter }
+                || Filters.Matches(State, filter with { Zone = null, Kinds = filter.Kinds?.Where(k => k is not { Value: "Card", Vocabulary: "ObjectKind" }).ToList() is { Count: > 0 } kinds ? kinds : null },
+                    asCast, restriction.Controller, restriction.Source, ctx: readFor))
                 return true;
         }
         return false;
