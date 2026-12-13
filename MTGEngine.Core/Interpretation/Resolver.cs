@@ -288,6 +288,9 @@ public static class Resolver
                 return ctx.Source is { } made && state.Object(made)?.Chosen("CreatedWith") is { } madeBy && int.TryParse(madeBy, out var maker) && state.Object(new ObjectId(maker)) is not null ? [new ObjectId(maker)] : [];
             case Reference reference:
                 return Referenced(reference, ctx).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+            // Fixed as the effect that set it up resolved (Interpreter.Pinned).
+            case PinnedObjects pinned:
+                return pinned.Ids.Where(id => state.Object(id) is not null).ToImmutableList();
             case Union union:
                 return EffectContext.TheyNamed(union).Members.SelectMany(x => Objects(x, ctx)).Distinct().ToImmutableList();
             case ObjectSelector { Quantifier: Quantifier.Target } targeted:

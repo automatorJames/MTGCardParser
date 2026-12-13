@@ -209,6 +209,15 @@ public static class Interpreter
     /// <summary>The choice kind "a number in the range, at random" (Haktos the Unscarred), recorded as the number chosen.</summary>
     public const string RandomNumber = "RandomNumber";
 
+    /// <summary>
+    /// <paramref name="effect"/> with each reference bound now to objects (a target or choice of the resolving spell) fixed to them, for an
+    /// effect set up to apply after the bindings are gone (PinnedObjects).
+    /// </summary>
+    static T Pinned<T>(T effect, EffectContext ctx) where T : IrNode =>
+        (T)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(effect, x => x is Reference { Binding: { } binding } && ctx.Binds.TryGetValue(binding, out var bound) && bound.Any(y => y.IsObject)
+            ? new PinnedObjects(bound.Where(y => y.IsObject).Select(y => y.Object.Value).ToImmutableList())
+            : x);
+
     public static EffectContext Execute(Effect effect, EffectContext ctx)
     {
         // Steps leave what they found under bindings ("the rest" after "put one of them into your hand"), so there's always somewhere to put it.
@@ -3549,8 +3558,10 @@ public static class Interpreter
                 return ctx;
 
             // "Permanents enter tapped this turn" from a spell: its card holds the replacement for the turn, wherever it goes (Game.EntryReplacements).
+            // ("The next time one or more creatures or planeswalkers enter this turn, they enter as copies of the chosen creature": what
+            // the spell chose is fixed now, Pinned.)
             case EntersBattlefield { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }, Objects: ObjectSelector or Union } lasting when ctx.Source is { } spellHolding:
-                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(spellHolding, 0, 0, [], state.Turn, Abilities: [new ReplacementAbility(lasting with { Duration = null })], WhileController: ctx.Controller, Standing: true)));
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(spellHolding, 0, 0, [], state.Turn, Abilities: [new ReplacementAbility(Pinned(lasting with { Duration = null }, ctx))], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
 
             // "If a creature enters this way, it enters with an additional +1/+1 counter on it": a step after the move, so the
