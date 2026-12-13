@@ -3492,8 +3492,9 @@ public static class Interpreter
                 // "There's an additional combat phase …. At the beginning of that combat": the combat this effect added, not merely the next.
                 int? atCombat = delayed.When is PhaseEvent { At: { Phase: "CombatPhase" or "Combat", Part: "Beginning", Next: true } } && game.AddedCombat is { } addedCombat
                     && addedCombat.Turn == state.Turn && addedCombat.Source == ctx.Source ? addedCombat.Combat : null;
-                // … and the binding that named them names all of them then too.
-                var carried = bound is { Count: > 1 } ? named.Where(b => ctx.Binds.TryGetValue(b, out var held) && held.Count > 0).ToImmutableDictionary(b => b, b => ctx.Binds[b]) : null;
+                // … and the binding that named them names all of them then too; an effect naming two bindings ("destroy the other
+                // creature …, put a +1/+1 counter on the first creature") keeps each.
+                var carried = bound is { Count: > 1 } || named.Count > 1 ? named.Where(b => ctx.Binds.TryGetValue(b, out var held) && held.Count > 0).ToImmutableDictionary(b => b, b => ctx.Binds[b]) : null;
                 game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, delayed.When, later, ctx.Controller, ctx.Source, subject, atCombat is null ? expires : state.Turn, Subjects: all, AtCombat: atCombat,
                     Bindings: carried is { Count: > 0 } ? carried : null)));
                 return ctx;

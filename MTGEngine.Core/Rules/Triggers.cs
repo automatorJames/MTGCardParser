@@ -448,6 +448,8 @@ public static class Triggers
         bool IsSubject(ObjectId id) => encounter.Subject switch
         {
             Self or null => id == source.Id,
+            // "Whenever enchanted creature blocks or becomes blocked by …": the one this is attached to.
+            ObjectSelector { Quantifier: Quantifier.Attached } => source.AttachedTo == id,
             ObjectSelector selector => after.Object(id) is { } obj && Filters.Matches(after, selector.Filter, obj, source.Controller, source.Id),
             _ => false,
         };
