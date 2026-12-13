@@ -314,9 +314,9 @@ public sealed partial class Game
     {
         if (source is not { } from || State.Object(from) is not { } dealer)
             yield break;
-        if (target.IsObject && State.Object(target.Object.Value) is { } victim && Keywords.ProtectedFrom(State, victim, Characteristics.Of(State, victim), dealer))
+        if (target.IsObject && State.Object(target.Object.Value) is { } victim && Keywords.ProtectedFrom(State, victim, Characteristics.Of(State, victim), dealer, asDamage: true))
             yield return new PreventionShield(0, victim.Controller, victim.Id, null, false, [target], null, null, null, null);
-        if (target.IsPlayer && PlayerProtectedFrom(State, target.Player.Value, dealer))
+        if (target.IsPlayer && PlayerProtectedFrom(State, target.Player.Value, dealer, asDamage: true))
             yield return new PreventionShield(0, target.Player.Value, null, null, false, [target], null, null, null, null);
     }
 

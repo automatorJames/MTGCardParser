@@ -35,12 +35,13 @@ public static class Keywords
     /// Whether <paramref name="protectedObj"/> has protection from <paramref name="source"/>: from a color, all colors,
     /// multicolored, everything, or a card type or creature type ("from artifacts", "from goblins").
     /// </summary>
-    public static bool ProtectedFrom(GameState state, GameObject protectedObj, Characteristics traits, GameObject source)
+    public static bool ProtectedFrom(GameState state, GameObject protectedObj, Characteristics traits, GameObject source, bool asDamage = false)
     {
         if (source is null || !traits.HasKeyword("Protection"))
             return false;
         // The source as it is, continuous effects and all: "protection from black" stops a creature a static ability made black.
-        var theirs = Characteristics.Of(state, source);
+        // (As a source of damage, as a rule may make it colorless: Characteristics.AsDamageSource.)
+        var theirs = asDamage ? Characteristics.AsDamageSource(state, source) : Characteristics.Of(state, source);
         foreach (var keyword in traits.Keywords.Where(x => x.StartsWith(ProtectionFrom, StringComparison.Ordinal)))
             if (QualityCovers(state, keyword[ProtectionFrom.Length..], source, theirs, protectedObj.Controller, protectedObj, traits))
                 return true;

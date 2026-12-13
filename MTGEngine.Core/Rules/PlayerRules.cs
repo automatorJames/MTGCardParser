@@ -69,14 +69,14 @@ public sealed partial class Game
     /// chosen card name", "from each of your opponents" as a permanent's standing rule, or gained for a time ("you gain
     /// protection from the color of your choice until end of turn"). The player can't be targeted or dealt damage by it.
     /// </summary>
-    public static bool PlayerProtectedFrom(GameState state, PlayerId player, GameObject source)
+    public static bool PlayerProtectedFrom(GameState state, PlayerId player, GameObject source, bool asDamage = false)
     {
         if (source is null)
             return false;
         Characteristics theirs = null;
         bool Covers(string named, GameObject holder) =>
             named.StartsWith(Keywords.ProtectionFrom, StringComparison.Ordinal)
-            && Keywords.QualityCovers(state, named[Keywords.ProtectionFrom.Length..], source, theirs ??= Characteristics.Of(state, source), player, holder, null);
+            && Keywords.QualityCovers(state, named[Keywords.ProtectionFrom.Length..], source, theirs ??= asDamage ? Characteristics.AsDamageSource(state, source) : Characteristics.Of(state, source), player, holder, null);
         foreach (var ban in state.LifeGainBanList)
             if (ban.Action is { } held && held.StartsWith(PlayerKeyword + Keywords.ProtectionFrom, StringComparison.Ordinal) && ban.Players.Contains(player) && Covers(held[PlayerKeyword.Length..], null))
                 return true;

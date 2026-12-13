@@ -1186,6 +1186,21 @@ public sealed record Characteristics(
     }
 
     /// <summary>The effects of static abilities whose condition holds now, whatever they act on, each with its source; sequences flattened. For rules read elsewhere than an object's characteristics (hand sizes, untap steps).</summary>
+    /// <summary>
+    /// What <paramref name="source"/> is as a source of damage: as it is, but colorless where a rule says so ("black and/or red permanents
+    /// and spells are colorless sources of damage", DamageSourcesColorless).
+    /// </summary>
+    public static Characteristics AsDamageSource(GameState state, GameObject source)
+    {
+        var traits = Of(state, source);
+        if (traits.Colors.Count == 0)
+            return traits;
+        foreach (var (effect, holder) in ActiveStatics(state))
+            if (effect is DamageSourcesColorless { Sources: ObjectSelector named } && Filters.Matches(state, (named.Filter ?? new ObjectFilter()) with { Zone = null }, source, holder.Controller, holder.Id))
+                return traits with { Colors = ImmutableHashSet<Color>.Empty };
+        return traits;
+    }
+
     public static IReadOnlyList<(Effect Effect, GameObject Source)> ActiveStatics(GameState state)
     {
         if (_active.TryGetValue(state, out var known))
