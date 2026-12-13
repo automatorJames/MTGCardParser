@@ -493,11 +493,45 @@ public static class Filters
                 }
             return kept;
         }
+        // "For each card type, you may exile a card of that type": each kept card stands for a card type of its own, no two for the
+        // same one (an artifact creature for either); a card kept only while every kept card can still have a type of its own.
+        if (distinct.Characteristic == "EachCardType")
+        {
+            List<List<string>> keptTypes = [];
+            List<T> kept = [];
+            foreach (var item in items)
+                if (objectOf(item) is { } obj && Characteristics.Of(state, obj).Types.Where(_eachCardType.Contains).ToList() is { Count: > 0 } types
+                    && OwnTypes([.. keptTypes, types]))
+                {
+                    keptTypes.Add(types);
+                    kept.Add(item);
+                }
+            return kept;
+        }
         return items.Where(x => objectOf(x) is not null).DistinctBy(x =>
         {
             var obj = objectOf(x);
             return distinct.Characteristic == "Name" ? obj.Card.Name : CharacteristicValue(distinct.Characteristic, obj, Characteristics.Of(state, obj)).ToString();
         });
+    }
+
+    static readonly ImmutableHashSet<string> _eachCardType = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"];
+
+    /// <summary>Whether each of these cards (given by their card types) can stand for a card type no other of them stands for.</summary>
+    static bool OwnTypes(List<List<string>> cards)
+    {
+        var owner = new Dictionary<string, int>();
+        bool Assign(int card, HashSet<string> seen)
+        {
+            foreach (var type in cards[card])
+                if (seen.Add(type) && (!owner.TryGetValue(type, out var other) || Assign(other, seen)))
+                {
+                    owner[type] = card;
+                    return true;
+                }
+            return false;
+        }
+        return Enumerable.Range(0, cards.Count).All(card => Assign(card, []));
     }
 
     static readonly ImmutableHashSet<string> _outlaws = ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"];
