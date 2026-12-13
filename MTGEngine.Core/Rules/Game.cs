@@ -3864,7 +3864,13 @@ public sealed partial class Game
         foreach (var held in State.Temporary.Where(x => x.Standing && x.Abilities is { Count: > 0 } && x.ActiveIn(State)).ToList())
             if ((State.Object(held.Target) ?? State.LastKnownOf(held.Target)) is { } holder)
                 foreach (var replacement in held.Abilities.OfType<ReplacementAbility>().Where(x => x.Effect is EntersBattlefield))
+                {
+                    var (before, wasTapped) = (onEntry.Count, tapped);
                     Consider(replacement, holder with { Controller = held.WhileController ?? holder.Controller });
+                    // "The next time one or more … enter this turn": used up once it has applied (to the first of them).
+                    if (replacement.Effect is EntersBattlefield { NextTime: true } && (onEntry.Count > before || tapped != wasTapped))
+                        Emit(new TemporaryEffectEnded(held));
+                }
         foreach (var other in State.Battlefield.Where(x => x.Id != obj.Id))
         {
             foreach (var replacement in other.Card.Abilities.OfType<ReplacementAbility>()

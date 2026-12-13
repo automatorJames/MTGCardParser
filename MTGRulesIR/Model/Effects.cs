@@ -258,7 +258,8 @@ public sealed record ChooseModes(string Count, Selector Chooser = null, string U
 public sealed record ChoiceOf(IReadOnlyList<Effect> Options, string Manner = null) : Effect;
 
 /// <summary>How a permanent enters the battlefield: tapped, with counters, with an ability, under a condition.</summary>
-public sealed record EntersBattlefield(Selector Objects, IReadOnlyList<string> States = null, IReadOnlyList<Effect> With = null, Condition If = null, Duration Duration = null) : Effect;
+/// <param name="NextTime">"The next time one or more enchantment creatures you control enter this turn, each enters with …": once, not for the whole duration.</param>
+public sealed record EntersBattlefield(Selector Objects, IReadOnlyList<string> States = null, IReadOnlyList<Effect> With = null, Condition If = null, Duration Duration = null, bool NextTime = false) : Effect;
 
 /// <summary>Searching zones for cards and putting them somewhere.</summary>
 /// <remarks>
