@@ -108,8 +108,27 @@ public sealed partial class Game
         if (State.Object(id) is { } spell)
             instances.AddRange(GrantedKeywords(State, spell, player).Where(x => CardDefinition.Normalize(x.Keyword) == "Casualty").Select(x => x.Amount is Fixed { Value: var n } ? n : 1));
         var paid = 0;
-        foreach (var power in instances)
+        // "Casualty x": x chosen as it's cast, up to the greatest power among your creatures (CastKeywordTriggers reads it back).
+        var variable = card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).Any(x => CardDefinition.Normalize(x.Keyword) == "Casualty" && x.Amount is Variable);
+        foreach (var listed in instances)
         {
+            var power = listed;
+            if (variable && paid == 0)
+            {
+                var strongest = State.Battlefield.Where(x => x.Controller == player).Select(x => Characteristics.Of(State, x)).Where(x => x.IsCreature).Select(x => x.Power).DefaultIfEmpty(-1).Max();
+                if (strongest < 0 || !Decide(new YesNo(player, $"Casualty X: sacrifice a creature to copy {card.Name}?")).Yes)
+                    continue;
+                power = Math.Clamp(Decide(new ChooseNumber(player, "Casualty X", 0, strongest)).Number, 0, strongest);
+                var chosenCost = CasualtyCost(power);
+                if (!AdditionalPayable(chosenCost, player, id, 0))
+                    continue;
+                options.Add("Casualty");
+                options.Add($"CasualtyX:{power}");
+                paid++;
+                if (!PlanAdditional(chosenCost, player, id, 0, ref mana, actions, options))
+                    return false;
+                continue;
+            }
             var cost = CasualtyCost(power);
             // A creature for each instance paid: one more than those already planned must be there to sacrifice.
             var fodder = State.Battlefield.Count(x => x.Controller == player && Characteristics.Of(State, x) is { IsCreature: true, Power: var p } && p >= power);
@@ -127,8 +146,13 @@ public sealed partial class Game
     internal static IEnumerable<PendingTrigger> CastKeywordTriggers(GameState state, GameObject spell, PlayerId controller)
     {
         // (One trigger for each instance paid: "Casualty", "Casualty2", ….)
-        for (var casualties = spell.CastWith?.Count(x => x.StartsWith("Casualty", StringComparison.Ordinal)) ?? 0; casualties > 0; casualties--)
-            yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Casualty"), new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);
+        // "Casualty x. the copy isn't legendary and has starting loyalty x": that copy, with the x chosen.
+        var casualtyX = spell.CastWith?.FirstOrDefault(x => x.StartsWith("CasualtyX:", StringComparison.Ordinal)) is { } chosenX ? int.Parse(chosenX["CasualtyX:".Length..]) : (int?)null;
+        var casualtyCopy = spell.Card.Abilities.Select(x => x is EffectLine { Effect: CasualtyCopy made } ? made : null).FirstOrDefault(x => x is not null);
+        for (var casualties = spell.CastWith?.Count(x => x.StartsWith("Casualty", StringComparison.Ordinal) && !x.StartsWith("CasualtyX:", StringComparison.Ordinal)) ?? 0; casualties > 0; casualties--)
+            yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Casualty"), casualtyCopy is not null && casualtyX is { } x
+                ? casualtyCopy with { StartingLoyalty = casualtyCopy.StartingLoyalty is null ? null : new Fixed(x) }
+                : new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);
         // Conspire: "when you do, copy it and you may choose new targets for the copy."
         for (var conspired = spell.CastWith?.Count(x => x.StartsWith("Conspired", StringComparison.Ordinal)) ?? 0; conspired > 0; conspired--)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Conspire"), new CopySpell(new Self(), new Fixed(1), NewTargets: true)), null, controller);

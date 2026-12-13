@@ -2841,6 +2841,17 @@ public static class Interpreter
                 return ctx;
             }
 
+            // Casualty's copy of a spell that says what the copy is: not legendary, its starting loyalty x (SpellKeywords.CastKeywordTriggers).
+            case CasualtyCopy casualtyCopy when ctx.Source is { } copiedSpell:
+            {
+                var loyalty = casualtyCopy.StartingLoyalty is { } startingLoyalty ? Quantities.Evaluate(startingLoyalty, ctx) : null;
+                var made = game.CopySpell(copiedSpell, ctx.Controller, 1, true, card => card with
+                {
+                    Supertypes = casualtyCopy.NotLegendary ? card.Supertypes.Remove("Legendary") : card.Supertypes,
+                    Loyalty = loyalty ?? card.Loyalty,
+                });
+                return ctx with { Last = made.Select(TargetRef.Of).ToImmutableList(), Affected = made.Select(TargetRef.Of).ToImmutableList() };
+            }
             case CopySpell copy:
             {
                 var spells = copy.Spell is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Spell, ctx);

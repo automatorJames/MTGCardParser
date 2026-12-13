@@ -178,6 +178,8 @@ public sealed record TapOrUntap(Selector Objects, Duration During = null) : Effe
 public sealed record AttachToPlayerAsTransforms() : Effect;
 /// <summary>"As this creature transforms into Olag, it becomes a copy of …": done as the permanent turns to the face that has it.</summary>
 public sealed record AsThisTransforms(Effect Effect) : Effect;
+/// <summary>"Casualty x. the copy isn't legendary and has starting loyalty x": what the copy casualty makes of this spell is, beside a copy.</summary>
+public sealed record CasualtyCopy(bool NotLegendary = false, Quantity StartingLoyalty = null) : Effect;
 
 /// <summary>"That player guesses whether the card's mana value is greater than 4": they answer yes or no, and whether they were right is
 /// what "if the player guessed wrong" reads.</summary>

@@ -7,7 +7,7 @@ public sealed partial class Game
     /// effects, targets, X and bindings) under <paramref name="controller"/>, put on the stack without being cast;
     /// with new targets chosen when <paramref name="newTargets"/>. Returns the copies.
     /// </summary>
-    public ImmutableList<ObjectId> CopySpell(ObjectId spell, PlayerId controller, int times, bool newTargets)
+    public ImmutableList<ObjectId> CopySpell(ObjectId spell, PlayerId controller, int times, bool newTargets, Func<CardDefinition, CardDefinition> altered = null)
     {
         var item = State.Stack.LastOrDefault(x => x.Spell == spell);
         var original = State.Object(spell);
@@ -24,7 +24,9 @@ public sealed partial class Game
         for (var i = 0; i < times; i++)
         {
             var id = new ObjectId(State.NextObjectId);
-            Emit(new ObjectCreated(new GameObject(id, original.Card with { IsToken = true }, controller, controller, Zone.Stack, CastWith: original.CastWith)));
+            // "The copy isn't legendary and has starting loyalty x" (CasualtyCopy): the copy's own values.
+            var copied = original.Card with { IsToken = true };
+            Emit(new ObjectCreated(new GameObject(id, altered is null ? copied : altered(copied), controller, controller, Zone.Stack, CastWith: original.CastWith)));
             var copy = item with { Id = State.NextStackId, Controller = controller, Source = id, Spell = id, Description = $"copy of {item.Description}" };
             if (newTargets && RetargetFor(copy, controller) is { } targets)
                 copy = copy with { Targets = targets, TargetCounts = _lastTargetCounts };
