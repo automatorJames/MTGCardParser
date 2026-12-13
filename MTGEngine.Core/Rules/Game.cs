@@ -3658,7 +3658,7 @@ public sealed partial class Game
                 Emit(new LinkedExileEnded(id));
                 foreach (var (card, changes) in link.Exiled)
                     if (State.Object(card) is { Zone: Zone.Exile } exiled && exiled.ZoneChangeCount == changes)
-                        MoveToZone(card, Zone.Battlefield, exiled.Owner);
+                        MoveToZone(card, link.FromHand?.Contains(card) == true ? Zone.Hand : Zone.Battlefield, exiled.Owner);
             }
 
         if (zone == Zone.Battlefield)

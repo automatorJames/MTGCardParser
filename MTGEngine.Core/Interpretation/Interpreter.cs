@@ -915,6 +915,7 @@ public static class Interpreter
             case Exile exile:
             {
                 var objects = Resolver.ForEffect(exile.Objects, ctx);
+                var fromHand = objects.Where(id => state.Object(id) is { Zone: Zone.Hand }).ToImmutableHashSet();
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Exile);
                 // "Exile it face down": a card only the one who exiled it knows.
@@ -940,7 +941,7 @@ public static class Interpreter
                 {
                     var exiled = objects.Select(game.State.Object).Where(x => x is { Zone: Zone.Exile }).Select(x => (x.Id, x.ZoneChangeCount)).ToImmutableList();
                     if (exiled.Count > 0)
-                        game.Emit(new LinkedExileCreated(new LinkedExile(keeper, holder.ZoneChangeCount, exiled)));
+                        game.Emit(new LinkedExileCreated(new LinkedExile(keeper, holder.ZoneChangeCount, exiled, fromHand.Count > 0 ? fromHand : null)));
                 }
                 return ctx with { Affected = objects.Select(TargetRef.Of).ToImmutableList(), Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
