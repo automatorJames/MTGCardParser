@@ -197,6 +197,8 @@ public sealed partial class Game
             .Select(x => (Permission: x, Card: State.Object(x.Card)))
             // (A card in another player's hand: "you may play lands and cast spells from that player's hand this turn".)
             .Where(x => x.Card is not null && x.Card.ZoneChangeCount == x.Permission.ZoneChangeCount && x.Card.Zone is not (Zone.Battlefield or Zone.Stack) && !(x.Card.Zone == Zone.Hand && x.Card.Owner == player))
+            // "For as long as that card remains on top of your library … you may play that card": a card in a library only from its top.
+            .Where(x => x.Card.Zone != Zone.Library || State.Player(x.Card.Owner).Library.FirstOrDefault() == x.Card.Id)
             .Where(x => x.Permission.SourceZoneChanges < 0 || x.Permission.Source is { } granter && State.Object(granter) is { Zone: Zone.Battlefield } holder && holder.ZoneChangeCount == x.Permission.SourceZoneChanges)
             .Where(x => x.Permission.If is not { } condition || Conditions.Evaluate(condition, EffectContext.Snapshot(State, player, x.Permission.Source ?? x.Card.Id)) == true);
 
