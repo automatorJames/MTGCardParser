@@ -4272,6 +4272,10 @@ public static class Interpreter
                 return ridingFrom with { Play = (MayPlayFrom)WithDuration(ridingFrom.Play, duration) };
             case Sequence sequence:
                 return new Sequence(sequence.Steps.Select(x => WithDuration(x, duration)).ToList());
+            // "Until end of turn, you may play that card": a permission held for that long is the "may" itself, used or not as its
+            // player plays; not a yes or no asked as the effect resolves, whose no would lose it.
+            case Optional { Effect: PlayCard or RiddenPlay } mayPlay when duration is not null:
+                return WithDuration(mayPlay.Effect, duration);
             case Optional optional:
                 return optional with { Effect = WithDuration(optional.Effect, duration) };
             // "Until end of turn, that permanent becomes saddled if it's a mount and becomes an artifact creature if it's a vehicle."
