@@ -129,7 +129,7 @@ public static class Interpreter
             inner = inner is LetVariable let ? let.Effect : ((Lasting)inner).Effect;
         switch (inner)
         {
-            case Optional or PayCost or UnlessPaid or FlipCoin or WhenDone or Instead or OpaqueEffect or Delayed or BidLife:
+            case Optional or PayCost or UnlessPaid or FlipCoin or WhenDone or Instead or OpaqueEffect or Delayed or BidLife or SecretNumbers:
                 return Execute(step, ctx);
             // "If you do, …. If you don't, …": the second asks about what the first did.
             case Conditional when AsksWhetherDone(inner):
@@ -842,6 +842,25 @@ public static class Interpreter
                     if (ctx.Bindings is null)
                         ctx = ctx with { Bindings = [] };
                     ctx.Binds[bidderBinding] = [TargetRef.Of(leader)];
+                }
+                return ctx;
+            }
+
+            // Each player secretly chooses a number (each asked without seeing the others'), then all are revealed.
+            case SecretNumbers secret:
+            {
+                var chosen = state.PlayersInGame.ToDictionary(p => p, p => Math.Max(0, game.Decide(new ChooseNumber(p, "Secretly choose a number", 0, Math.Max(0, state.Player(p).Life) + 20)).Number));
+                foreach (var (player, number) in chosen)
+                    game.Emit(new ChoiceMade(player, "Number", number.ToString()));
+                var highest = chosen.Count == 0 ? 0 : chosen.Values.Max();
+                var those = chosen.Where(x => x.Value == highest).Select(x => TargetRef.Of(x.Key)).ToImmutableList();
+                game.LastOptionalTaken = those.Contains(TargetRef.Of(ctx.Controller));
+                ctx = ctx with { X = highest, LastAmount = highest, Last = those };
+                if (secret.Binding is { } highestBinding)
+                {
+                    if (ctx.Bindings is null)
+                        ctx = ctx with { Bindings = [] };
+                    ctx.Binds[highestBinding] = those;
                 }
                 return ctx;
             }

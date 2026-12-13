@@ -498,6 +498,12 @@ public sealed record NoteManaType() : Effect;
 /// </summary>
 public sealed record BidLife(Quantity Opening = null, Selector Bidders = null, string Binding = null) : Effect;
 
+/// <summary>
+/// "Each player secretly chooses a number. Then those numbers are revealed." What follows reads the highest number as X, the players who
+/// chose it as Binding ("each player with the highest number"), and "if you are one of those players" as did.
+/// </summary>
+public sealed record SecretNumbers(string Binding = null) : Effect;
+
 /// <summary>A life total set to an amount: "target player's life total becomes 20".</summary>
 public sealed record SetLifeTotal(Selector Player, Quantity Amount) : Effect;
 
