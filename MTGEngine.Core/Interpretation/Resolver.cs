@@ -745,6 +745,10 @@ public static class Resolver
 
     static ImmutableList<TargetRef> Referenced(Reference reference, EffectContext ctx)
     {
+        // A granted ability's "{this}" for what grants it (CardDefinition.FromGranter): that object.
+        if (reference.Binding is { } byId && byId.StartsWith(CardDefinition.ObjectBindingPrefix, StringComparison.Ordinal)
+            && int.TryParse(byId.AsSpan(CardDefinition.ObjectBindingPrefix.Length), out var objectId))
+            return ctx.State.Object(new ObjectId(objectId)) is { } namedObject ? [TargetRef.Of(namedObject.Id)] : [];
         if (reference.Binding is { } binding && ctx.Binds.TryGetValue(binding, out var bound))
             return bound;
         // "When this creature enters, target player loses 6 life. When this creature leaves the battlefield, that player

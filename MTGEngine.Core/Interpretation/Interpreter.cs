@@ -2477,19 +2477,27 @@ public static class Interpreter
             // "Unattach {this}" as a cost on the creature it equips: the equipment attached to it comes off (or the object itself, if it is what is attached).
             case Attach { To: null } unattach:
             {
+                // (What came off is what was affected: as a cost, what "{this}" names in the effect when it's the granter.)
+                var cameOff = ImmutableList.CreateBuilder<TargetRef>();
                 foreach (var id in unattach.Attachment is null or Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(unattach.Attachment, ctx))
                 {
                     var obj = game.State.Object(id);
                     if (obj is null)
                         continue;
                     if (obj.AttachedTo is not null)
+                    {
                         game.Emit(new Attached(id, null));
+                        cameOff.Add(TargetRef.Of(id));
+                    }
                     else
                         // "Unattach all Equipment from them."
                         foreach (var equipment in game.State.Battlefield.Where(x => x.AttachedTo == id && x.Card.IsEquipment).ToList())
+                        {
                             game.Emit(new Attached(equipment.Id, null));
+                            cameOff.Add(TargetRef.Of(equipment.Id));
+                        }
                 }
-                return ctx;
+                return ctx with { Affected = cameOff.ToImmutable() };
             }
 
             case Attach attach:

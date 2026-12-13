@@ -615,6 +615,49 @@ public sealed record CardDefinition(
         _ => null,
     };
 
+    /// <summary>What a granted ability calls the permanent granting it ("{this}" in an equipment's "equipped creature has '… unattach
+    /// {this}: {this} deals 2 damage …'"), before it's given the granter's object (<see cref="FromGranter"/>).</summary>
+    public const string GranterBinding = "#granter";
+
+    /// <summary>A reference naming one object by its id ("#object:12"), as a granted ability names what grants it.</summary>
+    public const string ObjectBindingPrefix = "#object:";
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Ability, System.Collections.Concurrent.ConcurrentDictionary<(int, bool), Ability>> _fromGranter = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Ability, object> _namesGranter = new();
+
+    /// <summary>
+    /// A granted ability as the object holding it has it, from <paramref name="granter"/>: "#granter" names that object; and when the
+    /// granter is attached to the holder (an equipment's "equipped creature has '…, unattach {this}: …'"), "unattach {this}" as a cost
+    /// is that equipment coming off, not every equipment on the creature.
+    /// </summary>
+    public static Ability FromGranter(Ability ability, ObjectId granter, bool attachedToHolder)
+    {
+        if (_namesGranter.GetValue(ability, a => NamesGranter(a) ? a : null) is null)
+            return ability;
+        return _fromGranter.GetOrCreateValue(ability).GetOrAdd((granter.Value, attachedToHolder), key =>
+        {
+            var named = new Reference(ObjectBindingPrefix + key.Item1, "{this}");
+            return (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, node => node switch
+            {
+                Reference { Binding: GranterBinding } => named,
+                ActionCost { Action: Attach { Attachment: Self, To: null } unattach } cost when key.Item2 => cost with { Action = unattach with { Attachment = named } },
+                _ => node,
+            });
+        });
+    }
+
+    static bool NamesGranter(Ability ability)
+    {
+        var found = false;
+        MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, node =>
+        {
+            if (node is Reference { Binding: GranterBinding } or ActionCost { Action: Attach { Attachment: Self, To: null } })
+                found = true;
+            return node;
+        });
+        return found;
+    }
+
     /// <summary>
     /// A granted ability as a card's own is read: "the creature gains 'this creature doesn't untap during your untap step if it has a
     /// glyph counter on it'" is a static under that condition, as it would be printed (LastingUntaps).
