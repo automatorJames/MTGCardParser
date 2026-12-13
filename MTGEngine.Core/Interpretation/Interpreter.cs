@@ -2835,6 +2835,9 @@ public static class Interpreter
                     var id = new ObjectId(game.State.NextObjectId);
                     // A permission with a rider: the emblem holds the rider beside it (Game.StaticPermitted).
                     ImmutableList<Ability> abilities = emblem.Ability is RiddenAbility ridden ? [CardDefinition.Unwrap(ridden.Ability), ridden] : [CardDefinition.Unwrap(emblem.Ability)];
+                    // "That permanent or player": a reference the resolving spell bound, fixed now, as the emblem's ability resolves later.
+                    abilities = abilities.Select(a => (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(a, x => x is Reference { Binding: { } binding } && ctx.Binds.TryGetValue(binding, out var bound) && bound.Count > 0
+                        ? new PinnedTargets(bound) : x)).ToImmutableList();
                     var card = new CardDefinition("Emblem", ManaCost.Free, [], ["Emblem"], [], null, null, null, abilities, [], [], IsToken: false);
                     // "Until end of turn, …": an emblem that ceases to exist in this turn's cleanup (Game.Cleanup).
                     var expires = emblem.Duration is ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }

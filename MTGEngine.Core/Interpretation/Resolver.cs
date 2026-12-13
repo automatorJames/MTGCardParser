@@ -139,6 +139,8 @@ public static class Resolver
                     : [];
             case Reference reference:
                 return Referenced(reference, ctx);
+            case PinnedTargets pinned:
+                return pinned.Refs.Where(x => !x.IsObject || ctx.State.Object(x.Object.Value) is not null).ToImmutableList();
             // "The player or planeswalker it's attacking": what each attacker named attacks, as it last attacked where it has
             // since left combat or the battlefield; nothing where that planeswalker or battle was removed from combat.
             case AttackedBy attacked:
@@ -304,6 +306,8 @@ public static class Resolver
             // Fixed as the effect that set it up resolved (Interpreter.Pinned).
             case PinnedObjects pinned:
                 return pinned.Ids.Where(id => state.Object(id) is not null).ToImmutableList();
+            case PinnedTargets pinnedTargets:
+                return pinnedTargets.Refs.Where(x => x.IsObject && state.Object(x.Object.Value) is not null).Select(x => x.Object.Value).ToImmutableList();
             case Union union:
                 return EffectContext.TheyNamed(union).Members.SelectMany(x => Objects(x, ctx)).Distinct().ToImmutableList();
             case ObjectSelector { Quantifier: Quantifier.Target } targeted:
@@ -567,6 +571,8 @@ public static class Resolver
         {
             case null:
                 return [];
+            case PinnedTargets pinned:
+                return pinned.Refs.Where(x => !x.IsObject).Select(x => x.Player.Value).ToImmutableList();
             case PlayerSelector player:
             {
                 var result = PlayersOf(state, player, ctx.Controller, ctx.Source, ctx);

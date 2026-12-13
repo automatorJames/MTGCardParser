@@ -9,3 +9,9 @@ namespace MTGEngine.Core;
 /// the binding is gone by the time it applies. Made by the engine (Interpreter.Pinned), never by the lowering.
 /// </summary>
 public sealed record PinnedObjects(ImmutableList<ObjectId> Ids) : Selector;
+
+/// <summary>
+/// Objects and players named once and for all, as <see cref="PinnedObjects"/> but a player too: "that permanent or player" in an emblem
+/// made as a spell resolves (Guardian Angel), fixed to the spell's target since the emblem's ability resolves long after.
+/// </summary>
+public sealed record PinnedTargets(ImmutableList<TargetRef> Refs) : Selector;
