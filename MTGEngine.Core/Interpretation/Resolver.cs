@@ -457,11 +457,15 @@ public static class Resolver
                 affected = affected.Except(ctx.Last.Where(x => x.IsObject).Select(x => x.Object.Value));
             return affected.ToImmutableList();
         }
-        // "Return all nonland permanents not chosen this way": all objects in zone except those in ctx.Affected/Last.
+        // "Return all nonland permanents not chosen this way": all objects in zone except those in ctx.Affected/Last. ("All creature cards
+        // from their graveyard that weren't put there this way": the zone the selector names, the battlefield where it names none.)
         if (filter.Qualifiers?.Any(q => q.Vocabulary == "AffectedThisWay" && q.Negated) == true)
         {
             var excluded = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToHashSet();
-            return ctx.State.Battlefield.Where(o => !excluded.Contains(o.Id)).Select(o => o.Id).ToImmutableList();
+            var notThisWay = filter.Zone is { Zone: { } named } && Enum.TryParse<Zone>(named, out var zoned) && zoned != Zone.Battlefield
+                ? ctx.State.Objects.Values.Where(o => o.Zone == zoned)
+                : ctx.State.Battlefield;
+            return notThisWay.Where(o => !excluded.Contains(o.Id)).Select(o => o.Id).ToImmutableList();
         }
         // "Creatures that died this way", "forests put onto the battlefield this way": among what the step before affected.
         if (filter.With?.Any(p => p is Satisfying { Condition: Happened { Span: "ThisWay", Event: ObjectEvent { Subject: null } } way } && History.Supported(way)) == true)
