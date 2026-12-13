@@ -283,6 +283,9 @@ public sealed partial class Game
 
     public void Emit(GameEvent evt)
     {
+        // "Spells and abilities you control that would add colored mana instead add that much white mana."
+        if (evt is ManaAdded { Amount: > 0 } adding && State.Temporary.Count > 0)
+            evt = ManaPayment.AddedInstead(State, adding);
         // What a permanent tapped for mana makes is held until the standing changes to it are applied (Activate).
         if (_produced is not null && evt is ManaAdded made)
         {

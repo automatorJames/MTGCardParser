@@ -213,6 +213,31 @@ public static class ManaPayment
     }
 
     /// <summary>
+    /// Mana <paramref name="added"/> as a player's standing rule has it instead ("until end of turn, spells and abilities you control that
+    /// would add colored mana instead add that much white mana"): a held change with no permanent tapped, for mana that player adds.
+    /// </summary>
+    public static ManaAdded AddedInstead(GameState state, ManaAdded added)
+    {
+        foreach (var lasting in state.Temporary)
+        {
+            if (!lasting.Standing || lasting.Abilities is not { Count: > 0 } abilities || !lasting.ActiveIn(state))
+                continue;
+            foreach (var ability in abilities)
+            {
+                if (ability is not StaticAbility { Effect: ManaProductionChange { Tapped: null, By: { } by, Of: { } of, Instead: { } instead } })
+                    continue;
+                var whose = lasting.WhileController ?? (state.Object(lasting.Target) ?? state.LastKnownOf(lasting.Target))?.Controller;
+                if (whose is not { } holder || !Resolver.Players(state, by, holder, lasting.Target).Contains(added.Player))
+                    continue;
+                var replaced = of == "Color" ? added.Color is not null : added.Color == Colors.OfSymbol(of.Trim('{', '}'));
+                if (replaced)
+                    added = added with { Color = instead.Equals("{c}", StringComparison.OrdinalIgnoreCase) ? null : Colors.OfSymbol(instead.Trim('{', '}')) };
+            }
+        }
+        return added;
+    }
+
+    /// <summary>
     /// "Produce mana of the chosen color": the change with the color chosen for <paramref name="source"/> in place, or null
     /// when none was chosen; any other change as it is.
     /// </summary>
@@ -283,6 +308,9 @@ public static class ManaPayment
 
     /// <summary>Whether a production change is one the engine reads: a type it knows, an amount threshold stated as a number.</summary>
     public static bool ProductionRead(ManaProductionChange change) =>
+        // "Spells and abilities you control that would add colored mana instead add that much white mana": mana a player adds, by any
+        // means (AddedInstead), one kind for another.
+        change is { Tapped: null, By: PlayerSelector, AtLeast: null, Times: 1, AndAmount: false, Of: "Color" or ['{', _, '}'], Instead: ['{', _, '}'] } && IsSymbol(change.Of is "Color" ? "{w}" : change.Of) && IsSymbol(change.Instead) ||
         change.Tapped is ObjectSelector or Self && change.AtLeast is null or Fixed && change.By is null or PlayerSelector
         && (change.Instead is null ? change.Times > 1 && change.Of is null : change.Instead is "ChosenColor" or "Colorless" or "TheChosenColor" || IsSymbol(change.Instead))
         // "Instead of any other color", "instead of white mana": into one kind of mana.

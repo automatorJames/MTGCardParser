@@ -479,6 +479,11 @@ public static class InterpreterSupport
         // "You may spend mana as though it were mana of any color" with nothing it's for: the standing rule of a permanent (Game.SpendsAsAny).
         if ((root is Ability stated0 ? CardDefinition.AsStatic(CardDefinition.Unwrap(stated0)) : null) is StaticAbility { Effect: SpendManaAsThough { For: null or { Count: 0 } } everything } && Game.SpendRuleRead(everything))
             replaced.Add(everything);
+        // "Until end of turn, you may spend white mana as though it were mana of any color": held for the turn (Interpreter, Game.ColorSubstitutions).
+        foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
+            if (node is Lasting { Effect: SpendManaAsThough { For: null or { Count: 0 }, Spent: { } heldSpent } held, Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } }
+                && Colors.OfName(heldSpent) is not null && Game.SpendRuleRead(held))
+                replaced.Add(held);
         var standing = (root is Ability ability ? CardDefinition.Unwrap(ability) : null) switch
         {
             ReplacementAbility { Effect: Replacement stated } => stated,

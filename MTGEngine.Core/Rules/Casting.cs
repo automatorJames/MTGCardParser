@@ -1145,6 +1145,12 @@ public sealed partial class Game
                     yield return (spent, asThough);
             }
         }
+        // "Until end of turn, you may spend white mana as though it were mana of any color": a rule held for the turn, for the player it was made for.
+        foreach (var held in State.Temporary.Where(t => t.Standing && t.ActiveIn(State) && t.WhileController == player && t.Abilities is { Count: > 0 }))
+            foreach (var ability in held.Abilities.OfType<StaticAbility>())
+                if (ability.Effect is SpendManaAsThough { For: null or { Count: 0 } } rule && Colors.OfName(rule.Spent) is { } heldSpent)
+                    foreach (var asThough in rule.AsThough == "Color" ? Colors.All : Colors.OfName(rule.AsThough) is { } one ? [one] : [])
+                        yield return (heldSpent, asThough);
     }
 
     /// <summary>
