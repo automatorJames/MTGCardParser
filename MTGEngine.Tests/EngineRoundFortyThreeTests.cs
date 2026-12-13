@@ -22,7 +22,7 @@ public sealed class EngineRoundFortyThreeTests
         var game = GameExtensions.Started(Cards.DeckOf("A", (Cards.Basic("Mountain"), 20)), Cards.DeckOf("B", (Cards.Basic("Plains"), 20)), new GreedyAgent(attacks: true), new PassiveAgent(), 0);
         var azula = Put(game, Cards.Named("Azula, On the Hunt"), 0);
         Assert.Contains("Firebending", game.State.Object(azula).Card.Keywords);
-        Assert.Contains(game.State.Object(azula).Card.Abilities, a => a is TriggeredAbility { Trigger: ObjectEvent { Events: ["Attacks"] }, Effect: Sequence { Steps: [AddMana, ManaDoesntEmpty] } });
+        Assert.Contains(game.State.Object(azula).Card.Abilities, a => a is TriggeredAbility { Trigger: ObjectEvent { Events: ["Attacks"] }, Effect: Sequence { Steps: [AddMana, ManaDoesntEmpty, KeywordAction { Actions: [{ Keyword: "Firebend" }] }] } });
 
         // "Firebending 2 (whenever this creature attacks, add {r}{r}. this mana lasts until end of combat.)"
         game.PlayTurn(new PlayerId(0));

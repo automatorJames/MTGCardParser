@@ -744,6 +744,10 @@ public static class Triggers
             case PlayerEvent { Event: "PaysLife" } pays when evt is LifeChanged { Reason: "cost", Delta: < 0 } paid:
                 return new Matched(PlayerIs(pays.Player, paid.Player, source), TargetRef.Of(paid.Player), Amount: -paid.Delta);
 
+            // "Whenever you waterbend, earthbend, firebend, or airbend": any of the four.
+            case PlayerEvent { Event: "Bends" } bends when evt is KeywordActionTaken { Keyword: "Waterbend" or "Earthbend" or "Firebend" or "Airbend" } bent:
+                return new Matched(PlayerIs(bends.Player, bent.Player, source), TargetRef.Of(bent.Player));
+
             case PlayerEvent { Event: "Investigates" } investigates when evt is KeywordActionTaken { Keyword: "Investigate" } investigated:
                 return new Matched(PlayerIs(investigates.Player, investigated.Player, source), TargetRef.Of(investigated.Player));
 

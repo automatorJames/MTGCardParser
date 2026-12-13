@@ -2485,6 +2485,9 @@ public sealed partial class Game
             Emit(new ChoiceRecorded(source, $"Exhausted:{index}", (prevUses + 1).ToString()));
         }
         RememberLinked(item, obj);
+        // "Whenever you waterbend": an ability whose cost has waterbend {n}.
+        if (ability.Costs.Any(c => c is KeywordCost { Keyword.Keyword: "Waterbend" } || c is CompoundCost { Parts: var parts } && parts.Any(p => p is KeywordCost { Keyword.Keyword: "Waterbend" })))
+            Emit(new KeywordActionTaken("Waterbend", player, source));
         Emit(new AbilityActivated(item, Flatten(ability.Costs).Any(c => c is TapSelf)));
     }
 

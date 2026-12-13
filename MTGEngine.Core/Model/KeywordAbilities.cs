@@ -656,12 +656,12 @@ public static class KeywordAbilities
             // Firebending N: whenever it attacks, add N red mana that lasts until end of combat (kept for the turn here).
             case "Firebending" when keyword.Amount is Fixed:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]),
-                    new Sequence([new AddMana([new ManaAmount(Enumerable.Repeat("{r}", amount).ToList())]), new ManaDoesntEmpty()]));
+                    new Sequence([new AddMana([new ManaAmount(Enumerable.Repeat("{r}", amount).ToList())]), new ManaDoesntEmpty(), Firebent]));
                 break;
             // "Firebending X, where X is this creature's power": the amount counted as the trigger resolves.
             case "Firebending" when keyword.Amount is not null:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]),
-                    new Sequence([new ForEachOf(new AddMana([new ManaAmount(["{r}"])]), keyword.Amount), new ManaDoesntEmpty()]));
+                    new Sequence([new ForEachOf(new AddMana([new ManaAmount(["{r}"])]), keyword.Amount), new ManaDoesntEmpty(), Firebent]));
                 break;
             case "Afflict" when keyword.Amount is Fixed:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["BecomesBlocked"]), new LoseLife(new PlayerSelector(PlayerKind.DefendingPlayer), new Fixed(amount)));
@@ -717,6 +717,9 @@ public static class KeywordAbilities
 
     /// <summary>Whether the engine carries out a keyword line's entry the lowering left as text.</summary>
     public static bool OtherHandled(IrNode other) => false;
+
+    /// <summary>"Whenever you firebend": a firebending ability resolving is its controller firebending (KeywordActions, a marker emitted as KeywordActionTaken).</summary>
+    static readonly KeywordAction Firebent = new([new KeywordInstance("Firebend")]);
 
     /// <summary>A keyword cost as a cost the engine pays: "blight 1" puts a -1/-1 counter on a creature you control, "collect evidence 3" exiles cards from your graveyard. Any other cost as it is.</summary>
     public static Cost CostOf(Cost cost) =>

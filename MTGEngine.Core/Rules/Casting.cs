@@ -39,6 +39,9 @@ public sealed partial class Game
     bool RiderFits(ManaSpentRider rider, GameObject spell, PlayerId player, ObjectId source) =>
         rider.On is ObjectSelector { Filter: var filter } && (filter is null || Filters.Matches(State, filter with { Zone = null }, spell, player, source));
 
+    /// <summary>A spell cast paying its optional waterbend cost.</summary>
+    const string WaterbentOption = "Waterbent";
+
     HashSet<string> FloatingManaFrom(PlayerId player) =>
         State.Player(player).Pool.IsEmpty ? [] : _floatingManaKinds.Where(x => x.Player == player).Select(x => x.Kind).ToHashSet();
 
@@ -502,6 +505,9 @@ public sealed partial class Game
         if (State.Object(id) is { } ridden)
             spentFrom = spentFrom.Select(x => x.Rider is { } rider && !RiderFits(rider, ridden, player, x.Source) ? x with { Rider = null } : x).ToImmutableList();
         Emit(new CastOptionsChosen(id, options.ToImmutable(), spent, spentFrom.Count > 0 ? spentFrom : null));
+        // "Whenever you waterbend": the waterbend cost paid as it was cast.
+        if (options.Contains(WaterbentOption))
+            Emit(new KeywordActionTaken("Waterbend", player, id));
         if (paidForCounters > 0 && State.Object(id) is { Zone: Zone.Stack } counted)
             Emit(new EntryRiderAdded(new EntryRider(id, counted.ZoneChangeCount, [new PutCounters(null, new CounterSpec("+1/+1", new Fixed(paidForCounters), Additional: true))])));
         RidersOnCasting(id, player, spentFrom);
@@ -1416,6 +1422,9 @@ public sealed partial class Game
                 // "If evidence was collected": the optional cost that was.
                 if (optional.Effect is KeywordAction { Actions: [{ Keyword: "CollectEvidence" }] })
                     options.Add("EvidenceCollected");
+                // "You may waterbend {4}": paid, the caster waterbends (CastFace).
+                if (optional.Effect is KeywordAction { Actions: [{ Keyword: "Waterbend" }] })
+                    options.Add(WaterbentOption);
                 return PlanAdditional(inner, player, spell, x, ref mana, actions, options);
             }
             case ActionCost { Action: PayCost pay }:
