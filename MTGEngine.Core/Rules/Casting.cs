@@ -1006,7 +1006,7 @@ public sealed partial class Game
         OnlyColorOf(rule) is not null && rule.For is null or { Count: 0 } ||
         (rule.Spent is null or "AnyType" || Colors.OfName(rule.Spent) is not null && (Colors.OfName(rule.AsThough) is not null || rule.AsThough == "Color"))
         && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast" or "Activate", What: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Count } }
-            || rule.Spent is not (null or "AnyType") && x is { Verb: "Activate", What: Self }));
+            || x is { Verb: "Activate", What: Self }));
 
     /// <summary>
     /// "You may spend other mana only as though it were colorless mana" beside "you may spend white mana as though it were mana of any
@@ -1160,7 +1160,9 @@ public sealed partial class Game
     /// <paramref name="activating"/>). A spell is judged as cast and, for "those spells" among cards exiled with it, as the card where it is now.
     /// </summary>
     bool SpendPurposeFits(IReadOnlyList<Playable> purposes, GameObject spell, GameObject activating, PlayerId controller, ObjectId source) =>
-        purposes.Any(x => x.What is ObjectSelector { Filter: var filter } && (x.Verb == "Activate" ? activating : spell) is { } named
+        // "… to activate those abilities", the ones this creature has: its own abilities, those it has gained too.
+        purposes.Any(x => x is { Verb: "Activate", What: Self } && activating?.Id == source)
+        || purposes.Any(x => x.What is ObjectSelector { Filter: var filter } && (x.Verb == "Activate" ? activating : spell) is { } named
             && (Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, named, controller, source)
                 || x.Verb == "Cast" && State.Object(named.Id) is { Zone: not Zone.Stack } where && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, where, controller, source)));
 

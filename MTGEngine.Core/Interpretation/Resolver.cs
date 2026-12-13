@@ -737,6 +737,12 @@ public static class Resolver
         // gains 6 life": what the linked ability chose (Game.Linked).
         if (Game.Linked(reference, ctx) is { } linked)
             return linked;
+        // "This creature has all activated abilities of the chosen permanent": in a static of what chose it as it entered ("as this
+        // creature enters, you may choose a nonland permanent"), the permanent it noted, while it's on the battlefield.
+        if (reference.Text is "the chosen permanent" or "the chosen creature" && ctx.Chosen is null && ctx.Source is { } chooser
+            && ctx.State.Object(chooser)?.Chosen("ChosenObject") is { Length: > 0 } noted)
+            return noted.Split(',').Select(x => int.TryParse(x, out var raw) ? ctx.State.Object(new ObjectId(raw)) : null)
+                .Where(x => x is { Zone: Zone.Battlefield }).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
         // "Defending player exiles two permanents they control": in what a player does, that player.
         if (ctx.Acting is { } acting && reference.Text is "they" or "their" or "them" or "that player" or "that player's" or "that opponent")
             return [TargetRef.Of(acting)];
