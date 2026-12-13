@@ -203,9 +203,11 @@ public static class History
                 var players = action.Player is null ? state.PlayersInGame.ToImmutableList() : Resolver.Players(action.Player, ctx);
                 if (players.Count == 0)
                     players = state.PlayersInGame.ToImmutableList();
-                // "If an opponent was dealt 7 or more damage this turn": the damage dealt to one of them, added up.
+                // "If an opponent was dealt 7 or more damage this turn": the damage dealt to one of them, added up. "If it has dealt 10 or
+                // more damage to that player this turn" (What: Self): only what the ability's source dealt.
                 if (action.Action is "WasDealtDamageAmount" or "WasDealtCombatDamageAmount")
-                    return players.Any(p => Holds(events.OfType<DamageDealt>().Where(x => x.Target.IsPlayer && x.Target.Player == p && (x.Combat || action.Action == "WasDealtDamageAmount")).Sum(x => x.Amount), action.Count, ctx));
+                    return players.Any(p => Holds(events.OfType<DamageDealt>().Where(x => x.Target.IsPlayer && x.Target.Player == p && (x.Combat || action.Action == "WasDealtDamageAmount")
+                        && (action.What is not Self || x.Source == ctx.Source)).Sum(x => x.Amount), action.Count, ctx));
                 bool Is(ObjectId id, Zone zone, bool ignoreOther = false) => action.What is not ObjectSelector selector || state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
                 var resolvingId = ctx.Game?.ResolvingItem ?? -1;
                 var count = action.Action switch
