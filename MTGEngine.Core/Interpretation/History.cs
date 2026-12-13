@@ -19,7 +19,7 @@ public static class History
     public static readonly ImmutableHashSet<string> NamedEvents =
     [
         "YouAttacked", "YouDidntAttack", "CreatureDied", "PermanentLeft", "OilCounterRemovedFromYoursOrOiledPermanentToGraveyard", "YouGainedLife", "YouLostLife", "OpponentLostLife", "YouGainedOrLostLife",
-        "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
+        "YouDidntLoseLife", "CastAnotherSpell", "YouScriedOrSurveilled", "YouDidntPlayLand", "YouPlayedOrCastNotFromHand", "YouDescended", "SpellWasWarped", "YouCommittedCrime",
         "YouCreatedTokens", "CompletedTombOfAnnihilation", "YouDidntAddManaWithThisThisTurn", "PermanentEnteredFaceDownOrTurnedFaceUpThisTurn", "DiscardedCardSharingTypeWithYours", "LastExiledCardIsNonlandAndLibraryNonEmpty", "LastExiledSharesNameWithOtherExiledWithThis", "ThisAttackedThemThisTurn",
     ];
 
@@ -155,6 +155,10 @@ public static class History
                     "CastAnotherSpell" => events.OfType<SpellCast>().Any(x => x.Item.Controller == you && x.Item.Spell != ctx.Source),
                     "YouScriedOrSurveilled" => events.OfType<Scryed>().Any(x => x.Player == you),
                     "YouDidntPlayLand" => !events.OfType<LandPlayed>().Any(x => x.Player == you),
+                    // "If you've played a land or cast a spell this turn from anywhere other than your hand": a land played from
+                    // elsewhere, or a card of yours put on the stack from elsewhere (cast; a copy is put there from nowhere).
+                    "YouPlayedOrCastNotFromHand" => events.OfType<LandPlayed>().Any(x => x.Player == you && x.From != Zone.Hand)
+                        || events.OfType<ZoneMoved>().Any(x => x.To == Zone.Stack && x.Controller == you && x.From is not (Zone.Hand or Zone.Command)),
                     "YouDescended" => events.OfType<ZoneMoved>().Any(x => x.To == Zone.Graveyard && state.Object(x.Object) is { } card && card.Owner == you && card.Card.IsPermanentCard),
                     "SpellWasWarped" => events.OfType<CastOptionsChosen>().Any(x => x.Options.Contains("Warped")),
                     // "The first time you would create one or more tokens each turn": a token has entered under your control from
