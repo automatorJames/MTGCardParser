@@ -1086,6 +1086,12 @@ public static class Conditions
             case DayNight dayNight:
                 return dayNight.State == "Neither" ? state.DayNight is null : string.Equals(state.DayNight, dayNight.State, StringComparison.OrdinalIgnoreCase);
 
+            case StartedTheTurnUntapped started:
+            {
+                var objects = Resolver.Objects(started.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();
+                return objects.Count > 0 && objects.All(x => x.Zone == Zone.Battlefield
+                    && History.AtTurnStart(state).Any(y => y.Object == x.Id && y.ZoneChangeCount == x.ZoneChangeCount && !y.Tapped));
+            }
             case IsInZone inZone:
             {
                 var objects = Resolver.Objects(inZone.Object, ctx).Select(state.Object).Where(x => x is not null).ToList();

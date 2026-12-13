@@ -205,6 +205,9 @@ public sealed record HasCountersCondition(Selector Holder, CounterSpec Counters,
 /// <summary>A card being in a zone or state: "this card is in your graveyard", "this card is suspended".</summary>
 public sealed record IsInZone(Selector Object, ZoneRef Place) : Condition;
 
+/// <summary>"If rasputin started the turn untapped": the permanent was on the battlefield untapped as the turn began (the same object since).</summary>
+public sealed record StartedTheTurnUntapped(Selector Object) : Condition;
+
 public sealed record Not(Condition Condition) : Condition;
 
 /// <summary>"Unless you have max speed", "each player who doesn't have max speed": whether a player's speed is 4.</summary>

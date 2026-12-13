@@ -304,6 +304,15 @@ public static class Reducer
         };
     }
 
+    /// <summary>
+    /// The most counters of <paramref name="kind"/> a permanent may have by its own static ("this creature can't have more than seven
+    /// dream counters on it"), a fixed number; null when it has no such limit.
+    /// </summary>
+    static int? CounterLimit(GameObject obj, string kind) =>
+        obj.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<CounterCap>()
+            .Where(x => x.Holder is null or Self && x.Kind == kind && x.Limit is Fixed)
+            .Select(x => (int?)((Fixed)x.Limit).Value).Min();
+
     static GameState ApplyCore(GameState state, GameEvent evt)
     {
         switch (evt)
@@ -595,6 +604,9 @@ public static class Reducer
                 if (obj is null)
                     return state;
                 var amount = obj.CountersOf(counters.Kind) + counters.Delta;
+                // "Rasputin can't have more than seven dream counters on it": counters past the limit aren't put.
+                if (counters.Delta > 0 && obj.Zone == Zone.Battlefield && CounterLimit(obj, counters.Kind) is int most && amount > most)
+                    amount = Math.Max(most, obj.CountersOf(counters.Kind));
                 // A keyword counter put on a permanent gives it the keyword from then on: its timestamp is when it was put (613.7).
                 if (counters.Delta > 0 && Characteristics.KeywordCounters.Contains(counters.Kind))
                 {

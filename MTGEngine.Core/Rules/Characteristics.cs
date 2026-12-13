@@ -1056,6 +1056,7 @@ public sealed record Characteristics(
             DoesntUntap { If: null, Step: null or { Next: false } } => [effect],
             MustBlock { Duration: null } => [effect],
             ChooseBlocks { Duration: null } => [effect],
+            CounterCap { Holder: null or Self, Limit: Fixed } => [effect],
             MustBeBlocked { Duration: null } => [effect],
             AssignsDamageByToughness { Duration: null } => [effect],
             StationsByToughness => [effect],
@@ -1140,6 +1141,8 @@ public sealed record Characteristics(
             MustBlock must => must.Blockers ?? new Self(),
             // About no objects: who declares the blocks (Game.BlockChooser).
             ChooseBlocks => new Self(),
+            // And the counters it may have (the CountersChanged reducer, GameEvent.CounterLimit).
+            CounterCap => new Self(),
             MustBeBlocked lure => lure.Objects ?? new Self(),
             AssignsDamageByToughness doran => doran.Objects ?? new Self(),
             StationsByToughness stations => stations.Objects ?? new Self(),
