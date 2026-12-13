@@ -162,7 +162,11 @@ public sealed partial class Game
         if (alternative == MadnessCast && (KeywordCost(card, "Madness") ?? (obj.Chosen(MadnessCostChoice) is { } givenMadness ? new PayMana([givenMadness]) : null)) is { } madness)
         {
             options.Add("Madness");
-            if (!PlanAdditional(madness, player, id, 0, ref mana, actions, options))
+            // "Madness {x}{r}": X is chosen as it's cast, as much as can be paid for at most.
+            if (madness is PayMana { Symbols: var madnessSymbols } && ManaCost.Parse(string.Concat(madnessSymbols)) is { X: > 0 } madnessCost
+                && ManaPayment.MaxX(State, player, madnessCost) is var madnessMost and > 0)
+                x = Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, madnessMost)).Number, 0, madnessMost);
+            if (!PlanAdditional(madness, player, id, x, ref mana, actions, options))
                 return;
         }
 
