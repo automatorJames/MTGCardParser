@@ -393,7 +393,11 @@ public sealed partial class Game
     {
         if (permanent is not { Zone: Zone.Battlefield, PhasedOut: false } || defender is not { } player)
             return false;
-        var types = Characteristics.Of(state, permanent).Types;
+        var traits = Characteristics.Of(state, permanent);
+        // "As long as it's attached to a creature, the Aetherspark can't be attacked."
+        if (traits.Cant("BeAttacked"))
+            return false;
+        var types = traits.Types;
         return types.Contains("Planeswalker") && permanent.Controller == player
             || types.Contains("Battle") && ProtectorOf(permanent) == player;
     }
