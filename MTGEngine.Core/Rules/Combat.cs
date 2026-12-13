@@ -572,6 +572,42 @@ public sealed partial class Game
         return true;
     }
 
+    /// <summary>Two creatures in combat trade their blocks (<see cref="SwapBlocks"/>), if each could take the other's.</summary>
+    internal void SwapBlocks(GameObject first, GameObject second, bool attackers)
+    {
+        bool Could(GameObject blocker, GameObject attacker) =>
+            CanBlock(Characteristics.Of(State, blocker), Characteristics.Of(State, attacker), blocker, attacker);
+        if (!attackers)
+        {
+            var (ofFirst, ofSecond) = (first.BlockingAll.ToList(), second.BlockingAll.ToList());
+            if (ofFirst.Count == 0 || ofSecond.Count == 0 || first.Id == second.Id)
+                return;
+            if (!ofSecond.All(a => State.Object(a) is { } x && Could(first, x)) || !ofFirst.All(a => State.Object(a) is { } x && Could(second, x)))
+                return;
+            Emit(new RemovedFromCombat(first.Id));
+            Emit(new RemovedFromCombat(second.Id));
+            foreach (var attacker in ofSecond)
+                Emit(new EnteredBlocking(first.Id, attacker));
+            foreach (var attacker in ofFirst)
+                Emit(new EnteredBlocking(second.Id, attacker));
+            return;
+        }
+        if (!first.Attacking || !second.Attacking || first.Id == second.Id)
+            return;
+        var blockers = State.Battlefield.Where(x => x.Blocks(first.Id) || x.Blocks(second.Id)).ToList();
+        var ofOne = blockers.Where(x => x.Blocks(first.Id)).ToList();
+        var ofOther = blockers.Where(x => x.Blocks(second.Id)).ToList();
+        if (ofOne.Count == 0 || ofOther.Count == 0 || !ofOther.All(b => Could(b, first)) || !ofOne.All(b => Could(b, second)))
+            return;
+        foreach (var blocker in blockers.Where(x => x.Blocks(first.Id) != x.Blocks(second.Id)))
+        {
+            var now = blocker.BlockingAll.Select(a => a == first.Id ? second.Id : a == second.Id ? first.Id : a).ToList();
+            Emit(new RemovedFromCombat(blocker.Id));
+            foreach (var attacker in now)
+                Emit(new EnteredBlocking(blocker.Id, attacker));
+        }
+    }
+
     static bool CanBlock(Characteristics blocker, Characteristics attacker, GameObject blockerObj, GameObject attackerObj)
     {
         if (blocker.Cant("Block") || attacker.Cant("BeBlocked"))

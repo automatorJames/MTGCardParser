@@ -68,6 +68,14 @@ public sealed record FlipCoin(Selector Player, int Ignored = 0, bool UntilLost =
 /// </summary>
 public sealed record FlipCoinForStakes(Selector Opponent, int Stake = 1) : Effect;
 
+/// <summary>
+/// Two creatures in combat trade their blocks. Blockers ("if each of those creatures could block all creatures that the other is
+/// blocking, remove both of them from combat. each one then blocks all creatures the other was blocking"), or, with Attackers, two blocked
+/// attackers ("if each could be blocked by all creatures that the other is blocked by, each creature that's blocking exactly one of those
+/// attacking creatures stops blocking it and is blocking the other").
+/// </summary>
+public sealed record SwapBlocks(Selector Objects, bool Attackers = false) : Effect;
+
 /// <summary>Spells castable as though they had flash, perhaps for a period, perhaps for more mana.</summary>
 /// <remarks><see cref="ExtraCost"/>: "if you behold a dragon as an additional cost to cast it".</remarks>
 public sealed record CastAsThoughFlash(Selector Spells, Duration Duration = null, PayMana Extra = null, Cost ExtraCost = null) : Effect;

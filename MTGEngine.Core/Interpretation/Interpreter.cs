@@ -3005,6 +3005,15 @@ public static class Interpreter
                 return ctx with { Last = tails.ToImmutableList(), Affected = tails.ToImmutableList(), LastAmount = tails.Count };
             }
 
+            // Sorrow's Path, General Jarkeld: two blockers, or two blocked attackers, trade their blocks.
+            case SwapBlocks swap:
+            {
+                var pair = Resolver.Objects(swap.Objects, ctx).Select(game.State.Object).Where(x => x is { Zone: Zone.Battlefield }).ToList();
+                if (pair.Count == 2)
+                    game.SwapBlocks(pair[0], pair[1], swap.Attackers);
+                return ctx;
+            }
+
             // Game of Chaos: flips for doubling life stakes, the winner of each deciding whether to flip again.
             case FlipCoinForStakes stakes:
             {
