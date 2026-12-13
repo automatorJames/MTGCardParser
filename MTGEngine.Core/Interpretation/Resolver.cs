@@ -445,7 +445,9 @@ public static class Resolver
         {
             // "Sacrifice this artifact and any number of creatures: … the total power of the creatures sacrificed this way":
             // what the ability's cost sacrificed, where it did (as "the sacrificed creature" reads it).
-            var paid = filter.Qualifiers.Any(q => q.Quality == "SacrificedThisWay") && ctx.Bindings?.TryGetValue("#cost", out var cost) == true && cost.Count > 0 ? cost : null;
+            // "Exile one or more other artifacts you control with total mana value x: …": what the cost exiled, before the effect has done anything.
+            var paid = (filter.Qualifiers.Any(q => q.Quality == "SacrificedThisWay") || filter.Qualifiers.Any(q => q.Quality == "ExiledThisWay") && ctx.Affected is null && ctx.Last is null)
+                && ctx.Bindings?.TryGetValue("#cost", out var cost) == true && cost.Count > 0 ? cost : null;
             var affected = (paid ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value);
             // "All other cards revealed this way": the revealed cards except what the step before took from among them.
             if (filter.Qualifiers.Any(q => q is { Vocabulary: "Distinction", Quality: nameof(Distinction.Other) }) && ctx.Affected is not null && ctx.Last is not null && !ReferenceEquals(ctx.Affected, ctx.Last))
