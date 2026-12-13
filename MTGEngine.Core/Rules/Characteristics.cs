@@ -880,7 +880,26 @@ public sealed record Characteristics(
     static bool LostWith(GameState state, GameObject source, Effect effect, IReadOnlyList<(Effect Effect, Selector Objects, GameObject Source)> losses) =>
         effect is not (LoseAllAbilities or BecomesAspect or Animate or ManaRestriction)
         && !(effect is HasCharacteristicsOf { Characteristics: var taken } && taken.Contains("CreatureTypes"))
-        && (state.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities && x.ActiveIn(state)) || losses.Any(x => Applies(state, x.Objects, x.Source, source)));
+        && (state.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities && x.ActiveIn(state)) || losses.Any(x => Applies(state, x.Objects, x.Source, source)))
+        && !GrantedAfterLoss(state, source, effect);
+
+    /// <summary>"It gains equip {3} and 'equipped creature gets +3/+3' and loses all other abilities": a static granted by an effect later
+    /// than the object's latest loss of all abilities (timestamp order, 613.7) stays.</summary>
+    static bool GrantedAfterLoss(GameState state, GameObject source, Effect effect)
+    {
+        var temporary = state.Temporary;
+        var lostAt = -1;
+        for (var i = 0; i < temporary.Count; i++)
+            if (temporary[i].Target == source.Id && temporary[i].LosesAbilities && temporary[i].ActiveIn(state))
+                lostAt = i;
+        if (lostAt < 0)
+            return false;
+        for (var i = lostAt + 1; i < temporary.Count; i++)
+            if (temporary[i].Target == source.Id && temporary[i].ActiveIn(state)
+                && (temporary[i].Abilities ?? []).OfType<StaticAbility>().SelectMany(x => Flatten(x.Effect)).Any(granted => ReferenceEquals(granted, effect)))
+                return true;
+        return false;
+    }
 
     static IEnumerable<(Effect Effect, Selector Objects, GameObject Source)> FindStaticEffects(GameState state)
     {
