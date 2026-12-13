@@ -1088,7 +1088,12 @@ public sealed partial class Game
                 && (obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash") || sorcerySpeed)
                 && KeywordCastPayable(flashback, obj, player) && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0))
                 && TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
-                actions.Add(new CastSpell(obj.Id, 0, Alternative: Flashback));
+            {
+                // "Flashback—{3}{r}, remove x loyalty counters from among planeswalkers you control. … x can't be 0": X is what the cost can be paid for.
+                var flashbackX = HasX(flashback) ? FlashbackX(obj, player, flashback) : 0;
+                if (!HasX(flashback) || flashbackX >= 1)
+                    actions.Add(new CastSpell(obj.Id, flashbackX, Alternative: Flashback));
+            }
             // Disturb: the back face, a creature or an aura, cast from the graveyard at sorcery speed.
             if (obj.Zone == Zone.Graveyard && KeywordCost(obj.Card, "Disturb") is { } disturb && obj.Card.Back is { } disturbed && !Forbidden(player, obj)
                 && (disturbed.Keywords.Contains("Flash") || sorcerySpeed)
