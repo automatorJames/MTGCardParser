@@ -1862,9 +1862,18 @@ public static class Interpreter
                     return ctx;
                 var separator = piles.By is { } by ? Resolver.Players(by, ctx).FirstOrDefault(ctx.Controller) : state.OpponentsOf(ctx.Controller).FirstOrDefault(ctx.Controller);
                 var candidates = cards.Select(TargetRef.Of).ToImmutableList();
-                var first = game.Decide(new ChooseTargets(separator, "Separate into piles: choose the cards of the first pile", candidates, 0, cards.Count)).Targets?.Where(candidates.Contains).Distinct().ToImmutableList() ?? [];
-                var second = candidates.Where(x => !first.Contains(x)).ToImmutableList();
-                var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []) { ["#pile1"] = first, ["#pile2"] = second };
+                // "Into three piles": each pile but the last chosen from what's left, the last taking the rest (piles can be empty).
+                var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
+                var left = candidates;
+                for (var pile = 1; pile < Math.Max(2, piles.Piles); pile++)
+                {
+                    var prompt = pile == 1 ? "Separate into piles: choose the cards of the first pile" : $"Separate into piles: choose the cards of pile {pile}";
+                    var leftNow = left;
+                    var chosen = left.Count == 0 ? [] : game.Decide(new ChooseTargets(separator, prompt, left, 0, left.Count)).Targets?.Where(leftNow.Contains).Distinct().ToImmutableList() ?? [];
+                    bindings[$"#pile{pile}"] = chosen;
+                    left = left.Where(x => !chosen.Contains(x)).ToImmutableList();
+                }
+                bindings[$"#pile{Math.Max(2, piles.Piles)}"] = left;
                 return ctx with { Bindings = bindings, Last = candidates, Affected = candidates };
             }
 
