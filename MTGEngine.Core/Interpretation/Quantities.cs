@@ -240,7 +240,8 @@ public static class Quantities
                 return ctx.Source is { } spent && ctx.State.Object(spent)?.SpentToCast is { } pool ? Colors.All.Count(c => pool.Of(c) > 0) : 0;
             // "You gain life equal to the life lost this way": what the step before did.
             // "Where x is the amount of mana that player paid this way": what "pay any amount of mana" paid.
-            case AmountThisWay { Kind: "LifeLost" or "DamageDealt" or "DamagePrevented" or "ManaPaid" or "CardsDrawn" }:
+            // "The amount of mana that player lost this way" (ManaDrained; fixed as a delayed trigger is set up).
+            case AmountThisWay { Kind: "LifeLost" or "DamageDealt" or "DamagePrevented" or "ManaPaid" or "CardsDrawn" or "ManaLost" }:
                 return ctx.LastAmount;
             case AmountThisWay { Kind: "ExcessDamage" }:
                 return ctx.Excess;

@@ -3669,6 +3669,10 @@ public static class Interpreter
                     return ctx;
                 var subject = bound?.FirstOrDefault() ?? acted?.FirstOrDefault() ?? ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
                 var later = delayed.Effect;
+                // "At the beginning of your next main phase this turn, you add an amount of {c} equal to the amount of mana that player
+                // lost this way": the amount as it is now.
+                if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is AmountThisWay { Kind: "ManaLost" }))
+                    later = (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(later, node => node is AmountThisWay { Kind: "ManaLost" } ? new Fixed(ctx.LastAmount) : node);
                 // "Target player draws a card at the beginning of the next turn's upkeep": the player targeted now is the
                 // one the trigger is about then ("that player"); with no target, nothing is set up.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<PlayerSelector>().FirstOrDefault(x => x.Kind is PlayerKind.TargetPlayer or PlayerKind.TargetOpponent) is { } targeted)
