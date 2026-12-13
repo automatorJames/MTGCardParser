@@ -482,7 +482,8 @@ public sealed partial class Game
 
         // What can stand in for the damage: counters, milling, exile, sacrifice, destruction, or a sequence of those.
         static bool Replaces(Effect effect) =>
-            effect is PutCounters or Mill or Exile or MTGRulesIR.Model.Sacrifice or MTGRulesIR.Model.Destroy || effect is Sequence { Steps.Count: > 0 } steps && steps.Steps.All(Replaces);
+            // ("For each 1 damage that would be dealt to you, you remove an echo counter from this enchantment instead": RemoveCounters.)
+            effect is PutCounters or RemoveCounters or Mill or Exile or MTGRulesIR.Model.Sacrifice or MTGRulesIR.Model.Destroy || effect is Sequence { Steps.Count: > 0 } steps && steps.Steps.All(Replaces);
     }
 
     /// <summary>
