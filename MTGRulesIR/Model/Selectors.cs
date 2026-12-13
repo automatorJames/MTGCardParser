@@ -137,6 +137,8 @@ public enum Relation
     CouldEnchant,
     /// <summary>In a band with the object, said of the band's other members: "all creatures banded with it".</summary>
     BandedWith,
+    /// <summary>A vehicle crewed this turn by the object: "a vehicle crewed by Balthier and Fran this turn".</summary>
+    CrewedBy,
 }
 
 /// <summary>Objects in a <see cref="Relation"/> to another object or group.</summary>
