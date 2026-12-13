@@ -3381,6 +3381,8 @@ public sealed partial class Game
         if (pending.Count == 0 && triggered.Count == 0)
             return false;
         HashSet<PendingTrigger> fromEntering = new(ReferenceEqualityComparer.Instance);
+        // "Whenever a creature you control attacking causes a triggered ability of that creature to trigger": the attackers' own triggers.
+        HashSet<PendingTrigger> fromAttacking = new(ReferenceEqualityComparer.Instance);
         foreach (var (evt, before, after) in pending)
         {
             // "Creatures entering don't cause abilities to trigger."
@@ -3396,6 +3398,9 @@ public sealed partial class Game
                 foreach (var t in fromEvent) fromEntering.Add(t);
                 foreach (var t in extra) fromEntering.Add(t);
             }
+            if (evt is AttackersDeclared declared)
+                foreach (var t in fromEvent.Concat(extra).Where(x => declared.Attackers.Contains(x.Source.Id)))
+                    fromAttacking.Add(t);
             // "Until a player casts a creature spell", "until this card is cast from exile": a lasting effect ends on its event.
             foreach (var lasting in State.Temporary.Where(x => x.Until is not null).ToList())
                 if ((lasting.WhileSource is { } holder ? after.Object(holder) ?? after.LastKnownOf(holder) : null) is { } source && Triggers.Match(lasting.Until, evt, source, after, before) is { Fires: true })
@@ -3527,13 +3532,15 @@ public sealed partial class Game
                 Emit(new Triggered(item));
                 any = true;
                 // "Whenever a permanent entering causes a triggered ability to trigger, counter that ability unless its controller pays {2}."
-                if (fromEntering.Contains(trigger))
+                if (fromEntering.Contains(trigger) || fromAttacking.Contains(trigger))
                     foreach (var watcher in State.Battlefield.ToList())
                     {
                         var watcherTraits = Characteristics.Of(State, watcher);
                         if (watcherTraits.LostAbilities) continue;
                         foreach (var watcherAbility in watcherTraits.Abilities.OfType<TriggeredAbility>())
-                            if (watcherAbility.Trigger is ObjectEvent { Events: ["TriggeredByPermanentEntering"] })
+                            if (watcherAbility.Trigger is ObjectEvent { Events: ["TriggeredByPermanentEntering"] } && fromEntering.Contains(trigger)
+                                // "Whenever a creature you control attacking causes a triggered ability of that creature to trigger" (Firebender Ascension).
+                                || watcherAbility.Trigger is ObjectEvent { Events: ["AttackingCausesItsTrigger"] } && fromAttacking.Contains(trigger) && trigger.Source.Controller == watcher.Controller)
                             {
                                 var targetRef = TargetRef.OfAbility(item.Id);
                                 var watcherItem = new StackItem(State.NextStackId, watcher.Controller, watcher.Id, StackKind.Triggered, [watcherAbility.Effect],
