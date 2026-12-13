@@ -117,7 +117,8 @@ public sealed partial class Game
             : Permitted(player).Concat(StaticPermitted(player)).Where(x => x.Card.Id == cast.Card && x.Permission.Free == cast.Free).Select(x => x.Permission.Rider).FirstOrDefault(x => x is not null);
 
     /// <summary>The rider an emblem holds beside its permission ("if a spell cast this way would be put into your graveyard, exile it instead"), if any.</summary>
-    static SpellRider HeldRider(GameObject source) => source.Card.Abilities.OfType<RiddenAbility>().Select(x => x.Rider).FirstOrDefault();
+    SpellRider HeldRider(GameObject source) =>
+        source.Card.Abilities.Concat(State.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(State)).SelectMany(x => x.Abilities ?? [])).OfType<RiddenAbility>().Select(x => x.Rider).FirstOrDefault();
 
     /// <summary>
     /// "You may cast the copy by paying {1} rather than paying its mana cost": the mana paid instead; "by discarding a card rather
@@ -446,7 +447,9 @@ public sealed partial class Game
                     continue;
                 var zone = elsewhere.From.Zone == nameof(Zone.Graveyard) ? Zone.Graveyard : Zone.Exile;
                 var yours = zone == Zone.Graveyard && elsewhere.From.Owner is null or PlayerSelector { Kind: PlayerKind.You };
-                foreach (var card in State.Objects.Values.Where(x => x.Zone == zone && !x.FaceDown && (!yours || x.Owner == player)).ToList())
+                // "From the top of your graveyard": only the card on top.
+                var onTop = zone == Zone.Graveyard && elsewhere.From.Position == "Top" ? State.Player(player).Graveyard.LastOrDefault() : (ObjectId?)null;
+                foreach (var card in State.Objects.Values.Where(x => x.Zone == zone && !x.FaceDown && (!yours || x.Owner == player) && (onTop is null && elsewhere.From.Position != "Top" || x.Id == onTop)).ToList())
                     if (elsewhere.Plays.Any(x => PlayableBy(x, card, player, source.Id)))
                         yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, false, ForLife: LifeForMana(elsewhere.Using), Extra: AdditionalFor(elsewhere.Using), Once: once ? source.Id : null, Rider: HeldRider(source)), card);
             }

@@ -2903,7 +2903,17 @@ public static class Interpreter
             // "Exile the top x cards of their library face down. You may look at and play those cards …": a permission for the cards named, granted like a play of them.
             // "Until end of turn, you may play lands and cast spells from the top of your library": what a permanent with
             // the words would allow, held on the source for the turn (Game.StaticPermitted).
-            case MayPlayFrom { From: { Zone: nameof(Zone.Library), Position: "Top" }, Duration: UntilPhase { Phase.Phase: "EndOfTurn" } or ThisTurn } fromTop
+            // "Until end of turn, you may cast instant and sorcery spells from the top of your graveyard. If a spell cast this way would be
+            // put into a graveyard, exile it instead": the same, the source holding the rider beside the permission (Game.HeldRider).
+            case RiddenPlayFrom { Play: MayPlayFrom { From: { Zone: nameof(Zone.Graveyard), Position: "Top" }, Duration: UntilPhase { Phase.Phase: "EndOfTurn" } or ThisTurn } graveTop } riddenTop
+                when ctx.Source is { } topHolder && state.Object(topHolder) is { Zone: Zone.Battlefield } && Game.PlayFromHandled(graveTop with { Duration = null }):
+            {
+                var held = new StaticAbility(graveTop with { Duration = null });
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(topHolder, 0, 0, [], state.Turn, Abilities: [held, new RiddenAbility(held, riddenTop.Rider)])));
+                return ctx;
+            }
+
+            case MayPlayFrom { From: { Zone: nameof(Zone.Library) or nameof(Zone.Graveyard), Position: "Top" }, Duration: UntilPhase { Phase.Phase: "EndOfTurn" } or ThisTurn } fromTop
                 when ctx.Source is { } holding && state.Object(holding) is { Zone: Zone.Battlefield } && Game.PlayFromHandled(fromTop with { Duration = null }):
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(holding, 0, 0, [], state.Turn, Abilities: [new StaticAbility(fromTop with { Duration = null })])));
                 return ctx;
