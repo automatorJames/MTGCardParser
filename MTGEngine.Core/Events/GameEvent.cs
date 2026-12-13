@@ -112,6 +112,8 @@ public sealed record Milled(PlayerId Player, ObjectId Card) : GameEvent;
 public sealed record PoisonChanged(PlayerId Player, int Delta) : GameEvent;
 public sealed record PlayerLost(PlayerId Player, string Reason) : GameEvent;
 public sealed record GameEnded(PlayerId? Winner, string Reason) : GameEvent;
+/// <summary>The game restarts (rule 727): the state begins again empty, its players at their starting life, with <paramref name="Starter"/> to take the first turn.</summary>
+public sealed record GameRestarted(PlayerId Starter) : GameEvent;
 public sealed record ChoiceMade(PlayerId Player, string Prompt, string Choice) : GameEvent;
 public sealed record Note(string Text) : GameEvent;
 public sealed record EffectSkipped(string Kind, string Why) : GameEvent;
@@ -1033,6 +1035,13 @@ public static class Reducer
 
             case GameEnded ended:
                 return state with { Over = true, Winner = ended.Winner };
+
+            // Object ids go on from where they were, so nothing from before the restart is ever mistaken for a card after it.
+            case GameRestarted restarted:
+                return new GameState(state.Players.Select(p => new PlayerState(p.Id, p.Name, state.StartingLife, ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty,
+                        ImmutableList<ObjectId>.Empty, ImmutableList<ObjectId>.Empty, ManaPool.Empty)).ToImmutableArray(),
+                    ImmutableDictionary<ObjectId, GameObject>.Empty, ImmutableList<StackItem>.Empty, 0, restarted.Starter, Step.Untap, restarted.Starter,
+                    ImmutableList<TemporaryEffect>.Empty, state.NextObjectId, state.NextStackId, StartingLife: state.StartingLife, Clock: state.Clock);
 
             default:
                 return state;

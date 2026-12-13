@@ -183,6 +183,8 @@ public sealed record CasualtyCopy(bool NotLegendary = false, Quantity StartingLo
 /// <summary>"For that player to ignore this effect until end of turn": the player doing it isn't bound by this permanent's restrictions this turn.</summary>
 public sealed record IgnoreThisEffect() : Effect;
 /// <summary>"Exile any number of black cards from your graveyard with fifteen or more black mana symbols among their mana costs": a cost like collecting evidence, of what Filter names, counting Measure.</summary>
+/// <summary>"Restart the game, leaving in exile all non-aura permanent cards exiled with karn": every card goes back to its owner's library and a new game begins, but for what LeaveInExile names, which stays in exile (what the step after reads).</summary>
+public sealed record RestartGame(Selector LeaveInExile = null) : Effect;
 public sealed record ExileFromGraveyardTotaling(int Total, ObjectFilter Filter = null, string Measure = null) : Effect;
 
 /// <summary>"That player guesses whether the card's mana value is greater than 4": they answer yes or no, and whether they were right is

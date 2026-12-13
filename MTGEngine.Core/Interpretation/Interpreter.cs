@@ -3568,6 +3568,14 @@ public static class Interpreter
             }
 
             // Collect evidence: exile cards from your graveyard, the greatest mana values first, until their total is enough.
+            // "Restart the game, leaving in exile …": what's left there, as it is in the new game, is what "those cards" reads next.
+            case RestartGame restart:
+            {
+                var kept = restart.LeaveInExile is { } leave ? Resolver.Objects(leave, ctx) : [];
+                var left = game.RestartGame(ctx.Controller, kept.ToList());
+                return ctx with { Affected = left, Last = left };
+            }
+
             case CollectEvidence evidence:
             {
                 var total = 0;

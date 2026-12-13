@@ -374,7 +374,7 @@ public sealed partial class Game
                 pastSkips = false;
                 throughTurn++;
             }
-            if (State.Turn >= maxTurns)
+            if (State.Turn + _turnsBeforeRestarts >= maxTurns)
             {
                 Emit(new GameEnded(null, "turn limit"));
                 return;
@@ -382,6 +382,7 @@ public sealed partial class Game
 
             var extra = ExtraTurns.Count > 0;
             var next = extra ? ExtraTurns.Dequeue()
+                : _restartStarter is { } restarter ? restarter
                 : State.Turn == 0 ? new PlayerId(0)
                 : State.NextInTurnOrder(State.ActivePlayer);
             // "If a player would begin an extra turn, that player skips that turn instead."
@@ -397,6 +398,7 @@ public sealed partial class Game
                 next = State.NextInTurnOrder(next);
                 extra = false;
             }
+            _restartStarter = null;
             PlayTurn(next, extra);
         }
     }
@@ -417,6 +419,49 @@ public sealed partial class Game
         _turnEnding = true;
         if (_turnSteps is not null)
             _stepIndex = Math.Max(_stepIndex, _turnSteps.LastIndexOf(Step.Cleanup) - 1);
+    }
+
+    /// <summary>Who takes the first turn of a restarted game, until it begins.</summary>
+    PlayerId? _restartStarter;
+
+    /// <summary>The turns played in games since restarted, still counted toward the turn limit.</summary>
+    int _turnsBeforeRestarts;
+
+    /// <summary>
+    /// "Restart the game, leaving in exile …" (rule 727): each card any player owns (not tokens or copies) goes back into a new game,
+    /// in its owner's library, shuffled, and each player draws a new hand, but for <paramref name="leaveInExile"/>, which begin it in
+    /// exile; <paramref name="starter"/>, who restarted it, takes the first turn. The turn being played ends where it is. Returns the
+    /// cards left in exile as they are in the new game.
+    /// </summary>
+    public ImmutableList<TargetRef> RestartGame(PlayerId starter, IReadOnlyCollection<ObjectId> leaveInExile, int handSize = 7)
+    {
+        var cards = State.Objects.Values.Where(x => !x.IsToken && x.Zone != Zone.Command)
+            .SelectMany(x => x.MeldedWith is { } melded ? [x, melded] : new[] { x })
+            .Select(x => (x.Owner, Card: x.FrontFace ?? x.OriginalCard ?? x.Card, Kept: leaveInExile.Contains(x.Id)))
+            .OrderBy(x => x.Owner.Value).ToList();
+        _turnsBeforeRestarts += State.Turn;
+        Emit(new GameRestarted(starter));
+        List<TargetRef> kept = [];
+        foreach (var (owner, card, keep) in cards)
+        {
+            var id = new ObjectId(State.NextObjectId);
+            Emit(new ObjectCreated(new GameObject(id, card, owner, owner, keep ? Zone.Exile : Zone.Library)));
+            if (keep)
+                kept.Add(TargetRef.Of(id));
+        }
+        foreach (var player in State.PlayerIds)
+            Shuffle(player);
+        foreach (var player in State.PlayerIds)
+            Draw(player, handSize);
+        OpeningHands();
+        ExtraTurns.Clear();
+        TurnsToSkip.Clear();
+        _pending.Clear();
+        _restartStarter = starter;
+        _turnEnding = true;
+        if (_turnSteps is not null)
+            _stepIndex = _turnSteps.Count;
+        return kept.ToImmutableList();
     }
 
     /// <summary>Whether a standing rule has <paramref name="player"/> skip an extra turn they would begin (Ugin's Nexus).</summary>
