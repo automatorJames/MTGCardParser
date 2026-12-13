@@ -122,6 +122,9 @@ public sealed record KeywordActionBonus(string Action, Quantity Extra) : Effect;
 /// </summary>
 public sealed record ChooseBlocks(Selector Chooser, Duration Duration = null) : Effect;
 
+/// <summary>"You choose which creatures attack this turn": <paramref name="Chooser"/> declares the active player's attackers this turn.</summary>
+public sealed record ChooseAttacks(Selector Chooser, Duration Duration = null) : Effect;
+
 /// <summary>Creatures that must block an attacker if able.</summary>
 public sealed record MustBlock(Selector Blockers, Selector Attacker, Duration Duration = null) : Effect;
 

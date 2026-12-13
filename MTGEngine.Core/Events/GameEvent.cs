@@ -573,7 +573,7 @@ public static class Reducer
                 return state with { BlockRequirements = state.BlockRequirementList.Add(required.Requirement) };
 
             case BlockChooserSet blockChooser:
-                return state with { BlockChoices = (state.BlockChoices ?? ImmutableList<BlockChoice>.Empty).Where(x => x.Turn == state.Turn).ToImmutableList().Add(blockChooser.Choice) };
+                return state with { BlockChoices = (state.BlockChoices ?? ImmutableList<BlockChoice>.Empty).Where(x => x.Turn >= state.Turn).ToImmutableList().Add(blockChooser.Choice) };
 
             case SpeedChanged speed:
                 return state.WithPlayer(state.Player(speed.Player) with { Speed = speed.Speed, SpeedRaisedOnTurn = speed.Turn });

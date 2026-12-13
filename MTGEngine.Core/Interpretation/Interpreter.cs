@@ -2550,7 +2550,10 @@ public static class Interpreter
                 return ctx;
             }
             case ChooseBlocks chooseBlocks:
-                return ChooseBlocksFor(chooseBlocks, ctx);
+                return ChooseBlocksFor(chooseBlocks.Chooser, false, ctx);
+
+            case ChooseAttacks chooseAttacks:
+                return ChooseBlocksFor(chooseAttacks.Chooser, true, ctx);
 
             case MustBlock mustBlock:
             {
@@ -4227,11 +4230,14 @@ public static class Interpreter
 
     public static string Describe(IrNode node) => node?.GetType().Name ?? "nothing";
 
-    /// <summary>"You choose which creatures block this combat": the chooser declares the blocks in this turn's combats (Game.BlockChooser).</summary>
-    static EffectContext ChooseBlocksFor(ChooseBlocks choose, EffectContext ctx)
+    /// <summary>
+    /// "You choose which creatures block this combat" ("... attack this turn"): the chooser declares the blocks (the attackers) in
+    /// this turn's combats (Game.BlockChooser, Game.DeclareAttackers).
+    /// </summary>
+    static EffectContext ChooseBlocksFor(Selector chooserSelector, bool attackers, EffectContext ctx)
     {
-        if (Resolver.Players(choose.Chooser, ctx).FirstOrDefault(ctx.Controller) is var chooser)
-            ctx.Game.Emit(new BlockChooserSet(new BlockChoice(chooser, ctx.State.Turn)));
+        var chooser = Resolver.Players(chooserSelector, ctx).FirstOrDefault(ctx.Controller);
+        ctx.Game.Emit(new BlockChooserSet(new BlockChoice(chooser, ctx.State.Turn, attackers)));
         return ctx;
     }
 

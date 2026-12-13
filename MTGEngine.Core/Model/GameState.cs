@@ -165,8 +165,11 @@ public sealed record LifeGainBan(ImmutableList<PlayerId> Players, int? ExpiresAf
 /// <summary>On turn <see cref="Turn"/>, <see cref="Blocker"/> blocks <see cref="Attacker"/> if able; with no blocker, something blocks it if able.</summary>
 public sealed record BlockRequirement(ObjectId? Blocker, ObjectId Attacker, int Turn);
 
-/// <summary>"You choose which creatures block this combat": <paramref name="Chooser"/> declares the blocks in <paramref name="Turn"/>'s combats.</summary>
-public sealed record BlockChoice(PlayerId Chooser, int Turn);
+/// <summary>
+/// "You choose which creatures block this combat": <paramref name="Chooser"/> declares the blocks in <paramref name="Turn"/>'s combats,
+/// or with <paramref name="Attackers"/>, the attackers ("you choose which creatures attack this turn").
+/// </summary>
+public sealed record BlockChoice(PlayerId Chooser, int Turn, bool Attackers = false);
 
 public sealed record ExileLink(ObjectId Source, int SourceZoneChanges, ObjectId Card, int CardZoneChanges);
 
