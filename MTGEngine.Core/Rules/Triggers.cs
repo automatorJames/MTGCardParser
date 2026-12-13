@@ -1291,10 +1291,11 @@ public static class Triggers
                 "BecomesTarget" when TargetsOf(evt) is { Count: > 0 } targeted && TargetedBy(trigger, ItemOf(evt), source, after) =>
                     targeted.Where(x => x.IsObject).Select(x => Subject(trigger, x.Object.Value, source, after, before)).FirstOrDefault(x => x is { Fires: true }) is { } hit
                         ? hit with { Subject = ItemOf(evt) is { } targeting ? (targeting.Spell is { } spell ? TargetRef.Of(spell) : TargetRef.OfAbility(targeting.Id)) : hit.Subject }
-                        // "Whenever a player or permanent becomes the target": a player among the targets.
+                        // "Whenever a player or permanent becomes the target": a player among the targets; "that spell or ability" is
+                        // the targeting one, as for a permanent.
                         : trigger.Subject is Union { Members: var targetable } && targetable.OfType<PlayerSelector>().FirstOrDefault() is { } aimedAt
                             && targeted.Where(x => x.IsPlayer && PlayerIs(aimedAt, x.Player.Value, source)).Select(x => (TargetRef?)x).FirstOrDefault() is { } playerHit
-                            ? new Matched(true, playerHit)
+                            ? new Matched(true, ItemOf(evt) is { } aiming ? (aiming.Spell is { } aimed ? TargetRef.Of(aimed) : TargetRef.OfAbility(aiming.Id)) : playerHit)
                             : null,
                 _ => null,
             };
