@@ -107,6 +107,8 @@ public static class Filters
                 {
                     "AmongThem" => ctx?.Last?.Any(x => x.IsObject && x.Object == obj.Id) == true,
                     "AmongExiledWithThis" => obj.Zone == Zone.Exile && state.ExileLinkList.Any(x => x.Source == source && x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount),
+                    // "That player returns the cards they exiled this way": those of them the acting player exiled.
+                    "AmongExiledWithThisByThem" => obj.Zone == Zone.Exile && state.ExileLinkList.Any(x => x.Source == source && x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount && x.By == ctx?.Acting),
                     _ => false,
                 };
                 if (among == qualifier.Negated)
