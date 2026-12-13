@@ -243,14 +243,17 @@ public static class Interpreter
             && (result.Affected is { Count: > 0 } ? result.Affected : result.Last) is { Count: > 0 } chosen && !ReferenceEquals(chosen, ctx.Last) && !ReferenceEquals(chosen, ctx.Affected))
             result.Binds[binding] = chosen;
         // "Exile a nonland card from among them, then put the rest into your hand": the rest is what was among them and wasn't taken.
-        if (result.Rest is null && effect?.GetType().GetProperty("Objects")?.GetValue(effect) is ObjectSelector { Filter.With: { } with }
+        // "Reveal cards until you reveal x permanent cards. Put any number of those permanent cards onto the battlefield, then put the
+        // rest of the revealed cards on the bottom": what wasn't taken from among them joins the rest the reveal left.
+        var earlierRest = result.Rest is { } kept && ReferenceEquals(kept, ctx.Rest) ? kept : null;
+        if ((result.Rest is null || earlierRest is not null) && effect?.GetType().GetProperty("Objects")?.GetValue(effect) is ObjectSelector { Filter.With: { } with }
             && with.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among) is { } among)
         {
             // (Cards, that is: inside "if you would draw a card, instead look at the top three", "them" isn't the player who would have drawn.)
             var pool = Resolver.Targets(among.To, ctx).Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } named ? named : ctx.Affected ?? ctx.Last ?? [];
             var taken = (result.Affected ?? result.Last ?? []).ToHashSet();
             if (pool.Count > 0 && !ReferenceEquals(result.Affected ?? result.Last, ctx.Affected ?? ctx.Last))
-                result = result with { Rest = pool.Where(x => !taken.Contains(x)).ToImmutableList() };
+                result = result with { Rest = (earlierRest ?? []).Concat(pool).Where(x => !taken.Contains(x)).Distinct().ToImmutableList() };
         }
         return result;
     }
@@ -2423,7 +2426,9 @@ public static class Interpreter
                 var totalBound = wanted.Filter?.With is [CharacteristicBound { Total: true, Characteristics: [var totaled] } bound] ? bound : null;
                 var threshold = totalBound is null ? 0 : Quantities.Evaluate(totalBound.Value, ctx) ?? 0;
                 // "Until you reveal that many creature cards": that many found, not the first.
-                var wantedCount = until.Until is PlayerAction { Count: { } howMany } ? Quantities.Evaluate(howMany, ctx) ?? 1 : 1;
+                // ("Until you reveal two land cards" may carry its count on the cards wanted.)
+                var wantedCount = until.Until is PlayerAction { Count: { } howMany } ? Quantities.Evaluate(howMany, ctx) ?? 1
+                    : wanted is { Quantifier: Quantifier.Count, Count: { } wantedHowMany and not Special } ? Quantities.Evaluate(wantedHowMany, ctx) ?? 1 : 1;
                 // "… or x cards are revealed, whichever comes first".
                 var most = until.AtMost is { } cap ? Math.Max(0, Quantities.Evaluate(cap, ctx) ?? 0) : int.MaxValue;
                 foreach (var player in players)
