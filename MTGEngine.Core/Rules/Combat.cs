@@ -107,6 +107,9 @@ public sealed partial class Game
     /// <summary>The keyword "bands with other legendary creatures" (Mountain Stronghold).</summary>
     public const string BandsWithOtherLegendary = "BandsWithOtherLegendaryCreatures";
 
+    /// <summary>The keyword "bands with other creatures named [name]", the name's words run together after it (Master of the Hunt).</summary>
+    public const string BandsWithOtherNamed = "BandsWithOtherNamed";
+
     void FormBand(ImmutableList<ObjectId> attackers)
     {
         var banding = attackers.Where(id => State.Object(id) is { } attacker && Characteristics.Of(State, attacker).HasKeyword("Banding")).ToList();
@@ -115,6 +118,14 @@ public sealed partial class Game
             && attackers.Where(id => State.Object(id) is { } legend && Characteristics.Of(State, legend).Supertypes.Contains("Legendary")).ToList() is { Count: >= 2 } legends)
         {
             Emit(new BandFormed(legends.ToImmutableList()));
+            return;
+        }
+        // "Bands with other creatures named Wolves of the Hunt" (BandsWithOtherNamedWolvesOfTheHunt): the attackers so named band.
+        if (banding.Count == 0 && attackers.Select(id => State.Object(id) is { } with ? Characteristics.Of(State, with).Keywords.FirstOrDefault(k => k.StartsWith(BandsWithOtherNamed, StringComparison.Ordinal)) : null)
+                .FirstOrDefault(k => k is not null) is { } named
+            && attackers.Where(id => State.Object(id) is { } one && BandsWithOtherNamed + CardDefinition.Normalize(one.Card.Name) == named).ToList() is { Count: >= 2 } namesakes)
+        {
+            Emit(new BandFormed(namesakes.ToImmutableList()));
             return;
         }
         if (banding.Count == 0 || attackers.Count < 2)
