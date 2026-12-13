@@ -2852,6 +2852,10 @@ public static class Interpreter
                 });
                 return ctx with { Last = made.Select(TargetRef.Of).ToImmutableList(), Affected = made.Select(TargetRef.Of).ToImmutableList() };
             }
+            // "For that player to ignore this effect until end of turn": the source's restrictions pass them by this turn (Game.RestrictionsOn).
+            case IgnoreThisEffect when ctx.Source is { } ignored && game.State.Object(ignored) is not null:
+                game.Emit(new ChoiceRecorded(ignored, Game.IgnoredBy(ctx.Controller), game.State.Turn.ToString()));
+                return ctx;
             case CopySpell copy:
             {
                 var spells = copy.Spell is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Spell, ctx);

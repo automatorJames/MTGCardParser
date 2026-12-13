@@ -910,6 +910,9 @@ public sealed partial class Game
     }
 
     /// <summary>The restrictions on what <paramref name="player"/> may cast or play now: those set up for a while, and static ones on permanents.</summary>
+    /// <summary>What a permanent records of a player ignoring its effect this turn (the turn it's for).</summary>
+    internal static string IgnoredBy(PlayerId player) => $"IgnoredBy{player.Value}";
+
     IEnumerable<PlayRestriction> RestrictionsOn(PlayerId player)
     {
         foreach (var restriction in State.PlayRestrictionList.Where(x => x.Player == player))
@@ -932,6 +935,9 @@ public sealed partial class Game
                 }
                 if (ability.Effect is CantPlay cantPlay)
                 {
+                    // "That player may sacrifice a permanent … to ignore this effect until end of turn" (IgnoreThisEffect).
+                    if (source.Chosen(IgnoredBy(player)) == State.Turn.ToString())
+                        continue;
                     var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                     if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)
                         continue;
