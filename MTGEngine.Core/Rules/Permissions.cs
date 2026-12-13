@@ -92,7 +92,7 @@ public sealed partial class Game
         }
         foreach (var id in cards)
             if (State.Object(id) is { } obj && obj.Zone is not (Zone.Battlefield or Zone.Stack))
-                Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: FixedX(InsteadOfManaCost(play.ByPaying), ctx),
+                Emit(new PermissionGranted(new PlayPermission(id, player, obj.ZoneChangeCount, expires, play.Free, Cost: ItsCostLess(play.ByPaying, obj) ?? FixedX(InsteadOfManaCost(play.ByPaying), ctx),
                     ForLife: LifeForMana(play.ByPaying), Extra: UnlessTargeting(play.Extra).Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), WaivedIfTargeting: UnlessTargeting(play.Extra).Waived, LandsEnterTapped: play.LandsEnterTapped, If: lasting, Source: ctx.Source, SourceZoneChanges: sourceZoneChanges, Rider: rider, AsAdventure: asAdventure, OneOf: oneOf && ctx.Source is not null)));
     }
 
@@ -135,6 +135,16 @@ public sealed partial class Game
     /// </summary>
     /// <summary>"By waterbending {x} rather than paying its mana cost, where x is its mana value": X as the variable stood when the permission was granted.</summary>
     static ManaCost FixedX(ManaCost cost, EffectContext ctx) => cost is { X: > 0 } open ? open.WithX(ctx.X) : cost;
+
+    /// <summary>"You may cast the copy. That copy costs {2} less to cast": the card's own mana cost, that much generic mana less; null for any other cost.</summary>
+    static ManaCost ItsCostLess(Cost cost, GameObject obj) =>
+        cost is PayManaCostOf { Of: ObjectSelector { Quantifier: Quantifier.Those } or Self or Reference, Less: { Count: > 0 } less } && less.All(x => int.TryParse(x.Trim('{', '}'), out _))
+            ? obj.Card.ManaCost.AdjustGeneric(-less.Sum(x => int.Parse(x.Trim('{', '}'))))
+            : null;
+
+    /// <summary>Whether a play's cost is "its mana cost, less generic mana" (<see cref="ItsCostLess"/>).</summary>
+    public static bool CostsLess(Cost cost) =>
+        cost is PayManaCostOf { Of: ObjectSelector { Quantifier: Quantifier.Those } or Self or Reference, Less: { Count: > 0 } less } && less.All(x => int.TryParse(x.Trim('{', '}'), out _));
 
     static ManaCost InsteadOfManaCost(Cost cost) =>
         cost switch
@@ -205,7 +215,7 @@ public sealed partial class Game
             .Where(x => x.Player == player)
             .Select(x => (Permission: x, Card: State.Object(x.Card)))
             // (A card in another player's hand: "you may play lands and cast spells from that player's hand this turn".)
-            .Where(x => x.Card is not null && x.Card.ZoneChangeCount == x.Permission.ZoneChangeCount && x.Card.Zone is not (Zone.Battlefield or Zone.Stack) && !(x.Card.Zone == Zone.Hand && x.Card.Owner == player))
+            .Where(x => x.Card is not null && x.Card.ZoneChangeCount == x.Permission.ZoneChangeCount && x.Card.Zone is not (Zone.Battlefield or Zone.Stack) && !(x.Card.Zone == Zone.Hand && x.Card.Owner == player && !IsCardCopy(x.Card)))
             // "For as long as that card remains on top of your library … you may play that card": a card in a library only from its top.
             .Where(x => x.Card.Zone != Zone.Library || State.Player(x.Card.Owner).Library.FirstOrDefault() == x.Card.Id)
             .Where(x => x.Permission.SourceZoneChanges < 0 || x.Permission.Source is { } granter && State.Object(granter) is { Zone: Zone.Battlefield } holder && holder.ZoneChangeCount == x.Permission.SourceZoneChanges)

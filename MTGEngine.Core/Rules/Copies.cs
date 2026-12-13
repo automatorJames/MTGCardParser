@@ -45,7 +45,7 @@ public sealed partial class Game
         if (State.Object(id) is not { } copy || !IsCardCopy(copy))
             return;
         var free = play.Free;
-        var permission = free ? null : new PlayPermission(id, player, copy.ZoneChangeCount, State.Turn, false, Cost: InsteadOfManaCost(play.ByPaying),
+        var permission = free ? null : new PlayPermission(id, player, copy.ZoneChangeCount, State.Turn, false, Cost: ItsCostLess(play.ByPaying, copy) ?? InsteadOfManaCost(play.ByPaying),
             ForLife: LifeForMana(play.ByPaying), Extra: play.Extra ?? (play.ByPaying is ActionCost ? play.ByPaying : null), LandsEnterTapped: play.LandsEnterTapped, Source: source);
         var castable = !copy.Card.IsLand && TargetsAvailable(SpellSlots(copy.Card), player, id) && ModesAvailable(copy.Card, player, id) && !Forbidden(player, copy)
             && (free ? CanAffordFreeCast(copy, player) : CanAffordToCast(copy, player, permission));

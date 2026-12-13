@@ -49,8 +49,10 @@ public sealed partial class Game
     {
         var first = State.ThisTurnEventList.OfType<Drew>().Count(x => x.Player == player && x.Card is not null) == 1;
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
-            if (effect is RevealFirstDraw reveal && (first || reveal.EachDraw) && (!reveal.YourTurnsOnly || State.ActivePlayer == player)
-                && Resolver.Players(State, reveal.Player ?? new PlayerSelector(PlayerKind.You), source.Controller, source.Id).Contains(player))
+            // "You may reveal the first card you draw each turn as you draw it": the drawing player's choice.
+            if ((effect as RevealFirstDraw ?? (effect as Optional)?.Effect as RevealFirstDraw) is { } reveal && (first || reveal.EachDraw) && (!reveal.YourTurnsOnly || State.ActivePlayer == player)
+                && Resolver.Players(State, reveal.Player ?? new PlayerSelector(PlayerKind.You), source.Controller, source.Id).Contains(player)
+                && (effect is not Optional || Decide(new YesNo(player, $"Reveal {State.Object(card)?.Card.Name} for {source.Card.Name}?")).Yes))
                 Emit(new Revealed([card], By: source.Id));
     }
 

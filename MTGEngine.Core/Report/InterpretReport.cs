@@ -707,7 +707,7 @@ public static class InterpreterSupport
             CombatRestriction restriction when restriction.Cant.Any(x => x is not ("Attack" or "Block" or "BeBlocked" or "BeAttacked" or "CrewVehicles" or "BeSacrificed" or "HaveDamageRemovedDuringCleanup" or "LethalDamageByPower" or "WinFirstCoinFlipEachTurn" or "AdaptAsThoughNoCounters" or "LethalDamageFromMultipleSources" or "MustBeTargetedByOpponentsIfAble" or "BeGainedControlOfByOpponents" or "BeEnchanted")) => $"CombatRestriction.Cant.{restriction.Cant.First(x => x is not ("Attack" or "Block" or "BeBlocked" or "CrewVehicles" or "BeSacrificed" or "HaveDamageRemovedDuringCleanup" or "LethalDamageByPower" or "WinFirstCoinFlipEachTurn" or "AdaptAsThoughNoCounters" or "LethalDamageFromMultipleSources" or "MustBeTargetedByOpponentsIfAble" or "BeGainedControlOfByOpponents" or "BeEnchanted"))}",
             CombatRestriction { Recipient: not (null or "You" or "YouOrYourPlaneswalkers") } restriction => $"CombatRestriction.Recipient.{restriction.Recipient}",
             PlayCard { Duration: { } duration } when !Keeps(duration) => $"PlayCard.Duration[{Describe(duration)}]",
-            PlayCard { ByPaying: not null } play when !Game.PaidInstead(play.ByPaying) => "PlayCard.ByPaying",
+            PlayCard { ByPaying: not null } play when !Game.PaidInstead(play.ByPaying) && !Game.CostsLess(play.ByPaying) => "PlayCard.ByPaying",
             PlayCard { From: { } from } when !Enum.TryParse<Zone>(from, out _) => "PlayCard.From",
             // "Attacks {this} if able": a requirement for a time, naming the planeswalker that says it (Interpreter, Lasting MustCombat).
             MustCombat must when must.Period is not (null or "EachCombat" or "ThisTurn" or "ThisCombat") || must.Actions.Any(x => x is not ("Attack" or "Block" or "AttackThis" or "AttackYou")) => "MustCombat.Kind",
@@ -847,7 +847,7 @@ public static class InterpreterSupport
             // "If a player would begin an extra turn, that player skips that turn instead": read as turns begin (Game.ExtraTurnSkipped).
             Skip { Event: "ExtraTurn" } => true,
             // "Reveal the first card you draw each turn": read as cards are drawn (Game.RevealFirstDraw).
-            RevealFirstDraw => true,
+            RevealFirstDraw or Optional { Effect: RevealFirstDraw } => true,
             GameOutcome { Cant: true, Result: "Win" or "Lose" } => true,
             EntersBattlefield { Objects: ObjectSelector or Union, If: null, With.Count: > 0 } => true,
             CombatRestriction { Duration: null } => true,
