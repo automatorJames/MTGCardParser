@@ -278,6 +278,8 @@ public static class Quantities
             }
             case TurnsTaken turns:
                 return (turns.Player is null ? ctx.Controller : Resolver.Players(turns.Player, ctx) is [var taker, ..] ? taker : (PlayerId?)null) is { } turnTaker ? ctx.State.Player(turnTaker).TurnsBegun : null;
+            case UnlockedDoors { DistinctNames: true } named:
+                return Resolver.Objects(named.Rooms, ctx).Select(ctx.State.Object).Where(x => x is { Zone: Zone.Battlefield }).SelectMany(Game.UnlockedDoorNames).Distinct(StringComparer.OrdinalIgnoreCase).Count();
             case UnlockedDoors doors:
                 return Resolver.Objects(doors.Rooms, ctx).Select(ctx.State.Object).Where(x => x is { Zone: Zone.Battlefield }).Sum(x => Game.UnlockedDoorsOf(x));
             case Speed speed:

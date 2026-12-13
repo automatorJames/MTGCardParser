@@ -46,6 +46,24 @@ public sealed partial class Game
     public static int UnlockedDoorsOf(GameObject room) =>
         (room.FrontFace ?? room.Card).Layout != CardLayout.Room ? 0 : FullyUnlocked(room) ? 2 : room.Chosen(DoorsChoice) is null ? 0 : 1;
 
+    /// <summary>The names of a room's unlocked doors: both faces' when fully unlocked, else the face it shows (the back when transformed).</summary>
+    public static IEnumerable<string> UnlockedDoorNames(GameObject room)
+    {
+        var front = room.FrontFace ?? room.Card;
+        if (front.Layout != CardLayout.Room || room.Chosen(DoorsChoice) is null)
+            yield break;
+        var frontName = front.Name.Split(" // ")[0];
+        var backName = front.Back?.Name;
+        if (FullyUnlocked(room))
+        {
+            yield return frontName;
+            if (backName is not null)
+                yield return backName;
+        }
+        else if ((room.Transformed ? backName : frontName) is { } open)
+            yield return open;
+    }
+
     /// <summary>"Unlock a locked door of target Room you control": the locked door opens without its cost being paid.</summary>
     public void UnlockFree(ObjectId roomId, PlayerId player)
     {
