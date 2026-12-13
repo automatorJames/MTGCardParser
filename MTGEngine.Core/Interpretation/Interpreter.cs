@@ -1558,8 +1558,13 @@ public static class Interpreter
                     return ctx;
                 var partner = Resolver.ForEffect(meld.Partner, ctx).Select(game.State.Object)
                     .FirstOrDefault(x => x is { Zone: Zone.Battlefield } && x.Id != self && x.Owner == ctx.Controller && x.Controller == ctx.Controller);
-                if (partner is not null)
-                    game.MeldPair(self, partner.Id, meld.Into);
+                // "Then meld them into mishra, lost to phyrexia. it enters tapped and attacking."
+                if (partner is not null && game.MeldPair(self, partner.Id, meld.Into) && meld.States?.Contains("TappedAndAttacking") == true)
+                {
+                    game.Tap(self);
+                    if (Game.IsCombatStep(game.State.Step) && game.State.Object(self) is { Zone: Zone.Battlefield })
+                        game.Emit(new EnteredAttacking(self));
+                }
                 return ctx;
             }
             // "Target creature phases out", "… phases out until this enchantment leaves the battlefield".

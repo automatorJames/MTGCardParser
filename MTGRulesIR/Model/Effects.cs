@@ -86,7 +86,7 @@ public sealed record CantPhase(Selector Objects, string Direction, Duration Dura
 /// name); <paramref name="Into"/> the melded face's name. This and the partner are exiled, then put onto the battlefield
 /// as one permanent.
 /// </summary>
-public sealed record Meld(Selector Partner, string Into) : Effect;
+public sealed record Meld(Selector Partner, string Into, IReadOnlyList<string> States = null) : Effect;
 
 /// <summary>Counters moved from one object to another.</summary>
 public sealed record MoveCounters(CounterSpec Counters, Selector From, Selector To) : Effect;
