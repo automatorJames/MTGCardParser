@@ -515,7 +515,8 @@ public static class Interpreter
                         game.Emit(new DelayedTriggerCreated(new DelayedTrigger(game.State.NextDelayedId, scoped.When, scoped.Effect, ctx.Controller, ctx.Source, each, expires == -1 ? null : expires, Repeats: true)));
                     return ctx;
                 }
-                TargetRef? subject = targets.Count > 0 ? targets[0] : ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
+                // "For the rest of the game, at the beginning of each player's upkeep, that player …": "that player" is whose step it is, not what came before.
+                TargetRef? subject = targets.Count > 0 ? targets[0] : scoped.When is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.EachPlayer } } ? null : ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
                 game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, scoped.When, scoped.Effect, ctx.Controller, ctx.Source, subject, expires == -1 ? null : expires, Repeats: scoped.When is not PlayerAction { Action: "Activate" })));
                 return ctx;
             }

@@ -402,6 +402,9 @@ public static class InterpreterSupport
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
             if (node is NoMaximumHandSize { Duration: RestOfGame forever })
                 replaced.Add(forever);
+            // "For the rest of the game, at the beginning of each player's upkeep, …": a delayed trigger that never expires (Interpreter Lasting Delayed).
+            else if (node is Lasting { Effect: Delayed, Duration: RestOfGame foreverTriggered })
+                replaced.Add(foreverTriggered);
             // "As long as …, you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn" (Game.FirstEquipFree).
             else if (node is AlternativeCostOffer { Alternative: { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } } freeEquip)
                 replaced.Add(freeEquip);
