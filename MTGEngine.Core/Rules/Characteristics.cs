@@ -939,7 +939,7 @@ public sealed record Characteristics(
             }
         }
 
-        foreach (var (ability, source) in FromGraveyards(state))
+        foreach (var (ability, source) in FromGraveyards(state).Concat(FromStack(state)))
             foreach (var effect in Continuous(During(ability.Effect, state, source)))
                 if (ObjectsOf(effect) is { } objects)
                     yield return (effect, objects, source);
@@ -1252,7 +1252,39 @@ public sealed record Characteristics(
         foreach (var (ability, source) in FromGraveyards(state))
             foreach (var effect in Flatten(ability.Effect))
                 yield return (effect, source);
+
+        foreach (var (ability, source) in FromStack(state))
+            yield return (ability.Effect, source);
     }
+
+    /// <summary>
+    /// "As long as this spell is on the stack, each creature has '…'": a spell's grants, while it's there. (Only grants: "as long as
+    /// this is on the stack, spells that target it cost {2} more" is read where costs are.)
+    /// </summary>
+    static IEnumerable<(StaticAbility Ability, GameObject Source)> FromStack(GameState state)
+    {
+        foreach (var item in state.Stack)
+        {
+            if (item.Spell is not { } spellId || state.Object(spellId) is not { Zone: Zone.Stack } spell || StackStatics(spell.Card) is not { Count: > 0 } statics)
+                continue;
+            foreach (var ability in statics)
+            {
+                bool? holds;
+                _judgingCondition++;
+                try { holds = Conditions.Evaluate(ability.While, Judging(state, spell, ability.While)); }
+                finally { _judgingCondition--; }
+                if (holds == true)
+                    yield return (ability, spell);
+            }
+        }
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, IReadOnlyList<StaticAbility>> _stackStatics = new();
+
+    /// <summary>A card's "as long as this is on the stack, … has '…'" statics.</summary>
+    static IReadOnlyList<StaticAbility> StackStatics(CardDefinition card) =>
+        _stackStatics.GetValue(card, x => x.Abilities.OfType<StaticAbility>()
+            .Where(a => a.Effect is GrantAbility && a.While is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(a.While).Any(n => n is IsInZone { Object: Self, Place.Zone: "Stack" })).ToList());
 
     /// <summary>
     /// "As long as this card is in your graveyard and you control a mountain, creatures you control have haste": the
