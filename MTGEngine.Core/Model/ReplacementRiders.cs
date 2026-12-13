@@ -182,7 +182,7 @@ public static class ReplacementRiders
     /// </summary>
     static Ability Riding(Ability ability, SpellRider rider)
     {
-        if (ability is not (SpellAbility or TriggeredAbility or ActivatedAbility or LoyaltyAbility or LabeledAbility or FlavorAbility or Mode))
+        if (ability is not (SpellAbility or TriggeredAbility or ActivatedAbility or LoyaltyAbility or LabeledAbility or FlavorAbility or Mode or ChapterAbility))
             return null;
         var ridden = MTGRulesIR.Lowering.NodeWalker.Nodes(ability).Any(x => x is CreateEmblem)
             ? MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, x => x is CreateEmblem emblem && CardDefinition.Unwrap(emblem.Ability) is StaticAbility { Effect: MayPlayFrom }
@@ -193,7 +193,9 @@ public static class ReplacementRiders
     }
 
     static IrNode Ridden(IrNode node, SpellRider rider) =>
-        MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(node, x => x is PlayCard play ? new RiddenPlay(play, rider) : x);
+        MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(node, x => x is PlayCard play ? new RiddenPlay(play, rider)
+            // (A permission from a zone that the interpreter grants as plays: the same, for the plays it grants.)
+            : x is MayPlayFrom { Duration: null } from && from.From is { Zone: "Graveyard" or "Exile" } ? new RiddenPlayFrom(from, rider) : x);
 
     /// <summary>
     /// "Choose target card exiled with this creature. You may cast that card this turn without paying its mana cost. If that
@@ -229,6 +231,9 @@ public sealed record SpellRider(Zone To, int Position = -1, ObjectFilter Spells 
 
 /// <summary>A play ("you may cast target instant card from your graveyard") with what becomes of the spell cast under it.</summary>
 public sealed record RiddenPlay(PlayCard Play, SpellRider Rider) : Effect;
+
+/// <summary>A permission from a zone ("until end of turn, you may cast instant and sorcery spells from any graveyard") with what becomes of the spells cast under it.</summary>
+public sealed record RiddenPlayFrom(MayPlayFrom Play, SpellRider Rider) : Effect;
 
 /// <summary>
 /// An emblem's standing permission ("you may cast instant and sorcery spells from your graveyard") with what becomes of a

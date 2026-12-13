@@ -2911,34 +2911,13 @@ public static class Interpreter
             case MayPlayFrom { From.Zone: "OutsideTheGame" }:
                 return ctx;
 
-            case MayPlayFrom from when from.Among is not null || from.Plays.All(x => x.What is Self) || from.Plays.All(x => x.What is Reference) || from.From is { Zone: nameof(Zone.Graveyard) or nameof(Zone.Exile) } && from.Plays.All(x => x.What is ObjectSelector):
-            {
-                var player = from.Player is null ? ctx.Controller : Resolver.Players(from.Player, ctx).FirstOrDefault(ctx.Controller);
-                var cards = from.Among is { } among ? Resolver.Objects(among, ctx)
-                    : from.Plays.All(x => x.What is Self) ? (ctx.Source is { } own ? [own] : [])
-                    // "You may cast that card for as long as it remains exiled."
-                    : from.Plays.All(x => x.What is Reference) ? from.Plays.SelectMany(x => Resolver.Objects(x.What, ctx)).Distinct().ToImmutableList()
-                    : PlayableFrom(from, player, ctx);
-                // "You may cast it from your graveyard as an adventure until the end of your next turn" (Mosswood Dreadknight).
-                var asAdventure = from.Plays.All(x => x.What is ObjectSelector { Filter.Qualifiers: { } q } && q.Any(k => k.Quality == "Adventure"));
-                // "You may cast spells from among those cards": no lands to cast, and only the kinds a qualified selector names.
-                if (from.Among is not null)
-                    cards = asAdventure
-                        ? cards.Where(id => game.State.Object(id) is { Card: { Layout: CardLayout.Adventure, Back: not null } }).ToImmutableList()
-                        : cards.Where(id => game.State.Object(id) is { } card && from.Plays.Any(p =>
-                            !(p.Verb == "Cast" && card.Card.IsLand)
-                            && (p.What is not ObjectSelector { Filter: { } named } || named.Qualifiers is null && named.With is null || game.PlayableBy(p, card, player, ctx.Source ?? id)))).ToImmutableList();
-                // "You may play lands and cast spells from among cards exiled this way without paying their mana costs" (Gix):
-                // with no duration, offer to play any exiled lands now (if land plays remain) before casting spells free now.
-                if (from.Free && from.Duration is null && from.Plays.Any(p => p.Verb == "Play" && p.What is ObjectSelector { Filter.Kinds: [{ Value: "Land" }] }))
-                    foreach (var landId in cards.Where(id => game.State.Object(id) is { Card.IsLand: true, Zone: not (Zone.Battlefield or Zone.Stack) }).ToList())
-                        if (game.State.Player(player).LandsPlayedThisTurn < game.LandPlays(player)
-                            && game.Decide(new YesNo(player, $"Play {game.State.Object(landId).Card.Name}?")).Yes)
-                            game.Take(new PlayLand(landId), player);
-                // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
-                game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, indefinite: from.Among is null && from.Duration is null || from.Duration is While, asAdventure: asAdventure);
-                return ctx;
-            }
+            case MayPlayFrom from when PlaysFromHandled(from):
+                return PlayFrom(from, null, ctx);
+
+            // "Until end of turn, you may cast instant and sorcery spells from any graveyard. If a spell cast this way would be put into
+            // a graveyard, exile it instead": the permission with what becomes of the spells cast under it.
+            case RiddenPlayFrom { Play: var riddenFrom } ridingFrom when PlaysFromHandled(riddenFrom):
+                return PlayFrom(riddenFrom, ridingFrom.Rider, ctx);
 
             case CantBeRegenerated cantRegenerate:
             {
@@ -4106,12 +4085,49 @@ public static class Interpreter
         return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
     }
 
+    /// <summary>A permission to play cards from a zone or from among some (MayPlayFrom) that the interpreter grants as plays.</summary>
+    static bool PlaysFromHandled(MayPlayFrom from) =>
+        from.Among is not null || from.Plays.All(x => x.What is Self) || from.Plays.All(x => x.What is Reference) || from.From is { Zone: nameof(Zone.Graveyard) or nameof(Zone.Exile) } && from.Plays.All(x => x.What is ObjectSelector);
+
+    /// <summary>A MayPlayFrom granted as plays of the cards it names, each carrying <paramref name="rider"/> if any.</summary>
+    static EffectContext PlayFrom(MayPlayFrom from, SpellRider rider, EffectContext ctx)
+    {
+        var (game, state) = (ctx.Game, ctx.State);
+        var player = from.Player is null ? ctx.Controller : Resolver.Players(from.Player, ctx).FirstOrDefault(ctx.Controller);
+        var cards = from.Among is { } among ? Resolver.Objects(among, ctx)
+            : from.Plays.All(x => x.What is Self) ? (ctx.Source is { } own ? [own] : [])
+            // "You may cast that card for as long as it remains exiled."
+            : from.Plays.All(x => x.What is Reference) ? from.Plays.SelectMany(x => Resolver.Objects(x.What, ctx)).Distinct().ToImmutableList()
+            : PlayableFrom(from, player, ctx);
+        // "You may cast it from your graveyard as an adventure until the end of your next turn" (Mosswood Dreadknight).
+        var asAdventure = from.Plays.All(x => x.What is ObjectSelector { Filter.Qualifiers: { } q } && q.Any(k => k.Quality == "Adventure"));
+        // "You may cast spells from among those cards": no lands to cast, and only the kinds a qualified selector names.
+        if (from.Among is not null)
+            cards = asAdventure
+                ? cards.Where(id => game.State.Object(id) is { Card: { Layout: CardLayout.Adventure, Back: not null } }).ToImmutableList()
+                : cards.Where(id => game.State.Object(id) is { } card && from.Plays.Any(p =>
+                    !(p.Verb == "Cast" && card.Card.IsLand)
+                    && (p.What is not ObjectSelector { Filter: { } named } || named.Qualifiers is null && named.With is null || game.PlayableBy(p, card, player, ctx.Source ?? id)))).ToImmutableList();
+        // "You may play lands and cast spells from among cards exiled this way without paying their mana costs" (Gix):
+        // with no duration, offer to play any exiled lands now (if land plays remain) before casting spells free now.
+        if (from.Free && from.Duration is null && from.Plays.Any(p => p.Verb == "Play" && p.What is ObjectSelector { Filter.Kinds: [{ Value: "Land" }] }))
+            foreach (var landId in cards.Where(id => game.State.Object(id) is { Card.IsLand: true, Zone: not (Zone.Battlefield or Zone.Stack) }).ToList())
+                if (game.State.Player(player).LandsPlayedThisTurn < game.LandPlays(player)
+                    && game.Decide(new YesNo(player, $"Play {game.State.Object(landId).Card.Name}?")).Yes)
+                    game.Take(new PlayLand(landId), player);
+        // "You may cast this card from exile" lasts as long as the card stays there; "you may play those cards" with no end stated, this turn.
+        game.GrantPlay(new PlayCard(from.Player, from.Among ?? new Self(), from.From?.Zone, from.Free, from.Using, from.Duration), cards, player, ctx, rider: rider, indefinite: from.Among is null && from.Duration is null || from.Duration is While, asAdventure: asAdventure);
+        return ctx;
+            }
+
     static Effect WithDuration(Effect effect, Duration duration)
     {
         switch (effect)
         {
             case RiddenPlay ridden:
                 return ridden with { Play = (PlayCard)WithDuration(ridden.Play, duration) };
+            case RiddenPlayFrom ridingFrom:
+                return ridingFrom with { Play = (MayPlayFrom)WithDuration(ridingFrom.Play, duration) };
             case Sequence sequence:
                 return new Sequence(sequence.Steps.Select(x => WithDuration(x, duration)).ToList());
             case Optional optional:
