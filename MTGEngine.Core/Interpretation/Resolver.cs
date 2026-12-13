@@ -207,6 +207,19 @@ public static class Resolver
                 ctx.Binds[named] = some.Select(TargetRef.Of).ToImmutableList();
             return some;
         }
+        // "Exile four or more nonlands with activated abilities": at least that many, the rest the player's choice.
+        if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: Special { Kind: var orMore } } atLeast && Quantities.AtLeast(orMore) is { } least && ctx.Game is not null)
+        {
+            var every = Objects(atLeast with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx);
+            var options = every.Select(TargetRef.Of).ToImmutableList();
+            var leastPicked = every.Count <= least ? every.ToList()
+                : ctx.Game.Decide(new ChooseTargets(ctx.Controller, "Choose", options, least, every.Count)).Targets?.Where(options.Contains).Distinct().Select(x => x.Object.Value).ToList() ?? [];
+            if (leastPicked.Count < least)
+                leastPicked.AddRange(every.Except(leastPicked).Take(least - leastPicked.Count));
+            if (atLeast.Binding is { } named)
+                ctx.Binds[named] = leastPicked.Select(TargetRef.Of).ToImmutableList();
+            return leastPicked.ToImmutableList();
+        }
         // "Return any number of mountains you control to their owner's hand", "exile any number of them and put the rest
         // back": which ones, from none to all, is the player's choice.
         if (selector is ObjectSelector { Quantifier: Quantifier.Count or Quantifier.Any, Count: Special { Kind: "AnyNumber" } } anyNumber && ctx.Game is not null

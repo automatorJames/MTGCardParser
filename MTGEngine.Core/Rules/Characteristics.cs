@@ -1173,6 +1173,9 @@ public sealed record Characteristics(
     /// The abilities of a category <paramref name="gained"/> takes from other objects, as printed on them (a gained
     /// ability can't itself gain, so the copying can't loop): "has all activated abilities of all creature cards exiled with it".
     /// </summary>
+    /// <summary>A GainAbilitiesOf category: activated abilities, each to be activated only once each turn.</summary>
+    public const string ActivatedOnceEachTurn = "ActivatedOnceEachTurn";
+
     public static IEnumerable<Ability> GainedAbilities(GameState state, GainAbilitiesOf gained, EffectContext ctx)
     {
         if (_judgingCondition > 2)
@@ -1181,6 +1184,11 @@ public sealed record Characteristics(
         _judgingCondition++;
         try { from = Resolver.Objects(gained.From, ctx); }
         finally { _judgingCondition--; }
+        // "Has each activated ability of the exiled cards used to craft it. You may activate each of those abilities only once each turn":
+        // each with that limit following it.
+        if (gained.Category == ActivatedOnceEachTurn)
+            return from.Select(state.Object).Where(x => x is not null).SelectMany(x => x.Card.Abilities).OfType<ActivatedAbility>()
+                .SelectMany(x => new Ability[] { x, new ActivationLimits([new Timing(nameof(TimingKind.OnceEachTurn))]) }).ToList();
         return from.Select(state.Object).Where(x => x is not null).SelectMany(x => x.Card.Abilities).Where(x => gained.Category switch
         {
             nameof(AbilityCategory.Activated) => x is ActivatedAbility,

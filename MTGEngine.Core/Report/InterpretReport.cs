@@ -573,7 +573,7 @@ public static class InterpreterSupport
             Animate { Duration: { } duration } when !Keeps(duration) && duration is not UntilPhase { Phase.Phase: "EndOfCombatStep" } => $"Animate.Duration[{Describe(duration)}]",
             Animate { Transforms: true } => "Animate.Transforms",
             ObjectSelector { Quantifier: Quantifier.Count, Count: null } => "ObjectSelector.Count",
-            Special { Kind: not ("X" or "TimesModesChosenForThatSpell" or "ThatMany" or "ThatMuch" or "ThatNumber" or "All" or "AnyNumber" or "OneOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "AsManyTimesAsChosen" or "TimesKicked" or "TimesAdditionalCostPaid" or "ManaValueOfCraftMaterials" or "TotalPowerOfCraftMaterials" or "TimesMutated" or "DamageDealtToThisThisTurn" or "TimesRegeneratedThisTurn" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "MostByAPlayer" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo" or "Once" or "AnyNumberOfTimes" or "HighestAmongOpponents" or "MostCardsInAnOpponentsHand" or "XPlusThree" or "XMinusOne" or "LowestAmongPlayers" or "FlipsWon" or "TimesResolvedThisTurn" or "ChosenNumber" or "AmountPaidAsEntered" or "CreaturesExiledFromOpponentsThisTurn" or "TimesCountersPutOnItThisTurn" or "TimesPlusOneCountersPutOnItThisTurn" or "CardsInYourHandAtTurnStart" or "TotalToxicValue" or "DifferentlyNamedDungeonsCompleted" or "CardTypesSharedWithExiled" or "LastDieRoll" or "PowerDifferenceOfChosen" or "ChosenTypeArtifactCreatureOrLand" or "AllExceptOneOfEachColorNonland" or "OpponentsWhoControlledAffected") } special => $"Special.{special.Kind}",
+            Special { Kind: not ("X" or "TimesModesChosenForThatSpell" or "ThatMany" or "ThatMuch" or "ThatNumber" or "All" or "AnyNumber" or "OneOrMore" or "TwoOrMore" or "ThreeOrMore" or "FourOrMore" or "FiveOrMore" or "OneOrTwo" or "TheDifference" or "TwiceThatMany" or "TwiceX" or "AsManyTimesAsChosen" or "TimesKicked" or "TimesAdditionalCostPaid" or "ManaValueOfCraftMaterials" or "TotalPowerOfCraftMaterials" or "TimesMutated" or "DamageDealtToThisThisTurn" or "TimesRegeneratedThisTurn" or "TimesActivatedThisTurn" or "StartingLifeTotal" or "HighestAmongPlayers" or "MostByAPlayer" or "ThatManyPlusOne" or "XPlusOne" or "XPlusTwo" or "Once" or "AnyNumberOfTimes" or "HighestAmongOpponents" or "MostCardsInAnOpponentsHand" or "XPlusThree" or "XMinusOne" or "LowestAmongPlayers" or "FlipsWon" or "TimesResolvedThisTurn" or "ChosenNumber" or "AmountPaidAsEntered" or "CreaturesExiledFromOpponentsThisTurn" or "TimesCountersPutOnItThisTurn" or "TimesPlusOneCountersPutOnItThisTurn" or "CardsInYourHandAtTurnStart" or "TotalToxicValue" or "DifferentlyNamedDungeonsCompleted" or "CardTypesSharedWithExiled" or "LastDieRoll" or "PowerDifferenceOfChosen" or "ChosenTypeArtifactCreatureOrLand" or "AllExceptOneOfEachColorNonland" or "OpponentsWhoControlledAffected") } special => $"Special.{special.Kind}",
             Term { Vocabulary: "CardAspectWord" } aspect when aspect.Value is not ("Nonbasic" or "Token" or TypeChange.AllCreatureTypes) => $"Term[CardAspectWord.{aspect.Value}]",
             Variable { Name: not ("X" or "x") } variable => $"Variable.{variable.Name}",
             ObjectEvent objectEvent when objectEvent.Events.All(x => !_objectEvents.Contains(x)) => $"ObjectEvent.{objectEvent.Events.FirstOrDefault()}",
@@ -683,7 +683,7 @@ public static class InterpreterSupport
             AssignsDamageByToughness { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageByToughness.Duration[{Describe(duration)}]",
             GainAbilitiesOf { Duration: { } duration } when !Keeps(duration) => $"GainAbilitiesOf.Duration[{Describe(duration)}]",
             // Triggered abilities had this way trigger as printed ones do: triggers are found among a permanent's abilities as they are now.
-            GainAbilitiesOf { Category: not ("Activated" or "Loyalty" or "Triggered") } gainedOf => $"GainAbilitiesOf.{gainedOf.Category}",
+            GainAbilitiesOf { Category: not ("Activated" or "Loyalty" or "Triggered" or Characteristics.ActivatedOnceEachTurn) } gainedOf => $"GainAbilitiesOf.{gainedOf.Category}",
             NoMaximumHandSize { Duration: not (null or RestOfGame or UntilPhase { Phase: { Phase: "Turn", Next: true } }) } => "NoMaximumHandSize.Duration",
             // "For the rest of the game" is read where it's known to be kept: on having no maximum hand size.
             RestOfGame => "Duration[RestOfGame]",
@@ -972,7 +972,7 @@ public static class InterpreterSupport
             LegendRuleOff => true,
             // Read as the action is taken (KeywordActions.Bonus).
             KeywordActionBonus { Action: "Surveil" } => true,
-            GainAbilitiesOf { Duration: null, Category: "Activated" or "Loyalty" or "Triggered" } => true,
+            GainAbilitiesOf { Duration: null, Category: "Activated" or "Loyalty" or "Triggered" or Characteristics.ActivatedOnceEachTurn } => true,
             // "Has the power, toughness, and creature types of the last creature card exiled with it" (Characteristics.TakenFrom).
             HasCharacteristicsOf { From: ObjectSelector, Characteristics: { Count: > 0 } taken } when taken.All(x => x is "Power" or "Toughness" or "CreatureTypes") => true,
             ProtectionDoesntRemoveThis => true,

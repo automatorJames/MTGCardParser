@@ -71,6 +71,16 @@ public static class Quantities
         return obj.Zone != Zone.Battlefield && state.LastKnownOf(id) is { } known && known.ZoneChangeCount == obj.ZoneChangeCount - 1 ? known : obj;
     }
 
+    /// <summary>The least of "two or more" … "five or more" (Special "TwoOrMore" …), or null for any other kind.</summary>
+    public static int? AtLeast(string kind) => kind switch
+    {
+        "TwoOrMore" => 2,
+        "ThreeOrMore" => 3,
+        "FourOrMore" => 4,
+        "FiveOrMore" => 5,
+        _ => null,
+    };
+
     public static int? Evaluate(Quantity quantity, EffectContext ctx)
     {
         switch (quantity)
@@ -427,6 +437,9 @@ public static class Quantities
             // "For each additional {1}{r} you paid": the payments of that multikicker (Casting: "Kicker:{1}{r}#n").
             case TimesKickedWith with:
                 return ctx.Source is { } kickedWith ? (ctx.State.Object(kickedWith)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith($"{MTGRulesIR.Lowering.WhichKicker.Prefix}{with.Cost.ToLowerInvariant()}#", StringComparison.Ordinal)) ?? 0 : 0;
+            // "Four or more": as many as that at least (the choice of how many more is made where they're chosen, Resolver.ForEffect).
+            case Special { Kind: var orMore } when AtLeast(orMore) is { } least:
+                return least;
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? (ctx.State.Object(kickedSpell)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "X" }:

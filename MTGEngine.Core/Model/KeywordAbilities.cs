@@ -216,6 +216,48 @@ public static class KeywordAbilities
                 // "Craft with one or more dinosaurs": any number of them, at least one.
                 // "Craft with two creatures": that many; "craft with one or more" alone: any permanents you control and/or cards in your graveyard.
                 var parameter = (keyword.Parameter ?? "artifact").Trim();
+                var materialZone = new ZoneRef($"{nameof(Zone.Battlefield)}/{nameof(Zone.Graveyard)}", new PlayerSelector(PlayerKind.You));
+                // "Craft with a dinosaur, a merfolk, a pirate, and a vampire": one of each, together.
+                if (parameter.Contains(',') && parameter.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                        .Select(x => x.StartsWith("and ", StringComparison.OrdinalIgnoreCase) ? x[4..] : x)
+                        .Select(x => x.StartsWith("a ", StringComparison.OrdinalIgnoreCase) ? x[2..] : x.StartsWith("an ", StringComparison.OrdinalIgnoreCase) ? x[3..] : null).ToList() is { } each
+                    && each.All(x => x is { Length: > 0 } && !x.Contains(' ')))
+                {
+                    var parts = each.Select(x => (Selector)new ObjectSelector(Quantifier.Count,
+                        new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Any), nameof(ObjectKind))], Qualifiers: [TypeQualifier(x)], Zone: materialZone), new Fixed(1), Other: true)).ToList();
+                    yield return new ActivatedAbility([cost, new ActionCost(new Exile(new Self())), new ActionCost(new Exile(new Union(parts, Connective.And)))],
+                        new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield)), UnderControlOf: new PlayerSelector(PlayerKind.OwnerOf, new Self()), States: ["Transformed"]));
+                    yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
+                    break;
+                }
+                // "Craft with four or more nonlands with activated abilities": at least four.
+                string orMore = null;
+                foreach (var (least, kind) in new[] { ("two", "TwoOrMore"), ("three", "ThreeOrMore"), ("four", "FourOrMore"), ("five", "FiveOrMore") })
+                    if (parameter.StartsWith(least + " or more ", StringComparison.OrdinalIgnoreCase))
+                    {
+                        orMore = kind;
+                        parameter = parameter[(least.Length + " or more ".Length)..].Trim();
+                    }
+                if (orMore is not null)
+                {
+                    List<Qualifier> wanted = [];
+                    if (parameter.EndsWith(" with activated abilities", StringComparison.OrdinalIgnoreCase))
+                    {
+                        parameter = parameter[..^" with activated abilities".Length].Trim();
+                        wanted.Add(new Qualifier("ActivatedAbility", Vocabulary: "AbilityPresence"));
+                    }
+                    parameter = parameter.TrimEnd('s');
+                    if (parameter.StartsWith("non", StringComparison.OrdinalIgnoreCase))
+                        wanted.Add(TypeQualifier(parameter[3..]) with { Negated = true });
+                    else if (parameter.Length > 0)
+                        wanted.Add(TypeQualifier(parameter));
+                    var several = new ObjectSelector(Quantifier.Count,
+                        new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Any), nameof(ObjectKind))], Qualifiers: wanted, Zone: materialZone), new Special(orMore), Other: true);
+                    yield return new ActivatedAbility([cost, new ActionCost(new Exile(new Self())), new ActionCost(new Exile(several))],
+                        new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield)), UnderControlOf: new PlayerSelector(PlayerKind.OwnerOf, new Self()), States: ["Transformed"]));
+                    yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
+                    break;
+                }
                 var oneOrMore = parameter.StartsWith("one or more", StringComparison.OrdinalIgnoreCase);
                 if (oneOrMore)
                     parameter = parameter["one or more".Length..].Trim().TrimEnd('s');

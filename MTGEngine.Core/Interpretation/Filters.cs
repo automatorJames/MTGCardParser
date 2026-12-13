@@ -376,6 +376,9 @@ public static class Filters
                     ActivatedAbility activated => !Game.IsManaEffect(activated.Effect),
                     _ => false,
                 }),
+            // "Nonlands with activated abilities": any, mana abilities too.
+            "AbilityPresence" when qualifier.Quality == "ActivatedAbility" =>
+                (traits?.Abilities ?? obj.Card.Abilities).Any(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility or LoyaltyAbility),
             // "Activate only if this creature has another activated ability": two or more of them, the one asking among them.
             "AbilityPresence" when qualifier.Quality == "AnotherActivatedAbility" =>
                 (traits?.Abilities ?? obj.Card.Abilities).Count(x => (x is ZoneAbility zoned ? zoned.Ability : x) is ActivatedAbility or LoyaltyAbility) >= 2,
