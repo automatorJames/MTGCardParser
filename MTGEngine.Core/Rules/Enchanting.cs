@@ -15,17 +15,26 @@ public sealed partial class Game
     /// </summary>
     public bool CouldEnchant(GameObject aura, GameObject host, PlayerId? controller = null)
     {
-        if (host.Id == aura.Id || host.Zone != Zone.Battlefield)
+        var allowed = aura.Card.Abilities.OfType<EnchantAbility>().FirstOrDefault() is { Target: ObjectSelector { Filter: { } filter } } ? filter : null;
+        // "Enchant creature card in a graveyard" (Animate Dead): such a card, and once what it enchants is on the battlefield,
+        // "enchant creature put onto the battlefield with this aura": a permanent of those kinds.
+        var elsewhere = allowed?.Zone is { Zone: var named } && Enum.TryParse<Zone>(named, out var zone) && zone != Zone.Battlefield ? zone : (Zone?)null;
+        if (host.Id == aura.Id || host.Zone != Zone.Battlefield && host.Zone != elsewhere)
             return false;
         var you = controller ?? aura.Controller;
         // "Enchant creature", "enchant land you control", "enchant creature with another aura attached to it".
-        if (aura.Card.Abilities.OfType<EnchantAbility>().FirstOrDefault() is { Target: ObjectSelector { Filter: { } allowed } })
+        if (allowed is not null)
         {
             if (allowed.Kinds?.Any(k => k.Value == nameof(ObjectKind.Player) || k.Vocabulary == "PlayerIdentity") == true)
                 return false;
-            if (!Filters.Matches(State, allowed, host, you, aura.Id, ctx: EffectContext.Snapshot(State, you, aura.Id)))
+            var judged = elsewhere is not null && host.Zone == Zone.Battlefield
+                ? allowed with { Zone = null, Kinds = allowed.Kinds?.Where(k => k.Vocabulary != "ObjectKind").ToList() }
+                : allowed;
+            if (!Filters.Matches(State, judged, host, you, aura.Id, ctx: EffectContext.Snapshot(State, you, aura.Id)))
                 return false;
         }
+        if (host.Zone != Zone.Battlefield)
+            return true;
         if (Keywords.ProtectedFrom(State, host, Characteristics.Of(State, host), aura) && !ProtectionExempt(aura))
             return false;
         return MayBeAttachedTo(aura, host);

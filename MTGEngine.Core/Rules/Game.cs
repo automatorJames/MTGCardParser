@@ -3179,8 +3179,10 @@ public sealed partial class Game
                     changed = true;
                     continue;
                 }
-                if (obj.Card.IsAura && obj.AttachedToPlayer is null && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { Zone: Zone.Battlefield } enchanted
-                    || Keywords.ProtectedFrom(State, enchanted, Characteristics.Of(State, enchanted), obj) && !ProtectionExempt(obj)))
+                // (An aura that enchants a card in a graveyard, Animate Dead, stays while that card is there.)
+                if (obj.Card.IsAura && obj.AttachedToPlayer is null && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { } enchanted
+                    || enchanted.Zone != Zone.Battlefield && !CouldEnchant(obj, enchanted)
+                    || enchanted.Zone == Zone.Battlefield && Keywords.ProtectedFrom(State, enchanted, Characteristics.Of(State, enchanted), obj) && !ProtectionExempt(obj)))
                 {
                     MoveToZone(obj.Id, Zone.Graveyard);
                     changed = true;
