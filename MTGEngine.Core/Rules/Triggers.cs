@@ -1272,6 +1272,9 @@ public static class Triggers
                 "ExploitsACreature" when evt is KeywordActionTaken { Keyword: "Exploit", Object: { } exploiter, Other: { } eaten }
                     && (trigger.Other is not ObjectSelector { Filter: { } eatenKind } || (before.Object(eaten) ?? after.Object(eaten) ?? after.LastKnownOf(eaten)) is { } meal && Filters.Matches(before, eatenKind with { Zone = null }, meal with { Zone = Zone.Battlefield }, source.Controller, source.Id)) =>
                     Subject(trigger, exploiter, source, after, before) is { Fires: true } exploited ? exploited with { Bound = eaten } : null,
+                // "Whenever a mana ability of this creature resolves, put a number of +1/+1 counters on it equal to the amount of mana this creature produced."
+                "ManaAbilityResolves" when evt is ManaAbilityResolved manaResolved =>
+                    Subject(trigger, manaResolved.Source, source, after, before) is { Fires: true } resolvedMana ? resolvedMana with { Amount = manaResolved.Amount } : null,
                 "IsTappedForMana" when evt is TappedForMana tappedForMana =>
                     Subject(trigger, tappedForMana.Object, source, after, before) is { Fires: true } forMana ? forMana with { Subject = TargetRef.Of(tappedForMana.Player), Bound = tappedForMana.Object } : null,
                 "SacrificedForEmerge" when evt is Sacrificed { Cause: "Emerge" } emerged =>

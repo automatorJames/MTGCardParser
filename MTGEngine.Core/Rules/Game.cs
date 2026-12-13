@@ -2121,6 +2121,7 @@ public sealed partial class Game
                 Emit(new TappedForMana(source.Id, player));
                 foreach (var made in source.Made(tap.Color).GroupBy(x => x))
                     Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
+                Emit(new ManaAbilityResolved(source.Id, source.Made(tap.Color).Count()));
                 if (source.RiderFor(tap.Color) is { } rider)
                     foreach (var step in rider)
                         Interpreter.Execute(step, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
@@ -2394,6 +2395,7 @@ public sealed partial class Game
         if (IsManaEffect(effect) && targets.Count == 0)
         {
             var hasTap = Flatten(ability.Costs).Any(c => c is TapSelf);
+            var manaStart = _log.Count;
             Emit(new ManaAbilityActivated(source, index, hasTap));
             // A permanent tapped for mana: "whenever a land is tapped for mana" sees it, and what it makes is changed by the
             // standing rules about that ("it produces {b} instead of any other type", "twice as much of that mana").
@@ -2429,6 +2431,7 @@ public sealed partial class Game
             var abilities = Characteristics.AbilitiesOf(State, State.Object(source) ?? obj);
             if (index + 1 < abilities.Count && abilities[index + 1] is StaticAbility { Effect: ManaRestriction restriction })
                 RestrictRecentMana(player, restriction, source);
+            Emit(new ManaAbilityResolved(source, _log.Skip(manaStart).OfType<ManaAdded>().Where(x => x.Player == player).Sum(x => x.Amount)));
             return;
         }
 
@@ -2660,6 +2663,8 @@ public sealed partial class Game
             // "Add {r}{g}": each kind it makes; otherwise as many of the color it was tapped for as it makes.
             foreach (var made in source.Made(color).GroupBy(x => x))
                 Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
+            if (!source.Convoke)
+                Emit(new ManaAbilityResolved(source.Id, source.Made(color).Count()));
             // "This land deals 1 damage to you": what else the ability that made this color does.
             if (source.RiderFor(color) is { } rider)
                 foreach (var step in rider)

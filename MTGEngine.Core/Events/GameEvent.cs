@@ -62,6 +62,9 @@ public sealed record AbilityActivated(StackItem Item, bool HasTapCost = false) :
 public sealed record Revealed(ImmutableList<ObjectId> Objects, PlayerId? To = null, ObjectId? By = null) : GameEvent;
 /// <summary>A mana ability was activated (it doesn't use the stack): counted for "activate only once each turn".</summary>
 public sealed record ManaAbilityActivated(ObjectId Source, int AbilityIndex, bool HasTapCost = false) : GameEvent;
+
+/// <summary>A mana ability of <see cref="Source"/> resolved, making <see cref="Amount"/> mana ("whenever a mana ability of this creature resolves").</summary>
+public sealed record ManaAbilityResolved(ObjectId Source, int Amount) : GameEvent;
 public sealed record Triggered(StackItem Item) : GameEvent;
 public sealed record ResolutionBegan(int StackId) : GameEvent;
 public sealed record Resolved(int StackId) : GameEvent;
