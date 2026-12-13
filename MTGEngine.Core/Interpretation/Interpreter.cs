@@ -3972,13 +3972,18 @@ public static class Interpreter
     {
         var (game, state) = (ctx.Game, ctx.State);
         var player = play.Player is null ? ctx.Controller : Resolver.Players(play.Player, ctx).FirstOrDefault(ctx.Controller);
-        var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(SpellsFromZone(play.Card), ctx);
+        // "You may play one of the exiled cards": each of them, until one is played (Game.Take).
+        var oneOf = play.Card is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 }, UpTo: false } single
+            && single.Filter?.With?.Any(x => x is Related { Relation: Relation.Among }) == true;
+        var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : [])
+            : oneOf ? Resolver.Objects(SpellsFromZone(play.Card) is ObjectSelector all ? all with { Quantifier = Quantifier.All, Count = null } : play.Card, ctx)
+            : Resolver.Objects(SpellsFromZone(play.Card), ctx);
         // "You may cast that card from exile": only where it is.
         if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
             cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();
         if (play.Duration is not UntilPhase { Phase.Phase: "AnotherExiledWithThis" } && UntilTurn(play.Duration, state, player) is null)
             return Skipped(game, play, "play duration", ctx);
-        game.GrantPlay(play, cards, player, ctx, rider: rider);
+        game.GrantPlay(play, cards, player, ctx, rider: rider, oneOf: oneOf && cards.Count > 1);
         return cards.Count > 0 ? ctx with { Last = cards.Select(TargetRef.Of).ToImmutableList() } : ctx;
     }
 

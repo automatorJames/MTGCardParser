@@ -2115,11 +2115,14 @@ public sealed partial class Game
                 // "Once during each of your turns, you may play a land or cast a spell from among …": a land played under the permission uses it.
                 var landPermission = playedFrom is not (Zone.Hand or Zone.Battlefield or Zone.Stack) ? PermissionFor(land.Card, player) : null;
                 var landOnce = landPermission?.Once;
+                var landOneOf = landPermission is { OneOf: true, Source: { } landGranter } ? landGranter : (ObjectId?)null;
                 // "Each land played this way enters tapped."
                 MoveToZone(land.Card, Zone.Battlefield, player, tapped: landPermission?.LandsEnterTapped == true);
                 Emit(new LandPlayed(player, land.Card, playedFrom));
                 if (landOnce is { } usedBy)
                     Emit(new ChoiceRecorded(usedBy, PermissionUsed, State.Turn.ToString()));
+                if (landOneOf is { } landRevoking)
+                    Emit(new PermissionRevoked(landRevoking));
                 return;
             case CastSpell { Alternative: SuspendCast } suspend:
                 Suspend(suspend.Card, player);
@@ -2139,7 +2142,11 @@ public sealed partial class Game
                 var once = OncePermissionOf(cast, player);
                 // "If that spell would be put into your graveyard, exile it instead": what the permission carries to the spell.
                 var spellRider = RiderOf(cast, player);
+                // "You may play one of the exiled cards": the others go once one is cast.
+                var oneOf = State.Object(cast.Card) is { Zone: not (Zone.Hand or Zone.Battlefield or Zone.Stack) } && PermissionFor(cast.Card, player) is { OneOf: true, Source: { } granter } ? granter : (ObjectId?)null;
                 Cast(cast.Card, player, cast.MaxX, cast.Free, cast.Alternative);
+                if (oneOf is { } revoking && State.Object(cast.Card) is { Zone: Zone.Stack })
+                    Emit(new PermissionRevoked(revoking));
                 if (once is { } used && State.Object(cast.Card) is { Zone: Zone.Stack })
                     Emit(new ChoiceRecorded(used, PermissionUsed, State.Turn.ToString()));
                 RideSpell(cast.Card, player, spellRider, null);
