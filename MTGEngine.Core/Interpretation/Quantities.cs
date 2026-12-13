@@ -966,7 +966,9 @@ public static class Conditions
                         ? kind.Qualified with { Kinds = [new Term(obj.Zone == Zone.Stack ? nameof(ObjectKind.Spell) : nameof(ObjectKind.Card), nameof(ObjectKind))] }
                         : kind.Qualified;
                     // "If it's a nonland card": no kind named, only what qualifies it.
-                    return (kind.Kinds.Count == 0 && asked is not null || kind.Kinds.Any(k => Filters.KindMatches(k, obj, traits, state))) && (asked is null || Filters.Matches(state, asked with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx));
+                    // "If it's a permanent card" of a card off the battlefield (revealed, milled, in a graveyard): a card of a permanent type.
+                    bool PermanentCard(Term k) => k is { Value: nameof(ObjectKind.Permanent), Vocabulary: "CardType" } && obj.Zone != Zone.Battlefield && traits.Types.Any(_permanentTypes.Contains);
+                    return (kind.Kinds.Count == 0 && asked is not null || kind.Kinds.Any(k => PermanentCard(k) || Filters.KindMatches(k, obj, traits, state))) && (asked is null || Filters.Matches(state, asked with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx));
                 });
                 return holds != kind.Negated;
             }
