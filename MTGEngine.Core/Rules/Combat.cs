@@ -104,9 +104,19 @@ public sealed partial class Game
     /// Banding: the attackers with banding attack as one band, with up to one attacker without it (the strongest, whose damage
     /// the band then shields); the band is blocked as a group and its controller assigns the blockers' damage among it.
     /// </summary>
+    /// <summary>The keyword "bands with other legendary creatures" (Mountain Stronghold).</summary>
+    public const string BandsWithOtherLegendary = "BandsWithOtherLegendaryCreatures";
+
     void FormBand(ImmutableList<ObjectId> attackers)
     {
         var banding = attackers.Where(id => State.Object(id) is { } attacker && Characteristics.Of(State, attacker).HasKeyword("Banding")).ToList();
+        // "Bands with other legendary creatures": with one attacker that has it, the legendary attackers attack as one band.
+        if (banding.Count == 0 && attackers.Any(id => State.Object(id) is { } with && Characteristics.Of(State, with).HasKeyword(BandsWithOtherLegendary))
+            && attackers.Where(id => State.Object(id) is { } legend && Characteristics.Of(State, legend).Supertypes.Contains("Legendary")).ToList() is { Count: >= 2 } legends)
+        {
+            Emit(new BandFormed(legends.ToImmutableList()));
+            return;
+        }
         if (banding.Count == 0 || attackers.Count < 2)
             return;
         var other = attackers.Where(id => !banding.Contains(id)).Select(State.Object).Where(x => x is not null).OrderByDescending(x => Characteristics.Of(State, x).Power).FirstOrDefault();
