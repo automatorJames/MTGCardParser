@@ -935,7 +935,7 @@ public static class Interpreter
                         game.Emit(new CountersChanged(id, timed.Kind, counters));
                 if (ctx.Source is { } exiler && game.State.Object(exiler) is { } by)
                     foreach (var card in objects.Select(game.State.Object).Where(x => x is { Zone: Zone.Exile }))
-                        game.Emit(new ExiledWith(new ExileLink(exiler, by.ZoneChangeCount, card.Id, card.ZoneChangeCount)));
+                        game.Emit(new ExiledWith(new ExileLink(exiler, by.ZoneChangeCount, card.Id, card.ZoneChangeCount, ctx.Acting)));
                 // "Exile target creature until this leaves the battlefield" or "until target enchantment you control leaves the battlefield" (Calix, Destiny's Hand).
                 ObjectId? linkedHost = exile.Until switch
                 {

@@ -171,7 +171,8 @@ public sealed record BlockRequirement(ObjectId? Blocker, ObjectId Attacker, int 
 /// </summary>
 public sealed record BlockChoice(PlayerId Chooser, int Turn, bool Attackers = false);
 
-public sealed record ExileLink(ObjectId Source, int SourceZoneChanges, ObjectId Card, int CardZoneChanges);
+// By: the player who exiled the card where the effect names one ("that player exiles the top card of one of their opponents' libraries").
+public sealed record ExileLink(ObjectId Source, int SourceZoneChanges, ObjectId Card, int CardZoneChanges, PlayerId? By = null);
 
 /// <summary>"That planeswalker enters with an additional loyalty counter on it": what a spell on the stack does as the permanent it becomes enters (Game.EntryReplacements).</summary>
 public sealed record EntryRider(ObjectId Spell, int SpellZoneChanges, ImmutableList<MTGRulesIR.Model.Effect> With);

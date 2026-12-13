@@ -353,7 +353,7 @@ public sealed partial class Game
         && ExiledWithThis(from.Among) && from.Plays.All(x => x.What is ObjectSelector);
 
     /// <summary>Whether a selector means the cards exiled with the permanent itself.</summary>
-    /// <summary>"Each player may play … cards they exiled with this artifact": a permission for every player, to their own cards.</summary>
+    /// <summary>"Each player may play … cards they exiled with this artifact": a permission for every player, to the cards they exiled (their own, where who exiled them isn't recorded).</summary>
     static bool EachTheirOwn(MayPlayFrom among) => among.Player is PlayerSelector { Kind: PlayerKind.EachPlayer };
 
     public static bool ExiledWithThis(Selector among) =>
@@ -394,7 +394,8 @@ public sealed partial class Game
             return false;
         if (play.What is Self)
             return card.Id == source;
-        var asPlayed = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player };
+        // As it would be played: a card exiled face down is played face up.
+        var asPlayed = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player, FaceDown = false };
         if (play.What is not ObjectSelector { Filter: var filter })
             return false;
         if (filter is null)
@@ -474,7 +475,7 @@ public sealed partial class Game
                 // down … you may play cards exiled with this class"); "… pay life equal to its mana value rather than pay its mana cost".
                 foreach (var link in State.ExileLinkList.Where(x => x.Source == source.Id).ToList())
                     if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id))
-                        && (!theirOwn || card.Owner == player) && (!thisTurn || State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == link.Card && x.To == Zone.Exile)))
+                        && (!theirOwn || (link.By ?? card.Owner) == player) && (!thisTurn || State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == link.Card && x.To == Zone.Exile)))
                         yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Once: once ? source.Id : null), card);
             }
             else if (ExiledPlayPermission(effect) is var (playExiled, anyMana) && source.Controller == player)
