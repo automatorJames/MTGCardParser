@@ -1456,6 +1456,11 @@ public static class Interpreter
             // "Exchange control of target land you control and target land an opponent controls": each goes to the other's controller.
             case ExchangeControl exchange:
             {
+                // "Choose any number of creatures target player controls. Choose the same number of creatures another target player
+                // controls. Those players exchange control of those creatures": two groups, each held by one player, each going to the
+                // other's controller, paired down to the smaller.
+                if (ExchangeGroups(exchange, ctx) is { } exchanged)
+                    return exchanged;
                 var objects = exchange.Objects.SelectMany(x => x is Self ? (ctx.Source is { } self ? [self] : []) : Resolver.Objects(x, ctx))
                     .Select(x => game.State.Object(x)).Where(x => x is { Zone: Zone.Battlefield }).Distinct().ToList();
                 if (objects is not [var first, var second] || first.Controller == second.Controller)
@@ -3937,6 +3942,25 @@ public static class Interpreter
                 },
             }
             : card;
+
+    // Kept out of Run, whose frame is shared by every nested effect: two groups, each held by one player, each to the other's controller, paired down to the smaller.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static EffectContext ExchangeGroups(ExchangeControl exchange, EffectContext ctx)
+    {
+        if (exchange.Objects is not [var leftGroup, var rightGroup] || leftGroup is Self || rightGroup is Self)
+            return null;
+        var game = ctx.Game;
+        List<GameObject> Group(Selector x) => Resolver.Objects(x, ctx).Select(id => game.State.Object(id)).Where(o => o is { Zone: Zone.Battlefield }).Distinct().ToList();
+        var (left, right) = (Group(leftGroup), Group(rightGroup));
+        if (left.Count == 0 || right.Count == 0 || left.Count < 2 && right.Count < 2 || left.Select(o => o.Controller).Distinct().Count() != 1
+            || right.Select(o => o.Controller).Distinct().Count() != 1 || left[0].Controller == right[0].Controller)
+            return null;
+        var pairs = Math.Min(left.Count, right.Count);
+        var (leftPlayer, rightPlayer) = (left[0].Controller, right[0].Controller);
+        game.GainControl(left.Take(pairs).Select(o => o.Id).ToList(), rightPlayer, null, ctx);
+        game.GainControl(right.Take(pairs).Select(o => o.Id).ToList(), leftPlayer, null, ctx);
+        return ctx with { Affected = left.Take(pairs).Concat(right.Take(pairs)).Select(o => TargetRef.Of(o.Id)).ToImmutableList() };
+    }
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)
     {

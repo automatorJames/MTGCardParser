@@ -9,6 +9,10 @@
 # see LOOKAHEAD.md; the engine tests already check copies over the fixture cards). Outputs go to the working corpus directory below; the summary is what to read.
 # CORPUS_OUT names another output directory (one per worktree, so parallel checkouts don't overwrite each other's corpus); it's created if missing.
 set -u
+# The interpreter's Run is one large method, so in a Debug build effects nested a dozen deep can outgrow a default 1 MB thread
+# stack, and the test host crashed now and then with a stack overflow. Threads get 16 MB here (hexadecimal; the duel server runs matches on
+# 64 MB threads). Run plain `dotnet test` of the engine the same way: DOTNET_DefaultStackSize=1000000 dotnet test ...
+export DOTNET_DefaultStackSize=1000000
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 out="${CORPUS_OUT:-/c/Users/James/source/forge-study/lower-r15}"
 mkdir -p "$out"
@@ -32,7 +36,7 @@ echo "$build" | grep -q " 0 Error(s)" || { echo "BUILD FAILED"; exit 1; }
 
 if [ $tests = 1 ]; then
   echo "== engine tests"
-  dotnet test "$repo/MTGEngine.Tests/MTGEngine.Tests.csproj" 2>&1 | grep -E "^\s+Failed |Passed!|Failed!| error " | head -30
+  dotnet test "$repo/MTGEngine.Tests/MTGEngine.Tests.csproj" 2>&1 | grep -E "^\s+Failed |Passed!|Failed!| error |Stack overflow" | head -30
 fi
 
 if [ $lower = 1 ]; then
@@ -41,7 +45,7 @@ if [ $lower = 1 ]; then
   grep -E "^(Cards|Lines):" "$out/lower-log.txt"
   if [ $tests = 1 ]; then
     echo "== lowering tests"
-    dotnet test "$repo/MTGRulesIR.Tests/MTGRulesIR.Tests.csproj" 2>&1 | grep -E "^\s+Failed |Passed!|Failed!| error " | head -30
+    dotnet test "$repo/MTGRulesIR.Tests/MTGRulesIR.Tests.csproj" 2>&1 | grep -E "^\s+Failed |Passed!|Failed!| error |Stack overflow" | head -30
   fi
 fi
 
