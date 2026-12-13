@@ -1065,10 +1065,15 @@ public static class Conditions
             // "Black is the most common color among all permanents or is tied for most common".
             case MostCommonColor common:
             {
-                if (Colors.OfName(common.Color) is not { } asked)
-                    return null;
-                var counts = Colors.All.ToDictionary(x => x, x => state.Battlefield.Count(permanent => Characteristics.Of(state, permanent).Colors.Contains(x)));
-                return counts[asked] >= counts.Values.Max();
+                var named = common.Color == "Chosen" ? (ctx.Source is { } colorChooser ? state.Object(colorChooser)?.Chosen("Color") : null) : common.Color;
+                if (Colors.OfName(named) is not { } asked)
+                    return common.Color == "Chosen" ? false : null;
+                // "Among nontoken permanents the chosen player controls": only those on the battlefield.
+                var pool = common.Among is null ? state.Battlefield.ToList()
+                    : Resolver.Objects(common.Among, ctx).Select(state.Object).Where(x => x is { Zone: Zone.Battlefield }).ToList();
+                var counts = Colors.All.ToDictionary(x => x, x => pool.Count(permanent => Characteristics.Of(state, permanent).Colors.Contains(x)));
+                // "… but isn't tied for most common": more than every other color.
+                return common.Untied ? counts.Where(x => x.Key != asked).All(x => counts[asked] > x.Value) : counts[asked] >= counts.Values.Max();
             }
             // "It shares a color with the most common color among all permanents or a color tied for most common."
             case SharesMostCommonColor shares:

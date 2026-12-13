@@ -305,7 +305,9 @@ public sealed record DrawCircumstance(string Kind) : Condition;
 public sealed record DayNight(string State) : Condition;
 
 /// <summary>"Black is the most common color among all permanents or is tied for most common".</summary>
-public sealed record MostCommonColor(string Color) : Condition;
+/// <remarks>Color "Chosen" is the color chosen for the source; Among narrows the permanents counted ("among nontoken permanents the
+/// chosen player controls"); Untied asks that no other color be tied for most common.</remarks>
+public sealed record MostCommonColor(string Color, Selector Among = null, bool Untied = false) : Condition;
 
 /// <summary>"It shares a color with the most common color among all permanents or a color tied for most common."</summary>
 public sealed record SharesMostCommonColor(Selector Object) : Condition;
