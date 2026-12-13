@@ -160,6 +160,7 @@ public static class KeywordActions
                         if (library.Count == 0)
                             continue;
                         var top = library[0];
+                        eaten = top;
                         if (ctx.State.Object(top).Card.IsLand)
                             game.Emit(new Drew(scout.Controller, top));
                         else
@@ -180,6 +181,7 @@ public static class KeywordActions
                     if (library.Count == 0)
                         break;
                     var top = library[0];
+                    eaten = top;
                     if (ctx.State.Object(top).Card.IsLand)
                         game.Emit(new Drew(ctx.Controller, top));
                     else

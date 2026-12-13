@@ -948,6 +948,13 @@ public static class Triggers
             }
 
             // "Whenever a creature you control explores", "whenever you clash", "when you proliferate": this controller's keyword action.
+            // "Whenever a creature you control explores a land card", "… a nonland card": the card it revealed (KeywordActionTaken.Other).
+            case EffectEvent { Effect: KeywordAction { Actions: [{ Keyword: "Explore", Parameter: "Land" or "Nonland" } explored] } exploring } exploringEvent
+                when evt is KeywordActionTaken { Keyword: "Explore", Other: { } revealedId } && (after.Object(revealedId) ?? before.Object(revealedId)) is { } revealed
+                    && revealed.Card.IsLand == (explored.Parameter == "Land"):
+                return Match(exploringEvent with { Effect = exploring with { Actions = [explored with { Parameter = null }] } }, evt, source, after, before);
+            case EffectEvent { Effect: KeywordAction { Actions: [{ Keyword: "Explore", Parameter: "Land" or "Nonland" }] } }:
+                return null;
             case EffectEvent { Effect: KeywordAction { Actions: [{ Keyword: var keyword }], Objects: var actedOn } } when evt is KeywordActionTaken taken && taken.Keyword == keyword
                 && (actedOn is not ObjectSelector { Filter: var actedFilter } || taken.Object is { } actedId && (after.Object(actedId) ?? before.Object(actedId)) is { } actedObject
                     && Filters.Matches(after, (actedFilter ?? new ObjectFilter()) with { Zone = null }, actedObject with { Zone = Zone.Battlefield }, source.Controller, source.Id)):
