@@ -77,6 +77,9 @@ public sealed record BlockersDeclared(PlayerId Player, ImmutableList<(ObjectId B
 public sealed record RemovedFromCombat(ObjectId Object) : GameEvent;
 /// <summary>An attacking creature became blocked by an effect, with no creature blocking it.</summary>
 public sealed record BecameBlocked(ObjectId Attacker) : GameEvent;
+
+/// <summary>"Creatures it was blocking that hadn't become blocked by another creature this combat become unblocked."</summary>
+public sealed record BecameUnblocked(ObjectId Attacker) : GameEvent;
 public sealed record CombatEnded : GameEvent;
 /// <summary>Banding: these attackers attack as one band this combat.</summary>
 public sealed record BandFormed(ImmutableList<ObjectId> Members) : GameEvent;

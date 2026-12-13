@@ -507,7 +507,11 @@ public sealed partial class Game
                 return State.AttackedThisTurn?.Contains(obj.Id) == true;
             case "During" when timing.Phase is { } phase:
             {
-                if (phase.Whose is { } whose)
+                // "Cast this spell only during the declare blockers step": the lowering reads "the" as "that player's", but a combat step
+                // is the active player's whoever acts in it (Fog Patch is cast on the opponent's turn); "only during their turn" is the
+                // acting player's.
+                if (phase.Whose is { } whose && !(whose is PlayerSelector { Kind: PlayerKind.ThatPlayer }
+                    && phase.Phase is "DeclareAttackersStep" or "DeclareBlockersStep" or "CombatDamageStep" or "EndOfCombatStep" or "BeginningOfCombatStep"))
                 {
                     var ctx = new EffectContext(this, player, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                     var players = whose is PlayerSelector { Kind: PlayerKind.ThatPlayer } ? [player] : Resolver.Players(whose, ctx);

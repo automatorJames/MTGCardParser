@@ -3167,7 +3167,40 @@ public static class Interpreter
             case RemoveFromCombat remove:
             {
                 foreach (var id in Resolver.Objects(remove.Objects, ctx))
+                {
+                    // "Creatures it was blocking that hadn't become blocked by another creature this combat become unblocked."
+                    var alone = !remove.Unblock || game.State.Object(id) is not { Blocking: { } first } blocking ? []
+                        : (blocking.AlsoBlocking ?? []).Prepend(first).Where(attacker => !game.State.Battlefield.Any(x => x.Id != id && (x.Blocking == attacker || x.AlsoBlocking?.Contains(attacker) == true))).ToList();
                     game.Emit(new RemovedFromCombat(id));
+                    foreach (var attacker in alone)
+                        game.Emit(new BecameUnblocked(attacker));
+                }
+                return ctx;
+            }
+
+            // "Then it blocks an attacking creature of your choice."
+            case BlocksAttacker blocks:
+            {
+                var chooser = blocks.Chooser is null ? ctx.Controller : Resolver.Players(blocks.Chooser, ctx).FirstOrDefault(ctx.Controller);
+                foreach (var id in Resolver.Objects(blocks.Blocker, ctx))
+                {
+                    if (game.State.Object(id) is not { Zone: Zone.Battlefield, Attacking: false } blocker || !Characteristics.Of(game.State, blocker).IsCreature)
+                        continue;
+                    var attackers = game.State.Battlefield.Where(x => x.Attacking && x.Controller != blocker.Controller).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    if (attackers.Count == 0)
+                        continue;
+                    var picked = game.Decide(new ChooseTargets(chooser, $"Choose an attacking creature for {blocker.Card.Name} to block", attackers, blocks.Optional ? 0 : 1, 1)).Targets?.Where(attackers.Contains).FirstOrDefault();
+                    if (picked is not { IsObject: true } chosen)
+                    {
+                        if (blocks.Optional)
+                            continue;
+                        chosen = attackers[0];
+                    }
+                    var attacker = chosen.Object.Value;
+                    if (!History.WasBlocked(game.State, attacker))
+                        game.Emit(new BecameBlocked(attacker));
+                    game.Emit(new EnteredBlocking(id, attacker));
+                }
                 return ctx;
             }
 

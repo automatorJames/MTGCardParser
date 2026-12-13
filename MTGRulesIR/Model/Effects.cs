@@ -524,7 +524,13 @@ public sealed record RollDice(Selector Player, Quantity Count, int Faces, int Ig
 public sealed record CantGainLife(Selector Player, Duration Duration = null, bool RestOfGame = false) : Effect;
 
 /// <summary>Creatures removed from combat: "remove target blocking creature from combat".</summary>
-public sealed record RemoveFromCombat(Selector Objects) : Effect;
+public sealed record RemoveFromCombat(Selector Objects, bool Unblock = false) : Effect;
+
+/// <summary>
+/// "Then it blocks an attacking creature of your choice", "you may have it block an attacking creature of your choice": the
+/// <paramref name="Blocker"/> blocks an attacking creature <paramref name="Chooser"/> picks (any attacker, as the effect says so).
+/// </summary>
+public sealed record BlocksAttacker(Selector Blocker, Selector Chooser = null, bool Optional = false) : Effect;
 
 /// <summary>Power and toughness switched: "switch target creature's power and toughness until end of turn".</summary>
 public sealed record SwitchStats(Selector Objects, Duration Duration = null) : Effect;
