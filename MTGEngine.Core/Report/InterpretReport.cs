@@ -611,7 +611,7 @@ public static class InterpreterSupport
             AdditionalTriggers { Event: not (null or "Entering" or "Dying" or "Attacking" or "DungeonRoom") } or AdditionalTriggers { Event: null, Cause: not null } => $"AdditionalTriggers.{((AdditionalTriggers)node).Event}",
             PlayerCant cant when !Game.BarredActions.Contains(cant.Action) => $"PlayerCant.{cant.Action}",
             ExchangeZones zones when Interpreter.ExchangedZone(zones.First) is null || Interpreter.ExchangedZone(zones.Second) is null => "ExchangeZones.Zone",
-            PlayerCant { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } barredFor => $"PlayerCant.Duration[{Describe(barredFor.Duration)}]",
+            PlayerCant { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } barredFor when !Game.WhileThisRemains(barredFor.Duration) => $"PlayerCant.Duration[{Describe(barredFor.Duration)}]",
             HasDesignation { Designation: not ("CitysBlessing" or "EnduringStory") } designation => $"HasDesignation.{designation.Designation}",
             MTGRulesIR.Model.ChoiceMade { Choice: not ("GiftPromised" or "GiftNotPromised" or "EvidenceCollected" or "TributeNotPaid" or "TributePaid" or "RevealedCard") } made => $"ChoiceMade.{made.Choice}",
             // "Until this leaves the battlefield" is kept as a linked exile; other events aren't watched for.

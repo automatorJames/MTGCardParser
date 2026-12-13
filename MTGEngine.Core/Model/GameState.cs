@@ -158,7 +158,8 @@ public sealed record CostChange(PlayerId Player, CostModification Modification, 
 /// </summary>
 public sealed record PlayerControl(PlayerId Player, PlayerId Controller, string Period, bool Active = false);
 
-public sealed record LifeGainBan(ImmutableList<PlayerId> Players, int? ExpiresAfterTurn, string Action = null);
+/// <remarks>WhileOn: "for as long as this creature remains on the battlefield", in force while that permanent (as it was, WhileOnZoneChanges) is there.</remarks>
+public sealed record LifeGainBan(ImmutableList<PlayerId> Players, int? ExpiresAfterTurn, string Action = null, ObjectId? WhileOn = null, int WhileOnZoneChanges = 0);
 
 /// <summary>A card a permanent exiled, for "cards exiled with this artifact".</summary>
 /// <summary>On turn <see cref="Turn"/>, <see cref="Blocker"/> blocks <see cref="Attacker"/> if able; with no blocker, something blocks it if able.</summary>

@@ -29,9 +29,14 @@ public sealed partial class Game
     public const string SearchOwnLibraryByOwnEffects = "SearchOwnLibraryByOwnEffects";
 
     /// <summary>Whether <paramref name="player"/> can't do <paramref name="action"/> now: a permanent's standing rule, or one an effect set up that hasn't run out.</summary>
+    /// <summary>"For as long as this creature remains on the battlefield", "until this leaves the battlefield": a lasting tied to its source staying.</summary>
+    public static bool WhileThisRemains(Duration duration) =>
+        duration is UntilThisLeaves or While { Condition: Did { Effect: Remains { Objects: Self, State: "OnTheBattlefield" } } };
+
     public bool Barred(PlayerId player, string action)
     {
-        if (State.LifeGainBanList.Any(x => x.Action == action && x.Players.Contains(player)))
+        if (State.LifeGainBanList.Any(x => x.Action == action && x.Players.Contains(player)
+                && (x.WhileOn is not { } on || State.Object(on) is { Zone: Zone.Battlefield } there && there.ZoneChangeCount == x.WhileOnZoneChanges)))
             return true;
         foreach (var (effect, source) in Characteristics.ActiveStatics(State))
             if (effect is PlayerCant { Duration: null } cant && cant.Action == action

@@ -1103,6 +1103,26 @@ public static class Interpreter
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
+            // "Target opponent loses all counters": the counters players have, poison and energy.
+            case RemoveCounters { Counters: { Kind: null, Count: Special { Kind: "All" } }, Objects: PlayerSelector losing }:
+            {
+                var lost = 0;
+                foreach (var player in Resolver.Players(losing, ctx))
+                {
+                    if (game.State.Player(player) is { Poison: > 0 and var poison })
+                    {
+                        game.Emit(new PoisonChanged(player, -poison));
+                        lost += poison;
+                    }
+                    if (game.State.Player(player) is { Energy: > 0 and var energy })
+                    {
+                        game.Emit(new EnergyChanged(player, -energy));
+                        lost += energy;
+                    }
+                }
+                return ctx with { LastAmount = lost };
+            }
+
             case RemoveCounters { Counters.Kind: null } removeAll:
             {
                 // "Remove all counters from …", "remove a counter from …": every kind, or one of any kind.
@@ -1445,8 +1465,12 @@ public static class Interpreter
             case PlayerCant { Duration: not null } cant when Game.BarredActions.Contains(cant.Action) && UntilTurn(cant.Duration, state, ctx.Controller) is { } barredUntil:
             {
                 var barred = Resolver.Players(cant.Player ?? new PlayerSelector(PlayerKind.You), ctx);
+                // "For as long as this creature remains on the battlefield": while the source, as it is now, stays.
+                var whileOn = Game.WhileThisRemains(cant.Duration) && ctx.Source is { } remaining && state.Object(remaining) is { Zone: Zone.Battlefield } stays ? stays : null;
+                if (Game.WhileThisRemains(cant.Duration) && whileOn is null)
+                    return ctx;
                 if (barred.Count > 0)
-                    game.Emit(new LifeGainBanned(new LifeGainBan(barred, barredUntil == -1 ? null : barredUntil, cant.Action)));
+                    game.Emit(new LifeGainBanned(new LifeGainBan(barred, barredUntil == -1 ? null : barredUntil, cant.Action, whileOn?.Id, whileOn?.ZoneChangeCount ?? 0)));
                 return ctx;
             }
 
