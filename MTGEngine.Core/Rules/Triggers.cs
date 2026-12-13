@@ -437,6 +437,10 @@ public static class Triggers
         };
         if (!kind)
             return false;
+        // "Of a land you control named labyrinth of skophos": what the targeting spell or ability is from.
+        if (trigger.Other is ObjectSelector { Filter: { } fromFilter } && !((item.Source ?? item.Spell) is { } from && (after.Object(from) ?? after.LastKnownOf(from)) is { } origin
+            && Filters.Matches(after, fromFilter with { Zone = null }, origin, source.Controller, source.Id)))
+            return false;
         if (trigger.ByController is { } controller)
         {
             var players = Resolver.Players(after, controller.Player, source.Controller, source.Id);
@@ -1301,7 +1305,8 @@ public static class Triggers
                     && after.Object(colorlessSource) is { Tapped: true } && PlayerIs(trigger.Actor, colorless.Player, source) =>
                     Subject(trigger, colorlessSource, source, after, before) is { Fires: true } tappedForC ? tappedForC with { Subject = TargetRef.Of(colorless.Player), Bound = colorlessSource } : null,
                 "BecomesTarget" when TargetsOf(evt) is { Count: > 0 } targeted && TargetedBy(trigger, ItemOf(evt), source, after) =>
-                    targeted.Where(x => x.IsObject).Select(x => Subject(trigger, x.Object.Value, source, after, before)).FirstOrDefault(x => x is { Fires: true }) is { } hit
+                    // ("That creature": the one targeted, bound.)
+                    targeted.Where(x => x.IsObject).Select(x => Subject(trigger, x.Object.Value, source, after, before) is { Fires: true } aimed ? aimed with { Bound = aimed.Bound ?? x.Object.Value } : null).FirstOrDefault(x => x is { Fires: true }) is { } hit
                         ? hit with { Subject = ItemOf(evt) is { } targeting ? (targeting.Spell is { } spell ? TargetRef.Of(spell) : TargetRef.OfAbility(targeting.Id)) : hit.Subject }
                         // "Whenever a player or permanent becomes the target": a player among the targets; "that spell or ability" is
                         // the targeting one, as for a permanent.
