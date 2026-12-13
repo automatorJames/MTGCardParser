@@ -415,6 +415,9 @@ public static class Filters
             // "Two cards in your hand drawn this turn": in hand by a draw this turn, not moved anywhere since.
             "History" when qualifier.Quality == "DrawnThisTurn" => state is not null && obj.Zone == Zone.Hand
                 && state.ThisTurnEventList.LastOrDefault(x => x is Drew { Card: { } drawn } && drawn == obj.Id || x is ZoneMoved { Object: var moved } && moved == obj.Id) is Drew,
+            // "All merfolk tapped this turn to pay for this creature's abilities": what the costs of its abilities activated this turn took.
+            "History" when qualifier.Quality == "PaidForItsAbilitiesThisTurn" => state is not null && source is { } payee
+                && state.ThisTurnEventList.OfType<AbilityActivated>().Any(x => x.Item.Source == payee && x.Item.Bindings?.TryGetValue("#cost", out var paid) == true && paid.Contains(TargetRef.Of(obj.Id))),
             // "A creature of their choice that they controlled since the beginning of the turn".
             "History" when qualifier.Quality == "ControlledSinceBeginningOfTurn" => state is not null && History.ControlledSinceTurnBegan(state, obj),
             // "Each creature dealt damage this turn".

@@ -581,7 +581,7 @@ public static class InterpreterSupport
             Qualifier { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Quality) => $"Qualifier[PermanentDesignation.{designation.Quality}]",
             Term { Vocabulary: "PermanentDesignation" } designation when !Filters.Designations.Contains(designation.Value) => $"Term[PermanentDesignation.{designation.Value}]",
             // "Each +1/+1 counter you've put on creatures this turn": counted from the turn's history (Quantities).
-            Qualifier { Vocabulary: "History", Quality: "PutThisTurn" or "PlusOneCountersPutOnThisTurn" or "ControlledSinceBeginningOfTurn" or "DrawnThisTurn" or "ExiledThisTurn" } => null,
+            Qualifier { Vocabulary: "History", Quality: "PutThisTurn" or "PlusOneCountersPutOnThisTurn" or "ControlledSinceBeginningOfTurn" or "DrawnThisTurn" or "ExiledThisTurn" or "PaidForItsAbilitiesThisTurn" } => null,
             // "Untapped lands they controlled at the beginning of this turn": counted from the battlefield as the turn began (Quantities).
             Qualifier { Vocabulary: "History", Quality: "AtBeginningOfTurn" } => null,
             Qualifier qualifier when qualifier.Vocabulary != "PermanentDesignation" && !_qualifierVocabularies.Contains(qualifier.Vocabulary ?? "") => $"Qualifier[{qualifier.Vocabulary}]",
