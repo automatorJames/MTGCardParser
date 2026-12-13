@@ -69,7 +69,7 @@ public sealed partial class Game
         var obj = State.Object(id);
         // With what a permanent gives it where it is ("each instant and sorcery card in your hand has miracle {2}"), whose cost may be what's paid.
         var card = WithGranted(obj);
-        var x = maxX > 0 && ((XCostOf(card).X > 0 || XInAdditionalCost(card)) && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) :
+        var x = maxX > 0 && ((XCostOf(card).X > 0 || XInAdditionalCost(card) || KickerX(card) is not null) && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) :
             // A flashback cost naming X: chosen as the cost can be paid, and not 0.
             maxX > 0 && alternative == Flashback ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 1, maxX)).Number, 1, maxX) : 0;
         // "X is the number of …": not a choice; cast without paying its mana cost, X is still that number.
@@ -233,9 +233,10 @@ public sealed partial class Game
                     return;
         }
 
-        // Kicker: an optional additional mana cost, decided as the spell is cast.
-        foreach (var (kicker, symbols) in Kickers(card))
-            if (ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(kicker), null)) && Decide(new YesNo(player, $"Pay kicker {kicker}?")).Yes)
+        // Kicker: an optional additional mana cost, decided as the spell is cast ("kicker {x}": with the x chosen).
+        foreach (var (listedKicker, symbols) in Kickers(card))
+            if ((listedKicker.X > 0 ? KickerWithX(card, listedKicker, x, player, obj, mana) : listedKicker) is { } kicker
+                && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(kicker), null)) && Decide(new YesNo(player, $"Pay kicker {kicker}?")).Yes)
             {
                 mana = mana.Plus(kicker);
                 // A second kicker paid ("kicker {b} and/or {r}") is "kicked twice", numbered as multikicker's payments are;
@@ -714,6 +715,45 @@ public sealed partial class Game
             if (keyword.Parameter?.Trim() is { } parameter && parameter.StartsWith(andOr, StringComparison.OrdinalIgnoreCase) && parameter[andOr.Length..].Trim().ToLowerInvariant() is ['{', .., '}'] second)
                 yield return (ManaCost.Parse(second), second);
         }
+    }
+
+    /// <summary>A kicker with x in it ("kicker {x}", "kicker {x}{2}"), if the card has one.</summary>
+    internal static ManaCost KickerX(CardDefinition card) => Kickers(card).Select(k => k.Cost).FirstOrDefault(k => k.X > 0);
+
+    /// <summary>
+    /// "Spend only colored mana on x. no more than one mana of each color may be spent this way": the kicker's x as one mana of each of
+    /// x different colors.
+    /// </summary>
+    static bool OneOfEachColorX(CardDefinition card) => card.Abilities.OfType<XManaOnly>().Any(x => x is { Color: "Colored", OneOfEachColor: true });
+
+    /// <summary>
+    /// The largest x a "kicker {x}" spell could be kicked for (0 when it can't be kicked): what pays the spell and the kicker, within
+    /// five for one mana of each color.
+    /// </summary>
+    int KickerXMax(GameObject obj, PlayerId player, ManaCost kicker)
+    {
+        var card = obj.Card;
+        var withX = OneOfEachColorX(card) ? kicker with { XColors = [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green] } : kicker;
+        var most = Math.Max(0, PayableXOrNone(obj, player, ManaPayment.MaxX(State, player, CostToCast(obj, player, card.ManaCost.Plus(withX), null))));
+        return OneOfEachColorX(card) ? Math.Min(most, 5) : most;
+    }
+
+    /// <summary>The kicker with the x chosen in it: plain, or one mana of each of x different colors the caster can pay (null if they can't).</summary>
+    ManaCost KickerWithX(CardDefinition card, ManaCost kicker, int x, PlayerId player, GameObject obj, ManaCost mana)
+    {
+        if (!OneOfEachColorX(card))
+            return kicker.WithX(x);
+        var paying = kicker.WithX(0);
+        var left = new List<string> { "{w}", "{u}", "{b}", "{r}", "{g}" };
+        for (var i = 0; i < x; i++)
+        {
+            var color = left.FirstOrDefault(c => ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(paying).Plus(ManaCost.Parse(c)), null)));
+            if (color is null)
+                return null;
+            paying = paying.Plus(ManaCost.Parse(color));
+            left.Remove(color);
+        }
+        return paying;
     }
 
     /// <summary>

@@ -6,7 +6,8 @@ public abstract record Ability : IrNode;
 public sealed record OpaqueAbility(string Text, string Glyph) : Ability, IOpaque;
 
 /// <summary>"Spend only black mana on X": the X in the card's mana cost is paid with mana of that color. (Said after an activated ability, it is that ability's <see cref="PayMana.XColor"/>.)</summary>
-public sealed record XManaOnly(string Color) : Ability;
+/// <summary>"Spend only black mana on X"; "spend only colored mana on x. no more than one mana of each color may be spent this way" (OneOfEachColor).</summary>
+public sealed record XManaOnly(string Color, bool OneOfEachColor = false) : Ability;
 
 /// <summary>A line of keyword abilities: "flying, trample".</summary>
 /// <param name="Other">Members of the line that didn't lower to a keyword.</param>

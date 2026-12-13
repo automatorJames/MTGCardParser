@@ -1043,7 +1043,7 @@ public sealed partial class Game
                 continue;
             }
             if (CanAffordToCast(obj, player) && (xCost.X > 0 ? PayableXOrNone(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, xCost, null)))
-                    : XInAdditionalCost(card) ? AdditionalX(obj, player) : 0) is >= 0 and var payableX)
+                    : XInAdditionalCost(card) ? AdditionalX(obj, player) : KickerX(card) is { } kickerX ? KickerXMax(obj, player, kickerX) : 0) is >= 0 and var payableX)
                 actions.Add(new CastSpell(id, payableX));
             // "You may cast spells from your hand without paying their mana costs", "you may cast dragon spells without paying their mana costs": a permanent's
             // standing permission, offered beside paying for it ("any player may …": the permission of whoever controls it, for each player).
