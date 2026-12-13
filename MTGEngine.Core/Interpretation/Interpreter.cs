@@ -3572,12 +3572,12 @@ public static class Interpreter
             {
                 var total = 0;
                 List<TargetRef> exiled = [];
-                foreach (var card in state.Player(ctx.Controller).Graveyard.Select(state.Object).Where(x => x is not null && x.Id != ctx.Source).OrderByDescending(x => x.Card.ManaCost.ManaValue).ToList())
+                foreach (var card in Game.EvidenceCards(evidence, ctx.Controller, ctx.Source, ctx).OrderByDescending(x => Game.EvidenceValue(evidence, x)).ToList())
                 {
                     if (total >= evidence.Total)
                         break;
                     game.MoveToZone(card.Id, Zone.Exile);
-                    total += card.Card.ManaCost.ManaValue;
+                    total += Game.EvidenceValue(evidence, card);
                     exiled.Add(TargetRef.Of(card.Id));
                 }
                 return ctx with { Affected = exiled.ToImmutableList() };

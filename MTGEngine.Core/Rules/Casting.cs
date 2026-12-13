@@ -883,6 +883,15 @@ public sealed partial class Game
     const string EvidenceOfTargetsOption = "EvidenceOfTargets";
 
     /// <summary>The black mana symbols in a cost: {b}, hybrid and phyrexian ones with black, {2/b}.</summary>
+    /// <summary>The graveyard cards collecting evidence may exile: any but the source, or those its filter names ("black cards").</summary>
+    internal static IEnumerable<GameObject> EvidenceCards(CollectEvidence evidence, PlayerId player, ObjectId? source, EffectContext ctx) =>
+        ctx.State.Player(player).Graveyard.Where(id => id != source).Select(ctx.State.Object)
+            .Where(x => x is not null && (evidence.Filter is not { } filter || Resolver.PoolMatches(filter with { Zone = null }, x, ctx)));
+
+    /// <summary>What a card counts toward collected evidence: its mana value, or its black mana symbols.</summary>
+    internal static int EvidenceValue(CollectEvidence evidence, GameObject card) =>
+        evidence.Measure == "BlackManaSymbols" ? BlackSymbols(card.Card.ManaCost) : card.Card.ManaCost.ManaValue;
+
     public static int BlackSymbols(ManaCost cost) =>
         cost.Colored.GetValueOrDefault(Color.Black) + cost.Hybrid.Count(h => h.Contains(Color.Black)) + cost.TwoOrColors.Count(c => c == Color.Black)
         + (cost.Phyrexian ?? []).Count(p => p.Contains(Color.Black));
@@ -1533,7 +1542,7 @@ public sealed partial class Game
     public static readonly ImmutableHashSet<Type> PayableActions =
     [
         typeof(Optional), typeof(PayCost), typeof(ChoiceOf), typeof(Sequence), typeof(Sacrifice), typeof(Discard), typeof(Exile), typeof(Reveal), typeof(Tap), typeof(Attach),
-        typeof(Untap), typeof(ChangeZone), typeof(PutCounters), typeof(RemoveCounters), typeof(Mill), typeof(ChooseEffect), typeof(CollectEvidence), typeof(Exert), typeof(GainLife),
+        typeof(Untap), typeof(ChangeZone), typeof(PutCounters), typeof(RemoveCounters), typeof(Mill), typeof(ChooseEffect), typeof(CollectEvidence), typeof(ExileFromGraveyardTotaling), typeof(Exert), typeof(GainLife),
         typeof(AddMana), typeof(FlipCoin), typeof(Draw), typeof(CreateTokens),
     ];
 
@@ -1696,7 +1705,9 @@ public sealed partial class Game
                     case Exile { Objects: Reference } or ChangeZone { Objects: Reference }:
                         return true;
                     case CollectEvidence evidence:
-                        return State.Player(player).Graveyard.Where(id => id != spell).Sum(id => State.Object(id)?.Card.ManaCost.ManaValue ?? 0) >= evidence.Total;
+                        return EvidenceCards(evidence, player, spell, ctx).Sum(x => EvidenceValue(evidence, x)) >= evidence.Total;
+                    case ExileFromGraveyardTotaling totaling:
+                        return EvidenceCards(new CollectEvidence(totaling.Total, totaling.Filter, totaling.Measure), player, spell, ctx).Sum(x => EvidenceValue(new CollectEvidence(totaling.Total, totaling.Filter, totaling.Measure), x)) >= totaling.Total;
                     // "You may blight 1": a creature of the payer's to put the counter on.
                     case KeywordAction { Actions: [{ Keyword: "Blight" }] }:
                         return State.Battlefield.Any(x => x.Controller == player && Characteristics.Of(State, x).IsCreature);

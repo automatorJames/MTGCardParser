@@ -71,7 +71,11 @@ public sealed record EnterAttacking : Effect;
 public sealed record BlockersBeyondFirst : Quantity;
 
 /// <summary>Collect evidence N: exiling cards from your graveyard with total mana value N or more.</summary>
-public sealed record CollectEvidence(int Total) : Effect;
+/// <summary>
+/// Collect evidence N: exile cards from your graveyard with total mana value N or greater. Filter and Measure widen it (ExileFromGraveyardTotaling:
+/// "black cards … with fifteen or more black mana symbols among their mana costs", Measure "BlackManaSymbols").
+/// </summary>
+public sealed record CollectEvidence(int Total, ObjectFilter Filter = null, string Measure = null) : Effect;
 
 /// <summary>Discarding the card whose ability this is (cycling).</summary>
 public sealed record DiscardThis(bool Cycling = true) : Cost;
@@ -729,6 +733,7 @@ public static class KeywordAbilities
             KeywordCost { Keyword: { Keyword: "Blight", Amount: Fixed or Variable { Name: "X" or "x" } } } blighted =>
                 new ActionCost(new PutCounters(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You))), new CounterSpec("-1/-1", blighted.Keyword.Amount))),
             KeywordCost { Keyword: { Keyword: "CollectEvidence", Amount: Fixed { Value: var evidence } } } => new ActionCost(new CollectEvidence(evidence)),
+            ActionCost { Action: ExileFromGraveyardTotaling totaling } => new ActionCost(new CollectEvidence(totaling.Total, totaling.Filter, totaling.Measure)),
             // Echo's upkeep payment: the echo cost itself.
             KeywordCost { Keyword: { Keyword: "Echo", Cost: { } echo } } => echo,
             // Waterbend {n}: paid in mana (tapping artifacts and creatures to help pay isn't offered yet, a narrower but legal payment).
