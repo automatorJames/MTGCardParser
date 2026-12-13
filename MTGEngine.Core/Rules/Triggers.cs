@@ -41,7 +41,7 @@ public static class Triggers
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, object> _suspendedCards = new();
 
     /// <summary>Whether a triggered ability works from exile ("at the beginning of your upkeep, if this card is exiled with an egg counter on it, …"), excluding suspend's own.</summary>
-    static bool WorksFromExile(TriggeredAbility ability) =>
+    internal static bool WorksFromExile(TriggeredAbility ability) =>
         ability.If is IsInZone { Object: Self, Place: { Zone: nameof(Zone.Exile), State: not "Suspended" } }
         || ability.Effect is Conditional { If: IsInZone { Object: Self, Place: { Zone: nameof(Zone.Exile), State: not "Suspended" } } }
         || ability.Effect is Sequence { Steps: [Conditional { If: IsInZone { Object: Self, Place: { Zone: nameof(Zone.Exile), State: not "Suspended" } } }, ..] };

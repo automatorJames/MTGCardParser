@@ -1851,7 +1851,8 @@ public static class Interpreter
                         continue;
                     if (zone == Zone.Battlefield && !obj.Card.IsPermanentCard)
                         continue;
-                    var under = change.UnderControlOf is PlayerSelector { Kind: PlayerKind.OwnerOf, Of: null } ? obj.Owner : controller ?? (zone == Zone.Battlefield ? ctx.Controller : null);
+                    // ("Under their owners' control": each its own owner's.)
+                    var under = change.UnderControlOf is PlayerSelector { Kind: PlayerKind.OwnerOf, Of: null or Reference { Binding: null, Text: "their" } } ? obj.Owner : controller ?? (zone == Zone.Battlefield ? ctx.Controller : null);
                     ObjectId? attachTo = host is { } worn && worn != id ? host : null;
                     PlayerId? attachToPlayer = null;
                     if (zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack) && onto is ObjectSelector { Quantifier: Quantifier.Any } each)
