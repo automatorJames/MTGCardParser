@@ -41,6 +41,10 @@ public static class Triggers
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, object> _suspendedCards = new();
 
     /// <summary>Whether a triggered ability works from exile ("at the beginning of your upkeep, if this card is exiled with an egg counter on it, …"), excluding suspend's own.</summary>
+    /// <summary>Of a "becomes attached to a creature you control" trigger, whether what it became attached to is such.</summary>
+    static bool AttachedHostFits(ObjectEvent trigger, ObjectId host, GameObject source, GameState after) =>
+        trigger.Other is not ObjectSelector { Filter: { } hostFilter } || after.Object(host) is { } attachedTo && Filters.Matches(after, hostFilter with { Zone = null }, attachedTo, source.Controller, source.Id);
+
     internal static bool WorksFromExile(TriggeredAbility ability) =>
         ability.If is IsInZone { Object: Self, Place: { Zone: nameof(Zone.Exile), State: not "Suspended" } }
         || ability.Effect is Conditional { If: IsInZone { Object: Self, Place: { Zone: nameof(Zone.Exile), State: not "Suspended" } } }
@@ -1252,9 +1256,10 @@ public static class Triggers
                 // "Whenever an aura becomes attached to this creature": attached after entering, or entering attached.
                 // "Whenever this equipment becomes attached to a creature, tap that creature": of this permanent's own attaching,
                 // the trigger is about what it became attached to (as "that creature" and "another target creature" read it).
-                "BecomesAttached" when evt is Attached { To: { } attachedHost } attachedEvt && (trigger.Other is not Self || attachedHost == source.Id) =>
+                // "Whenever an aura you control becomes attached to a nonland permanent an opponent controls": what it's attached to is such.
+                "BecomesAttached" when evt is Attached { To: { } attachedHost } attachedEvt && (trigger.Other is not Self || attachedHost == source.Id) && AttachedHostFits(trigger, attachedHost, source, after) =>
                     Subject(trigger, attachedEvt.Attachment, source, after, before) is { Fires: true } m5 ? m5 with { Bound = attachedHost, Subject = trigger.Subject is Self ? TargetRef.Of(attachedHost) : m5.Subject } : null,
-                "BecomesAttached" when evt is ZoneMoved { To: Zone.Battlefield, AttachTo: { } enteringHost } enteringAttached && (trigger.Other is not Self || enteringHost == source.Id) =>
+                "BecomesAttached" when evt is ZoneMoved { To: Zone.Battlefield, AttachTo: { } enteringHost } enteringAttached && (trigger.Other is not Self || enteringHost == source.Id) && AttachedHostFits(trigger, enteringHost, source, after) =>
                     Subject(trigger, enteringAttached.Object, source, after, before) is { Fires: true } m6 ? m6 with { Bound = enteringHost, Subject = trigger.Subject is Self ? TargetRef.Of(enteringHost) : m6.Subject } : null,
                 // "Whenever this equipment becomes unattached from a permanent, destroy that permanent": what it was attached to is bound, and what it's about.
                 "BecomesUnattached" when evt is Attached { To: null } detached && before.Object(detached.Attachment)?.AttachedTo is { } wasOn =>

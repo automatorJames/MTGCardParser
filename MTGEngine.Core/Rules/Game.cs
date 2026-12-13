@@ -3415,7 +3415,11 @@ public sealed partial class Game
                 // The modes are chosen as it goes on the stack, then the chosen modes' targets.
                 var (effect, bindings) = ResolveModes(trigger.Ability.Effect, controller, source: trigger.Source.Id, subject: trigger.Subject);
                 // "Whenever a player taps a land for mana, … that land": the land is what the subject's binding names.
-                if (trigger.Bound is { } bound && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } subjectBinding } })
+                // "Whenever an aura you control becomes attached to a nonland permanent …, … that aura … that permanent": the aura is what
+                // the subject's binding names, what it's attached to the other's.
+                if (trigger.Bound is { } attachedHost && trigger.Subject is { IsObject: true } attachedAura && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } auraBinding }, Events: ["BecomesAttached"], Other: ObjectSelector { Binding: { } attachedHostBinding } })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(auraBinding, [attachedAura]).SetItem(attachedHostBinding, [TargetRef.Of(attachedHost)]);
+                else if (trigger.Bound is { } bound && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } subjectBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(subjectBinding, [TargetRef.Of(bound)]);
                 // "Whenever this equipment becomes attached to a creature, … that creature": the creature is what the other binding names.
                 else if (trigger.Bound is { } host && trigger.Ability.Trigger is ObjectEvent { Subject: Self, Events: ["BecomesAttached" or "BecomesUnattached"], Other: ObjectSelector { Binding: { } hostBinding } })

@@ -17,7 +17,8 @@ public sealed record ControlEffect(
     ObjectId? Source = null,
     PlayerId? SourceController = null,
     bool Static = false,
-    bool Expired = false);
+    bool Expired = false,
+    (ObjectId Aura, int ZoneChanges)? WhileAttachedBy = null);
 
 public sealed partial class Game
 {
@@ -26,9 +27,16 @@ public sealed partial class Game
     {
         int? expires = null;
         Condition holds = null;
+        (ObjectId, int)? attachedBy = null;
         switch (duration)
         {
             case null:
+                break;
+            // "Gain control of that permanent for as long as that aura is attached to it": that aura, as it is now.
+            case While { Condition: Did { Effect: Remains { State: "Attached", Objects: var attachment } } }:
+                if (Resolver.Objects(attachment, ctx).Select(State.Object).FirstOrDefault(x => x is not null) is not { } aura)
+                    return false;
+                attachedBy = (aura.Id, aura.ZoneChangeCount);
                 break;
             case While { Condition: var condition }:
                 holds = condition;
@@ -41,7 +49,7 @@ public sealed partial class Game
         }
         foreach (var id in objects)
             if (State.Object(id) is { Zone: Zone.Battlefield } obj && !(player != obj.Controller && Characteristics.Of(State, obj).Cant("BeGainedControlOfByOpponents")))
-                Emit(new ControlEffectCreated(new ControlEffect(NextControlId(), id, obj.ZoneChangeCount, player, obj.Controller, expires, holds, ctx.Source, ctx.Controller)));
+                Emit(new ControlEffectCreated(new ControlEffect(NextControlId(), id, obj.ZoneChangeCount, player, obj.Controller, expires, holds, ctx.Source, ctx.Controller, WhileAttachedBy: attachedBy)));
         UpdateControl();
         return true;
     }
@@ -110,6 +118,8 @@ public sealed partial class Game
             return false;
         if (effect.Static)
             return effect.Source is { } source && covering.ContainsKey((source, effect.Object));
+        if (effect.WhileAttachedBy is var (aura, auraChanges))
+            return State.Object(aura) is { Zone: Zone.Battlefield } attached && attached.ZoneChangeCount == auraChanges && attached.AttachedTo == effect.Object;
         if (effect.While is { } condition)
         {
             var ctx = new EffectContext(this, effect.SourceController ?? effect.Player, effect.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
