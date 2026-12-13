@@ -850,7 +850,8 @@ public static class Triggers
                 var loyalty = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex) is LoyaltyAbility;
                 var exhaust = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex + 1) is ActivationLimits al && al.Timings.Any(t => t.Kind == "Exhaust");
                 foreach (var kind in (activated.What as ObjectSelector)?.Filter?.Qualifiers?.Where(q => q.Vocabulary is "AbilityKindWord" or "Keyword") ?? [])
-                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, "Exhaust" => exhaust, _ => true }) == kind.Negated)
+                    // ("An ability of enchanted creature with {t} in its activation cost": TapCost.)
+                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, "Exhaust" => exhaust, "TapCost" => ability.HasTapCost, _ => true }) == kind.Negated)
                         fits = false;
                 return new Matched(fits, TargetRef.Of(ability.Item.Controller), Activated: TargetRef.OfAbility(ability.Item.Id));
             }
