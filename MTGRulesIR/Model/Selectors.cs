@@ -135,6 +135,8 @@ public enum Relation
     DirectlyAbove,
     /// <summary>An aura that could be attached to the object: "an aura card that could enchant that creature".</summary>
     CouldEnchant,
+    /// <summary>In a band with the object, said of the band's other members: "all creatures banded with it".</summary>
+    BandedWith,
 }
 
 /// <summary>Objects in a <see cref="Relation"/> to another object or group.</summary>

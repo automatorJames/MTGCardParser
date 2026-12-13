@@ -622,6 +622,12 @@ public static class Filters
                 var holders = exiledWith.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(exiledWith.To, ctx) : [];
                 return obj.Zone == Zone.Exile && state.ExileLinkList.Any(x => holders.Contains(x.Source) && x.Card == obj.Id && x.CardZoneChanges == obj.ZoneChangeCount);
             }
+            // "All creatures banded with it": the other members of a band it attacks in (GameState.BandList).
+            case Related { Relation: Relation.BandedWith } banded:
+            {
+                var members = banded.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(banded.To, ctx) : [];
+                return state.BandList.Any(band => band.Contains(obj.Id) && members.Any(x => x != obj.Id && band.Contains(x)));
+            }
             // "Three or more creature cards above this card", "with a creature card directly above it": a graveyard keeps
             // its order, the card put there last on top (last in the owner's list).
             case Related { Relation: Relation.Above or Relation.DirectlyAbove } above:
