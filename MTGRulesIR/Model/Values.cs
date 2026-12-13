@@ -252,6 +252,9 @@ public sealed record TurnsTaken(Selector Player = null) : Quantity;
 /// <summary>"For each time it has attacked this turn": the declarations of attackers this turn that named the object (the one a static ability is counting for, when none is given).</summary>
 public sealed record TimesAttacked(Selector Of = null) : Quantity;
 
+/// <summary>"For each additional {1}{r} you paid": how many times the spell's multikicker of that cost (lowercase symbols) was paid.</summary>
+public sealed record TimesKickedWith(string Cost) : Quantity;
+
 /// <summary>"Unlocked doors among Rooms you control": two for a Room with both doors unlocked, one for a Room with one. With
 /// <paramref name="DistinctNames"/>, "different names among unlocked doors of Rooms you control": the doors' names, each counted once.</summary>
 public sealed record UnlockedDoors(Selector Rooms, bool DistinctNames = false) : Quantity;

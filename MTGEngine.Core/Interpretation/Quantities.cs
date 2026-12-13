@@ -404,6 +404,9 @@ public static class Quantities
                 return ctx.TriggerSubject is { IsObject: true } modalRef && (ctx.State.Object(modalRef.Object.Value) ?? ctx.State.LastKnownOf(modalRef.Object.Value))?.CastWith is { } castWith
                     ? castWith.Where(x => x.StartsWith(Game.ModesChosenPrefix, StringComparison.Ordinal)).Select(x => int.TryParse(x[Game.ModesChosenPrefix.Length..], out var n) ? n : 0).Sum()
                     : 0;
+            // "For each additional {1}{r} you paid": the payments of that multikicker (Casting: "Kicker:{1}{r}#n").
+            case TimesKickedWith with:
+                return ctx.Source is { } kickedWith ? (ctx.State.Object(kickedWith)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith($"{MTGRulesIR.Lowering.WhichKicker.Prefix}{with.Cost.ToLowerInvariant()}#", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? (ctx.State.Object(kickedSpell)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "X" }:

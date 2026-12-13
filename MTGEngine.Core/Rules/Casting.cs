@@ -248,14 +248,23 @@ public sealed partial class Game
             }
         }
 
-        // Multikicker: the kicker may be paid any number of times; each payment is another "Kicked".
-        foreach (var kicker in OptionalCosts(card, "Multikicker"))
+        // Multikicker: the kicker may be paid any number of times; each payment is another "Kicked". With two ("you may pay {1}{r}
+        // and/or {1}{g} any number of times"), the payments of both are numbered together, and each also kept by its cost
+        // ("Kicker:{1}{r}#2") for "for each additional {1}{r} you paid" (Quantities: TimesKickedWith).
+        var kicks = options.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal));
+        foreach (var multikicker in card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).Where(x => CardDefinition.Normalize(x.Keyword) == "Multikicker" && x.Cost is MTGRulesIR.Model.PayMana).ToList())
+        {
+            var symbols = string.Concat(((MTGRulesIR.Model.PayMana)multikicker.Cost).Symbols).ToLowerInvariant();
+            var kicker = ManaCost.Parse(symbols);
             for (var times = 0; ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(kicker), null)) && Decide(new YesNo(player, $"Pay multikicker {kicker} (paid {times} times so far)?")).Yes; times++)
             {
                 mana = mana.Plus(kicker);
                 // The options are a set, so the second and later payments are numbered ("Kicked", "Kicked2", …).
-                options.Add(times == 0 ? "Kicked" : $"Kicked{times + 1}");
+                options.Add(kicks == 0 ? "Kicked" : $"Kicked{kicks + 1}");
+                kicks++;
+                options.Add($"{MTGRulesIR.Lowering.WhichKicker.Prefix}{symbols}#{times + 1}");
             }
+        }
 
         // Replicate: the replicate cost may be paid any number of times; the spell is copied once for each as it's cast (CastKeywordTriggers).
         // Replicate given to the spell ("each instant and sorcery spell you cast has replicate. the replicate cost is equal to its
