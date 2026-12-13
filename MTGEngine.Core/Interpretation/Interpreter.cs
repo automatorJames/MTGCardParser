@@ -2715,6 +2715,37 @@ public static class Interpreter
             case Tally tally:
                 return ctx with { LastAmount = Quantities.Evaluate(tally.Amount, ctx) ?? 0 };
 
+            // "Target player activates a mana ability of each land they control. Then that player loses all unspent mana and you add
+            // the mana lost this way": each untapped land of theirs tapped for mana as payment would (choosing the color where it makes
+            // several), then their pool emptied, and what was in it added to yours.
+            case ManaDrained drained:
+            {
+                var lost = 0;
+                foreach (var player in Resolver.Players(drained.Player, ctx))
+                {
+                    foreach (var land in state.Battlefield.Where(x => x.Controller == player && !x.Tapped && Characteristics.Of(state, x).Types.Contains("Land")).Select(x => x.Id).ToList())
+                    {
+                        if (game.State.Object(land) is not { Tapped: false } || ManaPayment.Sources(game.State, player).FirstOrDefault(x => x.Id == land && !x.Delve && !x.Convoke) is not { } source)
+                            continue;
+                        var options = source.Options.Distinct().ToList();
+                        var color = options.Count > 1
+                            ? options[Math.Clamp(game.Decide(new ChooseOne(player, $"Choose the mana {game.State.Object(land).Card.Name} makes", options.Select(x => x?.ToString() ?? "Colorless").ToImmutableList())).Index, 0, options.Count - 1)]
+                            : options.FirstOrDefault();
+                        game.Take(new TapForMana(land, color), player);
+                    }
+                    var pool = game.State.Player(player).Pool;
+                    game.Emit(new PoolEmptied(player));
+                    lost += pool.Colored.Values.Sum() + pool.Colorless;
+                    if (!drained.ToYou)
+                        continue;
+                    foreach (var (color, amount) in pool.Colored.Where(x => x.Value > 0))
+                        game.Emit(new ManaAdded(ctx.Controller, color, amount, ctx.Source));
+                    if (pool.Colorless > 0)
+                        game.Emit(new ManaAdded(ctx.Controller, null, pool.Colorless, ctx.Source));
+                }
+                return ctx with { LastAmount = lost };
+            }
+
             case CantPlay { Verb: "Activate", What: ObjectSelector { Filter.With: [Related { Relation: Relation.AbilityOf, To: var holders }] } } cantActivate:
             {
                 var until = cantActivate.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(cantActivate.Duration, state, ctx.Controller);

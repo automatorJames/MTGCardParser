@@ -1,0 +1,2 @@
+// Batch 569: Drain Power.
+{"Card": "Drain Power", "Text": "target player activates a mana ability of each land they control. then that player loses all unspent mana and you add the mana lost this way.", "Abilities": [{"$kind": "SpellAbility", "Effect": {"$kind": "ManaDrained", "Player": {"$kind": "PlayerSelector", "Kind": "TargetPlayer", "Binding": "#1"}, "ToYou": true}}], "Note": "Their lands tapped for mana, their pool emptied, the mana added to yours."}

@@ -660,6 +660,13 @@ public sealed record ManaDoesntEmpty(Duration Duration = null) : Effect;
 public sealed record BeginGameOnBattlefield(bool NotStartingPlayer = false, Effect Then = null) : Effect;
 
 /// <summary>
+/// "Target player activates a mana ability of each land they control. Then that player loses all unspent mana and you add the mana lost
+/// this way": each untapped land of theirs tapped for mana, then their pool emptied; with <paramref name="ToYou"/>, what they lost is added
+/// to yours. How much was lost is "that much" after it.
+/// </summary>
+public sealed record ManaDrained(Selector Player, bool ToYou = false) : Effect;
+
+/// <summary>
 /// "Any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that many cards":
 /// offered with each mulligan decision while the card is in the hand, and not a mulligan itself.
 /// </summary>
