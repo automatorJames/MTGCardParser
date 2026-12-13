@@ -677,7 +677,8 @@ public static class InterpreterSupport
             // A second mode count under a condition ("choose both instead") isn't read by the modal rules yet.
             AssignsDamageByToughness { Duration: { } duration } when !Keeps(duration) => $"AssignsDamageByToughness.Duration[{Describe(duration)}]",
             GainAbilitiesOf { Duration: { } duration } when !Keeps(duration) => $"GainAbilitiesOf.Duration[{Describe(duration)}]",
-            GainAbilitiesOf { Category: not ("Activated" or "Loyalty") } gainedOf => $"GainAbilitiesOf.{gainedOf.Category}",
+            // Triggered abilities had this way trigger as printed ones do: triggers are found among a permanent's abilities as they are now.
+            GainAbilitiesOf { Category: not ("Activated" or "Loyalty" or "Triggered") } gainedOf => $"GainAbilitiesOf.{gainedOf.Category}",
             NoMaximumHandSize { Duration: not (null or RestOfGame or UntilPhase { Phase: { Phase: "Turn", Next: true } }) } => "NoMaximumHandSize.Duration",
             // "For the rest of the game" is read where it's known to be kept: on having no maximum hand size.
             RestOfGame => "Duration[RestOfGame]",
@@ -962,7 +963,7 @@ public static class InterpreterSupport
             LegendRuleOff => true,
             // Read as the action is taken (KeywordActions.Bonus).
             KeywordActionBonus { Action: "Surveil" } => true,
-            GainAbilitiesOf { Duration: null, Category: "Activated" or "Loyalty" } => true,
+            GainAbilitiesOf { Duration: null, Category: "Activated" or "Loyalty" or "Triggered" } => true,
             // "Has the power, toughness, and creature types of the last creature card exiled with it" (Characteristics.TakenFrom).
             HasCharacteristicsOf { From: ObjectSelector, Characteristics: { Count: > 0 } taken } when taken.All(x => x is "Power" or "Toughness" or "CreatureTypes") => true,
             ProtectionDoesntRemoveThis => true,
