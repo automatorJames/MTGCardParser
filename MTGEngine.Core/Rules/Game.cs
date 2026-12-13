@@ -3936,7 +3936,10 @@ public sealed partial class Game
                 .Concat(State.Temporary.Where(x => x.Target == other.Id && x.ActiveIn(State)).SelectMany(x => x.Abilities ?? []).OfType<ReplacementAbility>()))
                 Consider(replacement, other);
             // "Each other creature you control enters with an additional +1/+1 counter on it": a standing rule on another permanent.
-            foreach (var standing in other.Card.Abilities.OfType<StaticAbility>().Where(x => x.Effect is EntersBattlefield { Objects: ObjectSelector or Union }))
+            // (Or one it was given until end of turn: "until end of turn, … that creature enters with a finality counter on it".)
+            foreach (var standing in other.Card.Abilities.OfType<StaticAbility>()
+                .Concat(State.Temporary.Where(x => x.Target == other.Id && x.ActiveIn(State)).SelectMany(x => x.Abilities ?? []).OfType<StaticAbility>())
+                .Where(x => x.Effect is EntersBattlefield { Objects: ObjectSelector or Union }))
                 if (standing.While is null || Conditions.Evaluate(standing.While, EffectContext.Snapshot(State, other.Controller, other.Id)) == true)
                     Consider(new ReplacementAbility(standing.Effect), other);
         }

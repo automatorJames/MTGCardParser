@@ -230,6 +230,8 @@ public sealed partial class Game
             ActionCost { Action: RemoveCounters { Objects: ObjectSelector, Counters.Count: Fixed } } => cost,
             // "By paying 2 life and sacrificing an artifact or creature".
             CompoundCost { Parts: { Count: > 0 } parts } when parts.All(x => AdditionalFor(x) is not null) => cost,
+            // "By foraging": exile three cards from your graveyard or sacrifice a Food (KeywordAbilities.CostOf).
+            KeywordCost { Keyword.Keyword: "Forage" } => KeywordAbilities.CostOf(cost),
             _ => null,
         };
 
