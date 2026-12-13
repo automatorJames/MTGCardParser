@@ -165,6 +165,9 @@ public sealed record LifeGainBan(ImmutableList<PlayerId> Players, int? ExpiresAf
 /// <summary>On turn <see cref="Turn"/>, <see cref="Blocker"/> blocks <see cref="Attacker"/> if able; with no blocker, something blocks it if able.</summary>
 public sealed record BlockRequirement(ObjectId? Blocker, ObjectId Attacker, int Turn);
 
+/// <summary>"You choose which creatures block this combat": <paramref name="Chooser"/> declares the blocks in <paramref name="Turn"/>'s combats.</summary>
+public sealed record BlockChoice(PlayerId Chooser, int Turn);
+
 public sealed record ExileLink(ObjectId Source, int SourceZoneChanges, ObjectId Card, int CardZoneChanges);
 
 /// <summary>"That planeswalker enters with an additional loyalty counter on it": what a spell on the stack does as the permanent it becomes enters (Game.EntryReplacements).</summary>
@@ -286,6 +289,7 @@ public sealed record GameState(
     ImmutableList<ControlEffect> ControlEffects = null,
     ImmutableDictionary<ObjectId, GameObject> LastKnown = null,
     ImmutableList<BlockRequirement> BlockRequirements = null,
+    ImmutableList<BlockChoice> BlockChoices = null,
     ImmutableList<UnpreventableDamage> Unpreventable = null,
     ImmutableList<LifeGainBan> LifeGainBans = null,
     string DayNight = null,

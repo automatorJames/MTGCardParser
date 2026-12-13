@@ -115,6 +115,13 @@ public sealed record LegendRuleOff(Selector Objects = null, int? Exactly = null)
 /// <summary>"You may look at an additional two cards each time you surveil": a keyword action its controller takes is for that many more.</summary>
 public sealed record KeywordActionBonus(string Action, Quantity Extra) : Effect;
 
+/// <summary>
+/// "You choose which creatures block this combat and how those creatures block", "the attacking player chooses how each creature
+/// blocks each combat": <paramref name="Chooser"/> declares the defending player's blocks. A static (no duration) holds each
+/// combat; as an effect, it holds for this turn's combats.
+/// </summary>
+public sealed record ChooseBlocks(Selector Chooser, Duration Duration = null) : Effect;
+
 /// <summary>Creatures that must block an attacker if able.</summary>
 public sealed record MustBlock(Selector Blockers, Selector Attacker, Duration Duration = null) : Effect;
 

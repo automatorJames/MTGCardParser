@@ -159,6 +159,21 @@ public sealed partial class Game
         }
     }
 
+    /// <summary>
+    /// Who declares <paramref name="defender"/>'s blocks: the defender, or the player an effect this turn ("you choose which
+    /// creatures block this combat", the last one set) or a static ("the attacking player chooses how each creature blocks") names.
+    /// </summary>
+    PlayerId BlockChooser(PlayerId defender)
+    {
+        if (State.BlockChoices?.LastOrDefault(x => x.Turn == State.Turn) is { } chosen)
+            return chosen.Chooser;
+        foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
+            if (effect is ChooseBlocks { Duration: null } standing
+                && Resolver.Players(standing.Chooser, EffectContext.Snapshot(State, source.Controller, source.Id)) is { Count: > 0 } named)
+                return named[0];
+        return defender;
+    }
+
     void DeclareBlockers()
     {
         var defender = _defender;
@@ -185,7 +200,7 @@ public sealed partial class Game
             return;
         }
 
-        var response = Decide(new ChooseBlockers(defender, legal.ToImmutableList()));
+        var response = Decide(new ChooseBlockers(BlockChooser(defender), legal.ToImmutableList()));
         // A creature blocks one attacker, or more where it "can block an additional creature" or "any number of creatures".
         var chosen = (response.Blocks ?? ImmutableList<(ObjectId, ObjectId)>.Empty)
             .Where(legal.Contains)

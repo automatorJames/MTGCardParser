@@ -1055,6 +1055,7 @@ public sealed record Characteristics(
             ExtraLandPlays { EachTurn: true, Duration: null } => [effect],
             DoesntUntap { If: null, Step: null or { Next: false } } => [effect],
             MustBlock { Duration: null } => [effect],
+            ChooseBlocks { Duration: null } => [effect],
             MustBeBlocked { Duration: null } => [effect],
             AssignsDamageByToughness { Duration: null } => [effect],
             StationsByToughness => [effect],
@@ -1137,6 +1138,8 @@ public sealed record Characteristics(
             DoesntUntap doesnt => doesnt.Objects ?? new Self(),
             // And blocking requirements (Game.DeclareBlockers).
             MustBlock must => must.Blockers ?? new Self(),
+            // About no objects: who declares the blocks (Game.BlockChooser).
+            ChooseBlocks => new Self(),
             MustBeBlocked lure => lure.Objects ?? new Self(),
             AssignsDamageByToughness doran => doran.Objects ?? new Self(),
             StationsByToughness stations => stations.Objects ?? new Self(),

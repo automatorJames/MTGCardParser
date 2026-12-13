@@ -120,6 +120,8 @@ public sealed record EnteredBlocking(ObjectId Object, ObjectId Attacker) : GameE
 
 public sealed record BlockRequired(BlockRequirement Requirement) : GameEvent;
 
+public sealed record BlockChooserSet(BlockChoice Choice) : GameEvent;
+
 public sealed record SpeedChanged(PlayerId Player, int Speed, int Turn) : GameEvent;
 
 public sealed record ModesChosen(PlayerId Player, ImmutableList<int> Modes, ObjectId? Source = null) : GameEvent;
@@ -569,6 +571,9 @@ public static class Reducer
 
             case BlockRequired required:
                 return state with { BlockRequirements = state.BlockRequirementList.Add(required.Requirement) };
+
+            case BlockChooserSet blockChooser:
+                return state with { BlockChoices = (state.BlockChoices ?? ImmutableList<BlockChoice>.Empty).Where(x => x.Turn == state.Turn).ToImmutableList().Add(blockChooser.Choice) };
 
             case SpeedChanged speed:
                 return state.WithPlayer(state.Player(speed.Player) with { Speed = speed.Speed, SpeedRaisedOnTurn = speed.Turn });

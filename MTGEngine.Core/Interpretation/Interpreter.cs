@@ -2549,6 +2549,9 @@ public static class Interpreter
                         game.Emit(new BlockRequired(new BlockRequirement(blocker, attacker, state.Turn)));
                 return ctx;
             }
+            case ChooseBlocks chooseBlocks:
+                return ChooseBlocksFor(chooseBlocks, ctx);
+
             case MustBlock mustBlock:
             {
                 var until = UntilTurn(mustBlock.Duration, state, ctx.Controller) ?? state.Turn;
@@ -4223,6 +4226,14 @@ public static class Interpreter
     }
 
     public static string Describe(IrNode node) => node?.GetType().Name ?? "nothing";
+
+    /// <summary>"You choose which creatures block this combat": the chooser declares the blocks in this turn's combats (Game.BlockChooser).</summary>
+    static EffectContext ChooseBlocksFor(ChooseBlocks choose, EffectContext ctx)
+    {
+        if (Resolver.Players(choose.Chooser, ctx).FirstOrDefault(ctx.Controller) is var chooser)
+            ctx.Game.Emit(new BlockChooserSet(new BlockChoice(chooser, ctx.State.Turn)));
+        return ctx;
+    }
 
     /// <summary>
     /// A lasting condition whose only objects are bound references to <paramref name="target"/> (and no "this"), with them
