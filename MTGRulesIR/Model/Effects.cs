@@ -639,6 +639,12 @@ public sealed record AssignsDamageByToughness(Selector Objects, Duration Duratio
 /// <summary>Creatures whose damage already dealt is healed as new damage is dealt to them ("instead that damage is dealt, but all other damage already dealt to him is healed").</summary>
 public sealed record HealedByNewDamage(Selector Objects) : Effect;
 
+/// <summary>
+/// Planeswalkers that keep a loyalty counter through damage: "if damage dealt to a planeswalker you control of the chosen type would
+/// result in all loyalty counters on it being removed, instead all but one of those counters are removed".
+/// </summary>
+public sealed record KeepsOneLoyalty(Selector Objects) : Effect;
+
 /// <summary>Creatures that, with negative power, assign combat damage as though their power were positive.</summary>
 public sealed record AssignsDamageAsThoughPowerPositive(Selector Objects) : Effect;
 

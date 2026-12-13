@@ -664,6 +664,9 @@ public sealed record Characteristics(
                 case HealedByNewDamage:
                     restrictions.Add("HealedByNewDamage");
                     break;
+                case KeepsOneLoyalty:
+                    restrictions.Add("KeepsOneLoyalty");
+                    break;
                 case AssignsDamageAsThoughUnblocked:
                     restrictions.Add("AssignsDamageAsThoughUnblocked");
                     break;
@@ -1062,6 +1065,7 @@ public sealed record Characteristics(
             StationsByToughness => [effect],
             AssignsDamageAsThoughPowerPositive => [effect],
             HealedByNewDamage => [effect],
+            KeepsOneLoyalty => [effect],
             TransformsInsteadOfDying => [effect],
             ExilesInsteadOfPayingLife => [effect],
             ExhaustAgain => [effect],
@@ -1148,6 +1152,7 @@ public sealed record Characteristics(
             StationsByToughness stations => stations.Objects ?? new Self(),
             AssignsDamageAsThoughPowerPositive positive => positive.Objects ?? new Self(),
             HealedByNewDamage healed => healed.Objects ?? new Self(),
+            KeepsOneLoyalty kept => kept.Objects ?? new Self(),
             TransformsInsteadOfDying saved => saved.Objects ?? new Self(),
             ExilesInsteadOfPayingLife => new Self(),
             ExhaustAgain => new Self(),

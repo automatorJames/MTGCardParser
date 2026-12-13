@@ -63,6 +63,12 @@ public static class Choices
             "CardType" => _cardTypes,
             "PermanentType" => ["Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"],
             "OddOrEven" => ["Odd", "Even"],
+            // "Choose a planeswalker type": those of the planeswalkers in the game, the chooser's own first.
+            "PlaneswalkerType" => state.Objects.Values.Where(x => x.Card.IsPlaneswalker)
+                .SelectMany(x => x.Card.Subtypes.Select(t => (Type: t, Mine: x.Owner == chooser)))
+                .GroupBy(x => x.Type)
+                .OrderByDescending(g => g.Count(x => x.Mine)).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => g.Key),
             "CreatureType" => state.Objects.Values.Where(x => x.Card.IsCreature || x.Card.Types.Contains("Kindred"))
                 .SelectMany(x => x.Card.Subtypes.Select(t => (Type: t, Mine: x.Owner == chooser)))
                 .GroupBy(x => x.Type)
@@ -104,7 +110,7 @@ public static class Choices
         {
             case "OfTheChosenType" or "OfThatType" or "OfTheChosenCreatureType":
             {
-                var chosen = holder?.Chosen("CreatureType") ?? holder?.Chosen("LandType") ?? holder?.Chosen("CardType");
+                var chosen = holder?.Chosen("CreatureType") ?? holder?.Chosen("LandType") ?? holder?.Chosen("CardType") ?? holder?.Chosen("PlaneswalkerType");
                 // "That player chooses artifact, creature, land, or non-aura enchantment. All nontoken permanents of that type …"
                 if (chosen == NonAuraEnchantment)
                     return traits.Types.Contains("Enchantment") && !traits.Subtypes.Contains("Aura");
