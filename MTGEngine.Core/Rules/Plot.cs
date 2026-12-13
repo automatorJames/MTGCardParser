@@ -102,8 +102,10 @@ public sealed partial class Game
     /// <summary>The ways <paramref name="obj"/> in the hand could be cast for a keyword's cost now.</summary>
     IEnumerable<LegalAction> KeywordCastActions(GameObject obj, PlayerId player)
     {
+        // With what a permanent gives it where it is ("red creature cards in your hand have warp {2}{r}").
+        var granted = WithGranted(obj);
         foreach (var (keyword, index, _) in _keywordCasts)
-            if (KeywordCostFor(KeywordCost(obj.Card, keyword), player, keyword) is { } cost && (index == EmergeCast ? EmergeFodder(obj, player, cost).Count > 0 : AdditionalPayable(cost, player, obj.Id, 0) && KeywordCastPayable(obj, player, cost))
+            if (KeywordCostFor(KeywordCost(granted, keyword), player, keyword) is { } cost && (index == EmergeCast ? EmergeFodder(obj, player, cost).Count > 0 : AdditionalPayable(cost, player, obj.Id, 0) && KeywordCastPayable(obj, player, cost))
                 && (index != BestowCast || TargetsAvailable([_bestowSlot], player, obj.Id)) && (index != MutateCast || TargetsAvailable([_mutateSlot], player, obj.Id))
                 && (index != WebSlingingCast || AdditionalPayable(_webSlingingReturn, player, obj.Id, 0)) && KeywordCastAllowed(index, player, obj.Card))
                 yield return new CastSpell(obj.Id, 0, Alternative: index);
