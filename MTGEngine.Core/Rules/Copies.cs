@@ -71,12 +71,18 @@ public sealed partial class Game
     /// of those creatures": a spell with one target slot, copied once for each legal target for it that <paramref name="among"/>
     /// takes in, other than what it targets now, each copy aimed at one of them.
     /// </summary>
-    public ImmutableList<ObjectId> CopyForEachTarget(ObjectId spell, PlayerId controller, Func<TargetRef, bool> among)
+    public ImmutableList<ObjectId> CopyForEachTarget(ObjectId spell, PlayerId controller, Func<TargetRef, bool> among, bool chooseOne = false)
     {
         var item = State.Stack.LastOrDefault(x => x.Spell == spell);
         if (item is null || TargetSlots.Of(item.Effects).ToList() is not [var slot])
             return [];
         var others = TargetSlots.Candidates(slot, this, controller, item.Source).Where(x => !item.Targets.Contains(x) && among(x)).ToList();
+        // "Choose one of those creatures. Copy that spell. The copy targets the chosen creature": one copy, for the one chosen.
+        if (chooseOne && others.Count > 1)
+        {
+            var offered = others.ToImmutableList();
+            others = [Decide(new ChooseTargets(controller, "Choose the copy's target", offered, 1, 1)).FirstOffered(offered, offered[0])];
+        }
         List<ObjectId> copies = [];
         foreach (var target in others)
             foreach (var copy in CopySpell(spell, controller, 1, false))

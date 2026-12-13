@@ -2853,7 +2853,8 @@ public static class Interpreter
                     {
                         // "For each other creature you control that the spell could target": judged as the copier sees it.
                         var judged = ctx with { Controller = copier };
-                        copies.AddRange(game.CopyForEachTarget(spell, copier, target => AmongTargets(each, target, judged)).Select(TargetRef.Of));
+                        copies.AddRange(game.CopyForEachTarget(spell, copier, target => AmongTargets(each, target, judged),
+                            chooseOne: each is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 } }).Select(TargetRef.Of));
                     }
                     else
                         foreach (var one in copiers)
