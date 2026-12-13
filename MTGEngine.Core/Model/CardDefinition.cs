@@ -47,6 +47,7 @@ public sealed record CardDefinition(
             .Select(x => spell && x is TriggeredAbility { Trigger: PhaseEvent, If: null } later && !Triggers.WorksWhileSuspended(later) && !Triggers.WorksFromExile(later) ? new SpellAbility(new Delayed(later.Trigger, later.Effect)) : x)
             .SelectMany(x => spell ? new[] { x } : AsStatics(x))))).ToImmutableList();
         abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
+        abilities = abilities.Select(TokenCopyPronouns).ToImmutableList();
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
         var keywords = abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet();
@@ -580,6 +581,39 @@ public sealed record CardDefinition(
             _ => null,
         };
     }
+
+    /// <summary>
+    /// "Create a token that's a copy of target creature you control. It gains haste. Sacrifice it at the beginning of the next end
+    /// step": after the copy is made, "it" is the token, though the lowering binds the pronoun to the creature copied. In a sequence,
+    /// a later "it" or "them" naming what a token copy was made of names what the step before made instead ("that card", "that
+    /// creature" still mean the original).
+    /// </summary>
+    static Ability TokenCopyPronouns(Ability ability) =>
+        (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(ability, node =>
+        {
+            if (node is not Sequence { Steps: var steps } sequence || !steps.Any(x => x is CreateTokens { Token: TokenCopy { Of: Selector { } } }))
+                return node;
+            string copied = null;
+            var changed = false;
+            var rewritten = new List<Effect>();
+            foreach (var step in steps)
+            {
+                var now = copied is null ? step : (Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(step, inner =>
+                    inner is Reference { Text: "it" or "them" } pronoun && pronoun.Binding == copied ? pronoun with { Binding = null } : inner);
+                changed |= !ReferenceEquals(now, step);
+                rewritten.Add(now);
+                if (step is CreateTokens { Token: TokenCopy { Of: var of } } && BindingOf(of) is { } binding)
+                    copied = binding;
+            }
+            return changed ? sequence with { Steps = rewritten } : node;
+        });
+
+    static string BindingOf(Selector selector) => selector switch
+    {
+        ObjectSelector { Binding: { } binding } => binding,
+        Reference { Binding: { } binding } => binding,
+        _ => null,
+    };
 
     /// <summary>
     /// A granted ability as a card's own is read: "the creature gains 'this creature doesn't untap during your untap step if it has a
