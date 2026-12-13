@@ -201,7 +201,7 @@ public enum ExileManner { InsteadOfAnywhereElse }
 public enum Provenance { Found, TheRest, Chosen }
 
 /// <summary>A qualifier setting objects apart from others on the line: "another", "named {this}", "or tied".</summary>
-public enum Distinction { Other, NamedThis, OrTied, BeyondTheFirst, NotOnTheBattlefield }
+public enum Distinction { Other, NamedThis, OrTied, BeyondTheFirst, NotOnTheBattlefield, WouldDestroyLandYouControl }
 
 /// <summary>How a choice is made: "at random".</summary>
 public enum Manner { AtRandom }

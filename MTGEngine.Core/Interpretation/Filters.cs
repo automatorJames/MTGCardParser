@@ -279,6 +279,33 @@ public static class Filters
     [ThreadStatic] internal static HashSet<ObjectId> DeclaringAttackers;
     [ThreadStatic] internal static HashSet<ObjectId> DeclaringBlockers;
 
+    /// <summary>
+    /// Whether a spell would destroy a land <paramref name="you"/> control: a Destroy among its effects that targets one, or whose
+    /// objects, untargeted, include one.
+    /// </summary>
+    static bool WouldDestroyLandOf(GameState state, GameObject spell, PlayerId you)
+    {
+        if (spell.Zone != Zone.Stack)
+            return false;
+        var lands = state.Battlefield.Where(x => x.Controller == you && Characteristics.Of(state, x).Types.Contains("Land")).ToList();
+        if (lands.Count == 0)
+            return false;
+        var item = state.Stack.FirstOrDefault(x => x.Source == spell.Id || x.Spell == spell.Id);
+        foreach (var destroy in (item?.Effects ?? [.. spell.Card.SpellEffects]).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Destroy>())
+            switch (destroy.Objects)
+            {
+                case ObjectSelector { Quantifier: Quantifier.Target }:
+                    if (item?.Targets.Any(t => t.IsObject && lands.Any(l => l.Id == t.Object)) == true)
+                        return true;
+                    break;
+                case ObjectSelector { Filter: { } wanted }:
+                    if (lands.Any(l => Matches(state, wanted with { Zone = null }, l, spell.Controller, spell.Id)))
+                        return true;
+                    break;
+            }
+        return false;
+    }
+
     public static bool QualifierMatches(Qualifier qualifier, GameObject obj, Characteristics traits, ObjectId? source, GameState state = null, EffectContext ctx = null)
     {
         var holds = qualifier.Vocabulary switch
@@ -337,6 +364,8 @@ public static class Filters
                 // "The creature with the greatest toughness or tied for it": ties count already (see IsExtreme).
                 nameof(Distinction.OrTied) => true,
                 nameof(Distinction.NotOnTheBattlefield) => obj.Zone != Zone.Battlefield,
+                // "Counter target spell if it would destroy a land you control" (you: the source's controller).
+                nameof(Distinction.WouldDestroyLandYouControl) => state?.Object(source ?? default)?.Controller is { } you && WouldDestroyLandOf(state, obj, you),
                 _ => false,
             },
             "Keyword" => qualifier.Quality switch
