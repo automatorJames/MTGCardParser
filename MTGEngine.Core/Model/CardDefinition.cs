@@ -53,6 +53,10 @@ public sealed record CardDefinition(
         // "Spend only black mana on X": the X of the card's cost is paid in that color.
         if (cost.X > 0 && abilities.OfType<XManaOnly>().FirstOrDefault() is { } only && Enum.TryParse<Color>(only.Color, out var paidIn))
             cost = cost with { XColor = paidIn };
+        // "Spend only black and/or red mana on x": any of those colors.
+        else if (cost.X > 0 && abilities.OfType<XManaOnly>().FirstOrDefault() is { Color: { } several } && several.Split('/') is { Length: > 1 } names
+            && names.Select(n => Enum.TryParse<Color>(n, out var c) ? c : (Color?)null).ToList() is var parsed && parsed.All(c => c is not null))
+            cost = cost with { XColors = [.. parsed.Select(c => c.Value)] };
         // "You may cast this spell as though it had flash" on a permanent card: it has flash for casting purposes.
         if (abilities.Any(a => a is StaticAbility { Effect: CastAsThoughFlash { Spells: Self, Extra: null }, While: null }))
             keywords = keywords.Add("Flash");

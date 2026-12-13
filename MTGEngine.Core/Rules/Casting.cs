@@ -1013,6 +1013,7 @@ public sealed partial class Game
             TwoOrColor = null,
             Phyrexian = null,
             XColor = null,
+            XColors = default,
             Colorless = anyType ? 0 : cost.Colorless,
             Snow = anyType ? 0 : cost.Snow,
         };
@@ -1069,7 +1070,8 @@ public sealed partial class Game
             Hybrid = cost.Hybrid.Select(_ => only).ToImmutableList(),
             TwoOrColor = cost.TwoOrColor?.Select(_ => kept).ToImmutableList(),
             Phyrexian = cost.Phyrexian?.Select(_ => only).ToImmutableList(),
-            XColor = cost.XColor is null ? null : kept,
+            XColor = cost.XColor is null && cost.XColors.IsDefaultOrEmpty ? null : kept,
+            XColors = default,
         };
     }
 

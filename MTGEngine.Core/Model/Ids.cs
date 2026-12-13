@@ -76,7 +76,7 @@ public static class Colors
 /// <see cref="TwoOrColor"/> are the symbols like {2/U}: one mana of that color or two of any kind, each two toward the mana value.
 /// </summary>
 public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Colored, ImmutableList<ImmutableArray<Color>> Hybrid, int X = 0, int Colorless = 0, int Snow = 0, ImmutableList<Color> TwoOrColor = null, Color? XColor = null,
-    ImmutableList<ImmutableArray<Color>> Phyrexian = null, int Life = 0)
+    ImmutableList<ImmutableArray<Color>> Phyrexian = null, int Life = 0, ImmutableArray<Color> XColors = default)
 {
     /// <summary>The {2/U}-like symbols; never null.</summary>
     public ImmutableList<Color> TwoOrColors => TwoOrColor ?? ImmutableList<Color>.Empty;
@@ -199,9 +199,12 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
     public bool IsFree => ManaValue == 0 && X == 0;
 
     /// <summary>This cost with each X worth <paramref name="x"/> generic mana, or that much of the one color X must be paid in ("spend only black mana on x").</summary>
+    // XColors: X paid in any of those colors ("spend only black and/or red mana on x"), each as a hybrid symbol.
     public ManaCost WithX(int x) =>
         XColor is { } only
             ? this with { Colored = X * x > 0 ? Colored.SetItem(only, Colored.GetValueOrDefault(only) + X * x) : Colored, X = 0, XColor = null }
+            : !XColors.IsDefaultOrEmpty
+            ? this with { Hybrid = Hybrid.AddRange(Enumerable.Repeat(XColors, X * x)), X = 0, XColors = default }
             : this with { Generic = Generic + X * x, X = 0 };
 
     /// <summary>This cost and <paramref name="other"/> together: kicker, additional costs.</summary>
@@ -212,7 +215,7 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
             colored[color] = colored.GetValueOrDefault(color) + amount;
         return new ManaCost(Generic + other.Generic, colored.ToImmutable(), Hybrid.AddRange(other.Hybrid), X + other.X, Colorless + other.Colorless, Snow + other.Snow,
             TwoOrColors.Count + other.TwoOrColors.Count > 0 ? TwoOrColors.AddRange(other.TwoOrColors) : null, XColor ?? other.XColor,
-            Phyrexians.Count + other.Phyrexians.Count > 0 ? Phyrexians.AddRange(other.Phyrexians) : null, Life + other.Life);
+            Phyrexians.Count + other.Phyrexians.Count > 0 ? Phyrexians.AddRange(other.Phyrexians) : null, Life + other.Life, XColors.IsDefaultOrEmpty ? other.XColors : XColors);
     }
 
     /// <summary>
@@ -242,7 +245,7 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
             twoOr.Remove(color);
         var phyrexian = Less(Phyrexians, other.Phyrexians);
         return new ManaCost(Math.Max(0, Generic - other.Generic), colored.ToImmutable(), Less(Hybrid, other.Hybrid), Math.Max(0, X - other.X), Math.Max(0, Colorless - other.Colorless),
-            Math.Max(0, Snow - other.Snow), twoOr.Count > 0 ? twoOr.ToImmutableList() : null, X > other.X ? XColor : null, phyrexian.Count > 0 ? phyrexian : null, Life);
+            Math.Max(0, Snow - other.Snow), twoOr.Count > 0 ? twoOr.ToImmutableList() : null, X > other.X ? XColor : null, phyrexian.Count > 0 ? phyrexian : null, Life, X > other.X ? XColors : default);
     }
 
     /// <summary>This cost with <paramref name="amount"/> more generic mana, or less when negative (never below none: reductions only take generic mana).</summary>
