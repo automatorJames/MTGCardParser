@@ -504,6 +504,12 @@ public sealed record BidLife(Quantity Opening = null, Selector Bidders = null, s
 /// </summary>
 public sealed record SecretNumbers(string Binding = null) : Effect;
 
+/// <summary>
+/// "Starting with you, each player may pay any amount of life. Repeat this process until no one pays life." Then, for each player, what
+/// follows (<paramref name="Then"/>) with X the life that player paid this way ("creates a 1/1 black rat creature token for each 1 life").
+/// </summary>
+public sealed record PayLifeRounds(Effect Then) : Effect;
+
 /// <summary>A life total set to an amount: "target player's life total becomes 20".</summary>
 public sealed record SetLifeTotal(Selector Player, Quantity Amount) : Effect;
 

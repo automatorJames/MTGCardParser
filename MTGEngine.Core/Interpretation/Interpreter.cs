@@ -865,6 +865,35 @@ public static class Interpreter
                 return ctx;
             }
 
+            // Rounds of paying life, in turn order from you, until a round in which no one pays; then each player's part, X what they paid.
+            // (Paying all of one's life is legal but loses the game, and isn't offered: a narrower but legal choice.)
+            case PayLifeRounds rounds:
+            {
+                var order = new List<PlayerId> { ctx.Controller };
+                for (var next = state.NextInTurnOrder(ctx.Controller); next != ctx.Controller && order.Count < state.Players.Length; next = state.NextInTurnOrder(next))
+                    order.Add(next);
+                var paid = order.ToDictionary(p => p, _ => 0);
+                for (var round = 0; round < 20; round++)
+                {
+                    var anyone = false;
+                    foreach (var payer in order)
+                    {
+                        var most = Math.Max(0, game.State.Player(payer).Life - 1);
+                        var amount = most == 0 ? 0 : Math.Clamp(game.Decide(new ChooseNumber(payer, "Pay how much life", 0, most)).Number, 0, most);
+                        if (amount <= 0)
+                            continue;
+                        game.ChangeLife(payer, -amount, "cost");
+                        paid[payer] += amount;
+                        anyone = true;
+                    }
+                    if (!anyone)
+                        break;
+                }
+                foreach (var payer in order)
+                    Execute(rounds.Then, ctx with { Controller = payer, Acting = payer, X = paid[payer], LastAmount = paid[payer] });
+                return ctx;
+            }
+
             case NoteManaType:
                 if (ctx.Source is { } manaNoter && ctx.SpentColors is { Count: > 0 } spentTypes)
                     game.Emit(new ChoiceRecorded(manaNoter, "Color", spentTypes.First().ToString()));
