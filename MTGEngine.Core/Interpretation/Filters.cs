@@ -662,6 +662,9 @@ public static class Filters
             }
             case Related { Relation: Relation.Among } related when ctx is not null:
                 return Resolver.Objects(related.To, ctx).Contains(obj.Id);
+            // "To activate those abilities" (the ones this creature has gained, Drana and Linvala): the source itself, with or without an effect's context.
+            case Related { Relation: Relation.Is, To: Self }:
+                return source == obj.Id;
             case Related { Relation: Relation.Is } related when ctx is not null:
                 return Resolver.Objects(related.To, ctx).Contains(obj.Id);
             case QualifierChoice choice:
