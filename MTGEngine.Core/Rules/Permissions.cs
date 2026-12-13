@@ -325,7 +325,9 @@ public sealed partial class Game
         from is { Player: PlayerSelector { Kind: PlayerKind.You }, Free: false, Plays.Count: > 0 }
         && from.Duration is null or While or DuringPhase { Phase: { Phase: "Turn", Whose: PlayerSelector { Kind: PlayerKind.You } } }
         && (from.Using is null || LifeForMana(from.Using) || from.Using is PayMana && from.Plays.All(x => x.What is Self)
-            || AdditionalFor(from.Using) is not null && from.From?.Zone is nameof(Zone.Graveyard) or nameof(Zone.Library) && from.Plays.All(x => x.What is ObjectSelector or Self))
+            || AdditionalFor(from.Using) is not null && from.From?.Zone is nameof(Zone.Graveyard) or nameof(Zone.Library) && from.Plays.All(x => x.What is ObjectSelector or Self)
+            // "From among cards you own exiled with this creature by removing three counters … in addition to paying their other costs".
+            || AdditionalFor(from.Using) is not null && from.From is null && ExiledWithThis(from.Among) && from.Plays.All(x => x.What is ObjectSelector))
         && (from.From is { Zone: nameof(Zone.Library), Position: "Top" } && from.Plays.All(x => x.What is ObjectSelector)
             || from.From?.Zone is nameof(Zone.Graveyard) or nameof(Zone.Exile) && from.Plays.All(x => x.What is Self or ObjectSelector)
             // "You may play lands and cast spells from among cards exiled with this creature."
@@ -489,7 +491,7 @@ public sealed partial class Game
                 foreach (var link in State.ExileLinkList.Where(x => x.Source == source.Id).ToList())
                     if (State.Object(link.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == link.CardZoneChanges && among.Plays.Any(x => PlayableBy(x, card, player, source.Id))
                         && (!theirOwn || (link.By ?? card.Owner) == player) && (!thisTurn || State.ThisTurnEventList.OfType<ZoneMoved>().Any(x => x.Object == link.Card && x.To == Zone.Exile)))
-                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Once: once ? source.Id : null), card);
+                        yield return (new PlayPermission(card.Id, player, card.ZoneChangeCount, null, among.Free, ForLife: LifeForMana(among.Using), Extra: AdditionalFor(among.Using), Once: once ? source.Id : null), card);
             }
             else if (ExiledPlayPermission(effect) is var (playExiled, anyMana) && source.Controller == player)
             {
