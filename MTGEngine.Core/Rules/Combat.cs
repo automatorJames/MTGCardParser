@@ -630,6 +630,11 @@ public sealed partial class Game
     /// <summary>The creatures dealt combat damage so far in this combat damage step's one simultaneous event (Game.HealedByNewDamage).</summary>
     readonly HashSet<ObjectId> _combatDamaged = [];
 
+    /// <summary>Whether <paramref name="defender"/> assigns the combat damage of creatures attacking them (DefenderAssignsCombatDamage).</summary>
+    static bool DefenderAssigns(GameState state, PlayerId defender) =>
+        Characteristics.ActiveStatics(state).Any(x => x.Effect is DefenderAssignsCombatDamage assigns
+            && Resolver.Players(state, assigns.Player ?? new PlayerSelector(PlayerKind.You), x.Source.Controller, x.Source.Id).Contains(defender));
+
     void DealCombatDamage(bool first)
     {
         _combatDamaged.Clear();
@@ -695,6 +700,30 @@ public sealed partial class Game
                 // A blocked creature stays blocked when its blockers are gone; only trample gets its damage through.
                 if (!History.WasBlocked(state, attacker.Id) || tramples)
                     ToWhatItAttacks(attacker, traits, power);
+                continue;
+            }
+
+            // "Rather than the attacking player, you assign the combat damage of each creature attacking you. You can divide that
+            // creature's combat damage as you choose among any of the creatures blocking it": the defending player divides it, each
+            // blocker but the last given what they choose (with trample, at least lethal to each, the rest to what it attacks).
+            if (AttackTargetOf(state, attacker) is { IsPlayer: true } defending && DefenderAssigns(state, defending.Player.Value))
+            {
+                var left = power;
+                for (var i = 0; i < blockers.Count && left > 0; i++)
+                {
+                    var blocker = blockers[i];
+                    var lethalTo = Math.Max(0, LethalThreshold(Characteristics.Of(state, blocker)) - blocker.Damage);
+                    if (traits.HasKeyword("Deathtouch"))
+                        lethalTo = Math.Min(lethalTo, 1);
+                    var least = tramples ? Math.Min(left, Math.Max(lethalTo, 1)) : 0;
+                    var given = i == blockers.Count - 1 && !tramples ? left
+                        : Math.Clamp(Decide(new ChooseNumber(defending.Player.Value, $"Assign how much of {attacker.Card.Name}'s {left} damage to {blocker.Card.Name}", least, left)).Number, least, left);
+                    if (given > 0)
+                        assignments.Add((attacker.Id, TargetRef.Of(blocker.Id), given));
+                    left -= given;
+                }
+                if (left > 0 && tramples)
+                    ToWhatItAttacks(attacker, traits, left);
                 continue;
             }
 

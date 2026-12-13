@@ -659,6 +659,12 @@ public sealed record ManaDoesntEmpty(Duration Duration = null) : Effect;
 /// <param name="Then">"… on the battlefield with a luck counter on it. If you do, exile a card from your hand": what follows, done for the card.</param>
 public sealed record BeginGameOnBattlefield(bool NotStartingPlayer = false, Effect Then = null) : Effect;
 
+/// <summary>
+/// "Rather than the attacking player, you assign the combat damage of each creature attacking you. You can divide that creature's combat
+/// damage as you choose among any of the creatures blocking it": the defending player named divides each blocked attacker's damage.
+/// </summary>
+public sealed record DefenderAssignsCombatDamage(Selector Player) : Effect;
+
 /// <summary>Creatures that assign combat damage by their toughness rather than their power (the Doran rule).</summary>
 public sealed record AssignsDamageByToughness(Selector Objects, Duration Duration = null) : Effect;
 

@@ -1,0 +1,2 @@
+// Batch 554: Defensive Formation.
+{"Card": "Defensive Formation", "Text": "rather than the attacking player, you assign the combat damage of each creature attacking you. you can divide that creature's combat damage as you choose among any of the creatures blocking it.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "DefenderAssignsCombatDamage", "Player": {"$kind": "PlayerSelector", "Kind": "You"}}}], "Note": "You divide the combat damage of each blocked creature attacking you among its blockers."}
