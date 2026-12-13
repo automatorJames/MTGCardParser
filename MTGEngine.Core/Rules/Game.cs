@@ -1792,6 +1792,16 @@ public sealed partial class Game
                     continue;
                 if (mod.Condition is not null && Conditions.Evaluate(mod.Condition, ctx) != true)
                     continue;
+                // Drought: as many swamps as there are black symbols in the ability's activation costs.
+                if (PerBlackSymbol(mod))
+                {
+                    var activated = Characteristics.AbilitiesOf(State, source).OfType<ActivatedAbility>().FirstOrDefault(a => ReferenceEquals(a.Effect, effect));
+                    var symbols = activated?.Costs.OfType<PayMana>().Sum(m => BlackSymbols(ManaCost.Parse(string.Concat(m.Symbols)))) ?? 0;
+                    if (symbols == 0)
+                        continue;
+                    var sacrifice = (Sacrifice)((ActionCost)extra).Action;
+                    extra = new ActionCost(sacrifice with { Objects = ((ObjectSelector)sacrifice.Objects) with { Quantifier = Quantifier.Count, Count = new Fixed(symbols) } });
+                }
                 extras.Add(extra);
             }
         }

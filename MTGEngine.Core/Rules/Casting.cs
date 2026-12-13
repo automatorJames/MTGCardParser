@@ -434,6 +434,13 @@ public sealed partial class Game
         }
         // "As an additional cost to cast green permanent spells, you may pay 2 life. Those spells cost {g} less to cast if you paid life this way."
         total = TakeLifeForMana(obj, player, total, actions, options);
+        // Drought: "spells cost an additional 'sacrifice a swamp' to cast for each black mana symbol in their mana costs".
+        foreach (var sacrifice in StandingSacrifices(obj.Card.ManaCost, player))
+        {
+            if (!AdditionalPayable(sacrifice, player, id, 0))
+                return;
+            actions.Add(sacrifice.Action);
+        }
         // "Spells your opponents cast that target this creature cost an additional 3 life to cast" (Terror of the Peaks).
         var standingLife = StandingAdditionalLife(obj, player, bySelector);
         if (standingLife > 0)
@@ -550,7 +557,7 @@ public sealed partial class Game
         // "Each instant and sorcery spell you cast costs {1} less to cast for each creature it targets": affordable if
         // the targets it could be cast with would bring it within reach (the cost is judged again with those chosen).
         return (Affords(PossibleTargets(obj, player)) || ReducedByTargets(player) && KindestTargets(obj, player) is { } kindest && Affords(kindest))
-            && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0));
+            && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
     }
 
     /// <summary>Whether the life a spell's costs ask for with these targets ("3 life more to cast for each target") is more than its caster can pay.</summary>
@@ -684,7 +691,7 @@ public sealed partial class Game
         var mana = new[] { alternative.Cost, alternative.Additional }.OfType<PayMana>().Aggregate(ManaCost.Free, (sum, m) => sum.Plus(ManaCost.Parse(string.Concat(m.Symbols))));
         return ManaPayment.CanPay(State, player, mana.Plus(RequiredAdditionalMana(obj.Card)), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj))
             && new[] { alternative.Cost, alternative.Additional }.Where(c => c is not null and not MTGRulesIR.Model.PayMana).All(c => AdditionalPayable(c, player, obj.Id, 0))
-            && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0));
+            && AdditionalCostsOf(obj.Card).All(cost => AdditionalPayable(cost, player, obj.Id, 0)) && StandingSacrificesPayable(obj, player);
     }
 
     /// <summary>
@@ -828,6 +835,33 @@ public sealed partial class Game
         cost is { Spells: ObjectSelector, Cost: ActionCost { Action: Optional { Effect: PayCost { Cost: PayAnyAmount { Resource: "Mana", Most: null } } } } };
 
     const string EvidenceOfTargetsOption = "EvidenceOfTargets";
+
+    /// <summary>The black mana symbols in a cost: {b}, hybrid and phyrexian ones with black, {2/b}.</summary>
+    public static int BlackSymbols(ManaCost cost) =>
+        cost.Colored.GetValueOrDefault(Color.Black) + cost.Hybrid.Count(h => h.Contains(Color.Black)) + cost.TwoOrColors.Count(c => c == Color.Black)
+        + (cost.Phyrexian ?? []).Count(p => p.Contains(Color.Black));
+
+    /// <summary>A permanent's "… cost an additional 'sacrifice a swamp' … for each black mana symbol in their … costs" (Drought).</summary>
+    public static bool PerBlackSymbol(CostModification mod) =>
+        mod is { PerEach: Special { Kind: "BlackManaSymbols" }, ExtraCost: ActionCost { Action: Sacrifice { Objects: ObjectSelector } } };
+
+    /// <summary>The extra sacrifices a cost with black symbols takes, as one Sacrifice of that many for each permanent that says so.</summary>
+    internal IEnumerable<ActionCost> StandingSacrifices(ManaCost cost, PlayerId player, string action = "Cast")
+    {
+        var black = BlackSymbols(cost);
+        if (black == 0)
+            yield break;
+        foreach (var holder in State.Battlefield.Where(x => !x.FaceDown).ToList())
+            foreach (var mod in Characteristics.AbilitiesOf(State, holder).OfType<StaticAbility>().Select(x => x.Effect).OfType<CostModification>().Where(m => m.Action == action && PerBlackSymbol(m)))
+            {
+                var extra = (ActionCost)mod.ExtraCost;
+                var sacrifice = (Sacrifice)extra.Action;
+                yield return extra with { Action = sacrifice with { Objects = ((ObjectSelector)sacrifice.Objects) with { Quantifier = Quantifier.Count, Count = new Fixed(black) } } };
+            }
+    }
+
+    bool StandingSacrificesPayable(GameObject obj, PlayerId player) =>
+        StandingSacrifices(obj.Card.ManaCost, player).All(cost => AdditionalPayable(cost, player, obj.Id, 0));
 
     /// <summary>"Collect evidence X, where X is the total mana value of the permanents this spell targets" (Urgent Necropsy).</summary>
     public static bool EvidenceOfTargets(Effect action) =>
