@@ -171,8 +171,21 @@ public sealed partial class Game
         foreach (var player in State.PlayerIds)
         {
             var taken = 0;
-            while (taken < handSize && !Decide(new YesNo(player, KeepPrompt + (taken == 0 ? "" : $" (mulligans taken: {taken})"))).Yes)
+            while (true)
             {
+                // "Any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw
+                // that many cards": asked before each keep, and not a mulligan (no card goes to the bottom for it).
+                if (State.Player(player).Hand.Select(State.Object).FirstOrDefault(x => x is not null && x.Card.Abilities.Any(a => a is StaticAbility { Effect: ExileHandWhenYouCouldMulligan })) is { } powder
+                    && Decide(new YesNo(player, $"Exile your hand with {powder.Card.Name}, then draw that many cards?")).Yes)
+                {
+                    var exiled = State.Player(player).Hand.ToList();
+                    foreach (var id in exiled)
+                        MoveToZone(id, Zone.Exile);
+                    Draw(player, exiled.Count);
+                    continue;
+                }
+                if (taken >= handSize || Decide(new YesNo(player, KeepPrompt + (taken == 0 ? "" : $" (mulligans taken: {taken})"))).Yes)
+                    break;
                 taken++;
                 foreach (var id in State.Player(player).Hand.ToList())
                     MoveToZone(id, Zone.Library);

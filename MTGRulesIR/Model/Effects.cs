@@ -659,6 +659,12 @@ public sealed record ManaDoesntEmpty(Duration Duration = null) : Effect;
 /// <param name="Then">"… on the battlefield with a luck counter on it. If you do, exile a card from your hand": what follows, done for the card.</param>
 public sealed record BeginGameOnBattlefield(bool NotStartingPlayer = false, Effect Then = null) : Effect;
 
+/// <summary>
+/// "Any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that many cards":
+/// offered with each mulligan decision while the card is in the hand, and not a mulligan itself.
+/// </summary>
+public sealed record ExileHandWhenYouCouldMulligan : Effect;
+
 /// <summary>"Black and/or red permanents and spells are colorless sources of damage": as they deal damage, the sources named have no color.</summary>
 public sealed record DamageSourcesColorless(Selector Sources) : Effect;
 
