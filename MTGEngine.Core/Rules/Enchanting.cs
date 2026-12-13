@@ -57,7 +57,8 @@ public sealed partial class Game
         var current = attachments.Where(x => x.Zone == Zone.Battlefield && x.AttachedTo is not null).Select(x => x.AttachedTo.Value).ToHashSet();
         var candidates = Resolver.Objects(wanted with { Other = false, Binding = null }, ctx)
             .Where(id => !(wanted.Other && current.Contains(id)))
-            .Select(State.Object).Where(x => x is { Zone: Zone.Battlefield }).ToList();
+            // "Attach this aura to another instant card in a graveyard": a host in the zone the selector names.
+            .Select(State.Object).Where(x => x is { Zone: Zone.Battlefield } || x is not null && wanted.Filter?.Zone is { Zone: { } named } && Enum.TryParse<Zone>(named, out var zone) && x.Zone == zone).ToList();
         if (wanted.Filter?.With?.OfType<SharedController>().Any(x => x.Which == "WithEarlier") == true && current.Count > 0)
         {
             var controllers = current.Select(id => State.Object(id)?.Controller).ToHashSet();
