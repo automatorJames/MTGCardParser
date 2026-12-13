@@ -3342,6 +3342,10 @@ public sealed partial class Game
             foreach (var lasting in State.Temporary.Where(x => x.Until is not null).ToList())
                 if ((lasting.WhileSource is { } holder ? after.Object(holder) ?? after.LastKnownOf(holder) : null) is { } source && Triggers.Match(lasting.Until, evt, source, after, before) is { Fires: true })
                     Emit(new TemporaryEffectEnded(lasting));
+            // A lasting trigger "for as long as this creature remains tapped" ends as its source untaps or leaves.
+            foreach (var ending in State.DelayedTriggers.Where(x => x.Until is not null).ToList())
+                if ((ending.Source is { } holder ? after.Object(holder) ?? after.LastKnownOf(holder) : null) is { } source && Triggers.Match(ending.Until, evt, source, after, before) is { Fires: true })
+                    Emit(new DelayedTriggerRemoved(ending.Id));
         }
         // "Whenever one or more creatures die" triggers once for all that happened together, and "that many" is how many
         // did (or, of events with an amount of their own, their total).

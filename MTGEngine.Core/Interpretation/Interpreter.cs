@@ -520,8 +520,15 @@ public static class Interpreter
                     return ctx;
                 }
                 // "For the rest of the game, at the beginning of each player's upkeep, that player …": "that player" is whose step it is, not what came before.
-                TargetRef? subject = targets.Count > 0 ? targets[0] : scoped.When is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.EachPlayer } } ? null : ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
-                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, scoped.When, scoped.Effect, ctx.Controller, ctx.Source, subject, expires == -1 ? null : expires, Repeats: scoped.When is not PlayerAction { Action: "Activate" })));
+                // "… at the beginning of each of your draw steps, put a -1/-1 counter on that creature": what the effect names by a binding.
+                var namedBound = MTGRulesIR.Lowering.NodeWalker.Nodes(scoped.Effect).OfType<Reference>().Select(r => r.Binding).Where(b => b is not null).Distinct()
+                    .Select(b => ctx.Binds.TryGetValue(b, out var found) ? found : null).FirstOrDefault(x => x is { Count: > 0 });
+                TargetRef? subject = targets.Count > 0 ? targets[0] : scoped.When is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.EachPlayer } } ? null
+                    : namedBound is { } boundNamed && scoped.When is PhaseEvent ? boundNamed[0] : ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
+                // "For as long as this creature remains tapped, … at the beginning of each of your draw steps, …" ended by its untapping
+                // or leaving the battlefield: the event that ends it, about the source (Game's sweep after each event).
+                var until = lasting.Duration is UntilEvent { Event: ObjectEvent { Subject: Self } endsOn } ? endsOn : null;
+                game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, scoped.When, scoped.Effect, ctx.Controller, ctx.Source, subject, expires == -1 ? null : expires, Repeats: scoped.When is not PlayerAction { Action: "Activate" }, Until: until)));
                 return ctx;
             }
 

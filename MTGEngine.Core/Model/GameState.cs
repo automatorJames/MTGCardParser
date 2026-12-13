@@ -184,7 +184,7 @@ public sealed record LinkedExile(ObjectId Source, int SourceZoneChanges, Immutab
 /// <summary>A trigger set up by an effect: one that fires once ("at the beginning of the next end step, …"), or one that keeps firing until it expires ("until end of turn, whenever …").</summary>
 /// <param name="Subjects">Every object the trigger is about, where its effect speaks of several ("exile each creature … return those cards at the beginning of the next end step").</param>
 /// <param name="Bindings">What the bindings its effect names meant in the ability that set it up ("choose target opponent. … when it regenerates this way, that player may draw a card").</param>
-public sealed record DelayedTrigger(int Id, Event When, Effect Effect, PlayerId Controller, ObjectId? Source, TargetRef? Subject, int? ExpiresAfterTurn, bool Repeats = false, ImmutableList<TargetRef> Subjects = null, int? AtCombat = null, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings = null);
+public sealed record DelayedTrigger(int Id, Event When, Effect Effect, PlayerId Controller, ObjectId? Source, TargetRef? Subject, int? ExpiresAfterTurn, bool Repeats = false, ImmutableList<TargetRef> Subjects = null, int? AtCombat = null, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings = null, Event Until = null);
 
 /// <summary>Mana in a pool that a restriction limits, with the object whose ability made it (for "spend this mana only to activate abilities of artifacts").</summary>
 /// <summary>Mana a player was given by <see cref="Source"/>, as that source was when it made it ("for each mana from a treasure spent to cast it").</summary>
