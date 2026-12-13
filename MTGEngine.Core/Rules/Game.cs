@@ -2262,6 +2262,10 @@ public sealed partial class Game
             xInCost = true;
             var minX = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits xl && xl.Timings.Any(t => t.Kind == "XCantBeZero") ? 1 : 0;
             var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect));
+            // "{x}…, exile x creature cards from your graveyard": no more than there are cards to exile.
+            if (costsPaid.OfType<ActionCost>().Select(c => c.Action).OfType<Exile>().FirstOrDefault(e => e.Objects is ObjectSelector { Quantifier: Quantifier.Count, Count: Variable }) is { Objects: ObjectSelector exiling })
+                most = Math.Min(most, Resolver.Objects(exiling with { Quantifier = Quantifier.All, Count = null },
+                    new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))).Count);
             if (most < minX)
                 return;
             x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", minX, most)).Number, minX, most) : 0;
@@ -2388,7 +2392,8 @@ public sealed partial class Game
                 }
                 case ActionCost { Action: var action }:
                 {
-                    var costCtx = AsCost(() => Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))));
+                    // "Exile x creature cards from your graveyard": the x chosen as it's activated.
+                    var costCtx = AsCost(() => Interpreter.Execute(action, new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x)));
                     paid.AddRange(costCtx.Affected ?? costCtx.Last ?? []);
                     // "Untap a tapped land an opponent controls: add one mana of any type that land could produce": the cost's own names carry over.
                     foreach (var (name, bound) in costCtx.Binds)
@@ -3610,6 +3615,10 @@ public sealed partial class Game
             if ((chosen ?? players.FirstOrDefault()) is { IsPlayer: true } player)
                 Emit(new Attached(id, null, player.Player.Value));
         }
+        // "As this creature transforms into Olag, it becomes a copy of a creature card exiled with it, …": done as it turns.
+        else if (State.Object(id) is { Zone: Zone.Battlefield } changing
+            && Characteristics.AbilitiesOf(State, changing).Select(x => x is EffectLine { Effect: AsThisTransforms { Effect: var asTurns } } ? asTurns : null).FirstOrDefault(x => x is not null) is { } asItTurns)
+            Interpreter.Execute(asItTurns, new EffectContext(this, changing.Controller, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, new Dictionary<string, ImmutableList<TargetRef>>()));
         // A curse turned into a creature (Leeching Lurker) is attached to no one.
         else if (State.Object(id) is { AttachedToPlayer: not null } loosed && !Characteristics.Of(State, loosed).Subtypes.Contains("Aura"))
             Emit(new Attached(id, null));

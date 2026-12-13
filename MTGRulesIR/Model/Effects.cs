@@ -176,6 +176,8 @@ public sealed record TapOrUntap(Selector Objects, Duration During = null) : Effe
 
 /// <summary>"As this permanent transforms into Curse of Leeches, attach it to a player."</summary>
 public sealed record AttachToPlayerAsTransforms() : Effect;
+/// <summary>"As this creature transforms into Olag, it becomes a copy of …": done as the permanent turns to the face that has it.</summary>
+public sealed record AsThisTransforms(Effect Effect) : Effect;
 
 /// <summary>"That player guesses whether the card's mana value is greater than 4": they answer yes or no, and whether they were right is
 /// what "if the player guessed wrong" reads.</summary>
