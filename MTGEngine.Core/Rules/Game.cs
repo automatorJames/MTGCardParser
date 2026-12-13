@@ -2677,7 +2677,8 @@ public sealed partial class Game
         var spentColorless = usable.Colorless - remaining.Colorless;
         // "The amount of {s} spent to cast this spell": the mana the snow sources tapped for it made, as far as it was spent.
         var snowSpent = Math.Min(plan.Where(x => x.Source.Snow && !x.Source.Delve).Sum(x => x.Source.Amount), spent.Values.Sum() + spentColorless);
-        _lastSpent = new ManaPool(spent.Where(x => x.Value > 0).ToImmutableDictionary(), spentColorless, snowSpent);
+        var snowColors = plan.Where(x => x.Source.Snow && !x.Source.Delve && x.Color is { } c && spent.GetValueOrDefault(c) > 0).Select(x => x.Color.Value).ToImmutableHashSet();
+        _lastSpent = new ManaPool(spent.Where(x => x.Value > 0).ToImmutableDictionary(), spentColorless, snowSpent, snowColors.IsEmpty ? null : snowColors);
         // "Spend only mana produced by basic lands to cast this spell": the mana spent is theirs.
         var onlyFrom = ManaPayment.OnlyFrom(purpose);
         var (spentFrom, originsLeft) = SpendOrigins(State.Player(player).OriginList, spent, spentColorless,

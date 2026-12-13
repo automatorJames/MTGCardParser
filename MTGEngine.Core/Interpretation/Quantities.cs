@@ -788,7 +788,9 @@ public static class Conditions
                 if (objects.Count == 0)
                     return false;
                 var pool = objects[0].SpentToCast;
-                var amount = spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : colorName == "Snow" ? pool.Snow : 0 : pool.Total;
+                // "If {s} of any of that spell's colors was spent to cast it": how many of its colors snow mana was.
+                var amount = spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : colorName == "Snow" ? pool.Snow
+                    : colorName == "SnowOfItsColors" ? (pool.SnowColors ?? []).Count(Characteristics.Of(state, objects[0]).Colors.Contains) : 0 : pool.Total;
                 return spent.Amount switch
                 {
                     Bound bound when Quantities.Evaluate(bound.Value, ctx) is { } threshold => Filters.Compare(amount, bound.Comparison, threshold),

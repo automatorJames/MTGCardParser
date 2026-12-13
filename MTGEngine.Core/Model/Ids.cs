@@ -278,7 +278,8 @@ public sealed record ManaCost(int Generic, ImmutableDictionary<Color, int> Color
 }
 
 /// <summary>Mana a player has available: by color, plus colorless.</summary>
-public sealed record ManaPool(ImmutableDictionary<Color, int> Colored, int Colorless = 0, int Snow = 0)
+// SnowColors: of mana spent, the colors snow sources made ("if {s} of any of that spell's colors was spent").
+public sealed record ManaPool(ImmutableDictionary<Color, int> Colored, int Colorless = 0, int Snow = 0, ImmutableHashSet<Color> SnowColors = null)
 {
     public static readonly ManaPool Empty = new(ImmutableDictionary<Color, int>.Empty);
 
