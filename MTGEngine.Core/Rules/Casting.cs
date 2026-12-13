@@ -126,6 +126,7 @@ public sealed partial class Game
             return;
         if (alsoPaid is not null && !PlanAdditional(alsoPaid, player, id, 0, ref mana, actions, options))
             return;
+        var paidForCounters = options.Contains("FaceDown") ? 0 : AnyAmountForCounters(obj, player, ref mana);
 
         if (alternative == FaceDownCast)
         {
@@ -479,6 +480,8 @@ public sealed partial class Game
         if (State.Object(id) is { } ridden)
             spentFrom = spentFrom.Select(x => x.Rider is { } rider && !RiderFits(rider, ridden, player, x.Source) ? x with { Rider = null } : x).ToImmutableList();
         Emit(new CastOptionsChosen(id, options.ToImmutable(), spent, spentFrom.Count > 0 ? spentFrom : null));
+        if (paidForCounters > 0 && State.Object(id) is { Zone: Zone.Stack } counted)
+            Emit(new EntryRiderAdded(new EntryRider(id, counted.ZoneChangeCount, [new PutCounters(null, new CounterSpec("+1/+1", new Fixed(paidForCounters), Additional: true))])));
         RidersOnCasting(id, player, spentFrom);
         // The x chosen stays with the spell as it becomes a permanent (Game.MoveToZone, Game.CheckStateAndTriggers).
         if (x > 0)
@@ -778,6 +781,36 @@ public sealed partial class Game
     static Cost SpliceCostOf(CardDefinition card) =>
         card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords)
             .FirstOrDefault(x => CardDefinition.Normalize(x.Keyword) == "Splice" && x.Cost is not null) is { Cost: var cost } ? KeywordAbilities.CostOf(cost) : null;
+
+    /// <summary>
+    /// "As an additional cost to cast creature spells, you may pay any amount of mana. If you do, that creature enters with that many
+    /// additional +1/+1 counters on it": a permanent of the caster's that says so, the amount chosen as the spell is cast (added to its
+    /// mana) and returned to become the counters (Chorus of the Conclave).
+    /// </summary>
+    int AnyAmountForCounters(GameObject obj, PlayerId player, ref ManaCost mana)
+    {
+        var total = 0;
+        if (mana.X > 0)
+            return 0;
+        foreach (var holder in State.Battlefield.Where(x => x.Controller == player && !x.FaceDown).ToList())
+            foreach (var cost in Characteristics.AbilitiesOf(State, holder).OfType<AdditionalCost>().Where(PaysAnyAmountForCounters))
+            {
+                if (cost.Spells is not ObjectSelector { Filter: { } filter } || !Resolver.PoolMatches(filter with { Kinds = [new Term(nameof(ObjectKind.Card), nameof(ObjectKind))], Zone = null }, obj, EffectContext.Snapshot(State, player, holder.Id))
+                    || !holder.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is PutCounters { Counters.Count: Special { Kind: "ThatMany" } } or CounterSpec { Count: Special { Kind: "ThatMany" } }))
+                    continue;
+                var most = ManaPayment.MaxX(State, player, CostToCast(obj, player, mana with { X = 1 }, null));
+                if (most <= 0)
+                    continue;
+                var paid = Math.Clamp(Decide(new ChooseNumber(player, $"{holder.Card.Name}: pay how much more mana for +1/+1 counters?", 0, most)).Number, 0, most);
+                mana = mana.AdjustGeneric(paid);
+                total += paid;
+            }
+        return total;
+    }
+
+    /// <summary>"As an additional cost to cast creature spells, you may pay any amount of mana", as the IR says it.</summary>
+    public static bool PaysAnyAmountForCounters(AdditionalCost cost) =>
+        cost is { Spells: ObjectSelector, Cost: ActionCost { Action: Optional { Effect: PayCost { Cost: PayAnyAmount { Resource: "Mana", Most: null } } } } };
 
     static IEnumerable<Cost> AdditionalCostsOf(CardDefinition card) =>
         card.Abilities.OfType<AdditionalCost>().Where(x => x.Spells is Self).Select(x => x.Cost);

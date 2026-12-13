@@ -736,7 +736,7 @@ public static class InterpreterSupport
             AdditionalCost { Spells: ObjectSelector { Filter: not null }, Cost: ActionCost { Action: Optional { Effect: PayCost { Cost: PayLife { Amount: Fixed } } } } } => null,
             // "Spells your opponents cast that target this creature cost an additional 3 life to cast" (Game.StandingAdditionalLife).
             AdditionalCost { Spells: ObjectSelector { Filter: not null }, Cost: PayLife { Amount: Fixed } } => null,
-            AdditionalCost { Spells: not Self } => "AdditionalCost.Spells",
+            AdditionalCost { Spells: not Self } additional when !Game.PaysAnyAmountForCounters(additional) => "AdditionalCost.Spells",
             // "You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn" (Game.FirstEquipFree).
             AlternativeCost { Replaces: "Equip", Cost: PayMana { Symbols: ["{0}"] }, If: null, Spells: null } => null,
             // "You may pay {0} rather than pay the echo cost for permanents you control": offered as echo is paid (Interpreter, UnlessPaid).
