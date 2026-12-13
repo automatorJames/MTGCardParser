@@ -802,6 +802,15 @@ public static class Interpreter
                 return drawn.Count > 0 ? ctx with { LastAmount = drawn.Count, Last = drawn, Affected = drawn } : ctx with { LastAmount = 0 };
             }
 
+            // "Note the type of mana spent to pay this activation cost": the color the activation's mana was, as the source's chosen color
+            // (colorless mana notes nothing).
+            case NoteManaType:
+                if (ctx.Source is { } manaNoter && ctx.SpentColors is { Count: > 0 } spentTypes)
+                    game.Emit(new ChoiceRecorded(manaNoter, "Color", spentTypes.First().ToString()));
+                else
+                    game.Skip(new NoteManaType(), "no colored mana spent");
+                return ctx;
+
             // "Note your life total": recorded on the source as its chosen number.
             case NoteNumber note:
             {

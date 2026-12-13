@@ -484,6 +484,12 @@ public sealed record AssignsNoCombatDamage(Selector Objects, Duration Duration =
 /// </summary>
 public sealed record NoteNumber(Quantity Amount) : Effect;
 
+/// <summary>
+/// "Note the type of mana spent to pay this activation cost": recorded for the source as its chosen color, read back as "this
+/// artifact's last noted type". Noting again replaces what was noted.
+/// </summary>
+public sealed record NoteManaType() : Effect;
+
 /// <summary>A life total set to an amount: "target player's life total becomes 20".</summary>
 public sealed record SetLifeTotal(Selector Player, Quantity Amount) : Effect;
 
