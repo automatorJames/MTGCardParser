@@ -1003,13 +1003,61 @@ public sealed partial class Game
     /// creatures you control").
     /// </summary>
     public static bool SpendRuleRead(SpendManaAsThough rule) =>
+        OnlyColorOf(rule) is not null && rule.For is null or { Count: 0 } ||
         (rule.Spent is null or "AnyType" || Colors.OfName(rule.Spent) is not null && (Colors.OfName(rule.AsThough) is not null || rule.AsThough == "Color"))
         && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast" or "Activate", What: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Count } }
             || rule.Spent is not (null or "AnyType") && x is { Verb: "Activate", What: Self }));
 
+    /// <summary>
+    /// "You may spend other mana only as though it were colorless mana" beside "you may spend white mana as though it were mana of any
+    /// color" (Celestial Dawn), stated as mana other than white spent only as colorless: the color the rest is; null for any other rule.
+    /// </summary>
+    static Color? OnlyColorOf(SpendManaAsThough rule) =>
+        rule is { Spent: ['N', 'o', 'n', .. var kept], AsThough: "Colorless" } ? Colors.OfName(kept) : null;
+
+    /// <summary>The color a player's other mana may not stand for: <see cref="OnlyColorOf"/> on a permanent they're under.</summary>
+    Color? OnlyColorFor(PlayerId player)
+    {
+        foreach (var source in State.Battlefield)
+        {
+            if (source.Card.Abilities.Count == 0 || source.FaceDown)
+                continue;
+            foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
+            {
+                if (ability.Effect is not SpendManaAsThough rule || OnlyColorOf(rule) is not { } kept)
+                    continue;
+                var ctx = new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+                if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)
+                    continue;
+                if (Resolver.Players(rule.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(player))
+                    return kept;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>A cost whose colored symbols can be paid only with <paramref name="kept"/> mana: each of them that color, generic as it was.</summary>
+    static ManaCost OnlyIn(ManaCost cost, Color kept)
+    {
+        var colored = cost.Colored.Values.Sum();
+        ImmutableArray<Color> only = [kept];
+        return cost with
+        {
+            Colored = colored > 0 ? ImmutableDictionary<Color, int>.Empty.Add(kept, colored) : ImmutableDictionary<Color, int>.Empty,
+            Hybrid = cost.Hybrid.Select(_ => only).ToImmutableList(),
+            TwoOrColor = cost.TwoOrColor?.Select(_ => kept).ToImmutableList(),
+            Phyrexian = cost.Phyrexian?.Select(_ => only).ToImmutableList(),
+            XColor = cost.XColor is null ? null : kept,
+        };
+    }
+
     /// <summary>Applies any standing mana-spending rules (any color/type, or color-as-color like Sunglasses of Urza) to <paramref name="cost"/>.</summary>
     ManaCost ApplySpendRules(ManaCost cost, PlayerId player, GameObject spell, GameObject activating = null)
     {
+        // "You may spend other mana only as though it were colorless mana": the colored symbols take the one color left (which may
+        // stand for any color, the same card says, and does so below).
+        if (OnlyColorFor(player) is { } kept)
+            cost = OnlyIn(cost, kept);
         if (SpendsAsAny(player, spell, activating) is { } anyType)
             return AsAnyColor(cost, anyType);
         var subs = ColorSubstitutions(player, spell, activating).ToList();
