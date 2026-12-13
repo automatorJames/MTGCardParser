@@ -9,9 +9,9 @@
 # see LOOKAHEAD.md; the engine tests already check copies over the fixture cards). Outputs go to the working corpus directory below; the summary is what to read.
 # CORPUS_OUT names another output directory (one per worktree, so parallel checkouts don't overwrite each other's corpus); it's created if missing.
 set -u
-# The interpreter's Run is one large method, so in a Debug build effects nested a dozen deep can outgrow a default 1 MB thread
-# stack, and the test host crashed now and then with a stack overflow. Threads get 16 MB here (hexadecimal; the duel server runs matches on
-# 64 MB threads). Run plain `dotnet test` of the engine the same way: DOTNET_DefaultStackSize=1000000 dotnet test ...
+# The interpreter's Run is one large method; unoptimized, its frame was big enough that a few nested resolutions overflowed a
+# thread-pool thread (which this setting doesn't reach), crashing the test host now and then. MTGEngine.Core now builds optimized in
+# Debug too, which is the fix; the 16 MB default (hexadecimal) for other threads stays as a margin.
 export DOTNET_DefaultStackSize=1000000
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 out="${CORPUS_OUT:-/c/Users/James/source/forge-study/lower-r15}"

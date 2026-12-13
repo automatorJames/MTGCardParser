@@ -7,6 +7,10 @@
     <LangVersion>14.0</LangVersion>
     <Nullable>disable</Nullable>
     <TreatWarningsAsErrors>True</TreatWarningsAsErrors>
+    <!-- Optimized in Debug too: unoptimized, Interpreter.Run's giant switch gives every pattern variable its own stack slot,
+         a frame big enough that a few nested resolutions overflow a thread-pool thread's stack (which DOTNET_DefaultStackSize
+         doesn't reach), crashing the test host now and then. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
 
   <ItemGroup>
