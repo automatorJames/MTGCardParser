@@ -83,6 +83,8 @@ public static class Keywords
             "SorcerySpells" => theirs.Types.Contains("Sorcery"),
             _ when quality.StartsWith(OfType, StringComparison.Ordinal) => theirs.Subtypes.Contains(quality[OfType.Length..]),
             _ when Colors.OfName(quality) is { } color => theirs.Colors.Contains(color),
+            // "Protection from each mana value other than the chosen number" (Haktos the Unscarred).
+            "EachManaValueOtherThanTheChosenNumber" => int.TryParse(holder?.Chosen("Number"), out var spared) && source.Card.ManaCost.ManaValue != spared,
             // "From each mana value of the chosen quality": odd or even, as chosen for the permanent that has it.
             "EachManaValueOfTheChosenQuality" => holder?.Chosen("OddOrEven") is { } parity && (source.Card.ManaCost.ManaValue % 2 == 0) == (parity == "Even"),
             // "From mana value 3 or greater."

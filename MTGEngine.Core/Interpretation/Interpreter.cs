@@ -206,6 +206,9 @@ public static class Interpreter
     public static Zone? ExchangedZone(string name) =>
         name switch { "Hand" => Zone.Hand, "Graveyard" => Zone.Graveyard, "Library" => Zone.Library, _ => null };
 
+    /// <summary>The choice kind "a number in the range, at random" (Haktos the Unscarred), recorded as the number chosen.</summary>
+    public const string RandomNumber = "RandomNumber";
+
     public static EffectContext Execute(Effect effect, EffectContext ctx)
     {
         // Steps leave what they found under bindings ("the rest" after "put one of them into your hand"), so there's always somewhere to put it.
@@ -4399,6 +4402,15 @@ public static class Interpreter
                 if (ctx.Source is { } numHolder)
                     game.Emit(new ChoiceRecorded(numHolder, "Number", number.ToString()));
                 return ctx with { X = number, LastAmount = number };
+            }
+            // "Choose 2, 3, or 4 at random": a number in the range, chosen by no one.
+            if (kind == RandomNumber && choose.Range is [var lowest, var highest])
+            {
+                var random = game.Rng.Next(lowest, highest + 1);
+                game.Emit(new ChoiceMade(chooser, "Number", random.ToString()));
+                if (ctx.Source is { } randomHolder)
+                    game.Emit(new ChoiceRecorded(randomHolder, "Number", random.ToString()));
+                return ctx with { X = random, LastAmount = random };
             }
             // "Choose a counter on target permanent", "… on target permanent or player": one of the kinds of counters there
             // now, recorded for "that counter", "a counter of that kind" (PutCounters/RemoveCounters "OfTheChosenKind").
