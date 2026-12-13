@@ -40,7 +40,9 @@ public sealed partial class Game
             return null;
         // Face down before it moves, so it enters as a nameless 2/2 and its own "when this enters" doesn't trigger.
         Emit(new TurnedFace(card, FaceDown: true));
-        MoveToZone(card, Zone.Battlefield, controller);
+        _enteringFaceDown = card;
+        try { MoveToZone(card, Zone.Battlefield, controller); }
+        finally { _enteringFaceDown = null; }
         if (State.Object(card) is not { Zone: Zone.Battlefield })
             return null;
         if (!State.Object(card).FaceDown)

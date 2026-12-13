@@ -3628,6 +3628,9 @@ public sealed partial class Game
             SetDayNight("Day");
     }
 
+    /// <summary>A card being manifested or cloaked: it enters face down from any zone (an exiled one included).</summary>
+    ObjectId? _enteringFaceDown;
+
     public void MoveToZone(ObjectId id, Zone zone, PlayerId? controller = null, bool tapped = false, int position = -1, ObjectId? attachTo = null, PlayerId? attachToPlayer = null)
     {
         var obj = State.Object(id);
@@ -3670,7 +3673,7 @@ public sealed partial class Game
         if (zone == Zone.Battlefield)
             tapped = EntryReplacements(obj, to, onEntry, tapped);
 
-        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft));
+        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft, FaceDown: zone == Zone.Battlefield && _enteringFaceDown == id));
         // A spell an effect takes off the stack ("exile target spell", "return target spell to its owner's hand") is gone
         // from it: it doesn't resolve.
         if (obj.Zone == Zone.Stack && zone != Zone.Stack && State.Stack.FirstOrDefault(x => x.Spell == id) is { } taken && taken.Id != _resolvingItem)

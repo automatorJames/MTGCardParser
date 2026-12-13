@@ -14,7 +14,7 @@ public sealed record StepBegan(Step Step, PlayerId Player) : GameEvent;
 public sealed record PriorityGiven(PlayerId Player) : GameEvent;
 public sealed record Passed(PlayerId Player) : GameEvent;
 public sealed record ObjectCreated(GameObject Object, ImmutableList<ObjectId> LibraryOrder = null) : GameEvent;
-public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false) : GameEvent;
+public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false) : GameEvent;
 public sealed record ObjectCeased(ObjectId Object) : GameEvent;
 public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order) : GameEvent;
 public sealed record Drew(PlayerId Player, ObjectId? Card) : GameEvent;
@@ -456,8 +456,8 @@ public static class Reducer
                     Blocking = null,
                     AlsoBlocking = null,
                     // A face-down spell becomes a face-down permanent; anything else that moves is face up.
-                    // (A card manifested from the library enters face down too.)
-                    FaceDown = entering && moved.From is Zone.Stack or Zone.Library && obj.FaceDown,
+                    // (A card manifested or cloaked enters face down too, from wherever it was.)
+                    FaceDown = entering && (moved.FaceDown || moved.From is Zone.Stack or Zone.Library && obj.FaceDown),
                     ZoneChangeCount = obj.ZoneChangeCount + 1,
                     // A permanent spell keeps how it was cast, and a newly created token keeps how it was created (e.g. Embalmed); anything else is a new object without history.
                     CastWith = entering && moved.From is Zone.Stack or Zone.Command ? obj.CastWith : null,
