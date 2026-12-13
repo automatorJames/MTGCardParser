@@ -832,7 +832,8 @@ public static class Filters
                 return game.ProcessChoice("CreatureType", ctx) is { } type && traits.Subtypes.Contains(type);
             // "Creatures that aren't of the chosen type": the predicate negated.
             case OfChosen chosen:
-                return (Choices.Matches(chosen.Characteristic, source is { } holder ? state.Object(holder) : null, obj, traits) == true) != chosen.Negated;
+                // A source sacrificed to pay for the ability ("sacrifice this enchantment, reveal the creature type you chose") chose as it last was.
+                return (Choices.Matches(chosen.Characteristic, source is { } holder ? Choices.Holder(state, holder) : null, obj, traits) == true) != chosen.Negated;
             case Satisfying satisfying:
                 return Conditions.Evaluate(satisfying.Condition, ctx is not null
                     ? ctx with { Subject = TargetRef.Of(obj.Id) }

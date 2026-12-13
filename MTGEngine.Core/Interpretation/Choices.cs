@@ -130,6 +130,10 @@ public static class Choices
         }
     }
 
+    /// <summary>The object whose choices are read: the source as it is, or, gone from the battlefield with none, as it last was there.</summary>
+    public static GameObject Holder(GameState state, ObjectId source) =>
+        state.Object(source) is { } now && (now.Choices is { Count: > 0 } || state.LastKnownOf(source) is null) ? now : state.LastKnownOf(source) ?? state.Object(source);
+
     /// <summary>The "of the chosen …" characteristics <see cref="Matches"/> understands.</summary>
     public static readonly ImmutableHashSet<string> Supported = ["OfTheChosenType", "OfThatType", "OfTheChosenCreatureType", "OfTheChosenColor", "OfThatColor", "Name", "WithTheChosenName", "OfTheChosenName", "OfTheCreatureTypeOfYourChoice", "OfTheColorOfYourChoice", "OfTheChosenQuality", OfTheFirstChosenType];
 }
