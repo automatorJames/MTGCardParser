@@ -512,7 +512,7 @@ public sealed record Characteristics(
                         keywords.Add("Changeling");
                     break;
                 case GrantAbility grant:
-                    abilities.Add(grant.Ability);
+                    abilities.Add(CardDefinition.AsGranted(grant.Ability));
                     // "… has '{t}: … activate only as a sorcery.'": the limit follows the ability it limits, as on a card.
                     if (grant.Limits is not null)
                         abilities.Add(grant.Limits);

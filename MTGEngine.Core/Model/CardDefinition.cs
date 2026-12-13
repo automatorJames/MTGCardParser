@@ -582,6 +582,15 @@ public sealed record CardDefinition(
     }
 
     /// <summary>
+    /// A granted ability as a card's own is read: "the creature gains 'this creature doesn't untap during your untap step if it has a
+    /// glyph counter on it'" is a static under that condition, as it would be printed (LastingUntaps).
+    /// </summary>
+    public static Ability AsGranted(Ability ability) =>
+        ability is StaticAbility { Effect: DoesntUntap { If: { } condition } doesnt } statics && condition is not (Did or Controls { Objects: Self })
+            ? new StaticAbility(doesnt with { If = null }, statics.While is null ? condition : new And([statics.While, condition]))
+            : ability;
+
+    /// <summary>
     /// "Tap target creature. That creature doesn't untap during its controller's untap step for as long as this artifact
     /// remains tapped": the lowering gives the second sentence as a static of its own; it's part of the ability before
     /// it, lasting while its condition holds. "This land doesn't untap during your untap step if it has a depletion
