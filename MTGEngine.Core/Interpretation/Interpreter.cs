@@ -2596,7 +2596,7 @@ public static class Interpreter
                 var until = cantPlay.Duration is DuringPhase ? state.Turn + 1 : UntilTurn(cantPlay.Duration, state, ctx.Controller);
                 if (until is null)
                     return Skipped(game, cantPlay, "duration", ctx);
-                var what = NameRead(cantPlay.What, ctx);
+                var what = BoundsRead(NameRead(cantPlay.What, ctx), ctx);
                 foreach (var player in Resolver.Players(cantPlay.Player, ctx))
                     game.Emit(new PlayRestricted(new PlayRestriction(player, cantPlay.Verb, what, ctx.Source, ctx.Controller, until == -1 ? null : until, cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true }, cantPlay.MoreThan, cantPlay.OrActivate)));
                 return ctx;
@@ -4418,6 +4418,19 @@ public static class Interpreter
         var read = with.Select(predicate => predicate is SharesCharacteristic { Characteristic: "Name", Negated: false, With: Reference named }
             && Resolver.Objects(named, ctx).Select(id => ctx.State.Object(id) ?? ctx.State.LastKnownOf(id)).SelectMany(Filters.NamesOf).Distinct(StringComparer.OrdinalIgnoreCase).ToList() is [var name]
                 ? new Named(name) : predicate).ToList();
+        return selector with { Filter = selector.Filter with { With = read } };
+    }
+
+    /// <summary>
+    /// "Can't cast spells with the same mana value as that spell until your next turn": a bound read from the game as the effect
+    /// resolves (that spell's mana value) kept as the number it was, the restriction outlasting what it was read from.
+    /// </summary>
+    static Selector BoundsRead(Selector what, EffectContext ctx)
+    {
+        if (what is not ObjectSelector { Filter.With: { Count: > 0 } with } selector || !with.Any(x => x is CharacteristicBound { Value: CharacteristicOf }))
+            return what;
+        var read = with.Select(predicate => predicate is CharacteristicBound { Value: CharacteristicOf } bound && Quantities.Evaluate(bound.Value, ctx) is { } value
+            ? bound with { Value = new Fixed(value) } : predicate).ToList();
         return selector with { Filter = selector.Filter with { With = read } };
     }
 
