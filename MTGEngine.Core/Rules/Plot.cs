@@ -148,15 +148,31 @@ public sealed partial class Game
         return State.Object(id)?.Zone == Zone.Stack;
     }
 
-    static Cost PlotCost(CardDefinition card) => KeywordCost(card, "Plot");
+    /// <summary>
+    /// A card's plot cost: its own, or what plot was given to it with, or its mana cost when plot was given to it ("the top card of your
+    /// library has plot. the plot cost is equal to its mana cost").
+    /// </summary>
+    Cost PlotCost(GameObject obj) =>
+        KeywordCost(obj.Card, "Plot") ?? (GrantedInZone(State, obj).Where(x => x.Keyword == "Plot").ToList() is { Count: > 0 } given
+            ? given.Select(x => x.Cost).FirstOrDefault(x => x is not null) ?? ItsManaCost(obj.Card)
+            : null);
 
-    /// <summary>Whether <paramref name="player"/> could plot <paramref name="obj"/> now: in their hand, at sorcery speed, with its plot cost.</summary>
+    /// <summary>"You may plot nonland cards from the top of your library": a permanent of <paramref name="player"/>'s says so, and <paramref name="obj"/> is that card.</summary>
+    bool PlottableFromLibrary(GameObject obj, PlayerId player) =>
+        obj.Zone == Zone.Library && obj.Owner == player && !obj.Card.IsLand && State.Player(player).Library.FirstOrDefault() == obj.Id
+        && Characteristics.ActiveStatics(State).Any(x => x.Source.Controller == player && PlotsFromLibrary(x.Effect));
+
+    /// <summary>"You may plot nonland cards from the top of your library", as the IR says it.</summary>
+    public static bool PlotsFromLibrary(Effect effect) =>
+        effect is MayPlayFrom { Player: PlayerSelector { Kind: PlayerKind.You }, Plays: [{ Verb: "Plot" }], From.Zone: nameof(Zone.Library), Free: false, Duration: null, Using: null };
+
+    /// <summary>Whether <paramref name="player"/> could plot <paramref name="obj"/> now: in their hand (or atop their library when they may plot from there), at sorcery speed, with its plot cost.</summary>
     bool CanPlot(GameObject obj, PlayerId player, bool sorcerySpeed) =>
-        sorcerySpeed && obj.Zone == Zone.Hand && KeywordCostFor(PlotCost(obj.Card), player, "Plot") is { } cost && AdditionalPayable(cost, player, obj.Id, 0);
+        sorcerySpeed && (obj.Zone == Zone.Hand || PlottableFromLibrary(obj, player)) && KeywordCostFor(PlotCost(obj), player, "Plot") is { } cost && AdditionalPayable(cost, player, obj.Id, 0);
 
     void Plot(ObjectId id, PlayerId player)
     {
-        if (State.Object(id) is not { Zone: Zone.Hand } obj || KeywordCostFor(PlotCost(obj.Card), player, "Plot") is not { } cost || !AdditionalPayable(cost, player, id, 0))
+        if (State.Object(id) is not { } obj || !(obj.Zone == Zone.Hand || PlottableFromLibrary(obj, player)) || KeywordCostFor(PlotCost(obj), player, "Plot") is not { } cost || !AdditionalPayable(cost, player, id, 0))
             return;
         var mana = ManaCost.Free;
         List<Effect> actions = [];
@@ -181,7 +197,7 @@ public sealed partial class Game
             yield return new CastSpell(obj.Id, 0);
         if (!sorcerySpeed)
             yield break;
-        foreach (var obj in State.Player(player).Hand.Select(State.Object).Where(x => x is not null && CanPlot(x, player, sorcerySpeed)).ToList())
+        foreach (var obj in State.Player(player).Hand.Concat(State.Player(player).Library.Take(1)).Select(State.Object).Where(x => x is not null && CanPlot(x, player, sorcerySpeed)).ToList())
             yield return new CastSpell(obj.Id, 0, Alternative: PlotExile);
         foreach (var obj in State.Objects.Values.Where(x => CanCastPlotted(x, player, sorcerySpeed)).ToList())
             yield return new CastSpell(obj.Id, 0, true, Alternative: PlottedCast);

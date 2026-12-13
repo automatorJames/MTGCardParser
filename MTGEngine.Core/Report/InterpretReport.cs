@@ -659,7 +659,7 @@ public static class InterpreterSupport
             GainControl { Duration: { } controlFor } when !Game.ControlDurationKept(controlFor) => $"GainControl.Duration[{Describe(controlFor)}]",
             BecomeCopy { Duration: { } duration } when !Keeps(duration) => $"BecomeCopy.Duration[{Describe(duration)}]",
             CastAsThoughFlash { Extra: not null, Spells: not (null or Self) } => "CastAsThoughFlash.Extra",
-            KeywordCostIsManaCost { Keyword: not ("Flashback" or "Harmonize") } keywordCost => $"KeywordCostIsManaCost.{keywordCost.Keyword}",
+            KeywordCostIsManaCost { Keyword: not ("Flashback" or "Harmonize" or "Plot") } keywordCost => $"KeywordCostIsManaCost.{keywordCost.Keyword}",
             Skip skip when skip.Event is not ("ThatDraw" or "ExtraTurn") && (skip.Event is not null || skip.Phase?.Phase != "Turn" && Game.SkippableStep(skip.Phase?.Phase) is null && skip.Phase?.Phase is not ("MainPhase" or "Main")) => $"Skip.{skip.Phase?.Phase ?? skip.Event}",
             // "The new target must be a player", "change the target to enchanted creature if able": one of what it names (Game.ChangeTheTarget).
             ChangeTargets { To: not (null or Self or PlayerSelector or ObjectSelector) } => "ChangeTargets.To",
@@ -762,7 +762,7 @@ public static class InterpreterSupport
             BecomesAspect { Negated: false } aspect when aspect.Aspects.FirstOrDefault(x => !AspectHandled(x)) is { } unhandled => $"BecomesAspect[{unhandled.Vocabulary}]",
             PreventDamage { Amount: Special { Kind: "ThatMuch" } } => "PreventDamage.ThatMuch",
             RedirectDamage { Amount: Special { Kind: not ("All" or "X") } } => "RedirectDamage.Amount",
-            MayPlayFrom from when !Game.PlayFromHandled(from) && !Game.SneakFromGraveyard(from) => "MayPlayFrom",
+            MayPlayFrom from when !Game.PlayFromHandled(from) && !Game.SneakFromGraveyard(from) && !Game.PlotsFromLibrary(from) => "MayPlayFrom",
             // "You may spend white mana as though it were mana of any color" (a kind of mana) and the static form aren't read; color-as-color and permission forms are.
             SpendManaAsThough spend when !Game.SpendRuleRead(spend) && spend.Spent is not (null or "AnyType") => "SpendManaAsThough.Spent",
             ActivateAnyTime anyTime when !Game.AnyTimeRead(anyTime) && !Game.ForetellAnyTurnRead(anyTime) => "ActivateAnyTime",
@@ -868,7 +868,7 @@ public static class InterpreterSupport
             // "Flashback costs you pay cost {2} less": read where the keyword's cost is paid (Game.KeywordCostChange).
             CostModification keywordCost when Game.KeywordCostRead(keywordCost) => true,
             // "The flashback cost is equal to its mana cost": read where a granted flashback is cast (Game.FlashbackCostOf).
-            KeywordCostIsManaCost { Keyword: "Flashback" or "Harmonize" } => true,
+            KeywordCostIsManaCost { Keyword: "Flashback" or "Harmonize" or "Plot" } => true,
             MustCombat { Period: null or "EachCombat" } => true,
             CantBeTargeted { Duration: null } => true,
             SetStats => true,
@@ -938,7 +938,7 @@ public static class InterpreterSupport
             PlayOnlyWhen only => Game.PlayTimeRead(only),
             KeepUnspentMana { Player: null or PlayerSelector } => true,
             CantEnterBattlefield { Objects: ObjectSelector } => true,
-            MayPlayFrom from => Game.PlayFromHandled(from) || Game.SneakFromGraveyard(from),
+            MayPlayFrom from => Game.PlayFromHandled(from) || Game.SneakFromGraveyard(from) || Game.PlotsFromLibrary(from),
             Replacement replacement => Game.DamageModifier(replacement) is not null || Game.StatedShield(replacement) is not null || Game.IsDrawReplacement(replacement) || Game.IsStandingReplacement(replacement),
             CostModification { Spells: Self or ObjectSelector or Union, Action: null or "Cast" } => true,
             // "… cost {x} less to cast, where x is this creature's power": the change with its x.

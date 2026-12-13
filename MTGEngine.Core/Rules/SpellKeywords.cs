@@ -56,7 +56,7 @@ public sealed partial class Game
     /// </summary>
     internal static IEnumerable<KeywordInstance> GrantedInZone(GameState state, GameObject card)
     {
-        if (card.Zone is not (Zone.Hand or Zone.Graveyard))
+        if (card.Zone is not (Zone.Hand or Zone.Graveyard or Zone.Library))
             yield break;
         var where = card.Zone.ToString();
         // "That card gains flashback {0} until end of turn": a lasting grant on the card, with its cost.
