@@ -1615,15 +1615,22 @@ public sealed partial class Game
     }
 
     /// <summary>An activated ability's mana cost after "this ability costs {1} less to activate for each …" on its permanent.</summary>
+    /// <summary>An ability's X defined by what it targets ("x is twice the mana value of that spell"): no choice, read once they're chosen.</summary>
+    static bool XReadsTargets(Effect effect) =>
+        effect is LetVariable { Name: "X" or "x", Definition: { } definition } && MTGRulesIR.Lowering.NodeWalker.Nodes(definition).Any(n => n is Reference { Text: "ThatSpell" or "that spell" });
+
     ManaCost ActivationCost(GameObject source, PayMana mana, Effect effect = null, PlayerId? activator = null, ImmutableList<TargetRef> targets = null)
     {
         var cost = ManaCost.Parse(string.Concat(mana.Symbols.Where(x => !IsEnergy(x))));
         // "Spend only red mana on X".
         if (cost.X > 0 && mana.XColor is { } only && Enum.TryParse<Color>(only, out var paidIn))
             cost = cost with { XColor = paidIn };
-        // "{x}, {t}: draw a card. x is the number of cards in an opponent's hand": x as the ability defines it.
+        // "{x}, {t}: draw a card. x is the number of cards in an opponent's hand": x as the ability defines it ("x is twice the mana
+        // value of that spell": with its targets chosen).
         if (cost.X > 0 && effect is LetVariable { Name: "X" or "x", Definition: { } definition }
-            && Quantities.Evaluate(definition, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } defined)
+            && (targets is { Count: > 0 } || !XReadsTargets(effect))
+            && Quantities.Evaluate(definition, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))
+                with { Last = targets is { Count: > 0 } ? targets : null, Affected = targets is { Count: > 0 } ? targets : null }) is { } defined)
             cost = cost.WithX(Math.Max(0, defined));
         if (FirstEquipFree(source, effect, activator ?? source.Controller))
             cost = ManaCost.Free;
@@ -2240,7 +2247,7 @@ public sealed partial class Game
         var xInCost = false;
         var convoke = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits cl && cl.Timings.Any(t => t.Kind == "Convoke");
         var costsPaid = CostsAsPaid(ability.Costs, player, obj).Concat(ActivationExtraCosts(obj, ability.Effect, player)).ToList();
-        if (costsPaid.OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
+        if (!XReadsTargets(ability.Effect) && costsPaid.OfType<PayMana>().Select(mana => ActivationCost(obj, mana, ability.Effect, player, [])).FirstOrDefault(cost => cost.X > 0) is { } open)
         {
             xInCost = true;
             var minX = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits xl && xl.Timings.Any(t => t.Kind == "XCantBeZero") ? 1 : 0;
