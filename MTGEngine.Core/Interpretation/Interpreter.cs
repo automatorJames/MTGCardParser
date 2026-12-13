@@ -4224,12 +4224,31 @@ public static class Interpreter
 
     public static string Describe(IrNode node) => node?.GetType().Name ?? "nothing";
 
+    /// <summary>
+    /// A lasting condition whose only objects are bound references to <paramref name="target"/> (and no "this"), with them
+    /// read as "this" so it can be judged with the target as its source; null for any other condition.
+    /// </summary>
+    static Condition AboutTarget(Condition condition, ObjectId target, EffectContext ctx)
+    {
+        var nodes = MTGRulesIR.Lowering.NodeWalker.Nodes(condition).ToList();
+        if (nodes.Any(n => n is Self))
+            return null;
+        var bound = nodes.OfType<Reference>().Where(r => r.Binding is not null).ToList();
+        if (bound.Count == 0 || !bound.All(r => ctx.Bindings?.TryGetValue(r.Binding, out var held) == true && held is [{ IsObject: true } only] && only.Object == target))
+            return null;
+        return (Condition)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(condition, n => n is Reference { Binding: not null } ? new Self() : n);
+    }
+
     /// <summary>A temporary effect with the lasting its effect states: "for as long as …" judged as it goes, "until this leaves the battlefield" ended when the source does.</summary>
     static TemporaryEffect Hold(TemporaryEffect temporary, Effect effect, EffectContext ctx)
     {
         var duration = effect.GetType().GetProperty("Duration")?.GetValue(effect) as Duration;
         return duration switch
         {
+            // "For as long as that land has a blight counter on it": a condition about the object the effect is on, judged of
+            // that object once the binding that named it is gone.
+            While lasting when AboutTarget(lasting.Condition, temporary.Target, ctx) is { } onTarget =>
+                temporary with { UntilEndOfTurn = null, While = onTarget, WhileSource = temporary.Target, WhileController = ctx.Controller },
             While lasting => temporary with { UntilEndOfTurn = null, While = lasting.Condition, WhileSource = ctx.Source, WhileController = ctx.Controller },
             UntilThisLeaves when ctx.Source is { } source && ctx.State.Object(source) is { } holder => temporary with { UntilEndOfTurn = null, WhileSource = source, WhileSourceZoneChanges = holder.ZoneChangeCount },
             UntilEvent { Event: ObjectEvent or SpellCastEvent } ending => temporary with { UntilEndOfTurn = null, Until = ending.Event, WhileSource = ctx.Source, WhileController = ctx.Controller },

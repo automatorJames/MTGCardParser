@@ -230,7 +230,7 @@ public static class InterpreterSupport
         "DealsCombatDamage", "DealsDamage", "DealsDamageToAPlayer", "DealsDamageToAnOpponent", "DealsDamageToAnOpponentOrBattle", "DealsDamageToACreature", "DealsDamageToYou", "CausesYouToGainLife",
         "DealsDamageToAPlayerOrPlaneswalker", "DealtCombatDamageToAPlayer", "IsDealtDamage", "IsDealtCombatDamage", "IsDealtExcessDamage", "IsDealtExcessNoncombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp", "SacrificedForEmerge", "ExiledFromBattlefieldWhileCrafting", "TriggeredByPermanentEntering", "BecomesTappedOrNonTapAbilityActivated",
         "DealsCombatDamageToACreature", "LeaveYourGraveyard", "LeavesYourGraveyard", "LeaveAnOpponentsGraveyard", "PutIntoYourHandFromYourGraveyard", "Destroyed", "IsDestroyed",
-        "CumulativeUpkeepPaid", "CumulativeUpkeepNotPaid", Triggers.AddsManaOfTheChosenColor,
+        "CumulativeUpkeepPaid", "CumulativeUpkeepNotPaid", Triggers.AddsManaOfTheChosenColor, Triggers.IsTappedForColorlessMana,
     ];
 
     static readonly HashSet<string> _qualifierVocabularies =

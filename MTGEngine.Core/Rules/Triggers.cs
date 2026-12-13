@@ -476,6 +476,7 @@ public static class Triggers
 
     /// <summary>The event "whenever a land's ability causes you to add one or more mana of the chosen color" names.</summary>
     public const string AddsManaOfTheChosenColor = "AddsManaOfTheChosenColor";
+    public const string IsTappedForColorlessMana = "IsTappedForColorlessMana";
 
     /// <summary>
     /// The context a played or cast card is judged in when its filter needs one: a condition of it ("from anywhere other
@@ -1282,6 +1283,11 @@ public static class Triggers
                 AddsManaOfTheChosenColor when evt is ManaAdded { Source: { } producer, Color: { } made, Amount: > 0 } added
                     && Colors.OfName(source.Chosen("Color")) == made && PlayerIs(trigger.Actor, added.Player, source) =>
                     Subject(trigger, producer, source, after, before) is { Fires: true } adding ? adding with { Subject = TargetRef.Of(added.Player), Bound = producer } : null,
+                // "Whenever you tap a land for {c}": colorless mana a tap ability of the subject made for the player the trigger
+                // names. Once for all the mana one ability makes (Game.PutTriggersOnStack).
+                IsTappedForColorlessMana when evt is ManaAdded { Source: { } colorlessSource, Color: null, Amount: > 0 } colorless
+                    && after.Object(colorlessSource) is { Tapped: true } && PlayerIs(trigger.Actor, colorless.Player, source) =>
+                    Subject(trigger, colorlessSource, source, after, before) is { Fires: true } tappedForC ? tappedForC with { Subject = TargetRef.Of(colorless.Player), Bound = colorlessSource } : null,
                 "BecomesTarget" when TargetsOf(evt) is { Count: > 0 } targeted && TargetedBy(trigger, ItemOf(evt), source, after) =>
                     targeted.Where(x => x.IsObject).Select(x => Subject(trigger, x.Object.Value, source, after, before)).FirstOrDefault(x => x is { Fires: true }) is { } hit
                         ? hit with { Subject = ItemOf(evt) is { } targeting ? (targeting.Spell is { } spell ? TargetRef.Of(spell) : TargetRef.OfAbility(targeting.Id)) : hit.Subject }

@@ -3366,7 +3366,7 @@ public sealed partial class Game
         // ("add {r}{r}", each mana of "two mana in any combination of colors") triggers it once.
         HashSet<(ObjectId, TriggeredAbility, ObjectId?)> adding = [];
         for (var i = 0; i < triggered.Count; i++)
-            if (triggered[i].Ability.Trigger is ObjectEvent { Events: [Triggers.AddsManaOfTheChosenColor] }
+            if (triggered[i].Ability.Trigger is ObjectEvent { Events: [Triggers.AddsManaOfTheChosenColor or Triggers.IsTappedForColorlessMana] }
                 && !adding.Add((triggered[i].Source.Id, triggered[i].Ability, triggered[i].Bound)))
                 triggered.RemoveAt(i--);
 
