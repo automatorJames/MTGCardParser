@@ -397,6 +397,21 @@ public sealed partial class Game
         if (targets is null)
             return;
         var targetCounts = _lastTargetCounts;
+        if (options.Contains(EvidenceOfTargetsOption))
+        {
+            // More than the graveyard can cover: targets are let go, the last ones first, as far as their slots allow.
+            int Evidence() => targets.Where(t => t.IsObject).Select(t => State.Object(t.Object.Value)).Where(t => t is { Zone: Zone.Battlefield }).Sum(t => t.Card.ManaCost.ManaValue);
+            var evidenceAvailable = State.Player(player).Graveyard.Where(g => g != id).Sum(g => State.Object(g)?.Card.ManaCost.ManaValue ?? 0);
+            while (Evidence() > evidenceAvailable && Enumerable.Range(0, targetCounts.Count).LastOrDefault(i => targetCounts[i] > (slots[i].UpTo ? 0 : 1), -1) is var letGo and >= 0)
+            {
+                targets = targets.RemoveAt(targetCounts.Take(letGo + 1).Sum() - 1);
+                targetCounts = targetCounts.SetItem(letGo, targetCounts[letGo] - 1);
+            }
+            if (Evidence() > evidenceAvailable)
+                return;
+            if (Evidence() > 0)
+                actions.Add(new CollectEvidence(Evidence()));
+        }
 
         // Cost changes are judged with the targets known ("costs {1} less if it targets a tapped creature", strive's "for each target beyond the first").
         var bySelector = TargetSlots.BySlot(slots, targets, targetCounts);
@@ -811,6 +826,12 @@ public sealed partial class Game
     /// <summary>"As an additional cost to cast creature spells, you may pay any amount of mana", as the IR says it.</summary>
     public static bool PaysAnyAmountForCounters(AdditionalCost cost) =>
         cost is { Spells: ObjectSelector, Cost: ActionCost { Action: Optional { Effect: PayCost { Cost: PayAnyAmount { Resource: "Mana", Most: null } } } } };
+
+    const string EvidenceOfTargetsOption = "EvidenceOfTargets";
+
+    /// <summary>"Collect evidence X, where X is the total mana value of the permanents this spell targets" (Urgent Necropsy).</summary>
+    public static bool EvidenceOfTargets(Effect action) =>
+        action is KeywordAction { Actions: [{ Keyword: "CollectEvidence", Amount: TotalOf { Of: Reference { Text: "the permanents this spell targets" }, Characteristic: "ManaValue" } }] };
 
     static IEnumerable<Cost> AdditionalCostsOf(CardDefinition card) =>
         card.Abilities.OfType<AdditionalCost>().Where(x => x.Spells is Self).Select(x => x.Cost);
@@ -1365,6 +1386,10 @@ public sealed partial class Game
             }
             case ActionCost { Action: PayCost pay }:
                 return PlanAdditional(pay.Cost, player, spell, x, ref mana, actions, options);
+            // "Collect evidence X, where X is the total mana value of the permanents this spell targets": settled once they're chosen.
+            case ActionCost { Action: var targetsEvidence } when EvidenceOfTargets(targetsEvidence):
+                options.Add(EvidenceOfTargetsOption);
+                return true;
             case ActionCost action:
                 if (!AdditionalPayable(cost, player, spell, x))
                     return false;
@@ -1411,6 +1436,9 @@ public sealed partial class Game
                 return compound.Parts.All(p => AdditionalPayable(p, player, spell, x));
             case CostChoice choice:
                 return choice.Options.Any(p => AdditionalPayable(p, player, spell, x));
+            // Up to one target of each kind: none chosen, nothing to collect.
+            case ActionCost { Action: var evidence } when EvidenceOfTargets(evidence):
+                return true;
             case ActionCost { Action: var action }:
                 return ActionPayable(action, player, spell, x);
             default:
