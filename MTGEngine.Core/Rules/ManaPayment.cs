@@ -290,10 +290,26 @@ public static class ManaPayment
 
     static bool IsSymbol(string symbol) => symbol.Length == 3 && symbol[0] == '{' && symbol[2] == '}' && "wubrgc".Contains(char.ToLowerInvariant(symbol[1]));
 
+    /// <summary>
+    /// Whether a standing rule lets <paramref name="player"/> spend mana from snow sources as though it were mana of any color to
+    /// cast <paramref name="spell"/> ("… to cast those spells", the ones it names, judged as cast and where the card is now).
+    /// </summary>
+    static bool SnowAsAnyColor(GameState state, PlayerId player, GameObject spell)
+    {
+        foreach (var source in state.Battlefield.Where(x => x.Controller == player && !x.FaceDown && x.Card.Abilities.Count > 0))
+            foreach (var ability in Characteristics.AbilitiesOf(state, source).OfType<StaticAbility>())
+                if (ability.Effect is SpendManaAsThough { Spent: "Snow", AsThough: "Color", For: { Count: > 0 } purposes }
+                    && purposes.Any(x => x is { Verb: "Cast", What: ObjectSelector { Filter: var filter } } && new[] { spell, state.Object(spell.Id) }.Any(named => named is not null
+                        && Filters.Matches(state, (filter ?? new ObjectFilter()) with { Zone = null }, named, source.Controller, source.Id))))
+                    return true;
+        return false;
+    }
+
     public static ImmutableList<Source> Sources(GameState state, PlayerId player, bool convoke = false, Purpose purpose = null)
     {
         List<Source> sources = [];
         var changing = AnyProductionChange(state);
+        var snowAsAny = purpose?.Spell is { } casting && SnowAsAnyColor(state, player, casting);
 
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped))
         {
@@ -403,6 +419,9 @@ public static class ManaPayment
             if (extraLife > 0 && (state.Player(player).Life < extraLife || !CanPayLife(state, player, 0)))
                 continue;
 
+            // "You may spend mana from snow sources as though it were mana of any color to cast those spells."
+            if (options.Count > 0 && snowAsAny && obj.Card.Supertypes.Contains("Snow"))
+                options.AddRange(Colors.All.Select(x => (Color?)x));
             if (options.Count > 0)
                 sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife));
             else if (mixed is not null)

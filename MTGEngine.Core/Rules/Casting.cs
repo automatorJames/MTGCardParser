@@ -1004,6 +1004,8 @@ public sealed partial class Game
     /// </summary>
     public static bool SpendRuleRead(SpendManaAsThough rule) =>
         OnlyColorOf(rule) is not null && rule.For is null or { Count: 0 } ||
+        // "You may spend mana from snow sources as though it were mana of any color to cast those spells" (ManaPayment.Sources).
+        rule is { Spent: "Snow", AsThough: "Color", For: { Count: > 0 } snowFor } && snowFor.All(x => x is { Verb: "Cast", What: ObjectSelector }) ||
         (rule.Spent is null or "AnyType" || Colors.OfName(rule.Spent) is not null && (Colors.OfName(rule.AsThough) is not null || rule.AsThough == "Color"))
         && (rule.For is null or { Count: 0 } || rule.For.All(x => x is { Verb: "Cast" or "Activate", What: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Count } }
             || x is { Verb: "Activate", What: Self }));
