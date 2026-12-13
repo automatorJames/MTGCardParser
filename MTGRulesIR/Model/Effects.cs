@@ -490,6 +490,14 @@ public sealed record NoteNumber(Quantity Amount) : Effect;
 /// </summary>
 public sealed record NoteManaType() : Effect;
 
+/// <summary>
+/// "Each player may bid life. You start the bidding with a bid of 0 (of any number, when Opening is null). In turn order, each player may top
+/// the high bid. The bidding ends if the high bid stands." Bidders, when given, are who bid ("you and target spell's controller"); otherwise
+/// each player. What follows reads the high bid as X, the high bidder as "that player" (or by Binding, "the high bidder"), and "if you win
+/// the bidding" as did.
+/// </summary>
+public sealed record BidLife(Quantity Opening = null, Selector Bidders = null, string Binding = null) : Effect;
+
 /// <summary>A life total set to an amount: "target player's life total becomes 20".</summary>
 public sealed record SetLifeTotal(Selector Player, Quantity Amount) : Effect;
 

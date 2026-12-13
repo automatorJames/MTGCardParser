@@ -129,7 +129,7 @@ public static class Interpreter
             inner = inner is LetVariable let ? let.Effect : ((Lasting)inner).Effect;
         switch (inner)
         {
-            case Optional or PayCost or UnlessPaid or FlipCoin or WhenDone or Instead or OpaqueEffect or Delayed:
+            case Optional or PayCost or UnlessPaid or FlipCoin or WhenDone or Instead or OpaqueEffect or Delayed or BidLife:
                 return Execute(step, ctx);
             // "If you do, …. If you don't, …": the second asks about what the first did.
             case Conditional when AsksWhetherDone(inner):
@@ -804,6 +804,48 @@ public static class Interpreter
 
             // "Note the type of mana spent to pay this activation cost": the color the activation's mana was, as the source's chosen color
             // (colorless mana notes nothing).
+            // Life bidding: you open, then in turn order each other bidder may top the high bid, until it stands.
+            case BidLife bid:
+            {
+                var you = ctx.Controller;
+                var bidders = (bid.Bidders is null ? state.Players.Select(x => x.Id).ToImmutableList() : Resolver.Players(bid.Bidders, ctx)).Append(you).Distinct().ToList();
+                var order = new List<PlayerId> { you };
+                for (var next = state.NextInTurnOrder(you); next != you && order.Count < state.Players.Length; next = state.NextInTurnOrder(next))
+                    if (bidders.Contains(next))
+                        order.Add(next);
+                var high = bid.Opening is null
+                    ? Math.Max(0, game.Decide(new ChooseNumber(you, "Start the bidding at", 0, Math.Max(0, state.Player(you).Life) + 20)).Number)
+                    : Quantities.Evaluate(bid.Opening, ctx) ?? 0;
+                var leader = you;
+                game.Emit(new ChoiceMade(you, "Bid", high.ToString()));
+                for (var at = 1 % order.Count; order.Count > 1; at = (at + 1) % order.Count)
+                {
+                    var bidder = order[at];
+                    if (bidder == leader)
+                        break;
+                    if (!game.Decide(new YesNo(bidder, $"Top the high bid of {high} life?")).Yes)
+                    {
+                        // The high bid stands once every other bidder in turn declines to top it.
+                        if (order[(at + 1) % order.Count] == leader)
+                            break;
+                        continue;
+                    }
+                    var cap = Math.Max(high + 1, state.Player(bidder).Life + 20);
+                    high = Math.Clamp(game.Decide(new ChooseNumber(bidder, "Bid", high + 1, cap)).Number, high + 1, cap);
+                    leader = bidder;
+                    game.Emit(new ChoiceMade(bidder, "Bid", high.ToString()));
+                }
+                game.LastOptionalTaken = leader == you;
+                ctx = ctx with { X = high, LastAmount = high, Last = [TargetRef.Of(leader)] };
+                if (bid.Binding is { } bidderBinding)
+                {
+                    if (ctx.Bindings is null)
+                        ctx = ctx with { Bindings = [] };
+                    ctx.Binds[bidderBinding] = [TargetRef.Of(leader)];
+                }
+                return ctx;
+            }
+
             case NoteManaType:
                 if (ctx.Source is { } manaNoter && ctx.SpentColors is { Count: > 0 } spentTypes)
                     game.Emit(new ChoiceRecorded(manaNoter, "Color", spentTypes.First().ToString()));
