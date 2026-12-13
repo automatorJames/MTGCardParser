@@ -61,6 +61,13 @@ public sealed record CreateEmblem(Selector Player, Ability Ability) : Effect;
 /// <param name="Count">"Flip five coins": how many coins, each a flip of its own; the flips won ("the coins that came up heads") are the amount the next step reads.</param>
 public sealed record FlipCoin(Selector Player, int Ignored = 0, bool UntilLost = false, Quantity Count = null) : Effect;
 
+/// <summary>
+/// "Flip a coin. If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again. If you lose
+/// the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again. Double the life stakes with
+/// each flip." Rounds of flips for doubling stakes against Opponent, each round's winner deciding whether there's another.
+/// </summary>
+public sealed record FlipCoinForStakes(Selector Opponent, int Stake = 1) : Effect;
+
 /// <summary>Spells castable as though they had flash, perhaps for a period, perhaps for more mana.</summary>
 /// <remarks><see cref="ExtraCost"/>: "if you behold a dragon as an additional cost to cast it".</remarks>
 public sealed record CastAsThoughFlash(Selector Spells, Duration Duration = null, PayMana Extra = null, Cost ExtraCost = null) : Effect;

@@ -3005,6 +3005,26 @@ public static class Interpreter
                 return ctx with { Last = tails.ToImmutableList(), Affected = tails.ToImmutableList(), LastAmount = tails.Count };
             }
 
+            // Game of Chaos: flips for doubling life stakes, the winner of each deciding whether to flip again.
+            case FlipCoinForStakes stakes:
+            {
+                if (Resolver.Players(stakes.Opponent, ctx).Where(p => p != ctx.Controller).ToList() is not [var opponent, ..])
+                    return ctx;
+                var stake = Math.Max(1, stakes.Stake);
+                for (var round = 0; round < 30 && !game.State.Over; round++)
+                {
+                    var won = Coin(game, ctx.Controller, "for the stakes");
+                    game.Emit(new ChoiceMade(ctx.Controller, "flip", won ? "heads" : "tails"));
+                    var (winner, loser) = won ? (ctx.Controller, opponent) : (opponent, ctx.Controller);
+                    game.ChangeLife(winner, stake, "gain", ctx.Source);
+                    game.ChangeLife(loser, -stake, "lose", ctx.Source);
+                    if (game.State.Over || !game.Decide(new YesNo(winner, $"Flip again for {stake * 2} life?")).Yes)
+                        break;
+                    stake *= 2;
+                }
+                return ctx;
+            }
+
             // "That player guesses whether the card's mana value is greater than 4": asked blind, then the statement is checked.
             case GuessWhether guess:
             {
