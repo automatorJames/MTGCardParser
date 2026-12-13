@@ -26,7 +26,7 @@ public static class History
 
     public static readonly ImmutableHashSet<string> PlayerActions =
     [
-        "Cast", "DidntCast", "Discarded", "Drew", "Sacrificed", "GainedLife", "LostLife", "WasDealtDamage", "WasDealtNoncombatDamage", "WasDealtCombatDamage", "AttackedWith", "CompletedADungeon",
+        "Cast", "DidntCast", "Discarded", "Drew", "Cycled", "Sacrificed", "GainedLife", "LostLife", "WasDealtDamage", "WasDealtNoncombatDamage", "WasDealtCombatDamage", "AttackedWith", "CompletedADungeon",
         "Attacked", "Played", "SearchedLibrary", "CardsLeftGraveyard", "WasDealtDamageAmount", "WasDealtCombatDamageAmount", "TappedForMana", "ActivatedLoyaltyAbility",
     ];
 
@@ -227,6 +227,9 @@ public static class History
                     "ActivatedLoyaltyAbility" => events.OfType<AbilityActivated>().Count(x => players.Contains(x.Item.Controller) && x.Item.Source is { } src && state.Object(src) is { } pw && Characteristics.AbilitiesOf(state, pw).ElementAtOrDefault(x.Item.AbilityIndex) is LoyaltyAbility),
                     "Discarded" => events.OfType<Discarded>().Count(x => players.Contains(x.Player) && Is(x.Card, Zone.Graveyard)),
                     "Drew" => events.OfType<Drew>().Count(x => players.Contains(x.Player)),
+                    // "If you've cycled a card named {this} four or more times this game": each cycling activation, of a card the filter names.
+                    "Cycled" => events.OfType<AbilityActivated>().Count(x => players.Contains(x.Item.Controller) && x.Item.Costs is { } paid && paid.Any(c => c is DiscardThis { Cycling: true })
+                        && x.Item.Source is { } cycled && Is(cycled, Zone.Graveyard, ignoreOther: true)),
                     // "If a card left your graveyard this turn", "three or more cards left your graveyard this turn".
                     "CardsLeftGraveyard" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Graveyard && x.To != Zone.Graveyard && state.Object(x.Object) is { } left && players.Contains(left.Owner)),
                     "Sacrificed" => events.OfType<Sacrificed>().Count(x => players.Contains(x.Player) && Is(x.Object, Zone.Battlefield)),
