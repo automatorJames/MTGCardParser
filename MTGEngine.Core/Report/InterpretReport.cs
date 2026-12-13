@@ -181,7 +181,7 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _quantities =
     [
         typeof(Fixed), typeof(Variable), typeof(CountOf), typeof(MostInCommon), typeof(TotalOf), typeof(LifeTotal), typeof(DamageOrLifeTotal), typeof(Negated), typeof(Product), typeof(Arithmetic), typeof(UnspentMana), typeof(Speed), typeof(UnlockedDoors), typeof(TurnsTaken),
-        typeof(Adjusted), typeof(Scaled), typeof(CharacteristicOf), typeof(Special), typeof(Bound), typeof(AnyOf), typeof(Extreme), typeof(DistinctCount), typeof(SpentToCast), typeof(Devotion), typeof(TimesAttacked), typeof(TimesKickedWith), typeof(AmountThisWay), typeof(AmountOfManaSpent),
+        typeof(Adjusted), typeof(Scaled), typeof(CharacteristicOf), typeof(Special), typeof(Bound), typeof(AnyOf), typeof(Extreme), typeof(DistinctCount), typeof(SpentToCast), typeof(Devotion), typeof(TimesAttacked), typeof(TimesKickedWith), typeof(DamageDealtByOneSpell), typeof(AmountThisWay), typeof(AmountOfManaSpent),
     ];
 
     static readonly HashSet<Type> _conditions =

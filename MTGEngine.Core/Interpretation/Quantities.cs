@@ -404,6 +404,26 @@ public static class Quantities
                 return ctx.TriggerSubject is { IsObject: true } modalRef && (ctx.State.Object(modalRef.Object.Value) ?? ctx.State.LastKnownOf(modalRef.Object.Value))?.CastWith is { } castWith
                     ? castWith.Where(x => x.StartsWith(Game.ModesChosenPrefix, StringComparison.Ordinal)).Select(x => int.TryParse(x[Game.ModesChosenPrefix.Length..], out var n) ? n : 0).Sum()
                     : 0;
+            // "Half the damage dealt by one of those sorcery spells this turn": per spell that player cast this turn (as it was on the
+            // stack), the damage it dealt this turn; with several, the one the ability's controller chooses.
+            case DamageDealtByOneSpell bySpell:
+            {
+                if (Resolver.Players(bySpell.Player, ctx) is not [var caster, ..])
+                    return 0;
+                var dealtBy = ctx.State.ThisTurnEventList.OfType<SpellCast>()
+                    .Where(x => x.Item.Controller == caster && x.Item.Spell is { } cast
+                        && (ctx.State.LastOnStackOf(cast) ?? ctx.State.Object(cast)) is { } spell
+                        && Filters.Matches(ctx.State, bySpell.Spells, spell with { Zone = Zone.Stack }, ctx.Controller, ctx.Source, ctx: ctx))
+                    .Select(x => (Name: (ctx.State.LastOnStackOf(x.Item.Spell.Value) ?? ctx.State.Object(x.Item.Spell.Value)).Card.Name,
+                        Damage: ctx.State.ThisTurnEventList.OfType<DamageDealt>().Where(d => d.Source == x.Item.Spell).Sum(d => d.Amount)))
+                    .ToList();
+                if (dealtBy.Count == 0)
+                    return 0;
+                if (dealtBy.Select(x => x.Damage).Distinct().Count() == 1 || ctx.Game is null)
+                    return dealtBy[0].Damage;
+                var pick = ctx.Game.Decide(new ChooseOne(ctx.Controller, "Choose one of those spells", dealtBy.Select(x => $"{x.Name} ({x.Damage} damage)").ToImmutableList())).Index;
+                return dealtBy[Math.Clamp(pick, 0, dealtBy.Count - 1)].Damage;
+            }
             // "For each additional {1}{r} you paid": the payments of that multikicker (Casting: "Kicker:{1}{r}#n").
             case TimesKickedWith with:
                 return ctx.Source is { } kickedWith ? (ctx.State.Object(kickedWith)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith($"{MTGRulesIR.Lowering.WhichKicker.Prefix}{with.Cost.ToLowerInvariant()}#", StringComparison.Ordinal)) ?? 0 : 0;

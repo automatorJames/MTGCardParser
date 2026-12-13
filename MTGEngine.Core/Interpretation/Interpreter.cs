@@ -4755,7 +4755,9 @@ public static class Interpreter
                 kind = "Opponent";
             if (kind is "Opponent" or "Player")
             {
-                var opponents = (kind == "Player" ? state.PlayersInGame : state.OpponentsOf(chooser)).ToImmutableList();
+                // "Choose a player who cast one or more sorcery spells this turn": among those the selector names.
+                var opponents = (choose.From is [var among] && kind == "Player" ? Resolver.Players(among, ctx).Distinct()
+                    : kind == "Player" ? state.PlayersInGame : state.OpponentsOf(chooser)).ToImmutableList();
                 if (opponents.Count == 0)
                     return ctx;
                 var picked = opponents[Math.Clamp(game.Decide(new ChooseOne(chooser, kind == "Player" ? "Choose a player" : "Choose an opponent", opponents.Select(x => state.Player(x).Name).ToImmutableList())).Index, 0, opponents.Count - 1)];

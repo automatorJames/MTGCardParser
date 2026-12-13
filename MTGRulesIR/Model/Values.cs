@@ -255,6 +255,10 @@ public sealed record TimesAttacked(Selector Of = null) : Quantity;
 /// <summary>"For each additional {1}{r} you paid": how many times the spell's multikicker of that cost (lowercase symbols) was paid.</summary>
 public sealed record TimesKickedWith(string Cost) : Quantity;
 
+/// <summary>"The damage dealt by one of those sorcery spells this turn": of the spells <paramref name="Player"/> cast this turn that
+/// match <paramref name="Spells"/>, the damage one of them (its controller's choice) dealt this turn.</summary>
+public sealed record DamageDealtByOneSpell(Selector Player, ObjectFilter Spells) : Quantity;
+
 /// <summary>"Unlocked doors among Rooms you control": two for a Room with both doors unlocked, one for a Room with one. With
 /// <paramref name="DistinctNames"/>, "different names among unlocked doors of Rooms you control": the doors' names, each counted once.</summary>
 public sealed record UnlockedDoors(Selector Rooms, bool DistinctNames = false) : Quantity;
