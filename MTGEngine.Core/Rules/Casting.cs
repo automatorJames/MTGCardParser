@@ -1221,6 +1221,9 @@ public sealed partial class Game
     /// <summary>How each payment of an additional cost paid "any number of times" is recorded among what a spell was cast with.</summary>
     public const string TimesPaidPrefix = "AdditionalCost#";
 
+    /// <summary>The cast option a modal spell records the number of times a mode was chosen for it under ("ModesChosen#2").</summary>
+    public const string ModesChosenPrefix = "ModesChosen#";
+
     /// <summary>Plans one additional cost: mana joins the spell's cost; other costs become actions done as it's cast. False when it can't be paid.</summary>
     bool PlanAdditional(Cost cost, PlayerId player, ObjectId spell, int x, ref ManaCost mana, List<Effect> actions, ImmutableHashSet<string>.Builder options)
     {

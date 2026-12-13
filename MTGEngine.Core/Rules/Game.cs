@@ -1282,17 +1282,20 @@ public sealed partial class Game
     }
 
     /// <summary>A modal effect with its modes chosen by <paramref name="player"/>: the chosen modes' effects in sequence; any other effect as it is.</summary>
-    (Effect Effect, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings) ResolveModes(Effect effect, PlayerId player, ManaCost entwine = null, ObjectId? source = null, ImmutableHashSet<string>.Builder castOptions = null)
+    (Effect Effect, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings) ResolveModes(Effect effect, PlayerId player, ManaCost entwine = null, ObjectId? source = null, ImmutableHashSet<string>.Builder castOptions = null,
+        TargetRef? subject = null)
     {
         if (effect is Sequence { Steps.Count: >= 2 } seq && seq.Steps[^1] is ModalEffect or LetVariable { Effect: ModalEffect })
         {
-            var (tail, tailBindings) = ResolveModes(seq.Steps[^1], player, entwine, source, castOptions);
+            var (tail, tailBindings) = ResolveModes(seq.Steps[^1], player, entwine, source, castOptions, subject);
             return (new Sequence([.. seq.Steps.Take(seq.Steps.Count - 1), tail]), tailBindings);
         }
         int? xLimit = null;
         if (effect is LetVariable { Name: "X", Definition: { } def, Effect: ModalEffect letModal })
         {
-            xLimit = Math.Max(0, Quantities.Evaluate(def, EffectContext.Snapshot(State, player, source)) ?? 0);
+            // "Whenever you cast a modal spell, choose up to X, where X is the number of times you chose a mode for that spell": X is read
+            // about what the trigger is about.
+            xLimit = Math.Max(0, Quantities.Evaluate(def, EffectContext.Snapshot(State, player, source) with { TriggerSubject = subject }) ?? 0);
             effect = letModal;
         }
         if (effect is not ModalEffect modal)
@@ -1341,6 +1344,7 @@ public sealed partial class Game
                 budget -= Price(mode);
             }
             Emit(new ModesChosen(player, picked.ToImmutableList(), null));
+            castOptions?.Add(ModesChosenPrefix + picked.Count);
             _modeCost = ManaCost.Free;
             var worth = picked.Order().GroupBy(m => m).SelectMany(g => g.Select((m, n) => n == 0 ? modal.Modes[m].Effect : Modal.Again(modal.Modes[m], n + 1).Effect)).ToList();
             return (worth.Count == 1 ? worth[0] : new Sequence(worth), null);
@@ -1364,6 +1368,7 @@ public sealed partial class Game
         }
 
         Emit(new ModesChosen(player, chosen.ToImmutableList(), modal.Unchosen is null ? null : source));
+        castOptions?.Add(ModesChosenPrefix + chosen.Count);
         _modeCost = chosen.Select(m => modal.Modes[m].Cost).OfType<PayMana>().Aggregate(entwined ? entwine : ManaCost.Free, (sum, cost) => sum.Plus(ManaCost.Parse(string.Concat(cost.Symbols))));
         // Escalate: its cost once for each mode chosen beyond the first.
         if (source is { } escalating && State.Object(escalating) is { } spellCard && KeywordCost(spellCard.Card, "Escalate") is PayMana escalate)
@@ -3394,7 +3399,7 @@ public sealed partial class Game
                 }
 
                 // The modes are chosen as it goes on the stack, then the chosen modes' targets.
-                var (effect, bindings) = ResolveModes(trigger.Ability.Effect, controller, source: trigger.Source.Id);
+                var (effect, bindings) = ResolveModes(trigger.Ability.Effect, controller, source: trigger.Source.Id, subject: trigger.Subject);
                 // "Whenever a player taps a land for mana, … that land": the land is what the subject's binding names.
                 if (trigger.Bound is { } bound && trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } subjectBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(subjectBinding, [TargetRef.Of(bound)]);

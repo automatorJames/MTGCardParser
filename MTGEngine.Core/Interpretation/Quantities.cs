@@ -398,6 +398,11 @@ public static class Quantities
                 return CraftMaterials(ctx).Sum(x => x.Card.Power ?? 0);
             case Special { Kind: "TimesAdditionalCostPaid" }:
                 return ctx.Source is { } paidSpell ? (ctx.State.Object(paidSpell) ?? ctx.State.LastKnownOf(paidSpell))?.CastWith?.Count(x => x.StartsWith(Game.TimesPaidPrefix, StringComparison.Ordinal)) ?? 0 : 0;
+            // "The number of times you chose a mode for that spell": what the trigger is about, as it was cast.
+            case Special { Kind: "TimesModesChosenForThatSpell" }:
+                return ctx.TriggerSubject is { IsObject: true } modalRef && (ctx.State.Object(modalRef.Object.Value) ?? ctx.State.LastKnownOf(modalRef.Object.Value))?.CastWith is { } castWith
+                    ? castWith.Where(x => x.StartsWith(Game.ModesChosenPrefix, StringComparison.Ordinal)).Select(x => int.TryParse(x[Game.ModesChosenPrefix.Length..], out var n) ? n : 0).Sum()
+                    : 0;
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? (ctx.State.Object(kickedSpell)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "X" }:

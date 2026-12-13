@@ -298,7 +298,13 @@ public static class Filters
                 _ => false,
             },
             // "A kicked spell": cast with its kicker paid. "Each turn", of "the first spell you cast each turn", scopes the ordinal.
-            "SpellStatus" => qualifier.Quality == "Kicked" && obj.WasCastWith("Kicked"),
+            // "A modal spell": one cast with its modes chosen (Game.ModesChosenPrefix).
+            "SpellStatus" => qualifier.Quality switch
+            {
+                "Kicked" => obj.WasCastWith("Kicked"),
+                "Modal" => obj.CastWith?.Any(x => x.StartsWith(Game.ModesChosenPrefix, StringComparison.Ordinal)) == true,
+                _ => false,
+            },
             "SpellTurnScope" => true,
             "TapState" => qualifier.Quality == "Tapped" ? obj.Tapped : !obj.Tapped,
             "CardHistory" => qualifier.Quality == "LastDrawnThisTurn" && state is not null && state.ThisTurnEventList.OfType<Drew>().LastOrDefault(x => x.Player == (ctx?.Controller ?? obj.Owner) && x.Card is not null)?.Card == obj.Id,

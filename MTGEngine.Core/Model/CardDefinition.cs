@@ -264,9 +264,11 @@ public sealed record CardDefinition(
     /// </summary>
     static LineRules FoldIntoMode(LineRules line)
     {
-        if (line.Abilities is not [Mode mode, _, ..] || !line.Abilities.Skip(1).All(x => x is SpellAbility))
+        // "• Put a +1/+1 counter on Riku. It gains trample until end of turn.": on a permanent the sentence after the mode's first is
+        // an effect line, and the mode's all the same.
+        if (line.Abilities is not [Mode mode, _, ..] || !line.Abilities.Skip(1).All(x => x is SpellAbility or EffectLine))
             return line;
-        var effect = new Sequence([mode.Effect, .. line.Abilities.Skip(1).Cast<SpellAbility>().Select(x => x.Effect)]);
+        var effect = new Sequence([mode.Effect, .. line.Abilities.Skip(1).Select(x => x is SpellAbility spell ? spell.Effect : ((EffectLine)x).Effect)]);
         return line with { Abilities = [mode with { Effect = effect }] };
     }
 
