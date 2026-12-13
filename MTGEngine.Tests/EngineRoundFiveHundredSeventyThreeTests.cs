@@ -93,7 +93,9 @@ public sealed class EngineRoundFiveHundredSeventyThreeTests
         Settle(game);
         foreach (var color in new[] { Color.White, Color.Blue, Color.Black, Color.Red, Color.Green })
             game.Emit(new ManaAdded(P0, color, 1));
-        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().Last(x => x.Source == tazri), P0);
+        // Its own mill ability (the creatures it grants a mana ability to include it).
+        var mill = Characteristics.Of(game.State, game.State.Object(tazri)).Abilities.ToList().FindIndex(a => a is ActivatedAbility { Effect: Sequence { Steps: [Mill, ..] } });
+        game.Take(game.LegalActions(P0).OfType<ActivateAbility>().Single(x => x.Source == tazri && x.Index == mill), P0);
         Settle(game);
 
         Assert.Equal(Zone.Hand, game.State.Object(welder).Zone);

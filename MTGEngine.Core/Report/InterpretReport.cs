@@ -588,7 +588,7 @@ public static class InterpreterSupport
             Qualifier { Vocabulary: "CardGroup", Quality: not ("Historic" or "Outlaw") } group => $"Qualifier[CardGroup.{group.Quality}]",
             Term { Vocabulary: "CardGroup", Value: not ("Historic" or "Outlaw") } group => $"Term[CardGroup.{group.Value}]",
             Qualifier { Vocabulary: "CountSuffix", Quality: not ("Other" or "OrMore") } suffix => $"Qualifier[CountSuffix.{suffix.Quality}]",
-            Qualifier { Vocabulary: "AbilityPresence", Quality: not ("NoAbilities" or Filters.NonManaActivatedAbility or Filters.ManaAbility or Filters.TapActivatedAbility) } presence => $"Qualifier[AbilityPresence.{presence.Quality}]",
+            Qualifier { Vocabulary: "AbilityPresence", Quality: not ("NoAbilities" or "AnotherActivatedAbility" or Filters.NonManaActivatedAbility or Filters.ManaAbility or Filters.TapActivatedAbility) } presence => $"Qualifier[AbilityPresence.{presence.Quality}]",
             Qualifier { Vocabulary: "Manner", Quality: not "AtRandom" } manner => $"Qualifier[Manner.{manner.Quality}]",
             Qualifier { Vocabulary: "Distinction", Quality: not (nameof(Distinction.Other) or nameof(Distinction.NamedThis) or nameof(Distinction.OrTied) or nameof(Distinction.NotOnTheBattlefield) or nameof(Distinction.BeyondTheFirst)) } distinction => $"Qualifier[Distinction.{distinction.Quality}]",
             Term term when term.Vocabulary != "PermanentDesignation" && term is not { Vocabulary: "SetColor" or "AllColors", Value: "AllColors" } && !_kindVocabularies.Contains(term.Vocabulary ?? "") => $"Term[{term.Vocabulary}]",

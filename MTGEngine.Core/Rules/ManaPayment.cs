@@ -354,6 +354,10 @@ public static class ManaPayment
                 // "Spend this mana only to …" follows the mana ability it restricts.
                 if (index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is StaticAbility { Effect: ManaRestriction restriction } && !Allows(restriction, purpose, state, obj))
                     continue;
+                // "Activate only if this creature has another activated ability": a mana ability's own condition.
+                if (index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits { Timings: var manaTimings }
+                    && manaTimings.Any(t => t.Kind == "If" && t.If is { } manaIf && Conditions.Evaluate(manaIf, EffectContext.Snapshot(state, obj.Controller, obj.Id)) != true))
+                    continue;
                 foreach (var option in add.Options)
                     switch (option)
                     {
