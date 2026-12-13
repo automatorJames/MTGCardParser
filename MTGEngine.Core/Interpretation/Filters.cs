@@ -881,6 +881,8 @@ public static class Filters
             "Loyalty" => obj.CountersOf("loyalty"),
             // "Count the colors of the sacrificed creature", "a creature card that's exactly that many colors plus one".
             "Colors" => traits.Colors.Count,
+            // "If it has three or more colored mana symbols in its mana cost": each colored, hybrid, Phyrexian and {2/c} symbol.
+            "ColoredManaSymbols" => obj.Card.ManaCost.Colored.Values.Sum() + (obj.Card.ManaCost.Hybrid?.Count ?? 0) + (obj.Card.ManaCost.Phyrexian?.Count ?? 0) + (obj.Card.ManaCost.TwoOrColor?.Count ?? 0),
             // "For each point of bushido it has": the amounts of each instance of that keyword it has, added up.
             _ when CardDefinition.Normalize(characteristic) is var keyword && MTGEngine.Core.Keywords.Handles(keyword) => traits.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords)
                 .Where(x => CardDefinition.Normalize(x.Keyword) == keyword).Sum(x => x.Amount is Fixed { Value: var points } ? points : 0),

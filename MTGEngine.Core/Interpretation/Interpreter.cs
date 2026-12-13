@@ -2290,13 +2290,17 @@ public static class Interpreter
                             break;
                         }
                         // "Add two mana in any combination of colors": a color for each.
+                        // "Add three mana in any combination of its colors": of the colors the named card has.
                         case ManaChoice { Choice: "AnyCombination" } combination:
                         {
                             var count = Quantities.Evaluate(combination.Count, ctx) ?? 1;
-                            for (var n = 0; n < count; n++)
+                            var palette = combination.Producer is { } colorsOf
+                                ? Colors.All.Where(c => Resolver.Objects(colorsOf, ctx).Select(state.Object).Any(x => x is not null && Characteristics.Of(state, x).Colors.Contains(c))).ToArray()
+                                : Colors.All;
+                            for (var n = 0; n < count && palette.Length > 0; n++)
                             {
-                                var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", Colors.All.Select(x => x.ToString()).ToImmutableList()));
-                                game.Emit(new ManaAdded(ctx.Controller, Colors.All[Math.Clamp(pick.Index, 0, 4)], 1, Source: ctx.Source));
+                                var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose a color", palette.Select(x => x.ToString()).ToImmutableList()));
+                                game.Emit(new ManaAdded(ctx.Controller, palette[Math.Clamp(pick.Index, 0, palette.Length - 1)], 1, Source: ctx.Source));
                             }
                             break;
                         }
