@@ -637,6 +637,9 @@ public static class Filters
                 var crew = crewedBy.To is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(crewedBy.To, ctx) : [];
                 return state.ThisTurnEventList.OfType<Crewed>().Any(x => !x.Saddle && x.Vehicle == obj.Id && crew.Contains(x.Creature));
             }
+            // "Each card with the same name as a card spliced onto that spell": the spell recorded the names as it was cast.
+            case Related { Relation: Relation.SplicedOnto } splicedOnto:
+                return ctx is not null && Resolver.Objects(splicedOnto.To, ctx).Select(state.Object).Any(x => x?.CastWith?.Contains($"SplicedName:{obj.Card.Name}") == true);
             // "The exiled cards used to craft it": marked with the source as it is now (Game.CraftedInto).
             case Related { Relation: Relation.UsedToCraft, To: Self }:
                 return source is { } crafted && state.Object(crafted) is { } craftedNow && obj.Chosen(Game.CraftedInto) == $"{crafted.Value}:{craftedNow.ZoneChangeCount}";

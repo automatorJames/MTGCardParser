@@ -141,6 +141,8 @@ public enum Relation
     CrewedBy,
     /// <summary>A card exiled to craft the object: "the exiled cards used to craft it".</summary>
     UsedToCraft,
+    /// <summary>A card with the name of a card spliced onto the object (a spell): "each card with the same name as a card spliced onto that spell".</summary>
+    SplicedOnto,
 }
 
 /// <summary>Objects in a <see cref="Relation"/> to another object or group.</summary>

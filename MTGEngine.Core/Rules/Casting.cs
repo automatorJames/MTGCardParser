@@ -364,6 +364,8 @@ public sealed partial class Game
                         if (Specialize(added, options) is { } specializedAdded)
                             effects.Add(Rebound(ResolveModes(specializedAdded, player, source: id).Effect, $"splice{spliced.Id.Value}"));
                     options.Add("Spliced");
+                    // Which card, for "each card with the same name as a card spliced onto that spell".
+                    options.Add($"SplicedName:{spliced.Card.Name}");
                 }
         // Bestowed, it's an aura spell with enchant creature.
         var slots = options.Contains("FaceDown") ? [] : options.Contains("Bestowed") ? [_bestowSlot] : options.Contains("Mutated") ? [_mutateSlot] : card.IsPermanentCard ? SpellSlots(card) : TargetSlots.Of(effects).ToList();
