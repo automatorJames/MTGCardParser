@@ -706,6 +706,12 @@ public sealed record ProtectionDoesntRemoveThis : Effect;
 /// <summary>Blocked creatures that assign their combat damage to the player or planeswalker they attack anyway.</summary>
 public sealed record AssignsDamageAsThoughUnblocked(Selector Objects, Duration Duration = null) : Effect;
 
+/// <summary>
+/// "You may assign this creature's combat damage divided as you choose among defending player and/or any number of creatures they
+/// control": blocked or not, its controller may divide its combat damage freely among the defending player and that player's creatures.
+/// </summary>
+public sealed record DividesCombatDamageAmongDefenders(Selector Objects) : Effect;
+
 /// <summary>Something players can't do: "players can't search libraries", "you can't get poison counters".</summary>
 public sealed record PlayerCant(Selector Player, string Action, Duration Duration = null) : Effect;
 

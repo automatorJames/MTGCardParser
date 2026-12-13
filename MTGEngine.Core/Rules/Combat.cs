@@ -688,6 +688,27 @@ public sealed partial class Game
             var blockers = state.Battlefield.Where(x => x.Blocks(attacker.Id)).OrderBy(x => x.Id.Value).ToList();
             var tramples = traits.HasKeyword("Trample") || traits.HasKeyword(TrampleOverPlaneswalkers);
 
+            // "You may assign this creature's combat damage divided as you choose among defending player and/or any number of creatures
+            // they control": blocked or not, if its controller chooses to, they give each of that player's creatures what they choose
+            // (blockers first) and the rest to the player.
+            if (traits.Has("DividesCombatDamageAmongDefenders") && AttackTargetOf(state, attacker) is { IsPlayer: true } divided
+                && Decide(new YesNo(attacker.Controller, $"Divide {attacker.Card.Name}'s {power} combat damage as you choose among {divided.Player.Value} and their creatures?")).Yes == true)
+            {
+                var left = power;
+                foreach (var creature in blockers.Concat(state.Battlefield.Where(x => x.Controller == divided.Player.Value && Characteristics.Of(state, x).IsCreature && !blockers.Contains(x)).OrderBy(x => x.Id.Value)))
+                {
+                    if (left <= 0)
+                        break;
+                    var given = Math.Clamp(Decide(new ChooseNumber(attacker.Controller, $"Assign how much of {attacker.Card.Name}'s {left} damage to {creature.Card.Name}", 0, left)).Number, 0, left);
+                    if (given > 0)
+                        assignments.Add((attacker.Id, TargetRef.Of(creature.Id), given));
+                    left -= given;
+                }
+                if (left > 0)
+                    assignments.Add((attacker.Id, divided, left));
+                continue;
+            }
+
             // "Assigns its combat damage as though it weren't blocked": all of it to what it attacks.
             if (blockers.Count > 0 && traits.Has("AssignsDamageAsThoughUnblocked"))
             {

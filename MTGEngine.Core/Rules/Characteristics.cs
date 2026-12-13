@@ -670,6 +670,9 @@ public sealed record Characteristics(
                 case AssignsDamageAsThoughUnblocked:
                     restrictions.Add("AssignsDamageAsThoughUnblocked");
                     break;
+                case DividesCombatDamageAmongDefenders:
+                    restrictions.Add("DividesCombatDamageAmongDefenders");
+                    break;
             }
 
         if (loseCreatureTypes)
@@ -1070,6 +1073,7 @@ public sealed record Characteristics(
             ExilesInsteadOfPayingLife => [effect],
             ExhaustAgain => [effect],
             AssignsDamageAsThoughUnblocked { Duration: null } => [effect],
+            DividesCombatDamageAmongDefenders => [effect],
             GainAbilitiesOf { Duration: null } => [effect],
             HasCharacteristicsOf => [effect],
             BecomeCopy { Verb: "Becomes", Duration: null } => [effect],
@@ -1157,6 +1161,7 @@ public sealed record Characteristics(
             ExilesInsteadOfPayingLife => new Self(),
             ExhaustAgain => new Self(),
             AssignsDamageAsThoughUnblocked unblocked => unblocked.Objects ?? new Self(),
+            DividesCombatDamageAmongDefenders divides => divides.Objects ?? new Self(),
             GainAbilitiesOf gained => gained.Objects ?? new Self(),
             HasCharacteristicsOf having => having.Objects ?? new Self(),
             BecomeCopy copy => copy.Objects ?? new Self(),

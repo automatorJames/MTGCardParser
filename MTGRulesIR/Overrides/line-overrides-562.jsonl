@@ -1,0 +1,2 @@
+// Batch 562: Butcher Orgg.
+{"Card": "Butcher Orgg", "Text": "you may assign this creature's combat damage divided as you choose among defending player and/or any number of creatures they control.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "DividesCombatDamageAmongDefenders", "Objects": {"$kind": "Self"}}}], "Note": "Its controller may divide its combat damage freely among the defending player and their creatures."}
