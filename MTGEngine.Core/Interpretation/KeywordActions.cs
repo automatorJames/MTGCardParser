@@ -14,6 +14,22 @@ public static class KeywordActions
     public static int BeholdCount(ObjectSelector beheld, EffectContext ctx) =>
         beheld is { Quantifier: Quantifier.Count, Count: { } count } ? Math.Max(1, Quantities.Evaluate(count, ctx) ?? 1) : 1;
 
+    /// <summary>
+    /// "Choose a creature type and behold two creatures of that type": the types that many beholdable creatures share, while nothing is
+    /// chosen yet (the filter's "of the chosen type" set aside); null when the filter names no chosen type or one is chosen already.
+    /// </summary>
+    public static List<string> BeholdTypes(ObjectSelector beheld, EffectContext ctx)
+    {
+        if (beheld.Filter?.With is not { } with || !with.Any(x => x is OfChosen { Characteristic: "OfTheChosenType", Negated: false })
+            || ctx.Source is not { } source || ctx.State.Object(source)?.Chosen("CreatureType") is not null)
+            return null;
+        var open = beheld with { Filter = beheld.Filter with { With = with.Where(x => x is not OfChosen).ToList() } };
+        var wanted = BeholdCount(beheld, ctx);
+        return Beholdable(open, ctx).Select(x => ctx.State.Object(x.Object.Value)).Where(x => x is not null)
+            .SelectMany(x => Characteristics.Of(ctx.State, x).Subtypes)
+            .GroupBy(x => x).Where(x => x.Count() >= wanted).Select(x => x.Key).Order(StringComparer.Ordinal).ToList();
+    }
+
     public static ImmutableList<TargetRef> Beholdable(ObjectSelector beheld, EffectContext ctx) =>
         ctx.State.Battlefield.Where(x => x.Controller == ctx.Controller && Filters.Matches(ctx.State, beheld.Filter, x, ctx.Controller, ctx.Source, ctx: ctx))
             .Concat(ctx.State.InZone(Zone.Hand, ctx.Controller).Where(x => x.Id != ctx.Source && Resolver.PoolMatches(beheld.Filter, x, ctx)))
@@ -223,6 +239,12 @@ public static class KeywordActions
                 // Behold: choose a matching permanent you control or reveal a matching card from your hand ("… and exile it").
                 case "Behold" when action.Objects is ObjectSelector beheld:
                 {
+                    // "Choose a creature type and behold two creatures of that type": the type first, among those there are enough of.
+                    if (BeholdTypes(beheld, ctx) is { Count: > 0 } types)
+                    {
+                        var type = types.Count == 1 ? types[0] : types[Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Choose a creature type", [.. types])).Index, 0, types.Count - 1)];
+                        game.Emit(new ChoiceRecorded(ctx.Source.Value, "CreatureType", type));
+                    }
                     var candidates = Beholdable(beheld, ctx);
                     if (candidates.Count == 0)
                         break;
