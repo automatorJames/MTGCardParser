@@ -375,16 +375,17 @@ public static class Resolver
                 {
                     var owners = selector2.Filter.Zone.Owner is null ? [ctx.Controller] : Players(selector2.Filter.Zone.Owner, ctx);
                     var isGraveyard = selector2.Filter.Zone.Zone == nameof(Zone.Graveyard);
-                    var ordered = owners.SelectMany(p =>
-                        isGraveyard
-                            ? (position == "Top" ? state.Player(p).Graveyard.Reverse() : state.Player(p).Graveyard)
-                            : (position == "Top" ? state.Player(p).Library : state.Player(p).Library.Reverse())).Where(matches.Contains).ToImmutableList();
                     var wanted = selector2.Quantifier == Quantifier.Count ? Quantities.Evaluate(selector2.Count, ctx) ?? 1 : 1;
+                    // "The top card of each player's library": each owner's own.
+                    var ordered = owners.SelectMany(p =>
+                        (isGraveyard
+                            ? (position == "Top" ? state.Player(p).Graveyard.Reverse() : state.Player(p).Graveyard)
+                            : (position == "Top" ? state.Player(p).Library : state.Player(p).Library.Reverse())).Where(matches.Contains).Take(wanted)).ToImmutableList();
                     // "Exile all but the bottom card of target player's library": every card but that one, each owner's own.
                     var top = positioned.Negated
                         ? owners.SelectMany(p => (isGraveyard ? (position == "Top" ? state.Player(p).Graveyard.Reverse() : state.Player(p).Graveyard)
                             : (position == "Top" ? state.Player(p).Library : state.Player(p).Library.Reverse())).Where(matches.Contains).Skip(wanted)).ToImmutableList()
-                        : ordered.Take(wanted).ToImmutableList();
+                        : ordered;
                     // "Reveal the top card of your library. Put that card into your hand": the card is what a later step names.
                     if (selector2.Binding is { } topBinding)
                         ctx.Binds[topBinding] = top.Select(TargetRef.Of).ToImmutableList();
