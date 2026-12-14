@@ -177,6 +177,9 @@ static class AbilityCheck
                     var (game, id) = Board(card);
                     if (game.LegalActions(you).OfType<ActivateAbility>().Where(x => x.Source == id).ElementAtOrDefault(which) is not { } action)
                         continue;
+                    // An equip or reconfigure ability is checked moving the equipment, not re-attaching it where the board put it.
+                    if (card.Abilities.ElementAtOrDefault(action.Index) is ActivatedAbility { Effect: Attach { Attachment: Self } or ModalEffect } && game.State.Object(id)?.AttachedTo is not null)
+                        game.Emit(new Attached(id, null));
                     var from = game.Log.Count;
                     game.Take(action, you);
                     game.ResolveStack();

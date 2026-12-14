@@ -29,6 +29,8 @@ static class Simulate
             .ToList();
         var failures = new Dictionary<string, (int Count, int Seed, string Message, string Cards)>();
         var skips = new Dictionary<string, int>();
+        // Each spell or ability by what it is: how often it resolved, and how often that changed nothing.
+        var resolutions = new Dictionary<string, (int Resolved, int Idle)>();
         var finished = 0;
         var turns = 0;
 
@@ -93,19 +95,32 @@ static class Simulate
             // Each skip with the stack item resolving when it happened.
             var items = new Dictionary<int, string>();
             var resolving = "";
+            var changed = false;
             foreach (var evt in game.Log)
                 switch (evt)
                 {
                     case SpellCast { Item: var item }: items[item.Id] = item.Description; break;
                     case AbilityActivated { Item: var item }: items[item.Id] = item.Description; break;
                     case Triggered { Item: var item }: items[item.Id] = item.Description; break;
-                    case ResolutionBegan began: resolving = items.GetValueOrDefault(began.StackId, ""); break;
+                    case ResolutionBegan began: resolving = items.GetValueOrDefault(began.StackId, ""); changed = false; break;
+                    case Resolved:
+                    {
+                        var tally = resolutions.GetValueOrDefault(resolving);
+                        resolutions[resolving] = (tally.Resolved + 1, tally.Idle + (changed ? 0 : 1));
+                        resolving = "";
+                        break;
+                    }
+                    case PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade or ChoiceRecorded:
+                        break;
                     case EffectSkipped skipped:
                     {
                         var key = $"{skipped.Kind}: {skipped.Why} ({resolving})";
                         skips[key] = skips.GetValueOrDefault(key) + 1;
                         break;
                     }
+                    default:
+                        changed = true;
+                        break;
                 }
         }
 
@@ -115,5 +130,10 @@ static class Simulate
         Console.WriteLine("Skipped at run time (kind: why), most often first:");
         foreach (var (kind, count) in skips.OrderByDescending(x => x.Value).Take(40))
             Console.WriteLine($"{count,8}  {kind}");
+        // A spell or ability that did nothing every time it resolved, three times or more: worth a look (its condition never held,
+        // or it reads something wrong).
+        Console.WriteLine("Resolved three or more times and never changed anything (times):");
+        foreach (var (what, (resolved, _)) in resolutions.Where(x => x.Key != "" && x.Value.Resolved >= 3 && x.Value.Idle == x.Value.Resolved).OrderByDescending(x => x.Value.Resolved).Take(150))
+            Console.WriteLine($"{resolved,8}  {what}");
     }
 }

@@ -3673,6 +3673,16 @@ public sealed partial class Game
                 // "Choose target opponent. … When it regenerates this way, that player may draw a card": what the ability that set it up bound.
                 if (trigger.Delayed is { Bindings: { Count: > 0 } carried })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(carried);
+                // "At the beginning of your end step, if you gained life this turn, …": an intervening "if" (the ability's whole effect
+                // is the condition's, with nothing otherwise) is checked as the ability triggers too; false, it doesn't (603.4). A
+                // condition that can't be judged yet is left to the resolution.
+                if (effect is Conditional { Else: null, If: { } intervening })
+                {
+                    var asTriggered = new EffectContext(this, controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance),
+                        Bindings: bindings?.ToDictionary(x => x.Key, x => x.Value), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } triggeredAbout ? [triggeredAbout] : null, LastAmount: trigger.Amount ?? 0);
+                    if (Conditions.Evaluate(intervening, asTriggered) == false)
+                        continue;
+                }
                 var slots = TargetSlots.Of([effect]).ToList();
                 // "When this creature enters, draw x cards", "tap x target creatures", "when you cast this spell, …": the x it was cast with.
                 var paidX = State.Object(trigger.Source.Id) is { Zone: Zone.Battlefield or Zone.Stack } cast && cast.ZoneChangeCount == trigger.Source.ZoneChangeCount ? cast.XPaid : 0;
