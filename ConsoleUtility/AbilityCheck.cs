@@ -365,10 +365,12 @@ static class AbilityCheck
                     for (var i = 0; i < 2; i++)
                         put(CastCheck.Basic(land), 1, Zone.Battlefield);
                 put(CastCheck.Vanilla("Their Trick", "{U}", ["Instant"]), 1, Zone.Hand);
+                foreach (var spare in SpareSpells())
+                    put(spare, 1, Zone.Hand);
                 game.Emit(new TurnBegan(3, opponent));
                 game.Emit(new StepBegan(Step.Main1, opponent));
                 var offers = game.LegalActions(opponent).OfType<CastSpell>().Where(x => x.Alternative == -1 && game.State.Object(x.Card) is { Zone: Zone.Hand }).ToList();
-                var fitting = offers.FirstOrDefault(x => theirs.Spell is not ObjectSelector { Filter: { } filter } || Filters.Matches(game.State, filter with { Zone = null }, game.State.Object(x.Card), source.Controller, id));
+                var fitting = offers.FirstOrDefault(x => theirs.Spell is not ObjectSelector { Filter: { } filter } || Filters.Matches(game.State, filter with { Zone = null }, game.State.Object(x.Card) with { Zone = Zone.Stack }, source.Controller, id));
                 if (fitting is null)
                     return false;
                 game.Take(fitting, opponent);
@@ -376,8 +378,16 @@ static class AbilityCheck
             }
             case SpellCastEvent { Caster: null or PlayerSelector { Kind: PlayerKind.You or PlayerKind.AnyPlayer or PlayerKind.EachPlayer or PlayerKind.Players } } cast:
             {
-                var offers = game.LegalActions(you).OfType<CastSpell>().Where(x => x.Alternative == -1 && game.State.Object(x.Card) is { Zone: Zone.Hand }).ToList();
-                var fitting = offers.FirstOrDefault(x => cast.Spell is not ObjectSelector { Filter: { } filter } || Filters.Matches(game.State, filter with { Zone = null }, game.State.Object(x.Card), source.Controller, id));
+                bool Fits(CastSpell x) => cast.Spell is not ObjectSelector { Filter: { } filter } || Filters.Matches(game.State, filter with { Zone = null }, game.State.Object(x.Card) with { Zone = Zone.Stack }, source.Controller, id);
+                List<CastSpell> Offers() => game.LegalActions(you).OfType<CastSpell>().Where(x => x.Alternative == -1 && game.State.Object(x.Card) is { Zone: Zone.Hand }).ToList();
+                var fitting = Offers().FirstOrDefault(Fits);
+                // None in hand fits ("a spell with mana value 3 or less", "a noncreature spell"): cheap spells of each kind to cast.
+                if (fitting is null)
+                {
+                    foreach (var spare in SpareSpells())
+                        put(spare, 0, Zone.Hand);
+                    fitting = Offers().FirstOrDefault(Fits);
+                }
                 if (fitting is null)
                     return false;
                 game.Take(fitting, you);
@@ -397,6 +407,17 @@ static class AbilityCheck
                 return false;
         }
     }
+
+    /// <summary>Cheap spells of each kind, one colorless, for a cast trigger whose spell the board's cards don't fit.</summary>
+    static IEnumerable<CardDefinition> SpareSpells() =>
+    [
+        CastCheck.Vanilla("Spare Instant", "{R}", ["Instant"]),
+        CastCheck.Vanilla("Spare Sorcery", "{B}", ["Sorcery"]),
+        CastCheck.Vanilla("Spare Creature", "{G}", ["Creature"], 1, 1),
+        CastCheck.Vanilla("Spare Artifact", "{1}", ["Artifact"]),
+        CastCheck.Vanilla("Spare Enchantment", "{W}", ["Enchantment"]),
+        CastCheck.Vanilla("Spare Big Spell", "{4}{U}", ["Sorcery"]),
+    ];
 
     /// <summary>
     /// A block with <paramref name="subject"/> in it: it blocks a creature of the other player's that attacks, or it
