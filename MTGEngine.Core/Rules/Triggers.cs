@@ -1200,6 +1200,7 @@ public static class Triggers
                 "BecomesCrewed" when evt is BecameCrewed { Saddle: false } crewedVehicle => Subject(trigger, crewedVehicle.Vehicle, source, after, before),
                 "BecomesTapped" when evt is Tapped tapped => Subject(trigger, tapped.Object, source, after, before),
                 "BecomesUntapped" when evt is Untapped untapped => Subject(trigger, untapped.Object, source, after, before),
+                "IsTurnedFaceDown" when evt is TurnedFace { FaceDown: true } turnedDown => Subject(trigger, turnedDown.Object, source, after, before),
                 "DealsCombatDamageToAPlayer" or "DealsCombatDamageToAPlayerOrPlaneswalker" or "DealsCombatDamageToAPlayerOrBattle" or "DealsCombatDamageToAnOpponent" or "DealsCombatDamageToOneOfYourOpponents" or "DealsCombatDamageToYou"
                     when evt is DamageDealt { Combat: true, Source: { } dealer } combat && (combat.Target.IsPlayer || OfType(name == "DealsCombatDamageToAPlayerOrPlaneswalker" ? "Planeswalker" : name == "DealsCombatDamageToAPlayerOrBattle" ? "Battle" : null, combat.Target, before))
                         && (name != "DealsCombatDamageToYou" || combat.Target.Player == source.Controller) && (!(name is "DealsCombatDamageToAnOpponent" or "DealsCombatDamageToOneOfYourOpponents") || combat.Target.Player != source.Controller) =>

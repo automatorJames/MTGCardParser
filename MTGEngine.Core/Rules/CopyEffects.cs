@@ -8,10 +8,12 @@ namespace MTGEngine.Core;
 /// to it"), judged from <see cref="SourceController"/>'s side with "it" the copy. The permanent is the latest lasting
 /// layer's copy, or its own card when none is left (<see cref="GameObject.CopyLayers"/>).
 /// </summary>
-public sealed record CopyLayer(CardDefinition Copy, int? UntilTurn = null, Condition While = null, ObjectId? Source = null, PlayerId? SourceController = null, int SourceZoneChanges = -1)
+public sealed record CopyLayer(CardDefinition Copy, int? UntilTurn = null, Condition While = null, ObjectId? Source = null, PlayerId? SourceController = null, int SourceZoneChanges = -1, bool UntilFaceDown = false)
 {
+    // UntilFaceDown: "until this creature is turned face down" (Vesuvan Shapeshifter), ended as the copier is face down (Game.CopyHolds).
+
     /// <summary>Whether the copy effect ends at all.</summary>
-    public bool Ends => UntilTurn is not null || While is not null || SourceZoneChanges >= 0;
+    public bool Ends => UntilTurn is not null || While is not null || SourceZoneChanges >= 0 || UntilFaceDown;
 
     /// <summary>The object with the copy effects <paramref name="ending"/> picks gone: the latest left decides what it is, or nothing does and it's itself again.</summary>
     public static GameObject Without(GameObject obj, Func<CopyLayer, bool> ending)
@@ -44,6 +46,8 @@ public sealed partial class Game
     /// <summary>Whether a copy effect still lasts: its source where it was and its condition true, "it" being the copy.</summary>
     public bool CopyHolds(CopyLayer layer, ObjectId copier)
     {
+        if (layer.UntilFaceDown && State.Object(copier) is { FaceDown: true })
+            return false;
         if (layer.SourceZoneChanges >= 0 && (layer.Source is not { } source || State.Object(source) is not { Zone: Zone.Battlefield } holder || holder.ZoneChangeCount != layer.SourceZoneChanges))
             return false;
         if (layer.While is not { } condition)

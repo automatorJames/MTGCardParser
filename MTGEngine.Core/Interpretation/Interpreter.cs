@@ -2930,7 +2930,10 @@ public static class Interpreter
                 // lasts while its source stays where it is and the condition holds (Game.EndLapsedCopies); one whose source
                 // has already left does nothing.
                 CopyLayer lasts = null;
-                if (copy.Duration is While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } })
+                // "Until this creature is turned face down": until it is (Game.CopyHolds).
+                if (copy.Duration is UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["IsTurnedFaceDown"] } })
+                    lasts = new CopyLayer(null, UntilFaceDown: true);
+                else if (copy.Duration is While or UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } })
                 {
                     var holder = ctx.Source is { } held ? state.Object(held) : null;
                     if (copy.Duration is not While && holder is not { Zone: Zone.Battlefield })
