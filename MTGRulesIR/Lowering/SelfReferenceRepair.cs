@@ -54,6 +54,7 @@ public static class SelfReferenceRepair
         if (spells.Count >= 2 && Repaired(spells.Select(x => ((SpellAbility)x.ability).Effect).ToList()) is { } repaired)
             for (var n = 0; n < spells.Count; n++)
                 result[spells[n].i] = ((SpellAbility)spells[n].ability) with { Effect = repaired[n] };
+        result = result.Select(ability => (Ability)AttachToIt(Rewrite(ability, AttachAfterMaking))).ToList();
         return result.Select(ability => (Ability)Rewrite(ability, node => node switch
         {
             // "Exile the top card of target player's library. if it's a land card": "it" is a card, not the player.
@@ -451,6 +452,62 @@ public static class SelfReferenceRepair
             Reference { Binding: null, Text: "that permanent or player" } named => named with { Binding = binding },
             _ => n,
         })).ToList();
+    }
+
+    static bool IsSelfToSelf(IrNode node) => node is Attach { Attachment: Self, To: Self };
+
+    static bool Has(IrNode node, Func<IrNode, bool> found)
+    {
+        var any = false;
+        Rewrite(node, x => { any |= found(x); return x; });
+        return any;
+    }
+
+    /// <summary>
+    /// "Create a 1/1 white soldier creature token, then attach this equipment to it", "put a creature card from your hand onto
+    /// the battlefield and attach this equipment to it": "it" is what the step before made, which the lowering had as this
+    /// permanent itself. "Return target equipment card from your graveyard to the battlefield. If you do, you may attach it to
+    /// this creature", "search … for an aura card and put it onto the battlefield attached to this creature": the card the
+    /// step before moved is what's attached, to this.
+    /// </summary>
+    static IrNode AttachAfterMaking(IrNode node)
+    {
+        if (node is not Sequence { Steps: var steps } sequence || !steps.Any(x => Has(x, IsSelfToSelf)))
+            return node;
+        Effect maker = null;
+        var fixedSteps = new List<Effect>();
+        foreach (var step in steps)
+        {
+            if (maker is not null && Has(step, IsSelfToSelf))
+            {
+                var attachable = Has(maker, x => x is Qualifier { Quality: "Aura" or "Equipment" or "Rune", Negated: false } or Term { Value: "Aura" or "Equipment" or "Rune" });
+                fixedSteps.Add((Effect)ReplaceAttaches(step, () => attachable ? new Attach(_thoseMade, new Self()) : new Attach(new Self(), _thoseMade)));
+            }
+            else
+                fixedSteps.Add(step);
+            if (Has(step, x => x is CreateTokens or ChangeZone { To.Zone: "Battlefield" }))
+                maker = step;
+        }
+        return sequence with { Steps = fixedSteps };
+    }
+
+    /// <summary>"Whenever a legendary creature you control enters, you may attach this equipment to it": what the trigger is about.</summary>
+    static IrNode AttachToIt(IrNode node) => ReplaceAttaches(node, () => new Attach(new Self(), new Reference(null, "it")));
+
+    /// <summary>
+    /// The attaches of this to itself in <paramref name="node"/> made by <paramref name="make"/>; not one a zone change comes in
+    /// with ("put it onto the battlefield attached to this creature": this is where it goes, already right).
+    /// </summary>
+    static IrNode ReplaceAttaches(IrNode node, Func<Attach> make)
+    {
+        var made = new HashSet<IrNode>(ReferenceEqualityComparer.Instance);
+        return Rewrite(node, x => x switch
+        {
+            Attach when IsSelfToSelf(x) => Track(make()),
+            ChangeZone { With: { } with } moved when with.Any(made.Contains) => moved with { With = with.Select(w => made.Contains(w) ? new Attach(new Self(), new Self()) : w).ToList() },
+            _ => x,
+        });
+        IrNode Track(IrNode made_) { made.Add(made_); return made_; }
     }
 
     public static IrNode Rewrite(IrNode node, Func<IrNode, IrNode> fix)

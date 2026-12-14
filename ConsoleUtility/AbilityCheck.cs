@@ -311,6 +311,17 @@ static class AbilityCheck
                         .FirstOrDefault(x => Filters.Matches(game.State, selector.Filter is null ? null : selector.Filter with { Zone = null }, x, source.Controller, id))?.Id,
                     _ => null,
                 };
+                // Nothing on the board fits ("whenever a legendary creature you control enters", "a ninja you control"): a spare
+                // permanent that does, put onto the battlefield (its entering is the event, for an entering trigger).
+                if (about is null && objects.Subject is ObjectSelector { Quantifier: not Quantifier.Attached } wanted
+                    && SpareSubjects().FirstOrDefault(spare => Filters.Matches(game.State, wanted.Filter is null ? null : wanted.Filter with { Zone = null },
+                        new GameObject(new ObjectId(game.State.NextObjectId), spare, you, you, Zone.Battlefield), source.Controller, id)) is { } fitting)
+                {
+                    var staged = put(fitting, 0, Zone.Battlefield);
+                    if (name is "EntersTheBattlefield" or "Enters")
+                        return true;
+                    about = staged;
+                }
                 if (about is not { } subject || game.State.Object(subject) is not { } thing)
                     return false;
                 var other = thing.Controller == you ? opponent : you;
@@ -407,6 +418,19 @@ static class AbilityCheck
                 return false;
         }
     }
+
+    /// <summary>Permanents for a trigger about one the board has none of: a plain creature, and a legendary one of many creature types and mana value 5.</summary>
+    static IEnumerable<CardDefinition> SpareSubjects() =>
+    [
+        CastCheck.Vanilla("Spare Creature", "{G}", ["Creature"], 1, 1),
+        CastCheck.Vanilla("Spare Legend", "{4}{G}", ["Creature"], 2, 2) with
+        {
+            Supertypes = ["Legendary"],
+            Subtypes = ["Human", "Rogue", "Wizard", "Artificer", "Warrior", "Shaman", "Soldier", "Ninja", "Knight", "Cleric", "Elf", "Goblin", "Zombie", "Vampire", "Spirit", "Dragon", "Angel", "Merfolk", "Beast", "Dwarf"],
+        },
+        CastCheck.Vanilla("Spare Artifact", "{1}", ["Artifact"]),
+        CastCheck.Vanilla("Spare Enchantment", "{W}", ["Enchantment"]),
+    ];
 
     /// <summary>Cheap spells of each kind, one colorless, for a cast trigger whose spell the board's cards don't fit.</summary>
     static IEnumerable<CardDefinition> SpareSpells() =>
