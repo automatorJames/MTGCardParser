@@ -3574,6 +3574,34 @@ public static class Interpreter
             }
 
             // Collect evidence: exile cards from your graveyard, the greatest mana values first, until their total is enough.
+            case NoteCounters note when ctx.Source is { } noter:
+                foreach (var noted in Resolver.Objects(note.Objects, ctx).Select(state.Object).Where(x => x is not null))
+                    game.Emit(new ChoiceRecorded(noter, Game.NotedCountersOf(noted.Id),
+                        string.Join(",", (noted.Counters ?? ImmutableDictionary<string, int>.Empty).Where(x => x.Value > 0).Select(x => $"{x.Key}={x.Value}"))));
+                return ctx;
+
+            case ReturnExiledWithNotedCounters when ctx.Source is { } coffin:
+            {
+                var exiled = state.ExileLinkList.Where(x => x.Source == coffin).Select(x => state.Object(x.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == x.CardZoneChanges ? card : null)
+                    .Where(x => x is not null).DistinctBy(x => x.Id).ToList();
+                // What it noted, as it last was on the battlefield where it has left ("when this artifact leaves the battlefield").
+                var holder = state.Object(coffin) is { Zone: Zone.Battlefield } here ? here : state.LastKnownOf(coffin) ?? state.Object(coffin);
+                List<TargetRef> returned = [];
+                foreach (var creature in exiled.Where(x => x.Card.IsCreature).ToList())
+                {
+                    game.MoveToZone(creature.Id, Zone.Battlefield, creature.Owner, tapped: true);
+                    if (game.State.Object(creature.Id) is not { Zone: Zone.Battlefield })
+                        continue;
+                    returned.Add(TargetRef.Of(creature.Id));
+                    foreach (var counter in (holder?.Chosen(Game.NotedCountersOf(creature.Id)) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+                        if (counter.Split('=') is [var kind, var amount] && int.TryParse(amount, out var n) && n > 0)
+                            game.Emit(new CountersChanged(creature.Id, kind, n));
+                    foreach (var other in exiled.Where(x => !x.Card.IsCreature && x.Card.IsAura))
+                        game.MoveToZone(other.Id, Zone.Battlefield, other.Owner, attachTo: creature.Id);
+                }
+                return ctx with { Affected = returned.ToImmutableList() };
+            }
+
             case RevealContestChangesTargets:
                 foreach (var stacked in ctx.Binds.GetValueOrDefault(Game.ActivatedAbilityBinding) ?? [])
                     if (stacked.Ability is { } contested)

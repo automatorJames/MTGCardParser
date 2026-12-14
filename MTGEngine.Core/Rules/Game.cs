@@ -421,6 +421,9 @@ public sealed partial class Game
             _stepIndex = Math.Max(_stepIndex, _turnSteps.LastIndexOf(Step.Cleanup) - 1);
     }
 
+    /// <summary>The choice kind on a source that noted the counters on <paramref name="card"/> ("note the number and kind of counters that were on that creature").</summary>
+    public static string NotedCountersOf(ObjectId card) => $"NotedCounters:{card.Value}";
+
     /// <summary>Who takes the first turn of a restarted game, until it begins.</summary>
     PlayerId? _restartStarter;
 

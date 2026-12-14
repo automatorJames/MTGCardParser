@@ -189,6 +189,14 @@ public sealed record IgnoreThisEffect() : Effect;
 public sealed record ReselectTargetAtRandom() : Effect;
 /// <summary>"Each player reveals the top card of their library. the player who reveals the card with the greatest mana value may change the target or targets. if two or more cards are tied for greatest, the target or targets remain unchanged": of the triggering spell or ability.</summary>
 public sealed record RevealContestChangesTargets() : Effect;
+/// <summary>"Note the number and kind of counters that were on that creature": recorded on the source, for ReturnExiledWithNotedCounters.</summary>
+public sealed record NoteCounters(Selector Objects) : Effect;
+/// <summary>
+/// "Return that exiled card to the battlefield under its owner's control tapped with the noted number and kind of counters on it. If you do,
+/// return the other exiled cards to the battlefield under their owner's control attached to that permanent": the creature cards exiled
+/// with the source, then the rest exiled with it, attached to the creature.
+/// </summary>
+public sealed record ReturnExiledWithNotedCounters() : Effect;
 public sealed record RestartGame(Selector LeaveInExile = null) : Effect;
 public sealed record ExileFromGraveyardTotaling(int Total, ObjectFilter Filter = null, string Measure = null) : Effect;
 
