@@ -3605,12 +3605,20 @@ public sealed partial class Game
         HashSet<PendingTrigger> fromEntering = new(ReferenceEqualityComparer.Instance);
         // "Whenever a creature you control attacking causes a triggered ability of that creature to trigger": the attackers' own triggers.
         HashSet<PendingTrigger> fromAttacking = new(ReferenceEqualityComparer.Instance);
+        // 603.10a: permanents that left the battlefield earlier in the same event (one resolution, or one check of the state-based
+        // actions), as each was just before it left.
+        List<(GameObject Object, GameState Before)> leftTogether = [];
         foreach (var (evt, before, after) in pending)
         {
+            if (evt is ResolutionBegan or Resolved or Triggered or SpellCast or AbilityActivated or PriorityGiven or StepBegan or TurnBegan or CombatEnded)
+                leftTogether.Clear();
+            var lookBack = evt is ZoneMoved { From: Zone.Battlefield } ? leftTogether.ToList() : null;
+            if (evt is ZoneMoved { From: Zone.Battlefield } gone && before.Object(gone.Object) is { } was)
+                leftTogether.Add((was, before));
             // "Creatures entering don't cause abilities to trigger."
             // "… don't cause abilities of permanents your opponents control to trigger": only those permanents' abilities.
             var silencers = TriggerSilencers(evt, before, after);
-            var fromEvent = silencers.Any(x => x.Rule.Holders is null) ? [] : Triggers.For(evt, after, before).Where(x => silencers.Count == 0 || !Silenced(x, silencers, after))
+            var fromEvent = silencers.Any(x => x.Rule.Holders is null) ? [] : Triggers.For(evt, after, before, lookBack).Where(x => silencers.Count == 0 || !Silenced(x, silencers, after))
                 .Where(x => !KeywordSilenced(x, after)).ToList();
             var extra = AdditionalTriggersFor(evt, fromEvent, after);
             triggered.AddRange(fromEvent);

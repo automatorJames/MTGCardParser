@@ -58,15 +58,26 @@ public static class Triggers
         (bool)_suspendedCards.GetValue(card, x => x.Abilities.OfType<TriggeredAbility>().Any(WorksWhileSuspended));
 
     /// <summary>The triggered abilities that <paramref name="evt"/> sets off, given the state just after it (and the state just before, for leaves-the-battlefield triggers).</summary>
-    public static IEnumerable<PendingTrigger> For(GameEvent evt, GameState after, GameState before)
+    /// <param name="lookBack">
+    /// 603.10a: for one of several permanents leaving the battlefield at once, those that left before it in the same event, as each
+    /// was just before it left: under a board wipe, "whenever another creature dies" sees every creature dying with it.
+    /// </param>
+    public static IEnumerable<PendingTrigger> For(GameEvent evt, GameState after, GameState before, IReadOnlyList<(GameObject Object, GameState Before)> lookBack = null)
     {
         // Permanents on the battlefield now, plus the object that just left it (its own leaves/dies triggers look back).
         var sources = after.Battlefield.Concat(after.Emblems).ToList();
         GameObject leaving = null;
+        Dictionary<GameObject, GameState> lookedBack = new(ReferenceEqualityComparer.Instance);
         if (evt is ZoneMoved { From: Zone.Battlefield } left && before.Object(left.Object) is { } leaver)
         {
             sources.Add(leaver);
             leaving = leaver;
+            foreach (var (earlier, then) in lookBack ?? [])
+                if (earlier.Id != leaver.Id && !sources.Any(x => x.Id == earlier.Id))
+                {
+                    sources.Add(earlier);
+                    lookedBack[earlier] = then;
+                }
         }
         // "Whenever this creature phases out": what just phased out, as it was.
         GameObject phasedOut = null;
@@ -130,7 +141,7 @@ public static class Triggers
         foreach (var source in sources)
         {
             // What just left has the abilities it had there, granted ones too ("when it dies or is exiled, return it").
-            var judged = ReferenceEquals(source, leaving) || ReferenceEquals(source, phasedOut) ? before : after;
+            var judged = ReferenceEquals(source, leaving) || ReferenceEquals(source, phasedOut) ? before : lookedBack.TryGetValue(source, out var then) ? then : after;
             if (judged.Temporary.Any(x => x.Target == source.Id && x.LosesAbilities))
                 continue;
             var abilities = inGraveyards.Contains(source.Id) ? source.Card.Abilities : Characteristics.AbilitiesOf(judged, source);
