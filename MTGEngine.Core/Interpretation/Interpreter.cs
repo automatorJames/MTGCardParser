@@ -1036,6 +1036,11 @@ public static class Interpreter
                 return ctx with { Affected = affected.ToImmutableList(), Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
+            // 610.3c: "exile target creature until this leaves the battlefield" with this already gone as it resolves exiles nothing.
+            case Exile { Until: UntilThisLeaves or UntilEvent { Event: ObjectEvent { Subject: Self, Events: ["LeavesTheBattlefield" or "LeaveTheBattlefield"] } } }
+                when ctx.Source is { } until && state.Object(until) is not { Zone: Zone.Battlefield }:
+                return ctx with { Affected = [], Last = [] };
+
             case Exile exile:
             {
                 var objects = Resolver.ForEffect(exile.Objects, ctx);
