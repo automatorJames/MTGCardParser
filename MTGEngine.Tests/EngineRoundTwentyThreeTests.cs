@@ -613,9 +613,11 @@ public sealed class EngineRoundTwentyThreeTests
 
         game.PlayTurn(new PlayerId(0));
 
-        // Two forests make four mana with the dictate.
-        Assert.Contains(game.Log.OfType<ManaAdded>(), x => x.Player == new PlayerId(0) && x.Color == Color.Green);
-        Assert.True(game.Log.OfType<ManaAdded>().Where(x => x.Player == new PlayerId(0)).Sum(x => x.Amount) >= 4);
+        // One forest makes two mana with the dictate (its triggered mana ability resolves at once), enough for the bears.
+        Assert.Contains(game.Log.OfType<ManaAdded>(), x => x.Player == new PlayerId(0) && x.Color == Color.Green && x.Amount == 1);
+        Assert.Contains(game.State.Battlefield, x => x.Card.Name == "Bears");
+        Assert.Contains(game.State.Battlefield, x => x.Card.Name == "Forest" && !x.Tapped);
+        Assert.DoesNotContain(game.Log.OfType<Triggered>(), x => x.Item.Description.StartsWith("Dictate", StringComparison.Ordinal));
     }
 
     [Fact]

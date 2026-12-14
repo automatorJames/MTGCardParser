@@ -343,6 +343,11 @@ public sealed partial class Game
         else if (evt is ObjectCreated { Object.Zone: Zone.Battlefield } created)
             _enteredSinceCheck.Add(created.Object.Id);
         _pending.Add((evt, before, State));
+        // 605.4a: a triggered mana ability resolves as soon as the mana ability that set it off has.
+        if (evt is TappedForMana forMana)
+            _tappedForMana.Add((forMana, before, State));
+        else if (evt is ManaAbilityResolved && _tappedForMana.Count > 0)
+            ResolveManaTriggers();
         if (evt is ZoneMoved or ObjectCeased)
             ForgetMovedSubjects(evt is ZoneMoved zoneMoved ? zoneMoved.Object : ((ObjectCeased)evt).Object);
         _eventsThisTurn = evt is TurnBegan ? 0 : _eventsThisTurn + 1;
@@ -2386,9 +2391,9 @@ public sealed partial class Game
                 if (source.LifeCost > 0 && !LifePaymentReplaced(player, source.LifeCost))
                     Emit(new LifeChanged(player, -source.LifeCost, "cost"));
                 Emit(new TappedForMana(source.Id, player));
-                foreach (var made in source.Made(tap.Color).GroupBy(x => x))
+                foreach (var made in source.Own(tap.Color).GroupBy(x => x))
                     Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
-                Emit(new ManaAbilityResolved(source.Id, source.Made(tap.Color).Count()));
+                Emit(new ManaAbilityResolved(source.Id, source.Own(tap.Color).Count()));
                 if (source.RiderFor(tap.Color) is { } rider)
                     foreach (var step in rider)
                         Interpreter.Execute(step, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
@@ -2975,10 +2980,10 @@ public sealed partial class Game
             if (!source.Convoke)
                 Emit(new TappedForMana(source.Id, player));
             // "Add {r}{g}": each kind it makes; otherwise as many of the color it was tapped for as it makes.
-            foreach (var made in source.Made(color).GroupBy(x => x))
+            foreach (var made in source.Own(color).GroupBy(x => x))
                 Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
             if (!source.Convoke)
-                Emit(new ManaAbilityResolved(source.Id, source.Made(color).Count()));
+                Emit(new ManaAbilityResolved(source.Id, source.Own(color).Count()));
             // "This land deals 1 damage to you": what else the ability that made this color does.
             if (source.RiderFor(color) is { } rider)
                 foreach (var step in rider)
@@ -3662,8 +3667,35 @@ public sealed partial class Game
             _forced.Add(new PendingTrigger(holder, ability, subject, holder.Controller, AbilityIndex: index, Amount: amount));
     }
 
+    readonly List<(TappedForMana Event, GameState Before, GameState After)> _tappedForMana = [];
+
+    /// <summary>
+    /// The triggered mana abilities (605.1b) that permanents just tapped for mana set off, resolved at once (605.4a): "whenever a land is
+    /// tapped for mana, its controller adds an additional {g}". The mana is the tapping player's ("that player adds", "its controller adds").
+    /// </summary>
+    void ResolveManaTriggers()
+    {
+        var tapped = _tappedForMana.ToList();
+        _tappedForMana.Clear();
+        foreach (var (evt, before, after) in tapped)
+            foreach (var trigger in Triggers.For(evt, after, before).Where(x => ManaPayment.IsManaTrigger(x.Ability)).ToList())
+            {
+                var bindings = new Dictionary<string, ImmutableList<TargetRef>>();
+                if (trigger.Ability.Trigger is ObjectEvent { Subject: ObjectSelector { Binding: { } binding } })
+                    bindings[binding] = [TargetRef.Of(evt.Object)];
+                var ctx = new EffectContext(this, evt.Player, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance),
+                    Bindings: bindings, TriggerSubject: trigger.Subject, Last: [TargetRef.Of(evt.Object)]);
+                if (trigger.Ability.If is { } condition && Conditions.Evaluate(condition, ctx) != true)
+                    continue;
+                Interpreter.Execute(trigger.Ability.Effect, ctx);
+            }
+    }
+
     bool PutTriggersOnStack()
     {
+        // A permanent tapped for mana with no mana ability resolving after (an effect that taps it "for mana"): its triggered mana abilities now.
+        if (_tappedForMana.Count > 0)
+            ResolveManaTriggers();
         var pending = _pending.ToList();
         _pending.Clear();
 
@@ -3702,7 +3734,7 @@ public sealed partial class Game
             // "… don't cause abilities of permanents your opponents control to trigger": only those permanents' abilities.
             var silencers = TriggerSilencers(evt, before, after);
             var fromEvent = silencers.Any(x => x.Rule.Holders is null) ? [] : Triggers.For(evt, after, before, lookBack).Where(x => silencers.Count == 0 || !Silenced(x, silencers, after))
-                .Where(x => !KeywordSilenced(x, after)).ToList();
+                .Where(x => !KeywordSilenced(x, after)).Where(x => evt is not TappedForMana || !ManaPayment.IsManaTrigger(x.Ability)).ToList();
             var extra = AdditionalTriggersFor(evt, fromEvent, after);
             triggered.AddRange(fromEvent);
             triggered.AddRange(extra);

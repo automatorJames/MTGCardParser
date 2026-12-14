@@ -111,18 +111,17 @@ public static class ManaPayment
     /// Something a payment can tap for mana: <c>Amount</c> mana of one of its <c>Options</c>, or for a source that makes
     /// different kinds at once ("add {r}{g}") exactly its <c>Mixed</c> mana.
     /// </summary>
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default)
     {
-        /// <summary>The mana tapping this for <paramref name="color"/> makes.</summary>
-        public IEnumerable<Color?> Made(Color? color) => Mixed.IsDefault ? Enumerable.Repeat(color, Amount) : Mixed;
+        /// <summary>The mana tapping this for <paramref name="color"/> makes, with what the triggered mana abilities it sets off add ("whenever enchanted land is tapped for mana, its controller adds an additional {g}").</summary>
+        public IEnumerable<Color?> Made(Color? color) => Extra.IsDefault ? Own(color) : Own(color).Concat(Extra);
 
-        /// <summary>What tapping this for <paramref name="color"/> makes beyond that one mana.</summary>
-        public List<Color?> Beyond(Color? color)
-        {
-            var made = Made(color).ToList();
-            made.Remove(color);
-            return made;
-        }
+        /// <summary>The mana its own ability makes, tapped for <paramref name="color"/>; the triggered mana abilities add theirs as they resolve.</summary>
+        public IEnumerable<Color?> Own(Color? color) => Mixed.IsDefault ? Enumerable.Repeat(color, Amount) : Mixed;
+
+        /// <summary>All the mana tapping this makes.</summary>
+        public int Total => Amount + (Extra.IsDefault ? 0 : Extra.Length);
+
 
         /// <summary>What else tapping this for <paramref name="color"/> does, or null when it only makes mana.</summary>
         public IReadOnlyList<Effect> RiderFor(Color? color) => Riders.IsDefault ? null : Riders.FirstOrDefault(x => x.Color == color).Rider;
@@ -155,6 +154,42 @@ public static class ManaPayment
                 .SelectMany(x => Characteristics.Of(state, x).Colors).Distinct().OrderBy(x => x),
             _ => [],
         };
+
+    /// <summary>
+    /// A triggered mana ability (605.1b): "whenever a land is tapped for mana, …adds an additional {g}", "… one mana of any type that land
+    /// produced". It triggers on a mana ability and only adds mana, so it resolves at once, not on the stack (605.4a).
+    /// </summary>
+    public static bool IsManaTrigger(TriggeredAbility ability) =>
+        ability is { Trigger: ObjectEvent { Events: var events }, Effect: AddMana } && events.Contains("IsTappedForMana");
+
+    /// <summary>
+    /// The mana the triggered mana abilities add when <paramref name="player"/> taps <paramref name="tapped"/> for one of <paramref name="kinds"/>,
+    /// where it's known before they resolve: mana of set kinds, of the color chosen for their source, of the kind the permanent made where
+    /// it makes only one. Mana of a color chosen as they resolve isn't counted on.
+    /// </summary>
+    static ImmutableArray<Color?> TriggeredExtra(GameState state, GameObject tapped, PlayerId player, List<Color?> kinds)
+    {
+        var after = Reducer.Apply(state, new Tapped(tapped.Id));
+        List<Color?> extra = [];
+        foreach (var trigger in Triggers.For(new TappedForMana(tapped.Id, player), after, state))
+        {
+            if (!IsManaTrigger(trigger.Ability) || trigger.Ability.If is not null || trigger.Ability.Effect is not AddMana { Options: [var option] } add)
+                continue;
+            switch (option)
+            {
+                case ManaAmount { Count: null, Symbols: var symbols } when symbols.All(x => x.Length == 3 && "wubrgc".Contains(char.ToLowerInvariant(x[1]))):
+                    extra.AddRange(symbols.Select(x => x.Equals("{c}", StringComparison.OrdinalIgnoreCase) ? null : Colors.OfSymbol(x.Trim('{', '}'))));
+                    break;
+                case ManaChoice { Choice: "TheChosenColor", Count: Fixed { Value: var n } } when Colors.OfName(trigger.Source.Chosen("Color")) is { } chosen:
+                    extra.AddRange(Enumerable.Repeat((Color?)chosen, n));
+                    break;
+                case ManaChoice { Choice: "AnyTypeProduced", Count: Fixed { Value: var n } } when kinds.Count == 1:
+                    extra.AddRange(Enumerable.Repeat(kinds[0], n));
+                    break;
+            }
+        }
+        return extra.Count > 0 ? [.. extra] : default;
+    }
 
     /// <summary>Whether the colors of a mana choice are read from the game as the mana is made (ColorsOf).</summary>
     public static bool ColorsFromTheGame(ManaChoice choice) =>
@@ -341,6 +376,7 @@ public static class ManaPayment
     {
         List<Source> sources = [];
         var changing = AnyProductionChange(state);
+        var manaTriggers = state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is TriggeredAbility t && IsManaTrigger(t)));
         var snowAsAny = purpose?.Spell is { } casting && SnowAsAnyColor(state, player, casting);
 
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped))
@@ -458,10 +494,11 @@ public static class ManaPayment
             // "You may spend mana from snow sources as though it were mana of any color to cast those spells."
             if (options.Count > 0 && snowAsAny && obj.Card.Supertypes.Contains("Snow"))
                 options.AddRange(Colors.All.Select(x => (Color?)x));
+            var extra = manaTriggers && (options.Count > 0 || mixed is not null) ? TriggeredExtra(state, obj, player, mixed is null ? options.Distinct().ToList() : mixed.Distinct().ToList()) : default;
             if (options.Count > 0)
-                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife));
+                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra));
             else if (mixed is not null)
-                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife));
+                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra));
         }
 
         // Prefer painless mana sources over those with an additional life cost.
@@ -617,7 +654,7 @@ public static class ManaPayment
         // Snow symbols need snow sources, so the others are paid from non-snow sources where they can be. The permanent
         // whose ability is being paid for goes last: a creature land animating itself would rather stay untapped to attack.
         sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => purpose?.Activating?.Id == x.Id).ToImmutableList();
-        if (remaining.Count + cost.Snow > sources.Sum(x => x.Amount))
+        if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
             return null;
         var used = new bool[sources.Count];
         var plan = new List<(Source, Color?)>();
@@ -667,12 +704,16 @@ public static class ManaPayment
                 continue;
             foreach (var option in sources[i].Options)
             {
-                if (!requirement.Contains(option))
+                // What tapping it for this kind makes; one of them, if any, meets this requirement ("whenever enchanted forest is
+                // tapped for mana, its controller adds an additional one mana of the chosen color": its blue pays a {u}).
+                var beyond = sources[i].Made(option).ToList();
+                var taken = requirement.Contains(option) ? beyond.IndexOf(option) : beyond.FindIndex(requirement.Contains);
+                if (taken < 0)
                     continue;
+                beyond.RemoveAt(taken);
                 used[i] = true;
                 chosen[index] = i;
                 plan.Add((sources[i], option));
-                var beyond = sources[i].Beyond(option);
                 spare.AddRange(beyond);
                 if (Assign(requirements, index + 1, sources, used, plan, chosen, spare))
                     return true;
