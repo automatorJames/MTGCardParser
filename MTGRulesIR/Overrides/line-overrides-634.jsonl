@@ -1,0 +1,2 @@
+// Batch 634: Swirl the Mists.
+{"Card": "Swirl the Mists", "Text": "all instances of color words in the text of spells and permanents are changed to the chosen color word.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "ColorWordsBecomeChosen"}}], "Note": "All instances of color words in the text of spells and permanents are changed to the chosen color word."}

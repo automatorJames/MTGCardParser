@@ -3245,6 +3245,8 @@ public sealed partial class Game
             UpdateControl();
             if (EndLapsedCopies())
                 changed = true;
+            if (ApplyStandingTextChanges())
+                changed = true;
             RevealStandingCards();
             StartEngines();
             if (Ascend())

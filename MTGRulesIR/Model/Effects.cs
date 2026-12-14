@@ -201,6 +201,8 @@ public sealed record ReturnExiledWithNotedCounters() : Effect;
 public sealed record NoteManaSpent() : Effect;
 /// <summary>"While you're searching your library, you may cast this card from your library": a static of the card, read as its owner searches (Game.CastWhileSearching).</summary>
 public sealed record CastWhileSearchingLibrary() : Effect;
+/// <summary>"All instances of color words in the text of spells and permanents are changed to the chosen color word": a static of the source, its chosen "Color" (Game.ApplyStandingTextChanges).</summary>
+public sealed record ColorWordsBecomeChosen() : Effect;
 /// <summary>"Add this artifact's last noted type and amount of mana": a mana ability's effect (what NoteManaSpent recorded).</summary>
 public sealed record AddNotedMana() : Effect;
 public sealed record RestartGame(Selector LeaveInExile = null) : Effect;

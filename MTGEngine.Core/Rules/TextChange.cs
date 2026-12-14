@@ -114,6 +114,53 @@ public sealed partial class Game
         return card with { Abilities = abilities, Keywords = keywords, Subtypes = subtypes };
     }
 
+    /// <summary>The cards already as a standing text change makes them, by source and word: those it changed and those with nothing to change.</summary>
+    readonly Dictionary<(ObjectId Source, string To), HashSet<CardDefinition>> _textSettled = [];
+
+    /// <summary>
+    /// "All instances of color words in the text of spells and permanents are changed to the chosen color word": each spell and
+    /// permanent not already so is rewritten, a copy of its rewritten self for as long as the source stays on the battlefield
+    /// (ended by <see cref="EndLapsedCopies"/>); one entering or cast later is rewritten as it does. True when one was.
+    /// </summary>
+    bool ApplyStandingTextChanges()
+    {
+        var changed = false;
+        foreach (var source in State.Battlefield.Where(x => x.Card.Abilities.Any(a => a is StaticAbility { Effect: ColorWordsBecomeChosen })).ToList())
+        {
+            if (Colors.OfName(source.Chosen("Color") ?? "") is not { } color)
+                continue;
+            var to = color.ToString();
+            if (!_textSettled.TryGetValue((source.Id, to), out var settled))
+                _textSettled[(source.Id, to)] = settled = new HashSet<CardDefinition>(ReferenceEqualityComparer.Instance);
+            var spells = State.Stack.Where(x => x.Spell is not null).Select(x => x.Spell.Value).ToHashSet();
+            foreach (var obj in State.Objects.Values.Where(x => x.Zone == Zone.Battlefield || x.Zone == Zone.Stack && spells.Contains(x.Id)).ToList())
+            {
+                if (settled.Contains(obj.Card))
+                    continue;
+                var words = WordsIn(obj.Card, ColorWord).Where(x => x != to).ToList();
+                if (words.Count == 0)
+                {
+                    settled.Add(obj.Card);
+                    continue;
+                }
+                var card = obj.Card;
+                foreach (var word in words)
+                    card = WithTextChanged(card, word, to, ColorWord);
+                settled.Add(card);
+                Emit(new BecameCopy(obj.Id, card, null, new CopyLayer(null, Source: source.Id, SourceController: source.Controller, SourceZoneChanges: source.ZoneChangeCount)));
+                if (obj.Zone == Zone.Stack && State.Stack.LastOrDefault(x => x.Spell == obj.Id) is { } item)
+                {
+                    var effects = item.Effects;
+                    foreach (var word in words)
+                        effects = WithWordReplaced(effects, word, to, ColorWord);
+                    Emit(new StackEffectsChanged(item.Id, effects));
+                }
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     /// <summary>Changes the text of <paramref name="id"/>, a permanent or a spell, until <paramref name="untilTurn"/> (indefinitely when null).</summary>
     public void ChangeText(ObjectId id, string from, string to, string kind, int? untilTurn)
     {

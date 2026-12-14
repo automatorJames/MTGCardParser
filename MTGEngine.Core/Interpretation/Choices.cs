@@ -44,6 +44,8 @@ public static class Choices
             "NonlandCardName" or "CardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => "CardName",
             // "Choose a permanent type": a card type a permanent can have.
             "PermanentType" => "CardType",
+            // "Choose a color word": a color, recorded as the chosen "Color".
+            "ColorWord" => "Color",
             "BasicLandType" or "LandType" or "NonbasicLandType" => "LandType",
             _ => kind,
         };
@@ -57,7 +59,7 @@ public static class Choices
         var state = ctx.State;
         IEnumerable<string> options = kind switch
         {
-            "Color" or TwoColors => Colors.All.Select(x => x.ToString()),
+            "Color" or "ColorWord" or TwoColors => Colors.All.Select(x => x.ToString()),
             "BasicLandType" or TwoBasicLandTypes => _basicLandTypes,
             "LandType" => _basicLandTypes.Concat(state.Objects.Values.Where(x => x.Card.IsLand).SelectMany(x => x.Card.Subtypes).Distinct().Order(StringComparer.Ordinal)),
             "CardType" => _cardTypes,
