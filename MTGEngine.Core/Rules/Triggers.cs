@@ -263,7 +263,7 @@ public static class Triggers
             foreach (var (keyword, counter) in new[] { ("Persist", "-1/-1"), ("Undying", "+1/+1") })
                 if (traits.IsCreature && traits.HasKeyword(keyword) && fallen.CountersOf(counter) == 0)
                     yield return new PendingTrigger(fallen, new TriggeredAbility(new NamedEvent(keyword),
-                        new Sequence([new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield))), new PutCounters(new Self(), new CounterSpec(counter, new Fixed(1)))])), null, fallen.Controller);
+                        new Sequence([new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield))), new PutCounters(new Self(), new CounterSpec(counter, new Fixed(1)))])), TargetRef.Of(fallen.Id), fallen.Controller);
         }
 
         // Storm: when it's cast, copy it for each spell cast before it this turn.

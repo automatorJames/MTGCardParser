@@ -1982,10 +1982,16 @@ public static class Interpreter
                 var eachChooses = onto is ObjectSelector { Quantifier: Quantifier.Any };
                 ObjectId? host = onto is not null && !eachChooses && Resolver.Objects(onto, ctx) is [var first, ..] ? first : null;
                 HashSet<ObjectId> stayed = [];
+                // 400.7: "when this aura is put into a graveyard from the battlefield, return it to its owner's hand" finds the card
+                // in the graveyard it went to; exiled from there in response, it's a new object the ability doesn't know.
+                var resolving = state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem);
                 foreach (var id in objects)
                 {
                     var obj = state.Object(id);
                     if (obj is null)
+                        continue;
+                    if (resolving is { Kind: StackKind.Triggered, Subject: { IsObject: true } about, SubjectZoneChanges: >= 0 and var then } && about.Object == id
+                        && obj.ZoneChangeCount != then && obj.Zone != Zone.Stack && !game.MovedWhileResolving(id))
                         continue;
                     if (zone == Zone.Battlefield && !obj.Card.IsPermanentCard)
                         continue;

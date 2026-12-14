@@ -369,6 +369,20 @@ public sealed partial class Game
     /// step": a delayed trigger waiting for a time is about the object as it was then; once that object has changed zones it is a
     /// new object the trigger knows nothing of. Its subject is dropped (the whole trigger, where it was the only one).
     /// </summary>
+    /// <summary>Whether the item resolving now has moved <paramref name="id"/> itself ("exile it, then return it"): the same object to it.</summary>
+    internal bool MovedWhileResolving(ObjectId id)
+    {
+        for (var i = _log.Count - 1; i >= 0; i--)
+            switch (_log[i])
+            {
+                case ResolutionBegan began when began.StackId == _resolvingItem:
+                    return false;
+                case ZoneMoved moved when moved.Object == id:
+                    return true;
+            }
+        return false;
+    }
+
     void ForgetMovedSubjects(ObjectId moved)
     {
         foreach (var delayed in State.DelayedTriggers.Where(x => !x.Repeats && x.When is PhaseEvent).ToList())
