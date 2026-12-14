@@ -195,6 +195,18 @@ public static class Quantities
                     _ => null,
                 };
             }
+            // "For each zubera that died this turn", "the number of creatures that died this turn": each creature put into a graveyard
+            // from the battlefield this turn, as it last was there (a filter with no zone would ask the battlefield, where none of
+            // them is any longer).
+            case CountOf { Of: ObjectSelector { Filter: { Zone: null, With: { } with } died } dying }
+                when with.Any(x => x is Satisfying { Condition: Happened { Event: ObjectEvent { Subject: null, Events: ["Died"] }, Span: "ThisTurn" } }):
+            {
+                var rest = died with { With = with.Where(x => x is not Satisfying { Condition: Happened { Event: ObjectEvent { Subject: null, Events: ["Died"] } } }).ToList() };
+                return ctx.State.ThisTurnEventList.OfType<ZoneMoved>().Count(x => x is { From: Zone.Battlefield, To: Zone.Graveyard }
+                    && (ctx.State.LastKnownOf(x.Object) ?? ctx.State.Object(x.Object)) is { } was && Characteristics.Of(ctx.State, was with { Zone = Zone.Battlefield }).IsCreature
+                    && !(dying.Other && x.Object == ctx.Source)
+                    && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
+            }
             // "The number of untapped lands they controlled at the beginning of this turn": the permanents as the turn began,
             // under whoever controlled them and tapped or not as they were then, of a kind as they are now or last were.
             case CountOf { Of: ObjectSelector { Filter: { Qualifiers: { } atStart } startFilter } } when atStart.Any(q => q is { Vocabulary: "History", Quality: "AtBeginningOfTurn" }):

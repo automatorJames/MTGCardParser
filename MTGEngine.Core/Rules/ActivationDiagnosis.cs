@@ -35,7 +35,7 @@ public sealed partial class Game
         if (Withheld(activated.Effect, obj, player))
             return "withheld";
         if (limits.FirstOrDefault(t => !TimingAllows(t, obj, player)) is { } timing)
-            return $"timing: {timing.Kind}";
+            return $"timing: {timing.Kind}" + (timing.If is { } condition ? $" {condition.GetType().Name}" : "");
         if (!CanPayCosts(obj, activated.Costs, player, activated.Effect, convoke: limits.Any(t => t.Kind == "Convoke")))
         {
             var failing = Flatten(activated.Costs).Where(c => !CanPayCosts(obj, [c], player, activated.Effect)).Select(Name).ToList();
