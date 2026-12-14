@@ -4294,6 +4294,10 @@ public static class Interpreter
             return ctx.Controller;
         if (unless.Payment.Player is not null && Resolver.Players(unless.Payment.Player, ctx) is [var named, ..])
             return named;
+        // "Counter that spell unless its controller discards a card": whoever controls the spell is spared by paying; "you" in the
+        // cost is the payer, not the countering ability's controller.
+        if (unless.Effect is CounterSpell { Objects: { } countered } && Resolver.Objects(countered, ctx).Select(x => ctx.State.Object(x)).FirstOrDefault(x => x is not null) is { } spell)
+            return spell.Controller;
         // "Unless you discard two cards": the action names who does it.
         if (unless.Payment.Cost is ActionCost { Action: var action } && action.GetType().GetProperty("Player")?.GetValue(action) is Selector actor && Resolver.Players(actor, ctx) is [var doer, ..])
             return doer;
