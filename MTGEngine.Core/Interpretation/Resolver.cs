@@ -936,7 +936,9 @@ public static class TargetSlots
                             objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
                             objects.Count is Variable { Name: "X" or "x" } variable ? defined.GetValueOrDefault(objects) ?? variable
                             // "Choose target creature, then another target creature for each time this spell was kicked": counted as it's cast.
-                            : objects.Count is Arithmetic or Special { Kind: "TimesKicked" } ? objects.Count : null, choosers.GetValueOrDefault(objects));
+                            : objects.Count is Arithmetic or Special { Kind: "TimesKicked" } ? objects.Count : null,
+                            // "Target creature of an opponent's choice": that player picks.
+                            choosers.GetValueOrDefault(objects) ?? objects.Filter?.With?.OfType<ChosenBy>().FirstOrDefault()?.Player);
                         break;
                     case KeywordAction { Actions: [{ Keyword: "Earthbend" }, ..] } when Fresh(KeywordActions.EarthbendTarget, null):
                         yield return new TargetSlot(KeywordActions.EarthbendTarget, null, false, 1);

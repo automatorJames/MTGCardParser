@@ -130,7 +130,10 @@ public static class Filters
 
         if (filter.Controller is { } controlled)
         {
-            var players = ctx is not null ? Resolver.Players(controlled.Player, ctx) : Resolver.Players(state, controlled.Player, you, source);
+            // "Target creature of an opponent's choice they control": "they" is the player who chooses.
+            var whose = controlled.Player is Reference { Binding: null, Text: "they" or "their" or "them" } && filter.With?.OfType<ChosenBy>().FirstOrDefault() is { } chosenBy
+                ? chosenBy.Player : controlled.Player;
+            var players = ctx is not null ? Resolver.Players(whose, ctx) : Resolver.Players(state, whose, you, source);
             var owner = controlled.Relation == "Own" ? obj.Owner : obj.Controller;
             var holds = controlled.Relation switch
             {
