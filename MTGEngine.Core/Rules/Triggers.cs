@@ -1175,8 +1175,12 @@ public static class Triggers
                 // "Whenever a creature deals combat damage to enchanted player": the player this curse is on.
                 "DealsCombatDamageToEnchantedPlayer" when evt is DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } assailant } cursed && source.AttachedToPlayer == cursed.Target.Player =>
                     Subject(trigger, assailant, source, after, before) is { Fires: true } hit ? hit with { Bound = assailant, Amount = cursed.Amount } : null,
-                "IsPutIntoExileFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile } exiled =>
+                // "Whenever another creature you control dies or is put into exile": a permanent, from the battlefield.
+                "IsPutIntoExileFromTheBattlefield" or "IsPutIntoExile" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Exile } exiled =>
                     Subject(trigger, exiled.Object, source, after, before),
+                // "Whenever a creature you control attacks or enters attacking".
+                "EntersAttacking" when evt is EnteredAttacking enteredAttacking =>
+                    Subject(trigger, enteredAttacking.Object, source, after, before),
                 "IsExiledWithThis" when evt is ExiledWith { Link: var linked } && linked.Source == source.Id =>
                     Subject(trigger, linked.Card, source, after, before),
                 "Attacks" or "AttacksOrBlocks" or "AttacksAlone" when evt is AttackersDeclared attackers =>
