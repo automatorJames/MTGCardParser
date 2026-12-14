@@ -97,7 +97,32 @@ public static class Interpreter
     /// step asks whether this one was done and this one is no choice or payment (which answer for themselves), it
     /// was done if it did anything.
     /// </summary>
+    /// <summary>The binding under which a step's result is kept for a later "… this way" of its verb.</summary>
+    internal static string ThisWayKey(string quality) => "#this-way:" + quality;
+
+    /// <summary>Which "… this way" a step's verb answers: exiling, revealing, sacrificing, discarding, milling, destroying.</summary>
+    static string ThisWayOf(Effect step) => step switch
+    {
+        Exile => "ExiledThisWay",
+        Reveal => "RevealedThisWay",
+        Sacrifice => "SacrificedThisWay",
+        Discard => "DiscardedThisWay",
+        Mill => "MilledThisWay",
+        Destroy => "DestroyedThisWay",
+        _ => null,
+    };
+
     static EffectContext ExecuteStep(IReadOnlyList<Effect> steps, int index, EffectContext ctx)
+    {
+        var done = ExecuteStepOnly(steps, index, ctx);
+        // "Then puts all cards they exiled this way onto the battlefield", "then does the same for enchantment cards revealed this
+        // way": what the last step of that verb did, though another step came between.
+        if (ThisWayOf(steps[index]) is { } way && done.Affected is { } affected)
+            done = done with { Bindings = new Dictionary<string, ImmutableList<TargetRef>>(done.Binds) { [ThisWayKey(way)] = affected } };
+        return done;
+    }
+
+    static EffectContext ExecuteStepOnly(IReadOnlyList<Effect> steps, int index, EffectContext ctx)
     {
         var game = ctx.Game;
         var step = steps[index];

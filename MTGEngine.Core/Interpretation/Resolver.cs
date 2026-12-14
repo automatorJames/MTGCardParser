@@ -476,7 +476,11 @@ public static class Resolver
             // "Exile one or more other artifacts you control with total mana value x: …": what the cost exiled, before the effect has done anything.
             var paid = (filter.Qualifiers.Any(q => q.Quality == "SacrificedThisWay") || filter.Qualifiers.Any(q => q.Quality == "ExiledThisWay") && ctx.Affected is null && ctx.Last is null)
                 && ctx.Bindings?.TryGetValue("#cost", out var cost) == true && cost.Count > 0 ? cost : null;
-            var affected = (paid ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value);
+            // What the last step of the verb did, where a step of another verb came between ("exiles …, then sacrifices …, then
+            // puts all cards they exiled this way onto the battlefield").
+            var named = paid is null && filter.Qualifiers.Where(q => q is { Vocabulary: "AffectedThisWay", Negated: false }).Select(q => q.Quality).ToList() is [var only]
+                && ctx.Binds.TryGetValue(Interpreter.ThisWayKey(only), out var kept) ? kept : null;
+            var affected = (paid ?? named ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value);
             // "Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts
             // all cards they exiled this way onto the battlefield": the exiling wasn't the step just before. When nothing the step
             // before affected is in exile, what this resolution exiled.
