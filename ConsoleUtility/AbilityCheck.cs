@@ -36,6 +36,8 @@ static class AbilityCheck
         var idle = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         var unstacked = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         var silent = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+        // Activated abilities not offered on the board, by why.
+        var withheld = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         List<string> threw = [];
         int triggers = 0, activations = 0, notOffered = 0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -103,6 +105,9 @@ static class AbilityCheck
             game.Emit(new StepBegan(Step.Main1, you));
             game.CheckStateAndTriggers();
             game.ResolveStack();
+            // A permanent that enters tapped is checked as on a later turn, untapped.
+            if (game.State.Object(id) is { Tapped: true, Zone: Zone.Battlefield })
+                game.Untap(id);
             return (game, id);
         }
 
@@ -154,8 +159,12 @@ static class AbilityCheck
             try
             {
                 var (first, firstId) = Board(card);
-                offered = first.LegalActions(you).OfType<ActivateAbility>().Count(x => x.Source == firstId);
+                var offers = first.LegalActions(you).OfType<ActivateAbility>().Where(x => x.Source == firstId).ToList();
+                offered = offers.Count;
                 notOffered += card.Abilities.Count(x => x is ActivatedAbility) > offered ? 1 : 0;
+                for (var i = 0; i < card.Abilities.Count; i++)
+                    if (card.Abilities[i] is ActivatedAbility && !offers.Any(x => x.Index == i))
+                        Add(withheld, first.WhyNotActivatable(firstId, i, you) ?? "(offered under another index)", card.Name);
             }
             catch (Exception ex)
             {
@@ -195,6 +204,13 @@ static class AbilityCheck
             "Threw:",
         };
         lines.AddRange(threw.Select(x => "  " + x));
+        lines.Add("");
+        lines.Add("Activated abilities not offered on the board (why, then the cards):");
+        foreach (var (why, names) in withheld.OrderByDescending(x => x.Value.Count))
+        {
+            lines.Add($"  {names.Count,5}  {why}");
+            lines.Add("        " + string.Join("; ", names.Distinct().Take(12)) + (names.Distinct().Count() > 12 ? "; …" : ""));
+        }
         lines.Add("");
         lines.Add("Skipped as it resolved (kind: why, then the cards):");
         foreach (var (kind, names) in skips.OrderByDescending(x => x.Value.Count))

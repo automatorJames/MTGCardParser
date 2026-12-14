@@ -1627,11 +1627,52 @@ public sealed partial class Game
                     if (!ActionPayable(action, player, source.Id, 0))
                         return false;
                     break;
+                // "{3}, {t} or {u}, {t}:", "equip—pay {3} or discard a card": payable when one of them is.
+                case CostChoice choice:
+                    if (!choice.Options.Any(option => CanPayCosts(source, [option], player, effect, convoke)))
+                        return false;
+                    break;
                 default:
                     return false;
             }
         return true;
     }
+
+    /// <summary>
+    /// An activated ability's costs with each choice of costs settled: the one option that can be paid, or the one
+    /// <paramref name="player"/> picks among several.
+    /// </summary>
+    List<Cost> ChooseCostOptions(IReadOnlyList<Cost> costs, GameObject source, PlayerId player, Effect effect, bool convoke)
+    {
+        var chosen = new List<Cost>();
+        foreach (var cost in costs)
+        {
+            if (cost is not CostChoice choice)
+            {
+                chosen.Add(cost);
+                continue;
+            }
+            var payable = choice.Options.Where(option => CanPayCosts(source, [option], player, effect, convoke)).ToList();
+            if (payable.Count == 0)
+                return null;
+            var picked = payable.Count == 1 ? payable[0]
+                : payable[Math.Clamp(Decide(new ChooseOne(player, "Choose a cost to pay", payable.Select(CostText).ToImmutableList())).Index, 0, payable.Count - 1)];
+            chosen.Add(picked);
+        }
+        return chosen;
+    }
+
+    /// <summary>A cost as a player reads it in a choice: "{3}, {T}", "pay 2 life", "discard".</summary>
+    internal static string CostText(Cost cost) => KeywordAbilities.CostOf(cost) switch
+    {
+        CompoundCost compound => string.Join(", ", compound.Parts.Select(CostText)),
+        PayMana mana => string.Concat(mana.Symbols).ToUpperInvariant(),
+        TapSelf => "{T}",
+        UntapSelf => "{Q}",
+        PayLife { Amount: Fixed { Value: var life } } => $"pay {life} life",
+        ActionCost { Action: var action } => action.GetType().Name.ToLowerInvariant(),
+        var other => other.GetType().Name,
+    };
 
     /// <summary>
     /// "You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn" (as long as its
@@ -2330,6 +2371,14 @@ public sealed partial class Game
 
         if (found is not ActivatedAbility ability)
             return;
+        // "{3}, {t} or {u}, {t}:": the costs chosen are the ones paid from here on.
+        if (ability.Costs.Any(x => x is CostChoice))
+        {
+            var convokeChoice = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits cc && cc.Timings.Any(t => t.Kind == "Convoke");
+            if (ChooseCostOptions(ability.Costs, obj, player, ability.Effect, convokeChoice) is not { } settled)
+                return;
+            ability = ability with { Costs = settled };
+        }
 
         var (effect, bindings) = ResolveModes(ability.Effect, player, source: source);
         // "{X}, {T}: this creature deals X damage to target creature": X is chosen as the ability is activated, as
