@@ -593,7 +593,15 @@ public static class Quantities
             // "The amount of mana spent to cast this spell".
             case AmountOfManaSpent { From: null } spentOn when spentOn.Kind is null or "Snow" || Colors.OfName(spentOn.Kind) is not null:
             {
-                var paid = Resolver.Objects(spentOn.For ?? new Self(), ctx).Select(ctx.State.Object).Where(x => x?.SpentToCast is not null).ToList();
+                // (A spell that has left the stack, countered or resolved, as it last was there; one with no payment recorded had none.)
+                var spells = Resolver.Objects(spentOn.For ?? new Self(), ctx);
+                // "That spell", gone from the stack: no longer a spell to name, but the one the trigger is about.
+                if (spells.Count == 0 && spentOn.For is ObjectSelector { Quantifier: Quantifier.Those } or Reference && ctx.TriggerSubject is { Object: { } subject } && ctx.State.LastOnStackOf(subject) is not null)
+                    spells = [subject];
+                var paid = spells.Select(id => ctx.State.Object(id) is { SpentToCast: not null } now ? now : ctx.State.LastOnStack?.GetValueOrDefault(id))
+                    .Where(x => x?.SpentToCast is not null).ToList();
+                if (paid.Count == 0 && spells.Any(id => ctx.State.Object(id) is not null))
+                    return 0;
                 return paid.Count == 0 ? null
                     : spentOn.Kind == "Snow" ? paid[0].SpentToCast.Snow
                     : spentOn.Kind is { } colorName && Colors.OfName(colorName) is { } color ? paid[0].SpentToCast.Of(color) : paid[0].SpentToCast.Total;
@@ -847,9 +855,11 @@ public static class Conditions
             }
             case WasCastWith { Twice: false } cast:
             {
-                // A permanent that has left the battlefield ("when it dies, if it was cast for its blitz cost") as it last was there.
+                // A permanent that has left the battlefield ("when it dies, if it was cast for its blitz cost") as it last was there;
+                // a spell countered before "if that spell was kicked" is asked, as it last was on the stack.
                 var objects = Resolver.Objects(cast.Spell, ctx).Select(state.Object).Where(x => x is not null)
-                    .Select(x => x.Zone is Zone.Graveyard or Zone.Exile && state.LastKnownOf(x.Id) is { } known && known.ZoneChangeCount == x.ZoneChangeCount - 1 ? known : x).ToList();
+                    .Select(x => x.Zone is Zone.Graveyard or Zone.Exile && state.LastOnStackOf(x.Id) is { } spellWas && spellWas.ZoneChangeCount == x.ZoneChangeCount - 1 ? spellWas
+                        : x.Zone is Zone.Graveyard or Zone.Exile && state.LastKnownOf(x.Id) is { } known && known.ZoneChangeCount == x.ZoneChangeCount - 1 ? known : x).ToList();
                 // "If this spell's additional cost was paid": the optional one, recorded as it was (Casting.PlanAdditional).
                 var how = cast.How == "Foretell" ? "Foretold" : cast.How == "AdditionalCostPaid" ? "AdditionalCost" : cast.How;
                 return objects.Count == 0 ? null : objects.Any(x => x.WasCastWith(how)) != cast.Negated;
