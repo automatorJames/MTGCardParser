@@ -360,6 +360,34 @@ public static class SelfReferenceRepair
     /// to its mana value rather than pay its mana cost": the cost the permission before it is used for, where it had
     /// been an offer of its own with nothing to be offered on.
     /// </summary>
+    /// <summary>
+    /// "Enchanted creature has "{t}: create a token that's a copy of this creature, except it has haste. exile that token at
+    /// the beginning of the next end step."": the sentences after the first, inside the quotes to the line's end, are more of
+    /// the ability given, not lines of the card that gives it.
+    /// </summary>
+    public static List<Ability> GrantedTail(List<Ability> abilities, string text)
+    {
+        if (!text.TrimEnd().EndsWith('"'))
+            return abilities;
+        var at = abilities.FindLastIndex(x => x is StaticAbility { Effect: GrantAbility });
+        if (at < 0 || at == abilities.Count - 1 || !abilities.Skip(at + 1).All(x => x is EffectLine))
+            return abilities;
+        var granting = (StaticAbility)abilities[at];
+        var grant = (GrantAbility)granting.Effect;
+        var tail = abilities.Skip(at + 1).Cast<EffectLine>().Select(x => x.Effect).ToList();
+        Effect Joined(Effect first) => new Sequence([.. first is Sequence { Steps: var steps } ? steps : [first], .. tail]);
+        Ability given = grant.Ability switch
+        {
+            ActivatedAbility activated => activated with { Effect = Joined(activated.Effect) },
+            TriggeredAbility triggered => triggered with { Effect = Joined(triggered.Effect) },
+            LoyaltyAbility loyalty => loyalty with { Effect = Joined(loyalty.Effect) },
+            _ => null,
+        };
+        if (given is null)
+            return abilities;
+        return [.. abilities.Take(at), granting with { Effect = grant with { Ability = given } }];
+    }
+
     public static List<Ability> PaidWithLife(List<Ability> abilities)
     {
         static bool Offer(Effect effect) =>

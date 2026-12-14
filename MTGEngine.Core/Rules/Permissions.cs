@@ -322,7 +322,7 @@ public sealed partial class Game
     /// <summary>The ways <paramref name="obj"/>, in its owner's graveyard, could be cast for a keyword's cost its own ability lets it be cast for from there.</summary>
     IEnumerable<LegalAction> GraveyardKeywordActions(GameObject obj, PlayerId player, bool sorcerySpeed)
     {
-        if (obj.Zone != Zone.Graveyard || obj.Owner != player || Forbidden(player, obj) || !(sorcerySpeed || obj.Card.Keywords.Contains("Flash")) || !TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
+        if (obj.Zone != Zone.Graveyard || obj.Owner != player || Forbidden(player, obj) || Characteristics.Of(State, obj).LostAbilities || !(sorcerySpeed || obj.Card.Keywords.Contains("Flash")) || !TargetsAvailable(SpellSlots(obj.Card), player, obj.Id))
             yield break;
         foreach (var keyword in obj.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect is MayPlayFrom own ? GraveyardKeyword(own) : null).Where(x => x is not null).Distinct().ToList())
             foreach (var cast in KeywordCastActions(obj, player).OfType<CastSpell>())

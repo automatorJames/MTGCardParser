@@ -186,6 +186,7 @@ public sealed class CorpusLowering
         abilities = SelfReferenceRepair.NamedSelf(abilities, document.Name);
         abilities = SelfReferenceRepair.DamageToIt(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.SharedSubject(abilities, line.SourceText.FormattedText);
+        abilities = SelfReferenceRepair.GrantedTail(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.PaidWithLife(abilities);
         abilities = SelfReferenceRepair.ChosenAnyTarget(abilities);
         abilities = SelfReferenceRepair.KeywordsOfWhatWasNamed(abilities);

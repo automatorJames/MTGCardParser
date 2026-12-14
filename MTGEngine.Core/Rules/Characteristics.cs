@@ -1385,6 +1385,8 @@ public sealed record Characteristics(
         objects switch
         {
             Union union => union.Members.Count > 0 && union.Members.All(ReachesElsewhere),
+            // "Cards in graveyards lose all abilities": cards in a named zone other than the battlefield.
+            ObjectSelector { Quantifier: Quantifier.All } selector when InZone(selector) is not null => true,
             // "All cards that aren't on the battlefield, spells, and permanents are colorless": with no controller, everyone's.
             ObjectSelector { Quantifier: Quantifier.All, Filter: { With: null or { Count: 0 }, Zone: null, Kinds: [{ Value: "Spell" or "Card" } kind], Controller: null or { Player: PlayerSelector { Kind: PlayerKind.You } } } filter } =>
                 (filter.Qualifiers ?? []) is var qualities
@@ -1397,10 +1399,26 @@ public sealed record Characteristics(
     static readonly ImmutableHashSet<string> _cardTypes = ["Creature", "Artifact", "Enchantment", "Land", "Planeswalker", "Battle", "Instant", "Sorcery"];
 
     /// <summary>Whether a spell or a card somewhere else is one <see cref="ReachesElsewhere"/> names, by the types printed on it.</summary>
+    /// <summary>
+    /// The zone "cards in graveyards", "cards in your hand" name, with whose they are: only for cards (or cards of a type), with
+    /// nothing else asked of them.
+    /// </summary>
+    static (Zone Zone, PlayerKind Owner)? InZone(ObjectSelector selector) =>
+        selector.Filter is { With: null or { Count: 0 }, Controller: null, Kinds: [{ Value: "Card" }], Zone: { Zone: var named, Owner: var owner, Position: null, State: null } } filter
+            && (filter.Qualifiers ?? []).All(x => _cardTypes.Contains(x.Quality))
+            && named switch { "Graveyard" => Zone.Graveyard, "Hand" => Zone.Hand, "Exile" => Zone.Exile, _ => (Zone?)null } is { } zone
+            && (owner switch { null => PlayerKind.EachPlayer, PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.You or PlayerKind.EachOpponent } player => player.Kind, _ => (PlayerKind?)null }) is { } whose
+            ? (zone, whose)
+            : null;
+
     static bool AppliesElsewhere(Selector objects, GameObject source, GameObject obj) =>
         objects switch
         {
             Union union => union.Members.Any(member => AppliesElsewhere(member, source, obj)),
+            ObjectSelector selector when InZone(selector) is var (zone, owner) =>
+                obj.Zone == zone && !obj.FaceDown
+                && (selector.Filter.Qualifiers ?? []).All(x => obj.Card.Types.Contains(x.Quality) != x.Negated)
+                && owner switch { PlayerKind.You => obj.Owner == source.Controller, PlayerKind.EachOpponent => obj.Owner != source.Controller, _ => true },
             ObjectSelector { Filter: { Kinds: [{ Value: var kind }], Qualifiers: var named, Controller: var controlled } } when ReachesElsewhere(objects) =>
                 (named ?? []) is var qualities
                 && (kind == "Spell" ? obj.Zone == Zone.Stack && (controlled is null || obj.Controller == source.Controller)

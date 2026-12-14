@@ -1268,6 +1268,7 @@ public sealed partial class Game
             }
             // Disturb: the back face, a creature or an aura, cast from the graveyard at sorcery speed.
             if (obj.Zone == Zone.Graveyard && KeywordCost(obj.Card, "Disturb") is { } disturb && obj.Card.Back is { } disturbed && !Forbidden(player, obj)
+                && !Characteristics.Of(state, obj).LostAbilities
                 && (disturbed.Keywords.Contains("Flash") || sorcerySpeed)
                 && AdditionalPayable(disturb, player, obj.Id, 0) && TargetsAvailable(SpellSlots(disturbed), player, obj.Id))
                 actions.Add(new CastSpell(obj.Id, 0, Alternative: DisturbCast));
@@ -2252,6 +2253,8 @@ public sealed partial class Game
     /// or its mana cost when flashback was given to it ("the flashback cost is equal to its mana cost").
     /// </summary>
     Cost FlashbackCostOf(GameObject card) =>
+        // "Cards in graveyards lose all abilities": its own flashback with them.
+        Characteristics.Of(State, card) is { LostAbilities: true } traits && !traits.HasKeyword("Flashback") ? null :
         FlashbackCost(card.Card) ?? (Characteristics.Of(State, card).HasKeyword("Flashback")
             ? GrantedInZone(State, card).Where(x => x.Keyword == "Flashback").Select(x => x.Cost).FirstOrDefault(x => x is not null) ?? ItsManaCost(card.Card)
             : null);
