@@ -111,7 +111,8 @@ public static class Triggers
         HashSet<ObjectId> inGraveyards = [];
         foreach (var player in after.Players)
             foreach (var card in player.Graveyard.Select(after.Object))
-                if (card is not null && HasGraveyardTriggers(card.Card) && !sources.Any(x => x.Id == card.Id))
+                // Not one that lost its abilities there ("cards in graveyards lose all abilities").
+                if (card is not null && HasGraveyardTriggers(card.Card) && !sources.Any(x => x.Id == card.Id) && !Characteristics.Of(after, card).LostAbilities)
                 {
                     sources.Add(card with { Controller = card.Owner });
                     inGraveyards.Add(card.Id);
@@ -124,7 +125,7 @@ public static class Triggers
         HashSet<ObjectId> exiledCards = [];
         foreach (var player in after.Players)
             foreach (var card in player.ZoneList(Zone.Exile).Select(after.Object))
-                if (card is not null && !sources.Any(x => x.Id == card.Id))
+                if (card is not null && !sources.Any(x => x.Id == card.Id) && !Characteristics.Of(after, card).LostAbilities)
                 {
                     if (HasSuspendedTriggers(card.Card) && Game.IsSuspended(after, card))
                     {
