@@ -369,10 +369,11 @@ public sealed class EngineRoundOneHundredFiftyOneTests
     [Fact]
     public void HoldForRansomLetsTheCreaturesControllerPayItOff()
     {
-        // "Enchanted creature can't attack or block and has '{7}: This creature's controller sacrifices it and draws a card. Activate only as a sorcery.'"
+        // "Enchanted creature can't attack or block and has '{7}: Hold for Ransom's controller sacrifices it and draws a card. Activate
+        // only as a sorcery.'": the ransom paid, the aura's controller sacrifices the aura and draws (round 813; it had been the creature).
         var game = Started();
         var bear = Put(game, Bear(), 1);
-        Put(game, Cards.Named("Hold for Ransom"), 0, attachTo: bear);
+        var hold = Put(game, Cards.Named("Hold for Ransom"), 0, attachTo: bear);
         Flush(game, 1);
         Flush(game, 1);
         Assert.False(CanActivate(game, bear, P1));
@@ -384,9 +385,10 @@ public sealed class EngineRoundOneHundredFiftyOneTests
         game.Take(game.LegalActions(P1).OfType<ActivateAbility>().First(x => x.Source == bear), P1);
         Settle(game);
 
-        Assert.Equal(Zone.Graveyard, Where(game, bear));
-        Assert.Equal(hand + 1, Hand(game, P1));
-        Assert.Equal(mine, Hand(game, P0));
+        Assert.Equal(Zone.Graveyard, Where(game, hold));
+        Assert.Equal(Zone.Battlefield, Where(game, bear));
+        Assert.Equal(hand, Hand(game, P1));
+        Assert.Equal(mine + 1, Hand(game, P0));
     }
 
     [Fact]

@@ -419,7 +419,16 @@ public static class SelfReferenceRepair
         var quotes = System.Text.RegularExpressions.Regex.Matches(text, "\"([^\"]*)\"").Select(x => x.Groups[1].Value).ToList();
         if (quotes.Count == 0 || !quotes.Any(x => x.Contains("{this}")))
             return abilities;
-        var grants = abilities.OfType<StaticAbility>().SelectMany(x => NodeWalker.Nodes(x)).OfType<GrantAbility>().ToList();
+        // A permanent's standing grants: a static's, one under a flavor word or a label ("invoke duplicity — equipped creature …
+        // has "…""), and a line left as an effect ("enchanted creature can't attack or block and has "…"").
+        static bool Standing(Ability ability) => ability switch
+        {
+            StaticAbility or EffectLine => true,
+            FlavorAbility { Ability: var inner } => Standing(inner),
+            LabeledAbility { Ability: var inner } => Standing(inner),
+            _ => false,
+        };
+        var grants = abilities.Where(Standing).SelectMany(x => NodeWalker.Nodes(x, n => n is not TokenSpec)).OfType<GrantAbility>().ToList();
         if (grants.Count != quotes.Count)
             return abilities;
         var fixedGrants = new Dictionary<GrantAbility, GrantAbility>(ReferenceEqualityComparer.Instance);
@@ -448,7 +457,7 @@ public static class SelfReferenceRepair
         }
         if (fixedGrants.Count == 0)
             return abilities;
-        return abilities.Select(ability => ability is StaticAbility
+        return abilities.Select(ability => Standing(ability)
             ? (Ability)Rewrite(ability, node => node is GrantAbility grant && fixedGrants.TryGetValue(grant, out var now) ? now : node)
             : ability).ToList();
     }
