@@ -215,6 +215,12 @@ public sealed record CastFaceDownWithinManaSpent() : Effect;
 /// that spell is resolving" (Game.CommandPlay).
 /// </summary>
 public sealed record CommandPlay(Selector Player, Selector Card) : Effect;
+/// <summary>
+/// "This turn, instead of declaring blockers, each defending player chooses any number of creatures they control and divides them into a
+/// number of piles equal to the number of attacking creatures … assign each pile to a different one of those attacking creatures at random.
+/// Each creature in a pile that can block the creature that pile is assigned to does so" (Game.PileBlocks).
+/// </summary>
+public sealed record BlockByRandomPiles() : Effect;
 /// <summary>"Add this artifact's last noted type and amount of mana": a mana ability's effect (what NoteManaSpent recorded).</summary>
 public sealed record AddNotedMana() : Effect;
 public sealed record RestartGame(Selector LeaveInExile = null) : Effect;

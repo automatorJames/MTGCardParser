@@ -3631,6 +3631,12 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "This turn, instead of declaring blockers, each defending player … divides them into piles … at random" (Game.PileBlocks).
+            case BlockByRandomPiles:
+                foreach (var opponent in state.OpponentsOf(ctx.Controller))
+                    game.Emit(new BlockChooserSet(new BlockChoice(opponent, state.Turn, How: Game.RandomPiles)));
+                return ctx;
+
             case CastFaceDownWithinManaSpent:
                 game.CastFaceDownWithin(ctx.Controller, state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem)?.SpentToActivate ?? ManaPool.Empty);
                 return ctx;

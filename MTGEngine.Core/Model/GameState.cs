@@ -173,7 +173,8 @@ public sealed record BlockRequirement(ObjectId? Blocker, ObjectId Attacker, int 
 /// "You choose which creatures block this combat": <paramref name="Chooser"/> declares the blocks in <paramref name="Turn"/>'s combats,
 /// or with <paramref name="Attackers"/>, the attackers ("you choose which creatures attack this turn").
 /// </summary>
-public sealed record BlockChoice(PlayerId Chooser, int Turn, bool Attackers = false);
+/// <remarks>How: "RandomPiles" (Game.RandomPiles) for blocks declared by piles assigned at random instead.</remarks>
+public sealed record BlockChoice(PlayerId Chooser, int Turn, bool Attackers = false, string How = null);
 
 // By: the player who exiled the card where the effect names one ("that player exiles the top card of one of their opponents' libraries").
 public sealed record ExileLink(ObjectId Source, int SourceZoneChanges, ObjectId Card, int CardZoneChanges, PlayerId? By = null);

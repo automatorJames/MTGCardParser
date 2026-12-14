@@ -165,13 +165,50 @@ public sealed partial class Game
     /// </summary>
     PlayerId BlockChooser(PlayerId defender)
     {
-        if (State.BlockChoices?.LastOrDefault(x => x.Turn == State.Turn && !x.Attackers) is { } chosen)
+        if (State.BlockChoices?.LastOrDefault(x => x.Turn == State.Turn && !x.Attackers && x.How is null) is { } chosen)
             return chosen.Chooser;
         foreach (var (effect, _, source) in Characteristics.StaticEffects(State))
             if (effect is ChooseBlocks { Duration: null } standing
                 && Resolver.Players(standing.Chooser, EffectContext.Snapshot(State, source.Controller, source.Id)) is { Count: > 0 } named)
                 return named[0];
         return defender;
+    }
+
+    /// <summary>A BlockChoice's way: blocks by piles of the defender's creatures, each assigned to an attacker at random.</summary>
+    public const string RandomPiles = "RandomPiles";
+
+    /// <summary>
+    /// The blocks "instead of declaring blockers": <paramref name="defender"/> divides any number of their creatures into as many piles
+    /// as there are attackers (each pile chosen from what's left; piles can be empty), the piles go to different attackers at random,
+    /// and each creature in a pile blocks its attacker where it legally can. (A creature able to block more than one attacker goes in
+    /// one pile.)
+    /// </summary>
+    ImmutableList<(ObjectId, ObjectId)> PileBlocks(PlayerId defender, List<GameObject> attackers, List<GameObject> blockers, List<(ObjectId Blocker, ObjectId Attacker)> legal)
+    {
+        if (attackers.Count == 0)
+            return [];
+        var left = blockers.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        List<ImmutableList<TargetRef>> piles = [];
+        for (var pile = 1; pile <= attackers.Count; pile++)
+        {
+            var open = left;
+            var chosen = open.Count == 0 ? [] : Decide(new ChooseTargets(defender, $"Divide your creatures into piles: choose the creatures of pile {pile}", open, 0, open.Count)).Targets?.Where(open.Contains).Distinct().ToImmutableList() ?? [];
+            piles.Add(chosen);
+            left = left.Where(x => !chosen.Contains(x)).ToImmutableList();
+        }
+        // Each pile to a different attacker, at random.
+        var order = attackers.Select(x => x.Id).ToList();
+        for (var i = order.Count - 1; i > 0; i--)
+        {
+            var j = Rng.Next(i + 1);
+            (order[i], order[j]) = (order[j], order[i]);
+        }
+        var blocks = ImmutableList.CreateBuilder<(ObjectId, ObjectId)>();
+        for (var i = 0; i < piles.Count; i++)
+            foreach (var member in piles[i].Where(x => x.Object is not null))
+                if (legal.Contains((member.Object.Value, order[i])))
+                    blocks.Add((member.Object.Value, order[i]));
+        return blocks.ToImmutable();
     }
 
     void DeclareBlockers()
@@ -200,7 +237,10 @@ public sealed partial class Game
             return;
         }
 
-        var response = Decide(new ChooseBlockers(BlockChooser(defender), legal.ToImmutableList()));
+        // "Instead of declaring blockers, each defending player … divides them into piles … assigned at random" (Camouflage).
+        var response = State.BlockChoices?.Any(x => x.Turn == State.Turn && x.How == RandomPiles && x.Chooser == defender) == true
+            ? new DecisionResponse(Blocks: PileBlocks(defender, attackers, blockers, legal))
+            : Decide(new ChooseBlockers(BlockChooser(defender), legal.ToImmutableList()));
         // A creature blocks one attacker, or more where it "can block an additional creature" or "any number of creatures".
         var chosen = (response.Blocks ?? ImmutableList<(ObjectId, ObjectId)>.Empty)
             .Where(legal.Contains)
