@@ -197,6 +197,10 @@ public sealed record NoteCounters(Selector Objects) : Effect;
 /// with the source, then the rest exiled with it, attached to the creature.
 /// </summary>
 public sealed record ReturnExiledWithNotedCounters() : Effect;
+/// <summary>"Note the type and amount of mana spent to pay this activation cost": recorded on the source, for AddNotedMana.</summary>
+public sealed record NoteManaSpent() : Effect;
+/// <summary>"Add this artifact's last noted type and amount of mana": a mana ability's effect (what NoteManaSpent recorded).</summary>
+public sealed record AddNotedMana() : Effect;
 public sealed record RestartGame(Selector LeaveInExile = null) : Effect;
 public sealed record ExileFromGraveyardTotaling(int Total, ObjectFilter Filter = null, string Measure = null) : Effect;
 

@@ -424,6 +424,9 @@ public sealed partial class Game
     /// <summary>The choice kind on a source that noted the counters on <paramref name="card"/> ("note the number and kind of counters that were on that creature").</summary>
     public static string NotedCountersOf(ObjectId card) => $"NotedCounters:{card.Value}";
 
+    /// <summary>The choice kind on a source that noted the mana spent to activate it ("note the type and amount of mana spent to pay this activation cost").</summary>
+    public const string NotedMana = "NotedMana";
+
     /// <summary>The activation limit "activate only if this is on the stack" (a spell's own activated ability).</summary>
     public const string OnlyWhileOnStack = "OnlyWhileOnStack";
 
@@ -2033,7 +2036,7 @@ public sealed partial class Game
     /// something more ("add {c}{c}. this land deals 2 damage to you", "… if there are no mining counters on it, sacrifice it").
     /// </summary>
     public static bool IsManaEffect(Effect effect) =>
-        effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana } or DoubleMana
+        effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana } or DoubleMana or AddNotedMana
         || effect is PlayerDoes { Effect: var inner } && IsManaEffect(inner)
         || effect is Sequence { Steps: { } steps } && steps.Any(IsManaEffect);
 
@@ -2357,6 +2360,7 @@ public sealed partial class Game
         List<TargetRef> paid = [];
         Dictionary<string, ImmutableList<TargetRef>> costBindings = [];
         ImmutableHashSet<Color> spentColors = null;
+        ManaPool spentToActivate = null;
         var prevCraft = _activatingCraft;
         _activatingCraft = obj.Card.Keywords.Contains("Craft") && ability.Effect is ChangeZone { States: ["Transformed"] };
         try
@@ -2376,6 +2380,7 @@ public sealed partial class Game
                     if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect)))
                         return;
                     spentColors = (spentColors ?? []).Union(_lastSpent.Colored.Where(c => c.Value > 0).Select(c => c.Key));
+                    spentToActivate = spentToActivate is null ? _lastSpent : With(spentToActivate, _lastSpent);
                     break;
                 case PayLife life:
                     if (Quantities.Evaluate(life.Amount, EffectContext.Snapshot(State, player, source)) is > 0 and var due)
@@ -2550,7 +2555,7 @@ public sealed partial class Game
         var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, x, Description: $"{obj.Card.Name}: {Interpreter.Describe(effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts,
             // "Remove any number of charge counters: it deals that much damage": what the cost took is "that much".
             Amount: ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removedByCost) ? removedByCost : null,
-            SpentColors: spentColors);
+            SpentColors: spentColors, SpentToActivate: spentToActivate);
         if (Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits used && used.Timings.Any(x => x.Kind is "Exhaust" or "PowerUp"))
         {
             var prevUses = int.TryParse(obj.Chosen($"Exhausted:{index}"), out var parsedPrev) ? parsedPrev : 0;

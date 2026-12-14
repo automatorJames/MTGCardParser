@@ -104,7 +104,8 @@ public sealed record StackItem(
     int? Amount = null,
     int SubjectZoneChanges = -1,
     ImmutableList<int> TargetZoneChanges = null,
-    ImmutableHashSet<Color> SpentColors = null)
+    ImmutableHashSet<Color> SpentColors = null,
+    ManaPool SpentToActivate = null)
 {
     // SpentColors: of an activated ability, the colors of the mana spent on its cost ("a source of your choice that shares a color with
     // the mana spent on this activation cost").

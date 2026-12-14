@@ -3602,6 +3602,23 @@ public static class Interpreter
                 return ctx with { Affected = returned.ToImmutableList() };
             }
 
+            case NoteManaSpent when ctx.Source is { } noting:
+            {
+                var spent = state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem)?.SpentToActivate ?? ManaPool.Empty;
+                game.Emit(new ChoiceRecorded(noting, Game.NotedMana,
+                    string.Join(",", spent.Colored.Where(x => x.Value > 0).Select(x => $"{x.Key}={x.Value}").Append(spent.Colorless > 0 ? $"C={spent.Colorless}" : null).Where(x => x is not null))));
+                return ctx;
+            }
+
+            case AddNotedMana when ctx.Source is { } cauldron:
+            {
+                var holder = state.Object(cauldron) ?? state.LastKnownOf(cauldron);
+                foreach (var part in (holder?.Chosen(Game.NotedMana) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+                    if (part.Split('=') is [var kind, var amount] && int.TryParse(amount, out var n) && n > 0)
+                        game.Emit(new ManaAdded(ctx.Controller, kind == "C" ? null : Enum.Parse<Color>(kind), n, cauldron));
+                return ctx;
+            }
+
             case RevealContestChangesTargets:
                 foreach (var stacked in ctx.Binds.GetValueOrDefault(Game.ActivatedAbilityBinding) ?? [])
                     if (stacked.Ability is { } contested)
