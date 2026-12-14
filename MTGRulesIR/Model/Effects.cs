@@ -187,6 +187,8 @@ public sealed record IgnoreThisEffect() : Effect;
 /// <summary>"Restart the game, leaving in exile all non-aura permanent cards exiled with karn": every card goes back to its owner's library and a new game begins, but for what LeaveInExile names, which stays in exile (what the step after reads).</summary>
 /// <summary>"Reselect its target at random. (Select from among all legal targets.)": the triggering spell or ability's one target chosen again at random, the one it had among the choices.</summary>
 public sealed record ReselectTargetAtRandom() : Effect;
+/// <summary>"Each player reveals the top card of their library. the player who reveals the card with the greatest mana value may change the target or targets. if two or more cards are tied for greatest, the target or targets remain unchanged": of the triggering spell or ability.</summary>
+public sealed record RevealContestChangesTargets() : Effect;
 public sealed record RestartGame(Selector LeaveInExile = null) : Effect;
 public sealed record ExileFromGraveyardTotaling(int Total, ObjectFilter Filter = null, string Measure = null) : Effect;
 

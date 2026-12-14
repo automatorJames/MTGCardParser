@@ -3574,6 +3574,12 @@ public static class Interpreter
             }
 
             // Collect evidence: exile cards from your graveyard, the greatest mana values first, until their total is enough.
+            case RevealContestChangesTargets:
+                foreach (var stacked in ctx.Binds.GetValueOrDefault(Game.ActivatedAbilityBinding) ?? [])
+                    if (stacked.Ability is { } contested)
+                        game.RevealContestChangesTargets(contested);
+                return ctx;
+
             case ReselectTargetAtRandom:
                 foreach (var stacked in ctx.Binds.GetValueOrDefault(Game.ActivatedAbilityBinding) ?? [])
                     if (stacked.Ability is { } stackId)

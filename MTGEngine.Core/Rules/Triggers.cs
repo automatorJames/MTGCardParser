@@ -749,6 +749,9 @@ public static class Triggers
             // (the condition read as it triggers, so an ability without a target, this one's own, doesn't), the item bound as "that ability".
             case PlayerEvent { Event: "PutsASpellOrAbilityWithASingleTargetOntoTheStack" } stacked when ItemOf(evt) is { Targets: [_] } item:
                 return new Matched(PlayerIs(stacked.Player, item.Controller, source), TargetRef.Of(item.Controller), Activated: TargetRef.OfAbility(item.Id));
+            // "Whenever a player chooses one or more targets": a spell or ability put onto the stack with targets.
+            case PlayerEvent { Event: "ChoosesOneOrMoreTargets" } chooses when ItemOf(evt) is { Targets.Count: > 0 } aimed:
+                return new Matched(PlayerIs(chooses.Player, aimed.Controller, source), TargetRef.Of(aimed.Controller), Activated: TargetRef.OfAbility(aimed.Id));
 
             case PlayerEvent { Event: "Bends" } bends when evt is KeywordActionTaken { Keyword: "Waterbend" or "Earthbend" or "Firebend" or "Airbend" } bent:
                 return new Matched(PlayerIs(bends.Player, bent.Player, source), TargetRef.Of(bent.Player));

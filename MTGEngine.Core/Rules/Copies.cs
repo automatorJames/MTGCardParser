@@ -160,6 +160,25 @@ public sealed partial class Game
             Emit(new TargetsChanged(item.Id, [picked], item.TargetCounts));
     }
 
+    /// <summary>
+    /// "Each player reveals the top card of their library. The player who reveals the card with the greatest mana value may change the
+    /// target or targets. If two or more cards are tied for greatest, the target or targets remain unchanged."
+    /// </summary>
+    public void RevealContestChangesTargets(int stackId)
+    {
+        if (State.Stack.FirstOrDefault(x => x.Id == stackId) is not { Targets.Count: > 0 } item)
+            return;
+        var tops = State.PlayersInGame.Select(p => (Player: p, Top: State.Player(p).Library.FirstOrDefault())).Where(x => State.Object(x.Top) is not null).ToList();
+        if (tops.Count == 0)
+            return;
+        Emit(new Revealed(tops.Select(x => x.Top).ToImmutableList()));
+        var values = tops.Select(x => (x.Player, Value: State.Object(x.Top).Card.ManaCost.ManaValue)).ToList();
+        var greatest = values.Max(x => x.Value);
+        if (values.Count(x => x.Value == greatest) > 1)
+            return;
+        Retarget(item, values.Single(x => x.Value == greatest).Player, null, null, false, null);
+    }
+
     void ChangeTheTarget(StackItem item, PlayerId chooser, Func<TargetRef, bool> among)
     {
         if (item.Targets is not [var current])
