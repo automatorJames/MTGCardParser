@@ -3612,8 +3612,22 @@ public sealed partial class Game
         // 603.10a: permanents that left the battlefield earlier in the same event (one resolution, or one check of the state-based
         // actions), as each was just before it left.
         List<(GameObject Object, GameState Before)> leftTogether = [];
-        foreach (var (evt, before, after) in pending)
+        // "You may have this creature enter as a copy of any creature on the battlefield": the copy is how it enters (614.1c),
+        // though it's recorded just after; what triggers on its entering sees it as the copy (Clone of Kitchen Finks gains 2 life).
+        Dictionary<int, GameState> enteredAsCopy = [];
+        for (var i = 0; i < pending.Count; i++)
+            if (pending[i].Event is ZoneMoved { To: Zone.Battlefield } entering)
+                for (var j = i + 1; j < pending.Count && pending[j].Event is not (Resolved or Triggered or ResolutionBegan or SpellCast or AbilityActivated or PriorityGiven or StepBegan); j++)
+                    if (pending[j].Event is BecameCopy { UntilTurn: null } copied && copied.Object == entering.Object)
+                    {
+                        enteredAsCopy[i] = pending[j].After;
+                        break;
+                    }
+        for (var at = 0; at < pending.Count; at++)
         {
+            var (evt, before, after) = pending[at];
+            if (enteredAsCopy.TryGetValue(at, out var asCopy))
+                after = asCopy;
             if (evt is ResolutionBegan or Resolved or Triggered or SpellCast or AbilityActivated or PriorityGiven or StepBegan or TurnBegan or CombatEnded)
                 leftTogether.Clear();
             var lookBack = evt is ZoneMoved { From: Zone.Battlefield } ? leftTogether.ToList() : null;
