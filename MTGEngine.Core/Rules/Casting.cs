@@ -1616,6 +1616,8 @@ public sealed partial class Game
     /// Whether <see cref="ActionPayable"/> has a case for this shape of action, so it can be paid when the resources are
     /// there; an action of any other shape is never paid, and the report blocks it as a cost.
     /// </summary>
+    const string GranterBinding = CardDefinition.GranterBinding;
+
     public static bool PayableShape(Effect action) =>
         action switch
         {
@@ -1625,6 +1627,8 @@ public sealed partial class Game
             Sequence sequence => sequence.Steps.All(PayableShape),
             Attach { To: null } => true,
             Sacrifice { Objects: ObjectSelector or Self } => true,
+            // A given ability's "sacrifice {this}", "remove a counter from {this}", "tap {this}": the permanent giving it (Game.NamedObject).
+            Sacrifice { Objects: Reference { Binding: GranterBinding } } or RemoveCounters { Objects: Reference { Binding: GranterBinding } } or Tap { Objects: Reference { Binding: GranterBinding } } => true,
             Sacrifice { Objects: Union { Conjunction: Connective.And, Members: var parts } } => parts.All(x => x is Self or ObjectSelector),
             Exile { Objects: ObjectSelector or Reference or Self } or ChangeZone { Objects: ObjectSelector or Reference or Self } => true,
             Exile { Objects: Union { Conjunction: Connective.And, Members: var parts } } => parts.All(x => x is Self or ObjectSelector { Quantifier: not Quantifier.Any }),

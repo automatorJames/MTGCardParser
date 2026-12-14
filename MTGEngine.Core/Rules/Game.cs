@@ -1674,6 +1674,19 @@ public sealed partial class Game
                         return false;
                     break;
                 }
+                // A given ability's "sacrifice {this}", "remove a counter from {this}", "tap {this}": the permanent that gives it.
+                case ActionCost { Action: Sacrifice { Objects: var named } } when NamedObject(named) is { } giver:
+                    if (giver.Zone != Zone.Battlefield || giver.Controller != player || CantSacrificeAsCost(player, giver))
+                        return false;
+                    break;
+                case ActionCost { Action: RemoveCounters { Objects: var named } remove } when NamedObject(named) is { } giver && remove.Counters.Kind is not null:
+                    if (remove.Counters.Count is not Special { Kind: "All" or "AnyNumber" } && giver.CountersOf(remove.Counters.Kind) < ((remove.Counters.Count as Fixed)?.Value ?? 1))
+                        return false;
+                    break;
+                case ActionCost { Action: Tap { Objects: var named } } when NamedObject(named) is { } giver:
+                    if (giver.Zone != Zone.Battlefield || giver.Tapped)
+                        return false;
+                    break;
                 // "Sacrifice two other creatures", "sacrifice one or more artifacts", "sacrifice a creature and a swamp" go the
                 // general way below, which counts.
                 case ActionCost { Action: Sacrifice sacrifice } when SacrificesOne(sacrifice):
@@ -2310,6 +2323,11 @@ public sealed partial class Game
         });
 
     /// <summary>Whether a sacrifice cost takes one permanent ("sacrifice a creature") and not a number of them ("sacrifice two other creatures").</summary>
+    /// <summary>The one object a reference names by its id ("#object:12": a given ability's "{this}", the permanent giving it).</summary>
+    GameObject NamedObject(Selector selector) =>
+        selector is Reference { Binding: { } binding } && binding.StartsWith(CardDefinition.ObjectBindingPrefix, StringComparison.Ordinal)
+        && int.TryParse(binding.AsSpan(CardDefinition.ObjectBindingPrefix.Length), out var id) ? State.Object(new ObjectId(id)) : null;
+
     static bool SacrificesOne(Sacrifice sacrifice) =>
         sacrifice.Objects is not (ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Fixed { Value: 1 }) } or Union);
 
@@ -2538,6 +2556,29 @@ public sealed partial class Game
                 case ActionCost { Action: Sacrifice { Objects: Self } }:
                     Sacrifice(player, source);
                     paid.Add(TargetRef.Of(source));
+                    break;
+                // A given ability's "sacrifice {this}", "remove a counter from {this}", "tap {this}": the permanent that gives it.
+                case ActionCost { Action: Sacrifice { Objects: var named } } when NamedObject(named) is { } giver:
+                    Sacrifice(player, giver.Id);
+                    paid.Add(TargetRef.Of(giver.Id));
+                    break;
+                case ActionCost { Action: RemoveCounters { Objects: var named } remove } when NamedObject(named) is { } giver && remove.Counters.Kind is not null:
+                {
+                    var have = giver.CountersOf(remove.Counters.Kind);
+                    var taken = remove.Counters.Count switch
+                    {
+                        Special { Kind: "All" } => have,
+                        Special { Kind: "AnyNumber" } => have == 0 ? 0 : Math.Clamp(Decide(new ChooseNumber(player, $"Remove how many {remove.Counters.Kind} counters", 0, have)).Number, 0, have),
+                        _ => (remove.Counters.Count as Fixed)?.Value ?? 1,
+                    };
+                    if (taken > 0)
+                        Emit(new CountersChanged(giver.Id, remove.Counters.Kind, -taken));
+                    Emit(new ChoiceRecorded(source, CountersRemoved, taken.ToString()));
+                    break;
+                }
+                case ActionCost { Action: Tap { Objects: var named } } when NamedObject(named) is { } giver:
+                    Emit(new Tapped(giver.Id));
+                    paid.Add(TargetRef.Of(giver.Id));
                     break;
                 case ActionCost { Action: Sacrifice sacrifice } when SacrificesOne(sacrifice):
                 {

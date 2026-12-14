@@ -369,29 +369,92 @@ public static class SelfReferenceRepair
     {
         if (!text.TrimEnd().EndsWith('"'))
             return abilities;
-        var at = abilities.FindLastIndex(x => x is StaticAbility { Effect: GrantAbility });
         // "… activate only during your turn.": the given ability's own limit, last in the quotes.
         var limits = abilities[^1] as ActivationLimits;
         var end = limits is null ? abilities.Count : abilities.Count - 1;
-        if (at < 0 || at >= end - 1 || !abilities.Skip(at + 1).Take(end - at - 1).All(x => x is EffectLine))
+        var at = end - 1;
+        while (at >= 0 && abilities[at] is EffectLine)
+            at--;
+        if (at < 0 || at == end - 1 && limits is null)
             return abilities;
-        var granting = (StaticAbility)abilities[at];
-        var grant = (GrantAbility)granting.Effect;
-        if (limits is not null && (grant.Limits is not null || grant.Ability is not ActivatedAbility))
+        // The ability in quotes: the last one inside what comes before ("has "…"", "gets +1/+0 and has "…"", a token "with "…"").
+        var host = abilities[at];
+        var given = NodeWalker.Nodes(host).Where(x => !ReferenceEquals(x, host)).LastOrDefault(x => x is ActivatedAbility or TriggeredAbility or LoyaltyAbility);
+        if (given is null || limits is not null && given is not ActivatedAbility)
             return abilities;
         var tail = abilities.Skip(at + 1).Take(end - at - 1).Cast<EffectLine>().Select(x => x.Effect).ToList();
-        Effect Joined(Effect first) => new Sequence([.. first is Sequence { Steps: var steps } ? steps : [first], .. tail]);
-        Ability given = grant.Ability switch
+        // "This ability costs {x} less to activate": a rule of the ability, not a step of what it does.
+        if (tail.Any(x => NodeWalker.Nodes(x).Any(n => n is CostModification)))
+            return abilities;
+        Effect Joined(Effect first) => tail.Count == 0 ? first : new Sequence([.. first is Sequence { Steps: var steps } ? steps : [first], .. tail]);
+        Ability joined = given switch
         {
             ActivatedAbility activated => activated with { Effect = Joined(activated.Effect) },
             TriggeredAbility triggered => triggered with { Effect = Joined(triggered.Effect) },
             LoyaltyAbility loyalty => loyalty with { Effect = Joined(loyalty.Effect) },
             _ => null,
         };
-        if (given is null)
+        var placed = limits is null;
+        var rewritten = Rewrite(host, node => node switch
+        {
+            _ when ReferenceEquals(node, given) => joined,
+            GrantAbility grant when limits is not null && ReferenceEquals(grant.Ability, joined) && grant.Limits is null && (placed = true) => grant with { Limits = limits },
+            TokenSpec token when limits is not null && token.Abilities is { } list && list.Any(x => ReferenceEquals(x, joined)) && (placed = true) =>
+                token with { Abilities = list.SelectMany(x => ReferenceEquals(x, joined) ? new Ability[] { x, limits } : [x]).ToList() },
+            _ => node,
+        });
+        if (!placed)
             return abilities;
-        return [.. abilities.Take(at), granting with { Effect = grant with { Ability = given, Limits = limits ?? grant.Limits } }];
+        return [.. abilities.Take(at), (Ability)rewritten];
     }
+
+    /// <summary>
+    /// "Equipped creature has "{t}, sacrifice {this}: {this} deals 2 damage to any target."": in what a permanent gives, "{this}"
+    /// is the permanent giving it ("#granter", which the engine names as it gives the ability), and "this creature" the one
+    /// that has it. The quotes are read against the abilities given in order; where a quote names both, the selves are matched
+    /// to its words in order, and left as they are where the count doesn't agree.
+    /// </summary>
+    public static List<Ability> GranterSelf(List<Ability> abilities, string text)
+    {
+        var quotes = System.Text.RegularExpressions.Regex.Matches(text, "\"([^\"]*)\"").Select(x => x.Groups[1].Value).ToList();
+        if (quotes.Count == 0 || !quotes.Any(x => x.Contains("{this}")))
+            return abilities;
+        var grants = abilities.OfType<StaticAbility>().SelectMany(x => NodeWalker.Nodes(x)).OfType<GrantAbility>().ToList();
+        if (grants.Count != quotes.Count)
+            return abilities;
+        var fixedGrants = new Dictionary<GrantAbility, GrantAbility>(ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < grants.Count; i++)
+        {
+            var quote = quotes[i];
+            if (!quote.Contains("{this}"))
+                continue;
+            var words = System.Text.RegularExpressions.Regex.Matches(quote, "\\{this\\}|\\bthis (creature|permanent|land|artifact|enchantment|equipment|aura)\\b")
+                .Select(x => x.Value == "{this}").ToList();
+            var selves = 0;
+            Rewrite(grants[i].Ability, node => { if (node is Self) selves++; return node; });
+            if (selves == 0)
+                continue;
+            List<bool> granter;
+            if (words.Count == selves)
+                granter = words;
+            else if (words.All(x => x))
+                granter = Enumerable.Repeat(true, selves).ToList();
+            else
+                continue;
+            var at = 0;
+            var given = (Ability)Rewrite(grants[i].Ability, node => node is Self && granter[at++] ? new Reference(Granter, "{this}") : node);
+            if (!ReferenceEquals(given, grants[i].Ability))
+                fixedGrants[grants[i]] = grants[i] with { Ability = given };
+        }
+        if (fixedGrants.Count == 0)
+            return abilities;
+        return abilities.Select(ability => ability is StaticAbility
+            ? (Ability)Rewrite(ability, node => node is GrantAbility grant && fixedGrants.TryGetValue(grant, out var now) ? now : node)
+            : ability).ToList();
+    }
+
+    /// <summary>What a given ability calls the permanent giving it (the engine's CardDefinition.GranterBinding).</summary>
+    const string Granter = "#granter";
 
     public static List<Ability> PaidWithLife(List<Ability> abilities)
     {
