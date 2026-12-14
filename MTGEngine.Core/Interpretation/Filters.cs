@@ -244,7 +244,9 @@ public static class Filters
         bool Attached(Func<GameObject, bool> kind) => state?.Battlefield.Any(x => x.AttachedTo == obj.Id && kind(x)) == true;
         return designation switch
         {
-            "Equipped" => Attached(x => x.Card.IsEquipment),
+            // An artifact attached to it that isn't an aura or a fortification is one an effect made an equipment ("each noncreature,
+            // non-equipment artifact is an equipment with equip {x}"), read so without its layered types, which could depend on this.
+            "Equipped" => Attached(x => x.Card.IsEquipment || x.Card.IsArtifact && !x.Card.IsAura && !x.Card.IsFortification),
             // "Your commander": a two-player game without commanders has none.
             "Commander" => false,
             "Fortified" => Attached(x => x.Card.IsFortification),
@@ -315,6 +317,9 @@ public static class Filters
             "CardType" => traits.Types.Contains(qualifier.Quality),
             "CreatureType" => traits.Subtypes.Contains(qualifier.Quality) || traits.HasKeyword("Changeling"),
             "LandType" or "PermanentSubtype" or "PlaneswalkerType" or "ArtifactType" or "EnchantmentType" or "SpellSubtype" => traits.Subtypes.Contains(qualifier.Quality),
+            // A subtype as the card has it, before any effect adds one: "non-equipment" in a static that makes such artifacts equipment, read
+            // where the count can't see the static's own effect undone (Bludgeon Brawl's pump).
+            "PrintedSubtype" => obj.Card.Subtypes.Contains(qualifier.Quality),
             "Supertype" => (traits.Supertypes ?? obj.Card.Supertypes).Contains(qualifier.Quality),
             // "Colorless creature", "permanents that are one or more colors" (not colorless): no color at all.
             "ManaColor" => Colors.OfName(qualifier.Quality) is { } color ? traits.Colors.Contains(color) : qualifier.Quality == "Colorless" && traits.Colors.Count == 0,

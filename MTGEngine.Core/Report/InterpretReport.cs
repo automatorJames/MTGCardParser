@@ -198,7 +198,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _costs =
     [
-        typeof(PayMana), typeof(TapSelf), typeof(UntapSelf), typeof(PayLife), typeof(PayManaCostOf), typeof(ActionCost), typeof(CompoundCost), typeof(CostChoice), typeof(KeywordCost), typeof(PayAnyAmount), typeof(PayEnergy), typeof(PawprintCost),
+        typeof(PayMana), typeof(TapSelf), typeof(UntapSelf), typeof(PayLife), typeof(PayManaCostOf), typeof(PayGenericMana), typeof(ActionCost), typeof(CompoundCost), typeof(CostChoice), typeof(KeywordCost), typeof(PayAnyAmount), typeof(PayEnergy), typeof(PawprintCost),
     ];
 
     static readonly HashSet<Type> _predicates =
@@ -235,7 +235,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<string> _qualifierVocabularies =
     [
-        "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "Supertype", "ManaColor",
+        "CardType", "CreatureType", "LandType", "PermanentSubtype", "PlaneswalkerType", "ArtifactType", "EnchantmentType", "SpellSubtype", "PrintedSubtype", "Supertype", "ManaColor",
         "ColorCount", "ManaSpentColor", "Colorfulness", "ManaValueParity", "TapState", "CardState", "CombatState", "TargetingOnly", nameof(ObjectKind), "Distinction", "Keyword", "AttachedBy", "Kind", "Position", "Provenance", "DelvedBy", "TokenWord", "CounterKind", "PlayerIdentity", "CardGroup", "CountSuffix", "Manner", "AbilitiesWord",
         "LeftoverCards", "AffectedThisWay", "BattlefieldScope", "TargetPlayerProviso", "DamageHistory", "ThisWayAction", "CastFrom", "SpellOrdinal", "SpellStatus", "SpellTurnScope", "SpellCountPeriod", "AbilityCategory", "FromAmongCards", "AbilityPresence", "CardHistory", "Payable",
     ];
