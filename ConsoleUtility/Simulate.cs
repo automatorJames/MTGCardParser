@@ -13,6 +13,43 @@ namespace ConsoleUtility;
 /// </summary>
 static class Simulate
 {
+    /// <summary>
+    /// What a state at rest gets wrong: each card in its owner's list of the zone it says it's in, once; a token only on the
+    /// battlefield or the stack; an attached permanent attached to something there; no creature with 0 or less toughness.
+    /// </summary>
+    internal static IEnumerable<(string Kind, string Example)> Inconsistencies(GameState state)
+    {
+        Zone[] listed = [Zone.Library, Zone.Hand, Zone.Graveyard, Zone.Exile];
+        var seen = new HashSet<ObjectId>();
+        foreach (var player in state.Players)
+            foreach (var zone in listed)
+                foreach (var id in player.ZoneList(zone))
+                {
+                    if (!seen.Add(id))
+                        yield return ("listed twice", $"#{id.Value} in {player.Id}'s {zone}");
+                    if (state.Object(id) is not { } obj)
+                        yield return ("listed but gone", $"#{id.Value} in {player.Id}'s {zone}");
+                    else if (obj.Zone != zone || obj.Owner != player.Id)
+                        yield return ($"listed in {zone} but in {obj.Zone}", $"{obj.Card.Name} #{id.Value} in {player.Id}'s {zone}, owned by {obj.Owner}");
+                }
+        foreach (var obj in state.Objects.Values)
+        {
+            if (listed.Contains(obj.Zone) && !seen.Contains(obj.Id))
+                yield return ($"in {obj.Zone} but not listed", $"{obj.Card.Name} #{obj.Id.Value}");
+            if (obj.IsToken && obj.Zone is not (Zone.Battlefield or Zone.Stack))
+                yield return ($"token in {obj.Zone}", $"{obj.Card.Name} #{obj.Id.Value}");
+            if (obj.Zone == Zone.Battlefield && !obj.PhasedOut)
+            {
+                if (obj.AttachedTo is { } host && state.Object(host) is not { Zone: Zone.Battlefield })
+                    yield return ("attached to something not on the battlefield", $"{obj.Card.Name} #{obj.Id.Value} on #{host.Value}");
+                if (Characteristics.Of(state, obj) is { IsCreature: true, Toughness: <= 0 } creature)
+                    yield return ("creature with 0 or less toughness", $"{obj.Card.Name} #{obj.Id.Value} ({creature.Power}/{creature.Toughness})");
+                if (obj.Counters?.Any(x => x.Value < 0) == true)
+                    yield return ("negative counters", $"{obj.Card.Name} #{obj.Id.Value}");
+            }
+        }
+    }
+
     public static void Run(string rulesPath, int games, int seed)
     {
         var cards = File.ReadLines(rulesPath)
@@ -31,6 +68,8 @@ static class Simulate
         var skips = new Dictionary<string, int>();
         // Each spell or ability by what it is: how often it resolved, and how often that changed nothing.
         var resolutions = new Dictionary<string, (int Resolved, int Idle)>();
+        // What a finished game's state got wrong (a card listed in a zone it isn't in, an aura attached to nothing), with a seed.
+        var broken = new Dictionary<string, (int Count, int Seed, string Example)>();
         var finished = 0;
         var turns = 0;
 
@@ -92,6 +131,8 @@ static class Simulate
                 // The failing game's events, with each object's card, for reading what went wrong.
                 Dump("threw");
             }
+            foreach (var (kind, example) in Inconsistencies(game.State))
+                broken[kind] = broken.TryGetValue(kind, out var had) ? (had.Count + 1, had.Seed, had.Example) : (1, gameSeed, example);
             // Each skip with the stack item resolving when it happened.
             var items = new Dictionary<int, string>();
             var resolving = "";
@@ -127,6 +168,9 @@ static class Simulate
         Console.WriteLine($"{games:N0} games: {finished:N0} played through ({(finished == 0 ? 0 : turns / finished)} turns on average), {games - finished:N0} threw");
         foreach (var (key, (count, failedSeed, message, involved)) in failures.OrderByDescending(x => x.Value.Count))
             Console.WriteLine($"{count,6}x  {key}\n         seed {failedSeed}: {message}\n         in play: {involved}");
+        Console.WriteLine("Inconsistent at the end of a game (games, first seed, example):");
+        foreach (var (kind, (count, firstSeed, example)) in broken.OrderByDescending(x => x.Value.Count))
+            Console.WriteLine($"{count,8}  {kind}  seed {firstSeed}: {example}");
         Console.WriteLine("Skipped at run time (kind: why), most often first:");
         foreach (var (kind, count) in skips.OrderByDescending(x => x.Value).Take(40))
             Console.WriteLine($"{count,8}  {kind}");
