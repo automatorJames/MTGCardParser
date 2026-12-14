@@ -56,7 +56,7 @@ head -2 "$out/interpret-report.txt"
 if [ "$games" -gt 0 ]; then
   echo "== simulate $games"
   # A game that hasn't ended after 60 s is an engine loop that emits nothing; the watchdog dumps its last events to $out/dump and stops.
-  SIMULATE_TIMEOUT=60 SIMULATE_DUMP="$out/dump" dotnet "$dll" simulate "$out/rules.jsonl" "$games" 29 2>&1 | grep -E "games:|threw|Skipped|not over|^\s+[0-9]" | head -12
+  SIMULATE_TIMEOUT=60 SIMULATE_DUMP="$out/dump" dotnet "$dll" simulate "$out/rules.jsonl" "$games" 29 2>&1 | grep -E "games:|threw|Skipped|Inconsistent|Resolved three|not over|^\s+[0-9]" | head -20
 fi
 if [ "$copies" -gt 0 ]; then
   echo "== copycheck $copies"
