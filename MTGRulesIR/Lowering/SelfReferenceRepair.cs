@@ -370,11 +370,16 @@ public static class SelfReferenceRepair
         if (!text.TrimEnd().EndsWith('"'))
             return abilities;
         var at = abilities.FindLastIndex(x => x is StaticAbility { Effect: GrantAbility });
-        if (at < 0 || at == abilities.Count - 1 || !abilities.Skip(at + 1).All(x => x is EffectLine))
+        // "… activate only during your turn.": the given ability's own limit, last in the quotes.
+        var limits = abilities[^1] as ActivationLimits;
+        var end = limits is null ? abilities.Count : abilities.Count - 1;
+        if (at < 0 || at >= end - 1 || !abilities.Skip(at + 1).Take(end - at - 1).All(x => x is EffectLine))
             return abilities;
         var granting = (StaticAbility)abilities[at];
         var grant = (GrantAbility)granting.Effect;
-        var tail = abilities.Skip(at + 1).Cast<EffectLine>().Select(x => x.Effect).ToList();
+        if (limits is not null && (grant.Limits is not null || grant.Ability is not ActivatedAbility))
+            return abilities;
+        var tail = abilities.Skip(at + 1).Take(end - at - 1).Cast<EffectLine>().Select(x => x.Effect).ToList();
         Effect Joined(Effect first) => new Sequence([.. first is Sequence { Steps: var steps } ? steps : [first], .. tail]);
         Ability given = grant.Ability switch
         {
@@ -385,7 +390,7 @@ public static class SelfReferenceRepair
         };
         if (given is null)
             return abilities;
-        return [.. abilities.Take(at), granting with { Effect = grant with { Ability = given } }];
+        return [.. abilities.Take(at), granting with { Effect = grant with { Ability = given, Limits = limits ?? grant.Limits } }];
     }
 
     public static List<Ability> PaidWithLife(List<Ability> abilities)
