@@ -124,8 +124,20 @@ public sealed partial class Game
         effect switch
         {
             Conditional { Else: null, If: var condition } => condition,
-            Sequence { Steps: [Conditional { Else: null, If: var condition }, ..] steps } when steps.Skip(1).All(x => x is Conditional { If: OutcomeCondition }) => condition,
+            Sequence { Steps: [Conditional { Else: null, If: var condition }, ..] steps } when steps.Skip(1).All(HangsOnTheStepBefore) => condition,
             _ => null,
+        };
+
+    /// <summary>
+    /// A step that does nothing unless the one before did: "if you do, …", or "you may play that card" (what it exiled, "those").
+    /// </summary>
+    static bool HangsOnTheStepBefore(Effect step) =>
+        step switch
+        {
+            Conditional { If: OutcomeCondition } => true,
+            Optional { Effect: var inner } => HangsOnTheStepBefore(inner),
+            PlayCard { Card: ObjectSelector { Quantifier: Quantifier.Those } } => true,
+            _ => false,
         };
 
     public static Game Start(IReadOnlyList<Deck> decks, IReadOnlyList<IDecisionMaker> agents, int seed = 0, int startingLife = 20, int handSize = 7, bool shuffle = true, bool mulligans = false)
