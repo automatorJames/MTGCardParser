@@ -27,6 +27,9 @@ public sealed partial class Game
     /// <summary>How a spell was cast face down by an effect whose rider turns it face up as it would tap, deal or be dealt damage.</summary>
     public const string Masked = "Masked";
 
+    /// <summary>A ChangeZone state: an Aura card put onto the battlefield as a non-Aura enchantment (Interpreter, ChangeZone).</summary>
+    public const string NonAura = "NonAura";
+
     bool _unmasking;
 
     /// <summary>

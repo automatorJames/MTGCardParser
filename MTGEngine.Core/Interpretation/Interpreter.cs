@@ -1992,7 +1992,7 @@ public static class Interpreter
                         attachTo = game.ChooseHost(each, [obj with { Controller = under ?? obj.Controller }], ctx, under) is [var mine, ..] ? mine : null;
                     // 303.4f: an aura put onto the battlefield without being cast goes onto something it could enchant: the host
                     // the effect names, else one its controller chooses (Game.ChooseEnteringHost). With none, it stays where it is.
-                    if (zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack) && obj.Card.IsAura && !obj.FaceDown)
+                    if (zone == Zone.Battlefield && obj.Zone is not (Zone.Battlefield or Zone.Stack) && obj.Card.IsAura && !obj.FaceDown && change.States?.Contains(Game.NonAura) != true)
                     {
                         if (attachTo is null && onto is null)
                             (attachTo, attachToPlayer) = game.ChooseEnteringHost(obj, under ?? obj.Controller);
@@ -2034,6 +2034,19 @@ public static class Interpreter
                     if (arriving && game.State.Object(id) is { Zone: Zone.Battlefield })
                         foreach (var counters in entering)
                             Execute(counters with { Objects = new Reference(null, "it") }, ctx with { TriggerSubject = null, Last = [TargetRef.Of(id)] });
+                    // "Return this card to the battlefield as a non-aura enchantment. It loses 'enchant creature' and gains '…'": a
+                    // copy of itself without the Aura subtype and its enchant ability, with what it gains, "that player" fixed now.
+                    if (arriving && change.States?.Contains(Game.NonAura) == true && game.State.Object(id) is { Zone: Zone.Battlefield } unaura)
+                    {
+                        var gains = (change.With?.OfType<GrantAbility>() ?? []).Select(x => (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(x.Ability, node =>
+                            node is PlayerSelector { Kind: PlayerKind.ControllerOf } named && Resolver.Players(named, ctx) is [var that]
+                                ? new PlayerSelector(that == unaura.Controller ? PlayerKind.You : PlayerKind.EachOpponent) : node)).ToList();
+                        game.Emit(new BecameCopy(id, unaura.Card with
+                        {
+                            Subtypes = unaura.Card.Subtypes.Remove("Aura"),
+                            Abilities = [.. unaura.Card.Abilities.Where(x => x is not EnchantAbility), .. gains],
+                        }, null));
+                    }
                 }
                 var moved = objects.Where(x => !stayed.Contains(x)).Select(TargetRef.Of).ToImmutableList();
                 return ctx with { Affected = moved, Last = moved };
