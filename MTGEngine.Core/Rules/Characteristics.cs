@@ -1095,6 +1095,8 @@ public sealed record Characteristics(
             BecomesAspect { Duration: null } => [effect],
             Animate { Duration: null, Transforms: false } => [effect],
             PreventDamage { Duration: null } => [effect],
+            // "Damage can't be prevented", "combat damage that would be dealt by creatures you control can't be prevented" (Prevention.Unpreventable).
+            DamageCantBePrevented { Duration: null } => [effect],
             RedirectDamage { Duration: null } => [effect],
             MayPlayFrom { Duration: null } => [effect],
             GainControl { Duration: null } => [effect],
@@ -1151,6 +1153,7 @@ public sealed record Characteristics(
         effect switch
         {
             Pump pump => pump.Objects ?? new Self(),
+            DamageCantBePrevented cantPrevent => cantPrevent.Source ?? new Self(),
             SharesKeywords shares => shares.Objects ?? new Self(),
             CombatRestriction restriction => restriction.Objects ?? new Self(),
             GrantAbility grant => grant.Objects ?? new Self(),
