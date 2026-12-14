@@ -139,9 +139,11 @@ public static class Quantities
                 // (Of a token that died, which has ceased to exist: as it last was.)
                 if (holders.Count == 0 && on is Self && ctx.Source is { } ceased && ctx.State.LastKnownOf(ceased) is not null)
                     holders = [ceased];
-                // "The number of +1/+1 counters on this creature" as it dies: as it last was on the battlefield.
-                return holders.Select(id => ctx.State.Object(id) is { Zone: Zone.Battlefield } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)).Where(x => x is not null)
-                    .Sum(x => kind is null ? x.CounterMap.Where(c => c.Key != "deathtouch-damage" && c.Key != "regeneration-shield" && c.Key != Game.DamageRemovalShield).Sum(c => c.Value) : x.CountersOf(kind));
+                int Count(GameObject x) => kind is null ? x.CounterMap.Where(c => c.Key != "deathtouch-damage" && c.Key != "regeneration-shield" && c.Key != Game.DamageRemovalShield).Sum(c => c.Value) : x.CountersOf(kind);
+                // "The number of +1/+1 counters on this creature" as it dies: as it last was on the battlefield. A card that has
+                // counters where it is now ("the number of voyage counters on it", exiled) was given them there: those.
+                return holders.Select(id => ctx.State.Object(id) is { } live && (live.Zone == Zone.Battlefield || Count(live) > 0) ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)).Where(x => x is not null)
+                    .Sum(Count);
             }
             // "The number of creatures in your party": up to one each of cleric, rogue, warrior and wizard.
             case CountOf { Of: ObjectSelector { Filter.With: { } with } party } when with.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.InPartyOf) is { } inParty:

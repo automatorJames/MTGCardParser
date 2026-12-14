@@ -1120,6 +1120,8 @@ public static class Triggers
                     Subject(trigger, intoTheirs.Object, source, after, before, judgedIn: Zone.Graveyard) is { Fires: true } theirs ? theirs with { Subject = TargetRef.Of(theirCard.Owner), Bound = intoTheirs.Object } : null,
                 "LeavesTheBattlefield" or "LeaveTheBattlefield" or "LeavesTheBattlefieldWithoutDying" when evt is ZoneMoved { From: Zone.Battlefield } leaves =>
                     Subject(trigger, leaves.Object, source, after, before),
+                // "Until it leaves exile": a lasting effect of an exiled card ending as it's no longer there.
+                "LeavesExile" when evt is ZoneMoved { From: Zone.Exile } leftExile => Subject(trigger, leftExile.Object, source, after, before),
                 "PhasesOut" when evt is PhaseChanged { Out: true } phased =>
                     Subject(trigger, phased.Object, source, after, before),
                 "IsReturnedToHand" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Hand } bounced =>
