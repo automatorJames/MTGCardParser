@@ -496,6 +496,7 @@ public static class SelfReferenceRepair
         if (text is null || !(text.Contains("unless they ", StringComparison.OrdinalIgnoreCase) || text.Contains("unless that player ", StringComparison.OrdinalIgnoreCase)
             || text.Contains("unless its controller ", StringComparison.OrdinalIgnoreCase) || text.Contains("unless that creature's controller ", StringComparison.OrdinalIgnoreCase)))
             return abilities;
+        var theirsToSpare = text.Contains("unless that player ", StringComparison.OrdinalIgnoreCase) && text.Contains("for each opponent", StringComparison.OrdinalIgnoreCase);
         static Selector Against(Effect effect) => effect switch
         {
             Discard discard => discard.Player,
@@ -511,12 +512,18 @@ public static class SelfReferenceRepair
             LoseLife lose => lose with { Player = new PlayerSelector(PlayerKind.You) },
             _ => null,
         };
-        static IrNode Fix(IrNode node)
+        IrNode Fix(IrNode node)
         {
             if (node is not UnlessPaid { Payment: { Player: null, Cost: ActionCost { Action: var action } } payment } unless
                 || action.GetType().GetProperty("Player")?.GetValue(action) is not PlayerSelector { Kind: PlayerKind.You }
                 || Against(unless.Effect) is not { } against)
-                return node;
+            {
+                // "For each opponent, you create a 2/2 zombie token unless that player sacrifices a creature": the player of the
+                // iteration, whatever the effect does for you.
+                return theirsToSpare && node is ForEachOf { Count: CountOf { Of: ObjectSelector { Binding: { } iterated } }, Effect: UnlessPaid { Payment: { Player: null, Cost: ActionCost { Action: var made } } named } spared } forEach
+                    && made.GetType().GetProperty("Player")?.GetValue(made) is PlayerSelector { Kind: PlayerKind.You }
+                    ? forEach with { Effect = spared with { Payment = named with { Player = new Reference(iterated, "that player") } } } : node;
+            }
             if (against is PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } each)
                 return Yours(unless.Effect) is { } theirs ? new PlayerDoes(each, unless with { Effect = theirs }) : node;
             if (against is PlayerSelector { Kind: PlayerKind.You })
