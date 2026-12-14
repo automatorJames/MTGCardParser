@@ -24,9 +24,9 @@ static class Simulate
         {
             foreach (var player in state.Players.Where(x => !x.Lost))
             {
-                if (player.Life <= 0)
+                if (player.Life <= 0 && !Game.OutcomeBarred(state, player.Id, "Lose", forLife: true))
                     yield return ("a player at 0 or less life still in the game", $"{player.Id} at {player.Life}");
-                if (player.Poison >= 10)
+                if (player.Poison >= 10 && !Game.OutcomeBarred(state, player.Id, "Lose"))
                     yield return ("a player with ten poison counters still in the game", $"{player.Id} at {player.Poison}");
             }
             var permanents = state.Battlefield.Select(x => (Object: x, Traits: Characteristics.Of(state, x))).ToList();
@@ -34,7 +34,7 @@ static class Simulate
             {
                 if (traits.IsCreature && traits.Toughness > 0 && obj.Damage >= traits.Toughness && !traits.HasKeyword("Indestructible"))
                     yield return ("a creature with lethal damage", $"{obj.Card.Name} #{obj.Id.Value} ({traits.Power}/{traits.Toughness}, {obj.Damage} damage)");
-                if (traits.Types.Contains("Planeswalker") && obj.Counters?.GetValueOrDefault("loyalty") is null or <= 0)
+                if (traits.Types.Contains("Planeswalker") && obj.Counters?.GetValueOrDefault("loyalty") is null or <= 0 && !Game.ExemptFromZeroLoyalty(state, obj))
                     yield return ("a planeswalker with no loyalty", $"{obj.Card.Name} #{obj.Id.Value}");
                 if (traits.Subtypes.Contains("Aura") && obj.AttachedTo is null && obj.AttachedToPlayer is null)
                     yield return ("an aura attached to nothing", $"{obj.Card.Name} #{obj.Id.Value}");
@@ -64,14 +64,16 @@ static class Simulate
         {
             if (listed.Contains(obj.Zone) && !seen.Contains(obj.Id))
                 yield return ($"in {obj.Zone} but not listed", $"{obj.Card.Name} #{obj.Id.Value}");
-            if (obj.IsToken && obj.Zone is not (Zone.Battlefield or Zone.Stack))
-                yield return ($"token in {obj.Zone}", $"{obj.Card.Name} #{obj.Id.Value}");
+            // 704.5d: a token that has left the battlefield ceases to exist as the state-based actions are checked.
+            if (atPriority && obj.IsToken && obj.Zone is not (Zone.Battlefield or Zone.Stack))
+                yield return ($"at priority: token in {obj.Zone}", $"{obj.Card.Name} #{obj.Id.Value}");
             if (obj.Zone == Zone.Battlefield && !obj.PhasedOut)
             {
-                if (obj.AttachedTo is { } host && state.Object(host) is not { Zone: Zone.Battlefield })
+                // (An aura that enchants a card in a graveyard, Animate Dead, is on it until its trigger returns it.)
+                if (obj.AttachedTo is { } host && state.Object(host) is not { Zone: Zone.Battlefield } && !(state.Object(host) is { Zone: Zone.Graveyard } && Characteristics.Of(state, obj).Subtypes.Contains("Aura")))
                     yield return ("attached to something not on the battlefield", $"{obj.Card.Name} #{obj.Id.Value} on #{host.Value}");
-                if (Characteristics.Of(state, obj) is { IsCreature: true, Toughness: <= 0 } creature)
-                    yield return ("creature with 0 or less toughness", $"{obj.Card.Name} #{obj.Id.Value} ({creature.Power}/{creature.Toughness})");
+                if (atPriority && Characteristics.Of(state, obj) is { IsCreature: true, Toughness: <= 0 } creature)
+                    yield return ("at priority: creature with 0 or less toughness", $"{obj.Card.Name} #{obj.Id.Value} ({creature.Power}/{creature.Toughness})");
                 if (obj.Counters?.Any(x => x.Value < 0) == true)
                     yield return ("negative counters", $"{obj.Card.Name} #{obj.Id.Value}");
             }
@@ -284,6 +286,23 @@ static class Simulate
                                 Console.WriteLine("   " + evt.ToString()[..Math.Min(200, evt.ToString().Length)]);
                             break;
                     }
+            }
+            // SIMULATE_AROUND=<event>: the log leading up to that event, as an inconsistency names it, with each object's card.
+            if (int.TryParse(Environment.GetEnvironmentVariable("SIMULATE_AROUND"), out var around))
+            {
+                var width = int.TryParse(Environment.GetEnvironmentVariable("SIMULATE_AROUND_WIDTH"), out var w) ? w : 40;
+                Console.WriteLine($"seed {gameSeed}, events {Math.Max(0, around - width)} to {around}:");
+                for (var i = Math.Max(0, around - width); i <= Math.Min(around, game.Log.Count - 1); i++)
+                {
+                    var text = game.Log[i].ToString();
+                    text = System.Text.RegularExpressions.Regex.Replace(text, @"Object = #(\d+)", m => $"Object = #{m.Groups[1].Value} {game.State.Object(new ObjectId(int.Parse(m.Groups[1].Value)))?.Card.Name}");
+                    Console.WriteLine($"   {i} {text[..Math.Min(230, text.Length)]}");
+                }
+                var then = game.Initial;
+                foreach (var evt in game.Log.Take(around + 1))
+                    then = Reducer.Apply(then, evt);
+                foreach (var player in then.Players)
+                    Console.WriteLine($"   {player.Id} at {player.Life}: {string.Join(", ", then.Battlefield.Where(x => x.Controller == player.Id).Select(x => $"{x.Card.Name} #{x.Id.Value}"))}");
             }
             // SIMULATE_TWICE=1: the same decks, agents and seed play the same game again, event for event.
             if (Environment.GetEnvironmentVariable("SIMULATE_TWICE") is { Length: > 0 } && game.State.Over)

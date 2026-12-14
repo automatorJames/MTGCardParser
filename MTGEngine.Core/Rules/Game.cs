@@ -699,7 +699,10 @@ public sealed partial class Game
     }
 
     /// <summary>"Planeswalkers you control aren't put into their owners' graveyards for having 0 loyalty": a static over this one.</summary>
-    bool ExemptFromZeroLoyalty(GameObject obj) =>
+    bool ExemptFromZeroLoyalty(GameObject obj) => ExemptFromZeroLoyalty(State, obj);
+
+    /// <summary>"Planeswalkers you control aren't put into their owners' graveyards for having 0 loyalty."</summary>
+    public static bool ExemptFromZeroLoyalty(GameState State, GameObject obj) =>
         Characteristics.ActiveStatics(State).Any(x => x.Effect is StateRuleExemption { Rule: "ZeroLoyalty", Objects: ObjectSelector exempt }
             && Filters.Matches(State, exempt.Filter, obj, x.Source.Controller, x.Source.Id));
 
@@ -3469,8 +3472,9 @@ public sealed partial class Game
                     changed = true;
                     continue;
                 }
-                // (An aura that enchants a card in a graveyard, Animate Dead, stays while that card is there.)
-                if (obj.Card.IsAura && obj.AttachedToPlayer is null && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { } enchanted
+                // (An aura that enchants a card in a graveyard, Animate Dead, stays while that card is there.) One that became an aura
+                // (a licid: "becomes an aura enchantment with enchant creature") likewise, once what it enchanted is gone.
+                if ((obj.Card.IsAura || Characteristics.Of(State, obj).Subtypes.Contains("Aura")) && obj.AttachedToPlayer is null && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { } enchanted
                     || enchanted.Zone != Zone.Battlefield && !CouldEnchant(obj, enchanted)
                     || enchanted.Zone == Zone.Battlefield && Keywords.ProtectedFrom(State, enchanted, Characteristics.Of(State, enchanted), obj) && !ProtectionExempt(obj)))
                 {
@@ -4904,15 +4908,18 @@ public sealed partial class Game
     /// <summary>What a player is held under while a spell's "can't lose the game this turn" or "can't win the game this turn" lasts, before the result barred.</summary>
     public const string OutcomeBar = "Cant";
 
-    internal bool OutcomeBarred(PlayerId player, string result, bool forLife = false)
+    internal bool OutcomeBarred(PlayerId player, string result, bool forLife = false) => OutcomeBarred(State, player, result, forLife);
+
+    /// <summary>Whether <paramref name="player"/> can't win or lose the game (<paramref name="result"/>) now, for having 0 or less life with <paramref name="forLife"/>.</summary>
+    public static bool OutcomeBarred(GameState state, PlayerId player, string result, bool forLife = false)
     {
         // Said by a spell for the turn.
-        if (State.LifeGainBanList.Any(x => x.Action == OutcomeBar + result && x.Players.Contains(player)))
+        if (state.LifeGainBanList.Any(x => x.Action == OutcomeBar + result && x.Players.Contains(player)))
             return true;
-        foreach (var (effect, source) in Characteristics.ActiveStatics(State))
+        foreach (var (effect, source) in Characteristics.ActiveStatics(state))
             foreach (var step in effect is Sequence sequence ? sequence.Steps : [effect])
                 if (step is GameOutcome { Cant: true } barred && barred.Result == result && (forLife || !barred.ForZeroLife)
-                    && Resolver.Players(barred.Player, EffectContext.Snapshot(State, source.Controller, source.Id)).Contains(player))
+                    && Resolver.Players(barred.Player, EffectContext.Snapshot(state, source.Controller, source.Id)).Contains(player))
                     return true;
         return false;
     }

@@ -41,8 +41,9 @@ public sealed partial class Game
     }
 
     /// <summary>Whether an effect may attach <paramref name="attachment"/> to <paramref name="host"/>: an aura onto what it could enchant; anything else as <see cref="MayBeAttachedTo"/> says.</summary>
+    /// <remarks>Never to itself (303.4d, 301.5c): a licid that targeted itself becomes an aura attached to nothing.</remarks>
     public bool CouldBeAttached(GameObject attachment, GameObject host, PlayerId? controller = null) =>
-        attachment.Card.IsAura ? CouldEnchant(attachment, host, controller) : MayBeAttachedTo(attachment, host);
+        attachment.Id != host.Id && (attachment.Card.IsAura ? CouldEnchant(attachment, host, controller) : MayBeAttachedTo(attachment, host));
 
     /// <summary>
     /// What an attachment goes onto where the effect doesn't target it: "attach it to another creature", "to a land of

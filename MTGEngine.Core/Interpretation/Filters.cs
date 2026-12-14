@@ -76,7 +76,15 @@ public static class Filters
 
         var traits = Characteristics.Of(state, obj, withStatics);
 
-        if (filter.Kinds is { Count: > 0 } kinds && !kinds.Any(kind => KindMatches(kind, obj, traits, state)))
+        // "Enchant creature card in a graveyard", "a copy of any land card in a graveyard": a card, and of one of those types (not
+        // either); other lists are alternatives ("target spell or permanent").
+        if (filter.Kinds is { Count: > 1 } typed && typed.FirstOrDefault(x => x is { Vocabulary: nameof(ObjectKind), Value: nameof(ObjectKind.Card) }) is { } card
+            && typed.Any(x => x.Vocabulary == "CardType"))
+        {
+            if (!KindMatches(card, obj, traits, state) || !typed.Where(x => x != card).Any(kind => KindMatches(kind, obj, traits, state)))
+                return false;
+        }
+        else if (filter.Kinds is { Count: > 0 } kinds && !kinds.Any(kind => KindMatches(kind, obj, traits, state)))
             return false;
 
         // "The second spell you cast each turn": count what its controller cast before it this turn that fits the rest of the filter.
