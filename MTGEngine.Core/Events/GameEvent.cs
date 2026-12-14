@@ -423,7 +423,11 @@ public static class Reducer
                     next = next with { ActivationsThisTurn = next.Activations.RemoveRange(uses) };
                 if (moved.From == Zone.Battlefield)
                 {
-                    next = next with { LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
+                    next = next with
+                    {
+                        LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj),
+                        LastKnownTraits = (next.LastKnownTraits ?? ImmutableDictionary<ObjectId, Characteristics>.Empty).SetItem(obj.Id, Characteristics.Of(state, obj)),
+                    };
                     // And what was attached to it then (GameState.AttachedAsItLeft).
                     var wornAsItLeft = state.Battlefield.Where(x => x.AttachedTo == obj.Id).ToImmutableList();
                     if (wornAsItLeft.Count > 0 || next.AttachedAsLeft?.ContainsKey(obj.Id) == true)

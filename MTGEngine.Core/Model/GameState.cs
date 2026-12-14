@@ -310,7 +310,8 @@ public sealed record GameState(
     int Clock = 0,
     ImmutableDictionary<ObjectId, GameObject> LastOnStack = null,
     ImmutableDictionary<ObjectId, ImmutableList<GameObject>> AttachedAsLeft = null,
-    ImmutableList<EntryRider> EntryRiders = null)
+    ImmutableList<EntryRider> EntryRiders = null,
+    ImmutableDictionary<ObjectId, Characteristics> LastKnownTraits = null)
 {
     /// <summary>What spells on the stack will do as they enter (<see cref="EntryRider"/>).</summary>
     public ImmutableList<EntryRider> EntryRiderList => EntryRiders ?? ImmutableList<EntryRider>.Empty;
@@ -354,6 +355,12 @@ public sealed record GameState(
     /// last known information.
     /// </summary>
     public GameObject LastKnownOf(ObjectId id) => LastKnown?.GetValueOrDefault(id);
+
+    /// <summary>
+    /// A permanent's characteristics as it last was on the battlefield (608.2h), with the effects of permanents that left
+    /// alongside it: the power of a creature that died in a wrath along with the lord that pumped it.
+    /// </summary>
+    public Characteristics LastKnownTraitsOf(ObjectId id) => LastKnownTraits?.GetValueOrDefault(id);
 
     /// <summary>The effects that change who controls permanents (see <see cref="ControlEffect"/>).</summary>
     public ImmutableList<ControlEffect> ControlEffectList => ControlEffects ?? ImmutableList<ControlEffect>.Empty;

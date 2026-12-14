@@ -384,7 +384,12 @@ public static class Quantities
                 // just left the battlefield, as it last was there, counters and all.
                 if (obj is { Zone: not Zone.Battlefield } gone && characteristic.Characteristic is "Power" or "Toughness" or "Colors"
                     && ctx.State.LastKnownOf(gone.Id) is { } known && known.ZoneChangeCount == gone.ZoneChangeCount - 1)
+                {
+                    // As it was then, with the effects of what left alongside it (608.2h).
+                    if (ctx.State.LastKnownTraitsOf(gone.Id) is { } then && characteristic.Characteristic is "Power" or "Toughness")
+                        return Filters.CharacteristicValue(characteristic.Characteristic, known, then);
                     obj = known;
+                }
                 // Station: the tapped creature's power, or its toughness while it "stations permanents using its toughness".
                 if (obj is not null && characteristic.Characteristic == KeywordAbilities.StationPower)
                 {
