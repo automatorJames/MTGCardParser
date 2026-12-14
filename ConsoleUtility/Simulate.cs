@@ -32,7 +32,7 @@ static class Simulate
             var permanents = state.Battlefield.Select(x => (Object: x, Traits: Characteristics.Of(state, x))).ToList();
             foreach (var (obj, traits) in permanents)
             {
-                if (traits.IsCreature && traits.Toughness > 0 && obj.Damage >= traits.Toughness && !traits.HasKeyword("Indestructible"))
+                if (traits.IsCreature && traits.Toughness > 0 && obj.Damage > 0 && obj.Damage >= Game.LethalThreshold(traits) && !traits.Cant("LethalDamageFromMultipleSources") && !traits.HasKeyword("Indestructible"))
                     yield return ("a creature with lethal damage", $"{obj.Card.Name} #{obj.Id.Value} ({traits.Power}/{traits.Toughness}, {obj.Damage} damage)");
                 if (traits.Types.Contains("Planeswalker") && obj.Counters?.GetValueOrDefault("loyalty") is null or <= 0 && !Game.ExemptFromZeroLoyalty(state, obj))
                     yield return ("a planeswalker with no loyalty", $"{obj.Card.Name} #{obj.Id.Value}");

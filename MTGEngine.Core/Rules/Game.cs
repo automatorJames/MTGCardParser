@@ -3514,9 +3514,11 @@ public sealed partial class Game
                         changed = true;
                         continue;
                     }
+                    // 704.5g: damage marked on it, at least its toughness (its power, under "lethal damage … is determined by their power",
+                    // where a 0-power creature with no damage on it isn't dealt lethal damage).
                     var lethalByDamage = traits.Cant("LethalDamageFromMultipleSources")
-                        ? (obj.DamageBySource?.Values.Any(d => d >= LethalThreshold(traits)) == true)
-                        : obj.Damage >= LethalThreshold(traits);
+                        ? (obj.DamageBySource?.Values.Any(d => d > 0 && d >= LethalThreshold(traits)) == true)
+                        : obj.Damage > 0 && obj.Damage >= LethalThreshold(traits);
                     if ((lethalByDamage || obj.CounterMap.ContainsKey("deathtouch-damage")) && Destroy(obj.Id))
                     {
                         changed = true;
