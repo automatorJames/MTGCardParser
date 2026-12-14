@@ -346,16 +346,25 @@ public sealed record Characteristics(
             foreach (var printed in card.Abilities)
                 abilities.Remove(printed);
 
+        // Layer 7a then 7b (613.4a–b): an object's own characteristic-defining "its power is …" first, then what sets base power
+        // and toughness, static or lasting, in timestamp order — "becomes a 1/1 frog" cast after Lignify makes a 1/1.
+        List<(int Stamp, int Order, Action Apply)> setting = [];
         foreach (var effect in temporary)
-        {
             if (effect.BaseStats is { } stats)
-            {
-                if (stats.Power is Fixed p) power = p.Value;
-                if (stats.Toughness is Fixed t) toughness = t.Value;
-            }
-        }
+                setting.Add((effect.Timestamp, setting.Count, () =>
+                {
+                    if (stats.Power is Fixed p) power = p.Value;
+                    if (stats.Toughness is Fixed t) toughness = t.Value;
+                }));
+        foreach (var entry in statics)
+            if (entry.Effect is SetStats && entry.Source.Id == obj.Id)
+                SetBase(entry.Effect, entry.Source);
+            else
+                setting.Add((entry.Source.Timestamp, setting.Count, () => SetBase(entry.Effect, entry.Source)));
+        foreach (var (_, _, apply) in setting.OrderBy(x => x.Stamp).ThenBy(x => x.Order))
+            apply();
 
-        foreach (var (effect, _, source) in statics)
+        void SetBase(Effect effect, GameObject source)
         {
             if (effect is SetStats set)
             {
@@ -372,7 +381,7 @@ public sealed record Characteristics(
                     if (set.Which is "Toughness" or "PowerAndToughness")
                         toughness = amount;
                 }
-                continue;
+                return;
             }
             // "Has the power, toughness, … of the last creature card exiled with it": that card's, as it is where it is.
             if (effect is HasCharacteristicsOf taking && TakenFrom(state, taking, source) is { } takenFrom)
@@ -381,7 +390,7 @@ public sealed record Characteristics(
                     power = takenFrom.Power;
                 if (taking.Characteristics.Contains("Toughness"))
                     toughness = takenFrom.Toughness;
-                continue;
+                return;
             }
             var stats = effect switch
             {
