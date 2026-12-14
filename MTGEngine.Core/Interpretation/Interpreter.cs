@@ -1043,7 +1043,7 @@ public static class Interpreter
 
             case Exile exile:
             {
-                var objects = Resolver.ForEffect(exile.Objects, ctx);
+                var objects = Resolver.ForEffect(exile.Objects, ctx).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj)).ToImmutableList();
                 var fromHand = objects.Where(id => state.Object(id) is { Zone: Zone.Hand }).ToImmutableHashSet();
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Exile);
@@ -1982,16 +1982,10 @@ public static class Interpreter
                 var eachChooses = onto is ObjectSelector { Quantifier: Quantifier.Any };
                 ObjectId? host = onto is not null && !eachChooses && Resolver.Objects(onto, ctx) is [var first, ..] ? first : null;
                 HashSet<ObjectId> stayed = [];
-                // 400.7: "when this aura is put into a graveyard from the battlefield, return it to its owner's hand" finds the card
-                // in the graveyard it went to; exiled from there in response, it's a new object the ability doesn't know.
-                var resolving = state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem);
                 foreach (var id in objects)
                 {
                     var obj = state.Object(id);
-                    if (obj is null)
-                        continue;
-                    if (resolving is { Kind: StackKind.Triggered, Subject: { IsObject: true } about, SubjectZoneChanges: >= 0 and var then } && about.Object == id
-                        && obj.ZoneChangeCount != then && obj.Zone != Zone.Stack && !game.MovedWhileResolving(id))
+                    if (obj is null || MovedSinceTriggered(game, state, obj))
                         continue;
                     if (zone == Zone.Battlefield && !obj.Card.IsPermanentCard)
                         continue;
@@ -4358,6 +4352,15 @@ public static class Interpreter
         game.GainControl(right.Take(pairs).Select(o => o.Id).ToList(), leftPlayer, null, ctx);
         return ctx with { Affected = left.Take(pairs).Concat(right.Take(pairs)).Select(o => TargetRef.Of(o.Id)).ToImmutableList() };
     }
+
+    /// <summary>
+    /// 400.7: "when this aura is put into a graveyard from the battlefield, return it to its owner's hand" finds the card in the
+    /// graveyard it went to; exiled from there in response, it's a new object the resolving trigger doesn't know. Moves the resolving
+    /// ability made itself ("exile it, then return it") are its own.
+    /// </summary>
+    static bool MovedSinceTriggered(Game game, GameState state, GameObject obj) =>
+        state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem) is { Kind: StackKind.Triggered, Subject: { IsObject: true } about, SubjectZoneChanges: >= 0 and var then }
+        && about.Object == obj.Id && obj.ZoneChangeCount != then && obj.Zone != Zone.Stack && !game.MovedWhileResolving(obj.Id);
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)
     {
