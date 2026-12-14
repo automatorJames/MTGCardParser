@@ -3566,7 +3566,10 @@ public static class Interpreter
                 }
                 if (restriction.If is not null || restriction.By is not null || restriction.Modifiers is { Count: > 0 } || restriction.Recipient is not null)
                 {
-                    var rules = restriction.Cant.Select(cant => new CombatRule(cant, restriction.By, restriction.If, restriction.Modifiers, restriction.Recipient, ctx.Source ?? default, ctx.Controller)).ToImmutableList();
+                    // "Except by creatures in a pile with the chosen label": what the effect bound ("#pile1"), fixed now (PinnedTargets).
+                    var by = restriction.By is null ? null : (Selector)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(restriction.By, x => x is Reference { Binding: { } pile } && pile.StartsWith("#pile")
+                        ? new PinnedTargets(ctx.Binds.TryGetValue(pile, out var inPile) ? inPile : []) : x);
+                    var rules = restriction.Cant.Select(cant => new CombatRule(cant, by, restriction.If, restriction.Modifiers, restriction.Recipient, ctx.Source ?? default, ctx.Controller)).ToImmutableList();
                     foreach (var id in objects)
                         game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until == -1 ? null : until, CombatRules: rules), effect, ctx)));
                     return ctx;

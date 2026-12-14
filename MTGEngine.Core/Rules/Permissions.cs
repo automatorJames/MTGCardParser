@@ -25,7 +25,7 @@ public sealed record CombatRule(string Cant, Selector By, Condition If, IReadOnl
         };
 
     /// <summary>Whether <see cref="By"/> limits which creatures (rather than how many).</summary>
-    public bool LimitsWhich => By is Self || By is ObjectSelector { Count: null } || By is Union { Members: { Count: > 0 } } union && union.Members.All(x => x is Self or ObjectSelector { Count: null });
+    public bool LimitsWhich => By is Self or PinnedTargets || By is ObjectSelector { Count: null } || By is Union { Members: { Count: > 0 } } union && union.Members.All(x => x is Self or PinnedTargets or ObjectSelector { Count: null });
 }
 
 public sealed partial class Game
@@ -608,6 +608,8 @@ public sealed partial class Game
             ObjectSelector selector => Filters.Matches(State, selector.Filter, other, rule.Controller, rule.Source, selector.Other ? rule.Source : null),
             // "Can't be blocked by vampires or zombies", "except by walls and/or creatures with flying".
             Union union => union.Members.Any(member => RuleNames(rule with { By = member }, other)),
+            // "Creatures in a pile with the chosen label": those the effect bound, fixed as it resolved.
+            PinnedTargets pinned => pinned.Refs.Any(x => x.Object == other.Id),
             _ => false,
         };
 
