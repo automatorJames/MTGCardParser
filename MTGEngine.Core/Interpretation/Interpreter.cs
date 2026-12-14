@@ -1373,7 +1373,7 @@ public static class Interpreter
                         for (var i = 0; i < count; i++)
                         {
                             // "Except it's a 1/1", "except it has haste": what the token copy differs in is part of its copiable values (707.9b).
-                            var (copied, rest) = Game.WithExceptions(original.Card, null, copy.Stats is { Power: null or Fixed, Toughness: null or Fixed } fixedStats ? [new Animate(null, BaseStats: fixedStats), .. copy.Exceptions ?? []] : copy.Exceptions);
+                            var (copied, rest) = Game.WithExceptions(Game.CopiableCard(original), null, copy.Stats is { Power: null or Fixed, Toughness: null or Fixed } fixedStats ? [new Animate(null, BaseStats: fixedStats), .. copy.Exceptions ?? []] : copy.Exceptions);
                             var token = game.CreateCopyToken(copied, creator);
                             CreatedWith(game, ctx, [token, .. game.ExtraTokens]);
                             if (copy.Tapped)
@@ -2991,7 +2991,7 @@ public static class Interpreter
                     if (state.Object(id) is not { } copier)
                         continue;
                     // What the copy differs in is part of the copy (707.9b): "except its name is {this}", "it isn't legendary".
-                    var (copied, rest) = Game.WithExceptions(original.Card, copier, exceptions);
+                    var (copied, rest) = Game.WithExceptions(Game.CopiableCard(original), copier, exceptions);
                     if (lasts is not null && !game.CopyHolds(lasts, id))
                         continue;
                     game.Emit(new BecameCopy(id, copied, until == -1 ? null : until, lasts));

@@ -14,6 +14,15 @@ public sealed partial class Game
     static KeywordInstance FaceUpKeyword(CardDefinition card) =>
         card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).FirstOrDefault(x => _faceDownKeywords.Contains(CardDefinition.Normalize(x.Keyword)) && x.Cost is not null);
 
+    /// <summary>
+    /// What a copy of <paramref name="original"/> copies (707.2): a face-down permanent's face-down values — a nameless 2/2 with
+    /// no abilities — not the card hidden under them.
+    /// </summary>
+    public static CardDefinition CopiableCard(GameObject original) =>
+        original.FaceDown && original.Zone is Zone.Battlefield or Zone.Stack
+            ? original.Chosen(Cloaked) is not null ? CloakedCard(original.Card) : FaceDownCard(original.Card)
+            : original.Card;
+
     /// <summary>A face-down object's characteristics: a nameless, colorless 2/2 creature with no abilities (disguise keeps ward {2}).</summary>
     public static CardDefinition FaceDownCard(CardDefinition card)
     {
