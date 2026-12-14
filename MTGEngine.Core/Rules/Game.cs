@@ -3935,6 +3935,11 @@ public sealed partial class Game
         var obj = State.Object(id);
         if (obj is null)
             return;
+        // 111.8: a token that has left the battlefield can't move to another zone or come back onto the battlefield ("exile
+        // target creature you control, then return that card to the battlefield" of a token: it stays in exile and ceases to
+        // exist). (A copy of a card made in exile or a graveyard hasn't moved yet, and may be cast from there.)
+        if (obj.IsToken && obj.ZoneChangeCount > 0 && obj.Zone is not (Zone.Battlefield or Zone.Stack) && zone != obj.Zone)
+            return;
         // "If this land would enter, sacrifice a forest instead. If you do, put this land onto the battlefield. If you don't, put it into its owner's graveyard."
         if (zone == Zone.Battlefield && obj.Zone != Zone.Battlefield && !PaysEntryPrice(obj, controller ?? obj.Controller))
         {
