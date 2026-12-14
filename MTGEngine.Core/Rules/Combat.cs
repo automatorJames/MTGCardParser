@@ -633,6 +633,8 @@ public sealed partial class Game
 
     void CombatDamage()
     {
+        // A face-down creature that would assign combat damage or be dealt it is turned face up first (Unmask): its real power assigns.
+        Unmask(State.Battlefield.Where(x => x.FaceDown && (x.Attacking || x.Blocking is not null)).Select(x => (ObjectId?)x.Id));
         var attackers = State.Battlefield.Where(x => x.Attacking).ToList();
         if (attackers.Count == 0)
             return;

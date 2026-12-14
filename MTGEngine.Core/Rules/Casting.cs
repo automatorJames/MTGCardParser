@@ -133,7 +133,7 @@ public sealed partial class Game
 
         if (alternative == FaceDownCast)
         {
-            mana = ManaCost.Parse("{3}");
+            mana = free ? ManaCost.Free : ManaCost.Parse("{3}");
             options.Add("FaceDown");
         }
 

@@ -3608,6 +3608,11 @@ public static class Interpreter
                 return ctx with { Affected = returned.ToImmutableList() };
             }
 
+            // "Choose a creature card in your hand whose mana cost could be paid by … the mana you spent on {x} … cast that card face down."
+            case CastFaceDownWithinManaSpent:
+                game.CastFaceDownWithin(ctx.Controller, state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem)?.SpentToActivate ?? ManaPool.Empty);
+                return ctx;
+
             case NoteManaSpent when ctx.Source is { } noting:
             {
                 var spent = state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem)?.SpentToActivate ?? ManaPool.Empty;

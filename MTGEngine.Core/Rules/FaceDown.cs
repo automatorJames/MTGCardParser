@@ -24,6 +24,42 @@ public sealed partial class Game
         return new CardDefinition("", ManaCost.Free, [], ["Creature"], [], 2, 2, null, abilities, disguised ? ["Ward"] : [], [], card.IsToken);
     }
 
+    /// <summary>How a spell was cast face down by an effect whose rider turns it face up as it would tap, deal or be dealt damage.</summary>
+    public const string Masked = "Masked";
+
+    bool _unmasking;
+
+    /// <summary>
+    /// "If the creature that spell becomes as it resolves has not been turned face up and would assign or deal damage, be dealt damage,
+    /// or become tapped, instead it's turned face up and …": each such creature of <paramref name="ids"/> is turned face up first.
+    /// </summary>
+    void Unmask(IEnumerable<ObjectId?> ids)
+    {
+        if (_unmasking)
+            return;
+        _unmasking = true;
+        try
+        {
+            foreach (var id in ids.OfType<ObjectId>().Distinct().ToList())
+                if (State.Object(id) is { Zone: Zone.Battlefield, FaceDown: true } masked && masked.WasCastWith(Masked))
+                    TurnUp(id, pay: false);
+        }
+        finally { _unmasking = false; }
+    }
+
+    /// <summary>Casts a creature card from <paramref name="player"/>'s hand whose mana cost <paramref name="spent"/> could pay, face down and free, if they choose one.</summary>
+    public void CastFaceDownWithin(PlayerId player, ManaPool spent)
+    {
+        var cards = State.Player(player).Hand.Select(State.Object).Where(x => x is not null && x.Card.IsCreature && spent.Pay(x.Card.ManaCost.WithX(0)) is not null)
+            .Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+        if (cards.Count == 0)
+            return;
+        var chosen = Decide(new ChooseTargets(player, "Choose a creature card to cast face down", cards, 0, 1)).Targets?.FirstOrDefault(cards.Contains);
+        if (chosen?.Object is not { } card || !Decide(new YesNo(player, "Cast it face down as a 2/2 creature spell?")).Yes)
+            return;
+        Cast(card, player, 0, free: true, alternative: FaceDownCast, also: Masked);
+    }
+
     /// <summary>The choice recorded on a cloaked permanent: face down it has ward {2}.</summary>
     public const string Cloaked = "Cloaked";
 

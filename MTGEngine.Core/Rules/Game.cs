@@ -283,6 +283,12 @@ public sealed partial class Game
 
     public void Emit(GameEvent evt)
     {
+        // A creature cast face down "as a 2/2" by an effect with that rider is turned face up first as it would tap, deal or be dealt damage.
+        if (evt is Tapped or DamageDealt && !_unmasking && State.Battlefield.Any(x => x.FaceDown && x.WasCastWith(Masked)))
+        {
+            Unmask(evt switch { Tapped tapped => [tapped.Object], DamageDealt dealt => [dealt.Source, dealt.Target.Object], _ => [] });
+            // Turned face up, a creature that can't be tapped or dealt damage now isn't (a changed object, the same event).
+        }
         // "Spells and abilities you control that would add colored mana instead add that much white mana."
         if (evt is ManaAdded { Amount: > 0 } adding && State.Temporary.Count > 0)
             evt = ManaPayment.AddedInstead(State, adding);

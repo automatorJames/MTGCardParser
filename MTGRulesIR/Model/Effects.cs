@@ -203,6 +203,12 @@ public sealed record NoteManaSpent() : Effect;
 public sealed record CastWhileSearchingLibrary() : Effect;
 /// <summary>"All instances of color words in the text of spells and permanents are changed to the chosen color word": a static of the source, its chosen "Color" (Game.ApplyStandingTextChanges).</summary>
 public sealed record ColorWordsBecomeChosen() : Effect;
+/// <summary>
+/// "You may choose a creature card in your hand whose mana cost could be paid by some amount of, or all of, the mana you spent on {x}. If
+/// you do, you may cast that card face down as a 2/2 creature spell without paying its mana cost", with its rider: the creature it becomes,
+/// not yet turned face up, is turned face up instead as it would assign or deal damage, be dealt damage, or become tapped (Game.Masked).
+/// </summary>
+public sealed record CastFaceDownWithinManaSpent() : Effect;
 /// <summary>"Add this artifact's last noted type and amount of mana": a mana ability's effect (what NoteManaSpent recorded).</summary>
 public sealed record AddNotedMana() : Effect;
 public sealed record RestartGame(Selector LeaveInExile = null) : Effect;
