@@ -1080,6 +1080,9 @@ public static class Triggers
         {
             var result = name switch
             {
+                // "When this land enters untapped": not when it entered tapped.
+                "EntersUntapped" when evt is ZoneMoved { To: Zone.Battlefield } enteredUntapped && (enteredUntapped.Tapped || after.Object(enteredUntapped.Object)?.Tapped == true) =>
+                    null,
                 "EntersTheBattlefield" or "Enters" or "EntersOrTransforms" or "EntersUntapped" when evt is ZoneMoved { To: Zone.Battlefield } entered =>
                     Subject(trigger, entered.Object, source, after, before: null, under: trigger.UnderControlOf),
                 // "Whenever a permanent you control enters transformed."
