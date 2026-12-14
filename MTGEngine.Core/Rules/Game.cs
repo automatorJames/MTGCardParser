@@ -108,9 +108,13 @@ public sealed partial class Game
     public Dictionary<string, int> Skips { get; } = new();
     public int MaxHandSize { get; init; } = 7;
 
+    /// <summary>The state the game started from, before its first event: the log applied to it in order is <see cref="State"/>.</summary>
+    public GameState Initial { get; }
+
     Game(GameState state, IDecisionMaker[] agents, int seed)
     {
         State = state;
+        Initial = state;
         _agents = agents;
         Seed = seed;
         Rng = new GameRandom(seed);

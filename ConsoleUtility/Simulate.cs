@@ -50,6 +50,100 @@ static class Simulate
         }
     }
 
+    /// <summary>Where the game's log, applied in order to its first state, leaves a state other than the one it ended in; null where it doesn't.</summary>
+    internal static string Replayed(Game game)
+    {
+        var state = game.Initial;
+        foreach (var evt in game.Log)
+            state = Reducer.Apply(state, evt);
+        var (replayed, ended) = (new List<string>(), new List<string>());
+        Canon(state, "", replayed, 0);
+        Canon(game.State, "", ended, 0);
+        for (var i = 0; i < Math.Max(replayed.Count, ended.Count); i++)
+            if (replayed.ElementAtOrDefault(i) != ended.ElementAtOrDefault(i))
+                return $"replayed {replayed.ElementAtOrDefault(i)} | ended {ended.ElementAtOrDefault(i)}";
+        return null;
+    }
+
+    /// <summary>Where two games of the same seed part: the first event of a different kind, or the first line of their final states that differs.</summary>
+    static string Differs(Game first, Game second)
+    {
+        for (var i = 0; i < Math.Max(first.Log.Count, second.Log.Count); i++)
+            if (first.Log.ElementAtOrDefault(i)?.GetType() != second.Log.ElementAtOrDefault(i)?.GetType())
+                return $"event {i}: {first.Log.ElementAtOrDefault(i)} | {second.Log.ElementAtOrDefault(i)}; before it: {first.Log.ElementAtOrDefault(i - 1)}";
+        var (a, b) = (new List<string>(), new List<string>());
+        Canon(first.State, "", a, 0);
+        Canon(second.State, "", b, 0);
+        for (var i = 0; i < Math.Max(a.Count, b.Count); i++)
+            if (a.ElementAtOrDefault(i) != b.ElementAtOrDefault(i))
+                return $"state: {a.ElementAtOrDefault(i)} | {b.ElementAtOrDefault(i)}";
+        return null;
+    }
+
+    static readonly Dictionary<Type, System.Reflection.PropertyInfo[]> _recordProperties = [];
+
+    /// <summary>A value as lines of path = value: a record by its declared properties, a collection by its items (a dictionary by key), a card by its name.</summary>
+    static void Canon(object value, string path, List<string> lines, int depth)
+    {
+        switch (value)
+        {
+            case null:
+                lines.Add($"{path} = null");
+                return;
+            case CardDefinition card:
+                lines.Add($"{path} = card {card.Name}");
+                return;
+            case string or ValueType when value.GetType() is { IsPrimitive: true } or { IsEnum: true } || value is string or decimal:
+                lines.Add($"{path} = {value}");
+                return;
+        }
+        if (depth > 8)
+        {
+            lines.Add($"{path} = {value}");
+            return;
+        }
+        if (value is System.Collections.IDictionary dictionary)
+        {
+            var entries = new List<(string Key, object Value)>();
+            foreach (System.Collections.DictionaryEntry entry in dictionary)
+                entries.Add((entry.Key?.ToString() ?? "null", entry.Value));
+            foreach (var (key, item) in entries.OrderBy(x => x.Key, StringComparer.Ordinal))
+                Canon(item, $"{path}[{key}]", lines, depth + 1);
+            return;
+        }
+        if (value is System.Collections.IEnumerable items)
+        {
+            var i = 0;
+            var all = items.Cast<object>().ToList();
+            // A set has no order of its own.
+            if (value.GetType().Name.Contains("HashSet"))
+                all = all.OrderBy(x => x?.ToString(), StringComparer.Ordinal).ToList();
+            foreach (var item in all)
+                Canon(item, $"{path}[{i++}]", lines, depth + 1);
+            lines.Add($"{path}.Count = {i}");
+            return;
+        }
+        var type = value.GetType();
+        if (type.GetMethod("<Clone>$") is null && !type.IsValueType)
+        {
+            lines.Add($"{path} = {value}");
+            return;
+        }
+        if (!_recordProperties.TryGetValue(type, out var properties))
+        {
+            var constructor = type.GetConstructors().OrderByDescending(x => x.GetParameters().Length).FirstOrDefault();
+            var names = constructor?.GetParameters().Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+            properties = _recordProperties[type] = type.GetProperties().Where(x => names.Contains(x.Name) && x.GetIndexParameters().Length == 0).ToArray();
+        }
+        if (properties.Length == 0)
+        {
+            lines.Add($"{path} = {value}");
+            return;
+        }
+        foreach (var property in properties)
+            Canon(property.GetValue(value), $"{path}.{property.Name}", lines, depth + 1);
+    }
+
     public static void Run(string rulesPath, int games, int seed)
     {
         var cards = File.ReadLines(rulesPath)
@@ -149,6 +243,17 @@ static class Simulate
                             break;
                     }
             }
+            // SIMULATE_TWICE=1: the same decks, agents and seed play the same game again, event for event.
+            if (Environment.GetEnvironmentVariable("SIMULATE_TWICE") is { Length: > 0 } && game.State.Over)
+            {
+                var again = Game.Start(decks, [new RandomAgent(gameSeed), new RandomAgent(gameSeed + 7919)], gameSeed);
+                try { again.Run(maxTurns: 25); } catch (Exception) { }
+                if (Differs(game, again) is { } apart)
+                    broken["the same seed played differently"] = broken.TryGetValue("the same seed played differently", out var had2) ? (had2.Count + 1, had2.Seed, had2.Example) : (1, gameSeed, apart);
+            }
+            // The log applied in order to the state the game started from is the state it ended in.
+            if (Replayed(game) is { } diverged)
+                broken["log doesn't replay to the state"] = broken.TryGetValue("log doesn't replay to the state", out var was) ? (was.Count + 1, was.Seed, was.Example) : (1, gameSeed, diverged);
             foreach (var (kind, example) in Inconsistencies(game.State))
                 broken[kind] = broken.TryGetValue(kind, out var had) ? (had.Count + 1, had.Seed, had.Example) : (1, gameSeed, example);
             // Each skip with the stack item resolving when it happened.
