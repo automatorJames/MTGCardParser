@@ -64,6 +64,9 @@ public static class SelfReferenceRepair
             // "Look at target player's hand and choose two cards from it. Put them on top of that player's library": the cards.
             ChangeZone { Objects: Reference { Antecedent: "player" or "opponent", Text: "them" or "it" } } moved => moved with { Objects = _thoseMade },
             IsKind { Object: Reference { Antecedent: "player" or "opponent" } } isKind => isKind with { Object = _thoseCards },
+            // "When this creature dies, target player loses life equal to its power": a player has no power or mana value; "its"
+            // is the object the line is about (what the trigger is about, or the card just acted on), not the player.
+            CharacteristicOf { Of: Reference { Antecedent: "player" or "opponent", Text: "its" } } ofPlayer => ofPlayer with { Of = new Reference(null, "its") },
             // "Put up to x +1/+0 counters on this creature. This ability can't cause the total number of +1/+0 counters on
             // this creature to be greater than four": the limit is the counters'.
             Sequence { Steps: var capped } when capped.OfType<CounterCap>().FirstOrDefault() is { } cap && capped.Any(x => x is PutCounters { Counters: { } limited } && limited.Kind == cap.Kind) =>
