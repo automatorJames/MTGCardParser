@@ -150,12 +150,24 @@ public sealed record Characteristics(
     /// <summary>Characteristics already worked out for a state: states are immutable, so an answer holds for as long as the state does.</summary>
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameState, System.Collections.Concurrent.ConcurrentDictionary<(GameObject, bool), Characteristics>> _cache = new();
 
+    /// <summary>
+    /// <paramref name="obj"/>'s characteristics with every static, whatever is being judged when it's asked: what the reducer keeps
+    /// as a permanent leaves (GameState.LastKnownTraits), which must come out the same when the log is replayed outside the game.
+    /// </summary>
+    public static Characteristics Settled(GameState state, GameObject obj)
+    {
+        var (judging, plain, comparing) = (_judgingCondition, _readingPlain, Filters.Comparing);
+        (_judgingCondition, _readingPlain, Filters.Comparing) = (0, false, 0);
+        try { return Of(state, obj); }
+        finally { (_judgingCondition, _readingPlain, Filters.Comparing) = (judging, plain, comparing); }
+    }
+
     public static Characteristics Of(GameState state, GameObject obj, bool withStatics = true)
     {
         // A static's condition is judged on characteristics without statics, so conditions can't recurse into themselves.
         withStatics &= _judgingCondition == 0;
         // Only the answers judged outside a condition are kept: inside one, the same question is asked with statics left out.
-        if (_judgingCondition > 0)
+        if (_judgingCondition > 0 || Filters.Comparing > 0)
             return Compute(state, obj, withStatics);
         var known = _cache.GetOrCreateValue(state);
         if (known.TryGetValue((obj, withStatics), out var cached))

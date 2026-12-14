@@ -581,6 +581,12 @@ public static class Filters
 
     [ThreadStatic] static int _comparing;
 
+    /// <summary>
+    /// Whether a "with the highest/lowest …" comparison is under way: its nested answers are cut off past a depth, so what's
+    /// computed meanwhile isn't kept (Characteristics.Of) — it would depend on what was asked first.
+    /// </summary>
+    internal static int Comparing { get => _comparing; set => _comparing = value; }
+
     /// <summary>"Creatures with different powers", "cards with different names": one of each value, when the filter asks for it.</summary>
     public static IEnumerable<T> DistinctBy<T>(IEnumerable<T> items, ObjectFilter filter, GameState state, Func<T, GameObject> objectOf)
     {

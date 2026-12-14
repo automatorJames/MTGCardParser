@@ -426,7 +426,7 @@ public static class Reducer
                     next = next with
                     {
                         LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj),
-                        LastKnownTraits = (next.LastKnownTraits ?? ImmutableDictionary<ObjectId, Characteristics>.Empty).SetItem(obj.Id, Characteristics.Of(state, obj)),
+                        LastKnownTraits = (next.LastKnownTraits ?? ImmutableDictionary<ObjectId, Characteristics>.Empty).SetItem(obj.Id, Characteristics.Settled(state, obj)),
                     };
                     // And what was attached to it then (GameState.AttachedAsItLeft).
                     var wornAsItLeft = state.Battlefield.Where(x => x.AttachedTo == obj.Id).ToImmutableList();
