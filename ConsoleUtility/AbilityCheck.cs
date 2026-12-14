@@ -209,7 +209,9 @@ static class AbilityCheck
         foreach (var (why, names) in withheld.OrderByDescending(x => x.Value.Count))
         {
             lines.Add($"  {names.Count,5}  {why}");
-            lines.Add("        " + string.Join("; ", names.Distinct().Take(12)) + (names.Distinct().Count() > 12 ? "; …" : ""));
+            // All of them but the mana abilities payment uses, which are many and expected.
+            var shown = why == "mana ability" ? 12 : int.MaxValue;
+            lines.Add("        " + string.Join("; ", names.Distinct().Take(shown)) + (names.Distinct().Count() > shown ? "; …" : ""));
         }
         lines.Add("");
         lines.Add("Skipped as it resolved (kind: why, then the cards):");

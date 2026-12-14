@@ -65,6 +65,15 @@ public static class Filters
         if (filter is null)
             return true;
 
+        // "Target artifact creature or black creature", "creatures and nonbasic lands": a list of kinds read as alternatives.
+        if (Alternatives(filter) is { } alternatives)
+        {
+            foreach (var alternative in alternatives)
+                if (Matches(state, alternative, obj, you, source, other, withStatics, ctx))
+                    return true;
+            return false;
+        }
+
         var traits = Characteristics.Of(state, obj, withStatics);
 
         if (filter.Kinds is { Count: > 0 } kinds && !kinds.Any(kind => KindMatches(kind, obj, traits, state)))
@@ -158,6 +167,48 @@ public static class Filters
                 return false;
 
         return true;
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ObjectFilter, List<ObjectFilter>> _alternatives = new();
+
+    /// <summary>
+    /// A filter whose predicates list kinds (<see cref="QualifiedKind"/>) as the filters it is one of; null when it lists none.
+    /// The lowering hoists the first item's qualifiers into the filter's own: "artifact creature or black creature" is
+    /// [artifact] with (creature | black creature); "enchantment, tapped artifact, or tapped creature" is [enchantment, tapped]
+    /// with (artifact | tapped creature), the qualifier the last two share hoisted along with the first item; "a basic land card
+    /// or gate card" is [basic land] with (gate); "creatures and nonbasic lands" is creature with (nonbasic land), and "spell or
+    /// nonland permanent" is spell/permanent with (nonland permanent), the kind an alternative narrows dropped from the rest.
+    /// </summary>
+    static List<ObjectFilter> Alternatives(ObjectFilter filter)
+    {
+        if (filter.With is not { Count: > 0 } with || !with.Any(x => x is QualifiedKind))
+            return null;
+        return _alternatives.GetValue(filter, Split);
+
+        static List<ObjectFilter> Split(ObjectFilter filter)
+        {
+            var kinds = filter.With.OfType<QualifiedKind>().ToList();
+            var others = filter.With.Where(x => x is not QualifiedKind).ToList();
+            var rest = filter with { With = others.Count == 0 ? null : others };
+            ObjectFilter Of(Term kind, IEnumerable<Qualifier> qualifiers) => rest with { Kinds = [kind], Qualifiers = qualifiers.ToList() };
+            var top = filter.Qualifiers ?? [];
+            if (filter.Kinds is { Count: > 0 } || kinds.Count == 1)
+            {
+                var narrowed = filter.Kinds?.Where(k => !kinds.Any(x => x.Kind.Value == k.Value)).ToList();
+                var first = filter.Kinds is { Count: > 0 } && narrowed.Count == 0 ? [] : new List<ObjectFilter> { rest with { Kinds = filter.Kinds is null ? null : narrowed } };
+                return [.. first, .. kinds.Select(x => Of(x.Kind, x.Qualifiers))];
+            }
+            static bool Same(Qualifier a, Qualifier b) => a.Quality == b.Quality && a.Negated == b.Negated;
+            var shared = kinds[^1].Qualifiers;
+            if (shared.Count > 0 && shared.All(s => top.Any(t => Same(s, t))) && top.Count > shared.Count)
+                return
+                [
+                    rest with { Qualifiers = top.Where(t => !shared.Any(s => Same(s, t))).ToList() },
+                    Of(kinds[0].Kind, [.. kinds[0].Qualifiers, .. shared]),
+                    .. kinds.Skip(1).Select(x => Of(x.Kind, x.Qualifiers)),
+                ];
+            return [Of(kinds[0].Kind, [.. top, .. kinds[0].Qualifiers]), .. kinds.Skip(1).Select(x => Of(x.Kind, x.Qualifiers))];
+        }
     }
 
     /// <summary>"The creature with the greatest power among creatures you control", "each creature with the least toughness": the most (or least) among the filter's other matches, ties included.</summary>

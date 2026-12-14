@@ -13,6 +13,8 @@ public sealed partial class Game
     {
         if (State.Object(id) is not { } obj)
             return "gone";
+        if (obj.Zone != Zone.Battlefield)
+            return $"not on the battlefield ({obj.Zone})";
         var traits = Characteristics.Of(State, obj);
         if (traits.LostAbilities || traits.Cant("Activate") || traits.Cant("ActivateNonMana"))
             return "can't activate";
@@ -22,6 +24,14 @@ public sealed partial class Game
         var limits = index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits following ? following.Timings.ToList() : [];
         if (activated.Effect is AddMana && ManaPayment.PaysAutomatically(activated))
             return "mana ability";
+        if (limits.Any(t => t.Kind == OpponentsOnly) && !State.OpponentsOf(obj.Controller).Contains(player))
+            return "opponents only";
+        if (limits.Any(t => t.Kind == EnchantedControllerOnly) && !ControlsEnchanted(obj, player))
+            return "enchanted creature's controller only";
+        if (limits.Any(t => t.Kind == OnlyWhileOnStack))
+            return "only while on the stack";
+        if (traits.Cant("ActivateTapCost") && Flatten(activated.Costs).Any(c => c is TapSelf))
+            return "can't activate tap abilities";
         if (Withheld(activated.Effect, obj, player))
             return "withheld";
         if (limits.FirstOrDefault(t => !TimingAllows(t, obj, player)) is { } timing)
@@ -32,8 +42,25 @@ public sealed partial class Game
             return "cost: " + (failing.Count == 0 ? "together" : string.Join(" + ", failing));
         }
         if (!TargetsAvailableForSomeX(activated, obj, player))
-            return "targets";
+        {
+            var empty = TargetSlots.Of([activated.Effect]).FirstOrDefault(slot => !slot.UpTo
+                && TargetSlots.Candidates(slot, this, player, id, 0, new Dictionary<IrNode, System.Collections.Immutable.ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)).Count == 0);
+            return "targets" + (empty is null ? "" : ": " + Describe(empty.Selector));
+        }
         return null;
+
+        static string Describe(Selector selector) => selector switch
+        {
+            ObjectSelector { Filter: var filter } => string.Join(" ", new[]
+            {
+                filter?.Zone is { } zone ? $"[{zone.Zone}]" : null,
+                filter?.Qualifiers is { Count: > 0 } qs ? string.Join(" ", qs.Select(q => (q.Negated ? "non-" : "") + q.Quality)) : null,
+                filter?.Kinds is { Count: > 0 } ks ? string.Join("/", ks.Select(k => k.Value)) : "object",
+                filter?.Controller is { } controlled ? $"({controlled.GetType().Name})" : null,
+                filter?.With is { Count: > 0 } with ? "with " + string.Join(",", with.Select(w => w.GetType().Name)) : null,
+            }.Where(x => x is not null)),
+            var other => other.GetType().Name,
+        };
 
         static string Name(Cost cost) => cost switch
         {
