@@ -4101,10 +4101,29 @@ public sealed partial class Game
         return null;
     }
 
-    bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry, bool tapped = false)
+    /// <summary>
+    /// A creature that has just entered as a copy ("you may have this creature enter as a copy of any creature") enters with
+    /// what the copied card's own replacements say (614.1c): "this creature enters tapped", "as this creature enters, choose a
+    /// color", "… enters with three +1/+1 counters on it". Others' replacements have already applied to it as it entered.
+    /// </summary>
+    internal void EnteredAsCopy(ObjectId id)
+    {
+        if (State.Object(id) is not { Zone: Zone.Battlefield } obj)
+            return;
+        List<Effect> onEntry = [];
+        var tapped = EntryReplacements(obj, obj.Controller, onEntry, ownOnly: true);
+        onEntry.RemoveAll(x => x is BecomeCopy { Verb: "EntersAs" or "EntersTappedAs" } or Optional { Effect: BecomeCopy } or Conditional { Then: Optional { Effect: BecomeCopy } }
+            || EntersAsCopyThenGains(x));
+        if (tapped && !obj.Tapped)
+            Tap(id);
+        Entered(id, obj.Controller, onEntry);
+    }
+
+    bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry, bool tapped = false, bool ownOnly = false)
     {
         // "If that mana is spent on a creature spell, it gains haste", "… that creature enters with an additional +1/+1 counter":
         // what the mana spent on it does, once for each ability that made some of it.
+        if (!ownOnly)
         foreach (var rider in (obj.SpentFrom ?? []).Where(x => x.Rider is { Trigger: false } kept && !AboutTheSpell(kept)).Select(x => (x.Source, x.Rider)).Distinct().Select(x => x.Rider))
             if (rider.Effect is EntersBattlefield { With: { } with })
                 onEntry.AddRange(with);
@@ -4113,6 +4132,7 @@ public sealed partial class Game
             else
                 onEntry.Add(rider.Effect);
         // "When you cast a bolas planeswalker spell, … that planeswalker enters with an additional loyalty counter on it."
+        if (!ownOnly)
         foreach (var rider in State.EntryRiderList.Where(x => x.Spell == obj.Id && x.SpellZoneChanges == obj.ZoneChangeCount))
             onEntry.AddRange(rider.With);
         // "Lands you control enter untapped": whatever else would have them enter tapped, their controller has this apply last.
@@ -4184,7 +4204,7 @@ public sealed partial class Game
                 tapped = true;
         }
         // Sneak: a creature cast for its sneak cost enters tapped and attacking.
-        if (obj.WasCastWith("Sneak") && obj.Card.IsCreature)
+        if (!ownOnly && obj.WasCastWith("Sneak") && obj.Card.IsCreature)
         {
             tapped = true;
             onEntry.Add(new EnterAttacking());
@@ -4221,6 +4241,8 @@ public sealed partial class Game
             else if (line.Effect is Conditional { Then: LetVariable { Effect: EntersBattlefield { Objects: null or Self, If: null, With: { Count: > 0 } with } } letWith, Else: null } conditionalLet
                 && Conditions.Evaluate(conditionalLet.If, EffectContext.Snapshot(State, controller, obj.Id)) == true)
                 onEntry.Add(letWith with { Effect = new Sequence(with) });
+        if (ownOnly)
+            return tapped && !untapped;
         // "Permanents enter tapped this turn" from a spell: the replacement its card holds for the turn, judged from its caster's side.
         foreach (var held in State.Temporary.Where(x => x.Standing && x.Abilities is { Count: > 0 } && x.ActiveIn(State)).ToList())
             if ((State.Object(held.Target) ?? State.LastKnownOf(held.Target)) is { } holder)
