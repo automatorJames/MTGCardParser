@@ -1030,8 +1030,9 @@ public static class Interpreter
                     ? AtRandom(random, ctx)
                     : Resolver.ForEffect(destroy.Objects, ctx);
                 List<TargetRef> affected = [];
+                var unregenerable = destroy.Manner == "CantBeRegenerated" || RegenerationBarredAfter(game, destroy);
                 foreach (var id in objects)
-                    if (game.Destroy(id, destroy.Manner == "CantBeRegenerated"))
+                    if (game.Destroy(id, unregenerable))
                         affected.Add(TargetRef.Of(id));
                 return ctx with { Affected = affected.ToImmutableList(), Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
@@ -4735,6 +4736,19 @@ public static class Interpreter
     }
 
     /// <summary>The ability whose effect is resolving now ("this ability"): the top stack item's, by its index among its source's abilities.</summary>
+    /// <summary>
+    /// "Destroy all creatures. They can't be regenerated", "destroy target creature. It can't be regenerated": the second
+    /// sentence is part of the destruction (701.19c), though it's stated, and resolved, after it — true when the resolving
+    /// item goes on to say that what <paramref name="destroy"/> names can't be regenerated.
+    /// </summary>
+    static bool RegenerationBarredAfter(Game game, Destroy destroy)
+    {
+        if (destroy.Objects is not ObjectSelector { Binding: { } binding } || game.State.Stack.LastOrDefault(x => x.Id == game.ResolvingItem) is not { } item)
+            return false;
+        return (item.Effects ?? []).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<CantBeRegenerated>()
+            .Any(x => x is { Duration: null or ThisTurn, Objects: Reference { Binding: var named } } && named == binding);
+    }
+
     static Ability ResolvingAbility(Game game) =>
         game.State.Stack.LastOrDefault() is { AbilityIndex: >= 0 } item && item.Source is { } holder && game.State.Object(holder) is { } source
             ? Characteristics.AbilitiesOf(game.State, source).ElementAtOrDefault(item.AbilityIndex)
