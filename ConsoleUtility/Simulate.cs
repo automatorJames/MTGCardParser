@@ -131,6 +131,24 @@ static class Simulate
                 // The failing game's events, with each object's card, for reading what went wrong.
                 Dump("threw");
             }
+            // SIMULATE_TRACE=<text>: the log around each resolution of a spell or ability whose description has the text.
+            if (Environment.GetEnvironmentVariable("SIMULATE_TRACE") is { Length: > 0 } traced)
+            {
+                var described = new Dictionary<int, string>();
+                for (var i = 0; i < game.Log.Count; i++)
+                    switch (game.Log[i])
+                    {
+                        case SpellCast { Item: var item }: described[item.Id] = item.Description; break;
+                        case AbilityActivated { Item: var item }: described[item.Id] = item.Description; break;
+                        case Triggered { Item: var item }: described[item.Id] = item.Description; break;
+                        case ResolutionBegan began when described.GetValueOrDefault(began.StackId, "").Contains(traced):
+                            var end = game.Log.Skip(i).Select((x, k) => (x, k)).FirstOrDefault(p => p.x is Resolved).k + i;
+                            Console.WriteLine($"seed {gameSeed}, turn {game.State.Turn}:");
+                            foreach (var evt in game.Log.Skip(Math.Max(0, i - 12)).Take(end - Math.Max(0, i - 12) + 1))
+                                Console.WriteLine("   " + evt.ToString()[..Math.Min(200, evt.ToString().Length)]);
+                            break;
+                    }
+            }
             foreach (var (kind, example) in Inconsistencies(game.State))
                 broken[kind] = broken.TryGetValue(kind, out var had) ? (had.Count + 1, had.Seed, had.Example) : (1, gameSeed, example);
             // Each skip with the stack item resolving when it happened.
