@@ -462,6 +462,13 @@ public static class SelfReferenceRepair
             : ability).ToList();
     }
 
+    /// <summary>
+    /// "{this} is colorless." on an instant: what the card is, in every zone (a characteristic-defining ability), not a step of
+    /// what the spell does.
+    /// </summary>
+    public static List<Ability> WhatItIs(List<Ability> abilities) =>
+        abilities.Select(ability => ability is SpellAbility { Effect: BecomesAspect { Objects: Self, Duration: null, Negated: false } says } ? new StaticAbility(says) : ability).ToList();
+
     /// <summary>What a given ability calls the permanent giving it (the engine's CardDefinition.GranterBinding).</summary>
     const string Granter = "#granter";
 

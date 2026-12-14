@@ -243,6 +243,12 @@ public sealed record Characteristics(
         // judged on the types as the other changes leave them, after them (613.8).
         var dependent = withStatics && obj.Zone == Zone.Battlefield ? StaticEffects(state).Where(x => ReadsTypes(x.Objects) && TypeChangeOf(x.Effect, x.Source) is not null).ToList() : [];
         var statics = withStatics ? StaticEffects(state).Where(x => (dependent.Count == 0 || !dependent.Contains(x)) && Applies(state, x.Objects, x.Source, obj)).ToList() : [];
+        // 604.3: a characteristic-defining ability works in every zone — "Tarmogoyf's power is equal to …" in the hand, "Ghostfire
+        // is colorless" on the stack, "this card is all colors" in the library: the card's own, unconditional, saying what it is.
+        if (withStatics && obj.Zone != Zone.Battlefield)
+            foreach (var own in obj.Card.Abilities.OfType<StaticAbility>().Where(x => x.While is null).SelectMany(x => Continuous(x.Effect)))
+                if (own is SetStats { Objects: null or Self } or BecomesAspect { Objects: Self, Duration: null })
+                    statics.Add((own, new Self(), obj));
         // Inside a condition or a count, statics are left out so nothing can recurse; but those that state no condition
         // and only say what a thing is ("each land is a swamp in addition to its other land types", "permanents with ice
         // counters on them are snow", "equipped creature is every creature type") are still read, so "as long as you
