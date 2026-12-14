@@ -3886,6 +3886,9 @@ public static class Interpreter
                 game.SearchedThisWay = searching.Count > 0;
                 foreach (var searcher in searching)
                     game.Emit(new LibrarySearched(searchedBy ?? searcher));
+                // "While you're searching your library, you may cast this card from your library."
+                foreach (var searcher in searching.Where(x => searchedBy is null || searchedBy == x))
+                    game.CastWhileSearching(searcher);
                 List<TargetRef> found = [];
                 Dictionary<PlayerId, List<TargetRef>> foundBy = [];
                 // "Search your library for three cards and reveal them. Target opponent chooses one": "them" is what was found.

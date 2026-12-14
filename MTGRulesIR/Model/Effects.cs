@@ -199,6 +199,8 @@ public sealed record NoteCounters(Selector Objects) : Effect;
 public sealed record ReturnExiledWithNotedCounters() : Effect;
 /// <summary>"Note the type and amount of mana spent to pay this activation cost": recorded on the source, for AddNotedMana.</summary>
 public sealed record NoteManaSpent() : Effect;
+/// <summary>"While you're searching your library, you may cast this card from your library": a static of the card, read as its owner searches (Game.CastWhileSearching).</summary>
+public sealed record CastWhileSearchingLibrary() : Effect;
 /// <summary>"Add this artifact's last noted type and amount of mana": a mana ability's effect (what NoteManaSpent recorded).</summary>
 public sealed record AddNotedMana() : Effect;
 public sealed record RestartGame(Selector LeaveInExile = null) : Effect;

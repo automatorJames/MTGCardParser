@@ -883,6 +883,26 @@ public sealed partial class Game
     const string EvidenceOfTargetsOption = "EvidenceOfTargets";
 
     /// <summary>The black mana symbols in a cost: {b}, hybrid and phyrexian ones with black, {2/b}.</summary>
+    /// <summary>
+    /// "While you're searching your library, you may cast this card from your library": as <paramref name="searcher"/> searches their
+    /// library, each such card in it they can cast now (paying its costs) they may, before the search goes on.
+    /// </summary>
+    public void CastWhileSearching(PlayerId searcher)
+    {
+        foreach (var card in State.Player(searcher).Library.Select(State.Object)
+            .Where(x => x is not null && x.Card.Abilities.Any(a => a is StaticAbility { Effect: CastWhileSearchingLibrary })).ToList())
+        {
+            if (State.Object(card.Id) is not { Zone: Zone.Library } still || still.Card.IsLand)
+                continue;
+            var permission = new PlayPermission(still.Id, searcher, still.ZoneChangeCount, State.Turn, false);
+            if (!CanAffordToCast(still, searcher, permission) || !TargetsAvailable(SpellSlots(still.Card), searcher, still.Id))
+                continue;
+            if (!Decide(new YesNo(searcher, $"Cast {still.Card.Name} from your library while searching it?")).Yes)
+                continue;
+            Cast(still.Id, searcher, ManaPayment.MaxX(State, searcher, still.Card.ManaCost));
+        }
+    }
+
     /// <summary>The graveyard cards collecting evidence may exile: any but the source, or those its filter names ("black cards").</summary>
     internal static IEnumerable<GameObject> EvidenceCards(CollectEvidence evidence, PlayerId player, ObjectId? source, EffectContext ctx) =>
         ctx.State.Player(player).Graveyard.Where(id => id != source).Select(ctx.State.Object)

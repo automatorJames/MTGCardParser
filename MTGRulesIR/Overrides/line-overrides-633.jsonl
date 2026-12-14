@@ -1,0 +1,2 @@
+// Batch 633: Panglacial Wurm.
+{"Card": "Panglacial Wurm", "Text": "while you're searching your library, you may cast this card from your library.", "Abilities": [{"$kind": "StaticAbility", "Effect": {"$kind": "CastWhileSearchingLibrary"}}], "Note": "While you're searching your library, you may cast this card from your library."}
