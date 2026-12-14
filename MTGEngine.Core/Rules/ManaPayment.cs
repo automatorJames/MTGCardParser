@@ -376,7 +376,9 @@ public static class ManaPayment
     {
         List<Source> sources = [];
         var changing = AnyProductionChange(state);
-        var manaTriggers = state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is TriggeredAbility t && IsManaTrigger(t)));
+        // "Until end of turn, whenever a player taps an island for mana, that player adds an additional {u}": a delayed one too.
+        var manaTriggers = state.Battlefield.Any(x => x.Card.Abilities.Any(a => a is TriggeredAbility t && IsManaTrigger(t)))
+            || state.DelayedTriggers.Any(x => IsManaTrigger(new TriggeredAbility(x.When, x.Effect)));
         var snowAsAny = purpose?.Spell is { } casting && SnowAsAnyColor(state, player, casting);
 
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped))
