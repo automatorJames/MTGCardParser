@@ -123,7 +123,8 @@ public sealed partial class Game
     /// </summary>
     public void ChangeTargets(ObjectId spell, PlayerId chooser, ObjectId? source, Selector to, bool another = false, Func<TargetRef, bool> among = null)
     {
-        if (State.Stack.LastOrDefault(x => x.Spell == spell || x.Source == spell && x.Spell is null) is { } item)
+        // The spell where it is one (a spell's own ability resolving above it is "it" no more than the spell is), else its ability.
+        if ((State.Stack.LastOrDefault(x => x.Spell == spell) ?? State.Stack.LastOrDefault(x => x.Source == spell && x.Spell is null)) is { } item)
             Retarget(item, chooser, source, to, another, among);
     }
 

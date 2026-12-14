@@ -424,6 +424,9 @@ public sealed partial class Game
     /// <summary>The choice kind on a source that noted the counters on <paramref name="card"/> ("note the number and kind of counters that were on that creature").</summary>
     public static string NotedCountersOf(ObjectId card) => $"NotedCounters:{card.Value}";
 
+    /// <summary>The activation limit "activate only if this is on the stack" (a spell's own activated ability).</summary>
+    public const string OnlyWhileOnStack = "OnlyWhileOnStack";
+
     /// <summary>Who takes the first turn of a restarted game, until it begins.</summary>
     PlayerId? _restartStarter;
 
@@ -1221,7 +1224,10 @@ public sealed partial class Game
         var noActivating = RestrictionsOn(player).Any(x => x.OrActivate);
         // "Any player may activate this ability" lets others activate it too, "only the controller of the enchanted creature may" that player.
         // An emblem's activated ability ("until end of turn, any time you could activate a mana ability, you may pay 1 life …") is its owner's to activate too.
-        foreach (var obj in state.Battlefield.Concat(state.Objects.Values.Where(x => x.Zone == Zone.Command && x.Controller == player && x.Card.Types.Contains("Emblem"))).Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly))
+        // "Any player may activate this ability but only if this is on the stack": a spell's own ability, while it's a spell.
+        var spellsWithAbilities = state.Stack.Where(x => x.Spell is not null).Select(x => state.Object(x.Spell.Value))
+            .Where(x => x is { Zone: Zone.Stack } && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == OnlyWhileOnStack)));
+        foreach (var obj in state.Battlefield.Concat(state.Objects.Values.Where(x => x.Zone == Zone.Command && x.Controller == player && x.Card.Types.Contains("Emblem"))).Concat(spellsWithAbilities).Where(x => !noActivating && (x.Controller == player || x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind is "AnyPlayer" or OpponentsOnly))
             || ControlsEnchanted(x, player) && x.Card.Abilities.OfType<ActivationLimits>().Any(l => l.Timings.Any(t => t.Kind == EnchantedControllerOnly)))))
         {
             var traits = Characteristics.Of(state, obj);
@@ -1237,6 +1243,9 @@ public sealed partial class Game
                     continue;
                 // "Activate only as a sorcery" follows the ability it limits.
                 var limits = index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits following ? following.Timings.ToList() : [];
+                // An ability only a spell has is activated only while it is one; a permanent's only while it's on the battlefield.
+                if (limits.Any(t => t.Kind == OnlyWhileOnStack) != (obj.Zone == Zone.Stack))
+                    continue;
                 var sorceryOnly = limits.Any(t => t.Kind == nameof(TimingKind.SorcerySpeed));
                 var onceEachTurn = limits.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once));
                 // "Activate no more than twice each turn."
