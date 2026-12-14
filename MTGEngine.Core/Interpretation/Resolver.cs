@@ -95,6 +95,12 @@ public sealed record EffectContext(
     /// <summary>The binding a delayed trigger set up for several objects carries them under (see <see cref="DelayedTrigger.Subjects"/>).</summary>
     public const string DelayedSubjects = "#delayed-subjects";
 
+    /// <summary>
+    /// The object a player's event was about, where the trigger's subject is the player ("whenever you discard a card, exile that
+    /// card"): what "that card" names first.
+    /// </summary>
+    public const string EventObjects = "#event-objects";
+
     public static EffectContext For(Game game, StackItem item, TargetRef? triggerSubject = null)
     {
         var slots = TargetSlots.Of(item.Effects).ToList();
@@ -109,7 +115,9 @@ public sealed record EffectContext(
 
         // A trigger's "that much" / "that many": the amount of the event that set it off.
         var delayedSubjects = bindings.TryGetValue(DelayedSubjects, out var several) ? several : null;
-        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject, Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null } with { SpentColors = item.SpentColors };
+        var eventObjects = bindings.TryGetValue(EventObjects, out var eventAbout) ? eventAbout : null;
+        return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject,
+            Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : eventObjects is { Count: > 0 } ? eventObjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null } with { SpentColors = item.SpentColors };
     }
 }
 

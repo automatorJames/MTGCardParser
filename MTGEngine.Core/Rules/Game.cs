@@ -3651,6 +3651,9 @@ public sealed partial class Game
                 // player whose step it is stays who the step's binding names, whatever the steps between act on.
                 else if (trigger.Subject is { IsPlayer: true } stepPlayer && trigger.Ability.Trigger is PhaseEvent { At.Whose: PlayerSelector { Kind: PlayerKind.EachPlayer, Binding: { } stepBinding } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(stepBinding, [stepPlayer]);
+                // "Whenever you discard a card, exile that card from your graveyard": the card, which the player's event was about.
+                else if (trigger.Bound is { } discardedCard && trigger.Ability.Trigger is PlayerEvent { Event: "DiscardsACard" or "CyclesOrDiscardsACard" })
+                    bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(EffectContext.EventObjects, [TargetRef.Of(discardedCard)]);
                 else if (trigger.Bound is { } stateHolder && trigger.Ability.Trigger is ConditionEvent { Condition: HasCountersCondition { Holder: ObjectSelector { Binding: { } holderBinding } } })
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItem(holderBinding, [TargetRef.Of(stateHolder)]);
                 // "Whenever you activate an ability of an artifact, … copy that ability": the ability is what the trigger's

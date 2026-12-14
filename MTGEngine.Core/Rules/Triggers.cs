@@ -641,7 +641,7 @@ public static class Triggers
 
             case PlayerEvent { Event: "DiscardsACard" or "CyclesOrDiscardsACard" } discards when evt is Discarded discarded:
                 // One event for each card: "whenever you discard one or more cards, create that many" makes one for each.
-                return new Matched(PlayerIs(discards.Player, discarded.Player, source) && (discards.Event == "DiscardsACard" || discarded.Card != source.Id), TargetRef.Of(discarded.Player), Amount: 1);
+                return new Matched(PlayerIs(discards.Player, discarded.Player, source) && (discards.Event == "DiscardsACard" || discarded.Card != source.Id), TargetRef.Of(discarded.Player), Bound: discarded.Card, Amount: 1);
 
             case PlayerEvent { Event: "CyclesACard" or "CyclesOrDiscardsACard" } cycles when evt is AbilityActivated { Item.Costs: { } costs } cycled && costs.Any(x => x is DiscardThis { Cycling: true }):
                 return new Matched(PlayerIs(cycles.Player, cycled.Item.Controller, source) && (cycles.Event == "CyclesACard" || cycled.Item.Source != source.Id), TargetRef.Of(cycled.Item.Controller));
