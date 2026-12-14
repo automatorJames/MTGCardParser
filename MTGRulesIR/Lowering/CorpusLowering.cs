@@ -189,6 +189,7 @@ public sealed class CorpusLowering
         abilities = SelfReferenceRepair.GrantedTail(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.GranterSelf(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.ThatPlayerAdds(abilities, line.SourceText.FormattedText);
+        abilities = SelfReferenceRepair.UnlessTheyPay(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.WhatItIs(abilities);
         abilities = SelfReferenceRepair.PaidWithLife(abilities);
         abilities = SelfReferenceRepair.ChosenAnyTarget(abilities);

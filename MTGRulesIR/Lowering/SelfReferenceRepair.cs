@@ -486,6 +486,53 @@ public static class SelfReferenceRepair
             ? triggered with { Effect = Theirs(triggered.Effect) } : ability).ToList();
     }
 
+    /// <summary>
+    /// "Mogis deals 2 damage to that player unless they sacrifice a creature", "target player discards two cards unless they discard
+    /// an artifact card": the cost's "you" is whoever the effect is against, who pays to be spared it, not the ability's controller.
+    /// "Each player sacrifices a permanent unless they discard a card": each player in turn, paying for themselves.
+    /// </summary>
+    public static List<Ability> UnlessTheyPay(List<Ability> abilities, string text)
+    {
+        if (text is null || !(text.Contains("unless they ", StringComparison.OrdinalIgnoreCase) || text.Contains("unless that player ", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("unless its controller ", StringComparison.OrdinalIgnoreCase) || text.Contains("unless that creature's controller ", StringComparison.OrdinalIgnoreCase)))
+            return abilities;
+        static Selector Against(Effect effect) => effect switch
+        {
+            Discard discard => discard.Player,
+            Sacrifice sacrifice => sacrifice.Player,
+            LoseLife lose => lose.Player,
+            DealDamage { Portions: [{ To: PlayerSelector or Reference } portion] } => portion.To,
+            _ => null,
+        };
+        static Effect Yours(Effect effect) => effect switch
+        {
+            Discard discard => discard with { Player = new PlayerSelector(PlayerKind.You) },
+            Sacrifice sacrifice => sacrifice with { Player = new PlayerSelector(PlayerKind.You) },
+            LoseLife lose => lose with { Player = new PlayerSelector(PlayerKind.You) },
+            _ => null,
+        };
+        static IrNode Fix(IrNode node)
+        {
+            if (node is not UnlessPaid { Payment: { Player: null, Cost: ActionCost { Action: var action } } payment } unless
+                || action.GetType().GetProperty("Player")?.GetValue(action) is not PlayerSelector { Kind: PlayerKind.You }
+                || Against(unless.Effect) is not { } against)
+                return node;
+            if (against is PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } each)
+                return Yours(unless.Effect) is { } theirs ? new PlayerDoes(each, unless with { Effect = theirs }) : node;
+            if (against is PlayerSelector { Kind: PlayerKind.You })
+                return node;
+            var payer = against switch
+            {
+                PlayerSelector { Binding: { } bound } => new Reference(bound, "that player"),
+                Reference { Binding: { } bound } => new Reference(bound, "that player"),
+                PlayerSelector { Kind: PlayerKind.ThatPlayer } or Reference => against,
+                _ => null,
+            };
+            return payer is null ? node : unless with { Payment = payment with { Player = payer } };
+        }
+        return abilities.Select(ability => (Ability)Rewrite(ability, Fix)).ToList();
+    }
+
     public static List<Ability> WhatItIs(List<Ability> abilities) =>
         abilities.Select(ability => ability is SpellAbility { Effect: BecomesAspect { Objects: Self, Duration: null, Negated: false } says } ? new StaticAbility(says) : ability).ToList();
 
