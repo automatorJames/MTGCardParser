@@ -2938,6 +2938,20 @@ public sealed partial class Game
 
     void ResolveTopItem()
     {
+        // "If the chosen card is cast as a spell, you control the player while that spell is resolving."
+        if (State.Stack[^1].Spell is { } commanded && State.Object(commanded) is { } spell && int.TryParse(spell.Chosen(CommandedBy), out var commander))
+        {
+            var player = spell.Controller;
+            Emit(new PlayerControlGained(player, new PlayerId(commander), WhileResolving));
+            try { ResolveItem(); }
+            finally { Emit(new PlayerControlEnded(player, WhileResolving)); }
+            return;
+        }
+        ResolveItem();
+    }
+
+    void ResolveItem()
+    {
         var item = State.Stack[^1];
         Emit(new ResolutionBegan(item.Id));
 

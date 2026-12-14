@@ -192,6 +192,8 @@ public sealed record ChoiceRecorded(ObjectId Object, string Kind, string Value) 
 
 /// <summary>"You control target player during that player's next turn": from that turn's beginning (or its combat's) the controller decides for the player.</summary>
 public sealed record PlayerControlGained(PlayerId Player, PlayerId Controller, string Period) : GameEvent;
+/// <summary>A control of a player for a time that's over: "until {this} finishes resolving", "while that spell is resolving".</summary>
+public sealed record PlayerControlEnded(PlayerId Player, string Period) : GameEvent;
 
 /// <summary>A play permission for a card now takes mana of any type ("you may spend mana as though it were mana of any type to cast that spell").</summary>
 public sealed record AnyManaAllowed(ObjectId Card, PlayerId Player) : GameEvent;
@@ -1019,7 +1021,12 @@ public static class Reducer
             }
 
             case PlayerControlGained control:
-                return state with { PlayerControls = state.PlayerControlList.Add(new PlayerControl(control.Player, control.Controller, control.Period)) };
+                // Control "while resolving" is in force at once; a turn's begins with that turn.
+                return state with { PlayerControls = state.PlayerControlList.Add(new PlayerControl(control.Player, control.Controller, control.Period, Active: control.Period == Game.WhileResolving)) };
+
+            case PlayerControlEnded ended:
+                return state.PlayerControlList.FindLastIndex(x => x.Player == ended.Player && x.Period == ended.Period) is var endedAt and >= 0
+                    ? state with { PlayerControls = state.PlayerControlList.RemoveAt(endedAt) } : state;
 
             case ChoiceRecorded choice:
                 return state.Object(choice.Object) is { } chooser ? state.WithObject(chooser with { Choices = (chooser.Choices ?? ImmutableDictionary<string, string>.Empty).SetItem(choice.Kind, choice.Value) }) : state;

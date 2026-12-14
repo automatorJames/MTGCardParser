@@ -209,6 +209,12 @@ public sealed record ColorWordsBecomeChosen() : Effect;
 /// not yet turned face up, is turned face up instead as it would assign or deal damage, be dealt damage, or become tapped (Game.Masked).
 /// </summary>
 public sealed record CastFaceDownWithinManaSpent() : Effect;
+/// <summary>
+/// "You control that player until {this} finishes resolving. The player plays that card if able. While doing so, the player can activate
+/// mana abilities only if they're from lands that player controls … If the chosen card is cast as a spell, you control the player while
+/// that spell is resolving" (Game.CommandPlay).
+/// </summary>
+public sealed record CommandPlay(Selector Player, Selector Card) : Effect;
 /// <summary>"Add this artifact's last noted type and amount of mana": a mana ability's effect (what NoteManaSpent recorded).</summary>
 public sealed record AddNotedMana() : Effect;
 public sealed record RestartGame(Selector LeaveInExile = null) : Effect;

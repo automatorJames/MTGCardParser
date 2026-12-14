@@ -3622,6 +3622,15 @@ public static class Interpreter
             }
 
             // "Choose a creature card in your hand whose mana cost could be paid by … the mana you spent on {x} … cast that card face down."
+            // "You control that player until {this} finishes resolving. The player plays that card if able …"
+            case CommandPlay command:
+            {
+                var player = Resolver.Players(command.Player, ctx).FirstOrDefault();
+                if (player != default && Resolver.Objects(command.Card, ctx).FirstOrDefault() is { } card && card != default)
+                    game.CommandPlay(ctx.Controller, player, card);
+                return ctx;
+            }
+
             case CastFaceDownWithinManaSpent:
                 game.CastFaceDownWithin(ctx.Controller, state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem)?.SpentToActivate ?? ManaPool.Empty);
                 return ctx;

@@ -903,6 +903,52 @@ public sealed partial class Game
         }
     }
 
+    /// <summary>Control of a player in force at once and only while something resolves (PlayerControlEnded ends it).</summary>
+    public const string WhileResolving = "WhileResolving";
+
+    /// <summary>A mark on a card a commanded player plays: only lands' mana may pay for it (ManaPayment.OnlyFrom).</summary>
+    public const string OnlyLandMana = "OnlyLandMana";
+
+    /// <summary>On a spell a player was made to cast: who controls that player while it resolves.</summary>
+    public const string CommandedBy = "CommandedBy";
+
+    /// <summary>
+    /// "You control that player until {this} finishes resolving. The player plays that card if able. While doing so, the player can
+    /// activate mana abilities only if they're from lands that player controls …": <paramref name="commander"/> makes the decisions while
+    /// <paramref name="player"/> plays <paramref name="card"/> — a land if they could play one now, a spell cast paying only with their lands'
+    /// mana, then theirs while it resolves too.
+    /// </summary>
+    public void CommandPlay(PlayerId commander, PlayerId player, ObjectId card)
+    {
+        if (State.Object(card) is not { Zone: Zone.Hand } obj || obj.Owner != player)
+            return;
+        Emit(new PlayerControlGained(player, commander, WhileResolving));
+        try
+        {
+            if (obj.Card.IsLand)
+            {
+                if (State.Player(player).LandsPlayedThisTurn < LandPlays(player))
+                {
+                    MoveToZone(card, Zone.Battlefield, player);
+                    Emit(new LandPlayed(player, card, Zone.Hand));
+                }
+                return;
+            }
+            Emit(new ChoiceRecorded(card, OnlyLandMana, "true"));
+            var marked = State.Object(card);
+            if (CanAffordToCast(marked, player) && TargetsAvailable(SpellSlots(marked.Card), player, card))
+                Cast(card, player, ManaPayment.MaxX(State, player, marked.Card.ManaCost, new ManaPayment.Purpose(Spell: marked)));
+            if (State.Object(card) is { Zone: Zone.Stack })
+                Emit(new ChoiceRecorded(card, CommandedBy, commander.Value.ToString()));
+            else if (State.Object(card) is { } stayed && stayed.Chosen(OnlyLandMana) is not null)
+                Emit(new ChoiceRecorded(card, OnlyLandMana, ""));
+        }
+        finally
+        {
+            Emit(new PlayerControlEnded(player, WhileResolving));
+        }
+    }
+
     /// <summary>The graveyard cards collecting evidence may exile: any but the source, or those its filter names ("black cards").</summary>
     internal static IEnumerable<GameObject> EvidenceCards(CollectEvidence evidence, PlayerId player, ObjectId? source, EffectContext ctx) =>
         ctx.State.Player(player).Graveyard.Where(id => id != source).Select(ctx.State.Object)

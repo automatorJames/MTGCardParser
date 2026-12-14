@@ -91,7 +91,11 @@ public static class ManaPayment
     /// "Spend only mana produced by basic lands to cast this spell": what the mana paying for <paramref name="purpose"/>
     /// must have been produced by, or null when any mana will do.
     /// </summary>
+    static readonly ObjectSelector _lands = new(Quantifier.All, new ObjectFilter(Kinds: [new Term("Land", "CardType")]));
+
     public static ObjectSelector OnlyFrom(Purpose purpose) =>
+        // "The player can activate mana abilities only if they're from lands that player controls" (Game.CommandPlay).
+        purpose?.Spell?.Chosen(Game.OnlyLandMana) == "true" ? _lands :
         purpose?.Spell?.Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<SpendOnlyManaFrom>().FirstOrDefault(x => x.Spells is null or Self)?.Sources as ObjectSelector;
 
     /// <summary>Whether <paramref name="producer"/>, as it was when it made some mana, is one of the sources <paramref name="from"/> names.</summary>
