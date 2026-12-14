@@ -17,8 +17,36 @@ static class Simulate
     /// What a state at rest gets wrong: each card in its owner's list of the zone it says it's in, once; a token only on the
     /// battlefield or the stack; an attached permanent attached to something there; no creature with 0 or less toughness.
     /// </summary>
-    internal static IEnumerable<(string Kind, string Example)> Inconsistencies(GameState state)
+    /// <param name="atPriority">As a player gets priority: the state-based actions (704.5) have left nothing for themselves to do.</param>
+    internal static IEnumerable<(string Kind, string Example)> Inconsistencies(GameState state, bool atPriority = false)
     {
+        if (atPriority)
+        {
+            foreach (var player in state.Players.Where(x => !x.Lost))
+            {
+                if (player.Life <= 0)
+                    yield return ("a player at 0 or less life still in the game", $"{player.Id} at {player.Life}");
+                if (player.Poison >= 10)
+                    yield return ("a player with ten poison counters still in the game", $"{player.Id} at {player.Poison}");
+            }
+            var permanents = state.Battlefield.Select(x => (Object: x, Traits: Characteristics.Of(state, x))).ToList();
+            foreach (var (obj, traits) in permanents)
+            {
+                if (traits.IsCreature && traits.Toughness > 0 && obj.Damage >= traits.Toughness && !traits.HasKeyword("Indestructible"))
+                    yield return ("a creature with lethal damage", $"{obj.Card.Name} #{obj.Id.Value} ({traits.Power}/{traits.Toughness}, {obj.Damage} damage)");
+                if (traits.Types.Contains("Planeswalker") && obj.Counters?.GetValueOrDefault("loyalty") is null or <= 0)
+                    yield return ("a planeswalker with no loyalty", $"{obj.Card.Name} #{obj.Id.Value}");
+                if (traits.Subtypes.Contains("Aura") && obj.AttachedTo is null && obj.AttachedToPlayer is null)
+                    yield return ("an aura attached to nothing", $"{obj.Card.Name} #{obj.Id.Value}");
+                if (traits.Subtypes.Contains("Equipment") && obj.AttachedTo is { } equipped && permanents.FirstOrDefault(x => x.Object.Id == equipped).Traits is { IsCreature: false })
+                    yield return ("equipment attached to a noncreature", $"{obj.Card.Name} #{obj.Id.Value} on {state.Object(equipped)?.Card.Name} #{equipped.Value} ({string.Join(" ", permanents.First(x => x.Object.Id == equipped).Traits.Types)}{(state.Object(equipped)?.FaceDown == true ? ", face down" : "")})");
+                if (obj.Counters?.GetValueOrDefault("+1/+1") > 0 && obj.Counters?.GetValueOrDefault("-1/-1") > 0)
+                    yield return ("+1/+1 and -1/-1 counters together", $"{obj.Card.Name} #{obj.Id.Value}");
+            }
+            foreach (var legends in permanents.Where(x => x.Traits.Supertypes?.Contains("Legendary") == true && !x.Object.FaceDown)
+                         .GroupBy(x => (x.Object.Controller, x.Object.Card.Name)).Where(x => x.Count() > 1))
+                yield return ("two legendary permanents of one name and controller", $"{legends.Key.Name} ×{legends.Count()} for {legends.Key.Controller}");
+        }
         Zone[] listed = [Zone.Library, Zone.Hand, Zone.Graveyard, Zone.Exile];
         var seen = new HashSet<ObjectId>();
         foreach (var player in state.Players)
@@ -51,11 +79,19 @@ static class Simulate
     }
 
     /// <summary>Where the game's log, applied in order to its first state, leaves a state other than the one it ended in; null where it doesn't.</summary>
-    internal static string Replayed(Game game)
+    /// <param name="found">Told each kind of inconsistency the state has as a player gets priority (state-based actions done, 704.3), once a game.</param>
+    internal static string Replayed(Game game, Action<string, string> found = null)
     {
         var state = game.Initial;
-        foreach (var evt in game.Log)
-            state = Reducer.Apply(state, evt);
+        HashSet<string> seen = [];
+        for (var i = 0; i < game.Log.Count; i++)
+        {
+            state = Reducer.Apply(state, game.Log[i]);
+            if (found is not null && game.Log[i] is PriorityGiven && !state.Over)
+                foreach (var (kind, example) in Inconsistencies(state, atPriority: true))
+                    if (seen.Add(kind))
+                        found("at priority: " + kind, $"event {i}, turn {state.Turn} {state.Step}: {example}");
+        }
         var (replayed, ended) = (new List<string>(), new List<string>());
         Canon(state, "", replayed, 0);
         Canon(game.State, "", ended, 0);
@@ -252,7 +288,7 @@ static class Simulate
                     broken["the same seed played differently"] = broken.TryGetValue("the same seed played differently", out var had2) ? (had2.Count + 1, had2.Seed, had2.Example) : (1, gameSeed, apart);
             }
             // The log applied in order to the state the game started from is the state it ended in.
-            if (Replayed(game) is { } diverged)
+            if (Replayed(game, (kind, example) => broken[kind] = broken.TryGetValue(kind, out var met) ? (met.Count + 1, met.Seed, met.Example) : (1, gameSeed, example)) is { } diverged)
                 broken["log doesn't replay to the state"] = broken.TryGetValue("log doesn't replay to the state", out var was) ? (was.Count + 1, was.Seed, was.Example) : (1, gameSeed, diverged);
             foreach (var (kind, example) in Inconsistencies(game.State))
                 broken[kind] = broken.TryGetValue(kind, out var had) ? (had.Count + 1, had.Seed, had.Example) : (1, gameSeed, example);

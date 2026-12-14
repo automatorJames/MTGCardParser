@@ -3447,8 +3447,11 @@ public sealed partial class Game
                     Emit(new Attached(obj.Id, null));
                     changed = true;
                 }
-                // "This equipment can be attached only to a creature with toughness 4 or greater": it falls off anything else.
-                else if (obj.Card.IsEquipment && obj.AttachedTo is { } wearer && State.Object(wearer) is { } worn && !MayBeAttachedTo(obj, worn))
+                // "This equipment can be attached only to a creature with toughness 4 or greater": it falls off anything else. And
+                // 704.5n: an equipment on what is no longer a creature (an animated artifact back to itself), a fortification on what
+                // is no longer a land, becomes unattached.
+                else if ((obj.Card.IsEquipment || obj.Card.IsFortification) && obj.AttachedTo is { } wearer && State.Object(wearer) is { } worn
+                    && (!MayBeAttachedTo(obj, worn) || !Characteristics.Of(State, worn).Types.Contains(obj.Card.IsEquipment ? "Creature" : "Land")))
                 {
                     Emit(new Attached(obj.Id, null));
                     changed = true;
