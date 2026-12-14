@@ -138,6 +138,12 @@ static class Simulate
             lines.Add($"{path} = {value}");
             return;
         }
+        // An ImmutableArray never set throws as it's enumerated: it reads as none.
+        if (value.GetType() is { IsValueType: true, IsGenericType: true } array && array.GetGenericTypeDefinition() == typeof(ImmutableArray<>) && (bool)array.GetProperty("IsDefault")!.GetValue(value)!)
+        {
+            lines.Add($"{path} = default");
+            return;
+        }
         if (value is System.Collections.IDictionary dictionary)
         {
             var entries = new List<(string Key, object Value)>();

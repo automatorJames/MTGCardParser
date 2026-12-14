@@ -343,6 +343,8 @@ public sealed partial class Game
         else if (evt is ObjectCreated { Object.Zone: Zone.Battlefield } created)
             _enteredSinceCheck.Add(created.Object.Id);
         _pending.Add((evt, before, State));
+        if (evt is ZoneMoved or ObjectCeased)
+            ForgetMovedSubjects(evt is ZoneMoved zoneMoved ? zoneMoved.Object : ((ObjectCeased)evt).Object);
         _eventsThisTurn = evt is TurnBegan ? 0 : _eventsThisTurn + 1;
         if (evt is TurnBegan)
         {
@@ -360,6 +362,25 @@ public sealed partial class Game
             throw Runaway("temporary effects: " + string.Join(", ", State.Temporary.GroupBy(x => State.Object(x.Target)?.Card.Name + (x.UntilEndOfTurn is null ? " (no end)" : "")).OrderByDescending(x => x.Count()).Take(5).Select(x => $"{x.Count()} on {x.Key}")) + "; last " + evt);
         if (evt is ObjectCreated && State.Objects.Count > RunawayObjects)
             throw Runaway("objects: " + string.Join(", ", State.Objects.Values.GroupBy(x => x.Card.Name).OrderByDescending(x => x.Count()).Take(5).Select(x => $"{x.Count()} {x.Key}")));
+    }
+
+    /// <summary>
+    /// 400.7: "Sacrifice the creature at the beginning of the next end step", "return that card at the beginning of the next end
+    /// step": a delayed trigger waiting for a time is about the object as it was then; once that object has changed zones it is a
+    /// new object the trigger knows nothing of. Its subject is dropped (the whole trigger, where it was the only one).
+    /// </summary>
+    void ForgetMovedSubjects(ObjectId moved)
+    {
+        foreach (var delayed in State.DelayedTriggers.Where(x => !x.Repeats && x.When is PhaseEvent).ToList())
+        {
+            var named = delayed.Subject is { IsObject: true } subject && subject.Object == moved;
+            var among = delayed.Subjects?.Any(x => x.IsObject && x.Object == moved) == true;
+            if (!named && !among)
+                continue;
+            Emit(new DelayedTriggerRemoved(delayed.Id));
+            if (delayed.Subjects is { } several && several.Where(x => !(x.IsObject && x.Object == moved)).ToImmutableList() is { Count: > 0 } kept)
+                Emit(new DelayedTriggerCreated(delayed with { Subjects = kept, Subject = named ? kept[0] : delayed.Subject }));
+        }
     }
 
     public DecisionResponse Decide(Decision decision)
