@@ -383,6 +383,23 @@ public sealed partial class Game
         return false;
     }
 
+    /// <summary>What the item now resolving has exiled so far, in order ("puts all cards they exiled this way onto the battlefield").</summary>
+    internal List<ObjectId> ExiledWhileResolving()
+    {
+        List<ObjectId> exiled = [];
+        for (var i = _log.Count - 1; i >= 0; i--)
+            switch (_log[i])
+            {
+                case ResolutionBegan began when began.StackId == _resolvingItem:
+                    exiled.Reverse();
+                    return exiled;
+                case ZoneMoved { To: Zone.Exile } moved:
+                    exiled.Add(moved.Object);
+                    break;
+            }
+        return [];
+    }
+
     void ForgetMovedSubjects(ObjectId moved)
     {
         foreach (var delayed in State.DelayedTriggers.Where(x => !x.Repeats && x.When is PhaseEvent).ToList())

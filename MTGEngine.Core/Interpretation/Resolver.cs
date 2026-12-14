@@ -477,6 +477,12 @@ public static class Resolver
             var paid = (filter.Qualifiers.Any(q => q.Quality == "SacrificedThisWay") || filter.Qualifiers.Any(q => q.Quality == "ExiledThisWay") && ctx.Affected is null && ctx.Last is null)
                 && ctx.Bindings?.TryGetValue("#cost", out var cost) == true && cost.Count > 0 ? cost : null;
             var affected = (paid ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value);
+            // "Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts
+            // all cards they exiled this way onto the battlefield": the exiling wasn't the step just before. When nothing the step
+            // before affected is in exile, what this resolution exiled.
+            if (paid is null && filter.Qualifiers.Any(q => q.Quality == "ExiledThisWay") && !affected.Any(id => ctx.State.Object(id)?.Zone == Zone.Exile)
+                && ctx.Game?.ExiledWhileResolving() is { Count: > 0 } exiledEarlier)
+                affected = exiledEarlier.Where(id => ctx.State.Object(id)?.Zone == Zone.Exile);
             // "All other cards revealed this way": the revealed cards except what the step before took from among them.
             if (filter.Qualifiers.Any(q => q is { Vocabulary: "Distinction", Quality: nameof(Distinction.Other) }) && ctx.Affected is not null && ctx.Last is not null && !ReferenceEquals(ctx.Affected, ctx.Last))
                 affected = affected.Except(ctx.Last.Where(x => x.IsObject).Select(x => x.Object.Value));
