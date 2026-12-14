@@ -534,7 +534,8 @@ public sealed class EngineRoundTwoHundredFiftyTwoTests
         game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == crafting), P0);
         game.ResolveStack();
         Assert.Equal(target, game.State.Object(crafting).AttachedTo);
-        Assert.Equal((5, 5), (Traits(game, target).Power, Traits(game, target).Toughness));
+        // (A Glorious Anthem made a creature is one of the creatures its controller controls: it pumps itself, 613.6.)
+        Assert.Equal(card == "Glorious Anthem" ? (6, 6) : (5, 5), (Traits(game, target).Power, Traits(game, target).Toughness));
         Assert.Contains("Construct", Traits(game, target).Subtypes);
     }
 

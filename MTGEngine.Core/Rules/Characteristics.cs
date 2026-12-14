@@ -320,6 +320,16 @@ public sealed record Characteristics(
             }
             bool Reaches((Effect Effect, Selector Objects, GameObject Source) x) => ReachesNow(((ObjectSelector)x.Objects).Filter, x.Source, types, subtypes, supertypes);
         }
+        // 613.6: what a later layer's static reaches is judged on the types the type-changing layer left: "creatures you control
+        // get +1/+1" pumps an enchantment Opalescence made a creature.
+        if (withStatics && obj.Zone == Zone.Battlefield && (!types.SetEquals(card.Types) || !subtypes.SetEquals(card.Subtypes)))
+        {
+            var retyped = obj with { Card = card with { Types = types, Subtypes = subtypes, Supertypes = supertypes } };
+            foreach (var late in StaticEffects(state))
+                if (late.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any } && TypeChangeOf(late.Effect, late.Source) is null
+                    && !statics.Contains(late) && !dependent.Contains(late) && Applies(state, late.Objects, late.Source, retyped))
+                    statics.Add(late);
+        }
         if (loseLandAbilities)
             foreach (var printed in card.Abilities)
                 abilities.Remove(printed);
