@@ -466,6 +466,26 @@ public static class SelfReferenceRepair
     /// "{this} is colorless." on an instant: what the card is, in every zone (a characteristic-defining ability), not a step of
     /// what the spell does.
     /// </summary>
+    /// <summary>
+    /// "At the beginning of each player's first main phase, that player adds {g}{g}", "whenever a player casts a creature spell, that
+    /// player adds {g}": the mana is that player's, not the ability's controller's. (A permanent tapped for mana gives the mana its
+    /// triggered mana abilities add to whoever tapped it as they resolve.)
+    /// </summary>
+    public static List<Ability> ThatPlayerAdds(List<Ability> abilities, string text)
+    {
+        if (text is null || !text.Contains("that player adds", StringComparison.OrdinalIgnoreCase))
+            return abilities;
+        static Effect Theirs(Effect effect) => effect switch
+        {
+            AddMana or ForEachOf { Effect: AddMana } => new PlayerDoes(new PlayerSelector(PlayerKind.ThatPlayer), effect),
+            Conditional { Then: { } then } conditional when Theirs(then) is var wrapped && !ReferenceEquals(wrapped, then) => conditional with { Then = wrapped },
+            _ => effect,
+        };
+        return abilities.Select(ability => ability is TriggeredAbility { Trigger: var trigger } triggered
+            && !(trigger is ObjectEvent { Events: var events } && events.Contains("IsTappedForMana"))
+            ? triggered with { Effect = Theirs(triggered.Effect) } : ability).ToList();
+    }
+
     public static List<Ability> WhatItIs(List<Ability> abilities) =>
         abilities.Select(ability => ability is SpellAbility { Effect: BecomesAspect { Objects: Self, Duration: null, Negated: false } says } ? new StaticAbility(says) : ability).ToList();
 

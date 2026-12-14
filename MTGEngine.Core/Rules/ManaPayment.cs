@@ -160,7 +160,17 @@ public static class ManaPayment
     /// produced". It triggers on a mana ability and only adds mana, so it resolves at once, not on the stack (605.4a).
     /// </summary>
     public static bool IsManaTrigger(TriggeredAbility ability) =>
-        ability is { Trigger: ObjectEvent { Events: var events }, Effect: AddMana } && events.Contains("IsTappedForMana");
+        ability is { Trigger: ObjectEvent { Events: var events }, Effect: var effect } && events.Any(x => x is "IsTappedForMana" or Triggers.AddsManaOfTheChosenColor or Triggers.IsTappedForColorlessMana)
+        && Game.IsManaEffect(effect) && !TargetSlots.Of([effect]).Any();
+
+    /// <summary>The mana a triggered mana ability adds, as it says it: "adds one mana …, and this enchantment deals 1 damage to the player" its first part, "its controller adds" what that player adds.</summary>
+    static AddMana ManaOf(Effect effect) => effect switch
+    {
+        AddMana add => add,
+        PlayerDoes { Effect: var inner } => ManaOf(inner),
+        Sequence { Steps: [var first, ..] } => ManaOf(first),
+        _ => null,
+    };
 
     /// <summary>
     /// The mana the triggered mana abilities add when <paramref name="player"/> taps <paramref name="tapped"/> for one of <paramref name="kinds"/>,
@@ -171,9 +181,14 @@ public static class ManaPayment
     {
         var after = Reducer.Apply(state, new Tapped(tapped.Id));
         List<Color?> extra = [];
-        foreach (var trigger in Triggers.For(new TappedForMana(tapped.Id, player), after, state))
+        // The mana it makes, where it makes one kind ("whenever a basic land is tapped for mana of the chosen color").
+        GameEvent[] events = kinds.Count == 1 ? [new TappedForMana(tapped.Id, player), new ManaAdded(player, kinds[0], 1, tapped.Id)] : [new TappedForMana(tapped.Id, player)];
+        HashSet<(ObjectId, TriggeredAbility)> fired = [];
+        foreach (var trigger in events.SelectMany(x => Triggers.For(x, after, state)))
         {
-            if (!IsManaTrigger(trigger.Ability) || trigger.Ability.If is not null || trigger.Ability.Effect is not AddMana { Options: [var option] } add)
+            if (!fired.Add((trigger.Source.Id, trigger.Ability)))
+                continue;
+            if (!IsManaTrigger(trigger.Ability) || trigger.Ability.If is not null || ManaOf(trigger.Ability.Effect) is not { Options: [var option] })
                 continue;
             switch (option)
             {
