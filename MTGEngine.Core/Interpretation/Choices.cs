@@ -35,6 +35,8 @@ public static class Choices
 
     static readonly ImmutableList<string> _cardTypes = ["Artifact", "Creature", "Enchantment", "Instant", "Land", "Planeswalker", "Sorcery", "Battle", "Kindred"];
 
+    /// <summary>Planeswalker types to offer beyond those in the game: a type is a choice whether or not a planeswalker of it is around.</summary>
+    static readonly ImmutableList<string> _commonPlaneswalkerTypes = ["Jace", "Chandra", "Liliana", "Garruk", "Ajani", "Nissa", "Gideon", "Sorin", "Teferi", "Karn", "Ugin", "Elspeth", "Tezzeret", "Vraska", "Sarkhan", "Nicol Bolas", "Kaya", "Ral", "Tamiyo", "Vivien"];
     static readonly ImmutableList<string> _commonCreatureTypes = ["Human", "Elf", "Goblin", "Zombie", "Soldier", "Wizard", "Warrior", "Knight", "Spirit", "Merfolk", "Vampire", "Dragon", "Angel", "Beast", "Elemental", "Cleric", "Rogue", "Shaman", "Faerie", "Sliver"];
 
     /// <summary>The kind a choice is recorded as: names of any sort as "CardName", land types as "LandType".</summary>
@@ -70,7 +72,8 @@ public static class Choices
                 .SelectMany(x => x.Card.Subtypes.Select(t => (Type: t, Mine: x.Owner == chooser)))
                 .GroupBy(x => x.Type)
                 .OrderByDescending(g => g.Count(x => x.Mine)).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
-                .Select(g => g.Key),
+                .Select(g => g.Key)
+                .Concat(_commonPlaneswalkerTypes),
             "CreatureType" => state.Objects.Values.Where(x => x.Card.IsCreature || x.Card.Types.Contains("Kindred"))
                 .SelectMany(x => x.Card.Subtypes.Select(t => (Type: t, Mine: x.Owner == chooser)))
                 .GroupBy(x => x.Type)
