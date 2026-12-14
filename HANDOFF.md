@@ -24,6 +24,19 @@ The grammar reached 100% in part by generating one literal glyph per leftover cl
 
 ## Where the remaining non-executable cards are blocked
 
+### Intentional exceptions (17 cards, pinned 2026-12-14)
+
+After engine round 755 every corpus card is executable except these 17. They are left blocked **on purpose** (the user's decision, 2026-12-14) and may be circled back to eventually; don't pick them up as ordinary card rounds.
+
+| Group | Cards | What it would take |
+|---|---|---|
+| Ante (9) | Amulet of Quoz, Bronze Tablet, Contract from Below, Darkpact, Demonic Attorney, Jeweled Bird, Rebirth, Tempest Efreet, Timmerian Fiends | an ante zone and the playing-for-ante variant |
+| Dexterity (2) | Chaos Orb, Falling Star | physically flipping a card onto the table; only a random approximation is possible |
+| Subgame (1) | Shahrazad | nested games |
+| Contraptions (1) | Steamflogger Boss | Contraptions, the sprocket deck and assembling |
+| Card data (4) | Apocalypse Chime, City in a Bottle, Golgothian Sylex (each card's original set), Mysterious Tome (back face missing) | importing the data, e.g. from the Scryfall bulk file, which needs the user's OK |
+
+
 From `interpret-report.txt` ("node kinds that are a card's only blocker", 351 kinds, flat tail) and `report.txt`.
 
 | Blocked by | Cards | Layer that has to fix it |
