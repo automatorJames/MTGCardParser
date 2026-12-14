@@ -156,6 +156,17 @@ public sealed partial class Game
 
     static CardDefinition WithStats(CardDefinition card, StatsMod stats)
     {
+        // 707.9d: an exception that sets power or toughness means the copy doesn't have the characteristic-defining ability
+        // that would define it ("its power and toughness are each equal to the number of swamps you control"): a Quicksilver
+        // Gargantuan copying Nightmare is a 7/7, not a 0/0.
+        bool Defines(string which) => which switch
+        {
+            "Power" => stats.Power is Fixed,
+            "Toughness" => stats.Toughness is Fixed,
+            _ => stats.Power is Fixed || stats.Toughness is Fixed,
+        };
+        if (card.Abilities.Any(x => x is StaticAbility { Effect: SetStats { Objects: null or Self } set } && Defines(set.Which)))
+            card = card with { Abilities = card.Abilities.Where(x => x is not StaticAbility { Effect: SetStats { Objects: null or Self } set } || !Defines(set.Which)).ToImmutableList() };
         if (stats.Power is Fixed { Value: var power })
             card = card with { Power = power, PrintedPower = power.ToString() };
         if (stats.Toughness is Fixed { Value: var toughness })
