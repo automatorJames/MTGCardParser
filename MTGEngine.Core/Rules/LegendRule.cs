@@ -6,6 +6,22 @@ namespace MTGEngine.Core;
 /// </summary>
 public sealed partial class Game
 {
+    /// <summary>
+    /// The world rule (704.5m): with two or more world permanents on the battlefield, all but the one that has been a world
+    /// permanent for the shortest time go to their owners' graveyards — all of them, where that's a tie.
+    /// </summary>
+    bool WorldRule()
+    {
+        var worlds = State.Battlefield.Where(x => !x.PhasedOut && Characteristics.Of(State, x).Supertypes?.Contains("World") == true).ToList();
+        if (worlds.Count < 2)
+            return false;
+        var newest = worlds.Max(x => x.Timestamp);
+        var kept = worlds.Count(x => x.Timestamp == newest) == 1 ? worlds.Single(x => x.Timestamp == newest).Id : (ObjectId?)null;
+        foreach (var world in worlds.Where(x => x.Id != kept))
+            MoveToZone(world.Id, Zone.Graveyard);
+        return true;
+    }
+
     /// <summary>Applies the legend rule for each player; whether anything left the battlefield.</summary>
     bool LegendRule()
     {

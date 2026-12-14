@@ -3415,6 +3415,8 @@ public sealed partial class Game
                 changed = true;
             if (LegendRule())
                 changed = true;
+            if (WorldRule())
+                changed = true;
             if (RoleRule())
                 changed = true;
             if (PairSoulbond())
@@ -3437,7 +3439,9 @@ public sealed partial class Game
             var inGame = State.PlayersInGame.ToList();
             if (inGame.Count <= 1)
             {
-                Emit(new GameEnded(inGame.Count == 1 ? inGame[0] : null, "last player standing"));
+                // Once: a later check of a game already over doesn't end it again.
+                if (!State.Over)
+                    Emit(new GameEnded(inGame.Count == 1 ? inGame[0] : null, "last player standing"));
                 return;
             }
 
