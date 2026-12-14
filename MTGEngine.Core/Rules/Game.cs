@@ -116,6 +116,18 @@ public sealed partial class Game
         Rng = new GameRandom(seed);
     }
 
+    /// <summary>
+    /// A triggered ability's intervening "if": its whole effect a condition's ("if you gained life this turn, create …"), or a first
+    /// step's whose result the rest hangs on ("if a creature died this turn, you may pay {1}. If you do, …").
+    /// </summary>
+    static Condition InterveningIf(Effect effect) =>
+        effect switch
+        {
+            Conditional { Else: null, If: var condition } => condition,
+            Sequence { Steps: [Conditional { Else: null, If: var condition }, ..] steps } when steps.Skip(1).All(x => x is Conditional { If: OutcomeCondition }) => condition,
+            _ => null,
+        };
+
     public static Game Start(IReadOnlyList<Deck> decks, IReadOnlyList<IDecisionMaker> agents, int seed = 0, int startingLife = 20, int handSize = 7, bool shuffle = true, bool mulligans = false)
     {
         if (decks.Count != agents.Count || decks.Count < 2)
@@ -3675,8 +3687,9 @@ public sealed partial class Game
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(carried);
                 // "At the beginning of your end step, if you gained life this turn, …": an intervening "if" (the ability's whole effect
                 // is the condition's, with nothing otherwise) is checked as the ability triggers too; false, it doesn't (603.4). A
-                // condition that can't be judged yet is left to the resolution.
-                if (effect is Conditional { Else: null, If: { } intervening })
+                // condition that can't be judged yet is left to the resolution. "…, if a creature died this turn, you may pay {1}. If you
+                // do, …": the rest hangs on what the first step did, so the first step's condition is the whole ability's.
+                if (InterveningIf(effect) is { } intervening)
                 {
                     var asTriggered = new EffectContext(this, controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance),
                         Bindings: bindings?.ToDictionary(x => x.Key, x => x.Value), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } triggeredAbout ? [triggeredAbout] : null, LastAmount: trigger.Amount ?? 0);

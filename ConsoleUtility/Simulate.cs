@@ -110,7 +110,7 @@ static class Simulate
                         resolving = "";
                         break;
                     }
-                    case PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade or ChoiceRecorded:
+                    case PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade:
                         break;
                     case EffectSkipped skipped:
                     {

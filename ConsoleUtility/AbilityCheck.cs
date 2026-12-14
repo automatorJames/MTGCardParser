@@ -61,7 +61,7 @@ static class AbilityCheck
             var began = log.FindIndex(x => x is ResolutionBegan);
             if (began < 0)
                 return null;
-            return !log.Skip(began + 1).Any(x => x is not (ResolutionBegan or Resolved or PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade or ChoiceRecorded or EffectSkipped));
+            return !log.Skip(began + 1).Any(x => x is not (ResolutionBegan or Resolved or PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade or EffectSkipped));
         }
 
         void Add(SortedDictionary<string, List<string>> into, string key, string card)
@@ -81,7 +81,7 @@ static class AbilityCheck
             if (began < 0)
                 return true;
             var ended = log.FindIndex(began, x => x is Resolved r && r.StackId == triggered.Item.Id);
-            return !log.Skip(began + 1).Take((ended < 0 ? log.Count : ended) - began - 1).Any(x => x is not (ResolutionBegan or Resolved or PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade or ChoiceRecorded or EffectSkipped));
+            return !log.Skip(began + 1).Take((ended < 0 ? log.Count : ended) - began - 1).Any(x => x is not (ResolutionBegan or Resolved or PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade or EffectSkipped));
         }
 
         (Game Game, ObjectId Id, Func<CardDefinition, int, Zone, ObjectId> Put) Staged(CardDefinition card)
@@ -249,7 +249,17 @@ static class AbilityCheck
             lines.Add("        " + string.Join("; ", names.Take(12)) + (names.Count > 12 ? "; …" : ""));
         }
         if (outPath is not null)
+        {
             System.IO.File.WriteAllLines(outPath, lines);
+            // Every card by what happened to it, one per line, for comparing one run with another.
+            System.IO.File.WriteAllLines(Path.ChangeExtension(outPath, ".cards.tsv"),
+                idle.Where(x => !x.Key.StartsWith("activated")).SelectMany(x => x.Value.Select(name => $"idle\t{x.Key}\t{name}"))
+                    .Concat(idle.Where(x => x.Key.StartsWith("activated")).SelectMany(x => x.Value.Select(name => $"idle-activated\t{x.Key}\t{name}")))
+                    .Concat(unstacked.SelectMany(x => x.Value.Select(name => $"unstacked\t{x.Key}\t{name}")))
+                    .Concat(silent.SelectMany(x => x.Value.Select(name => $"silent\t{x.Key}\t{name}")))
+                    .Concat(skips.SelectMany(x => x.Value.Select(name => $"skipped\t{x.Key}\t{name}")))
+                    .Distinct().OrderBy(x => x, StringComparer.Ordinal));
+        }
         foreach (var line in lines.Take(1))
             Console.WriteLine(line);
         foreach (var (kind, names) in skips.OrderByDescending(x => x.Value.Count).Take(25))
