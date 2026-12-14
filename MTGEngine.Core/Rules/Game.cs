@@ -2213,7 +2213,13 @@ public sealed partial class Game
     static int EnergyIn(PayMana mana) => mana.Symbols.Count(IsEnergy);
 
     static IEnumerable<Cost> Flatten(IEnumerable<Cost> costs) =>
-        costs.SelectMany(x => x is CompoundCost compound ? Flatten(compound.Parts) : [KeywordAbilities.CostOf(x)]);
+        costs.SelectMany(x => x switch
+        {
+            CompoundCost compound => Flatten(compound.Parts),
+            // "Pay {e}{e}, exile this:": the energy as a cost's symbols, checked and paid as such.
+            ActionCost { Action: PayCost { Cost: PayMana energy, PerEach: null } } when energy.Symbols.Count > 0 && energy.Symbols.All(IsEnergy) => [energy],
+            _ => [KeywordAbilities.CostOf(x)],
+        });
 
     /// <summary>Whether a sacrifice cost takes one permanent ("sacrifice a creature") and not a number of them ("sacrifice two other creatures").</summary>
     static bool SacrificesOne(Sacrifice sacrifice) =>
