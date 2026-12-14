@@ -301,8 +301,11 @@ public static class History
                 bool PutInto(ZoneMoved moved, bool fromBattlefield) =>
                     moved.To == into && (!fromBattlefield || moved.From == Zone.Battlefield) && about(moved.Object, moved.From == Zone.Battlefield && fromBattlefield ? Zone.Battlefield : moved.To)
                     && (intoOwners is null || state.Object(moved.Object) is { } put && intoOwners.Contains(put.Owner));
+                // "If equipped creature didn't deal combat damage this turn" with nothing equipped: there is no such creature, so not.
+                var nobody = named is not null && !named.Any();
                 var count = objectEvent.Events.Sum(name => name switch
                 {
+                    "DidntDealCombatDamageToACreature" or "WasntDealtDamage" or "DidntEnter" when nobody => 0,
                     "PutIntoZone" => events.OfType<ZoneMoved>().Count(x => PutInto(x, false)),
                     "PutIntoZoneFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => PutInto(x, true)),
                     "WasBlockedBy" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Count(b => about(b.Attacker, Zone.Battlefield) && (others is null || others.Contains(b.Blocker)))),
