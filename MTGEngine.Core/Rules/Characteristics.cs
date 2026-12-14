@@ -236,6 +236,9 @@ public sealed record Characteristics(
             subtypes = subtypes.Add("Aura");
         }
         var colors = card.Colors;
+        // A split card anywhere but the stack is both halves' colors (709.4): Fire // Ice in hand is red and blue.
+        if (obj.BothHalves)
+            colors = colors.Union(card.Back.Colors);
         var lost = false;
 
         var temporary = state.Temporary.Where(x => x.Target == obj.Id && x.ActiveIn(state)).ToList();
@@ -413,7 +416,7 @@ public sealed record Characteristics(
                 // ("Each noncreature artifact is …, equal to its mana value": "its" bound to the static's own objects, March of the Machines.)
                 var own = (effect as Animate)?.Objects is ObjectSelector { Binding: { } named } ? named : null;
                 int? Stat(Quantity quantity) => quantity is CharacteristicOf { Of: Reference { Binding: var bound }, Characteristic: "ManaValue" } && (bound is null || bound == own) && obj.Id != source.Id
-                    ? obj.Card.ManaCost.ManaValue
+                    ? obj.ManaValue
                     : Quantities.Evaluate(quantity, snap);
                 if (stats.Power is not null && Stat(stats.Power) is { } p) power = p;
                 if (stats.Toughness is not null && Stat(stats.Toughness) is { } t) toughness = t;

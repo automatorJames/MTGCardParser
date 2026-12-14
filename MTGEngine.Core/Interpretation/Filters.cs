@@ -500,9 +500,9 @@ public static class Filters
             "TokenWord" => qualifier.Quality == "Token" ? obj.IsToken : false,
             "ManaValueParity" => qualifier.Quality switch
             {
-                "Even" => obj.Card.ManaCost.ManaValue % 2 == 0,
-                "Odd" => obj.Card.ManaCost.ManaValue % 2 != 0,
-                "Chosen" => source is { } paritySource && state.Object(paritySource)?.Chosen("OddOrEven") is { } parity && (obj.Card.ManaCost.ManaValue % 2 == 0) == (parity == "Even"),
+                "Even" => obj.ManaValue % 2 == 0,
+                "Odd" => obj.ManaValue % 2 != 0,
+                "Chosen" => source is { } paritySource && state.Object(paritySource)?.Chosen("OddOrEven") is { } parity && (obj.ManaValue % 2 == 0) == (parity == "Even"),
                 _ => false,
             },
             "CounterKind" => true,
@@ -954,9 +954,9 @@ public static class Filters
                     return shares.Characteristic switch
                     {
                         "Name" => SameName(other, obj),
-                        "ManaValue" => other.Card.ManaCost.ManaValue == obj.Card.ManaCost.ManaValue,
+                        "ManaValue" => other.ManaValue == obj.ManaValue,
                         "Color" => traits.Colors.Overlaps(theirs.Colors),
-                        "ColorOrManaValue" => traits.Colors.Overlaps(theirs.Colors) || other.Card.ManaCost.ManaValue == obj.Card.ManaCost.ManaValue,
+                        "ColorOrManaValue" => traits.Colors.Overlaps(theirs.Colors) || other.ManaValue == obj.ManaValue,
                         "CreatureType" => traits.Subtypes.Where(x => !Characteristics.IsLandType(x)).Any(theirs.Subtypes.Contains),
                         "CardType" or "PermanentType" => traits.Types.Overlaps(theirs.Types),
                         // "Target permanent an opponent controls that shares one of those types with it" after "target artifact,
@@ -1019,7 +1019,7 @@ public static class Filters
             "Power" => traits.Power,
             "Toughness" => traits.Toughness,
             // A spell on the stack counts its X as the value chosen for it ("counter target spell with mana value 2 or less"); elsewhere X is 0.
-            "ManaValue" => obj.Card.ManaCost.ManaValue + (obj.Zone == Zone.Stack ? obj.Card.ManaCost.X * obj.XPaid : 0),
+            "ManaValue" => obj.ManaValue + (obj.Zone == Zone.Stack ? obj.Card.ManaCost.X * obj.XPaid : 0),
             // "With power greater than its base power".
             "BasePower" => traits.BasePower ?? obj.Card.Power ?? 0,
             "BaseToughness" => traits.BaseToughness ?? obj.Card.Toughness ?? 0,

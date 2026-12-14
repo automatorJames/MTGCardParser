@@ -173,7 +173,7 @@ public sealed partial class Game
         if (tops.Count == 0)
             return;
         Emit(new Revealed(tops.Select(x => x.Top).ToImmutableList()));
-        var values = tops.Select(x => (x.Player, Value: State.Object(x.Top).Card.ManaCost.ManaValue)).ToList();
+        var values = tops.Select(x => (x.Player, Value: State.Object(x.Top).ManaValue)).ToList();
         var greatest = values.Max(x => x.Value);
         if (values.Count(x => x.Value == greatest) > 1)
             return;

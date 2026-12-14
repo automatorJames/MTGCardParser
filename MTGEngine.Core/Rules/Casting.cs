@@ -404,8 +404,8 @@ public sealed partial class Game
         if (options.Contains(EvidenceOfTargetsOption))
         {
             // More than the graveyard can cover: targets are let go, the last ones first, as far as their slots allow.
-            int Evidence() => targets.Where(t => t.IsObject).Select(t => State.Object(t.Object.Value)).Where(t => t is { Zone: Zone.Battlefield }).Sum(t => t.Card.ManaCost.ManaValue);
-            var evidenceAvailable = State.Player(player).Graveyard.Where(g => g != id).Sum(g => State.Object(g)?.Card.ManaCost.ManaValue ?? 0);
+            int Evidence() => targets.Where(t => t.IsObject).Select(t => State.Object(t.Object.Value)).Where(t => t is { Zone: Zone.Battlefield }).Sum(t => t.ManaValue);
+            var evidenceAvailable = State.Player(player).Graveyard.Where(g => g != id).Sum(g => State.Object(g)?.ManaValue ?? 0);
             while (Evidence() > evidenceAvailable && Enumerable.Range(0, targetCounts.Count).LastOrDefault(i => targetCounts[i] > (slots[i].UpTo ? 0 : 1), -1) is var letGo and >= 0)
             {
                 targets = targets.RemoveAt(targetCounts.Take(letGo + 1).Sum() - 1);
@@ -673,7 +673,7 @@ public sealed partial class Game
                     AlternativeCost direct => direct,
                     // "You may pay {x} rather than pay the mana cost for samurai spells you cast, where x is that spell's mana value" (Kentaro).
                     StaticAbility { Effect: LetVariable { Definition: CharacteristicOf { Characteristic: "ManaValue" }, Effect: AlternativeCostOffer { Alternative: { Cost: PayMana { Symbols: ["{x}"] }, Replaces: "Mana", Spells: ObjectSelector } alt } } } =>
-                        alt with { Cost = new PayMana([$"{{{obj.Card.ManaCost.ManaValue}}}"]) },
+                        alt with { Cost = new PayMana([$"{{{obj.ManaValue}}}"]) },
                     _ => null,
                 };
                 if (granted is null)
@@ -766,7 +766,7 @@ public sealed partial class Game
             return [];
         var emerge = ManaCost.Parse(string.Concat(symbols.Symbols));
         return State.Battlefield.Where(x => x.Controller == player && Characteristics.Of(State, x).IsCreature
-                && ManaPayment.CanPay(State, player, CostToCast(obj, player, emerge.AdjustGeneric(-x.Card.ManaCost.ManaValue).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj)))
+                && ManaPayment.CanPay(State, player, CostToCast(obj, player, emerge.AdjustGeneric(-x.ManaValue).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj)))
             .ToImmutableList();
     }
 
@@ -781,7 +781,7 @@ public sealed partial class Game
         var eaten = State.Object(picked.Object.Value);
         if (eaten is null || !Sacrifice(player, eaten.Id, "Emerge"))
             return false;
-        mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)).AdjustGeneric(-eaten.Card.ManaCost.ManaValue));
+        mana = mana.Plus(ManaCost.Parse(string.Concat(symbols.Symbols)).AdjustGeneric(-eaten.ManaValue));
         return true;
     }
 
@@ -956,7 +956,7 @@ public sealed partial class Game
 
     /// <summary>What a card counts toward collected evidence: its mana value, or its black mana symbols.</summary>
     internal static int EvidenceValue(CollectEvidence evidence, GameObject card) =>
-        evidence.Measure == "BlackManaSymbols" ? BlackSymbols(card.Card.ManaCost) : card.Card.ManaCost.ManaValue;
+        evidence.Measure == "BlackManaSymbols" ? BlackSymbols(card.Card.ManaCost) : card.ManaValue;
 
     public static int BlackSymbols(ManaCost cost) =>
         cost.Colored.GetValueOrDefault(Color.Black) + cost.Hybrid.Count(h => h.Contains(Color.Black)) + cost.TwoOrColors.Count(c => c == Color.Black)
@@ -1782,7 +1782,7 @@ public sealed partial class Game
                     case KeywordAction { Actions: [{ Keyword: "Blight" }] }:
                         return State.Battlefield.Any(x => x.Controller == player && Characteristics.Of(State, x).IsCreature);
                     case KeywordAction { Actions: [{ Keyword: "CollectEvidence", Amount: Fixed { Value: var needed } }] }:
-                        return State.Player(player).Graveyard.Where(id => id != spell).Sum(id => State.Object(id)?.Card.ManaCost.ManaValue ?? 0) >= needed;
+                        return State.Player(player).Graveyard.Where(id => id != spell).Sum(id => State.Object(id)?.ManaValue ?? 0) >= needed;
                     case Sacrifice { Objects: Self }:
                         return self is { Zone: Zone.Battlefield };
                     case Exert { Objects: null or Self }:

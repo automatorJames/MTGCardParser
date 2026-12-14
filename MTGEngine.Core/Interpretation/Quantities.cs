@@ -423,7 +423,7 @@ public static class Quantities
             // "For each additional {1}{g} you paid": the times an additional cost paid any number of times was (Game.PlanAdditional).
             // "The mana value of the exiled card used to craft it", "the total power of the exiled cards used to craft it".
             case Special { Kind: "ManaValueOfCraftMaterials" }:
-                return CraftMaterials(ctx).Sum(x => x.Card.ManaCost.ManaValue);
+                return CraftMaterials(ctx).Sum(x => x.ManaValue);
             case Special { Kind: "TotalPowerOfCraftMaterials" }:
                 return CraftMaterials(ctx).Sum(x => x.Card.Power ?? 0);
             case Special { Kind: "TimesAdditionalCostPaid" }:
@@ -676,7 +676,7 @@ public static class Quantities
                     "Name" or "Names" => objects.Select(x => x.Card.Name).Distinct().Count(),
                     // Domain: Plains, Island, Swamp, Mountain and Forest among them.
                     "BasicLandTypes" or "BasicLandType" => objects.SelectMany(x => Characteristics.Of(ctx.State, x).Subtypes).Where(_basicLandTypes.Contains).Distinct().Count(),
-                    "ManaValues" or "ManaValue" => objects.Select(x => x.Card.ManaCost.ManaValue).Distinct().Count(),
+                    "ManaValues" or "ManaValue" => objects.Select(x => x.ManaValue).Distinct().Count(),
                     // "Each different mana cost among nonland cards": {2}{B} and {1}{B}{B} are different, the order of symbols isn't.
                     "ManaCosts" or "ManaCost" => objects.Select(x => CostKey(x.Card.ManaCost)).Distinct().Count(),
                     "Power" or "Powers" => objects.Select(x => Characteristics.Of(ctx.State, x).Power).Distinct().Count(),
@@ -1008,8 +1008,8 @@ public static class Conditions
                         .Where(x => x is not null && x.Card.IsCreature).ToList();
                     if (pool.Count == 0)
                         return false;
-                    var extremeMv = extreme.Which is "Least" or "Fewest" or "Lowest" ? pool.Min(o => o.Card.ManaCost.ManaValue) : pool.Max(o => o.Card.ManaCost.ManaValue);
-                    return testedObj.Card.ManaCost.ManaValue == extremeMv;
+                    var extremeMv = extreme.Which is "Least" or "Fewest" or "Lowest" ? pool.Min(o => o.ManaValue) : pool.Max(o => o.ManaValue);
+                    return testedObj.ManaValue == extremeMv;
                 }
                 int Measure(PlayerId p) => extreme.Characteristic switch
                 {

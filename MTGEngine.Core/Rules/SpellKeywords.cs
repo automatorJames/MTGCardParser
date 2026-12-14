@@ -166,7 +166,7 @@ public sealed partial class Game
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Replicate"), new CopySpell(new Self(), new Fixed(replicated), NewTargets: true)), null, controller);
         for (var cascades = (spell.Card.Keywords.Contains("Cascade") ? 1 : 0) + granted.Count(x => x.Keyword == "Cascade"); cascades > 0; cascades--)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Cascade"),
-                new KeywordAction([new KeywordInstance("Cascade", Amount: new Fixed(spell.Card.ManaCost.ManaValue - 1))])), null, controller);
+                new KeywordAction([new KeywordInstance("Cascade", Amount: new Fixed(spell.ManaValue - 1))])), null, controller);
     }
 
     /// <summary>

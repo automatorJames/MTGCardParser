@@ -78,6 +78,12 @@ public sealed record GameObject(
 
     public bool IsToken => Card.IsToken;
 
+    /// <summary>Whether this is a split card with both halves' characteristics: anywhere but the stack, or cast fused (709.4).</summary>
+    public bool BothHalves => Card.Layout == CardLayout.Split && Card.Back is not null && !Transformed && (Zone != Zone.Stack || WasCastWith("Fused"));
+
+    /// <summary>Its mana value: a split card's is both halves' together, but on the stack (709.4).</summary>
+    public int ManaValue => BothHalves ? Card.ManaCost.ManaValue + Card.Back.ManaCost.ManaValue : Card.ManaCost.ManaValue;
+
     public bool OnBattlefield => Zone == Zone.Battlefield;
 
     public override string ToString() => $"{Card.Name}{Id}";

@@ -309,7 +309,7 @@ public static class KeywordActions
                         var card = ctx.State.Object(top);
                         if (game.Decide(new YesNo(player, $"Clash: put {card.Card.Name} on the bottom of your library?")).Yes)
                             game.MoveToZone(top, Zone.Library, position: int.MaxValue);
-                        return card.Card.ManaCost.ManaValue;
+                        return card.ManaValue;
                     }
                     var mine = Reveal(ctx.Controller);
                     var theirs = Reveal(opponent);
@@ -331,7 +331,7 @@ public static class KeywordActions
                     while (ctx.State.Player(ctx.Controller).Library is [var top, ..])
                     {
                         game.MoveToZone(top, Zone.Exile);
-                        if (ctx.State.Object(top) is { } card && !card.Card.IsLand && card.Card.ManaCost.ManaValue <= amount)
+                        if (ctx.State.Object(top) is { } card && !card.Card.IsLand && card.ManaValue <= amount)
                         {
                             found = top;
                             break;

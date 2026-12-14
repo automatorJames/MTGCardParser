@@ -85,12 +85,12 @@ public static class Keywords
             _ when quality.StartsWith(OfType, StringComparison.Ordinal) => theirs.Subtypes.Contains(quality[OfType.Length..]),
             _ when Colors.OfName(quality) is { } color => theirs.Colors.Contains(color),
             // "Protection from each mana value other than the chosen number" (Haktos the Unscarred).
-            "EachManaValueOtherThanTheChosenNumber" => int.TryParse(holder?.Chosen("Number"), out var spared) && source.Card.ManaCost.ManaValue != spared,
+            "EachManaValueOtherThanTheChosenNumber" => int.TryParse(holder?.Chosen("Number"), out var spared) && source.ManaValue != spared,
             // "From each mana value of the chosen quality": odd or even, as chosen for the permanent that has it.
-            "EachManaValueOfTheChosenQuality" => holder?.Chosen("OddOrEven") is { } parity && (source.Card.ManaCost.ManaValue % 2 == 0) == (parity == "Even"),
+            "EachManaValueOfTheChosenQuality" => holder?.Chosen("OddOrEven") is { } parity && (source.ManaValue % 2 == 0) == (parity == "Even"),
             // "From mana value 3 or greater."
-            _ when quality.StartsWith("ManaValue", StringComparison.Ordinal) && quality.EndsWith("OrGreater", StringComparison.Ordinal) && int.TryParse(quality["ManaValue".Length..^"OrGreater".Length], out var least) => source.Card.ManaCost.ManaValue >= least,
-            _ when quality.StartsWith("ManaValue", StringComparison.Ordinal) && quality.EndsWith("OrLess", StringComparison.Ordinal) && int.TryParse(quality["ManaValue".Length..^"OrLess".Length], out var most) => source.Card.ManaCost.ManaValue <= most,
+            _ when quality.StartsWith("ManaValue", StringComparison.Ordinal) && quality.EndsWith("OrGreater", StringComparison.Ordinal) && int.TryParse(quality["ManaValue".Length..^"OrGreater".Length], out var least) => source.ManaValue >= least,
+            _ when quality.StartsWith("ManaValue", StringComparison.Ordinal) && quality.EndsWith("OrLess", StringComparison.Ordinal) && int.TryParse(quality["ManaValue".Length..^"OrLess".Length], out var most) => source.ManaValue <= most,
             // "From non-Human creatures", "from non-Spirit creatures".
             _ when quality.StartsWith("Non", StringComparison.Ordinal) && quality.EndsWith("Creatures", StringComparison.Ordinal) && quality.Length > 12 =>
                 theirs.IsCreature && quality[3..^9] is var excluded && !theirs.Subtypes.Contains(excluded) && !theirs.Types.Contains(excluded) && theirs.Supertypes?.Contains(excluded) != true,

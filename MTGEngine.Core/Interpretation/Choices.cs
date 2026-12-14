@@ -126,7 +126,7 @@ public static class Choices
                 return Filters.HasName(obj, holder?.Chosen("CardName")) || Filters.HasName(obj, holder?.Chosen(SecondCardName));
             // "With mana value of the chosen quality": odd or even, zero being even.
             case "OfTheChosenQuality":
-                return holder?.Chosen("OddOrEven") is { } parity && (obj.Card.ManaCost.ManaValue % 2 == 0) == (parity == "Even");
+                return holder?.Chosen("OddOrEven") is { } parity && (obj.ManaValue % 2 == 0) == (parity == "Even");
             default:
                 return null;
         }
