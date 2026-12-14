@@ -2997,6 +2997,12 @@ public static class Interpreter
                     // A planeswalker entering as a copy enters with the copied loyalty (it entered as what it was, with none).
                     if (copy.Verb == "EntersAs" && copied.IsPlaneswalker && copied.Loyalty is { } startingLoyalty && game.State.Object(id)?.CountersOf("loyalty") == 0)
                         game.Emit(new CountersChanged(id, "loyalty", startingLoyalty));
+                    // Likewise "this creature enters with three +1/+1 counters on it": the copied card's, as the copy enters (614.1c).
+                    if (copy.Verb == "EntersAs")
+                        foreach (var entering in copied.Abilities.OfType<ReplacementAbility>())
+                            if (entering.Effect is EntersBattlefield { Objects: null or Self, If: null, Duration: null, With: { Count: > 0 } with } && with.All(x => x is PutCounters { Objects: null or Self }))
+                                foreach (var counters in with)
+                                    Execute(counters, ctx with { Source = id, Last = [TargetRef.Of(id)], TriggerSubject = null });
                     // "It" in what the copy differs in is the copy, not what the trigger is about.
                     foreach (var exception in rest)
                         Execute(exception, ctx with { Source = id, Last = [TargetRef.Of(id)], TriggerSubject = ctx.TriggerSubject is null ? null : TargetRef.Of(id) });
