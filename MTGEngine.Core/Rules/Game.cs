@@ -574,6 +574,8 @@ public sealed partial class Game
         var times = extra.Count == "Two" ? 2 : 1;
         for (var i = 0; i < times; i++)
             _turnSteps.InsertRange(at + 1, steps);
+        // The turn's steps aren't state: the log says what was added, for whoever reads it.
+        Emit(new Note($"{(source is { } by && State.Object(by) is { } adder ? adder.Card.Name : "an effect")} adds {(times == 2 ? "two " : "")}{extra.Phase} to this turn"));
         // "At the beginning of that combat": which of the turn's combats this one will be.
         if (steps[0] == Step.BeginCombat)
             AddedCombat = (State.Turn, source, _turnSteps.Take(at + 1).Count(x => x == Step.BeginCombat) + 1);

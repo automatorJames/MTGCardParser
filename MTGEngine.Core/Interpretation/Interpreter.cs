@@ -2581,7 +2581,11 @@ public static class Interpreter
                 var extraTurns = extra.Count is null ? 1 : Math.Clamp(Quantities.Evaluate(extra.Count, ctx) ?? 0, 0, 64);
                 foreach (var player in Resolver.Players(extra.Player, ctx))
                     for (var i = 0; i < extraTurns; i++)
+                    {
                         game.ExtraTurns.Enqueue(player);
+                        // The queue of turns isn't state: the log says one was added, for whoever reads it.
+                        game.Emit(new Note($"{player} will take an extra turn"));
+                    }
                 return ctx;
             }
 
