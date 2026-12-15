@@ -2,10 +2,28 @@ namespace MTGEngine.Core;
 
 /// <summary>A modal effect: "choose one —" and its bullet modes, which the lowering gives as a ChooseModes effect followed by Mode abilities on the next lines.</summary>
 /// <param name="Unchosen">"Choose one that hasn't been chosen —": "NeverChosen", or "NotChosenThisTurn" where only this turn's choices are spent.</param>
-public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes, Condition InsteadIf = null, string InsteadCount = null, string Unchosen = null) : Effect;
+/// <param name="Texts">Each mode's printed text, where every one is known: what a player choosing a mode is shown.</param>
+public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes, Condition InsteadIf = null, string InsteadCount = null, string Unchosen = null, ImmutableList<string> Texts = null) : Effect;
 
 public static class Modal
 {
+    /// <summary>The printed line each bullet came from (CardDefinition.From notes it as the card's lines are read).</summary>
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Mode, string> LineText = new();
+
+    /// <summary>The modes' printed texts, "• " and all, as a player choosing is shown them; null unless every mode's is known.</summary>
+    static ImmutableList<string> TextsOf(List<Mode> modes)
+    {
+        var texts = new List<string>();
+        foreach (var mode in modes)
+        {
+            if (!LineText.TryGetValue(mode, out var text) || string.IsNullOrWhiteSpace(text))
+                return null;
+            text = text.TrimStart('•', '+', ' ');
+            texts.Add(text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text);
+        }
+        return texts.ToImmutableList();
+    }
+
     /// <summary>The abilities with each ChooseModes effect replaced by a <see cref="ModalEffect"/> holding the Mode abilities that follow it.</summary>
     public static IEnumerable<Ability> Rewrite(IEnumerable<Ability> abilities)
     {
@@ -26,7 +44,8 @@ public static class Modal
                 }
                 if (bullets.Count > 0)
                 {
-                    yield return new SpellAbility(new ModalEffect(costed == "Tiered" ? "One" : "OneOrMore", WithDistinctBindings(bullets)));
+                    var bulletTexts = TextsOf(bullets);
+                    yield return new SpellAbility(new ModalEffect(costed == "Tiered" ? "One" : "OneOrMore", WithDistinctBindings(bullets), Texts: bulletTexts));
                     i = next - 1;
                 }
                 continue;
@@ -76,7 +95,8 @@ public static class Modal
                 continue;
             }
 
-            var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes), instead?.If, instead?.Count, choose.Unchosen);
+            var texts = TextsOf(modes);
+            var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes), instead?.If, instead?.Count, choose.Unchosen, texts);
             yield return WithEffect(ability, modal);
             if (limits is not null)
                 yield return limits;

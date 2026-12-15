@@ -115,7 +115,7 @@ public sealed class EngineRoundTwoHundredSeventyTwoTests
     {
         var (game, me, _) = Started();
         var bolt = Exiled(game, "Rift Bolt", 2);
-        me.Mode = "RemoveCounters";
+        me.Mode = "Remove";
         me.Prefer.Add(TargetRef.Of(bolt));
         me.Prefer.Add(TargetRef.Of(P1));
 
@@ -142,7 +142,7 @@ public sealed class EngineRoundTwoHundredSeventyTwoTests
     {
         var (game, me, _) = Started(yes: false);
         var bolt = Exiled(game, "Rift Bolt", 1);
-        me.Mode = "RemoveCounters";
+        me.Mode = "Remove";
         me.Prefer.Add(TargetRef.Of(bolt));
 
         Cast(game, "Fury Charm");
@@ -163,7 +163,7 @@ public sealed class EngineRoundTwoHundredSeventyTwoTests
     {
         var (game, me, _) = Started();
         var ephemeron = Exiled(game, "Errant Ephemeron", 1);
-        me.Mode = "RemoveCounters";
+        me.Mode = "Remove";
         me.Prefer.Add(TargetRef.Of(ephemeron));
 
         Cast(game, "Fury Charm");
@@ -196,7 +196,7 @@ public sealed class EngineRoundTwoHundredSeventyTwoTests
         Assert.Equal(1, Time(game, bolt));
 
         // In response, Jhoira's Timebug puts another time counter on it.
-        me.Mode = "PutCounters";
+        me.Mode = "Put";
         me.Prefer.Add(TargetRef.Of(bolt));
         Activate(game, timebug);
         game.ResolveStack(1);
@@ -262,7 +262,7 @@ public sealed class EngineRoundTwoHundredSeventyTwoTests
         var bears = Exiled(game, "Grizzly Bears", 2);
         var watcher = Put(game, Cards.Named("Aven Riftwatcher"), 0);
         Settle(game);
-        me.Mode = "RemoveCounters";
+        me.Mode = "Remove";
         me.Prefer.Add(TargetRef.Of(bolt));
 
         Cast(game, "Fury Charm");
@@ -284,7 +284,7 @@ public sealed class EngineRoundTwoHundredSeventyTwoTests
     {
         var (game, me, _) = Started();
         var bolt = Exiled(game, "Rift Bolt", 1);
-        me.Mode = "PutCounters";
+        me.Mode = "Put";
         me.Prefer.Add(TargetRef.Of(bolt));
 
         Put(game, Cards.Named("Shivan Sand-Mage"), 0);
@@ -315,7 +315,7 @@ public sealed class EngineRoundTwoHundredSeventyTwoTests
         var bears = Exiled(game, "Grizzly Bears", 3);
         var watcher = Put(game, Cards.Named("Aven Riftwatcher"), 0);
         Settle(game);
-        me.Mode = "RemoveCounters";
+        me.Mode = "Remove";
 
         Cast(game, "Dust of Moments");
         game.ResolveStack(1);
@@ -354,7 +354,7 @@ public sealed class EngineRoundTwoHundredSeventyTwoTests
         var timebug = Put(game, Cards.Named("Jhoira's Timebug"), 0);
         var mine = Exiled(game, "Ancestral Vision", 1);
         var theirs = Exiled(game, "Rift Bolt", 1, player: 1);
-        me.Mode = "RemoveCounters";
+        me.Mode = "Remove";
         me.Prefer.Add(TargetRef.Of(mine));
         me.Prefer.Add(TargetRef.Of(P0));
         var hand = game.P0().Hand.Count;
@@ -470,7 +470,7 @@ public sealed class EngineRoundTwoHundredSeventyTwoTests
     {
         var (game, me, _) = Started();
         var bolt = Exiled(game, "Rift Bolt", 1);
-        me.Mode = "RemoveCounters";
+        me.Mode = "Remove";
         me.Prefer.Add(TargetRef.Of(bolt));
         me.Prefer.Add(TargetRef.Of(P1));
 
@@ -486,7 +486,7 @@ public sealed class EngineRoundTwoHundredSeventyTwoTests
     {
         var (game, me, _) = Started();
         var bolt = Exiled(game, "Rift Bolt", 1);
-        me.Mode = "PutCounters";
+        me.Mode = "Put";
         me.Prefer.Add(TargetRef.Of(bolt));
 
         Cast(game, "Clockspinning");

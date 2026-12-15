@@ -35,7 +35,7 @@ public sealed record CardDefinition(
         var cost = ManaCost.Parse(info.ManaCost);
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, WithoutCastingReminders(line)))))))).Select(Unwrap))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).Select(NoteModeTexts).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, WithoutCastingReminders(line)))))))).Select(Unwrap))
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             // "Permanents enter tapped this turn" on an instant or sorcery is set up as the spell resolves too.
@@ -268,6 +268,15 @@ public sealed record CardDefinition(
     /// "• Sacrifice a creature. {this} deals damage equal to that creature's power to any target.": the sentences of a
     /// bullet after its first are part of that mode, not spell abilities that happen whichever mode is chosen.
     /// </summary>
+    /// <summary>"• Destroy target artifact.": the bullet's printed text, noted for what a player choosing modes is shown (Modal.LineText).</summary>
+    static LineRules NoteModeTexts(LineRules line)
+    {
+        if (line.Text is { } text)
+            foreach (var mode in line.Abilities.OfType<Mode>())
+                Modal.LineText.AddOrUpdate(mode, text);
+        return line;
+    }
+
     static LineRules FoldIntoMode(LineRules line)
     {
         // "• Put a +1/+1 counter on Riku. It gains trample until end of turn.": on a permanent the sentence after the mode's first is

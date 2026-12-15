@@ -1520,7 +1520,8 @@ public sealed partial class Game
         HashSet<int> spent = [];
         if (modal.Unchosen is { } unchosen && source is { } chooser)
             spent.UnionWith(_modesSpent.Where(x => x.Source == chooser && (unchosen != "NotChosenThisTurn" || x.Turn == State.Turn)).Select(x => x.Mode));
-        var options = modal.Modes.Select(m => Interpreter.Describe(m.Effect)).ToImmutableList();
+        // "• Gain control of all creatures with power 3 or less until end of turn. …": the mode as printed, where it's known.
+        var options = modal.Texts is { } printed && printed.Count == modal.Modes.Count ? printed : modal.Modes.Select(m => Interpreter.Describe(m.Effect)).ToImmutableList();
         // "Choose up to five {p} worth of modes. You may choose the same mode more than once": modes while the pawprints
         // last, done in the order printed, one chosen again done again with targets of its own.
         if (count == "UpToFivePawprints")
