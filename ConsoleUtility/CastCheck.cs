@@ -14,12 +14,16 @@ namespace ConsoleUtility;
 /// </summary>
 static class CastCheck
 {
-    /// <summary>Takes as much as it may: every target it can (the opponent's first), yes to every question, the largest number; passes priority.</summary>
-    internal sealed class EagerAgent : IDecisionMaker
+    /// <summary>
+    /// Takes as much as it may: every target it can (the opponent's first), yes to every question, the largest number; passes priority.
+    /// With <paramref name="lastMode"/>, the last of a spell's modes rather than the first.
+    /// </summary>
+    internal sealed class EagerAgent(bool lastMode = false) : IDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision) =>
             decision switch
             {
+                ChooseOne one when lastMode && one.Prompt.StartsWith("Choose a mode", StringComparison.Ordinal) => DecisionResponse.Choose(one.Options.Count - 1),
                 ChooseTargets targets => DecisionResponse.Of(targets.Candidates
                     .OrderBy(x => x.IsPlayer ? (x.Player == targets.Player ? 3 : 1) : state.Object(x.Object.Value)?.Controller == targets.Player ? 2 : 0)
                     .Take(targets.Max)),
@@ -41,10 +45,10 @@ static class CastCheck
     /// A game with every color of mana and creatures, artifacts, enchantments, graveyard and hand cards on both sides,
     /// and the way to add a card to it.
     /// </summary>
-    internal static (Game Game, Func<CardDefinition, int, Zone, ObjectId> Put) Board()
+    internal static (Game Game, Func<CardDefinition, int, Zone, ObjectId> Put) Board(bool lastMode = false)
     {
         var library = _basics.SelectMany(name => Enumerable.Repeat(Basic(name), 4)).ToImmutableList();
-        var game = Game.Start([new Deck("A", library), new Deck("B", library)], [new EagerAgent(), new EagerAgent()], seed: 1, handSize: 0, shuffle: false);
+        var game = Game.Start([new Deck("A", library), new Deck("B", library)], [new EagerAgent(lastMode), new EagerAgent()], seed: 1, handSize: 0, shuffle: false);
         ObjectId Put(CardDefinition definition, int player, Zone zone)
         {
             var id = new ObjectId(game.State.NextObjectId);
@@ -87,7 +91,8 @@ static class CastCheck
         return (game, Put);
     }
 
-    public static void Run(string rulesPath, string outPath)
+    /// <param name="lastMode">Modal cards only, each cast choosing its last mode: the modes a first-option caster never reaches.</param>
+    public static void Run(string rulesPath, string outPath, bool lastMode = false)
     {
         var cards = File.ReadLines(rulesPath)
             .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -95,6 +100,7 @@ static class CastCheck
             .Where(card => card.AllLines.All(line => line.EngineClosed && !line.Abilities.SelectMany(InterpreterSupport.Unsupported).Any()))
             .Select(CardDefinition.From)
             .Where(x => !x.IsLand && x.Types.Count > 0)
+            .Where(x => !lastMode || x.Abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is ModalEffect)))
             .ToList();
 
         List<string> offeredNotCast = [], threw = [], notOffered = [], skipped = [], noEffect = [];
@@ -107,7 +113,7 @@ static class CastCheck
             if (n % 1000 == 0)
                 Console.Error.WriteLine($"{n:N0} cards, {clock.Elapsed.TotalSeconds:F0}s");
             var started = clock.Elapsed;
-            var (game, Put) = Board();
+            var (game, Put) = Board(lastMode);
             try
             {
                 var id = Put(card, 0, Zone.Hand);

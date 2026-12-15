@@ -743,6 +743,9 @@ public static class Interpreter
                     }
                     var targets = portion.To is null ? (ctx.TriggerSubject is { } subject ? [subject] : ctx.Last ?? [])
                         : portion.To is Reference { Text: "itself" or "themselves" or "himself" or "herself" } ? Resolver.Targets(portion.To, own)
+                        // "Each creature deals 1 damage to its controller": the controller of the one dealing it.
+                        : each && source is { } dealing && portion.To is PlayerSelector { Kind: PlayerKind.ControllerOf or PlayerKind.OwnerOf, Of: Reference { Binding: null } or Self } whose
+                            && game.State.Object(dealing) is { } dealingObject ? [TargetRef.Of(whose.Kind == PlayerKind.ControllerOf ? dealingObject.Controller : dealingObject.Owner)]
                         // "… to the other": of two that each deal damage, the one that isn't dealing.
                         : each && sources.Count == 2 && portion.To is ObjectSelector { Quantifier: Quantifier.Rest } && source is { } mine ? sources.Where(x => x != mine).Select(TargetRef.Of).ToImmutableList()
                         : Resolver.Targets(portion.To, ctx);

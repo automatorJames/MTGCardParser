@@ -1521,6 +1521,8 @@ public sealed partial class Game
         if (modal.Unchosen is { } unchosen && source is { } chooser)
             spent.UnionWith(_modesSpent.Where(x => x.Source == chooser && (unchosen != "NotChosenThisTurn" || x.Turn == State.Turn)).Select(x => x.Mode));
         // "• Gain control of all creatures with power 3 or less until end of turn. …": the mode as printed, where it's known.
+        // "An opponent chooses one —": the opponent chooses the mode (two players: the one opponent).
+        var modeChooser = modal.Chooser is PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.TargetOpponent } && State.OpponentsOf(player).Select(x => (PlayerId?)x).FirstOrDefault() is { } other ? other : player;
         var options = modal.Texts is { } printed && printed.Count == modal.Modes.Count ? printed : modal.Modes.Select(m => Interpreter.Describe(m.Effect)).ToImmutableList();
         // "Choose up to five {p} worth of modes. You may choose the same mode more than once": modes while the pawprints
         // last, done in the order printed, one chosen again done again with targets of its own.
@@ -1534,7 +1536,7 @@ public sealed partial class Game
                 var affordable = Enumerable.Range(0, modal.Modes.Count).Where(m => Price(m) <= budget && TargetsAvailable(TargetSlots.Of([modal.Modes[m].Effect]).ToList(), player, source)).ToList();
                 if (affordable.Count == 0 || picked.Count > 0 && !Decide(new YesNo(player, "Choose another mode?")).Yes)
                     break;
-                var mode = affordable[Math.Clamp(Decide(new ChooseOne(player, $"Choose a mode ({budget} left to spend)", affordable.Select(m => options[m]).ToImmutableList())).Index, 0, affordable.Count - 1)];
+                var mode = affordable[Math.Clamp(Decide(new ChooseOne(modeChooser, $"Choose a mode ({budget} left to spend)", affordable.Select(m => options[m]).ToImmutableList())).Index, 0, affordable.Count - 1)];
                 picked.Add(mode);
                 budget -= Price(mode);
             }
@@ -1558,7 +1560,7 @@ public sealed partial class Game
                 break;
             if (chosen.Count >= min && i > 0 && !Decide(new YesNo(player, "Choose another mode?")).Yes)
                 break;
-            var pick = Decide(new ChooseOne(player, "Choose a mode", remaining.Select(m => options[m]).ToImmutableList())).Index;
+            var pick = Decide(new ChooseOne(modeChooser, "Choose a mode", remaining.Select(m => options[m]).ToImmutableList())).Index;
             chosen.Add(remaining[Math.Clamp(pick, 0, remaining.Count - 1)]);
         }
 
@@ -2794,6 +2796,12 @@ public sealed partial class Game
         List<int> counts = [];
         _lastTargetCounts = [];
         var chosenSoFar = new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance);
+        // A modal spell's modes each have their own "target": the same object may be chosen for each (115.3, 700.2). Modes past the
+        // first name their targets "#mN.…" (Modal.WithDistinctBindings).
+        static string ModeOf(TargetSlot slot) => slot.Binding is { } bound && bound.StartsWith("#m", StringComparison.Ordinal) && bound.IndexOf('.') is > 2 and var dot ? bound[..dot] : "";
+        var modeOf = new Dictionary<IrNode, string>(ReferenceEqualityComparer.Instance);
+        foreach (var slot in slots)
+            modeOf.TryAdd(slot.Selector, ModeOf(slot));
         foreach (var each in slots)
         {
             // "Up to that many target permanents": as many as the event's amount.
@@ -2813,7 +2821,10 @@ public sealed partial class Game
                 slot = slot with { Count = size };
             }
             // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can.
-            var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount).Where(c => (c.IsPlayer || !targets.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
+            var mode = ModeOf(each);
+            var otherModes = chosenSoFar.Where(c => modeOf.GetValueOrDefault(c.Key, "") != mode).SelectMany(c => c.Value).ToHashSet();
+            var taken = targets.Where(t => !otherModes.Contains(t)).ToHashSet();
+            var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount).Where(c => (c.IsPlayer || !taken.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
             // Flagbearer rule: while an opponent is choosing targets for a spell or ability they control, they must choose at least one Flagbearer if able.
             if (flagbearers && !targets.Any(t => t.IsObject && State.Object(t.Object.Value) is { } chosenFlag && chosenFlag.Controller != judge && Characteristics.Of(State, chosenFlag).Cant("MustBeTargetedByOpponentsIfAble")))
             {

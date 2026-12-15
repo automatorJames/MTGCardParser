@@ -2,8 +2,9 @@ namespace MTGEngine.Core;
 
 /// <summary>A modal effect: "choose one —" and its bullet modes, which the lowering gives as a ChooseModes effect followed by Mode abilities on the next lines.</summary>
 /// <param name="Unchosen">"Choose one that hasn't been chosen —": "NeverChosen", or "NotChosenThisTurn" where only this turn's choices are spent.</param>
+/// <param name="Chooser">"An opponent chooses one —": who chooses, where it isn't the controller.</param>
 /// <param name="Texts">Each mode's printed text, where every one is known: what a player choosing a mode is shown.</param>
-public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes, Condition InsteadIf = null, string InsteadCount = null, string Unchosen = null, ImmutableList<string> Texts = null) : Effect;
+public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes, Condition InsteadIf = null, string InsteadCount = null, string Unchosen = null, ImmutableList<string> Texts = null, Selector Chooser = null) : Effect;
 
 public static class Modal
 {
@@ -95,8 +96,19 @@ public static class Modal
                 continue;
             }
 
+            // "An opponent chooses one — … you destroy up to two target creatures that player controls": "that player" is the
+            // opponent choosing (in a two-player game, the opponent).
+            if (choose.Chooser is PlayerSelector { Kind: PlayerKind.AnyOpponent })
+                for (var m = 0; m < modes.Count; m++)
+                {
+                    var before = modes[m];
+                    modes[m] = (Mode)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(before, node => node is Reference { Binding: null, Text: "that player" or "that player's" or "they" or "their" }
+                        ? new PlayerSelector(PlayerKind.EachOpponent) : node);
+                    if (!ReferenceEquals(before, modes[m]) && LineText.TryGetValue(before, out var said))
+                        LineText.AddOrUpdate(modes[m], said);
+                }
             var texts = TextsOf(modes);
-            var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes), instead?.If, instead?.Count, choose.Unchosen, texts);
+            var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes), instead?.If, instead?.Count, choose.Unchosen, texts, choose.Chooser);
             yield return WithEffect(ability, modal);
             if (limits is not null)
                 yield return limits;
@@ -112,8 +124,11 @@ public static class Modal
         for (var m = 1; m < modes.Count; m++)
         {
             var prefix = $"#m{m + 1}.";
+            var unnamed = 0;
             modes[m] = (Mode)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(modes[m], node => node switch
             {
+                // (An unnamed target is named too, so the mode it belongs to is known as targets are chosen.)
+                ObjectSelector { Quantifier: Quantifier.Target, Binding: null } unbound => unbound with { Binding = $"{prefix}t{++unnamed}" },
                 ObjectSelector { Binding: { } bound } selector => selector with { Binding = prefix + bound },
                 PlayerSelector { Binding: { } bound } selector => selector with { Binding = prefix + bound },
                 Reference { Binding: { } bound } reference => reference with { Binding = prefix + bound },
