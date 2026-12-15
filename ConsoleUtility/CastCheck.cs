@@ -130,7 +130,11 @@ static class CastCheck
                 game.Emit(new TurnBegan(2, new PlayerId(0)));
                 game.Emit(new StepBegan(Step.Main1, new PlayerId(0)));
 
-                var offer = game.LegalActions(new PlayerId(0)).OfType<CastSpell>().Where(x => x.Card == id && x.Alternative is not (Game.ForetellExile or Game.PlotExile or Game.SuspendCast)).OrderBy(x => x.Alternative == -1 ? 0 : 1).FirstOrDefault();
+                var offers = game.LegalActions(new PlayerId(0)).OfType<CastSpell>().Where(x => x.Card == id && x.Alternative is not (Game.ForetellExile or Game.PlotExile or Game.SuspendCast)).ToList();
+                // "alternative": an alternative way to cast it (overload, evoke, dash, …) where it has one offered; the rest aren't counted.
+                if (policy == "alternative" && !offers.Any(x => x.Alternative != -1))
+                    continue;
+                var offer = offers.OrderBy(x => (x.Alternative == -1) == (policy != "alternative") ? 0 : 1).FirstOrDefault();
                 if (offer is null)
                 {
                     notOffered.Add(card.Name);

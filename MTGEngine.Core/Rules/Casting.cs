@@ -202,8 +202,17 @@ public sealed partial class Game
                 if (!PlanHarmonize(obj, player, keywordCost, ref mana))
                     return;
             }
-            else if (!PlanAdditional(keywordCost, player, id, 0, ref mana, actions, options))
-                return;
+            else
+            {
+                // "Overload {x}{x}{r}{r}": x is chosen for the keyword's cost, as for a mana cost with x, and is the spell's x.
+                if (keywordCost is PayMana { Symbols: var symbols } && ManaCost.Parse(string.Concat(symbols)) is { X: > 0 } keywordMana)
+                {
+                    var most = ManaPayment.MaxX(State, player, CostToCast(obj, player, keywordMana, null), new ManaPayment.Purpose(Spell: obj));
+                    x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most)).Number, 0, most) : 0;
+                }
+                if (!PlanAdditional(keywordCost, player, id, x, ref mana, actions, options))
+                    return;
+            }
         }
         if (alternative == PlottedCast)
             options.Add("Plotted");

@@ -4638,6 +4638,11 @@ public static class Interpreter
                     break;
                 }
             }
+        // "Each player sacrifices an artifact, a creature, an enchantment, a land, and a planeswalker": a part they have nothing
+        // for (no planeswalker) is just not done, and doesn't stop the others; nor do parts that couldn't all be filled anyway.
+        slots.RemoveAll(slot => slot.All(id => taken?.Contains(id) == true));
+        if (!Game.Assignable(slots, new HashSet<ObjectId>(taken ?? [])))
+            return true;
         return Game.Assignable(slots, new HashSet<ObjectId>([.. taken ?? [], candidate]));
     }
 
