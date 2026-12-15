@@ -23,6 +23,10 @@ builder.Services.AddSingleton(_ =>
     return catalog;
 });
 builder.Services.AddSingleton(new CardCatalog(settings.AssetsRoot));
+builder.Services.AddSingleton<CardPool>();
+builder.Services.AddSingleton(x => new UserDecks(settings.UserDecksFolder, x.GetRequiredService<CardPool>()));
+// The card pool is a few megabytes of JSON; compressed it's a fraction of that.
+builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 builder.Services.AddSingleton(new EngineInfo(EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
 builder.Services.AddSingleton<MatchRegistry>();
 builder.Services.AddSignalR(o => o.MaximumReceiveMessageSize = 1 << 20)
@@ -33,6 +37,7 @@ var app = builder.Build();
 // Load the rules before the first request rather than during it.
 app.Services.GetRequiredService<DeckCatalog>();
 
+app.UseResponseCompression();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 if (Directory.Exists(settings.AssetsRoot))
@@ -50,8 +55,22 @@ app.MapGet("/api/decks", (DeckCatalog decks) => decks.NetDecks
     .Select(x => new { x.Id, x.Format, x.Archetype, x.Source, x.MainCount, x.Playable, Missing = x.Missing.Count })
     .ToList());
 app.MapGet("/api/decks/{**id}", (string id, DeckCatalog decks) => decks.NetDecks.FirstOrDefault(x => x.Id == id) is { } deck ? Results.Ok(deck) : Results.NotFound());
-app.MapPost("/api/decks/check", (DeckText body, DeckCatalog decks) => decks.Parse(body.Text ?? "", "pasted/check"));
+app.MapPost("/api/decks/check", (DeckTextBody body, DeckCatalog decks) => decks.Parse(body.Text ?? "", "pasted/check"));
 app.MapGet("/api/bots", () => BotFactory.Kinds);
+
+// The deck builder: the pool of cards a deck may hold, the saved decks, and reading a pasted list.
+app.MapGet("/api/pool", (CardPool pool) => pool.View());
+app.MapGet("/api/mydecks", (UserDecks mine) => mine.All());
+app.MapGet("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Get(id) is { } deck ? Results.Ok(new { deck, problems = mine.Problems(deck) }) : Results.NotFound());
+app.MapPost("/api/mydecks", (UserDeckInput input, UserDecks mine) => SaveDeck(mine, null, input));
+app.MapPut("/api/mydecks/{id}", (string id, UserDeckInput input, UserDecks mine) => SaveDeck(mine, id, input));
+app.MapDelete("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Delete(id) ? Results.NoContent() : Results.NotFound());
+app.MapPost("/api/import", (DeckTextBody body, DeckCatalog decks) => decks.Read(body.Text ?? ""));
+app.MapGet("/api/reports", () => MTGDuel.Server.Logs.BugReports.List(settings.ReportsFolder));
+app.MapGet("/api/reports/{name}", (string name) =>
+    name.IndexOfAny(['/', '\\']) < 0 && name.EndsWith(".json") && File.Exists(Path.Combine(settings.ReportsFolder, name))
+        ? Results.File(Path.Combine(settings.ReportsFolder, name), "application/json")
+        : Results.NotFound());
 app.MapGet("/api/cards", (string[] name, CardCatalog cards) => cards.Lookup(name));
 app.MapGet("/api/matches", (MatchRegistry matches) => matches.All.Select(x => x.Status()).ToList());
 // A match started over HTTP (by a script, or by the larger game when a battle begins); clients then join its seats on the hub.
@@ -88,14 +107,27 @@ app.MapGet("/api/replays/{name}", (string name, int? seat, bool? reveal, DeckCat
         return Results.Problem(ex.Message, statusCode: 422);
     }
 });
-app.MapGet("/api/info", (CardCatalog cards, EngineInfo engine) => new { engine.Commit, settings.RulesPath, settings.AssetsRoot, settings.LogsFolder, Cards = cards.Count });
+app.MapGet("/api/info", (CardCatalog cards, EngineInfo engine) => new { engine.Commit, settings.RulesPath, settings.AssetsRoot, settings.LogsFolder, settings.UserDecksFolder, settings.ReportsFolder, Cards = cards.Count });
 app.MapFallbackToFile("index.html");
 
 app.Run();
 
+static IResult SaveDeck(UserDecks mine, string id, UserDeckInput input)
+{
+    try
+    {
+        var deck = mine.Save(id, input);
+        return Results.Ok(new { deck, problems = mine.Problems(deck) });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}
+
 namespace MTGDuel.Server
 {
-    public sealed record DeckText(string Text);
+    public sealed record DeckTextBody(string Text);
 
     /// <summary>The engine build the server plays with, recorded in every game log.</summary>
     public sealed record EngineInfo(string Commit)

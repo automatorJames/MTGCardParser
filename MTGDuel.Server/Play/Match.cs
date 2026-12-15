@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 using MTGDuel.Server.Decks;
 using MTGDuel.Server.Logs;
 using MTGDuel.Server.Views;
@@ -21,12 +22,13 @@ public sealed record GameResult(int GameNumber, int? WinnerSeat, string Reason, 
 public sealed record SeatStatus(int Index, string Name, bool Human, string Bot, string DeckId, string Archetype, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, bool Submitted);
 
 /// <summary>The match as everyone sees it between and around games. <see cref="Phase"/>: starting, playing, sideboarding, over, error.</summary>
-public sealed record MatchStatus(string Id, string Phase, int GameNumber, int BestOf, IReadOnlyList<int> Score, IReadOnlyList<SeatStatus> Seats, IReadOnlyList<GameResult> Games, string Error);
+public sealed record MatchStatus(string Id, string Phase, int GameNumber, int BestOf, IReadOnlyList<int> Score, IReadOnlyList<SeatStatus> Seats, IReadOnlyList<GameResult> Games, string Error, bool Debug = false);
 
-/// <summary>A seat as the setup screen asks for it: a human, or a bot of some kind; and a net deck or a pasted list.</summary>
+/// <summary>A seat as the setup screen asks for it: a human, or a bot of some kind; and a net deck, a saved deck ("my/&lt;id&gt;") or a pasted list.</summary>
 public sealed record SeatSetup(string Name, bool Human, Bots.BotSpec Bot, string DeckId, string DeckText = null);
 
-public sealed record MatchSetup(IReadOnlyList<SeatSetup> Seats, int BestOf = 1, int? ClockMinutes = null, int? Seed = null, bool Mulligans = true, int StartingLife = 20);
+/// <summary><see cref="Debug"/>: playtesting — the log keeps the whole game state at each human decision, and the screen offers bug reports.</summary>
+public sealed record MatchSetup(IReadOnlyList<SeatSetup> Seats, int BestOf = 1, int? ClockMinutes = null, int? Seed = null, bool Mulligans = true, int StartingLife = 20, bool Debug = false);
 
 /// <summary>
 /// A match of one or three games between two seats. Runs on a thread of its own (the engine is synchronous: a human
@@ -57,6 +59,9 @@ public sealed class Match
     Game _game;
     int[] _seatOfPlayer = [0, 1];
     GameLogWriter _writer;
+    // The writer is used on the game's thread, and by a bug report from the hub's.
+    readonly Lock _writerLock = new();
+    GameHeader _header;
     int _published;
     long _logSeq;
     readonly Dictionary<ObjectId, List<string>> _skipped = new();
@@ -69,23 +74,25 @@ public sealed class Match
     public string Id { get; } = Guid.NewGuid().ToString("N")[..10];
     public IReadOnlyList<Seat> Seats => _seats;
 
-    public Match(MatchSetup setup, DeckCatalog catalog, DuelSettings settings, IMatchSink sink, string engineCommit)
+    public Match(MatchSetup setup, DeckCatalog catalog, DuelSettings settings, IMatchSink sink, string engineCommit, UserDecks userDecks = null)
     {
         if (setup.Seats.Count != 2)
             throw new ArgumentException("A duel has two seats.");
         (_setup, _catalog, _settings, _sink, _engineCommit) = (setup, catalog, settings, sink, engineCommit);
         _decks = setup.Seats.Select((s, i) => s.DeckText is { Length: > 0 } text
                 ? catalog.Parse(text, $"pasted/{Id}/{i}")
-                : catalog.NetDecks.FirstOrDefault(x => x.Id == s.DeckId) ?? throw new ArgumentException($"No deck {s.DeckId}"))
+                : s.DeckId?.StartsWith(UserDecks.Prefix, StringComparison.Ordinal) == true
+                    ? userDecks?.AsDeckList(s.DeckId[UserDecks.Prefix.Length..], catalog) ?? throw new ArgumentException($"No saved deck {s.DeckId[UserDecks.Prefix.Length..]}")
+                    : catalog.NetDecks.FirstOrDefault(x => x.Id == s.DeckId) ?? throw new ArgumentException($"No deck {s.DeckId}"))
             .ToArray();
         foreach (var deck in _decks)
             if (!deck.Playable)
-                throw new ArgumentException($"{deck.Archetype} can't be played: {(deck.MainCount < 40 ? $"{deck.MainCount} cards" : "the engine can't run " + string.Join(", ", deck.Missing))}");
+                throw new ArgumentException($"{deck.Archetype} can't be played: {(deck.MainCount < deck.MinimumCards ? $"{deck.MainCount} cards" : string.Join(", ", deck.Missing.Select(x => x.Contains("copies") ? x : $"the engine can't run {x}")))}");
         _main = _decks.Select(x => x.Main.ToList()).ToArray();
         _side = _decks.Select(x => x.Sideboard.ToList()).ToArray();
         _submitted = new bool[2];
         // A searching bot guesses its opponent's deck from the format's playable lists (it isn't told the list).
-        var format = _decks.FirstOrDefault(x => x.Format != "pasted")?.Format;
+        var format = _decks.FirstOrDefault(x => x.Format is not ("pasted" or "my"))?.Format;
         _botDeckModel = catalog.NetDecks.Where(x => x.Format == format && x.Playable).Select(x => new Deck(x.Archetype, catalog.Cards(x.Main))).ToList();
 
         var seed = setup.Seed ?? Random.Shared.Next();
@@ -111,7 +118,7 @@ public sealed class Match
 
     public MatchStatus Status() => new(Id, _phase, _gameNumber, _setup.BestOf, _score.ToList(),
         _seats.Select(s => new SeatStatus(s.Index, s.Name, s.IsHuman, (s as BotSeat)?.Spec, _decks[s.Index].Id, _decks[s.Index].Archetype, _main[s.Index], _side[s.Index], _submitted[s.Index])).ToList(),
-        _games.ToList(), _error);
+        _games.ToList(), _error, _setup.Debug);
 
     /// <summary>A human's deck for the next game: the same cards as the list they registered, moved between main deck and sideboard.</summary>
     public string SubmitDeck(int seat, IReadOnlyList<DeckEntry> main, IReadOnlyList<DeckEntry> side)
@@ -123,8 +130,8 @@ public sealed class Match
         var given = Count(main.Concat(side));
         if (registered.Count != given.Count || registered.Any(x => given.GetValueOrDefault(x.Key) != x.Value))
             return "The main deck and sideboard must hold the same cards as the registered list.";
-        if (main.Sum(x => x.Count) < 40)
-            return "The main deck needs at least 40 cards.";
+        if (main.Sum(x => x.Count) < _decks[seat].MinimumCards)
+            return $"The main deck needs at least {_decks[seat].MinimumCards} cards.";
         if (main.Any(x => _catalog.Definition(x.Name) is null))
             return "The engine can't run some of the main deck's cards.";
         (_main[seat], _side[seat], _submitted[seat]) = (main.ToList(), side.ToList(), true);
@@ -201,7 +208,11 @@ public sealed class Match
         var header = new GameHeader(1, Id, _gameNumber, seed, _engineCommit, _settings.RulesPath, DateTime.UtcNow, _setup.StartingLife, 7, _setup.Mulligans, _settings.MaxTurns,
             order.Select((s, p) => new PlayerHeader(p, s.Index, s.Name, s.IsHuman ? "human" : "bot", (s as BotSeat)?.Spec, _decks[s.Index].Id, decks[p].Cards.Select(c => c.Name).ToList())).ToList(),
             order.Select((s, p) => (s, p)).Where(x => x.s.IsHuman).Select(x => x.p).ToList());
-        _writer = new GameLogWriter(_settings.LogsFolder, header);
+        lock (_writerLock)
+        {
+            _writer = new GameLogWriter(_settings.LogsFolder, header);
+            _header = header;
+        }
         _phase = "playing";
         _sink.Status(this, Status());
 
@@ -228,12 +239,14 @@ public sealed class Match
             _error = ex.ToString();
         }
         if (_game is not null)
-        {
             Publish(_game, null, final: true);
-            _writer.Events(_game.Log);
+        lock (_writerLock)
+        {
+            if (_game is not null)
+                _writer.Events(_game.Log);
+            _writer.End(winnerSeat is { } ws ? Array.IndexOf(_seatOfPlayer, ws) : null, winnerSeat, reason, _game?.State.Turn ?? 0);
+            _writer.Dispose();
         }
-        _writer.End(winnerSeat is { } ws ? Array.IndexOf(_seatOfPlayer, ws) : null, winnerSeat, reason, _game?.State.Turn ?? 0);
-        _writer.Dispose();
         foreach (var seat in _seats)
             seat.Clock?.Stop();
         return new GameResult(_gameNumber, winnerSeat, reason, _game?.State.Turn ?? 0, _writer.Path);
@@ -269,10 +282,15 @@ public sealed class Match
         var prompt = Prompts.ToPrompt(++_logSeq, state, decision);
         var choices = prompt.Actions?.Count ?? prompt.Candidates?.Count ?? prompt.Choices?.Count ?? prompt.Attackers?.Count ?? prompt.Blocks?.Count ?? 2;
         var observation = !automatic && choices > 1 ? ViewProjector.Project(state, player, Context()) : null;
-        _writer.Events(game.Log);
-        _writer.Decision(player.Value, seat.Index, prompt, response, ms, automatic, observation);
-        if (seat.IsHuman && !automatic)
-            _writer.Flush();
+        // Playtesting: the whole game at each human decision, so the log alone shows what the board really was.
+        var whole = _setup.Debug && seat.IsHuman && !automatic ? ViewProjector.Project(state, player, Context(), revealAll: true) : null;
+        lock (_writerLock)
+        {
+            _writer.Events(game.Log);
+            _writer.Decision(player.Value, seat.Index, prompt, response, ms, automatic, observation, whole);
+            if (seat.IsHuman && !automatic)
+                _writer.Flush();
+        }
     }
 
     internal void SendPrompt(HumanSeat seat, PromptView prompt) => _sink.Prompt(this, seat.Index, prompt);
@@ -360,6 +378,69 @@ public sealed class Match
             if ((item.Spell ?? item.Source) is { } source)
                 _stackSources[item.Id] = source;
         }
+    }
+
+    /// <summary>
+    /// A bug report from a seat, bound to where the game is now (see <see cref="BugReports"/>). Called from the hub's
+    /// thread: the game's state is immutable and read once; its log only grows, so the events up to the count read
+    /// first are settled.
+    /// </summary>
+    public BugReportSaved ReportBug(int seat, BugReportInput input)
+    {
+        var game = _game;
+        var state = game?.State;
+        var eventCount = game?.Log.Count ?? 0;
+        var report = new JsonObject
+        {
+            ["title"] = string.IsNullOrWhiteSpace(input.Title) ? "(untitled)" : input.Title.Trim(),
+            ["description"] = input.Description ?? "",
+            ["category"] = input.Category ?? "other",
+            ["createdUtc"] = DateTime.UtcNow,
+            ["reporter"] = new JsonObject { ["seat"] = seat, ["name"] = _seats.ElementAtOrDefault(seat)?.Name },
+            ["client"] = input.Client is { } client ? JsonNode.Parse(client.GetRawText()) : null,
+            ["match"] = BugReports.Node(Status()),
+        };
+        string logPath;
+        lock (_writerLock)
+        {
+            _writer?.Flush();
+            logPath = _writer?.Path;
+            report["header"] = BugReports.Node(_header);
+            report["position"] = new JsonObject
+            {
+                ["matchId"] = Id,
+                ["gameNumber"] = _gameNumber,
+                ["log"] = logPath is null ? null : Path.GetFileName(logPath),
+                // Replaying the log's first `decisions` answers (and `events` events) reaches this moment.
+                ["decisions"] = _writer?.Decisions ?? 0,
+                ["events"] = eventCount,
+                ["turn"] = state?.Turn ?? 0,
+                ["step"] = state?.Step.ToString(),
+                ["activePlayer"] = state?.ActivePlayer.Value,
+                ["priority"] = state?.Priority.Value,
+                ["reporterPlayer"] = state is null ? null : PlayerOf(seat).Value,
+            };
+        }
+        if (state is not null)
+        {
+            try
+            {
+                report["state"] = BugReports.Node(ViewProjector.Project(state, PlayerOf(seat), Context(), revealAll: true));
+            }
+            catch (Exception ex)
+            {
+                report["stateError"] = ex.ToString();
+            }
+            var events = new JsonArray();
+            for (var i = Math.Max(0, eventCount - 200); i < eventCount; i++)
+                events.Add(EventJson.Event(game.Log[i]));
+            report["recentEvents"] = new JsonObject { ["from"] = Math.Max(0, eventCount - 200), ["events"] = events };
+        }
+        var (view, prompt, lines) = Snapshot(seat);
+        report["seen"] = BugReports.Node(view);
+        report["prompt"] = BugReports.Node(prompt);
+        report["recentLog"] = BugReports.Node(lines.TakeLast(100).ToList());
+        return BugReports.Write(_settings.ReportsFolder, report, Id, _gameNumber, state?.Turn ?? 0, logPath);
     }
 
     /// <summary>Debug: show a seat every hidden card from now on (the bot is unaffected).</summary>

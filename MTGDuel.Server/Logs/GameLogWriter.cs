@@ -49,6 +49,9 @@ public sealed class GameLogWriter : IDisposable
 
     public string Path { get; }
 
+    /// <summary>How many decisions the log holds: a bug report's position.</summary>
+    public int Decisions => _decisions;
+
     public GameLogWriter(string folder, GameHeader header)
     {
         Directory.CreateDirectory(folder);
@@ -69,8 +72,11 @@ public sealed class GameLogWriter : IDisposable
         _eventsWritten = log.Count;
     }
 
-    /// <summary>A decision and its answer; <paramref name="observation"/> is what the deciding player could see (left out for answers given automatically).</summary>
-    public void Decision(int player, int seat, PromptView prompt, DecisionResponse response, long ms, bool automatic, SeatView observation)
+    /// <summary>
+    /// A decision and its answer; <paramref name="observation"/> is what the deciding player could see (left out for
+    /// answers given automatically), <paramref name="state"/> the whole game, nothing hidden (playtesting only).
+    /// </summary>
+    public void Decision(int player, int seat, PromptView prompt, DecisionResponse response, long ms, bool automatic, SeatView observation, SeatView state = null)
     {
         var line = new JsonObject
         {
@@ -85,6 +91,8 @@ public sealed class GameLogWriter : IDisposable
         };
         if (observation is not null)
             line["observation"] = JsonSerializer.SerializeToNode(observation, Json);
+        if (state is not null)
+            line["state"] = JsonSerializer.SerializeToNode(state, Json);
         Write("decision", line);
     }
 

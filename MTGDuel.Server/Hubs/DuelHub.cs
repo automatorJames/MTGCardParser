@@ -7,7 +7,7 @@ using MTGDuel.Server.Views;
 namespace MTGDuel.Server.Hubs;
 
 /// <summary>The matches being played, by id.</summary>
-public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IHubContext<DuelHub> hub, EngineInfo engine)
+public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IHubContext<DuelHub> hub, EngineInfo engine, UserDecks userDecks)
 {
     readonly ConcurrentDictionary<string, Match> _matches = new();
 
@@ -20,7 +20,7 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
         Match match;
         try
         {
-            match = new Match(setup, catalog, settings, new HubSink(hub), engine.Commit);
+            match = new Match(setup, catalog, settings, new HubSink(hub), engine.Commit, userDecks);
         }
         catch (ArgumentException ex)
         {
@@ -84,6 +84,9 @@ public sealed class DuelHub(MatchRegistry matches) : Hub
     public string SubmitDeck(string matchId, int seat, List<DeckEntry> main, List<DeckEntry> side) => matches.Get(matchId).SubmitDeck(seat, main, side);
 
     public void LeaveMatch(string matchId) => matches.Remove(matchId);
+
+    /// <summary>A bug report from a seat, saved with the game's state as it is now; returns the report's file name.</summary>
+    public Logs.BugReportSaved ReportBug(string matchId, int seat, Logs.BugReportInput input) => matches.Get(matchId).ReportBug(seat, input);
 
     HumanSeat Human(string matchId, int seat) => matches.Get(matchId).Human(seat) ?? throw new HubException($"Seat {seat} isn't a human's.");
 }

@@ -129,6 +129,23 @@ def pick_printings(cards):
     return picked
 
 
+def sets_of(cards):
+    """The sets (code -> name, release date, type) and, per oracle id, the codes of the sets it was printed in, oldest first."""
+    sets, printed = {}, {}
+    for card in cards:
+        # Every set is named (a card printed only in an unusual set falls back to it); only regular paper printings count as printings.
+        code = card["set"]
+        released = card.get("released_at", "9999")
+        known = sets.setdefault(code, {"name": card.get("set_name", code), "released": released, "type": card.get("set_type")})
+        known["released"] = min(known["released"], released)
+        if card.get("lang", "en") != "en" or "paper" not in card.get("games", []) or card.get("set_type") in SKIPPED_SET_TYPES or card.get("oversized"):
+            continue
+        oracle = card.get("oracle_id") or (card.get("card_faces") or [{}])[0].get("oracle_id")
+        if oracle:
+            printed.setdefault(oracle, set()).add(code)
+    return sets, {oracle: sorted(codes, key=lambda c: (sets[c]["released"], c)) for oracle, codes in printed.items()}
+
+
 def faces_of(card):
     """Per face: its text, and the image uris that show it (the card's own when the faces share one image)."""
     faces = card.get("card_faces") or [card]
@@ -164,7 +181,10 @@ def main():
     parser.add_argument("--rate", type=float, default=10.0, help="image requests a second")
     parser.add_argument("--limit", type=int, default=0, help="only the first N cards (for a trial run)")
     parser.add_argument("--no-images", action="store_true")
+    parser.add_argument("--offline", action="store_true", help="rebuild catalog.json and sets.json from the cached bulk file only (no requests, no images)")
     args = parser.parse_args()
+    if args.offline:
+        args.no_images = True
 
     root = args.root
     for sub in ("art", "scans", "symbols", "bulk"):
@@ -178,11 +198,18 @@ def main():
 
     # The bulk file, downloaded again when Scryfall has a newer one.
     # Scryfall has offered it as one JSON array (download_uri) and as gzipped JSON lines (jsonl_download_uri).
-    listing = json.loads(fetch(f"{API}/bulk-data/default-cards", api))
-    uri = listing.get("jsonl_download_uri") or listing["download_uri"]
-    bulk_path = os.path.join(root, "bulk", "default-cards" + (".jsonl.gz" if uri.endswith(".jsonl.gz") else ".json"))
+    if args.offline:
+        cached = [os.path.join(root, "bulk", x) for x in ("default-cards.jsonl.gz", "default-cards.json")]
+        bulk_path = next((x for x in cached if os.path.exists(x)), None)
+        if bulk_path is None:
+            sys.exit("--offline needs a bulk file already downloaded")
+        listing = None
+    else:
+        listing = json.loads(fetch(f"{API}/bulk-data/default-cards", api))
+        uri = listing.get("jsonl_download_uri") or listing["download_uri"]
+        bulk_path = os.path.join(root, "bulk", "default-cards" + (".jsonl.gz" if uri.endswith(".jsonl.gz") else ".json"))
     stamp_path = bulk_path + ".updated"
-    if not os.path.exists(bulk_path) or not os.path.exists(stamp_path) or open(stamp_path).read() != listing["updated_at"]:
+    if listing and (not os.path.exists(bulk_path) or not os.path.exists(stamp_path) or open(stamp_path).read() != listing["updated_at"]):
         print(f"Downloading {uri}", flush=True)
         save(bulk_path, fetch(uri, api))
         with open(stamp_path, "w") as f:
@@ -196,6 +223,7 @@ def main():
     print(f"{len(cards)} printings in default_cards", flush=True)
 
     printings = pick_printings(cards)
+    sets, printed_in = sets_of(cards)
     by_name = {}
     for card in printings.values():
         keys = [card["name"]] + [x["name"] for x in card.get("card_faces", [])[:1]]
@@ -231,6 +259,9 @@ def main():
             "colors": card.get("colors") or sorted({c for x in faces for c in x["colors"]}),
             "colorIdentity": card.get("color_identity", []),
             "typeLine": card.get("type_line", ""),
+            "manaValue": card.get("cmc", 0),
+            # Every set it was printed in (paper, English, regular set types), oldest first: the deck builder's set filter.
+            "printings": printed_in.get(card.get("oracle_id") or (card.get("card_faces") or [{}])[0].get("oracle_id"), [card["set"]]),
             "faces": faces,
         }
 
@@ -238,7 +269,12 @@ def main():
         json.dump(catalog, f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(root, "missing.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(missing))
-    print(f"catalog: {len(catalog)} cards; {len(missing)} not found (missing.txt)", flush=True)
+    used = {code for entry in catalog.values() for code in entry["printings"]}
+    with open(os.path.join(root, "sets.json"), "w", encoding="utf-8") as f:
+        json.dump({code: sets[code] for code in sorted(used, key=lambda c: (sets.get(c, {}).get("released", ""), c)) if code in sets}, f, ensure_ascii=False, indent=0)
+    print(f"catalog: {len(catalog)} cards in {len(used)} sets; {len(missing)} not found (missing.txt)", flush=True)
+    if args.offline:
+        return
 
     # Symbols: "{W}", "{2/U}", "{T}", ...
     symbols = json.loads(fetch(f"{API}/symbology", api))["data"]
