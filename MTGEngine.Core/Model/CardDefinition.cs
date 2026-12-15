@@ -271,9 +271,16 @@ public sealed record CardDefinition(
     /// <summary>"• Destroy target artifact.": the bullet's printed text, noted for what a player choosing modes is shown (Modal.LineText).</summary>
     static LineRules NoteModeTexts(LineRules line)
     {
-        if (line.Text is { } text)
-            foreach (var mode in line.Abilities.OfType<Mode>())
-                Modal.LineText.AddOrUpdate(mode, text);
+        if (line.Text is not { } text)
+            return line;
+        foreach (var mode in line.Abilities.OfType<Mode>())
+            Modal.LineText.AddOrUpdate(mode, text);
+        // "You may draw a card", "counter target spell unless its controller pays {2}": the line a player deciding is shown.
+        var said = text.TrimStart('•', '+', ' ').TrimEnd('.', ' ');
+        said = said.Length > 0 ? char.ToUpperInvariant(said[0]) + said[1..] : said;
+        foreach (var ability in line.Abilities)
+            foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(ability).Where(x => x is Optional or UnlessPaid))
+                Interpreter.LineText.AddOrUpdate(node, said);
         return line;
     }
 

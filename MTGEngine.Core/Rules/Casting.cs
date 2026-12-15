@@ -1528,7 +1528,7 @@ public sealed partial class Game
             case ActionCost { Action: Optional optional }:
             {
                 var inner = optional.Effect is PayCost pay ? pay.Cost : new ActionCost(optional.Effect);
-                if (!AdditionalPayable(inner, player, spell, x) || !Decide(new YesNo(player, $"Pay the additional cost: {Interpreter.Describe(optional.Effect)}?")).Yes)
+                if (!AdditionalPayable(inner, player, spell, x) || !Decide(new YesNo(player, $"Pay the additional cost: {Interpreter.Said(optional, optional.Effect)}?")).Yes)
                     return true;
                 options.Add("AdditionalCost");
                 // "If you revealed a dragon card as you cast this spell": the optional reveal that was.

@@ -406,7 +406,7 @@ public static class Interpreter
             {
                 foreach (var player in mayPlayers)
                 {
-                    var yes = game.Decide(new YesNo(player, $"You may: {Describe(eachMay.Effect)}")).Yes;
+                    var yes = game.Decide(new YesNo(player, $"You may: {Said(eachMay, eachMay.Effect)}")).Yes;
                     game.Emit(new ChoiceMade(player, "may", yes ? "yes" : "no"));
                     if (yes)
                         Execute(eachMay.Effect, ctx with { Last = [TargetRef.Of(player)] });
@@ -421,7 +421,7 @@ public static class Interpreter
                 var order = state.TurnOrderFrom(state.ActivePlayer).ToList();
                 foreach (var player in Resolver.Players(eachOfThem.Chooser, ctx).OrderBy(order.IndexOf))
                 {
-                    var yes = game.Decide(new YesNo(player, $"You may: {Describe(eachOfThem.Effect)}")).Yes;
+                    var yes = game.Decide(new YesNo(player, $"You may: {Said(eachOfThem, eachOfThem.Effect)}")).Yes;
                     game.Emit(new ChoiceMade(player, "may", yes ? "yes" : "no"));
                     if (yes)
                         Execute(eachOfThem.Effect, ctx with { Last = [TargetRef.Of(player)], Acting = player });
@@ -450,7 +450,7 @@ public static class Interpreter
                 PlayerId? taker = null;
                 foreach (var chooser in several ? askable : askable.Take(1).ToImmutableList())
                 {
-                    var yes = game.Decide(new YesNo(chooser, $"You may: {Describe(optional.Effect)}")).Yes;
+                    var yes = game.Decide(new YesNo(chooser, $"You may: {Said(optional, optional.Effect)}")).Yes;
                     game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no"));
                     if (yes)
                     {
@@ -3542,14 +3542,14 @@ public static class Interpreter
                                 cost = Enumerable.Repeat(ManaCost.Parse(string.Concat(more.Symbols)), Math.Max(0, Quantities.Evaluate(forEach, ctx) ?? 0)).Aggregate(cost, (sum, one) => sum.Plus(one));
                             // Cumulative upkeep's payment, for each age counter: what "spend this mana only to pay cumulative upkeep costs" may pay.
                             var purpose = cumulative ? new ManaPayment.Purpose(Special: ManaPayment.CumulativeUpkeep) : null;
-                            if (ManaPayment.CanPay(state, who, cost, purpose: purpose) && game.Decide(new YesNo(who, $"Pay {cost} to prevent: {Describe(unless.Effect)}?")).Yes)
+                            if (ManaPayment.CanPay(state, who, cost, purpose: purpose) && game.Decide(new YesNo(who, $"Pay {cost} to prevent: {Said(unless, unless.Effect)}?")).Yes)
                                 paid = game.PayMana(who, cost, purpose);
                             break;
                         }
                         case PayLife life:
                         {
                             var amount = (Quantities.Evaluate(life.Amount, ctx) ?? 0) * times;
-                            if (state.Player(who).Life >= amount && game.Decide(new YesNo(who, $"Pay {amount} life to prevent: {Describe(unless.Effect)}?")).Yes)
+                            if (state.Player(who).Life >= amount && game.Decide(new YesNo(who, $"Pay {amount} life to prevent: {Said(unless, unless.Effect)}?")).Yes)
                             {
                                 game.ChangeLife(who, -amount, "cost");
                                 paid = true;
@@ -3563,7 +3563,7 @@ public static class Interpreter
                             // "A player": each in turn may; the one whose effect it is has no reason to.
                             var askable = unless.Payment.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer } ? state.TurnOrderFrom(state.ActivePlayer).Where(x => x != ctx.Controller && !state.Player(x).Lost).ToList() : [who];
                             foreach (var taker in askable)
-                                if (game.Decide(new YesNo(taker, $"Have it deal {damage} damage to you to prevent: {Describe(unless.Effect)}?")).Yes)
+                                if (game.Decide(new YesNo(taker, $"Have it deal {damage} damage to you to prevent: {Said(unless, unless.Effect)}?")).Yes)
                                 {
                                     game.DealDamage(ctx.Source, TargetRef.Of(taker), damage, combat: false);
                                     paid = true;
@@ -3578,7 +3578,7 @@ public static class Interpreter
                                 ? state.TurnOrderFrom(state.ActivePlayer).Where(x => x != ctx.Controller && !state.Player(x).Lost).ToList()
                                 : [who];
                             foreach (var taker in askable)
-                                if (game.Decide(new YesNo(taker, $"Have {state.Player(ctx.Controller).Name} draw to prevent: {Describe(unless.Effect)}?")).Yes)
+                                if (game.Decide(new YesNo(taker, $"Have {state.Player(ctx.Controller).Name} draw to prevent: {Said(unless, unless.Effect)}?")).Yes)
                                 {
                                     Execute(draw, ctx);
                                     paid = true;
@@ -3590,7 +3590,7 @@ public static class Interpreter
                         case ActionCost { Action: var action }:
                             if (times == 0)
                                 paid = true;
-                            else if (game.ActionPayable(Times(action, times), who, ctx.Source, ctx.X) && game.Decide(new YesNo(who, $"{Describe(action)}{(times > 1 ? $" {times} times" : "")} to prevent: {Describe(unless.Effect)}?")).Yes)
+                            else if (game.ActionPayable(Times(action, times), who, ctx.Source, ctx.X) && game.Decide(new YesNo(who, $"{Describe(action)}{(times > 1 ? $" {times} times" : "")} to prevent: {Said(unless, unless.Effect)}?")).Yes)
                             {
                                 for (var time = 0; time < times; time++)
                                     Execute(action, ctx with { Controller = who });
@@ -3598,10 +3598,10 @@ public static class Interpreter
                             }
                             break;
                         case CompoundCost compound:
-                            paid = PayCompound(game, who, compound, ctx, $"Pay the cost to prevent: {Describe(unless.Effect)}?");
+                            paid = PayCompound(game, who, compound, ctx, $"Pay the cost to prevent: {Said(unless, unless.Effect)}?");
                             break;
                         case CostChoice choice:
-                            paid = PayChoice(game, who, choice, ctx, $"Pay one of the costs to prevent: {Describe(unless.Effect)}?");
+                            paid = PayChoice(game, who, choice, ctx, $"Pay one of the costs to prevent: {Said(unless, unless.Effect)}?");
                             break;
                         default:
                             game.Skip(unless.Payment.Cost, "unless-cost kind");
@@ -4715,6 +4715,12 @@ public static class Interpreter
     }
 
     public static string Describe(IrNode node) => node?.GetType().Name ?? "nothing";
+
+    /// <summary>The printed line a "you may" or "unless" came from (CardDefinition.From notes it as the card's lines are read).</summary>
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> LineText = new();
+
+    /// <summary>What a player deciding is shown: the card's printed line where it's known, else <paramref name="instead"/>'s kind.</summary>
+    public static string Said(IrNode node, IrNode instead) => node is not null && LineText.TryGetValue(node, out var line) ? line : Describe(instead);
 
     /// <summary>
     /// "You choose which creatures block this combat" ("... attack this turn"): the chooser declares the blocks (the attackers) in
