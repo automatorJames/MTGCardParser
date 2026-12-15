@@ -138,6 +138,9 @@ public static class Resolver
                 return [];
             case PlayerSelector:
                 return Players(selector, ctx).Select(TargetRef.Of).ToImmutableList();
+            // A union chosen as one target ("target activated ability, triggered ability, or noncreature spell"): what was chosen for it.
+            case Union union when ctx.TargetsBySelector.TryGetValue(union, out var pickedForUnion):
+                return pickedForUnion;
             case Union union:
                 return EffectContext.TheyNamed(union).Members.SelectMany(x => Targets(x, ctx)).Distinct().ToImmutableList();
             case Reference { Text: "each opponent and planeswalker it has dealt damage to this game" }:
@@ -316,6 +319,8 @@ public static class Resolver
                 return pinned.Ids.Where(id => state.Object(id) is not null).ToImmutableList();
             case PinnedTargets pinnedTargets:
                 return pinnedTargets.Refs.Where(x => x.IsObject && state.Object(x.Object.Value) is not null).Select(x => x.Object.Value).ToImmutableList();
+            case Union union when ctx.TargetsBySelector.TryGetValue(union, out var pickedObjects):
+                return pickedObjects.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             case Union union:
                 return EffectContext.TheyNamed(union).Members.SelectMany(x => Objects(x, ctx)).Distinct().ToImmutableList();
             case ObjectSelector { Quantifier: Quantifier.Target } targeted:
@@ -612,6 +617,8 @@ public static class Resolver
                 var controllers = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)?.Controller).Where(x => x is not null).Select(x => x.Value).Distinct().ToImmutableList();
                 return controllers.Count == 1 ? controllers : [];
             }
+            case Union union when ctx.TargetsBySelector.TryGetValue(union, out var pickedPlayers):
+                return pickedPlayers.Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList();
             case Union union:
                 return union.Members.SelectMany(x => Players(x, ctx)).Distinct().ToImmutableList();
             case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } players:
@@ -947,6 +954,16 @@ public static class TargetSlots
                     case Union { Conjunction: Connective.Or, Members: [ObjectSelector { Quantifier: Quantifier.Target, Binding: { } shared } first, _, ..] } either
                         when either.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Target } part && part.Binding == shared) && Fresh(node, shared):
                         yield return new TargetSlot(either, shared, first.UpTo, 1);
+                        break;
+                    // "Counter target activated ability, triggered ability, or noncreature spell", "deals 7 damage to target opponent,
+                    // creature an opponent controls, or planeswalker an opponent controls": one target of any of the kinds, though the
+                    // parts carry no name. The parts are this slot's, not slots of their own.
+                    case Union { Conjunction: Connective.Or, Members: [_, _, ..] } anyOf
+                        when anyOf.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Target, Binding: null, Count: null or Fixed { Value: 1 } } or PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent, Binding: null })
+                             && anyOf.Members.All(x => !seen.Contains(x)) && Fresh(node, null):
+                        foreach (var part in anyOf.Members)
+                            seen.Add(part);
+                        yield return new TargetSlot(anyOf, null, anyOf.Members.OfType<ObjectSelector>().Any(x => x.UpTo), 1);
                         break;
                     case ObjectSelector { Quantifier: Quantifier.Target } objects when Fresh(node, objects.Binding):
                         // "Each of one or two target creatures": up to two, at least one.
