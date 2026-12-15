@@ -532,6 +532,9 @@ public static class Filters
             "AffectedThisWay" => !qualifier.Negated,
             "LeftoverCards" or "DamageHistory" or "ThisWayAction" or "Payable" => true,
             // "Each turn" in "your second spell each turn" is the period the ordinal counts over; "activated" in "activated abilities of …" is read where abilities are.
+            // "Your first spell during each opponent's turn": cast during a turn that isn't the source's controller's.
+            "SpellCountPeriod" when qualifier.Quality == "EachOpponentsTurn" => state is null || source is not { } counter || state.Object(counter) is not { } holder
+                || state.ActivePlayer != holder.Controller,
             "SpellCountPeriod" or "AbilityCategory" => true,
             _ => false,
         };
