@@ -50,8 +50,12 @@ static class CastCheck
     /// A game with every color of mana and creatures, artifacts, enchantments, graveyard and hand cards on both sides,
     /// and the way to add a card to it.
     /// </summary>
+    /// <summary>The policy a board's agents take where none is given (abilitycheck's).</summary>
+    internal static string DefaultPolicy;
+
     internal static (Game Game, Func<CardDefinition, int, Zone, ObjectId> Put) Board(string policy = null)
     {
+        policy ??= DefaultPolicy;
         var library = _basics.SelectMany(name => Enumerable.Repeat(Basic(name), 4)).ToImmutableList();
         var game = Game.Start([new Deck("A", library), new Deck("B", library)], [new EagerAgent(policy == "theirno" ? null : policy), new EagerAgent(policy == "theirno" ? "frugal" : null)], seed: 1, handSize: 0, shuffle: false);
         ObjectId Put(CardDefinition definition, int player, Zone zone)
