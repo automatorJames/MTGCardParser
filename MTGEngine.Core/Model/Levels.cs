@@ -8,6 +8,17 @@ namespace MTGEngine.Core;
 /// </summary>
 public static class Levels
 {
+    /// <summary>A replacement ability under a level or class level, with the condition it holds under.</summary>
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ReplacementAbility, Condition> Gated = new();
+
+    /// <summary>The level condition a replacement ability holds under, or null for one not under a level.</summary>
+    public static Condition GateOf(ReplacementAbility ability) => Gated.TryGetValue(ability, out var holds) ? holds : null;
+
+    /// <summary>Whether <paramref name="ability"/> is one <paramref name="holder"/> has at its level (any ability not under a level is).</summary>
+    public static bool HasAtLevel(Ability ability, GameState state, GameObject holder) =>
+        ability is not ReplacementAbility replacement || !Gated.TryGetValue(replacement, out var holds)
+        || Conditions.Evaluate(holds, EffectContext.Snapshot(state, holder.Controller, holder.Id)) == true;
+
     static Condition Counters(string kind, int count, Comparison comparison) =>
         new HasCountersCondition(new Self(), new CounterSpec(kind, new Bound(new Fixed(count), comparison)));
 
@@ -77,6 +88,15 @@ public static class Levels
                 case TriggeredAbility triggered:
                     yield return triggered with { If = Both(triggered.If, holds) };
                     break;
+                // "Level 3: if you would put one or more counters on a permanent or player, put twice that many …": a
+                // replacement the permanent has from that level on (Characteristics leaves it out until then).
+                case ReplacementAbility replacement:
+                {
+                    var gated = new ReplacementAbility(replacement.Effect);
+                    Gated.AddOrUpdate(gated, holds);
+                    yield return gated;
+                    break;
+                }
                 case ActivatedAbility activated:
                     yield return activated;
                     if (i + 1 < list.Count && list[i + 1] is ActivationLimits limits)

@@ -724,6 +724,8 @@ public sealed record Characteristics(
             if (effect is CantHaveKeywords cant)
                 foreach (var keyword in cant.Keywords)
                     keywords.Remove(CardDefinition.Normalize(keyword));
+        // A leveler's or class's replacement under a level it hasn't reached isn't one it has.
+        abilities.RemoveAll(x => !Levels.HasAtLevel(x, state, obj));
         return new Characteristics(power, toughness, keywords.ToImmutable(), types, subtypes, colors, lost, restrictions.ToImmutable(), abilities.ToImmutable(), rules.ToImmutable(), supertypes, BasePower: basePower, BaseToughness: baseToughness, NoIntrinsicMana: noIntrinsicMana);
     }
 

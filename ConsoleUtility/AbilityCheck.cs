@@ -34,6 +34,20 @@ static class AbilityCheck
         var skips = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         // Abilities that resolved and changed nothing, and triggers that never reached the stack, by what they are.
         var idle = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+        // What an ability did, in numbers, against what its text says (AmountCheck), where it's judged.
+        List<string> amounts = [];
+        var judged = 0;
+        // The one ability of this card waiting on the stack, with the board before it resolves; resolved, its differences.
+        (StackItem Item, AmountCheck.Before Before, int From)? Waiting(Game game, ObjectId source) =>
+            game.State.Stack is [var item] && item.Source == source && item.Spell is null ? (item, AmountCheck.Snapshot(game.State), game.Log.Count) : null;
+        void Judge(Game game, (StackItem Item, AmountCheck.Before Before, int From)? waiting, string what)
+        {
+            if (waiting is not { } w || AmountCheck.Differences(game.State, w.Item, game.Log.Skip(w.From).ToList(), w.Before) is not { } differ)
+                return;
+            judged++;
+            if (differ.Count > 0)
+                amounts.Add($"{what}: {string.Join("; ", differ)}");
+        }
         var unstacked = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         var silent = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         // Activated abilities not offered on the board, by why.
@@ -134,7 +148,9 @@ static class AbilityCheck
                     if (!staged)
                         game.ForceTrigger(id, ability, index, SubjectOf(ability.Trigger, game, id), 2);
                     game.CheckStateAndTriggers();
+                    var waiting = Waiting(game, id);
                     game.ResolveStack();
+                    Judge(game, waiting, $"{card.Name} [trigger {index}]");
                     triggers++;
                     Note(game, from, card.Name);
                     if (only is not null)
@@ -182,7 +198,9 @@ static class AbilityCheck
                         game.Emit(new Attached(id, null));
                     var from = game.Log.Count;
                     game.Take(action, you);
+                    var waiting = Waiting(game, id);
                     game.ResolveStack();
+                    Judge(game, waiting, $"{card.Name} [{action.Text}]");
                     activations++;
                     Note(game, from, card.Name);
                     if (only is not null)
@@ -202,11 +220,14 @@ static class AbilityCheck
 
         var lines = new List<string>
         {
-            $"{cards.Count:N0} executable permanent cards: {triggers:N0} triggered abilities run, {activations:N0} activated abilities run ({notOffered:N0} cards with one not offered), {skips.Sum(x => x.Value.Count):N0} skips of {skips.Count:N0} kinds, {idle.Sum(x => x.Value.Count):N0} changed nothing, {unstacked.Sum(x => x.Value.Count) + silent.Sum(x => x.Value.Count):N0} triggers never reached the stack, {threw.Count:N0} threw",
+            $"{cards.Count:N0} executable permanent cards: {triggers:N0} triggered abilities run, {activations:N0} activated abilities run ({notOffered:N0} cards with one not offered), {skips.Sum(x => x.Value.Count):N0} skips of {skips.Count:N0} kinds, {idle.Sum(x => x.Value.Count):N0} changed nothing, {unstacked.Sum(x => x.Value.Count) + silent.Sum(x => x.Value.Count):N0} triggers never reached the stack, {amounts.Count:N0} of {judged:N0} judged differ in amount, {threw.Count:N0} threw",
             "",
             "Threw:",
         };
         lines.AddRange(threw.Select(x => "  " + x));
+        lines.Add("");
+        lines.Add("Amounts that differ from the text (drawn, milled, discarded, life, damage, tokens, counters, power and toughness):");
+        lines.AddRange(amounts.Select(x => "  " + x));
         lines.Add("");
         lines.Add("Activated abilities not offered on the board (why, then the cards):");
         foreach (var (why, names) in withheld.OrderByDescending(x => x.Value.Count))

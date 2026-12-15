@@ -22,7 +22,8 @@ public sealed partial class Game
     static (Replacement Replacement, Condition While) StandingIn(Ability ability) =>
         ability switch
         {
-            ReplacementAbility { Effect: Replacement replacement } when IsStandingReplacement(replacement) => (replacement, null),
+            // (Under a level or class level, it holds from that level on.)
+            ReplacementAbility { Effect: Replacement replacement } stated when IsStandingReplacement(replacement) => (replacement, Levels.GateOf(stated)),
             StaticAbility { Effect: Replacement replacement } statics when IsStandingReplacement(replacement) => (replacement, statics.While),
             _ => (null, null),
         };

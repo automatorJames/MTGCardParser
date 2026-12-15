@@ -56,7 +56,7 @@ static class AmountCheck
             Fixed { Value: var n } => n,
             Variable { Name: "X" } => item.X,
             CountOf { Of: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any, Count: null, Filter: { Zone: null } filter, Other: false } } when first && Plain(filter) =>
-                before.State.Battlefield.Count(x => Filters.Matches(before.State, filter, x, caster, item.Spell)),
+                before.State.Battlefield.Count(x => Filters.Matches(before.State, filter, x, caster, item.Spell ?? item.Source)),
             Product { Left: var left, Right: var right } when Value(left) is { } l && Value(right) is { } r => l * r,
             Arithmetic { Operator: "Plus" or "Minus" or "Times", Left: var left, Right: var right } when Value(left) is { } l && Value(right) is { } r =>
                 quantity is Arithmetic { Operator: "Plus" } ? l + r : quantity is Arithmetic { Operator: "Minus" } ? l - r : l * r,
@@ -77,8 +77,10 @@ static class AmountCheck
         // matched as it began to resolve.
         List<TargetRef> Targets(Selector selector) => selector switch
         {
+            // An ability's "this creature".
+            Self when item.Spell is null && item.Source is { } source => [TargetRef.Of(source)],
             ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Count: null, Filter: { Zone: null } filter, Other: false } when Plain(filter) =>
-                before.State.Battlefield.Where(x => Filters.Matches(before.State, filter, x, caster, item.Spell)).Select(x => TargetRef.Of(x.Id)).ToList(),
+                before.State.Battlefield.Where(x => Filters.Matches(before.State, filter, x, caster, item.Spell ?? item.Source)).Select(x => TargetRef.Of(x.Id)).ToList(),
             Union { Members: var members } when members.Select(Targets).ToList() is var parts && parts.All(x => x is not null) => parts.SelectMany(x => x).ToList(),
             ObjectSelector { Quantifier: Quantifier.Target } when Chosen(selector) is { } chosen => chosen,
             // "Any target": a player or an object.
@@ -175,7 +177,9 @@ static class AmountCheck
         foreach (var (p, n) in tokens)
             Compare($"{p} tokens", n, events.OfType<ObjectCreated>().Count(x => x.Object.IsToken && x.Object.Controller == p));
         foreach (var ((on, kind), n) in counters)
-            Compare($"{kind} counters on {on}", n, events.OfType<CountersChanged>().Where(x => x.Object == on && string.Equals(x.Kind, kind, StringComparison.OrdinalIgnoreCase) && x.Delta > 0).Sum(x => x.Delta));
+            // (Not one gone before they could be put on it: "sacrifice this: put a +2/+2 counter on target Chimera" naming itself.)
+            if (state.Object(on) is { Zone: Zone.Battlefield })
+                Compare($"{kind} counters on {on}", n, events.OfType<CountersChanged>().Where(x => x.Object == on && string.Equals(x.Kind, kind, StringComparison.OrdinalIgnoreCase) && x.Delta > 0).Sum(x => x.Delta));
         // (+1/+1 and -1/-1 counters change them too; an Aura or Role made as it resolved, in ways not judged.)
         int CountersOn(ObjectId on, string kind) => events.OfType<CountersChanged>().Where(x => x.Object == on && x.Kind == kind).Sum(x => x.Delta);
         if (!events.OfType<ObjectCreated>().Any(x => x.Object.IsToken && !x.Object.Card.Types.Contains("Creature")))
