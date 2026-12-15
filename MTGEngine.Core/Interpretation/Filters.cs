@@ -3,6 +3,11 @@ namespace MTGEngine.Core;
 /// <summary>Matching game objects against the IR's object filters: kinds, qualifier words, controller, zone and the predicates the engine understands.</summary>
 public static class Filters
 {
+    static readonly HashSet<string> _noncreatureSubtypes = ["Aura", "Equipment", "Vehicle", "Saga", "Fortification", "Shrine", "Curse", "Class", "Case", "Room", "Background"];
+
+    static bool IsListedSubtype(Qualifier q) =>
+        !q.Negated && q.Vocabulary is "CreatureType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype";
+
     static readonly ImmutableHashSet<string> _permanentTypes = ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"];
 
     const string FaceSeparator = " // ";
@@ -111,8 +116,16 @@ public static class Filters
         // "Instant and sorcery cards" names two types no card has both of: either will do.
         var qualifiers = filter.Qualifiers ?? [];
         var eitherSpellType = qualifiers.Count(q => q.Vocabulary == "CardType" && !q.Negated && q.Quality is "Instant" or "Sorcery") == 2;
+        // "Aura and Equipment spells", "Dwarf and Vehicle cards", "Mount and Vehicle cards": subtypes of different kinds of
+        // permanent, listed, are either of them (a "Goblin Wizard" is both, but no two creature types name a noncreature's).
+        var eitherSubtype = qualifiers.Where(IsListedSubtype).ToList() is { Count: >= 2 } listed && listed.Any(q => _noncreatureSubtypes.Contains(q.Quality))
+            ? listed : null;
+        if (eitherSubtype is not null && !eitherSubtype.Any(q => traits.Subtypes.Contains(q.Quality)))
+            return false;
         foreach (var qualifier in qualifiers)
-            if (eitherSpellType && qualifier.Vocabulary == "CardType" && !qualifier.Negated && qualifier.Quality is "Instant" or "Sorcery")
+            if (eitherSubtype?.Contains(qualifier) == true)
+                continue;
+            else if (eitherSpellType && qualifier.Vocabulary == "CardType" && !qualifier.Negated && qualifier.Quality is "Instant" or "Sorcery")
             {
                 if (!traits.Types.Contains("Instant") && !traits.Types.Contains("Sorcery"))
                     return false;
