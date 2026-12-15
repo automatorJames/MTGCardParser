@@ -696,6 +696,34 @@ public static class SelfReferenceRepair
         IrNode Track(IrNode made_) { made.Add(made_); return made_; }
     }
 
+    /// <summary>
+    /// "Aura and Equipment spells", "other Ninja and Rogue creatures", "all Mount and Vehicle cards": subtypes listed with "and" or "or"
+    /// are either of them, not both (as "Goblin Wizard" is) — the filter's two qualifiers become a choice between them.
+    /// </summary>
+    public static List<Ability> EitherSubtype(List<Ability> abilities, string text)
+    {
+        if (text is null || !(text.Contains(" and ", StringComparison.OrdinalIgnoreCase) || text.Contains(" or ", StringComparison.OrdinalIgnoreCase)))
+            return abilities;
+        var lowered = text.ToLowerInvariant();
+        static bool Subtype(Qualifier q) => !q.Negated && q.Vocabulary is "CreatureType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype" or "LandType";
+        bool Listed(string a, string b) =>
+            System.Text.RegularExpressions.Regex.IsMatch(lowered, $@"\b{System.Text.RegularExpressions.Regex.Escape(a.ToLowerInvariant())}s?,? (and|or|and/or) {System.Text.RegularExpressions.Regex.Escape(b.ToLowerInvariant())}");
+        IrNode Fix(IrNode node)
+        {
+            if (node is not ObjectFilter { Qualifiers: { Count: >= 2 } qualifiers } filter)
+                return node;
+            var subtypes = qualifiers.Where(Subtype).ToList();
+            if (subtypes.Count != 2 || !(Listed(subtypes[0].Quality, subtypes[1].Quality) || Listed(subtypes[1].Quality, subtypes[0].Quality)))
+                return node;
+            return filter with
+            {
+                Qualifiers = qualifiers.Where(x => !subtypes.Contains(x)).ToList(),
+                With = [.. filter.With ?? [], new QualifierChoice(subtypes, Connective.Or)],
+            };
+        }
+        return abilities.Select(x => (Ability)Rewrite(x, Fix)).ToList();
+    }
+
     public static IrNode Rewrite(IrNode node, Func<IrNode, IrNode> fix)
     {
         if (node is null)
