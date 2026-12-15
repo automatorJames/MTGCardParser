@@ -857,14 +857,16 @@ public static class Interpreter
                     var bidder = order[at];
                     if (bidder == leader)
                         break;
-                    if (!game.Decide(new YesNo(bidder, $"Top the high bid of {high} life?")).Yes)
+                    // The bids offered run to twenty past the bidder's life; past that they're done (a player told yes to everything
+                    // would otherwise bid without end).
+                    if (high >= state.Player(bidder).Life + 20 || !game.Decide(new YesNo(bidder, $"Top the high bid of {high} life?")).Yes)
                     {
                         // The high bid stands once every other bidder in turn declines to top it.
                         if (order[(at + 1) % order.Count] == leader)
                             break;
                         continue;
                     }
-                    var cap = Math.Max(high + 1, state.Player(bidder).Life + 20);
+                    var cap = state.Player(bidder).Life + 20;
                     high = Math.Clamp(game.Decide(new ChooseNumber(bidder, "Bid", high + 1, cap)).Number, high + 1, cap);
                     leader = bidder;
                     game.Emit(new ChoiceMade(bidder, "Bid", high.ToString()));
