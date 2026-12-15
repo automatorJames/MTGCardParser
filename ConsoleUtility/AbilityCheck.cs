@@ -37,13 +37,20 @@ static class AbilityCheck
         // What an ability did, in numbers, against what its text says (AmountCheck), where it's judged.
         List<string> amounts = [];
         var judged = 0;
+        var unjudged = new Dictionary<string, int>();
         // The one ability of this card waiting on the stack, with the board before it resolves; resolved, its differences.
         (StackItem Item, AmountCheck.Before Before, int From)? Waiting(Game game, ObjectId source) =>
             game.State.Stack is [var item] && item.Source == source && item.Spell is null ? (item, AmountCheck.Snapshot(game.State), game.Log.Count) : null;
         void Judge(Game game, (StackItem Item, AmountCheck.Before Before, int From)? waiting, string what)
         {
-            if (waiting is not { } w || AmountCheck.Differences(game.State, w.Item, game.Log.Skip(w.From).ToList(), w.Before) is not { } differ)
+            if (waiting is not { } w)
                 return;
+            if (AmountCheck.Differences(game.State, w.Item, game.Log.Skip(w.From).ToList(), w.Before) is not { } differ)
+            {
+                if (AmountCheck.Unjudged is { } why)
+                    unjudged[why] = unjudged.GetValueOrDefault(why) + 1;
+                return;
+            }
             judged++;
             if (differ.Count > 0)
                 amounts.Add($"{what}: {string.Join("; ", differ)}");
@@ -228,6 +235,9 @@ static class AbilityCheck
         lines.Add("");
         lines.Add("Amounts that differ from the text (drawn, milled, discarded, life, damage, tokens, counters, power and toughness):");
         lines.AddRange(amounts.Select(x => "  " + x));
+        lines.Add("");
+        lines.Add("Not judged in amount, most often first:");
+        lines.AddRange(unjudged.OrderByDescending(x => x.Value).Take(40).Select(x => $"  {x.Value,6:N0}  {x.Key}"));
         lines.Add("");
         lines.Add("Activated abilities not offered on the board (why, then the cards):");
         foreach (var (why, names) in withheld.OrderByDescending(x => x.Value.Count))

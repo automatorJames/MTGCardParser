@@ -48,6 +48,8 @@ static class AmountCheck
         var bySlot = item.TargetCounts is { } counts && counts.Count == slots.Count ? TargetSlots.BySlot(slots, item.Targets, counts)
             : slots.Count == 1 ? new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance) { [slots[0].Selector] = item.Targets } : null;
         List<TargetRef> Chosen(Selector selector) => bySlot is not null && bySlot.TryGetValue(selector, out var chosen) ? chosen.ToList() : null;
+        // "It", "that creature", "that player": the target it names back to.
+        List<TargetRef> Named(Reference reference) => reference.Binding is { } bound && slots.FirstOrDefault(x => x.Binding == bound) is { } slot ? Chosen(slot.Selector) : null;
         // A number stated outright, or x; or "for each creature you control" and the like, counted on the board as the spell
         // began to resolve, where nothing before it in the spell could have changed that.
         var first = true;
@@ -67,6 +69,7 @@ static class AmountCheck
         {
             // "Each opponent who cast a spell this turn …": not judged.
             PlayerSelector { Where: not null } => null,
+            Reference reference when Named(reference) is [{ IsPlayer: true } named] => [named.Player.Value],
             null or PlayerSelector { Kind: PlayerKind.You } => [caster],
             PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } when Chosen(selector) is [{ IsPlayer: true } one] => [one.Player.Value],
             PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } => [opponent],
@@ -77,6 +80,7 @@ static class AmountCheck
         // matched as it began to resolve.
         List<TargetRef> Targets(Selector selector) => selector switch
         {
+            Reference reference when Named(reference) is { } named => named,
             // An ability's "this creature".
             Self when item.Spell is null && item.Source is { } source => [TargetRef.Of(source)],
             ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Count: null, Filter: { Zone: null } filter, Other: false } when Plain(filter) =>
@@ -147,7 +151,8 @@ static class AmountCheck
                     }
                     break;
                 // What changes none of the numbers judged (on a board of vanilla permanents: nothing triggers).
-                case Destroy or Exile or ChangeZone or Tap or Untap or Sacrifice or Reveal or LookAt or SearchLibrary or ShuffleInto or GainControl or CombatRestriction or CantBeTargeted or Regenerate or MustCombat:
+                case Destroy or Exile or ChangeZone or Tap or Untap or Sacrifice or Reveal or LookAt or SearchLibrary or ShuffleInto or GainControl or CombatRestriction or CantBeTargeted or Regenerate or MustCombat
+                    or Attach or BecomesAspect or DoesntUntap or CantBeRegenerated or BecomeSaddled or AddMana or GainClassLevel or RemoveCounters:
                     break;
                 default:
                     // Something not judged: the whole spell is left alone, as its other parts could account for what it did.
@@ -237,7 +242,8 @@ static class AmountCheck
             case Optional { Chooser: null or PlayerSelector { Kind: PlayerKind.You }, Effect: var taken }:
                 return Declines || Flatten(taken, into);
             case Draw or Mill or Discard or GainLife or LoseLife or DealDamage or CreateTokens or PutCounters or Pump
-                or Destroy or Exile or ChangeZone or Tap or Untap or Sacrifice or Reveal or LookAt or SearchLibrary or ShuffleInto or GainControl or CombatRestriction or CantBeTargeted or Regenerate or MustCombat:
+                or Destroy or Exile or ChangeZone or Tap or Untap or Sacrifice or Reveal or LookAt or SearchLibrary or ShuffleInto or GainControl or CombatRestriction or CantBeTargeted or Regenerate or MustCombat
+                or Attach or BecomesAspect or DoesntUntap or CantBeRegenerated or BecomeSaddled or AddMana or GainClassLevel or RemoveCounters:
                 into.Add(effect);
                 return true;
             default:
