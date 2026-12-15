@@ -348,6 +348,20 @@ public sealed record CardDefinition(
                 list.RemoveAt(i);
                 continue;
             }
+            // A spell's "whenever a creature dies this turn, you gain 1 life" (Death Frenzy), "when you discard a nonland card this way,
+            // …" (Glacial Dragonhunt): an instant or sorcery is never on the battlefield for an ability of its own to trigger, so the
+            // spell sets the trigger up as it resolves — for the turn, or once, for what it does.
+            if (list[i - 1] is SpellAbility spellBefore && list[i] is TriggeredAbility { If: null } spellTrigger
+                && (spellTrigger.Trigger is ObjectEvent { Only: "ThisTurn", Subject: not Reference, Other: not Reference }
+                    || spellTrigger.Trigger is PlayerAction { FromHand: false } && line.Text?.Contains("this way", StringComparison.OrdinalIgnoreCase) == true))
+            {
+                var lasts = spellTrigger.Trigger is ObjectEvent && line.Text?.Contains("whenever ", StringComparison.OrdinalIgnoreCase) == true;
+                Effect set = lasts ? new Lasting(new Delayed(spellTrigger.Trigger, spellTrigger.Effect), new ThisTurn()) : new Delayed(spellTrigger.Trigger, spellTrigger.Effect);
+                // ("This way": set up before the spell does it, to see it happen.)
+                list[i - 1] = spellBefore with { Effect = lasts ? new Sequence([spellBefore.Effect, set]) : new Sequence([set, spellBefore.Effect]) };
+                list.RemoveAt(i);
+                continue;
+            }
             if (list[i] is not TriggeredAbility { If: null, Trigger: ObjectEvent { Only: "ThisTurn" } when } trigger
                 || (when.Subject as Reference ?? when.Other as Reference) is not { Binding: { } binding } named)
                 continue;
