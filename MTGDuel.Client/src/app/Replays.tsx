@@ -3,11 +3,19 @@ import { DuelView } from '../duel'
 import { ReplayTransport, type ReplayFrame } from '../duel/replay'
 
 interface LogFile { name: string; length: number; modified: string }
+interface Report { file: string; title: string; category: string; matchId: string; gameNumber: number; turn: number; createdUtc: string }
 
-/** Saved games: pick one to step through, from either seat, optionally with every hidden card shown. */
+/**
+ * Saved games and bug reports: pick one to step through, from either seat, optionally with every hidden card shown.
+ * A report opens at the moment it was filed (its copy of the log ends there).
+ */
 export function ReplayBrowser({ file, onOpen, onExit }: { file?: string; onOpen: (file: string) => void; onExit: () => void }) {
   const [files, setFiles] = useState<LogFile[]>([])
-  useEffect(() => { fetch('/api/logs').then((x) => x.json()).then(setFiles).catch(() => {}) }, [])
+  const [reports, setReports] = useState<Report[]>([])
+  useEffect(() => {
+    fetch('/api/logs').then((x) => x.json()).then(setFiles).catch(() => {})
+    fetch('/api/reports').then((x) => x.json()).then(setReports).catch(() => {})
+  }, [])
   if (file) return <ReplayViewer file={file} onExit={() => { window.location.hash = '#/replays' }} />
   return (
     <div className="setup replays">
@@ -24,6 +32,21 @@ export function ReplayBrowser({ file, onOpen, onExit }: { file?: string; onOpen:
         </tbody>
       </table>
       {files.length === 0 ? <p className="hint">No games saved yet.</p> : null}
+      {reports.length > 0 ? (
+        <>
+          <h1>Bug reports</h1>
+          <table className="replay-list">
+            <thead><tr><th>Report</th><th>Kind</th><th>Game</th><th>Filed</th></tr></thead>
+            <tbody>
+              {reports.map((r) => (
+                <tr key={r.file} onClick={() => onOpen(r.file.replace(/\.json$/, '.log.jsonl'))} title={r.file}>
+                  <td>{r.title}</td><td>{r.category}</td><td>{r.matchId} game {r.gameNumber}, turn {r.turn}</td><td>{new Date(r.createdUtc).toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : null}
     </div>
   )
 }
@@ -38,7 +61,8 @@ function ReplayViewer({ file, onExit }: { file: string; onExit: () => void }) {
     setFrames(null)
     fetch(`/api/replays/${encodeURIComponent(file)}?seat=${seat}&reveal=${reveal}`)
       .then(async (x) => (x.ok ? x.json() : Promise.reject(await x.text())))
-      .then((f: ReplayFrame[]) => { setFrames(f); setAt(0) })
+      // A bug report's log ends where it was filed: open there.
+      .then((f: ReplayFrame[]) => { setFrames(f); setAt(file.endsWith('.log.jsonl') ? Math.max(0, f.length - 1) : 0) })
       .catch((e) => setError(String(e)))
   }, [file, seat, reveal])
   const transport = useMemo(() => (frames ? new ReplayTransport(frames) : null), [frames])

@@ -1,0 +1,112 @@
+import { useMemo, useRef } from 'react'
+import { ManaSymbol } from '../duel/components/Symbols'
+import { COLOR_NAMES, COLORS, MANA_VALUES, NO_FILTERS, RARITIES, SUPERTYPES, TYPES, isFiltered, type ColorMode, type Filters, type SortKey } from './filters'
+import type { Pool } from './pool'
+
+interface FilterPanelProps {
+  pool: Pool
+  filters: Filters
+  onChange: (f: Filters) => void
+  shown: number
+}
+
+const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value])
+
+const COLOR_MODES: { mode: ColorMode; label: string; help: string }[] = [
+  { mode: 'any', label: 'Any of', help: 'Cards with at least one of the chosen colors' },
+  { mode: 'all', label: 'All of', help: 'Cards with every chosen color (and maybe others)' },
+  { mode: 'exact', label: 'Exactly', help: 'Cards of exactly the chosen colors' },
+  { mode: 'within', label: 'Only', help: 'Cards using no colors but the chosen ones' },
+]
+
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: 'name', label: 'Name' },
+  { key: 'manaValue', label: 'Mana value' },
+  { key: 'color', label: 'Color' },
+  { key: 'rarity', label: 'Rarity' },
+  { key: 'newest', label: 'Newest first' },
+  { key: 'oldest', label: 'Oldest first' },
+]
+
+/** Search and filters for the collection: name (as you type), colors, types, rarity, mana value, set; and the order. */
+export function FilterPanel({ pool, filters, onChange, shown }: FilterPanelProps) {
+  const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
+  const search = useRef<HTMLInputElement>(null)
+  const sets = useMemo(() => pool.sets.filter((s) => s.cards > 0), [pool])
+  return (
+    <div className="filters">
+      <input
+        ref={search}
+        className="filter-search"
+        type="search"
+        placeholder="Search card names…"
+        value={filters.text}
+        autoFocus
+        onChange={(e) => set({ text: e.target.value })}
+        onKeyDown={(e) => { if (e.key === 'Escape') set({ text: '' }) }}
+      />
+      <div className="filter-count">{shown.toLocaleString()} of {pool.cards.length.toLocaleString()} cards
+        {isFiltered(filters) ? <button className="link" onClick={() => { onChange({ ...NO_FILTERS, sort: filters.sort }); search.current?.focus() }}>Clear</button> : null}
+      </div>
+
+      <section>
+        <h3>Color</h3>
+        <div className="chips">
+          {COLORS.map((c) => (
+            <button key={c} className={`chip color-chip ${filters.colors.includes(c) ? 'on' : ''}`} title={COLOR_NAMES[c]} onClick={() => set({ colors: toggle(filters.colors, c) })}>
+              <ManaSymbol symbol={`{${c}}`} />
+            </button>
+          ))}
+        </div>
+        <div className="chips small">
+          {COLOR_MODES.map((m) => (
+            <button key={m.mode} className={`chip ${filters.colorMode === m.mode ? 'on' : ''}`} title={m.help} onClick={() => set({ colorMode: m.mode })}>{m.label}</button>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h3>Type</h3>
+        <div className="chips">
+          {TYPES.map((t) => <button key={t} className={`chip ${filters.types.includes(t) ? 'on' : ''}`} onClick={() => set({ types: toggle(filters.types, t) })}>{t}</button>)}
+        </div>
+        <div className="chips small">
+          {SUPERTYPES.map((t) => <button key={t} className={`chip ${filters.supertypes.includes(t) ? 'on' : ''}`} onClick={() => set({ supertypes: toggle(filters.supertypes, t) })}>{t}</button>)}
+        </div>
+      </section>
+
+      <section>
+        <h3>Rarity</h3>
+        <div className="chips">
+          {RARITIES.map((r) => (
+            <button key={r} className={`chip rarity-chip rarity-${r} ${filters.rarities.includes(r) ? 'on' : ''}`} onClick={() => set({ rarities: toggle(filters.rarities, r) })}>{r[0].toUpperCase() + r.slice(1)}</button>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h3>Mana value</h3>
+        <div className="chips">
+          {MANA_VALUES.map((n) => (
+            <button key={n} className={`chip mv-chip ${filters.manaValues.includes(n) ? 'on' : ''}`} onClick={() => set({ manaValues: toggle(filters.manaValues, n) })}>{n === 7 ? '7+' : n}</button>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h3>Set</h3>
+        <select value={filters.set} onChange={(e) => set({ set: e.target.value })}>
+          <option value="">Any set</option>
+          {sets.map((s) => <option key={s.code} value={s.code}>{s.name} ({s.code.toUpperCase()}{s.released ? `, ${s.released.slice(0, 4)}` : ''}) · {s.cards}</option>)}
+        </select>
+      </section>
+
+      <section>
+        <h3>Sort by</h3>
+        <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as SortKey })}>
+          {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+        </select>
+      </section>
+    </div>
+  )
+}

@@ -207,6 +207,10 @@
 
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
 .toast.error { background: #5a1414; border: 1px solid var(--bad); }
+.toast.note { background: #1d3a24; border: 1px solid var(--good); }
+.bug-report { width: 540px; }
+.bug-report input, .bug-report select, .bug-report textarea { width: 100%; }
+.rail-footer .report-bug { border-color: #a05030; }
 
 /* ---- Replay ---------------------------------------------------------------------------------------------- */
 

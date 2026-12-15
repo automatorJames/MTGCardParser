@@ -174,7 +174,13 @@ export interface MatchStatus {
   seats: SeatStatus[]
   games: GameResult[]
   error: string | null
+  /** Playtesting: the log keeps the whole state, and the screen offers bug reports. */
+  debug?: boolean
 }
+
+/** A bug report as the player writes it; `client` is what the screen knew (hovered card, selection, prompt). */
+export interface BugReportInput { title: string; description: string; category: string; client: unknown }
+export interface BugReportSaved { file: string; logCopy: string | null }
 
 export interface StopSettings {
   myTurn: Step[]

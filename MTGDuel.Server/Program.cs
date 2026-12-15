@@ -95,7 +95,10 @@ app.MapGet("/api/logs/{name}", (string name) =>
         : Results.NotFound());
 app.MapGet("/api/replays/{name}", (string name, int? seat, bool? reveal, DeckCatalog decks) =>
 {
+    // A saved game, or a bug report's copy of its game's log up to the report.
     var path = Path.Combine(settings.LogsFolder, name);
+    if (!File.Exists(path) && name.EndsWith(".log.jsonl"))
+        path = Path.Combine(settings.ReportsFolder, name);
     if (name.IndexOfAny(['/', '\\']) >= 0 || !name.EndsWith(".jsonl") || !File.Exists(path))
         return Results.NotFound();
     try

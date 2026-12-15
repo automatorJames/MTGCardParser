@@ -1,5 +1,5 @@
 import * as signalR from '@microsoft/signalr'
-import type { DeckEntry, LogLine, MatchStatus, PassMode, PromptAnswer, PromptView, SeatView, StopSettings } from './types'
+import type { BugReportInput, BugReportSaved, DeckEntry, LogLine, MatchStatus, PassMode, PromptAnswer, PromptView, SeatView, StopSettings } from './types'
 
 /** What the duel screen hears from a game. */
 export interface DuelEvents {
@@ -25,6 +25,8 @@ export interface DuelTransport {
   setRevealAll(on: boolean): Promise<void>
   submitDeck(main: DeckEntry[], side: DeckEntry[]): Promise<string | null>
   leave(): Promise<void>
+  /** Saves a bug report bound to the game's state as it is now (debug matches). */
+  reportBug(input: BugReportInput): Promise<BugReportSaved>
 }
 
 /** The live server: one hub connection, joined to one seat of one match. */
@@ -58,6 +60,7 @@ export class SignalRTransport implements DuelTransport {
   setRevealAll(on: boolean) { return this.connection.invoke('SetRevealAll', this.matchId, this.seat, on) }
   submitDeck(main: DeckEntry[], side: DeckEntry[]) { return this.connection.invoke<string | null>('SubmitDeck', this.matchId, this.seat, main, side) }
   leave() { return this.connection.invoke('LeaveMatch', this.matchId) }
+  reportBug(input: BugReportInput) { return this.connection.invoke<BugReportSaved>('ReportBug', this.matchId, this.seat, input) }
 }
 
 let shared: Promise<signalR.HubConnection> | null = null

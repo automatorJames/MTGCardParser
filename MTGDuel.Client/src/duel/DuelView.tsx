@@ -6,6 +6,7 @@ import { ActionMenu, PhaseBar, PromptBox } from './components/Prompt'
 import { PlayerPanel, Preview } from './components/Rail'
 import { StackView } from './components/Stack'
 import { Arrows, LogPanel, MatchOverlay, ZoneViewer } from './components/Panels'
+import { BugReportDialog } from './components/BugReport'
 import './duel.css'
 
 export interface DuelViewProps {
@@ -45,7 +46,19 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
   const error = useDuel((s) => s.error)
   const showLog = useDuel((s) => s.ui.showLog)
   const actions = useDuelActions()
+  const debug = useDuel((s) => s.status?.debug ?? false) && actions.transport.interactive
+  const [reporting, setReporting] = useState(false)
+  const [reported, setReported] = useState<string | null>(null)
   useHotkeys()
+  // F8 files a bug report in a debug match.
+  useEffect(() => {
+    if (!debug) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'F8') { e.preventDefault(); setReporting(true) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [debug])
   if (!view) return <div className="duel loading">Waiting for the game…</div>
   const me = view.players.find((p) => p.id === view.viewer) ?? view.players[0]
   const opponent = view.players.find((p) => p.id !== me.id) ?? view.players[1]
@@ -58,7 +71,7 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
         <PromptBox />
         <div className="rail-room" />
         <PlayerPanel player={me} me />
-        <RailFooter onExit={onExit} />
+        <RailFooter onExit={onExit} onReport={debug ? () => setReporting(true) : undefined} />
       </div>
       <TableArea me={me.id} opponent={opponent.id} />
       <LogPanel />
@@ -67,6 +80,8 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
       <ZoneViewer />
       <MatchOverlay seat={seat} onExit={onExit} />
       {error ? <div className="toast error" onClick={actions.clearError}>{error}</div> : null}
+      {reporting ? <BugReportDialog onClose={(file) => { setReporting(false); if (file) { setReported(file); window.setTimeout(() => setReported(null), 4000) } }} /> : null}
+      {reported ? <div className="toast note" onClick={() => setReported(null)}>Bug report saved: {reported}</div> : null}
     </div>
   )
 }
@@ -120,7 +135,7 @@ function TableArea({ me, opponent }: { me: number; opponent: number }) {
   )
 }
 
-function RailFooter({ onExit }: { onExit?: () => void }) {
+function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () => void }) {
   const actions = useDuelActions()
   const reveal = useDuel((s) => s.view?.revealAll ?? false)
   const stops = useDuel((s) => s.stops)
@@ -130,6 +145,7 @@ function RailFooter({ onExit }: { onExit?: () => void }) {
     <div className="rail-footer">
       <button onClick={() => setMenu(!menu)} title="Settings">⚙</button>
       <button onClick={actions.toggleLog} title="Game log" className={showLog ? 'on' : ''}>📜</button>
+      {onReport ? <button onClick={(e) => { e.stopPropagation(); onReport() }} title="Report a bug (F8)" className="report-bug">🐞</button> : null}
       {actions.transport.interactive ? <button onClick={() => { if (window.confirm('Concede this game?')) void actions.concede() }} title="Concede">🏳</button> : null}
       {onExit ? <button onClick={onExit} title="Leave">⏏</button> : null}
       {menu ? (

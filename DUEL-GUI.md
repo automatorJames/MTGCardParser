@@ -66,6 +66,18 @@ React + TypeScript + Vite; the built files are served by the server (dev: the Vi
 - Art: `python tools/sync_card_art.py <rules.jsonl> decks/vanilla.jsonl` fills `%LocalAppData%/MTGDuel/assets`; it resumes where it left off.
 - Driving the page from a script: `node MTGDuel.Client/scripts/cdp.mjs goto|eval|click|key|shot ...` against a Chrome started with `--remote-debugging-port=9333` (headless works), for checks and screenshots without a person at the browser.
 
+## Playtesting (2026-12-15)
+
+| Question | Decision |
+| --- | --- |
+| Decks | Players build named decks from every card the engine can run (the corpus's pinned exceptions can't, so they're not offered). Any number of cards for now; at most four of each, except basic lands and cards that say "a deck can have any number / up to N cards named …". A deck that breaks a rule still saves (work in progress) with its problems listed, but can't be played. Either seat plays a saved deck, chosen at setup ("My decks"). |
+| Deck builder | Modeled on MTGO's editor, built as the foundation of the shipped one (`src/decks/`, pure logic apart from components): filters on the left (name search as you type, color with any/all/exactly/only, type and supertype, rarity, mana value, set with every printing counted, sort), the collection as card images over the deck as piles by mana value (lands last, sideboard beside), the hovered card and the deck as a grouped list with a curve on the right. Click adds, shift-click to the sideboard, right-click removes; undo/redo; Ctrl+S; the draft survives a reload. |
+| Import | Forgiving: counts before or after the name in any common form, bullets and numbering, set/collector suffixes, section headers, `SB:` prefixes, Arena's About block, MTGO's blank-line sideboard; names match loosely (case, accents, punctuation, either half of a split card); unknown lines come back with suggestions the player can click. |
+| Recording | Every game was already logged (header, every decision with what the decider saw, the event stream) and replays exactly. A debug match also logs the whole state (nothing hidden) at each human decision. |
+| Bug reports | In a debug match the duel screen offers 🐞 / F8: category, title, description. The server saves the player's words, what the screen knew (hovered card, selection, prompt), the exact position (decision and event counts), the whole state, the reporter's view and prompt, recent log lines and events, and a copy of the log so far. The saved-games page lists reports; opening one replays its game to the moment it was filed. |
+
+Files: `MTGDuel.Server/Cards/CardPool.cs` (`/api/pool`), `Decks/UserDecks.cs` (`/api/mydecks`), `Decks/DeckText.cs` (`/api/import`), `Logs/BugReports.cs` (`/api/reports`, hub `ReportBug`); `MTGDuel.Client/src/decks/`, `src/duel/components/BugReport.tsx`. Folders (settings `UserDecksFolder`, `ReportsFolder`): `%LocalAppData%/MTGDuel/decks` and `.../reports`. The pool's sets and mana values come from `catalog.json`; after an art sync, `python tools/sync_card_art.py <rules.jsonl> decks/vanilla.jsonl --offline` rebuilds it (and `sets.json`) from the cached bulk file without downloading.
+
 ## Replay
 
 A log replays two ways: run the engine again with the recorded answers (exact, needs a compatible engine), or step through the stored observations (always works, shows one seat's view). The viewer steps forwards and back by decision or by event batch.
