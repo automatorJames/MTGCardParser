@@ -106,6 +106,9 @@ public static class ReplacementRiders
             ActivatedAbility activated when Then(activated.Effect) is { } effect => activated with { Effect = effect },
             TriggeredAbility triggered when Then(triggered.Effect) is { } effect => triggered with { Effect = effect },
             LoyaltyAbility loyalty when Then(loyalty.Effect) is { } effect => loyalty with { Effect = effect },
+            // "• {this} deals 4 damage to target creature. If that creature would die this turn, exile it instead.": part of the
+            // mode — as an ability of its own it ended the modes, and the ones after were lost.
+            Mode mode when bound && Then(mode.Effect) is { } effect => mode with { Effect = effect },
             LabeledAbility labeled when WithRider(labeled.Ability, rider) is { } inner => labeled with { Ability = inner },
             FlavorAbility flavor when WithRider(flavor.Ability, rider) is { } inner => flavor with { Ability = inner },
             _ => null,
