@@ -79,9 +79,10 @@ internal class Program
                 Interpret.ListReminders(args[1], args.ElementAtOrDefault(2));
                 break;
 
-            // simulate rules.jsonl [games] [seed]: random games of the corpus's executable cards; exceptions and run-time skips.
+            // simulate rules.jsonl [games] [seed] [format]: random games of the corpus's executable cards (or, with a format such as premodern, of
+            // its playable tournament decks from decks/, run from the repository root); exceptions and run-time skips.
             case "simulate":
-                Simulate.Run(args[1], int.TryParse(args.ElementAtOrDefault(2), out var simulated) ? simulated : 200, int.TryParse(args.ElementAtOrDefault(3), out var simulateSeed) ? simulateSeed : 1);
+                Simulate.Run(args[1], int.TryParse(args.ElementAtOrDefault(2), out var simulated) ? simulated : 200, int.TryParse(args.ElementAtOrDefault(3), out var simulateSeed) ? simulateSeed : 1, args.ElementAtOrDefault(4));
                 break;
 
             // copycheck rules.jsonl [games] [seed]: random games of the corpus's executable cards, each copied at some action choices and the copies replayed through three more turns; any copy that plays differently from its original.

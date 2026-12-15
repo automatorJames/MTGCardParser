@@ -17,7 +17,7 @@ static class CastCheck
     /// <summary>
     /// Takes as much as it may: every target it can (the opponent's first), yes to every question, the largest number; passes priority.
     /// Other policies (<see cref="Policy"/>): "lastmode", the last of a spell's modes rather than the first; "frugal", no to every
-    /// question (optional costs unpaid, "you may" declined), x of 1 and the fewest targets; "ownside", its own things targeted first.
+    /// question (optional costs unpaid, "you may" declined), x of 1 and the fewest targets; "ownside", its own things targeted first; "theirno", the opponent frugal (every "unless they pay" unpaid).
     /// </summary>
     internal sealed class EagerAgent(string policy = null) : IDecisionMaker
     {
@@ -53,7 +53,7 @@ static class CastCheck
     internal static (Game Game, Func<CardDefinition, int, Zone, ObjectId> Put) Board(string policy = null)
     {
         var library = _basics.SelectMany(name => Enumerable.Repeat(Basic(name), 4)).ToImmutableList();
-        var game = Game.Start([new Deck("A", library), new Deck("B", library)], [new EagerAgent(policy), new EagerAgent()], seed: 1, handSize: 0, shuffle: false);
+        var game = Game.Start([new Deck("A", library), new Deck("B", library)], [new EagerAgent(policy == "theirno" ? null : policy), new EagerAgent(policy == "theirno" ? "frugal" : null)], seed: 1, handSize: 0, shuffle: false);
         ObjectId Put(CardDefinition definition, int player, Zone zone)
         {
             var id = new ObjectId(game.State.NextObjectId);

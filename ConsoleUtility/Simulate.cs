@@ -188,7 +188,9 @@ static class Simulate
             Canon(property.GetValue(value), $"{path}.{property.Name}", lines, depth + 1);
     }
 
-    public static void Run(string rulesPath, int games, int seed)
+    /// <param name="format">A folder under <c>decks/</c> (premodern, pauper): each game two of its playable tournament decks of
+    /// different archetypes, rather than random corpus cards.</param>
+    public static void Run(string rulesPath, int games, int seed, string format = null)
     {
         var cards = File.ReadLines(rulesPath)
             .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -210,6 +212,9 @@ static class Simulate
         var broken = new Dictionary<string, (int Count, int Seed, string Example)>();
         var finished = 0;
         var turns = 0;
+        var tournament = format is null ? null : NetDecks.Load(rulesPath, "decks").Where(x => x.Format == format && x.Playable).ToList();
+        if (tournament is not null)
+            Console.WriteLine($"{tournament.Count} playable {format} decks in {tournament.Select(x => x.Archetype).Distinct().Count()} archetypes");
 
         for (var g = 0; g < games; g++)
         {
@@ -226,6 +231,15 @@ static class Simulate
                 return new Deck(name, deck.ToImmutableList());
             }
             var decks = new[] { Build("A"), Build("B") };
+            if (tournament is { Count: > 1 })
+            {
+                var first = tournament[rng.Next(tournament.Count)];
+                var others = tournament.Where(x => x.Archetype != first.Archetype).ToList();
+                var second = others.Count > 0 ? others[rng.Next(others.Count)] : tournament[rng.Next(tournament.Count)];
+                decks = [first.Deck, second.Deck];
+                if (Environment.GetEnvironmentVariable("SIMULATE_DECKS") is { Length: > 0 })
+                    Console.WriteLine($"seed {gameSeed}: {first.Name} vs {second.Name}");
+            }
             var game = Game.Start(decks, [new RandomAgent(gameSeed), new RandomAgent(gameSeed + 7919)], gameSeed);
             // SIMULATE_DECKS prints each game's decks; SIMULATE_TIMEOUT=<seconds> dumps a game that hasn't ended by then (an engine loop that emits nothing) and stops.
             if (Environment.GetEnvironmentVariable("SIMULATE_DECKS") is { Length: > 0 })
