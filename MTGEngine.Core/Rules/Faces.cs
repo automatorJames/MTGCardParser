@@ -56,8 +56,9 @@ public sealed partial class Game
         var asBack = AsBackFace(obj);
         if (Forbidden(player, asBack) || !(sorcerySpeed || back.IsInstant || back.Keywords.Contains("Flash")))
             yield break;
+        // "Ribbons {x}{b}{b}": x as large as can be paid, as for the half cast from the hand.
         if (TargetsAvailable(SpellSlots(back), player, obj.Id) && ModesAvailable(back, player, obj.Id) && CanAffordToCast(asBack, player))
-            yield return new CastSpell(obj.Id, 0, Alternative: BackFaceCast);
+            yield return new CastSpell(obj.Id, back.ManaCost.X > 0 ? PayableX(asBack, player, ManaPayment.MaxX(State, player, CostToCast(asBack, player, back.ManaCost, null))) : 0, Alternative: BackFaceCast);
     }
 
     /// <summary>The cards on an adventure in exile whose permanent half <paramref name="player"/> could cast now.</summary>

@@ -196,9 +196,10 @@ static class AmountCheck
                 differ.Add($"{what}: {expected} expected, {got}");
         }
         foreach (var (p, n) in draws)
-            Compare($"{p} draws", n, events.OfType<Drew>().Count(x => x.Player == p));
+            Compare($"{p} draws", Math.Min(n, before.State.Player(p).Library.Count), events.OfType<Drew>().Count(x => x.Player == p));
         foreach (var (p, n) in mills)
-            Compare($"{p} mills", n, events.OfType<Milled>().Count(x => x.Player == p));
+            // (No more than the library holds.)
+            Compare($"{p} mills", Math.Min(n, before.State.Player(p).Library.Count), events.OfType<Milled>().Count(x => x.Player == p));
         foreach (var (p, n) in discards)
             Compare($"{p} discards", Math.Min(n, before.Hand[p] + draws.GetValueOrDefault(p)), events.OfType<Discarded>().Count(x => x.Player == p));
         foreach (var (p, n) in life)

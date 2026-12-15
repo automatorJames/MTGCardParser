@@ -196,6 +196,10 @@ public static class InsteadRewrite
         foreach (var property in replacement.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
             if (property.CanWrite && property.GetValue(previous) is { } value && (property.GetValue(replacement) is null || SameObjects(property.GetValue(replacement), value)))
                 property.SetValue(clone, value);
+            // "Target player mills x cards. If …, that player mills twice that many cards instead": the replaced step's number,
+            // which was never done (so nothing counts "that many" after it).
+            else if (property.CanWrite && property.GetValue(previous) is Quantity said && property.GetValue(replacement) is Special { Kind: "ThatMany" or "ThatMuch" or "TwiceThatMany" } stated)
+                property.SetValue(clone, stated.Kind == "TwiceThatMany" ? new Product(new Fixed(2), said) : said);
         return clone;
     }
 }

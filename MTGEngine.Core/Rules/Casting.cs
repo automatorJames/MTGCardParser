@@ -1005,11 +1005,16 @@ public sealed partial class Game
     /// cards / pay X life / sacrifice X lands / blight X". X is chosen as it's cast (601.2b), its mana cost having none.
     /// </summary>
     /// <summary>Whether a cost names X ("remove x loyalty counters from among planeswalkers you control").</summary>
-    internal static bool HasX(Cost cost) => MTGRulesIR.Lowering.NodeWalker.Nodes(KeywordAbilities.CostOf(cost)).Any(n => n is Variable { Name: "X" or "x" });
+    internal static bool HasX(Cost cost) => MTGRulesIR.Lowering.NodeWalker.Nodes(KeywordAbilities.CostOf(cost)).Any(n => n is Variable { Name: "X" or "x" })
+        // "Flashback {x}{r}{r}": an x among its mana symbols.
+        || KeywordAbilities.CostOf(cost) is PayMana { Symbols: var symbols } && symbols.Any(x => x.Equals("{x}", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The largest X a flashback cost naming X can be paid for.</summary>
     int FlashbackX(GameObject obj, PlayerId player, Cost flashback)
     {
+        // "Flashback {x}{r}{r}{r}": as large as the mana can pay.
+        if (KeywordAbilities.CostOf(flashback) is PayMana { Symbols: var symbols } && ManaCost.Parse(string.Concat(symbols)) is { X: > 0 } withX)
+            return ManaPayment.MaxX(State, player, CostToCast(obj, player, withX, null), new ManaPayment.Purpose(Spell: obj));
         int low = 0, high = 99;
         while (low < high)
         {

@@ -24,6 +24,8 @@ static class ZoneCheck
         var you = new PlayerId(0);
         List<string> threw = [], idle = [], amounts = [];
         var activated = 0;
+        var castFrom = 0;
+        List<string> notCast = [];
         var judged = 0;
         var byZone = new Dictionary<Zone, int>();
 
@@ -46,15 +48,54 @@ static class ZoneCheck
             foreach (var zone in new[] { Zone.Hand, Zone.Graveyard })
             {
                 int offered;
+                int casts;
                 try
                 {
                     var (first, firstId) = Staged(card, zone);
                     offered = first.LegalActions(you).OfType<ActivateAbility>().Count(x => x.Source == firstId);
+                    // Cast from the graveyard (flashback, escape, retrace, jump-start, aftermath, disturb, …).
+                    casts = zone == Zone.Graveyard ? first.LegalActions(you).OfType<CastSpell>().Count(x => x.Card == firstId) : 0;
                 }
                 catch (Exception ex)
                 {
                     threw.Add($"{card.Name} [{zone}]: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]}");
                     continue;
+                }
+                for (var which = 0; which < casts; which++)
+                {
+                    var what = $"{card.Name} [cast from {zone}]";
+                    try
+                    {
+                        var (game, id) = Staged(card, zone);
+                        if (game.LegalActions(you).OfType<CastSpell>().Where(x => x.Card == id).ElementAtOrDefault(which) is not { } cast)
+                            continue;
+                        what = $"{card.Name} [cast from {zone}, way {cast.Alternative}]";
+                        var from = game.Log.Count;
+                        game.Take(cast, you);
+                        var spell = game.Log.Skip(from).OfType<SpellCast>().LastOrDefault(x => x.Item.Spell == id)?.Item;
+                        if (spell is null)
+                        {
+                            notCast.Add(what);
+                            continue;
+                        }
+                        var before = AmountCheck.Snapshot(game.State);
+                        var resolving = game.Log.Count;
+                        game.ResolveStack();
+                        castFrom++;
+                        if (!card.IsPermanentCard && !game.Log.Skip(resolving).Any(x => x is not (ResolutionBegan or Resolved or PriorityGiven or Passed or ModesChosen or MTGEngine.Core.ChoiceMade or ChoiceRecorded) && !(x is ZoneMoved moved && moved.Object == id)))
+                            idle.Add(what);
+                        if (!card.IsPermanentCard && !game.Log.Skip(from).OfType<SpellCopied>().Any() && AmountCheck.Differences(game.State, spell, game.Log.Skip(resolving).ToList(), before) is { } differ)
+                        {
+                            judged++;
+                            if (differ.Count > 0)
+                                amounts.Add($"{what}: {string.Join("; ", differ)}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        var at = ex.StackTrace?.Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x.Contains("MTGEngine.Core") || x.Contains("ConsoleUtility")) ?? "";
+                        threw.Add($"{what}: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]} {at}");
+                    }
                 }
                 for (var which = 0; which < offered; which++)
                 {
@@ -96,10 +137,13 @@ static class ZoneCheck
 
         List<string> lines =
         [
-            $"{cards.Count:N0} executable cards: {activated:N0} abilities activated away from the battlefield ({byZone.GetValueOrDefault(Zone.Hand):N0} from the hand, {byZone.GetValueOrDefault(Zone.Graveyard):N0} from the graveyard), {idle.Count:N0} changed nothing, {amounts.Count:N0} of {judged:N0} judged differ in amount, {threw.Count:N0} threw",
+            $"{cards.Count:N0} executable cards: {activated:N0} abilities activated away from the battlefield ({byZone.GetValueOrDefault(Zone.Hand):N0} from the hand, {byZone.GetValueOrDefault(Zone.Graveyard):N0} from the graveyard), {castFrom:N0} spells cast from the graveyard ({notCast.Count:N0} offered but not cast), {idle.Count:N0} changed nothing, {amounts.Count:N0} of {judged:N0} judged differ in amount, {threw.Count:N0} threw",
             "",
             "Threw:",
             .. threw.Select(x => "  " + x),
+            "",
+            "Offered from the graveyard but not cast:",
+            .. notCast.Select(x => "  " + x),
             "",
             "Amounts that differ from the text:",
             .. amounts.Select(x => "  " + x),
