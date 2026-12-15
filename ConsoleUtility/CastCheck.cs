@@ -103,7 +103,9 @@ static class CastCheck
             .Where(x => !lastMode || x.Abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is ModalEffect)))
             .ToList();
 
-        List<string> offeredNotCast = [], threw = [], notOffered = [], skipped = [], noEffect = [];
+        List<string> offeredNotCast = [], threw = [], notOffered = [], skipped = [], noEffect = [], amounts = [];
+        var judged = 0;
+        var unjudged = new Dictionary<string, int>();
         var cast = 0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         List<string> slow = [];
@@ -139,7 +141,21 @@ static class CastCheck
                 }
                 // What resolving it (and what it triggers) skipped at run time.
                 var resolving = game.Log.Count;
+                var item = game.Log.Skip(before).OfType<SpellCast>().LastOrDefault(x => x.Item.Spell == id)?.Item;
+                var snapshot = AmountCheck.Snapshot(game.State);
                 game.ResolveStack();
+                // What it did, in numbers, against what its text says.
+                // (Not a spell copied as it was cast, by conspire, replicate, casualty and the like: the copies do it again.)
+                if (item is not null && !card.IsPermanentCard && !game.Log.Skip(before).OfType<SpellCopied>().Any())
+                {
+                    var differ = AmountCheck.Differences(game.State, item, game.Log.Skip(resolving).ToList(), snapshot);
+                    if (differ is not null)
+                        judged++;
+                    else if (AmountCheck.Unjudged is { } why)
+                        unjudged[why] = unjudged.GetValueOrDefault(why) + 1;
+                    if (differ is { Count: > 0 })
+                        amounts.Add($"{card.Name}: {string.Join("; ", differ)}");
+                }
                 var skips = game.Log.Skip(resolving).OfType<EffectSkipped>().Select(x => $"{x.Kind}: {x.Why}").Distinct().ToList();
                 if (skips.Count > 0)
                     skipped.Add($"{card.Name}: {string.Join("; ", skips)}");
@@ -164,7 +180,7 @@ static class CastCheck
 
         var lines = new List<string>
         {
-            $"{cards.Count:N0} executable nonland cards: {cast:N0} cast, {offeredNotCast.Count:N0} offered but not cast, {skipped.Count:N0} skipped something as they resolved, {noEffect.Count:N0} resolved with no effect, {threw.Count:N0} threw, {notOffered.Count:N0} not offered",
+            $"{cards.Count:N0} executable nonland cards: {cast:N0} cast, {offeredNotCast.Count:N0} offered but not cast, {skipped.Count:N0} skipped something as they resolved, {noEffect.Count:N0} resolved with no effect, {amounts.Count:N0} of {judged:N0} judged differ in amount, {threw.Count:N0} threw, {notOffered.Count:N0} not offered",
             "",
             "Offered but not cast:",
         };
@@ -178,6 +194,12 @@ static class CastCheck
         lines.Add("");
         lines.Add("Resolved with no effect:");
         lines.AddRange(noEffect.Select(x => "  " + x));
+        lines.Add("");
+        lines.Add("Amounts that differ from the text (what was judged: drawn, milled, discarded, life, damage, tokens, counters, power and toughness):");
+        lines.AddRange(amounts.Select(x => "  " + x));
+        lines.Add("");
+        lines.Add("Not judged in amount, most often first:");
+        lines.AddRange(unjudged.OrderByDescending(x => x.Value).Take(60).Select(x => $"  {x.Value,6:N0}  {x.Key}"));
         lines.Add("");
         lines.Add("Slow (over a second):");
         lines.AddRange(slow.Select(x => "  " + x));
