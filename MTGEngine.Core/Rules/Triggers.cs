@@ -866,6 +866,8 @@ public static class Triggers
                     Self => holder?.Id == source.Id,
                     // "An ability of equipped creature": the one this is attached to.
                     ObjectSelector { Quantifier: Quantifier.Attached } => holder is not null && source.AttachedTo == holder.Id,
+                    // "An eternalize or embalm ability": anything's, of those keywords (below) — its card exiled to pay for it.
+                    ObjectSelector { Filter: null or { Kinds: null, Qualifiers: null or { Count: 0 }, With: null, Controller: null, Zone: null } } => holder is not null,
                     ObjectSelector { Filter: var filter } => holder is not null
                         && Filters.Matches(after, filter is null ? null : filter with { With = filter.With?.Where(x => x is not Targeting).ToList() is { Count: > 0 } rest ? rest : null }, holder, source.Controller, source.Id),
                     _ => true,
@@ -885,8 +887,16 @@ public static class Triggers
                 var exhaust = holder is not null && ability.Item.AbilityIndex >= 0 && Characteristics.AbilitiesOf(after, holder).ElementAtOrDefault(ability.Item.AbilityIndex + 1) is ActivationLimits al && al.Timings.Any(t => t.Kind == "Exhaust");
                 foreach (var kind in (activated.What as ObjectSelector)?.Filter?.Qualifiers?.Where(q => q.Vocabulary is "AbilityKindWord" or "Keyword") ?? [])
                     // ("An ability of enchanted creature with {t} in its activation cost": TapCost.)
-                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, "Exhaust" => exhaust, "TapCost" => ability.HasTapCost, _ => true }) == kind.Negated)
+                    if ((kind.Quality switch { "Mana" => false, "Loyalty" => loyalty, "Exhaust" => exhaust, "TapCost" => ability.HasTapCost, "Boast" or "Equip" => true,
+                        _ when kind.Vocabulary == "Keyword" => KeywordOf(kind.Quality), _ => true }) == kind.Negated)
                         fits = false;
+                // "An eternalize or embalm ability": one of them.
+                foreach (var either in (activated.What as ObjectSelector)?.Filter?.With?.OfType<QualifierChoice>().Where(x => x.Options.All(o => o.Vocabulary == "Keyword")) ?? [])
+                    if (!either.Options.Any(o => KeywordOf(o.Quality)))
+                        fits = false;
+                // Whether the ability is a keyword's: its holder has that keyword (printed, wherever the card went to pay for it).
+                bool KeywordOf(string keyword) => holder is not null && (holder.Card.Keywords.Any(k => string.Equals(k, keyword, StringComparison.OrdinalIgnoreCase))
+                    || Characteristics.Of(after, holder).HasKeyword(keyword));
                 return new Matched(fits, TargetRef.Of(ability.Item.Controller), Activated: TargetRef.OfAbility(ability.Item.Id));
             }
 

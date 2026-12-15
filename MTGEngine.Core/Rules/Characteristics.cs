@@ -1381,7 +1381,9 @@ public sealed record Characteristics(
             ObjectSelector { Filter.With: { } with } when with.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.AbilityOf) is { } of =>
                 of.To is Reference ? new ObjectSelector(Quantifier.Attached, null) : of.To,
             ObjectSelector { Filter.Kinds: { } kinds } selector when kinds.Any(x => x.Value == nameof(ObjectKind.Ability)) =>
-                selector with { Filter = selector.Filter with { Kinds = kinds.Where(x => x.Value != nameof(ObjectKind.Ability)).ToList() is { Count: > 0 } rest ? rest : null, Qualifiers = selector.Filter.Qualifiers?.Where(q => q.Vocabulary is not ("AbilityCategory" or "AbilityKindWord") && q is not { Vocabulary: "Keyword", Quality: "Exhaust" or "Boast" or "Equip" }).ToList() } },
+                selector with { Filter = selector.Filter with { Kinds = kinds.Where(x => x.Value != nameof(ObjectKind.Ability)).ToList() is { Count: > 0 } rest ? rest : null, Qualifiers = selector.Filter.Qualifiers?.Where(q => q.Vocabulary is not ("AbilityCategory" or "AbilityKindWord" or "Keyword")).ToList(),
+                    // "An eternalize or embalm ability": which keyword's ability it is, asked of the ability (Triggers), not the holder's zone.
+                    With = selector.Filter.With?.Where(x => x is not QualifierChoice { Options: var options } || !options.All(o => o.Vocabulary == "Keyword")).ToList() is { Count: > 0 } with ? with : null } },
             _ => abilities ?? new Self(),
         };
 

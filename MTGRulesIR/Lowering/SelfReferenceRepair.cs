@@ -705,7 +705,7 @@ public static class SelfReferenceRepair
         if (text is null || !(text.Contains(" and ", StringComparison.OrdinalIgnoreCase) || text.Contains(" or ", StringComparison.OrdinalIgnoreCase)))
             return abilities;
         var lowered = text.ToLowerInvariant();
-        static bool Subtype(Qualifier q) => !q.Negated && q.Vocabulary is "CreatureType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype" or "LandType";
+        static bool Subtype(Qualifier q) => !q.Negated && q.Vocabulary is "CreatureType" or "ArtifactType" or "EnchantmentType" or "PermanentSubtype" or "LandType" or "Keyword";
         bool Listed(string a, string b) =>
             System.Text.RegularExpressions.Regex.IsMatch(lowered, $@"\b{System.Text.RegularExpressions.Regex.Escape(a.ToLowerInvariant())}s?,? (and|or|and/or) {System.Text.RegularExpressions.Regex.Escape(b.ToLowerInvariant())}");
         IrNode Fix(IrNode node)
