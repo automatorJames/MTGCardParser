@@ -17,7 +17,7 @@ static class CastCheck
     /// <summary>
     /// Takes as much as it may: every target it can (the opponent's first), yes to every question, the largest number; passes priority.
     /// Other policies (<see cref="Policy"/>): "lastmode", the last of a spell's modes rather than the first; "frugal", no to every
-    /// question (optional costs unpaid, "you may" declined), x of 1 and the fewest targets; "ownside", its own things targeted first; "theirno", the opponent frugal (every "unless they pay" unpaid).
+    /// question (optional costs unpaid, "you may" declined), x of 1 and the fewest targets; "ownside", its own things targeted first; "theirno", the opponent frugal (every "unless they pay" unpaid); "theirturn", instants and flash cards cast in the opponent's turn.
     /// </summary>
     internal sealed class EagerAgent(string policy = null) : IDecisionMaker
     {
@@ -131,8 +131,12 @@ static class CastCheck
                 var id = Put(card, 0, Zone.Hand);
                 game.Emit(new SummoningSicknessCleared(new PlayerId(0)));
                 game.Emit(new SummoningSicknessCleared(new PlayerId(1)));
-                game.Emit(new TurnBegan(2, new PlayerId(0)));
-                game.Emit(new StepBegan(Step.Main1, new PlayerId(0)));
+                // "theirturn": instants and flash cards only, cast in the opponent's main phase.
+                var active = new PlayerId(policy == "theirturn" ? 1 : 0);
+                if (policy == "theirturn" && !(card.IsInstant || card.Keywords.Contains("Flash")))
+                    continue;
+                game.Emit(new TurnBegan(2, active));
+                game.Emit(new StepBegan(Step.Main1, active));
 
                 var offers = game.LegalActions(new PlayerId(0)).OfType<CastSpell>().Where(x => x.Card == id && x.Alternative is not (Game.ForetellExile or Game.PlotExile or Game.SuspendCast)).ToList();
                 // "alternative": an alternative way to cast it (overload, evoke, dash, …) where it has one offered; the rest aren't counted.

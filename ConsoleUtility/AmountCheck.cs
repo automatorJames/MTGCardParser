@@ -28,19 +28,47 @@ static class AmountCheck
         state.PlayersInGame.ToImmutableDictionary(p => p, p => state.Player(p).Hand.Count),
         state.Battlefield.Where(x => Characteristics.Of(state, x).IsCreature).ToImmutableDictionary(x => x.Id, x => (Characteristics.Of(state, x).Power, Characteristics.Of(state, x).Toughness)));
 
-    /// <summary>The differences between the spell's stated numbers and what happened; null where the spell isn't judged.</summary>
+    /// <summary>The differences between the spell's stated numbers and what happened; null where the spell isn't judged. A spell
+    /// with "if …" is judged against each way it could have gone (its "then", its "otherwise" or nothing): what happened must be
+    /// exactly one of them, so a wrong amount on either side still shows.</summary>
     internal static List<string> Differences(GameState state, StackItem item, IReadOnlyList<GameEvent> events, Before before)
     {
         Unjudged = null;
-        var steps = new List<Effect>();
+        List<List<Effect>> ways = [[]];
         foreach (var effect in item.Effects)
-            if (!Flatten(effect, steps))
+        {
+            if (Branches(effect) is not { } branches)
             {
-                Unjudged = Kind(effect, steps);
+                Unjudged = Kind(effect);
                 return null;
             }
-        if (steps.Count == 0)
+            ways = ways.SelectMany(way => branches.Select(branch => way.Concat(branch).ToList())).ToList();
+            if (ways.Count > 8)
+            {
+                Unjudged = "more than eight ways";
+                return null;
+            }
+        }
+        List<string> closest = null;
+        foreach (var way in ways.Where(x => x.Count > 0))
+        {
+            if (Judge(state, item, events, before, way) is not { } differ)
+                return null;
+            if (differ.Count == 0)
+                return differ;
+            closest ??= differ;
+        }
+        // (Where the one way out was doing nothing, there was nothing to judge.)
+        if (closest is null)
             return null;
+        // Nothing stated happened: that's the "nothing" way, where there is one.
+        if (ways.Any(x => x.Count == 0) && !events.Any(x => x is Drew or Milled or Discarded or LifeChanged or DamageDealt or CountersChanged || x is ObjectCreated { Object.IsToken: true }))
+            return [];
+        return ways.Count > 1 ? closest.Select(x => x + " (no branch fits)").ToList() : closest;
+    }
+
+    static List<string> Judge(GameState state, StackItem item, IReadOnlyList<GameEvent> events, Before before, List<Effect> steps)
+    {
         var slots = TargetSlots.Of(item.Effects).ToList();
         var caster = item.Controller;
         var opponent = before.Life.Keys.First(p => p != caster);
@@ -199,7 +227,13 @@ static class AmountCheck
         return differ;
     }
 
-    static string Kind(Effect effect, List<Effect> flattened) => effect is Sequence { Steps: var steps } ? Kind(steps.First(x => !Flatten(x, [])), flattened) : effect.GetType().Name;
+    static string Kind(Effect effect) => effect switch
+    {
+        Sequence { Steps: var steps } => steps.FirstOrDefault(x => Branches(x) is null) is { } part ? Kind(part) : "more than eight ways",
+        Conditional { Then: var then, Else: var otherwise } => Branches(then) is null ? Kind(then) : otherwise is not null && Branches(otherwise) is null ? Kind(otherwise) : "more than eight ways",
+        Optional { Effect: var taken } when Branches(taken) is null => Kind(taken),
+        _ => effect.GetType().Name,
+    };
 
     static string Detail(Effect step) => step switch
     {
@@ -231,16 +265,41 @@ static class AmountCheck
         && (filter.Controller is null || filter.Controller.Player is PlayerSelector { Kind: PlayerKind.You or PlayerKind.YourOpponents or PlayerKind.EachOpponent, Where: null })
         && (filter.With ?? []).All(w => w is HasKeywords);
 
-    /// <summary>The steps of an effect, in order, where it's a plain list of them.</summary>
+    /// <summary>The ways an effect could go, each a plain list of steps; null where it isn't judged.</summary>
+    static List<List<Effect>> Branches(Effect effect)
+    {
+        switch (effect)
+        {
+            case Sequence { Steps: var parts }:
+            {
+                List<List<Effect>> ways = [[]];
+                foreach (var part in parts)
+                {
+                    if (Branches(part) is not { } branches)
+                        return null;
+                    ways = ways.SelectMany(way => branches.Select(branch => way.Concat(branch).ToList())).ToList();
+                    if (ways.Count > 8)
+                        return null;
+                }
+                return ways;
+            }
+            // "If …, … Otherwise, …": either.
+            case Conditional { Then: var then, Else: var otherwise }:
+                return Branches(then) is { } done && (otherwise is null ? [[]] : Branches(otherwise)) is { } other ? [.. done, .. other] : null;
+            // "You may …": the caster here takes what it's offered.
+            case Optional { Chooser: null or PlayerSelector { Kind: PlayerKind.You }, Effect: var taken }:
+                return Declines ? [[]] : Branches(taken);
+            default:
+                List<Effect> single = [];
+                return Flatten(effect, single) ? [single] : null;
+        }
+    }
+
+    /// <summary>A step judged as it is.</summary>
     static bool Flatten(Effect effect, List<Effect> into)
     {
         switch (effect)
         {
-            case Sequence sequence:
-                return sequence.Steps.All(x => Flatten(x, into));
-            // "You may …": the caster here takes what it's offered.
-            case Optional { Chooser: null or PlayerSelector { Kind: PlayerKind.You }, Effect: var taken }:
-                return Declines || Flatten(taken, into);
             case Draw or Mill or Discard or GainLife or LoseLife or DealDamage or CreateTokens or PutCounters or Pump
                 or Destroy or Exile or ChangeZone or Tap or Untap or Sacrifice or Reveal or LookAt or SearchLibrary or ShuffleInto or GainControl or CombatRestriction or CantBeTargeted or Regenerate or MustCombat
                 or Attach or BecomesAspect or DoesntUntap or CantBeRegenerated or BecomeSaddled or AddMana or GainClassLevel or RemoveCounters:
