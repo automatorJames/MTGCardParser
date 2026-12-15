@@ -40,6 +40,14 @@ public static class Modal
 
             var modes = new List<Mode>();
             var j = i + 1;
+            // "{G}: Choose one. Activate only once each turn.": the line's limits come between the ability and its modes; they stay
+            // right after the ability (ActivateAbility indexes count them).
+            ActivationLimits limits = null;
+            if (j < list.Count && list[j] is ActivationLimits between && j + 1 < list.Count && list[j + 1] is Mode)
+            {
+                limits = between;
+                j++;
+            }
             // "Choose one. If this spell was cast using teamwork, choose both instead.": the other count, under its condition.
             (Condition If, string Count)? instead = null;
             if (j < list.Count && list[j] is SpellAbility { Effect: Conditional { If: var when, Then: Instead { Effect: ChooseModes other }, Else: null } })
@@ -57,11 +65,15 @@ public static class Modal
             if (modes.Count == 0)
             {
                 yield return ability;
+                if (limits is not null)
+                    yield return limits;
                 continue;
             }
 
             var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes), instead?.If, instead?.Count, choose.Unchosen);
             yield return WithEffect(ability, modal);
+            if (limits is not null)
+                yield return limits;
         }
     }
 
