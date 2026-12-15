@@ -1674,8 +1674,9 @@ public sealed partial class Game
         int Count(Quantity quantity) => quantity is Special { Kind: "AnyNumber" } ? 0 : Quantities.Evaluate(quantity, ctx) ?? 1;
         int Matching(ObjectSelector objects, Func<GameObject, bool> also = null) =>
             Resolver.Candidates(objects.Filter, ctx).Count(o => (o.Id != spell || o.Zone == Zone.Battlefield) && Filters.Matches(State, objects.Filter, o, player, source, objects.Other ? source : null, ctx: ctx) && (also?.Invoke(o) ?? true));
+        // "Sacrifice all permanents you control": paid with however many there are, none too.
         int Wanted(ObjectSelector objects) =>
-            objects.Count is Special { Kind: "AnyNumber" } ? 0 : objects.Quantifier == Quantifier.Count ? Count(objects.Count) : 1;
+            objects.Count is Special { Kind: "AnyNumber" or "All" } ? 0 : objects.Quantifier == Quantifier.Count ? Count(objects.Count) : 1;
         var self = source is { } id ? State.Object(id) : null;
         // Each part of "… and …" with objects of its own: "this" once, a selector as many times as it asks for.
         bool Parts(Union union, Func<GameObject, bool> also)
