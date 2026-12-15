@@ -148,6 +148,11 @@ internal class Program
 
             // castcheck rules.jsonl [out.txt] [lastmode|frugal|ownside]: each executable card cast from the hand of a full board; what the engine offers to cast but then doesn't.
             // With "lastmode", the modal cards only, each choosing its last mode; "frugal" declines what's optional; "ownside" targets its own first.
+            // zonecheck rules.jsonl [out.txt]: each executable card's abilities from the hand and the graveyard (cycling, channel, unearth, …) activated on castcheck's board; what threw, what changed nothing, amounts that differ from the text.
+            case "zonecheck":
+                ZoneCheck.Run(args[1], args.ElementAtOrDefault(2));
+                break;
+
             case "castcheck":
                 CastCheck.Run(args[1], args.ElementAtOrDefault(2), args.ElementAtOrDefault(3));
                 break;

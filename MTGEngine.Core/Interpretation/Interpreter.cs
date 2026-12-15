@@ -714,6 +714,9 @@ public static class Interpreter
                 var redirecting = game.ExcessToController;
                 game.ExcessToController = false;
                 var sources =damage.Source is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(damage.Source, ctx);
+                // "Channel — {x}{g}{g}, discard this card: it deals x damage …": "it" is the card, wherever discarding put it.
+                if (sources.Count == 0 && damage.Source is Reference { Binding: null, Text: "it" or "this" } && ctx.Source is { } card && ctx.Last is not { Count: > 0 } && ctx.Affected is not { Count: > 0 })
+                    sources = [card];
                 var total = 0;
                 var excess = 0;
                 List<TargetRef> hit = [];
@@ -2023,7 +2026,9 @@ public static class Interpreter
                     var obj = state.Object(id);
                     if (obj is null || MovedSinceTriggered(game, state, obj))
                         continue;
-                    if (zone == Zone.Battlefield && !obj.Card.IsPermanentCard)
+                    // (A sorcery that enters transformed enters as its back face: "put this card from your graveyard onto the battlefield
+                    // transformed", Startled Awake.)
+                    if (zone == Zone.Battlefield && !obj.Card.IsPermanentCard && !(change.States?.Contains("Transformed") == true && obj.Card.Back is { IsPermanentCard: true }))
                         continue;
                     // ("Under their owners' control": each its own owner's. "Return the exiled card to the battlefield under its owner's
                     // control": the card's, not the source's - an unbound "its" is the card moving.)
