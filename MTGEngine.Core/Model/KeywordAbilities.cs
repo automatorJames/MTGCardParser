@@ -685,10 +685,11 @@ public static class KeywordAbilities
                 yield return new StaticAbility(new CombatRestriction(new Self(), ["Block"]));
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Attacks"]), new Delayed(new PhaseEvent(new PhaseRef("EndOfCombat")), new Sacrifice(You, new Self())));
                 break;
-            // Reinforce N, {cost}: {cost}, discard this card: N +1/+1 counters on target creature.
-            case "Reinforce" when keyword.Cost is { } cost && keyword.Amount is Fixed:
+            // Reinforce N, {cost}: {cost}, discard this card: N +1/+1 counters on target creature. ("Reinforce X—{x}{w}{w}": x counters,
+            // x chosen as the cost is paid.)
+            case "Reinforce" when keyword.Cost is { } cost && keyword.Amount is Fixed or Variable { Name: "X" or "x" }:
                 yield return new ZoneAbility(Zone.Hand, new ActivatedAbility([cost, new DiscardThis(Cycling: false)],
-                    new PutCounters(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")])), new CounterSpec("+1/+1", new Fixed(amount)))));
+                    new PutCounters(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term("Creature", "CardType")])), new CounterSpec("+1/+1", keyword.Amount is Variable ? new Variable("X") : new Fixed(amount)))));
                 break;
             // Ingest: whenever it deals combat damage to a player, that player exiles the top card of their library.
             case "Ingest":

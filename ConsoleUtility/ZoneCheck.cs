@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using MTGEngine.Core;
 using MTGRulesIR.Model;
 using Zone = MTGEngine.Core.Zone;
@@ -25,11 +26,16 @@ static class ZoneCheck
         List<string> threw = [], idle = [], amounts = [];
         var activated = 0;
         var castFrom = 0;
+        var inCombat = 0;
         List<string> notCast = [];
+        // Cards with a keyword that works from the hand or graveyard but offered nothing there (the board may lack what it needs).
+        string[] zoneKeywords = ["Cycling", "Typecycling", "Landcycling", "Channel", "Unearth", "Embalm", "Eternalize", "Scavenge", "Encore", "Ninjutsu", "Bloodrush", "Transmute", "Forecast", "Reinforce", "Flashback", "Retrace", "Jump-start", "Aftermath", "Escape", "Disturb", "Harmonize", "Mayhem", "Recover", "Craft"];
+        var unoffered = new Dictionary<string, List<string>>();
         var judged = 0;
         var byZone = new Dictionary<Zone, int>();
 
-        (Game Game, ObjectId Id) Staged(CardDefinition card, Zone zone)
+        // In combat: the declare-blockers step with an unblocked attacker (what ninjutsu needs).
+        (Game Game, ObjectId Id) Staged(CardDefinition card, Zone zone, bool combat = false)
         {
             var (game, put) = CastCheck.Board();
             var id = put(card, 0, zone);
@@ -37,6 +43,14 @@ static class ZoneCheck
             game.Emit(new SummoningSicknessCleared(new PlayerId(1)));
             game.Emit(new TurnBegan(2, you));
             game.Emit(new StepBegan(Step.Main1, you));
+            if (combat)
+            {
+                var attacker = game.State.Objects.Values.First(x => x.Zone == Zone.Battlefield && x.Controller == you && x.Card.Name == "Bears").Id;
+                game.Emit(new StepBegan(Step.DeclareAttackers, you));
+                game.Emit(new AttackersDeclared(you, [attacker], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(attacker, TargetRef.Of(new PlayerId(1)))));
+                game.Emit(new StepBegan(Step.DeclareBlockers, you));
+                game.Emit(new BlockersDeclared(new PlayerId(1), []));
+            }
             return (game, id);
         }
 
@@ -45,16 +59,29 @@ static class ZoneCheck
             var card = cards[n];
             if (n % 2000 == 0)
                 Console.Error.WriteLine($"{n:N0} cards");
-            foreach (var zone in new[] { Zone.Hand, Zone.Graveyard })
+            foreach (var (zone, combat) in new[] { (Zone.Hand, false), (Zone.Graveyard, false), (Zone.Hand, true) })
             {
+                if (combat && !card.Keywords.Contains("Ninjutsu"))
+                    continue;
                 int offered;
                 int casts;
                 try
                 {
-                    var (first, firstId) = Staged(card, zone);
+                    var (first, firstId) = Staged(card, zone, combat);
                     offered = first.LegalActions(you).OfType<ActivateAbility>().Count(x => x.Source == firstId);
                     // Cast from the graveyard (flashback, escape, retrace, jump-start, aftermath, disturb, …).
                     casts = zone == Zone.Graveyard ? first.LegalActions(you).OfType<CastSpell>().Count(x => x.Card == firstId) : 0;
+                    if (combat)
+                        inCombat += offered;
+                    if (combat && offered == 0)
+                        (unoffered.TryGetValue("Ninjutsu", out var ninjas) ? ninjas : unoffered["Ninjutsu"] = []).Add(card.Name);
+                    if (zone == Zone.Graveyard && offered + casts == 0)
+                    {
+                        var (inHand, handId) = Staged(card, Zone.Hand);
+                        if (!inHand.LegalActions(you).OfType<ActivateAbility>().Any(x => x.Source == handId))
+                            foreach (var keyword in zoneKeywords.Where(k => k != "Ninjutsu" && card.Keywords.Contains(k) || card.Back?.Keywords.Contains(k) == true))
+                                (unoffered.TryGetValue(keyword, out var named) ? named : unoffered[keyword] = []).Add(card.Name);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -102,10 +129,10 @@ static class ZoneCheck
                     var what = $"{card.Name} [{zone}]";
                     try
                     {
-                        var (game, id) = Staged(card, zone);
+                        var (game, id) = Staged(card, zone, combat);
                         if (game.LegalActions(you).OfType<ActivateAbility>().Where(x => x.Source == id).ElementAtOrDefault(which) is not { } action)
                             continue;
-                        what = $"{card.Name} [{zone}: {action.Text}]";
+                        what = $"{card.Name} [{zone}{(combat ? " in combat" : "")}: {action.Text}]";
                         var from = game.Log.Count;
                         game.Take(action, you);
                         var item = game.State.Stack is [var only] && only.Source == id && only.Spell is null ? only : null;
@@ -137,10 +164,13 @@ static class ZoneCheck
 
         List<string> lines =
         [
-            $"{cards.Count:N0} executable cards: {activated:N0} abilities activated away from the battlefield ({byZone.GetValueOrDefault(Zone.Hand):N0} from the hand, {byZone.GetValueOrDefault(Zone.Graveyard):N0} from the graveyard), {castFrom:N0} spells cast from the graveyard ({notCast.Count:N0} offered but not cast), {idle.Count:N0} changed nothing, {amounts.Count:N0} of {judged:N0} judged differ in amount, {threw.Count:N0} threw",
+            $"{cards.Count:N0} executable cards: {activated:N0} abilities activated away from the battlefield ({byZone.GetValueOrDefault(Zone.Hand):N0} from the hand, {byZone.GetValueOrDefault(Zone.Graveyard):N0} from the graveyard, {inCombat:N0} of them from the hand in combat), {castFrom:N0} spells cast from the graveyard ({notCast.Count:N0} offered but not cast), {idle.Count:N0} changed nothing, {amounts.Count:N0} of {judged:N0} judged differ in amount, {threw.Count:N0} threw",
             "",
             "Threw:",
             .. threw.Select(x => "  " + x),
+            "",
+            "Zone keywords never offered (keyword: cards):",
+            .. unoffered.OrderByDescending(x => x.Value.Count).Select(x => $"  {x.Key} ({x.Value.Count}): {string.Join("; ", x.Value)}"),
             "",
             "Offered from the graveyard but not cast:",
             .. notCast.Select(x => "  " + x),
