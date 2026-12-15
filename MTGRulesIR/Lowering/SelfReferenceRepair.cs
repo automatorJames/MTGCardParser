@@ -749,6 +749,35 @@ public static class SelfReferenceRepair
         return result;
     }
 
+    /// <summary>
+    /// "Put a +1/+1 counter on target creature you control. If that creature is a Human, put two +1/+1 counters on it instead": the
+    /// "it" took the condition's noun ("human") for its antecedent and a binding nothing declares, so it named nothing. Under a
+    /// condition about a bound object, an object pronoun bound to nothing is that object.
+    /// </summary>
+    public static List<Ability> ConditionSubject(List<Ability> abilities)
+    {
+        var declared = abilities.SelectMany(x => NodeWalker.Nodes(x)).Where(x => x is not Reference).Select(BindingOf).Where(x => x is not null).ToHashSet();
+        if (declared.Count == 0)
+            return abilities;
+        static string BindingOf(IrNode node) => node.GetType().GetProperty("Binding")?.GetValue(node) as string;
+        static string SubjectOf(Condition condition) => condition switch
+        {
+            IsKind { Object: Reference { Binding: { } kindOf } } => kindOf,
+            ObjectIs { Object: Reference { Binding: { } isOf } } => isOf,
+            _ => null,
+        };
+        static bool Pronoun(string text) => text is "it" or "its" or "it's" || text?.StartsWith("that ", StringComparison.Ordinal) == true && text is not ("that player" or "that opponent" or "that player's");
+        IrNode Fix(IrNode node) =>
+            node is Conditional conditional && SubjectOf(conditional.If) is { } subject && declared.Contains(subject)
+                ? conditional with
+                {
+                    Then = (Effect)Rewrite(conditional.Then, x => x is Reference { Binding: { } loose } dangling && !declared.Contains(loose) && Pronoun(dangling.Text)
+                        ? dangling with { Binding = subject } : x),
+                }
+                : node;
+        return abilities.Select(x => (Ability)Rewrite(x, Fix)).ToList();
+    }
+
     public static IrNode Rewrite(IrNode node, Func<IrNode, IrNode> fix)
     {
         if (node is null)

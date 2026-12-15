@@ -192,6 +192,7 @@ public sealed class CorpusLowering
         abilities = SelfReferenceRepair.UnlessTheyPay(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.EitherSubtype(abilities, line.SourceText.FormattedText);
         abilities = SelfReferenceRepair.UntilNextPhasePlay(abilities, line.SourceText.FormattedText);
+        abilities = SelfReferenceRepair.ConditionSubject(abilities);
         abilities = SelfReferenceRepair.WhatItIs(abilities);
         abilities = SelfReferenceRepair.PaidWithLife(abilities);
         abilities = SelfReferenceRepair.ChosenAnyTarget(abilities);
