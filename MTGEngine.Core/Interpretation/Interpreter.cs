@@ -479,7 +479,8 @@ public static class Interpreter
                 else
                     // "Any player may have this deal 6 damage to them", "its controller may pay 1 life. If they do, they draw a card": "they" is whoever took it up.
                     ctx = Execute(optional.Effect, optional.Chooser is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(taker.Value)], Acting = taker.Value } : ctx);
-                game.LastOptionalTaken = game.Log.Count > before;
+                // "You may choose a creature card in your graveyard. If you do, return it": choosing one, which logs nothing, is doing it.
+                game.LastOptionalTaken = game.Log.Count > before || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 };
                 game.LastOptionalTaker = taker;
                 return ctx;
             }
@@ -4087,7 +4088,8 @@ public static class Interpreter
             {
                 var choosers = Resolver.Players(choose.Chooser, ctx);
                 var chooser = choosers.Count > 0 ? choosers[0] : ctx.Controller;
-                var from = Resolver.Objects(choose.From, ctx);
+                // "Choose a creature card with mana value 1 in your graveyard": from the zone the filter names, where nothing else is named.
+                var from = choose.From is null && choose.Filter?.Zone is not null ? Resolver.Objects(new ObjectSelector(Quantifier.All, choose.Filter), ctx) : Resolver.Objects(choose.From, ctx);
                 var pool = from.Count > 0 ? from : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
                 var candidates = pool.Where(id => state.Object(id) is { } obj && (choose.Filter is null || Resolver.PoolMatches(choose.Filter with { Zone = null }, obj, ctx))).Select(TargetRef.Of).ToImmutableList();
                 var anyNumber = choose.Count is Special { Kind: "AnyNumber" };

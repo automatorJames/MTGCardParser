@@ -154,6 +154,15 @@ public static class InsteadRewrite
     static Effect Merge(Effect previous, Conditional conditional) =>
         new Conditional(conditional.If, Fill(InsteadOf(conditional.Then), previous), previous);
 
+    /// <summary>
+    /// "Creatures you control get +1/+1 until end of turn. If this spell was kicked, those creatures get +2/+1 until end of turn instead":
+    /// the replacement names, by reference, the objects the replaced effect selected.
+    /// </summary>
+    static bool SameObjects(object replacement, object previous) =>
+        replacement is Reference reference && previous is ObjectSelector selector
+        && (reference.Binding is { } bound ? bound == selector.Binding
+            : reference.Text is { } text && (text.StartsWith("those ", StringComparison.Ordinal) || text.StartsWith("that ", StringComparison.Ordinal) || text is "it" or "they" or "them"));
+
     /// <summary>"Deals twice that much damage instead": the amount the replaced damage would have dealt, which never was dealt.</summary>
     static Quantity ThatMuch(Quantity amount, Quantity replaced) => amount switch
     {
@@ -185,7 +194,7 @@ public static class InsteadRewrite
 
         var clone = (Effect)replacement.GetType().GetMethod("<Clone>$")!.Invoke(replacement, null);
         foreach (var property in replacement.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
-            if (property.CanWrite && property.GetValue(replacement) is null && property.GetValue(previous) is { } value)
+            if (property.CanWrite && property.GetValue(previous) is { } value && (property.GetValue(replacement) is null || SameObjects(property.GetValue(replacement), value)))
                 property.SetValue(clone, value);
         return clone;
     }
