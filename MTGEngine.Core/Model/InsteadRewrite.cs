@@ -68,6 +68,22 @@ public static class InsteadRewrite
                 list.RemoveAt(i);
                 i--;
             }
+            // "Return target creature to its owner's hand. If that creature is attacking, you may put it on top of its owner's library
+            // instead.": under the condition the replacement is offered, and the step stands if it's declined. (A "you may choose both
+            // instead" of modes is the modal rewrite's.)
+            else if (list[i] is SpellAbility { Effect: Conditional { Then: Optional { Effect: var maybe, Chooser: null or PlayerSelector { Kind: PlayerKind.You } } may, Else: null } offered }
+                     && InsteadOf(maybe) is { } replacement and not ChooseModes && list[i - 1] is SpellAbility before)
+            {
+                Effect Offer(Effect step) => new Conditional(offered.If,
+                    new Sequence([may with { Effect = Fill(replacement, step) }, new Conditional(new OutcomeCondition(new PlayerSelector(PlayerKind.You), "DidNot"), step)]), step);
+                // "Clash with an opponent, then return target creature to its owner's hand. If you win, you may put that creature on top
+                // of its owner's library instead.": the last step is the one replaced.
+                list[i - 1] = new SpellAbility(before.Effect is Sequence { Steps: [.., var last] } steps
+                    ? steps with { Steps = [.. steps.Steps.Take(steps.Steps.Count - 1), Offer(last)] }
+                    : Offer(before.Effect));
+                list.RemoveAt(i);
+                i--;
+            }
         return list;
     }
 
