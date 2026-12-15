@@ -1651,7 +1651,9 @@ public sealed partial class Game
     static bool ReadsEarlierTargets(TargetSlot slot) =>
         MTGRulesIR.Lowering.NodeWalker.Nodes(slot.Selector).Any(node => node is Reference
             or PlayerSelector { Kind: PlayerKind.ThatPlayer or PlayerKind.ControllerOf or PlayerKind.OwnerOf }
-            or ObjectSelector { Quantifier: Quantifier.Those });
+            or ObjectSelector { Quantifier: Quantifier.Those }
+            // "X target cards from target player's graveyard": the player, a target of its own, chosen first.
+            || !ReferenceEquals(node, slot.Selector) && node is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent });
 
     /// <summary>
     /// Players offered <see cref="TapForMana"/> actions, so they can tap their mana sources by hand before paying; payment spends

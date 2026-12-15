@@ -810,7 +810,10 @@ public static class Resolver
             return noted.Split(',').Select(x => int.TryParse(x, out var raw) ? ctx.State.Object(new ObjectId(raw)) : null)
                 .Where(x => x is not null && (reference.Text == "the last chosen card" || x.Zone == Zone.Battlefield)).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
         // "Defending player exiles two permanents they control": in what a player does, that player.
-        if (ctx.Acting is { } acting && reference.Text is "they" or "their" or "them" or "that player" or "that player's" or "that opponent")
+        // ("Target player chooses three cards from their hand and puts them on top of their library": "them" after a choice of
+        // cards is those cards.)
+        if (ctx.Acting is { } acting && reference.Text is "they" or "their" or "them" or "that player" or "that player's" or "that opponent"
+            && !(reference.Text is "them" && ctx.Chosen is { Count: > 0 } && ctx.Last?.Where(x => x.IsObject).Any() == true))
             return [TargetRef.Of(acting)];
         if (reference.Text is "who")
             return ctx.Subject is { } who ? [who] : [];
@@ -968,6 +971,10 @@ public static class TargetSlots
                         yield return new TargetSlot(anyOf, null, anyOf.Members.OfType<ObjectSelector>().Any(x => x.UpTo), 1);
                         break;
                     case ObjectSelector { Quantifier: Quantifier.Target } objects when Fresh(node, objects.Binding):
+                        // "Any number of target artifact cards from target player's graveyard": the player is chosen first, the
+                        // cards from among theirs.
+                        if (objects.Filter?.Zone?.Owner is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } owner && Fresh(owner, owner.Binding))
+                            yield return new TargetSlot(owner, owner.Binding, false, 1);
                         // "Each of one or two target creatures": up to two, at least one.
                         yield return new TargetSlot(objects, objects.Binding, objects.UpTo || objects.Count is Special { Kind: "AnyNumber" },
                             objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
