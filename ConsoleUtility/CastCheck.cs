@@ -16,18 +16,23 @@ static class CastCheck
 {
     /// <summary>
     /// Takes as much as it may: every target it can (the opponent's first), yes to every question, the largest number; passes priority.
-    /// With <paramref name="lastMode"/>, the last of a spell's modes rather than the first.
+    /// Other policies (<see cref="Policy"/>): "lastmode", the last of a spell's modes rather than the first; "frugal", no to every
+    /// question (optional costs unpaid, "you may" declined), x of 1 and the fewest targets; "ownside", its own things targeted first.
     /// </summary>
-    internal sealed class EagerAgent(bool lastMode = false) : IDecisionMaker
+    internal sealed class EagerAgent(string policy = null) : IDecisionMaker
     {
         public DecisionResponse Decide(GameState state, Decision decision) =>
             decision switch
             {
-                ChooseOne one when lastMode && one.Prompt.StartsWith("Choose a mode", StringComparison.Ordinal) => DecisionResponse.Choose(one.Options.Count - 1),
+                ChooseOne one when policy == "lastmode" && one.Prompt.StartsWith("Choose a mode", StringComparison.Ordinal) => DecisionResponse.Choose(one.Options.Count - 1),
+                ChooseTargets targets when policy == "ownside" => DecisionResponse.Of(targets.Candidates
+                    .OrderBy(x => x.IsPlayer ? (x.Player == targets.Player ? 1 : 3) : state.Object(x.Object.Value)?.Controller == targets.Player ? 0 : 2)
+                    .Take(targets.Max)),
                 ChooseTargets targets => DecisionResponse.Of(targets.Candidates
                     .OrderBy(x => x.IsPlayer ? (x.Player == targets.Player ? 3 : 1) : state.Object(x.Object.Value)?.Controller == targets.Player ? 2 : 0)
-                    .Take(targets.Max)),
-                YesNo => new DecisionResponse(Yes: true),
+                    .Take(policy == "frugal" ? Math.Max(targets.Min, 1) : targets.Max)),
+                YesNo => new DecisionResponse(Yes: policy != "frugal"),
+                ChooseNumber number when policy == "frugal" => new DecisionResponse(Number: Math.Min(number.Max, Math.Max(number.Min, 1))),
                 ChooseNumber number => new DecisionResponse(Number: number.Max),
                 ChooseAction => DecisionResponse.Pass,
                 _ => new DecisionResponse(),
@@ -45,10 +50,10 @@ static class CastCheck
     /// A game with every color of mana and creatures, artifacts, enchantments, graveyard and hand cards on both sides,
     /// and the way to add a card to it.
     /// </summary>
-    internal static (Game Game, Func<CardDefinition, int, Zone, ObjectId> Put) Board(bool lastMode = false)
+    internal static (Game Game, Func<CardDefinition, int, Zone, ObjectId> Put) Board(string policy = null)
     {
         var library = _basics.SelectMany(name => Enumerable.Repeat(Basic(name), 4)).ToImmutableList();
-        var game = Game.Start([new Deck("A", library), new Deck("B", library)], [new EagerAgent(lastMode), new EagerAgent()], seed: 1, handSize: 0, shuffle: false);
+        var game = Game.Start([new Deck("A", library), new Deck("B", library)], [new EagerAgent(policy), new EagerAgent()], seed: 1, handSize: 0, shuffle: false);
         ObjectId Put(CardDefinition definition, int player, Zone zone)
         {
             var id = new ObjectId(game.State.NextObjectId);
@@ -91,8 +96,8 @@ static class CastCheck
         return (game, Put);
     }
 
-    /// <param name="lastMode">Modal cards only, each cast choosing its last mode: the modes a first-option caster never reaches.</param>
-    public static void Run(string rulesPath, string outPath, bool lastMode = false)
+    /// <param name="policy">How the caster chooses (<see cref="EagerAgent"/>); "lastmode" also casts only the modal cards.</param>
+    public static void Run(string rulesPath, string outPath, string policy = null)
     {
         var cards = File.ReadLines(rulesPath)
             .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -100,7 +105,7 @@ static class CastCheck
             .Where(card => card.AllLines.All(line => line.EngineClosed && !line.Abilities.SelectMany(InterpreterSupport.Unsupported).Any()))
             .Select(CardDefinition.From)
             .Where(x => !x.IsLand && x.Types.Count > 0)
-            .Where(x => !lastMode || x.Abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is ModalEffect)))
+            .Where(x => policy != "lastmode" || x.Abilities.Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a).Any(n => n is ModalEffect)))
             .ToList();
 
         List<string> offeredNotCast = [], threw = [], notOffered = [], skipped = [], noEffect = [], amounts = [];
@@ -115,7 +120,8 @@ static class CastCheck
             if (n % 1000 == 0)
                 Console.Error.WriteLine($"{n:N0} cards, {clock.Elapsed.TotalSeconds:F0}s");
             var started = clock.Elapsed;
-            var (game, Put) = Board(lastMode);
+            var (game, Put) = Board(policy);
+            AmountCheck.Declines = policy == "frugal";
             try
             {
                 var id = Put(card, 0, Zone.Hand);
@@ -166,7 +172,9 @@ static class CastCheck
             }
             catch (Exception ex)
             {
-                threw.Add($"{card.Name}: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]}");
+                // (With where it threw: the first frame in the engine or here.)
+                var at = ex.StackTrace?.Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x.Contains("MTGEngine.Core") || x.Contains("ConsoleUtility")) ?? "";
+                threw.Add($"{card.Name}: {ex.GetType().Name} {ex.Message[..Math.Min(160, ex.Message.Length)]} {at}");
             }
             finally
             {

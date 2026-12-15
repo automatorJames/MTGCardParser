@@ -144,10 +144,10 @@ internal class Program
                 AbilityCheck.Run(args[1], args.ElementAtOrDefault(2) is "-" ? null : args.ElementAtOrDefault(2), int.TryParse(args.ElementAtOrDefault(3), out var abilityEvery) ? abilityEvery : 1, args.ElementAtOrDefault(4));
                 break;
 
-            // castcheck rules.jsonl [out.txt] [lastmode]: each executable card cast from the hand of a full board; what the engine offers to cast but then doesn't.
-            // With "lastmode", the modal cards only, each choosing its last mode.
+            // castcheck rules.jsonl [out.txt] [lastmode|frugal|ownside]: each executable card cast from the hand of a full board; what the engine offers to cast but then doesn't.
+            // With "lastmode", the modal cards only, each choosing its last mode; "frugal" declines what's optional; "ownside" targets its own first.
             case "castcheck":
-                CastCheck.Run(args[1], args.ElementAtOrDefault(2), args.ElementAtOrDefault(3) == "lastmode");
+                CastCheck.Run(args[1], args.ElementAtOrDefault(2), args.ElementAtOrDefault(3));
                 break;
 
             // dump out-path [definition.json|-] [every]: every corpus line as the grammar tokenizes it, capture by capture, for diffing engines.

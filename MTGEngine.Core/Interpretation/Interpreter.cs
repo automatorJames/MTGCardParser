@@ -468,6 +468,10 @@ public static class Interpreter
                         && among.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.Among) is { To: { } pool })
                         ctx = ctx with { Rest = Resolver.Targets(pool, ctx).Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } pooled ? pooled
                             : (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).ToImmutableList() };
+                    // "You may choose a creature card from it. That player discards that card": declined, there is no "that card"
+                    // (not what the step before revealed).
+                    if (optional.Effect is ChooseCards)
+                        ctx = ctx with { Affected = [], Last = [], Chosen = [] };
                     // "If they don't, they lose 3 life": the one who declined.
                     return optional.Chooser is null ? ctx : ctx with { Last = [TargetRef.Of(askable[0])] };
                 }

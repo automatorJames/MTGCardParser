@@ -17,6 +17,9 @@ static class AmountCheck
     /// <summary>Why the last spell wasn't judged: the first part of it that isn't.</summary>
     internal static string Unjudged;
 
+    /// <summary>Whether the caster declines "you may": an optional step is then nothing done.</summary>
+    internal static bool Declines;
+
     /// <summary>What the board was before the spell resolved, for the measures read after.</summary>
     internal sealed record Before(GameState State, ImmutableDictionary<PlayerId, int> Life, ImmutableDictionary<PlayerId, int> Hand, ImmutableDictionary<ObjectId, (int Power, int Toughness)> Stats);
 
@@ -45,11 +48,18 @@ static class AmountCheck
         var bySlot = item.TargetCounts is { } counts && counts.Count == slots.Count ? TargetSlots.BySlot(slots, item.Targets, counts)
             : slots.Count == 1 ? new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance) { [slots[0].Selector] = item.Targets } : null;
         List<TargetRef> Chosen(Selector selector) => bySlot is not null && bySlot.TryGetValue(selector, out var chosen) ? chosen.ToList() : null;
-        // A number stated outright, or x.
+        // A number stated outright, or x; or "for each creature you control" and the like, counted on the board as the spell
+        // began to resolve, where nothing before it in the spell could have changed that.
+        var first = true;
         int? Value(Quantity quantity) => quantity switch
         {
             Fixed { Value: var n } => n,
             Variable { Name: "X" } => item.X,
+            CountOf { Of: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any, Count: null, Filter: { Zone: null } filter, Other: false } } when first && Plain(filter) =>
+                before.State.Battlefield.Count(x => Filters.Matches(before.State, filter, x, caster, item.Spell)),
+            Product { Left: var left, Right: var right } when Value(left) is { } l && Value(right) is { } r => l * r,
+            Arithmetic { Operator: "Plus" or "Minus" or "Times", Left: var left, Right: var right } when Value(left) is { } l && Value(right) is { } r =>
+                quantity is Arithmetic { Operator: "Plus" } ? l + r : quantity is Arithmetic { Operator: "Minus" } ? l - r : l * r,
             _ => null,
         };
 
@@ -88,6 +98,8 @@ static class AmountCheck
         static void Add<TKey>(Dictionary<TKey, int> to, TKey key, int amount) => to[key] = to.GetValueOrDefault(key) + amount;
 
         foreach (var step in steps)
+        {
+            first = ReferenceEquals(step, steps[0]);
             switch (step)
             {
                 case Draw { UpTo: false, Filter: null } draw when Value(draw.Count) is { } n && Players(draw.Player) is { } who:
@@ -140,6 +152,7 @@ static class AmountCheck
                     Unjudged = "unsupported " + step.GetType().Name + Detail(step);
                     return null;
             }
+        }
 
         List<string> differ = [];
         void Compare(string what, int expected, int got)
@@ -181,15 +194,15 @@ static class AmountCheck
 
     static string Detail(Effect step) => step switch
     {
-        Draw d => $" count {d.Count.GetType().Name} player {Describe(d.Player)}",
-        GainLife g => $" amount {g.Amount.GetType().Name} player {Describe(g.Player)}",
-        LoseLife l => $" amount {l.Amount.GetType().Name} player {Describe(l.Player)}",
-        DealDamage d => $" source {d.Source?.GetType().Name} divided {d.Divided is not null} amount {string.Join(",", d.Portions.Select(x => x.Amount.GetType().Name))} to {string.Join(",", d.Portions.Select(x => Describe(x.To)))}",
+        Draw d => $" count {d.Count?.GetType().Name} player {Describe(d.Player)}",
+        GainLife g => $" amount {g.Amount?.GetType().Name} player {Describe(g.Player)}",
+        LoseLife l => $" amount {l.Amount?.GetType().Name} player {Describe(l.Player)}",
+        DealDamage d => $" source {d.Source?.GetType().Name} divided {d.Divided is not null} amount {string.Join(",", d.Portions.Select(x => x.Amount?.GetType().Name))} to {string.Join(",", d.Portions.Select(x => Describe(x.To)))}",
         CreateTokens c => $" count {c.Count?.GetType().Name} pereach {c.PerEach is not null} player {Describe(c.Player)}",
         PutCounters p => $" count {p.Counters.Count?.GetType().Name} on {Describe(p.Objects)}",
         Pump p => $" power {p.Power?.GetType().Name} on {Describe(p.Objects)}",
-        Mill m => $" count {m.Count.GetType().Name} player {Describe(m.Player)}",
-        Discard d => $" count {d.Count.GetType().Name} player {Describe(d.Player)}",
+        Mill m => $" count {m.Count?.GetType().Name} player {Describe(m.Player)}",
+        Discard d => $" count {d.Count?.GetType().Name} player {Describe(d.Player)}",
         _ => "",
     };
 
@@ -204,7 +217,8 @@ static class AmountCheck
     /// <summary>A filter read the same without the spell's targets and history: card types, colors, keywords, and "you control" or
     /// "your opponents control".</summary>
     static bool Plain(ObjectFilter filter) =>
-        (filter.Qualifiers ?? []).All(q => q.Vocabulary is "CardType" or "Color" or "Supertype" or "Subtype")
+        (filter.Kinds ?? []).All(k => k.Vocabulary is "CardType" or "Supertype" or "Subtype" || k is { Vocabulary: "ObjectKind", Value: "Permanent" })
+        && (filter.Qualifiers ?? []).All(q => q.Vocabulary is "CardType" or "Color" or "Supertype" or "Subtype")
         && (filter.Controller is null || filter.Controller.Player is PlayerSelector { Kind: PlayerKind.You or PlayerKind.YourOpponents or PlayerKind.EachOpponent, Where: null })
         && (filter.With ?? []).All(w => w is HasKeywords);
 
@@ -215,6 +229,9 @@ static class AmountCheck
         {
             case Sequence sequence:
                 return sequence.Steps.All(x => Flatten(x, into));
+            // "You may …": the caster here takes what it's offered.
+            case Optional { Chooser: null or PlayerSelector { Kind: PlayerKind.You }, Effect: var taken }:
+                return Declines || Flatten(taken, into);
             case Draw or Mill or Discard or GainLife or LoseLife or DealDamage or CreateTokens or PutCounters or Pump
                 or Destroy or Exile or ChangeZone or Tap or Untap or Sacrifice or Reveal or LookAt or SearchLibrary or ShuffleInto or GainControl or CombatRestriction or CantBeTargeted or Regenerate or MustCombat:
                 into.Add(effect);
