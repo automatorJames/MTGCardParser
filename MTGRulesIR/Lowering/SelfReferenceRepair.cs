@@ -724,6 +724,31 @@ public static class SelfReferenceRepair
         return abilities.Select(x => (Ability)Rewrite(x, Fix)).ToList();
     }
 
+    /// <summary>
+    /// "{3}, {T}: Exile the top card of your library. Until the beginning of your next upkeep, you may play that card.": the second
+    /// sentence is how long the permission lasts, not a trigger at that upkeep — folded into the ability as a lasting permission.
+    /// </summary>
+    public static List<Ability> UntilNextPhasePlay(List<Ability> abilities, string text)
+    {
+        if (text is null || !text.Contains("until the beginning of your next ", StringComparison.OrdinalIgnoreCase)
+            || !text.Contains(", you may play ", StringComparison.OrdinalIgnoreCase))
+            return abilities;
+        var result = new List<Ability>();
+        for (var i = 0; i < abilities.Count; i++)
+        {
+            if (abilities[i] is ActivatedAbility activated && i + 1 < abilities.Count
+                && abilities[i + 1] is TriggeredAbility { Trigger: PhaseEvent { At: { Next: true } at }, Effect: Optional { Effect: PlayCard } play })
+            {
+                var lasting = new Lasting(play, new UntilPhase(at with { Part = null }));
+                result.Add(activated with { Effect = new Sequence([activated.Effect, lasting]) });
+                i++;
+                continue;
+            }
+            result.Add(abilities[i]);
+        }
+        return result;
+    }
+
     public static IrNode Rewrite(IrNode node, Func<IrNode, IrNode> fix)
     {
         if (node is null)
