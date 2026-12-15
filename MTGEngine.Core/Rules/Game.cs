@@ -1629,7 +1629,7 @@ public sealed partial class Game
             var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosen);
             // "Return two target creature cards from your graveyard to your hand": two different ones, or it can't be cast (601.2c).
             // (Only a spell's one slot of a fixed number: where there are several, one may be a kicked "instead" the cast needn't use.)
-            if (slots.Count == 1 && !slot.UpTo && slot.Sized is null && slot.Selector is ObjectSelector { Count: Fixed { Value: > 1 } } && candidates.Count < slot.Count)
+            if (slots.Count == 1 && !slot.UpTo && slot.Sized is null && slot.Selector is ObjectSelector { UpTo: false, Count: Fixed { Value: > 1 and var needed } } && candidates.Count < needed)
                 return false;
             var branch = reads.Skip(index + 1).Any(later => later);
             foreach (var candidate in branch ? candidates : candidates.Take(1))
