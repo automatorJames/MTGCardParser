@@ -154,6 +154,14 @@ public static class InsteadRewrite
     static Effect Merge(Effect previous, Conditional conditional) =>
         new Conditional(conditional.If, Fill(InsteadOf(conditional.Then), previous), previous);
 
+    /// <summary>"Deals twice that much damage instead": the amount the replaced damage would have dealt, which never was dealt.</summary>
+    static Quantity ThatMuch(Quantity amount, Quantity replaced) => amount switch
+    {
+        Special { Kind: "ThatMuch" } => replaced,
+        Adjusted { Base: Special { Kind: "ThatMuch" } } adjusted => adjusted with { Base = replaced },
+        _ => amount,
+    };
+
     /// <summary><paramref name="replacement"/> with the parts it leaves out (null properties, damage without a recipient) taken from <paramref name="previous"/> when they're the same kind of effect.</summary>
     public static Effect Fill(Effect replacement, Effect previous)
     {
@@ -167,10 +175,12 @@ public static class InsteadRewrite
         if (replacement is DealDamage damage && previous is DealDamage before)
             return damage with
             {
-                Source = damage.Source ?? before.Source,
+                // "Target creature you control deals damage … If this spell was kicked, the creature you control deals twice that much
+                // damage instead": the replaced damage's source, named by reference, is still the target it declared.
+                Source = damage.Source is null || damage.Source is Reference { Binding: { } named } && before.Source is ObjectSelector { Binding: var declared } && named == declared ? before.Source : damage.Source,
                 Portions = damage.Portions.Select((portion, i) => portion.To is null or Reference { Binding: null, Text: "that permanent or player" or "that creature" or "that permanent" or "that player" } && before.Portions.Count > 0
-                    ? portion with { To = before.Portions[Math.Min(i, before.Portions.Count - 1)].To }
-                    : portion).ToList(),
+                    ? portion with { To = before.Portions[Math.Min(i, before.Portions.Count - 1)].To, Amount = ThatMuch(portion.Amount, before.Portions[Math.Min(i, before.Portions.Count - 1)].Amount) }
+                    : portion with { Amount = before.Portions.Count > 0 ? ThatMuch(portion.Amount, before.Portions[Math.Min(i, before.Portions.Count - 1)].Amount) : portion.Amount }).ToList(),
             };
 
         var clone = (Effect)replacement.GetType().GetMethod("<Clone>$")!.Invoke(replacement, null);

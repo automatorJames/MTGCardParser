@@ -2509,6 +2509,12 @@ public static class Interpreter
                 var opponents = fight.Opponent is null ? []
                     : fight.Opponent is ObjectSelector { Quantifier: Quantifier.Any } random && random.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true ? Resolver.ForEffect(random, ctx)
                     : Resolver.Objects(fight.Opponent, ctx);
+                // "Choose target creature you control and target creature you don't control. … Then those creatures fight each other":
+                // "those creatures" are the two targets, each declared on its own.
+                if (fight.EachOther && fighters.Count < 2 && fight.Fighter is Reference { Text: var plural } && plural?.EndsWith("creatures", StringComparison.Ordinal) == true
+                    && ctx.TargetsBySelector?.Where(x => x.Key is ObjectSelector { Quantifier: Quantifier.Target }).SelectMany(x => x.Value).Where(x => x.IsObject).Select(x => x.Object.Value)
+                        .Distinct().Where(x => state.Object(x)?.Zone == Zone.Battlefield).ToList() is { Count: 2 } targeted)
+                    fighters = [.. targeted];
                 if (fight.EachOther && fighters.Count >= 2)
                     opponents = [fighters[1]];
                 if (fighters.Count == 0 || opponents.Count == 0)

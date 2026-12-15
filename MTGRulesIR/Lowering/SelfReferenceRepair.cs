@@ -778,6 +778,55 @@ public static class SelfReferenceRepair
         return abilities.Select(x => (Ability)Rewrite(x, Fix)).ToList();
     }
 
+    /// <summary>
+    /// "Choose target creature you control and target creature you don't control. The creature you control gets +2/+1 … if it's a
+    /// Knight": a reference that says whose creature it is, bound to a declared target of the other controller, rebinds to the one
+    /// declared selector whose controller it names. Then "if it's a Knight" under an effect on that reference is about the same creature.
+    /// </summary>
+    public static List<Ability> ControlledReference(List<Ability> abilities)
+    {
+        var selectors = abilities.SelectMany(x => NodeWalker.Nodes(x)).OfType<ObjectSelector>().Where(x => x.Binding is not null)
+            .GroupBy(x => x.Binding).ToDictionary(x => x.Key, x => x.First());
+        if (selectors.Count < 2)
+            return abilities;
+        static bool? Yours(ObjectSelector selector) => selector.Filter?.Controller switch
+        {
+            { Player: PlayerSelector { Kind: PlayerKind.You }, Relation: "Control", Negated: var negated } => !negated,
+            { Player: PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.YourOpponents or PlayerKind.TargetOpponent }, Relation: "Control", Negated: false } => false,
+            _ => null,
+        };
+        static bool? Says(string text) => text switch
+        {
+            null => null,
+            _ when !text.StartsWith("the ", StringComparison.Ordinal) => null,
+            _ when text.EndsWith(" you don't control", StringComparison.Ordinal) || text.EndsWith(" you do not control", StringComparison.Ordinal)
+                || text.EndsWith(" an opponent controls", StringComparison.Ordinal) || text.EndsWith(" your opponent controls", StringComparison.Ordinal) => false,
+            _ when text.EndsWith(" you control", StringComparison.Ordinal) => true,
+            _ => null,
+        };
+        string Rebound(Reference reference) =>
+            reference is { Binding: { } bound } && Says(reference.Text) is { } yours && selectors.TryGetValue(bound, out var declared) && Yours(declared) == !yours
+            && selectors.Where(x => Yours(x.Value) == yours).Select(x => x.Key).ToList() is [var only]
+                ? only
+                : null;
+        // Within one conditional, "it" bound where the rebound reference was bound means the same creature: "if the creature you control
+        // entered this turn, put a +1/+1 counter on it"; "the creature you control gets +2/+1 … if it's a Knight".
+        static bool Pronoun(string text) => text is "it" or "its" or "it's";
+        IrNode Sentence(IrNode node)
+        {
+            if (node is not Conditional conditional)
+                return node;
+            var moved = NodeWalker.Nodes(conditional).OfType<Reference>().Where(x => !Pronoun(x.Text) && Rebound(x) is not null)
+                .GroupBy(x => x.Binding).Select(x => (From: x.Key, To: Rebound(x.First()))).ToList();
+            if (moved is not [var only])
+                return node;
+            return Rewrite(conditional, x => x is Reference { Binding: var at } reference && at == only.From && (Pronoun(reference.Text) || Rebound(reference) is not null)
+                ? reference with { Binding = only.To } : x);
+        }
+        IrNode Rebind(IrNode node) => node is Reference reference && Rebound(reference) is { } to ? reference with { Binding = to } : node;
+        return abilities.Select(x => (Ability)Rewrite(Rewrite(x, Sentence), Rebind)).ToList();
+    }
+
     public static IrNode Rewrite(IrNode node, Func<IrNode, IrNode> fix)
     {
         if (node is null)
