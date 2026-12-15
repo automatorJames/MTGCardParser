@@ -538,6 +538,8 @@ public sealed class EngineRoundOneHundredFiftyTwoTests
         Settle(game);
 
         Flush(game);
+        // (See Double's modes copy a spell or become a creature's copy: it needs something to aim at — a spell on the stack.)
+        CastOnly(game, Cards.Named("Shock"));
         var see = CastOnly(game, Cards.Named("See Double"));
         Assert.Empty(game.CopySpell(see, P0, 1, false));
     }

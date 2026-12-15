@@ -55,6 +55,12 @@ public static class Modal
                 instead = (when, other.Count);
                 j++;
             }
+            // "If an opponent has eight or more cards in their graveyard, you may choose both instead": one or both.
+            else if (j < list.Count && list[j] is SpellAbility { Effect: Conditional { If: var mayWhen, Then: Optional { Effect: Instead { Effect: ChooseModes { Count: "Both" } } }, Else: null } })
+            {
+                instead = (mayWhen, "OneOrMore");
+                j++;
+            }
             while (j < list.Count && list[j] is Mode mode)
             {
                 modes.Add(mode);

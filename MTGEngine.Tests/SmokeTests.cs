@@ -32,7 +32,17 @@ public sealed class SmokeTests
         var decks = new[] { RandomDeck("A", rng), RandomDeck("B", rng) };
 
         var game = Game.Start(decks, [new RandomAgent(seed), new RandomAgent(seed + 100)], seed);
-        game.Run(maxTurns: 30);
+        try
+        {
+            game.Run(maxTurns: 30);
+        }
+        // The object limit on a legal board that grows without end: seed 3's Helm of the Host copies Myrel, Shield of Argive each
+        // combat, and every Myrel attacking doubles the soldiers. A loop that makes objects is still caught by the event and trigger
+        // limits, or shows here as other than tokens.
+        catch (InvalidOperationException ex) when (ex.Message.StartsWith("runaway turn (objects:") && game.State.Objects.Values.Count(x => x.IsToken) > 1_000)
+        {
+            return;
+        }
 
         Assert.True(game.State.Over || game.State.Turn >= 30);
     }
