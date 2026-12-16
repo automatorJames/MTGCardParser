@@ -187,6 +187,29 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void An_exile_is_told_with_where_the_card_came_from()
+    {
+        var (game, _, _, _, theirs) = ShelteredByGhosts();
+        string Said(Zone from) => LogFormatter.Format(1, new ZoneMoved(theirs, from, Zone.Exile, P1), game.State, P0, false, null, Step.Main1)!.Text;
+        Assert.Equal("Grizzly Bears was exiled", Said(Zone.Battlefield));
+        Assert.Matches("^Grizzly Bears was exiled from .+'s graveyard$", Said(Zone.Graveyard));
+        Assert.Matches("^Grizzly Bears was exiled from .+'s library$", Said(Zone.Library));
+        Assert.EndsWith("was exiled from the stack", Said(Zone.Stack));
+    }
+
+    [Fact]
+    public void An_attack_with_its_defenders_is_saved_whole()
+    {
+        var (_, _, _, ours, theirs) = ShelteredByGhosts();
+        var attack = new AttackersDeclared(P0, [ours], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(ours, TargetRef.Of(P1)));
+        var node = MTGDuel.Server.Logs.EventJson.Event(attack)!;
+        Assert.Null(node["error"]);
+        Assert.Equal(1, (int?)node["targets"]?[ours.Value.ToString()]?["player"]);
+        Assert.Equal(ours.Value, (int?)node["attackers"]?[0]);
+        _ = theirs;
+    }
+
+    [Fact]
     public void A_log_line_carries_its_step_its_targets_and_its_card_names()
     {
         var (game, _, aura, _, theirs) = ShelteredByGhosts();

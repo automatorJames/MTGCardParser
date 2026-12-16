@@ -57,12 +57,19 @@ public static class EventJson
     {
         public override ObjectId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => new(reader.GetInt32());
         public override void Write(Utf8JsonWriter writer, ObjectId value, JsonSerializerOptions options) => writer.WriteNumberValue(value.Value);
+
+        // As a dictionary key (AttackersDeclared's Targets: each attacker's defender).
+        public override ObjectId ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => new(int.Parse(reader.GetString()!, System.Globalization.CultureInfo.InvariantCulture));
+        public override void WriteAsPropertyName(Utf8JsonWriter writer, ObjectId value, JsonSerializerOptions options) => writer.WritePropertyName(value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     sealed class PlayerIdConverter : JsonConverter<PlayerId>
     {
         public override PlayerId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => new(reader.GetInt32());
         public override void Write(Utf8JsonWriter writer, PlayerId value, JsonSerializerOptions options) => writer.WriteNumberValue(value.Value);
+
+        public override PlayerId ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => new(int.Parse(reader.GetString()!, System.Globalization.CultureInfo.InvariantCulture));
+        public override void WriteAsPropertyName(Utf8JsonWriter writer, PlayerId value, JsonSerializerOptions options) => writer.WritePropertyName(value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     sealed class CardConverter : JsonConverter<CardDefinition>

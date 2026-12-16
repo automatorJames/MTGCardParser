@@ -24,7 +24,8 @@ public static class PlaytestText
             text.AppendLine($"  battlefield: {(permanents.Count == 0 ? "nothing" : string.Join("; ", permanents.Select(Permanent)))}");
         }
         if (view.Stack.Count > 0)
-            text.AppendLine("Stack (top first): " + string.Join("; ", view.Stack.Reverse().Select(s =>
+            // The view lists the stack top first already.
+            text.AppendLine("Stack (top first): " + string.Join("; ", view.Stack.Select(s =>
                 $"{s.SourceName ?? s.CardName} ({s.Kind}, {view.Players.First(p => p.Id == s.Controller).Name})" +
                 (s.Targets is { Count: > 0 } t ? " targeting " + string.Join(", ", t.Select(x => Target(view, x))) : ""))));
         return text.ToString();

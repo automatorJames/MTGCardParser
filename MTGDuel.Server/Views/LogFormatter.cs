@@ -29,6 +29,7 @@ public static class LogFormatter
                 cards.Add(obj.Card.Name);
             return obj.Card.Name;
         }
+        string Owner(ObjectId id) => (state.Object(id) ?? state.LastKnownOf(id)) is { } owned ? (owned.Owner == viewer ? "your" : state.Player(owned.Owner).Name + "'s") : "its owner's";
         string Target(TargetRef t) => t.Player is { } p ? P(p) : t.Object is { } o ? Obj(o) : "an ability";
         string Targets(StackItem item) => item.Targets.Count == 0 ? "" : " targeting " + string.Join(", ", item.Targets.Select(Target));
         string Item(StackItem item) => item.Spell is { } spell ? Obj(spell) : item.Source is { } source ? Obj(source) : item.Description ?? "an ability";
@@ -64,6 +65,15 @@ public static class LogFormatter
             ZoneMoved z when z.From == Zone.Battlefield && z.To == Zone.Graveyard => ("zone", $"{Obj(z.Object)} was put into a graveyard", Ids(z.Object)),
             ZoneMoved z when z.From == Zone.Battlefield && z.To is Zone.Hand or Zone.Library => ("zone", $"{Obj(z.Object)} was returned to its owner's {z.To.ToString().ToLowerInvariant()}", Ids(z.Object)),
             ZoneMoved z when Public(z.From) && z.To == Zone.Battlefield => (null, null, null),
+            // Exile is a zone move like any other (the engine has no separate event for it): from the battlefield it's
+            // said plainly, from elsewhere with where it was ("exiled from Bot's graveyard", the top of a library).
+            ZoneMoved z when z.To == Zone.Exile => ("zone", $"{Obj(z.Object)} was exiled" + z.From switch
+            {
+                Zone.Battlefield => "",
+                Zone.Stack => " from the stack",
+                Zone.Library => $" from {Owner(z.Object)} library",
+                _ => $" from {Owner(z.Object)} {z.From.ToString().ToLowerInvariant()}",
+            }, Ids(z.Object)),
             CountersChanged c => ("counters", $"{Obj(c.Object)} {(c.Delta > 0 ? "got" : "lost")} {Math.Abs(c.Delta)} {c.Kind} counter{(Math.Abs(c.Delta) == 1 ? "" : "s")}", Ids(c.Object)),
             ControlChanged c => ("control", $"{P(c.Controller)} gained control of {Obj(c.Object)}", Ids(c.Object)),
             // Shown to one player is a look (manifest dread, scry, a search): the others learn only how many.
