@@ -38,6 +38,7 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
     // Playtesting: the assistant plays the seat a stretch at a time (a round of turns), then stops for the player's
     // messages and is told to go on. Pausing makes its play tools refuse, so it stops at its next move.
     string _playtest = ModeOff;
+    bool _external;
     bool _played;
     int _stretchFrom = -1;
 
@@ -111,8 +112,15 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
                 case "pause" when _playtest == ModePlaying:
                     _playtest = ModePaused;
                     break;
+                // An agent outside the server plays the seat through the tools (tools/playtest: a harness session per
+                // game): the tools answer, but no conversation is started here, and its game isn't cut into stretches.
+                case "external":
+                    _playtest = ModePlaying;
+                    _external = true;
+                    break;
                 case "stop":
                     _playtest = ModeOff;
+                    _external = false;
                     _queued.Clear();
                     _turn?.Cancel();
                     break;
@@ -131,6 +139,8 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
     {
         lock (_gate)
         {
+            if (_external)
+                return false;
             if (_stretchFrom < 0)
                 _stretchFrom = turn;
             return turn >= _stretchFrom + 2;

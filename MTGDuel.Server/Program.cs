@@ -160,6 +160,24 @@ app.MapPost("/api/reports/{name}/status", (string name, MTGDuel.Server.ReportSta
 app.MapGet("/api/cards", (string[] name, CardCatalog cards) => cards.Lookup(name));
 app.MapGet("/api/matches", (MatchRegistry matches) => matches.All.Select(x => x.Status()).ToList());
 // A match started over HTTP (by a script, or by the larger game when a battle begins); clients then join its seats on the hub.
+// A seat of a debug match played by an agent outside the server through the /mcp tools (mode "external"), or that
+// stopped ("stop"): tools/playtest/run_game.py starts a harness session for it.
+app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, string mode, MatchRegistry matches, MTGDuel.Server.Assistant.AssistantRegistry assistants) =>
+{
+    try
+    {
+        if (!matches.Get(id).Debug)
+            return Results.BadRequest(new { error = "Only a debug match can be playtested." });
+    }
+    catch (Microsoft.AspNetCore.SignalR.HubException ex)
+    {
+        return Results.NotFound(new { error = ex.Message });
+    }
+    if (mode is not ("external" or "stop"))
+        return Results.BadRequest(new { error = "The mode is external or stop." });
+    assistants.For(id, seat).Playtest(mode);
+    return Results.NoContent();
+});
 app.MapPost("/api/matches", (MTGDuel.Server.Play.MatchSetup setup, MatchRegistry matches) =>
 {
     try
