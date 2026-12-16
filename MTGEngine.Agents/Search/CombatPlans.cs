@@ -1,5 +1,6 @@
 using MTGEngine.Agents.Evaluation;
 using MTGEngine.Core;
+using MTGRulesIR.Model;
 
 namespace MTGEngine.Agents.Search;
 
@@ -21,6 +22,7 @@ public static class CombatPlans
             .Where(x => x.Controller == me && !x.Tapped)
             .Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
             .Where(x => x.Traits.IsCreature && !x.Traits.HasKeyword("Defender") && !x.Traits.Cant("Attack") && (!x.Object.EnteredThisTurn || x.Traits.HasKeyword("Haste")))
+            .Where(x => WorthAttacking(x.Traits))
             .ToList();
         if (attackers.Count == 0)
             return [];
@@ -45,6 +47,13 @@ public static class CombatPlans
                 plans.Add(attackers.Where((_, i) => (mask & (1 << i)) != 0).Select(x => x.Object.Id));
         return Distinct(plans.Select(x => x.ToImmutableHashSet()));
     }
+
+    /// <summary>
+    /// Whether attacking with a creature can do anything: it deals damage, or attacking itself does something (an attack
+    /// trigger of its own). A 0/2 with neither only gives up a blocker.
+    /// </summary>
+    public static bool WorthAttacking(Characteristics traits) =>
+        traits.Power > 0 || traits.Abilities.OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Contains("Attacks"));
 
     /// <summary>
     /// Block plans for <paramref name="me"/> against the creatures attacking now: none; blocks that survive or trade up;
@@ -139,7 +148,8 @@ public static class CombatPlans
     /// </summary>
     public static ImmutableHashSet<ObjectId> SensibleAttack(GameState state, PlayerId me, IReadOnlyList<ObjectId> candidates)
     {
-        var attackers = candidates.Select(id => state.Object(id)).Where(x => x is not null).Select(x => (Object: x, Traits: Characteristics.Of(state, x))).ToList();
+        var attackers = candidates.Select(id => state.Object(id)).Where(x => x is not null).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => WorthAttacking(x.Traits)).ToList();
         var blockers = state.Battlefield.Where(x => x.Controller != me && !x.Tapped).Select(x => Characteristics.Of(state, x)).Where(x => x.IsCreature && !x.Cant("Block")).ToList();
         var life = state.OpponentsOf(me).Select(x => state.Player(x).Life).DefaultIfEmpty(0).Min();
         bool Evasive(Characteristics a) => Unblockable(a) || a.HasKeyword("Flying") && blockers.All(b => !b.HasKeyword("Flying") && !b.HasKeyword("Reach"));

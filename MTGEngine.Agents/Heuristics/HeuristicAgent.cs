@@ -523,6 +523,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         }
         var worth = Worth(state, target);
         var ours = Mine(state, target, me);
+        // "Can't be blocked" is worth what the creature hits for.
+        if (purpose.Evades)
+            return ours && state.Object(target.Object.Value) is { } evader && Characteristics.Of(state, evader) is { IsCreature: true } fast
+                ? 1 + 2 * Math.Max(0, fast.Power) + 0.1 * worth
+                : -1 - worth;
         if (!harm)
             return ours ? 1 + worth + (combat && Fighting(state, target) ? 5 : 0) : -1 - worth;
         // One's own permanent harmed: only worth it to save it from an opponent's spell or ability aimed at it (bouncing it in response).
@@ -658,7 +663,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     IEnumerable<ObjectId> Attack(GameState state, ChooseAttackers attackers)
     {
         var plan = CombatPlans.SensibleAttack(state, attackers.Player, attackers.Candidates);
-        return attackers.Candidates.Where(id => plan.Contains(id) || _rng.NextDouble() < extraAttackerChance).ToList();
+        return attackers.Candidates.Where(id => plan.Contains(id)
+            || _rng.NextDouble() < extraAttackerChance && state.Object(id) is { } obj && CombatPlans.WorthAttacking(Characteristics.Of(state, obj))).ToList();
     }
 
     static ImmutableList<(ObjectId, ObjectId)> Block(GameState state, ChooseBlockers blockers)
