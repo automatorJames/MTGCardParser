@@ -6,6 +6,8 @@ import { REPORT_KINDS, type ReportKind } from '../reportKinds'
 interface PastReport {
   file: string; title: string; category: string; description: string | null; createdUtc: string
   status: ReportStatus; resolution: string | null; updatedUtc: string | null; reopenNote: string | null
+  /** Who filed it, when not a player: "ai-audit" for the game auditor. */
+  source?: string | null
 }
 
 type ReportStatus = 'open' | 'reopened' | 'addressed' | 'notabug'
@@ -154,7 +156,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
                     <tr key={x.file} className={opened?.file === x.file ? 'chosen' : ''} onClick={() => open(x)} title={x.resolution ?? undefined}>
                       <td>{when(x.createdUtc)}</td>
                       <td>{REPORT_KINDS.find((k) => k.key === x.category)?.label ?? x.category}</td>
-                      <td>{x.title}</td>
+                      <td>{x.source ? <span className="report-source" title="Filed by the game auditor (an AI reading saved games), not a player">AI</span> : null}{x.title}</td>
                       <td className={`report-status ${x.status}`}>{statusLabel(x.status)}</td>
                     </tr>
                   ))}

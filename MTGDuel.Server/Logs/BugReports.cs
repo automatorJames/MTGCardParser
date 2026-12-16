@@ -46,7 +46,7 @@ public sealed record BugReportSaved(string File, string LogCopy);
 /// says why); "reopened" when the player finds an addressed one isn't, with an optional <see cref="ReopenNote"/>.
 /// </summary>
 public sealed record BugReportSummary(string File, string Title, string Category, string MatchId, int GameNumber, int Turn, DateTime CreatedUtc,
-    string Description = null, string Status = BugReports.Open, string Resolution = null, DateTime? UpdatedUtc = null, string ReopenNote = null);
+    string Description = null, string Status = BugReports.Open, string Resolution = null, DateTime? UpdatedUtc = null, string ReopenNote = null, string Source = null);
 
 /// <summary>
 /// A player's changes to a report they filed: its words, its kind, and optionally its status (with a note when reopening).
@@ -117,7 +117,7 @@ public static class BugReports
     static BugReportSummary Summary(string path, JsonObject node) =>
         new(Path.GetFileName(path), (string)node["title"], (string)node["category"], (string)node["position"]?["matchId"],
             (int?)node["position"]?["gameNumber"] ?? 0, (int?)node["position"]?["turn"] ?? 0, (DateTime?)node["createdUtc"] ?? File.GetCreationTimeUtc(path),
-            (string)node["description"], (string)node["status"] ?? Open, (string)node["resolution"], (DateTime?)node["updatedUtc"], (string)node["reopenNote"]);
+            (string)node["description"], (string)node["status"] ?? Open, (string)node["resolution"], (DateTime?)node["updatedUtc"], (string)node["reopenNote"], (string)node["source"]);
 
     /// <summary>The report file named, if it's one in <paramref name="folder"/> (no paths).</summary>
     static string PathOf(string folder, string name) =>

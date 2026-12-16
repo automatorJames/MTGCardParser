@@ -24,11 +24,19 @@ public sealed class GameReplay
         GameHeader header = null;
         var answers = new List<RecordedDecision>();
         JsonObject end = null;
-        foreach (var line in File.ReadLines(path))
+        var lines = File.ReadAllLines(path).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+        for (var i = 0; i < lines.Count; i++)
         {
-            if (string.IsNullOrWhiteSpace(line))
-                continue;
-            var node = JsonNode.Parse(line)!.AsObject();
+            JsonObject node;
+            try
+            {
+                node = JsonNode.Parse(lines[i])!.AsObject();
+            }
+            // A log whose server stopped mid-write ends in a cut-off line: the game up to it still replays.
+            catch (JsonException) when (i == lines.Count - 1 && header is not null)
+            {
+                break;
+            }
             switch ((string)node["type"])
             {
                 case "game":

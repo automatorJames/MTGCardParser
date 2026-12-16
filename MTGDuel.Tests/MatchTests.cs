@@ -151,6 +151,47 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
     }
 
     [Fact]
+    public void A_saved_game_is_told_for_the_auditor_and_a_cut_off_log_still_replays()
+    {
+        var sink = new ScriptedHuman(3);
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, Deck("premodern/goblins")), new SeatSetup("Bot", false, new BotSpec("heuristic"), Deck("premodern/white-weenie"))], Seed: 11);
+        new Match(setup, corpus.Catalog, corpus.Settings, sink, "test").Start();
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(3)), "the match didn't finish");
+        var game = Assert.Single(sink.Statuses.Last().Games);
+        var cards = new MTGDuel.Server.Cards.CardCatalog(Path.Combine(Path.GetTempPath(), "no-assets-here"));
+
+        var digest = MTGDuel.Server.Audit.GameDigest.Build(game.LogPath, corpus.Catalog, cards);
+        output.WriteLine(digest.Text[..Math.Min(3000, digest.Text.Length)]);
+        Assert.Null(digest.Diverged);
+        Assert.Equal(digest.Decisions, digest.Replayed);
+        Assert.Contains("CARDS (printed text)", digest.Text);
+        Assert.Contains("TURN 2: ", digest.Text);
+        // Each resolution, then what it changed; players by name, never "You".
+        Assert.Contains(">> RESOLVING Spell from ", digest.Text);
+        Assert.Contains("entered: ", digest.Text);
+        Assert.DoesNotContain("] You ", digest.Text);
+
+        // A log whose server stopped mid-write: the cut-off last line is passed over.
+        var cut = Path.Combine(Path.GetTempPath(), $"cut-{Guid.NewGuid():N}.jsonl");
+        var text = File.ReadAllText(game.LogPath).TrimEnd();
+        File.WriteAllText(cut, text[..^20]);
+        try
+        {
+            var partial = MTGDuel.Server.Audit.GameDigest.Build(cut, corpus.Catalog, cards);
+            Assert.True(partial.Replayed > 10);
+            // A broken line anywhere else still fails.
+            var lines = File.ReadAllLines(game.LogPath);
+            lines[3] = lines[3][..^5];
+            File.WriteAllLines(cut, lines);
+            Assert.ThrowsAny<System.Text.Json.JsonException>(() => GameReplay.Read(cut));
+        }
+        finally
+        {
+            File.Delete(cut);
+        }
+    }
+
+    [Fact]
     public void Lands_tapped_by_hand_pay_for_the_next_spell_and_replay()
     {
         var sink = new ScriptedHuman(4, tapFirst: true);
