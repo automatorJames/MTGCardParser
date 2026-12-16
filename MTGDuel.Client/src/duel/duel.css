@@ -208,8 +208,14 @@
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
 .toast.error { background: #5a1414; border: 1px solid var(--bad); }
 .toast.note { background: #1d3a24; border: 1px solid var(--good); }
-.bug-report { width: 540px; }
+.bug-report { width: 620px; }
 .bug-report input, .bug-report select, .bug-report textarea { width: 100%; }
+.report-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+.report-kind { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; }
+.report-kind:hover { border-color: #888; }
+.report-kind.chosen { border-color: #d08040; background: #3a2e24; box-shadow: 0 0 0 1px #d08040; }
+.report-kind-label { font-weight: 600; }
+.report-kind-hint { font-size: 11px; line-height: 1.35; opacity: 0.8; }
 .rail-footer .report-bug { border-color: #a05030; }
 
 /* ---- Replay ---------------------------------------------------------------------------------------------- */

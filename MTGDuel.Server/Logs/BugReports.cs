@@ -5,10 +5,37 @@ using System.Text.Json.Nodes;
 namespace MTGDuel.Server.Logs;
 
 /// <summary>
-/// What a player writes about a bug, from the duel screen: a title, what happened, a category (rules, interface, bot,
-/// other) and whatever the screen knew at the time (the card under the pointer, what was selected), as it sent it.
+/// What a player writes about a bug, from the duel screen: a title, what happened, its kind (one of
+/// <see cref="BugReportKinds"/>) and whatever the screen knew at the time (the card under the pointer, what was
+/// selected), as it sent it.
 /// </summary>
 public sealed record BugReportInput(string Title, string Description, string Category, JsonElement? Client);
+
+/// <summary>
+/// The three kinds of report a playtester files. Not all are bugs, but each goes to a different place: the engine
+/// (the rules were applied wrongly, or something legal couldn't be done), the bot (a poor decision, such as an instant
+/// cast in its main phase for no reason) and the duel screen (it showed, asked or allowed something wrongly, or can't
+/// do something it should).
+/// </summary>
+public static class BugReportKinds
+{
+    public const string Engine = "engine";
+    public const string Bot = "bot";
+    public const string Interface = "interface";
+
+    public static readonly IReadOnlyList<string> All = [Engine, Bot, Interface];
+
+    /// <summary>The kind named (any case), or null when it isn't one of the three.</summary>
+    public static string Parse(string kind) => All.FirstOrDefault(x => string.Equals(x, kind?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    public static string Label(string kind) => kind switch
+    {
+        Engine => "Engine bug",
+        Bot => "Bot play",
+        Interface => "Duel interface",
+        _ => kind,
+    };
+}
 
 /// <summary>A saved report: its file name in the reports folder.</summary>
 public sealed record BugReportSaved(string File, string LogCopy);

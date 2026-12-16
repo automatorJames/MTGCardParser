@@ -145,7 +145,7 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
     <div className="rail-footer">
       <button onClick={() => setMenu(!menu)} title="Settings">⚙</button>
       <button onClick={actions.toggleLog} title="Game log" className={showLog ? 'on' : ''}>📜</button>
-      {onReport ? <button onClick={(e) => { e.stopPropagation(); onReport() }} title="Report a bug (F8)" className="report-bug">🐞</button> : null}
+      {onReport ? <button onClick={(e) => { e.stopPropagation(); onReport() }} title="Report an issue: engine, bot or interface (F8)" className="report-bug">🐞</button> : null}
       {actions.transport.interactive ? <button onClick={() => { if (window.confirm('Concede this game?')) void actions.concede() }} title="Concede">🏳</button> : null}
       {onExit ? <button onClick={onExit} title="Leave">⏏</button> : null}
       {menu ? (

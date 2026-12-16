@@ -123,6 +123,7 @@ public sealed class DeckLibraryTests(Corpus corpus, ITestOutputHelper output) : 
         public readonly ManualResetEventSlim Done = new();
         public readonly ConcurrentQueue<MatchStatus> Statuses = new();
         public BugReportSaved Report;
+        public readonly List<string> Refused = [];
         int _prompts;
 
         public void View(Match match, int seat, SeatView view) { }
@@ -139,7 +140,21 @@ public sealed class DeckLibraryTests(Corpus corpus, ITestOutputHelper output) : 
             if (prompt is null)
                 return;
             if (++_prompts == reportAt)
-                Report = match.ReportBug(seat, new BugReportInput("The bot's creature looks wrong", "Something odd.", "rules", null));
+            {
+                // A report must say which of the three kinds it is; anything else is refused and saves nothing.
+                foreach (var kind in new[] { null, "", "rules", "other", "crash" })
+                {
+                    try
+                    {
+                        match.ReportBug(seat, new BugReportInput("Wrong kind", "", kind, null));
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        Refused.Add(ex.Message);
+                    }
+                }
+                Report = match.ReportBug(seat, new BugReportInput("The bot's creature looks wrong", "Something odd.", "Engine", null));
+            }
             var answer = prompt.Kind switch
             {
                 "action" => new PromptAnswer(prompt.Seq, Index: prompt.Actions.FirstOrDefault(x => x.Kind == "land")?.Index ?? prompt.Actions.First(x => x.Kind == "pass").Index),
@@ -182,7 +197,10 @@ public sealed class DeckLibraryTests(Corpus corpus, ITestOutputHelper output) : 
         var reportPath = Path.Combine(settings.ReportsFolder, sink.Report.File);
         var report = JsonNode.Parse(File.ReadAllText(reportPath))!.AsObject();
         Assert.Equal("The bot's creature looks wrong", (string)report["title"]);
-        Assert.Equal("rules", (string)report["category"]);
+        Assert.Equal("engine", (string)report["category"]);
+        Assert.Equal(5, sink.Refused.Count);
+        Assert.All(sink.Refused, x => Assert.Contains("Engine bug, Bot play, Duel interface", x));
+        Assert.Single(Directory.GetFiles(settings.ReportsFolder, "*.json"));
         var position = report["position"]!.AsObject();
         Assert.Equal(match.Id, (string)position["matchId"]);
         Assert.True((int)position["decisions"]! > 0);
@@ -201,4 +219,14 @@ public sealed class DeckLibraryTests(Corpus corpus, ITestOutputHelper output) : 
         Assert.Equal((int)position["turn"]!, replay.Run(corpus.Catalog).State.Turn);
         Assert.Contains(BugReports.List(settings.ReportsFolder), x => x.File == sink.Report.File);
     }
+
+    [Theory]
+    [InlineData("engine", "engine")]
+    [InlineData(" Bot ", "bot")]
+    [InlineData("INTERFACE", "interface")]
+    [InlineData("rules", null)]
+    [InlineData("ui", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Report_kinds_are_exactly_engine_bot_and_interface(string given, string kind) => Assert.Equal(kind, BugReportKinds.Parse(given));
 }

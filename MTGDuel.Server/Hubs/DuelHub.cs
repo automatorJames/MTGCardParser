@@ -86,7 +86,17 @@ public sealed class DuelHub(MatchRegistry matches) : Hub
     public void LeaveMatch(string matchId) => matches.Remove(matchId);
 
     /// <summary>A bug report from a seat, saved with the game's state as it is now; returns the report's file name.</summary>
-    public Logs.BugReportSaved ReportBug(string matchId, int seat, Logs.BugReportInput input) => matches.Get(matchId).ReportBug(seat, input);
+    public Logs.BugReportSaved ReportBug(string matchId, int seat, Logs.BugReportInput input)
+    {
+        try
+        {
+            return matches.Get(matchId).ReportBug(seat, input);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+    }
 
     HumanSeat Human(string matchId, int seat) => matches.Get(matchId).Human(seat) ?? throw new HubException($"Seat {seat} isn't a human's.");
 }

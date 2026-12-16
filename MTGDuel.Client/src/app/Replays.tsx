@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DuelView } from '../duel'
 import { ReplayTransport, type ReplayFrame } from '../duel/replay'
+import { reportKindLabel } from '../duel/reportKinds'
 
 interface LogFile { name: string; length: number; modified: string }
 interface Report { file: string; title: string; category: string; matchId: string; gameNumber: number; turn: number; createdUtc: string }
@@ -40,7 +41,7 @@ export function ReplayBrowser({ file, onOpen, onExit }: { file?: string; onOpen:
             <tbody>
               {reports.map((r) => (
                 <tr key={r.file} onClick={() => onOpen(r.file.replace(/\.json$/, '.log.jsonl'))} title={r.file}>
-                  <td>{r.title}</td><td>{r.category}</td><td>{r.matchId} game {r.gameNumber}, turn {r.turn}</td><td>{new Date(r.createdUtc).toLocaleString()}</td>
+                  <td>{r.title}</td><td>{reportKindLabel(r.category)}</td><td>{r.matchId} game {r.gameNumber}, turn {r.turn}</td><td>{new Date(r.createdUtc).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>

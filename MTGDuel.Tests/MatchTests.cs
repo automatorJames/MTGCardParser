@@ -19,7 +19,15 @@ public sealed class Corpus
 
     public Corpus()
     {
-        Settings = new DuelSettings { BotActionDelayMs = 0, LogsFolder = Path.Combine(Path.GetTempPath(), "MTGDuelTests", Guid.NewGuid().ToString("N")) };
+        // Everything the tests write goes to a folder of their own, never the player's games, decks or reports.
+        var scratch = Path.Combine(Path.GetTempPath(), "MTGDuelTests", Guid.NewGuid().ToString("N"));
+        Settings = new DuelSettings
+        {
+            BotActionDelayMs = 0,
+            LogsFolder = Path.Combine(scratch, "games"),
+            UserDecksFolder = Path.Combine(scratch, "decks"),
+            ReportsFolder = Path.Combine(scratch, "reports"),
+        };
         Settings.ResolveAgainst(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../MTGDuel.Server")));
         Catalog = new DeckCatalog(Settings.RulesPath, Settings.DecksFolder);
     }

@@ -1,14 +1,7 @@
 import { useState } from 'react'
 import { useDuel, useDuelActions } from '../store'
+import { REPORT_KINDS, type ReportKind } from '../reportKinds'
 
-const CATEGORIES = [
-  { key: 'rules', label: 'Rules: the game did something wrong' },
-  { key: 'missing', label: "Missing: I couldn't do something I should be able to" },
-  { key: 'interface', label: 'Interface: the screen showed or asked something wrong' },
-  { key: 'bot', label: 'Bot: it played badly or oddly' },
-  { key: 'crash', label: 'Crash or freeze' },
-  { key: 'other', label: 'Other' },
-]
 
 /**
  * Filing a bug from the duel screen (debug matches). The server saves it with the game exactly as it is now — the
@@ -22,7 +15,9 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   const view = useDuel((s) => s.view)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [category, setCategory] = useState('rules')
+  // No kind is preselected: the player chooses, so reports aren't misfiled by default.
+  const [category, setCategory] = useState<ReportKind | null>(null)
+  const kind = REPORT_KINDS.find((k) => k.key === category)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Captured when the dialog opened: the hover and selection are what the player was looking at.
@@ -41,6 +36,10 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   }))
 
   const send = async () => {
+    if (!category) {
+      setError('Choose what kind of report this is.')
+      return
+    }
     setSending(true)
     setError(null)
     try {
@@ -54,19 +53,31 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
 
   return (
     <div className="modal-backdrop" onClick={() => onClose()}>
-      <div className="modal bug-report" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-        <div className="modal-title">Report a bug</div>
+      <div className="modal bug-report" onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          // Alt+1/2/3 picks a kind from anywhere in the dialog.
+          const picked = e.altKey ? REPORT_KINDS.find((k) => k.keyHint === e.key) : undefined
+          if (picked) { e.preventDefault(); setCategory(picked.key); setError(null) }
+        }}>
+        <div className="modal-title">Report an issue</div>
         <div className="hint">Saved with the game exactly as it is now{context.hoveredName ? `, and the card you were pointing at (${context.hoveredName})` : ''}.</div>
-        <select value={category} onChange={(e) => setCategory(e.target.value)}>
-          {CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-        </select>
+        <div className="report-kinds" role="radiogroup" aria-label="Kind of report">
+          {REPORT_KINDS.map((k) => (
+            <button key={k.key} type="button" role="radio" aria-checked={category === k.key} title={`Alt+${k.keyHint}`}
+              className={`report-kind${category === k.key ? ' chosen' : ''}`} onClick={() => { setCategory(k.key); setError(null) }}>
+              <span className="report-kind-label">{k.label}</span>
+              <span className="report-kind-hint">{k.hint}</span>
+            </button>
+          ))}
+        </div>
         <input autoFocus placeholder="In a few words" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <textarea rows={7} placeholder="What happened, and what you expected instead" value={description} onChange={(e) => setDescription(e.target.value)}
+        <textarea rows={7} placeholder={kind?.placeholder ?? 'What happened, and what you expected instead'} value={description} onChange={(e) => setDescription(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void send() }} />
         {error ? <div className="error-text">{error}</div> : null}
         <div className="modal-buttons">
           <button onClick={() => onClose()}>Cancel</button>
-          <button className="primary" disabled={sending || (!title.trim() && !description.trim())} onClick={() => void send()} title="Ctrl+Enter">{sending ? 'Saving…' : 'Save report'}</button>
+          <button className="primary" disabled={sending || !category || (!title.trim() && !description.trim())} onClick={() => void send()} title="Ctrl+Enter">{sending ? 'Saving…' : 'Save report'}</button>
         </div>
       </div>
     </div>

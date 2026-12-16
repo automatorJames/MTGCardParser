@@ -387,6 +387,8 @@ public sealed class Match
     /// </summary>
     public BugReportSaved ReportBug(int seat, BugReportInput input)
     {
+        var kind = BugReportKinds.Parse(input.Category)
+            ?? throw new ArgumentException($"Choose what kind of report this is: {string.Join(", ", BugReportKinds.All.Select(BugReportKinds.Label))}.");
         var game = _game;
         var state = game?.State;
         var eventCount = game?.Log.Count ?? 0;
@@ -394,7 +396,7 @@ public sealed class Match
         {
             ["title"] = string.IsNullOrWhiteSpace(input.Title) ? "(untitled)" : input.Title.Trim(),
             ["description"] = input.Description ?? "",
-            ["category"] = input.Category ?? "other",
+            ["category"] = kind,
             ["createdUtc"] = DateTime.UtcNow,
             ["reporter"] = new JsonObject { ["seat"] = seat, ["name"] = _seats.ElementAtOrDefault(seat)?.Name },
             ["client"] = input.Client is { } client ? JsonNode.Parse(client.GetRawText()) : null,
