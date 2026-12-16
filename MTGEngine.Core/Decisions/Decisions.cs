@@ -34,7 +34,11 @@ public sealed record ChooseAttackers(PlayerId Player, ImmutableList<ObjectId> Ca
 public sealed record ChooseBlockers(PlayerId Player, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> LegalBlocks) : Decision(Player, "Declare blockers");
 
 /// <summary>A yes-or-no choice: "you may draw a card".</summary>
-public sealed record YesNo(PlayerId Player, string Prompt) : Decision(Player, Prompt);
+public sealed record YesNo(PlayerId Player, string Prompt) : Decision(Player, Prompt)
+{
+    /// <summary>Whether this asks the player to pay a ward cost for their own spell or ability (an interface may pay it for them).</summary>
+    public bool Ward { get; init; }
+}
 
 /// <summary>A choice among named options: modes, "choose a color".</summary>
 public sealed record ChooseOne(PlayerId Player, string Prompt, ImmutableList<string> Options) : Decision(Player, Prompt);

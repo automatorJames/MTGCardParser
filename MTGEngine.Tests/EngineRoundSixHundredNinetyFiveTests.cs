@@ -84,6 +84,8 @@ public sealed class EngineRoundSixHundredNinetyFiveTests
     static (Game Game, ObjectId Mountain) Dawn()
     {
         var game = Started(new EagerAgent(), new PassiveAgent());
+        // Three Plains, so False Dawn is paid with two and both colors are left (round 889: with two, the even spend takes the Mountain).
+        Put(game, Cards.Basic("Plains"), 0);
         Put(game, Cards.Basic("Plains"), 0);
         Put(game, Cards.Basic("Plains"), 0);
         var mountain = Put(game, Cards.Basic("Mountain"), 0);

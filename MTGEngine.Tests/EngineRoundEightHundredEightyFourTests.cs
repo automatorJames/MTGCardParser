@@ -61,6 +61,33 @@ public sealed class EngineRoundEightHundredEightyFourTests
     }
 
     [Fact]
+    public void Where_what_is_left_is_the_same_the_mana_spent_is_spread_across_colors()
+    {
+        // Round 889, from a playtest report: three Plains and an Island leave one land of one color whichever pays {2}{w}; the
+        // Island is spent beside two Plains rather than kept back.
+        var (game, lands) = Table("Plains", "Plains", "Plains", "Island");
+        Assert.Equal(["Island", "Plains", "Plains"], Tapped(game, lands, "{2}{W}"));
+        // What's left still comes first: {1}{w} from three Plains and an Island taps two Plains and keeps the Island's blue.
+        Assert.Equal(["Plains", "Plains"], Tapped(game, lands, "{1}{W}"));
+    }
+
+    [Fact]
+    public void The_colors_the_hand_asks_for_are_kept_before_spending_evenly()
+    {
+        // Two Islands and a Mountain: {1}{u} spends evenly (an Island and the Mountain) with nothing waiting, but with a red
+        // card in hand it keeps the Mountain; with {1}{u}{u} in hand, two Islands are worth keeping over one.
+        var (game, lands) = Table("Island", "Island", "Mountain");
+        Assert.Equal(["Island", "Mountain"], Tapped(game, lands, "{1}{U}"));
+        game.Emit(new ObjectCreated(new GameObject(new ObjectId(game.State.NextObjectId), Cards.Vanilla("Goblin", "{R}", 1, 1), P0, P0, Zone.Hand)));
+        Assert.Equal(["Island", "Island"], Tapped(game, lands, "{1}{U}"));
+
+        var (wide, many) = Table("Forest", "Forest", "Forest", "Island", "Island");
+        game = wide;
+        game.Emit(new ObjectCreated(new GameObject(new ObjectId(game.State.NextObjectId), Cards.Vanilla("Sprite", "{1}{U}{U}", 1, 1), P0, P0, Zone.Hand)));
+        Assert.Equal(["Forest", "Island", "Island"], Untapped(game, many, "{1}{G}"));
+    }
+
+    [Fact]
     public void With_one_color_it_taps_as_many_as_it_must()
     {
         var (game, lands) = Table("Mountain", "Mountain", "Mountain");

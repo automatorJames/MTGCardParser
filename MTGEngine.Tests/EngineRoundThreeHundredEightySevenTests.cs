@@ -114,6 +114,8 @@ public sealed class EngineRoundThreeHundredEightySevenTests
         for (var i = 0; i < 3; i++)
             Put(game, Cards.Named("Plains"), 1);
         var token = Put(game, Cards.Named("Forest") with { IsToken = true }, 0);
+        // A green card in hand keeps the Forest out of the payment (round 889: otherwise the even spend takes it).
+        Put(game, Cards.Vanilla("Elf", "{G}", 1, 1), 0, Zone.Hand);
 
         Cast(game, Put(game, Cards.Named("Bend or Break"), 0, Zone.Hand));
         Settle(game);

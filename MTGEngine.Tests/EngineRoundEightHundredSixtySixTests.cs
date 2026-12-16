@@ -169,11 +169,16 @@ public sealed class EngineRoundEightHundredSixtySixTests
     sealed class Asked(bool yes = true) : IDecisionMaker
     {
         public List<string> Prompts = [];
+        public List<bool> Wards = [];
+        public ObjectId? Aim;
         public DecisionResponse Decide(GameState state, Decision decision)
         {
+            if (decision is ChooseTargets aimed && Aim is { } at && aimed.Candidates.Contains(TargetRef.Of(at)))
+                return DecisionResponse.Of([TargetRef.Of(at)]);
             if (decision is YesNo q)
             {
                 Prompts.Add(q.Prompt);
+                Wards.Add(q.Ward);
                 return new DecisionResponse(Yes: yes);
             }
             return new EagerAgent().Decide(state, decision);
@@ -207,6 +212,27 @@ public sealed class EngineRoundEightHundredSixtySixTests
         game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == leak), P1);
         Settle(game);
         Assert.Equal(Zone.Graveyard, game.State.Object(bear).Zone);
-        Assert.Contains(me.Prompts, x => x == "Pay {3} to prevent: Counter target spell unless its controller pays {3}?");
+        // Round 889: what paying saves, rather than the line again.
+        Assert.Contains(me.Prompts, x => x == "Pay {3}? If you don't, Bear is countered.");
+        Assert.DoesNotContain(true, me.Wards);
+    }
+
+    [Fact]
+    public void AWardCostNamesTheWardAndWhatItWouldCounter()
+    {
+        // Round 889, from playtest reports: "Pay {2} to prevent: CounterSpell?" named the engine's effect.
+        var me = new Asked(yes: false);
+        var game = Started(me, new PassiveAgent());
+        var tortoise = Put(game, Cards.Named("Hexbane Tortoise"), 1);
+        var shock = Put(game, Cards.Named("Shock"), 0, Zone.Hand);
+        Lands(game, "Mountain", "Mountain", "Mountain");
+        Settle(game);
+        me.Aim = tortoise;
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == shock), P0);
+        Settle(game);
+        Assert.Equal(["Pay {2} for Hexbane Tortoise's ward? If you don't, Shock is countered."], me.Prompts);
+        Assert.Equal([true], me.Wards);
+        Assert.Equal(Zone.Graveyard, game.State.Object(shock).Zone);
+        Assert.Equal(0, game.State.Object(tortoise).Damage);
     }
 }

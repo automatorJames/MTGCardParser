@@ -3554,14 +3554,14 @@ public static class Interpreter
                                 cost = Enumerable.Repeat(ManaCost.Parse(string.Concat(more.Symbols)), Math.Max(0, Quantities.Evaluate(forEach, ctx) ?? 0)).Aggregate(cost, (sum, one) => sum.Plus(one));
                             // Cumulative upkeep's payment, for each age counter: what "spend this mana only to pay cumulative upkeep costs" may pay.
                             var purpose = cumulative ? new ManaPayment.Purpose(Special: ManaPayment.CumulativeUpkeep) : null;
-                            if (ManaPayment.CanPay(state, who, cost, purpose: purpose) && game.Decide(new YesNo(who, $"Pay {cost} to prevent: {Said(unless, unless.Effect)}?")).Yes)
+                            if (ManaPayment.CanPay(state, who, cost, purpose: purpose) && game.Decide(new YesNo(who, Unless($"Pay {cost}", unless, ctx)) { Ward = WardOf(unless, ctx) is not null }).Yes)
                                 paid = game.PayMana(who, cost, purpose);
                             break;
                         }
                         case PayLife life:
                         {
                             var amount = (Quantities.Evaluate(life.Amount, ctx) ?? 0) * times;
-                            if (state.Player(who).Life >= amount && game.Decide(new YesNo(who, $"Pay {amount} life to prevent: {Said(unless, unless.Effect)}?")).Yes)
+                            if (state.Player(who).Life >= amount && game.Decide(new YesNo(who, Unless($"Pay {amount} life", unless, ctx))).Yes)
                             {
                                 game.ChangeLife(who, -amount, "cost");
                                 paid = true;
@@ -3575,7 +3575,7 @@ public static class Interpreter
                             // "A player": each in turn may; the one whose effect it is has no reason to.
                             var askable = unless.Payment.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer } ? state.TurnOrderFrom(state.ActivePlayer).Where(x => x != ctx.Controller && !state.Player(x).Lost).ToList() : [who];
                             foreach (var taker in askable)
-                                if (game.Decide(new YesNo(taker, $"Have it deal {damage} damage to you to prevent: {Said(unless, unless.Effect)}?")).Yes)
+                                if (game.Decide(new YesNo(taker, Unless($"Have it deal {damage} damage to you", unless, ctx))).Yes)
                                 {
                                     game.DealDamage(ctx.Source, TargetRef.Of(taker), damage, combat: false);
                                     paid = true;
@@ -3590,7 +3590,7 @@ public static class Interpreter
                                 ? state.TurnOrderFrom(state.ActivePlayer).Where(x => x != ctx.Controller && !state.Player(x).Lost).ToList()
                                 : [who];
                             foreach (var taker in askable)
-                                if (game.Decide(new YesNo(taker, $"Have {state.Player(ctx.Controller).Name} draw to prevent: {Said(unless, unless.Effect)}?")).Yes)
+                                if (game.Decide(new YesNo(taker, Unless($"Have {state.Player(ctx.Controller).Name} draw", unless, ctx))).Yes)
                                 {
                                     Execute(draw, ctx);
                                     paid = true;
@@ -3602,7 +3602,7 @@ public static class Interpreter
                         case ActionCost { Action: var action }:
                             if (times == 0)
                                 paid = true;
-                            else if (game.ActionPayable(Times(action, times), who, ctx.Source, ctx.X) && game.Decide(new YesNo(who, $"{Describe(action)}{(times > 1 ? $" {times} times" : "")} to prevent: {Said(unless, unless.Effect)}?")).Yes)
+                            else if (game.ActionPayable(Times(action, times), who, ctx.Source, ctx.X) && game.Decide(new YesNo(who, Unless($"{Plain(Describe(action), capital: true)}{(times > 1 ? $" {times} times" : "")}", unless, ctx))).Yes)
                             {
                                 for (var time = 0; time < times; time++)
                                     Execute(action, ctx with { Controller = who });
@@ -3610,10 +3610,10 @@ public static class Interpreter
                             }
                             break;
                         case CompoundCost compound:
-                            paid = PayCompound(game, who, compound, ctx, $"Pay the cost to prevent: {Said(unless, unless.Effect)}?");
+                            paid = PayCompound(game, who, compound, ctx, Unless($"Pay the cost", unless, ctx));
                             break;
                         case CostChoice choice:
-                            paid = PayChoice(game, who, choice, ctx, $"Pay one of the costs to prevent: {Said(unless, unless.Effect)}?");
+                            paid = PayChoice(game, who, choice, ctx, Unless($"Pay one of the costs", unless, ctx));
                             break;
                         default:
                             game.Skip(unless.Payment.Cost, "unless-cost kind");
@@ -4737,6 +4737,45 @@ public static class Interpreter
     public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> LineText = new();
 
     /// <summary>What a player deciding is shown: the card's printed line where it's known, else <paramref name="instead"/>'s kind.</summary>
+    /// <summary>
+    /// The question an "unless pays" effect asks its payer, <paramref name="offer"/> being what they'd do ("Pay {2}"). Countering
+    /// says what would be countered, and ward names itself: "Pay {2} for Lionheart Glimmer's ward? If you don't, Shock is
+    /// countered." Anything else says what paying prevents, in the card's words where there are any.
+    /// </summary>
+    static string Unless(string offer, UnlessPaid unless, EffectContext ctx)
+    {
+        if (unless.Effect is CounterSpell counter && CounteredName(counter, ctx) is { } countered)
+            return WardOf(unless, ctx) is { } holder
+                ? $"{offer} for {holder}'s ward? If you don't, {countered} is countered."
+                : $"{offer}? If you don't, {countered} is countered.";
+        return $"{offer} to prevent: {Plain(Said(unless, unless.Effect))}?";
+    }
+
+    /// <summary>What a counter effect would counter, by name: a spell's card name, or "Shock's ability" for an ability.</summary>
+    static string CounteredName(CounterSpell counter, EffectContext ctx)
+    {
+        if (Resolver.Objects(counter.Objects, ctx).Select(ctx.State.Object).FirstOrDefault(x => x is not null) is { } spell)
+            return spell.Card.Name;
+        if (Resolver.Abilities(counter.Objects, ctx).Select(id => ctx.State.Stack.FirstOrDefault(x => x.Id == id)).FirstOrDefault(x => x is not null) is { } ability)
+            return ability.Source is { } source && ctx.State.Object(source) is { } from ? $"{from.Card.Name}'s ability" : "that ability";
+        return null;
+    }
+
+    /// <summary>The name of the permanent whose ward this is (ward's own shape: counter "that spell" unless its controller pays), or null.</summary>
+    static string WardOf(UnlessPaid unless, EffectContext ctx) =>
+        unless is { Effect: CounterSpell { Objects: Reference { Text: "that spell" } }, Payment.Player: PlayerSelector { Kind: PlayerKind.ControllerOf } }
+        && ctx.Source is { } source && ctx.State.Object(source) is { } holder && Characteristics.Of(ctx.State, holder).HasKeyword("Ward")
+            ? holder.Card.Name : null;
+
+    /// <summary>An effect's internal name ("CounterSpell") as words ("counter spell"); text with spaces is left as it is.</summary>
+    static string Plain(string text, bool capital = false)
+    {
+        if (string.IsNullOrEmpty(text) || text.Contains(' '))
+            return text;
+        var words = System.Text.RegularExpressions.Regex.Replace(text, "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant();
+        return capital ? char.ToUpperInvariant(words[0]) + words[1..] : words;
+    }
+
     public static string Said(IrNode node, IrNode instead) => node is not null && LineText.TryGetValue(node, out var line) ? line : Describe(instead);
 
     /// <summary>

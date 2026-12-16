@@ -687,17 +687,20 @@ public static class ManaPayment
             plan.Add((sources[index], sources[index].Options[0]));
         }
         if (cost.Snow == 0)
-            Diversify(plan, sources, pool, cost, purpose);
+            Diversify(plan, sources, pool, cost, purpose, Wanted(state, player, purpose?.Spell?.Id));
         return plan.ToImmutableList();
     }
 
     /// <summary>
     /// Leaves the most colors available: with two Mountains and two Plains, {1}{r} taps a Mountain and a Plains, not both
     /// Mountains. A plain source in the plan (one mana, nothing else it does) is swapped for a plain untapped one while the cost
-    /// is still paid and the untapped sources left can make more colors (or the same colors more evenly). Sources that cost life,
+    /// is still paid and the untapped sources left can make more colors (or the same colors more evenly). Where what's left is as
+    /// good either way, what's left keeps the colors the cards in hand ask for (two Islands and a Mountain pay {1}{u} with the
+    /// Islands while a red card waits in hand); and then the mana spent is spread across colors: three Plains and an Island pay
+    /// {2}{w} with two Plains and the Island, leaving a Plains, rather than leaving the Island for the same one color untapped. Sources that cost life,
     /// set something off, convoke or delve, and the permanent whose ability is being paid for, aren't swapped in.
     /// </summary>
-    static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose)
+    static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose, IReadOnlyDictionary<Color, int> wanted)
     {
         static bool Plain(Source x) => x.Total == 1 && !x.Snow && !x.Delve && !x.Convoke && x.LifeCost == 0 && x.Mixed.IsDefault && x.Extra.IsDefault
             && (x.Riders.IsDefault || x.Riders.Length == 0);
@@ -709,13 +712,16 @@ public static class ManaPayment
                     made = mana is { } c ? made.Add(c) : made.AddColorless();
             return made.Pay(cost) is not null;
         }
-        (int Colors, int Spread) Left(List<(Source Source, Color? Color)> candidate)
+        (int Colors, int Spread, int Wanted, int Spent, int SpentSpread) Left(List<(Source Source, Color? Color)> candidate)
         {
             var tapped = candidate.Select(x => x.Source.Id).ToHashSet();
             var left = sources.Where(x => !tapped.Contains(x.Id) && !x.Convoke && !x.Delve).ToList();
             var counts = Colors.All.Select(c => left.Count(x => x.Options.Contains(c))).ToList();
+            // Then, only between plans that leave as much: the colors spent, more of them and more evenly.
+            var spent = Colors.All.Select(c => candidate.Count(x => x.Color == c)).ToList();
             // More colors first; then the counts more even (fewer of the most common).
-            return (counts.Count(x => x > 0), -counts.Sum(x => x * x));
+            var kept = wanted.Sum(w => Math.Min(w.Value, left.Count(x => x.Options.Contains(w.Key))));
+            return (counts.Count(x => x > 0), -counts.Sum(x => x * x), kept, spent.Count(x => x > 0), -spent.Sum(x => x * x));
         }
         if (!Pays(plan))
             return;
@@ -745,6 +751,26 @@ public static class ManaPayment
             plan.Clear();
             plan.AddRange(better);
         }
+    }
+
+    /// <summary>
+    /// The colored mana the cards in <paramref name="player"/>'s hand ask for, but the one being paid for: for each color, the
+    /// most of it one card's cost has ({1}{u}{u}: two blue), hybrid symbols counting for each of their colors.
+    /// </summary>
+    static IReadOnlyDictionary<Color, int> Wanted(GameState state, PlayerId player, ObjectId? paying)
+    {
+        var wanted = new Dictionary<Color, int>();
+        foreach (var card in state.InZone(Zone.Hand, player).Where(x => x.Id != paying))
+        {
+            if (card.Card.ManaCost is not { } cost)
+                continue;
+            var each = cost.Colored.ToDictionary(x => x.Key, x => x.Value);
+            foreach (var color in cost.Hybrid.SelectMany(h => h))
+                each[color] = each.GetValueOrDefault(color) + 1;
+            foreach (var (color, count) in each)
+                wanted[color] = Math.Max(wanted.GetValueOrDefault(color), count);
+        }
+        return wanted;
     }
 
     /// <summary>
