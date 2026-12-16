@@ -29,7 +29,7 @@ public static class CombatPlans
             .Select(x => Characteristics.Of(state, x))
             .Where(x => x.IsCreature && !x.Cant("Block"))
             .ToList();
-        var biggest = blockers.Count == 0 ? -1 : blockers.Max(x => x.Power);
+        var biggest = blockers.Count == 0 ? -1 : blockers.Max(BlockDamage);
         bool Evasive(Characteristics a) =>
             Unblockable(a) || a.HasKeyword("Flying") && blockers.All(b => !b.HasKeyword("Flying") && !b.HasKeyword("Reach"));
 
@@ -71,6 +71,11 @@ public static class CombatPlans
         static bool CanBlock(Characteristics blocker, Characteristics attacker) =>
             !Unblockable(attacker) && (!attacker.HasKeyword("Flying") || blocker.HasKeyword("Flying") || blocker.HasKeyword("Reach"));
         static bool Kills(Characteristics by, Characteristics victim) => by.HasKeyword("Deathtouch") && by.Power > 0 || by.Power >= victim.Toughness;
+        // First strike: a creature that strikes first and kills the other takes no damage back (a 4/3 double striker
+        // blocking a 6/3 kills it unhurt; blocking was judged a trade, so a sensible player was expected not to).
+        static bool First(Characteristics c) => c.HasKeyword("FirstStrike") || c.HasKeyword("DoubleStrike");
+        static bool Survives(Characteristics creature, Characteristics other) =>
+            !Kills(other, creature) || First(creature) && !First(other) && Kills(creature, other);
 
         List<(ObjectId, ObjectId)> Assign(Func<(GameObject Object, Characteristics Traits), (GameObject Object, Characteristics Traits, double Value), bool> fits, bool cheapestFirst = true)
         {
@@ -91,7 +96,7 @@ public static class CombatPlans
 
         var attackerValue = attackers.ToDictionary(x => x.Object.Id, x => EvaluationTerms.CreatureValue(x.Object, x.Traits));
         // Survives the block, or kills an attacker worth at least as much.
-        var good = Assign((a, b) => !Kills(a.Traits, b.Traits) || Kills(b.Traits, a.Traits) && b.Value <= attackerValue[a.Object.Id]).ToImmutableList();
+        var good = Assign((a, b) => Survives(b.Traits, a.Traits) || Kills(b.Traits, a.Traits) && b.Value <= attackerValue[a.Object.Id]).ToImmutableList();
         // Kills the attacker, whatever happens to the blocker.
         var kill = Assign((a, b) => Kills(b.Traits, a.Traits)).ToImmutableList();
         var incoming = attackers.Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
@@ -114,9 +119,13 @@ public static class CombatPlans
         var through = attackers.Where(x => Evasive(x.Traits)).Sum(x => Damage(x.Traits)) + blockable.Skip(blockers.Count).Sum();
         if (through >= life)
             return attackers.Select(x => x.Object.Id).ToImmutableHashSet();
-        var biggest = blockers.Count == 0 ? -1 : blockers.Max(x => x.Power);
+        var biggest = blockers.Count == 0 ? -1 : blockers.Max(BlockDamage);
         return attackers.Where(x => Evasive(x.Traits) || x.Traits.Toughness > biggest).Select(x => x.Object.Id).ToImmutableHashSet();
     }
+
+    /// <summary>The most damage a blocker can deal an attacker: its power, twice with double strike; with deathtouch, enough to kill anything.</summary>
+    static int BlockDamage(Characteristics blocker) =>
+        blocker.Power <= 0 ? 0 : blocker.HasKeyword("Deathtouch") ? int.MaxValue - 1 : blocker.Power * (blocker.HasKeyword("DoubleStrike") ? 2 : 1);
 
     static bool Unblockable(Characteristics creature) =>
         creature.HasKeyword("Unblockable") || creature.HasKeyword("CantBeBlocked") || creature.HasKeyword("Shadow") || creature.Cant("BeBlocked");
