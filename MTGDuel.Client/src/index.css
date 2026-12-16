@@ -58,6 +58,8 @@ input, select, textarea { font: inherit; color: var(--text); background: #111317
 .deck-table tbody tr:hover { background: rgba(255, 255, 255, 0.06); }
 .deck-table tbody tr.on { background: rgba(214, 160, 60, 0.28); }
 .deck-table tbody tr.unplayable td { color: var(--muted, #8a8f98); }
+.deck-picker.random > :not(h2):not(.random-note) { opacity: 0.3; filter: grayscale(1); pointer-events: none; user-select: none; }
+.random-note { border: 1px dashed var(--accent, #d6a03c); border-radius: 4px; padding: 6px 8px; color: var(--accent, #d6a03c); font-size: 13px; }
 .set-symbol { height: 15px; width: 18px; object-fit: contain; vertical-align: middle; filter: invert(0.85); }
 .deck-line { padding: 1px 4px; border-radius: 3px; cursor: default; }
 .deck-line:hover { background: var(--panel-2); }

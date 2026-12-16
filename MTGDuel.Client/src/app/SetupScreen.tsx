@@ -25,6 +25,8 @@ interface Setup {
   seed: string
   /** Playtesting: the whole game state logged at each decision, and bug reports from the duel screen. */
   debug?: boolean
+  /** Each seat gets a deck drawn at random as the match starts (a playable one, or any in debug mode); the pickers aren't used. */
+  randomDecks?: boolean
 }
 
 const SAVED = 'mtgduel.setup'
@@ -63,8 +65,8 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
         name,
         human,
         bot: human ? null : { kind: setup.botKind, settings: setup.botSettings },
-        deckId: sourceOf(choice) === 'mine' ? `my/${choice.myDeckId}` : null,
-        deckText: sourceOf(choice) === 'paste' ? choice.pasted : null,
+        deckId: random ? `my/${randomPool[Math.floor(Math.random() * randomPool.length)].id}` : sourceOf(choice) === 'mine' ? `my/${choice.myDeckId}` : null,
+        deckText: !random && sourceOf(choice) === 'paste' ? choice.pasted : null,
       })
       const connection = await hubConnection()
       const id = await connection.invoke<string>('CreateMatch', {
@@ -99,14 +101,18 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
       }
     }
   }
-  const blocked = [notReady(setup.you, 'your'), notReady(setup.bot, "the bot's")].filter((x): x is string => x != null)
+  const random = setup.randomDecks ?? false
+  const randomPool = debug ? decks : playable
+  const blocked = (random
+    ? [mine === null ? "The decks haven't loaded (is the duel server running?)." : randomPool.length === 0 ? `There's no ${debug ? '' : 'playable '}deck to draw from.` : null]
+    : [notReady(setup.you, 'your'), notReady(setup.bot, "the bot's")]).filter((x): x is string => x != null)
 
   return (
     <div className="setup">
       <h1>Duel</h1>
       <div className="setup-columns">
-        <DeckPicker title="Your deck" mine={decks} debug={debug} choice={setup.you} onChange={(you) => update({ you })} onHover={setHover} onDecks={onDecks} />
-        <DeckPicker title="Bot's deck" mine={decks} debug={debug} choice={setup.bot} onChange={(b) => update({ bot: b })} onHover={setHover} onDecks={onDecks} />
+        <DeckPicker title="Your deck" mine={decks} debug={debug} random={random ? randomPool.length : null} choice={setup.you} onChange={(you) => update({ you })} onHover={setHover} onDecks={onDecks} />
+        <DeckPicker title="Bot's deck" mine={decks} debug={debug} random={random ? randomPool.length : null} choice={setup.bot} onChange={(b) => update({ bot: b })} onHover={setHover} onDecks={onDecks} />
         <div className="setup-panel">
           <h2>Match</h2>
           <label>Your name <input value={setup.name} onChange={(e) => update({ name: e.target.value })} /></label>
@@ -137,6 +143,7 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
               <option value={50}>50 minutes</option>
             </select>
           </label>
+          <label title="Each player is dealt a deck drawn at random as the match starts (a playable one; any in debug mode), whatever is chosen on the left"><span><input type="checkbox" checked={random} onChange={(e) => update({ randomDecks: e.target.checked })} /> 🎲 Select random decks</span></label>
           <label><input type="checkbox" checked={setup.mulligans} onChange={(e) => update({ mulligans: e.target.checked })} /> Mulligans</label>
           <label>Seed <input placeholder="random" value={setup.seed} onChange={(e) => update({ seed: e.target.value.replace(/[^0-9]/g, '') })} /></label>
           <label title="Logs the whole game state at each of your decisions and adds a bug report button (F8) to the duel screen"><span><input type="checkbox" checked={setup.debug ?? false} onChange={(e) => update({ debug: e.target.checked })} /> Debug mode (playtesting)</span></label>
@@ -160,7 +167,8 @@ type SortKey = 'name' | 'modified' | 'cards' | 'set'
 /** The column a deck table is sorted by, and which way: kept for the next visit. */
 const SORT = 'mtgduel.deckSort'
 
-function DeckPicker({ title, mine, debug, choice, onChange, onHover, onDecks }: { title: string; mine: MyDeck[]; debug: boolean; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: (deckId?: string) => void }) {
+/** `random`: the seat gets a random deck from that many, so what's chosen here isn't used (null: it is). */
+function DeckPicker({ title, mine, debug, random, choice, onChange, onHover, onDecks }: { title: string; mine: MyDeck[]; debug: boolean; random: number | null; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: (deckId?: string) => void }) {
   const source = sourceOf(choice)
   const setSource = (s: DeckSource) => onChange({ ...choice, source: s, usePasted: s === 'paste' })
   const [list, setList] = useState<DeckList | null>(null)
@@ -206,8 +214,9 @@ function DeckPicker({ title, mine, debug, choice, onChange, onHover, onDecks }: 
   useEffect(() => { if (list) prefetchCards([...list.main, ...list.sideboard].map((x) => x.name)) }, [list])
 
   return (
-    <div className="setup-panel deck-picker">
+    <div className={`setup-panel deck-picker${random != null ? ' random' : ''}`}>
       <h2>{title}</h2>
+      {random != null ? <div className="random-note">🎲 A random deck, drawn from {random} {debug ? '' : 'playable '}deck{random === 1 ? '' : 's'} as the match starts: what's chosen below isn't used.</div> : null}
       <div className="tabs">
         <button className={source === 'mine' ? 'on' : ''} onClick={() => setSource('mine')}>My decks</button>
         <button className={source === 'paste' ? 'on' : ''} onClick={() => setSource('paste')}>Paste a list</button>
