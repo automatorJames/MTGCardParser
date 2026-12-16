@@ -67,6 +67,10 @@ public sealed class StopPolicy
             return Settings.SkipWhenNothingToDo && onlyPass;
         if (top is not null)
             return true;
+        // Blocks are declared and a creature of theirs is in the fight: the moment to pump it, sacrifice it, or trick the
+        // other side (Psychatog discarding after it's blocked), whatever the stops say, when they have something to do.
+        if (state.Step == Step.DeclareBlockers && !onlyPass && state.Battlefield.Any(x => x.Controller == me && (x.Attacking || x.Blocking is not null)))
+            return false;
         return !Settings.StopsAt(state.Step, state.ActivePlayer == me) || Settings.SkipWhenNothingToDo && onlyPass;
     }
 

@@ -179,6 +179,45 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
     }
 
+    /// <summary>Psychatog attacking, blockers declared, cards in hand to discard to it.</summary>
+    (Game Game, MTGDuel.Server.Play.StopPolicy Policy) AfterBlocks(bool attacking, params string[] inHand)
+    {
+        var island = corpus.Catalog.Definition("Island");
+        var deck = new Deck("A", Enumerable.Repeat(island, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        var tog = Put(game, corpus.Catalog.Definition("Psychatog"), Zone.Battlefield);
+        foreach (var dealt in game.State.Player(P0).Hand.ToList())
+            game.MoveToZone(dealt, Zone.Library);
+        foreach (var name in inHand)
+            Put(game, corpus.Catalog.Definition(name), Zone.Hand);
+        game.Emit(new StepBegan(Step.DeclareAttackers, P0));
+        if (attacking)
+            game.Emit(new AttackersDeclared(P0, [tog]));
+        game.Emit(new StepBegan(Step.DeclareBlockers, P0));
+        return (game, new MTGDuel.Server.Play.StopPolicy());
+    }
+
+    [Fact]
+    public void After_blocks_a_player_with_a_creature_in_combat_and_something_to_do_keeps_priority()
+    {
+        var (game, policy) = AfterBlocks(true, "Island", "Island");
+        Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    [Fact]
+    public void After_blocks_with_no_creature_in_combat_priority_is_passed()
+    {
+        var (game, policy) = AfterBlocks(false, "Island", "Island");
+        Assert.True(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    [Fact]
+    public void After_blocks_with_nothing_to_do_priority_is_passed()
+    {
+        var (game, policy) = AfterBlocks(true);
+        Assert.True(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
     [Fact]
     public void With_the_setting_off_the_player_keeps_priority_after_acting()
     {

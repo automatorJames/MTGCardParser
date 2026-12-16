@@ -2034,6 +2034,9 @@ public static class Interpreter
                 // "Into its owner's library just beneath the top x cards of that library, where x is …": x cards above it (beneath
                 // them all with fewer).
                 var position = change.To.Position switch { nameof(Position.Top) => 0, "Second" => 1, "Third" => 2, "SeventhFromTheTop" => 6, nameof(Position.Bottom) => int.MaxValue, Game.BeneathTheTopX => Math.Max(0, ctx.X), _ => -1 };
+                // "Then put them back in any order" (Portent, Brainstorm's two): the player chooses the order, top first.
+                if (zone == Zone.Library && change.To.Order == "AnyOrder" && position is 0 or int.MaxValue && objects.Count > 1)
+                    objects = InChosenLibraryOrder(game, ctx.Controller, objects, position == 0);
                 // "Put an aura card from your hand onto the battlefield attached to this creature": what it comes in on.
                 var onto = zone == Zone.Battlefield ? change.With?.OfType<Attach>().FirstOrDefault()?.To : null;
                 // "Return any number of aura cards … to the battlefield attached to creatures you control": each card's host
@@ -4841,6 +4844,29 @@ public static class Interpreter
             return line;
         // From that sentence on: "… may choose a creature card. If you do, return it …" keeps what it's for.
         return string.Join(" ", sentences[offering..]).TrimEnd('.');
+    }
+
+    /// <summary>
+    /// Cards going onto the top (or the bottom) of a library "in any order": the player picks which ends up on top, then
+    /// the next, and so on; they're returned in the order to move them one at a time to <paramref name="onTop"/> top or bottom.
+    /// </summary>
+    static ImmutableList<ObjectId> InChosenLibraryOrder(Game game, PlayerId chooser, ImmutableList<ObjectId> cards, bool onTop)
+    {
+        var left = cards.Where(id => game.State.Object(id) is not null).ToList();
+        var topFirst = new List<ObjectId>();
+        while (left.Count > 1)
+        {
+            var names = left.Select(id => game.State.Object(id).Card.Name).ToImmutableList();
+            var prompt = topFirst.Count == 0 ? (onTop ? "Choose the card to put on top of the library" : "Choose the highest of these cards on the bottom of the library") : "Choose the card to put under that one";
+            var pick = Math.Clamp(game.Decide(new ChooseOne(chooser, prompt, names)).Index, 0, left.Count - 1);
+            topFirst.Add(left[pick]);
+            left.RemoveAt(pick);
+        }
+        topFirst.AddRange(left);
+        // Each moved to the top goes above those before it: the top card moves last. To the bottom, the highest moves first.
+        if (onTop)
+            topFirst.Reverse();
+        return [.. topFirst, .. cards.Where(id => !topFirst.Contains(id))];
     }
 
     public static string Said(IrNode node, IrNode instead) => node is not null && LineText.TryGetValue(node, out var line) ? line : Describe(instead);
