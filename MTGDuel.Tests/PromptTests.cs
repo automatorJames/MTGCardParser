@@ -95,4 +95,18 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Equal("activate", unlock.Kind);
         Assert.Equal(room.Value, unlock.Object);
     }
+
+    /// <summary>
+    /// The server plays the cards the engine runs, judged as the lowering report judges them: a sorcery's bare "manifest
+    /// dread" line is the keyword action (Under the Skin was refused), while a card that transforms without its back face
+    /// still isn't offered.
+    /// </summary>
+    [Fact]
+    public void The_server_plays_what_the_engine_runs()
+    {
+        var runnable = corpus.Catalog.RunnableNames.ToHashSet();
+        Assert.Contains("Under the Skin", runnable);
+        Assert.Contains("Growing Dread", runnable);
+        Assert.DoesNotContain("Mysterious Tome // Chilling Chronicle", runnable);
+    }
 }

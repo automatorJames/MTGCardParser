@@ -22,6 +22,17 @@ public sealed class InterpretReport
     /// <summary>Every card that isn't executable, with every node kind blocking it: the input for clustering the tail by mechanism (<c>tools/blocker_clusters.py</c>).</summary>
     public List<(string Card, IReadOnlyList<string> Blockers)> Blocked { get; } = [];
 
+    /// <summary>
+    /// What keeps the engine from running <paramref name="card"/>, by kind; none when it runs. The same judgment as the
+    /// report's executable count, for anything choosing cards to play (the duel server's deck check).
+    /// </summary>
+    public static IReadOnlyList<string> BlockersOf(CardRules card)
+    {
+        var report = new InterpretReport();
+        report.Add(card);
+        return report.Blocked.Count == 0 ? [] : report.Blocked[0].Blockers;
+    }
+
     public void Add(CardRules card)
     {
         _cards++;

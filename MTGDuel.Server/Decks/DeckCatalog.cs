@@ -43,7 +43,9 @@ public sealed class DeckCatalog
             if (string.IsNullOrWhiteSpace(line))
                 continue;
             var rules = IrJson.Deserialize<CardRules>(line);
-            var runnable = rules.AllLines.All(x => x.EngineClosed && !x.Abilities.SelectMany(InterpreterSupport.Unsupported).Any());
+            // The engine's own judgment of a card it runs (the lowering report's executable count): it reads a line the way
+            // the card definition will, so a sorcery's bare "manifest dread" counts as the keyword action it is.
+            var runnable = InterpretReport.BlockersOf(rules).Count == 0;
             foreach (var key in Keys(rules.Name))
             {
                 _known.TryAdd(key, (rules, runnable));
