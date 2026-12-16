@@ -1267,12 +1267,14 @@ public static class Triggers
                     when evt is DamageDealt { Source: { } dealer3 } any && Recipient(name, any, source, after) && DealtTo(trigger.Other, any, source, after) =>
                     // "Whenever a source deals damage to this creature, that source's controller …": about the source, as the creature is the ability's own.
                     Subject(trigger, dealer3, source, after, before, judgedIn: DealerZone(dealer3, after)) is { Fires: true } m3 ? m3 with { Subject = trigger.Other is Self or Union ? TargetRef.Of(dealer3) : any.Target, Bound = dealer3, Amount = any.Amount } : null,
+                // "When enchanted creature is dealt damage, destroy it": "it" is the creature dealt damage (what the subject's
+                // binding names), the source being "that source".
                 "IsDealtDamage" or "IsDealtCombatDamage" when evt is DamageDealt { Target.IsObject: true } hit && (name == "IsDealtDamage" || hit.Combat) =>
-                    Subject(trigger, hit.Target.Object.Value, source, after, before) is { Fires: true } m4 ? m4 with { Subject = hit.Source is { } s ? TargetRef.Of(s) : null, Amount = hit.Amount } : null,
+                    Subject(trigger, hit.Target.Object.Value, source, after, before) is { Fires: true } m4 ? m4 with { Subject = hit.Source is { } s ? TargetRef.Of(s) : null, Bound = hit.Target.Object.Value, Amount = hit.Amount } : null,
                 // "Whenever a creature or planeswalker an opponent controls is dealt excess noncombat damage": the excess, as "the excess".
                 "IsDealtExcessDamage" or "IsDealtExcessNoncombatDamage" when evt is DamageDealt { Target.IsObject: true } over && (name == "IsDealtExcessDamage" || !over.Combat)
                     && ExcessOf(over, before) is > 0 and var excess =>
-                    Subject(trigger, over.Target.Object.Value, source, after, before) is { Fires: true } m5 ? m5 with { Amount = excess } : null,
+                    Subject(trigger, over.Target.Object.Value, source, after, before) is { Fires: true } m5 ? m5 with { Bound = over.Target.Object.Value, Amount = excess } : null,
                 // "Whenever a white instant or sorcery spell causes you to gain life": what gained the source's controller life.
                 "CausesYouToGainLife" when evt is LifeChanged { Delta: > 0, Source: { } giver } gained && gained.Player == source.Controller =>
                     Subject(trigger, giver, source, after, before, judgedIn: DealerZone(giver, after)) is { Fires: true } m7 ? m7 with { Amount = gained.Delta } : null,

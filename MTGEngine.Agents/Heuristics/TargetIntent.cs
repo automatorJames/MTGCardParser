@@ -26,7 +26,41 @@ public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves
 public static class TargetIntent
 {
     public static TargetPurpose Of(GameState state, ChooseTargets decision) =>
-        EffectOf(state, decision) is { } effect ? Classify(effect, decision.Slot) : TargetPurpose.Unknown;
+        EffectOf(state, decision) is { } effect ? Classify(effect, decision.Slot) : AuraPurpose(state, decision);
+
+    /// <summary>
+    /// An aura spell's target (the creature it will enchant): judged by what the aura's lines do to "enchanted creature"
+    /// (and to "it", where that's the enchanted creature the trigger is about). "Gets +1/+2", "has flying" help; "can't
+    /// attack or block", "doesn't untap", "you control enchanted creature", "when enchanted creature is dealt damage,
+    /// destroy it" harm. Unknown when the lines don't say, or say as much of each.
+    /// </summary>
+    static TargetPurpose AuraPurpose(GameState state, ChooseTargets decision)
+    {
+        if (decision.Source is not { } source || (state.Object(source) ?? state.LastKnownOf(source)) is not { Card.IsAura: true, Zone: not MTGEngine.Core.Zone.Battlefield } aura
+            || !aura.Card.Abilities.OfType<EnchantAbility>().Any())
+            return TargetPurpose.Unknown;
+        static bool Enchanted(IrNode node) => node is ObjectSelector { Quantifier: Quantifier.Attached, Filter.Qualifiers: { } qualities }
+            && qualities.Any(q => q.Quality == "Enchanted" && !q.Negated);
+        var (helps, harms) = (0, 0);
+        foreach (var ability in aura.Card.Abilities)
+        {
+            // What "it" can stand for: the enchanted creature as a trigger's or a line's subject names it.
+            var bindings = NodeWalker.Nodes(ability).OfType<ObjectSelector>().Where(Enchanted).Select(x => x.Binding).Where(x => x is not null).ToHashSet();
+            foreach (var node in NodeWalker.Nodes(ability))
+            {
+                if (!(Enchanted(node) || node is Reference { Binding: { } binding } && bindings.Contains(binding)))
+                    continue;
+                if (Innermost(ability, node) is not { } effect)
+                    continue;
+                var intent = Classify(effect, node).Intent;
+                if (intent == Intent.Help)
+                    helps++;
+                else if (intent == Intent.Harm)
+                    harms++;
+            }
+        }
+        return harms > helps ? new(Intent.Harm) : helps > harms ? new(Intent.Help) : TargetPurpose.Unknown;
+    }
 
     /// <summary>
     /// Whether the effect the target is chosen for has no other target: "return target creature you own to your hand", not

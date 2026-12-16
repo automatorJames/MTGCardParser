@@ -332,6 +332,11 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     Plan Search(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int decision)
     {
         var through = game.State.Turn + _options.Horizon;
+        // A card it could cast at instant speed later, cast in its own main phase with nothing on the stack, gives up what
+        // waiting keeps (choosing its moment, a target that's a threat by then, the opponent left guessing): rollouts
+        // don't see that, so casting it now must be better by a point to be chosen. Nowhere to Run on a creature that
+        // couldn't attack or block yet tied with passing and was cast.
+        var canWait = plans.Select(p => CouldWait(game.State, actions[p.Action])).ToArray();
         var total = new double[plans.Count];
         var counts = new int[plans.Count];
         var remaining = Enumerable.Range(0, plans.Count).ToList();
@@ -356,7 +361,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 counts[jobs[i].Candidate]++;
             }
             next += each;
-            double Mean(int c) => counts[c] == 0 ? -1 : total[c] / counts[c];
+            double Mean(int c) => counts[c] == 0 ? -1 : total[c] / counts[c] - (canWait[c] ? WaitingWorth : 0);
             // Best first; ties go to the earlier candidate (the engine lists passing first).
             int Prior(int c) => _options.KeepPrior && plans[c].Action == _preferred && plans[c].Attackers is null && plans[c].Blocks is null ? 0 : 1;
             remaining = [.. remaining.OrderByDescending(Mean).ThenBy(Prior).ThenBy(c => c)];
@@ -377,6 +382,14 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             remaining = halved;
         }
     }
+
+    /// <summary>Whether the action casts a card it could as well cast later at instant speed (an instant, or a card with flash), in its own main phase with nothing on the stack.</summary>
+    public static bool CouldWait(GameState state, LegalAction action) =>
+        state is { StackIsEmpty: true, IsMainPhase: true } && state.Priority == state.ActivePlayer
+        && action is CastSpell cast && state.Object(cast.Card) is { } card && (card.Card.IsInstant || card.Card.Keywords.Contains("Flash"));
+
+    /// <summary>What holding a card it could cast at instant speed is worth, as a chance of winning (see <see cref="Search"/>).</summary>
+    public const double WaitingWorth = 0.01;
 
     /// <summary>One rollout: a copy of the game with the hidden cards dealt again, the plan carried out, played on and scored as a chance of winning; null if the copy failed.</summary>
     double? Rollout(Game game, PlayerId me, Plan plan, int seed, int through)
