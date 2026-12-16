@@ -122,7 +122,7 @@ function TextBox({ face, object }: { face: CardFace | undefined; object?: Object
 }
 
 /** A basic land whose whole text is its mana ability ("({T}: Add {G}.)") shows that mana's symbol instead. */
-export function basicPip(face: Pick<CardFace, 'typeLine' | 'oracleText'> | undefined): string | null {
+function basicPip(face: Pick<CardFace, 'typeLine' | 'oracleText'> | undefined): string | null {
   if (!face?.typeLine?.startsWith('Basic') || !face.typeLine.includes('Land')) return null
   return /^\(?\{T\}: Add (\{[WUBRGC]\})\.\)?$/.exec(face.oracleText?.trim() ?? '')?.[1] ?? null
 }
