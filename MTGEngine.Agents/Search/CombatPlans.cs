@@ -51,8 +51,37 @@ public static class CombatPlans
     /// a block that kills each attacker it can; and, when the attack would otherwise be lethal, chump blocks on the
     /// biggest attackers with the least valuable creatures.
     /// </summary>
-    public static List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> Blocks(GameState state, PlayerId me) =>
-        NamedBlocks(state, me) is { } named ? Distinct(new[] { ImmutableList<(ObjectId, ObjectId)>.Empty, named.Good, named.Kill, named.Chump }.Where(x => x is not null)) : [];
+    public static List<ImmutableList<(ObjectId Blocker, ObjectId Attacker)>> Blocks(GameState state, PlayerId me)
+    {
+        if (NamedBlocks(state, me) is not { } named)
+            return [];
+        var plans = Distinct(new[] { ImmutableList<(ObjectId, ObjectId)>.Empty, named.Good, named.Kill, named.Chump }.Where(x => x is not null));
+        // Self-preservation: where some blocks keep the player alive, blocks that let lethal damage through aren't tried;
+        // where none do, the most blocks come first, so that when every plan loses alike the tie goes to blocking all it
+        // can (a trick, a misjudged attacker or a lifelink blocker may yet save it).
+        var life = state.Player(me).Life;
+        var living = plans.Where(x => Through(state, me, x) < life).ToList();
+        return living.Count > 0 ? living : plans.OrderByDescending(x => x.Count).ToList();
+    }
+
+    /// <summary>The combat damage the attackers would deal the player with these blocks: the unblocked ones' all, a blocked trampler's past its blocker's toughness.</summary>
+    public static int Through(GameState state, PlayerId me, IReadOnlyList<(ObjectId Blocker, ObjectId Attacker)> blocks)
+    {
+        var total = 0;
+        foreach (var attacker in state.Battlefield.Where(x => x.Attacking && x.Controller != me))
+        {
+            var traits = Characteristics.Of(state, attacker);
+            if (!traits.IsCreature)
+                continue;
+            var damage = Math.Max(0, traits.Power) * (traits.HasKeyword("DoubleStrike") ? 2 : 1);
+            var blockers = blocks.Where(b => b.Attacker == attacker.Id).Select(b => state.Object(b.Blocker)).Where(b => b is not null).ToList();
+            if (blockers.Count == 0)
+                total += damage;
+            else if (traits.HasKeyword("Trample"))
+                total += Math.Max(0, damage - blockers.Sum(b => Math.Max(0, Characteristics.Of(state, b).Toughness - b.Damage)));
+        }
+        return total;
+    }
 
     /// <summary>The block a sensible player makes without looking ahead: chump blocks when the attack would be lethal, else blocks that survive or trade up.</summary>
     public static ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Sensible(GameState state, PlayerId me) =>

@@ -50,7 +50,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var options = action.Options;
         var myTurn = state.ActivePlayer == me;
         var mainPhase = myTurn && state.IsMainPhase && state.StackIsEmpty;
-        if (mainPhase && options.FindIndex(x => x is PlayLand) is var land and >= 0)
+        // A last card that's a land it has no use for stays in hand: an empty hand tells the opponent there's no trick.
+        if (mainPhase && options.FindIndex(x => x is PlayLand) is var land and >= 0 && !Restraint.HoldLastLand(state, me))
             return DecisionResponse.Choose(chooseLands ? BestLand(state, me, options) : land);
 
         if (discardOutlets && mainPhase && DiscardOutlet(state, me, options) is { } outlet)
@@ -483,7 +484,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var purpose = targets.Prompt == "Choose a target" ? TargetIntent.Of(state, targets) : TargetPurpose.Unknown;
         Func<TargetRef, double> score;
         if (purpose.Intent != Intent.Unknown)
-            score = x => Aim(state, me, x, purpose, combat);
+            score = x => Aim(state, me, x, purpose, combat, targets.Source);
         else if (targets.Prompt.StartsWith("Choose a target", StringComparison.OrdinalIgnoreCase))
             // Unknown effect: the opponents' things, the more valuable first, as most targeted effects are hostile.
             score = x => Mine(state, x, me) ? -1 - Worth(state, x) : 1 + Worth(state, x);
@@ -505,8 +506,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         || prompt.Contains("sacrifice", StringComparison.Ordinal) || prompt is "Tap" || prompt.StartsWith("Exploit") || prompt.StartsWith("Emerge");
 
     /// <summary>How good a target is for an effect that harms or helps it.</summary>
-    static double Aim(GameState state, PlayerId me, TargetRef target, TargetPurpose purpose, bool combat = false)
+    static double Aim(GameState state, PlayerId me, TargetRef target, TargetPurpose purpose, bool combat = false, ObjectId? source = null)
     {
+        // A warded permanent whose ward it couldn't pay after the spell: the spell would only be countered.
+        if (Restraint.WardUnaffordable(state, me, target, source))
+            return -3;
         var harm = purpose.Intent == Intent.Harm;
         if (target.IsPlayer)
         {

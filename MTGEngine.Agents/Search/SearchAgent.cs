@@ -21,6 +21,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="KeyStops">Search only at the priority stops where acting can matter (<see cref="SearchAgent.KeyStop"/>) and leave the rest to the fallback: rollouts can't tell acting at those from acting at the next stop, and they cost a full search each.</param>
 /// <param name="HoldTricks">Combat tricks (a pump until end of turn, a spell or an ability) aren't candidates with the stack empty outside the declare-blockers step, unless the fallback would choose one itself: after blocks the same pump is never worse, and rollouts too noisy to tell a pump from passing let the search pump again and again (Psychatog discarding its hand in its main phase).</param>
 /// <param name="KeepPrior">The fallback's own choice is never halved away: it lasts to the final round, measured on as many rollouts as the best, to be weighed by <paramref name="PriorMargin"/> (which looks only at the final round), and it goes first among equal scores. Early in a game rollouts often can't tell candidates apart, and the first round's few rollouts dropped the fallback's choice on noise (a fetch land on turn one, losing to Gaea's Cradle played with no creatures).</param>
+/// <param name="HoldInstants">Instants aren't candidates in its own main phases with the stack empty: one cast then could as well be cast at the start of combat (a blocker removed), in the opponent's turn, or in answer to something, and holding it keeps the opponent guessing. Rollouts too short to see that value let the search cast removal and tricks at the first chance.</param>
 /// <param name="PastSkips">When a rollout reaches its horizon with a "skip your next turn" still waiting (Meditate), play one more turn, so the skipped turn's cost is seen and not only the cards drawn.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -39,7 +40,8 @@ public sealed record SearchOptions(
     DeckModel Decks = null,
     bool PastSkips = false,
     bool HoldTricks = false,
-    bool KeepPrior = false);
+    bool KeepPrior = false,
+    bool HoldInstants = false);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -245,6 +247,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <summary>One candidate for each of the likeliest targets the probe found, or the action alone when it found no choice of target.</summary>
     List<Plan> WithTargets(int action, Probe probe)
     {
+        // Only warded targets whose ward it couldn't pay after the spell: the spell would just be countered. Not a candidate.
+        if (probe.Found is { Candidates.Count: > 0, Min: > 0 } found && found.Candidates.All(c => Heuristics.Restraint.WardUnaffordable(probe.State, found.Player, c, found.Source)))
+            return [];
         if (probe.Found is not { Candidates.Count: > 1 } prompt)
             return [new Plan(action)];
         var ranked = HeuristicAgent.Rank(probe.State, prompt);
@@ -442,11 +447,14 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     List<int> Candidates(GameState state, ImmutableList<LegalAction> options)
     {
         var holdTricks = _options.HoldTricks && state.StackIsEmpty && state.Step != Step.DeclareBlockers;
+        var holdInstants = _options.HoldInstants && state.StackIsEmpty && state.IsMainPhase && state.Priority == state.ActivePlayer;
         var seen = new HashSet<string>();
         var distinct = new List<int>();
         // Playing a land on its own main phase is all but always right, and its worth shows only past the horizon, where
         // rollouts can't see it: with a land to play, passing isn't a candidate.
-        var landToPlay = _options.Prune && options.Any(x => x is PlayLand);
+        // Except a last card it has no use for (Restraint.HoldLastLand): that land stays in hand, and isn't a candidate.
+        var holdLand = Heuristics.Restraint.HoldLastLand(state, state.ActivePlayer);
+        var landToPlay = _options.Prune && !holdLand && options.Any(x => x is PlayLand);
         for (var i = 0; i < options.Count; i++)
         {
             // Mana abilities on their own only float mana that empties: costs tap for mana as they're paid. Not those payment
@@ -455,7 +463,11 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 continue;
             if (landToPlay && options[i] is PassPriority)
                 continue;
+            if (holdLand && options[i] is PlayLand)
+                continue;
             if (holdTricks && i != _preferred && IsTrick(state, options[i]))
+                continue;
+            if (holdInstants && options[i] is CastSpell { } instant && state.Object(instant.Card) is { Card.IsInstant: true })
                 continue;
             if (seen.Add(Key(state, options[i])))
                 distinct.Add(i);
