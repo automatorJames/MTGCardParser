@@ -4,13 +4,16 @@ namespace MTGDuel.Server.Play;
 
 /// <summary>
 /// Where a human wants to be asked for priority, MTGO style: steps of their own turn and of the opponent's turn
-/// (the phase bar's stops), and how much the server passes for them otherwise.
+/// (the phase bar's stops), and how much the server passes for them otherwise. <see cref="NoStackPauses"/>: the
+/// screen doesn't hold on what the bot puts on the stack (its spells and abilities just resolve, "flashing in");
+/// whenever the player could respond, their priority prompt stops there anyway.
 /// </summary>
 public sealed record StopSettings(
     IReadOnlyList<string> MyTurn,
     IReadOnlyList<string> TheirTurn,
     bool AutoPassOwnSpells = true,
-    bool SkipWhenNothingToDo = true)
+    bool SkipWhenNothingToDo = true,
+    bool NoStackPauses = false)
 {
     public static readonly StopSettings Default = new(
         [nameof(Step.Main1), nameof(Step.Main2)],

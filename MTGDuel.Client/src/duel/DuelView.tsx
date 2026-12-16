@@ -177,6 +177,7 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
       {menu ? (
         <div className="settings-menu" ref={settings} onClick={(e) => e.stopPropagation()}>
           <label><input type="checkbox" checked={stops?.autoPassOwnSpells ?? true} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Pass after casting my own spells</label>
+          <label title="The bot's spells and abilities resolve without the screen holding on them; where you could respond, you're still stopped"><input type="checkbox" checked={stops?.noStackPauses ?? false} onChange={(e) => actions.setStopOptions({ noStackPauses: e.target.checked })} /> Don't pause on the bot's spells I can't answer</label>
           <label><input type="checkbox" checked={stops?.skipWhenNothingToDo ?? true} onChange={(e) => actions.setStopOptions({ skipWhenNothingToDo: e.target.checked })} /> Pass priority whenever I can't do anything</label>
           <label>Playmat brightness {matBrightness}%
             <input type="range" min={30} max={150} step={5} value={matBrightness} onChange={(e) => actions.setMatBrightness(Number(e.target.value))} />

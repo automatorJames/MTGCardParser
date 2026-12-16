@@ -388,6 +388,9 @@ public sealed class Match
         if (log.Count == _published && !final)
             return;
         var state = game.State;
+        // What the bot did that the screen holds a moment on: putting something on the stack (spells, abilities), or
+        // anything else worth seeing (a land, attackers, blockers).
+        var botStacked = false;
         var botActed = false;
         var humans = _seats.OfType<HumanSeat>().ToList();
         var newLines = humans.ToDictionary(h => h.Index, _ => new List<LogLine>());
@@ -395,10 +398,14 @@ public sealed class Match
         {
             var e = log[i];
             Track(e);
-            botActed |= e switch
+            botStacked |= e switch
             {
                 SpellCast c => !_seats[_seatOfPlayer[c.Item.Controller.Value]].IsHuman,
                 AbilityActivated a => !_seats[_seatOfPlayer[a.Item.Controller.Value]].IsHuman,
+                _ => false,
+            };
+            botActed |= e switch
+            {
                 LandPlayed l => !_seats[_seatOfPlayer[l.Player.Value]].IsHuman,
                 AttackersDeclared a => !_seats[_seatOfPlayer[a.Player.Value]].IsHuman,
                 BlockersDeclared b => b.Blocks.Count > 0 && !_seats[_seatOfPlayer[b.Player.Value]].IsHuman,
@@ -423,9 +430,16 @@ public sealed class Match
                 _sink.Log(this, human.Index, newLines[human.Index]);
             _sink.View(this, human.Index, view);
         }
-        if (botActed && humans.Count > 0 && !final && _settings.BotActionDelayMs > 0)
+        if (PausesFor(botStacked, botActed, humans) && !final && _settings.BotActionDelayMs > 0)
             Thread.Sleep(_settings.BotActionDelayMs);
     }
+
+    /// <summary>
+    /// Whether the screen holds a moment after the bot acted: for a land, attackers or blockers always; for something put
+    /// on the stack unless every human has turned stack pauses off (where they can respond, their prompt stops anyway).
+    /// </summary>
+    public static bool PausesFor(bool botStacked, bool botActed, IReadOnlyList<HumanSeat> humans) =>
+        humans.Count > 0 && (botActed || botStacked && !humans.All(h => h.Stops.Settings.NoStackPauses));
 
     /// <summary>What resolves where, so an effect the engine skips is pinned to the card it came from.</summary>
     void Track(GameEvent e)

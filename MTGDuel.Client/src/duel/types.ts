@@ -198,6 +198,8 @@ export interface StopSettings {
   theirTurn: Step[]
   autoPassOwnSpells: boolean
   skipWhenNothingToDo: boolean
+  /** Don't hold the screen on what the bot puts on the stack (where the player could respond, their prompt stops anyway). */
+  noStackPauses?: boolean
 }
 
 export type PassMode = 'None' | 'UntilNextTurn' | 'PassTurn'
