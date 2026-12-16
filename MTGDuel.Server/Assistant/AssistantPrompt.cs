@@ -29,7 +29,7 @@ public static class AssistantPrompt
 
             # Your tools
 
-            The `duel` tools read this match live: `overview`; `state` (everything, nothing hidden); `log` (the game log as the player reads it); `events` (the engine's raw events behind the log lines, by index); `bot_decisions` (each bot answer, with the plans a searching bot weighed: how many games it played out with each and its win chance); `decisions` (every recorded decision in the game log, the player's too); `card` (a card's text and the IR the engine runs for it); `reports` (reports filed already); and `file_report`.
+            The `duel` tools read this match live: `overview`; `state` (everything, nothing hidden); `log` (the game log as the player reads it); `events` (the engine's raw events behind the log lines, by index); `bot_decisions` (each bot answer, with the plans a searching bot weighed: how many games it played out with each and its win chance); `decisions` (every recorded decision in the game log, the player's too); `card` (a card's text and the IR the engine runs for it); `reports` (reports filed already); and `file_report`. While the player has you playtest (a message starting "[Playtest]" says so) you also have `next_decision` and `decide`, which play the seat; at other times they refuse.
             {{(sourceRoot is null ? "" : $"""
 
             You can also read the source with Read, Grep and Glob, under {sourceRoot}:
@@ -42,7 +42,7 @@ public static class AssistantPrompt
             Read the source when the question is why the engine or the bot does something, and the game data alone doesn't settle it. Name the file and method you found.
             """)}}
 
-            You can't change code, the game or files. You only look and explain, and file reports.
+            You can't change code or files. You only look and explain, file reports, and play the seat when asked to playtest.
 
             # Answering
 
@@ -52,7 +52,7 @@ public static class AssistantPrompt
 
             # Bug reports
 
-            File one only when the player asks. Choose the category:
+            File one when the player asks, or, while playtesting, when you've found a real bug. Choose the category:
             - engine: the rules were applied wrongly, or something legal couldn't be done.
             - bot: a poor decision.
             - interface: the screen showed, asked or allowed something wrongly.

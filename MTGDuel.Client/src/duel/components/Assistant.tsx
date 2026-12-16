@@ -18,6 +18,7 @@ export function AssistantPane() {
   const input = useRef<HTMLTextAreaElement>(null)
   const running = chat?.running ?? false
   const entries = chat?.entries ?? []
+  const playtest = chat?.playtest ?? 'off'
 
   // Whether the server can run the assistant at all (the CLI installed and signed in), asked when the pane opens.
   useEffect(() => {
@@ -30,8 +31,9 @@ export function AssistantPane() {
   const last = entries[entries.length - 1]
   useEffect(() => { void end.current?.scrollIntoView({ block: 'end' }) }, [entries.length, last?.text, last?.result, open])
 
+  // While it's busy (playtesting above all), a message waits for it to stop.
   const send = async () => {
-    if (!text.trim() || running) return
+    if (!text.trim()) return
     if (await actions.assistantSend(text)) setText('')
   }
 
@@ -44,10 +46,23 @@ export function AssistantPane() {
       </button>
       <header className="assistant-header">
         <h3>Assistant</h3>
-        <span className={`assistant-state ${running ? 'running' : ''}`}>{running ? 'working…' : chat?.model ?? ''}</span>
+        <span className={`assistant-state ${running ? 'running' : ''}`}>{playtest === 'playing' ? 'playtesting…' : running ? 'working…' : playtest === 'paused' ? 'paused' : ''}</span>
+        <select className="assistant-model" value={chat?.model ?? 'opus'} onChange={(e) => actions.assistantModel(e.target.value)} title="The model it goes on with, from its next message">
+          {[...new Set(['opus', 'sonnet', 'haiku', chat?.model ?? 'opus'])].map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
         {chat && chat.costUsd > 0 ? <span className="assistant-cost" title="What this conversation's requests would cost at list prices">${chat.costUsd.toFixed(2)}</span> : null}
         <button className="link" disabled={running || entries.length === 0} onClick={actions.assistantReset} title="Start a new conversation, forgetting this one">new chat</button>
       </header>
+      <div className="assistant-playtest">
+        {playtest === 'playing'
+          ? <button onClick={() => actions.assistantPlaytest('pause')} title="It stops at its next move; you can play, ask, then resume">⏸ Pause</button>
+          : <button className="primary" disabled={!!unavailable} onClick={() => actions.assistantPlaytest('play')}
+              title="The assistant plays your seat, watching for rules and bot bugs and filing reports (marked AI) as it finds them">
+              ▶ {playtest === 'paused' ? 'Resume playtest' : 'Playtest'}
+            </button>}
+        {playtest !== 'off' ? <button onClick={() => actions.assistantPlaytest('stop')} title="End the playtest">■ Stop</button> : null}
+        {chat?.queued ? <span className="assistant-queued">{chat.queued} message{chat.queued === 1 ? '' : 's'} waiting</span> : null}
+      </div>
       <div className="assistant-entries">
         {unavailable ? <div className="assistant-entry error">{unavailable}</div> : null}
         {entries.length === 0 && !unavailable ? (
@@ -69,16 +84,15 @@ export function AssistantPane() {
             ))}
           </div>
         ) : null}
-        <textarea ref={input} value={text} rows={3} placeholder={running ? 'Answering…' : 'Ask about the game (Enter sends, Shift+Enter for a new line)'}
+        <textarea ref={input} value={text} rows={3} placeholder={playtest === 'playing' ? 'Tell the playtester something; it reads it when it next stops' : running ? 'Answering… (a message now waits its turn)' : 'Ask about the game (Enter sends, Shift+Enter for a new line)'}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() }
             if (e.key === 'Escape') { e.preventDefault(); actions.openAssistant(false) }
           }} />
         <div className="assistant-buttons">
-          {running
-            ? <button onClick={actions.assistantStop}>Stop</button>
-            : <button className="primary" disabled={!text.trim()} onClick={() => void send()}>Send</button>}
+          {running ? <button onClick={actions.assistantStop} title="Stop the reply under way (a playtest is paused)">Stop</button> : null}
+          <button className="primary" disabled={!text.trim()} onClick={() => void send()}>Send</button>
         </div>
       </div>
     </aside>

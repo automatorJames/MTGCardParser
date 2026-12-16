@@ -556,7 +556,8 @@ public sealed class Match
     /// thread: the game's state is immutable and read once; its log only grows, so the events up to the count read
     /// first are settled.
     /// </summary>
-    public BugReportSaved ReportBug(int seat, BugReportInput input)
+    /// <param name="source">Who filed it when not the player: "ai-playtest" for the assistant playing the seat.</param>
+    public BugReportSaved ReportBug(int seat, BugReportInput input, string source = null)
     {
         var kind = BugReportKinds.Parse(input.Category)
             ?? throw new ArgumentException($"Choose what kind of report this is: {string.Join(", ", BugReportKinds.All.Select(BugReportKinds.Label))}.");
@@ -568,6 +569,7 @@ public sealed class Match
             ["title"] = string.IsNullOrWhiteSpace(input.Title) ? "(untitled)" : input.Title.Trim(),
             ["description"] = input.Description ?? "",
             ["category"] = kind,
+            ["source"] = source,
             ["createdUtc"] = DateTime.UtcNow,
             ["reporter"] = new JsonObject { ["seat"] = seat, ["name"] = _seats.ElementAtOrDefault(seat)?.Name },
             ["client"] = input.Client is { } client ? JsonNode.Parse(client.GetRawText()) : null,

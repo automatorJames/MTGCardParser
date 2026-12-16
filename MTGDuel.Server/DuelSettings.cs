@@ -25,7 +25,7 @@ public sealed class DuelSettings
     public string AssistantFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "assistant");
 
     /// <summary>The model and effort the debug assistant runs on, as the Claude Code CLI's <c>--model</c> and <c>--effort</c> take them.</summary>
-    public string AssistantModel { get; set; } = "sonnet";
+    public string AssistantModel { get; set; } = "opus";
     public string AssistantEffort { get; set; } = "medium";
 
     /// <summary>The full path of the claude executable, when it isn't on the PATH.</summary>

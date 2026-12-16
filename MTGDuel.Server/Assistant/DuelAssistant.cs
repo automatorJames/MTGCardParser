@@ -15,7 +15,8 @@ namespace MTGDuel.Server.Assistant;
 public sealed record AssistantEntry(string Kind, string Text, bool Streaming = false, string Tool = null, string ToolUseId = null, string Result = null, bool Failed = false);
 
 /// <summary>The chat as the pane shows it. <see cref="Unavailable"/>: why there's no assistant to talk to (no Claude Code CLI, not signed in).</summary>
-public sealed record AssistantState(bool Running, IReadOnlyList<AssistantEntry> Entries, double CostUsd, string Model, string Unavailable = null);
+/// <remarks><see cref="Playtest"/>: off, playing (the assistant plays the seat), or paused. <see cref="Queued"/>: messages waiting for the playtester to stop.</remarks>
+public sealed record AssistantState(bool Running, IReadOnlyList<AssistantEntry> Entries, double CostUsd, string Model, string Unavailable = null, string Playtest = "off", int Queued = 0);
 
 /// <summary>
 /// The debug assistant: a conversation with the local Claude Code CLI about one match, from one seat. It sees the match
@@ -27,18 +28,99 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
 {
     readonly Lock _gate = new();
     readonly List<AssistantEntry> _entries = [];
+    readonly Queue<string> _queued = new();
     LocalAgentSession _session;
     CancellationTokenSource _turn;
     double _cost;
     DateTime _published;
+    string _model = settings.AssistantModel;
+    // Playtesting: the assistant plays the seat a stretch at a time (a round of turns), then stops for the player's
+    // messages and is told to go on. Pausing makes its play tools refuse, so it stops at its next move.
+    string _playtest = ModeOff;
+    bool _played;
+    int _stretchFrom = -1;
+
+    public const string ModeOff = "off", ModePlaying = "playing", ModePaused = "paused";
+
+    /// <summary>The source written on reports the playtester files.</summary>
+    public const string PlaytestSource = "ai-playtest";
+
+    /// <summary>The models the pane offers; any other the CLI takes works too.</summary>
+    public static readonly IReadOnlyList<string> Models = ["opus", "sonnet", "haiku"];
 
     public Match Match => match;
     public int Seat => seat;
 
+    /// <summary>Whether the assistant may make the seat's moves now.</summary>
+    public bool Playing => _playtest == ModePlaying;
+
+    /// <summary>Whether a playtest is under way (playing or paused): reports it files are marked as the AI's.</summary>
+    public bool Playtesting => _playtest != ModeOff;
+
     public AssistantState State()
     {
         lock (_gate)
-            return new(_turn is not null, _entries.ToList(), _cost, settings.AssistantModel);
+            return new(_turn is not null, _entries.ToList(), _cost, _model, Playtest: _playtest, Queued: _queued.Count);
+    }
+
+    /// <summary>The model the conversation goes on with, from its next message.</summary>
+    public void SetModel(string model)
+    {
+        if (string.IsNullOrWhiteSpace(model))
+            return;
+        lock (_gate)
+        {
+            _model = model.Trim();
+            if (_session is not null)
+                _session.Model = _model;
+        }
+        Publish(force: true);
+    }
+
+    /// <summary>"play" starts or resumes playing the seat; "pause" stops at the next move (the player may play, ask, then resume); "stop" ends the playtest and the reply under way.</summary>
+    public void Playtest(string mode)
+    {
+        bool start;
+        lock (_gate)
+        {
+            start = false;
+            switch (mode)
+            {
+                case "play":
+                    _playtest = ModePlaying;
+                    if (_turn is null)
+                    {
+                        _turn = new CancellationTokenSource();
+                        start = true;
+                    }
+                    break;
+                case "pause" when _playtest == ModePlaying:
+                    _playtest = ModePaused;
+                    break;
+                case "stop":
+                    _playtest = ModeOff;
+                    _queued.Clear();
+                    _turn?.Cancel();
+                    break;
+            }
+        }
+        Publish(force: true);
+        if (start)
+            _ = Task.Run(Pump);
+    }
+
+    /// <summary>A move was made (the play tools call it).</summary>
+    public void Decided() => Publish(force: true);
+
+    /// <summary>Whether this stretch of play is over: a round of turns since it began (the play tools ask before each decision).</summary>
+    public bool StretchDone(int turn)
+    {
+        lock (_gate)
+        {
+            if (_stretchFrom < 0)
+                _stretchFrom = turn;
+            return turn >= _stretchFrom + 2;
+        }
     }
 
     /// <summary>The person's messages and the agent's answers, for a report filed from the chat.</summary>
@@ -49,27 +131,39 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
     }
 
     /// <summary>Sends the player's message, with what the screen attached to it (log lines, the card in view); false while the agent is still answering the last one.</summary>
+    /// <remarks>While the agent is busy (playtesting, or answering) the message waits its turn: a playtester reads it when it next stops.</remarks>
     public bool Send(string text, IReadOnlyList<string> context)
     {
         if (string.IsNullOrWhiteSpace(text))
             return false;
-        CancellationTokenSource turn;
+        bool start;
         lock (_gate)
         {
-            if (_turn is not null)
-                return false;
-            _turn = turn = new CancellationTokenSource();
             _entries.Add(new("person", text.Trim() + (context is { Count: > 0 } ? "\n\n" + string.Join("\n", context.Select(x => "> " + x)) : "")));
+            _queued.Enqueue(Compose(text, context));
+            start = _turn is null;
+            if (start)
+                _turn = new CancellationTokenSource();
+            else if (Playing)
+                _entries.Add(new("note", "The playtester reads this when it stops after the round of turns it's playing. Pause it to have it stop at its next move."));
         }
         Publish(force: true);
-        _ = Task.Run(() => Run(Compose(text, context), turn.Token));
+        if (start)
+            _ = Task.Run(Pump);
         return true;
     }
 
+    /// <summary>Stops the reply under way; a playtest is paused, and messages waiting are dropped.</summary>
     public void Stop()
     {
         lock (_gate)
+        {
             _turn?.Cancel();
+            _queued.Clear();
+            if (_playtest == ModePlaying)
+                _playtest = ModePaused;
+        }
+        Publish(force: true);
     }
 
     /// <summary>Forgets the conversation; the next message starts a new one.</summary>
@@ -79,8 +173,11 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
         {
             _turn?.Cancel();
             _entries.Clear();
+            _queued.Clear();
             _session = null;
             _cost = 0;
+            _playtest = ModeOff;
+            _played = false;
         }
         Publish(force: true);
     }
@@ -99,31 +196,89 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
         return string.Join("\n", lines);
     }
 
-    async Task Run(string message, CancellationToken cancel)
+    /// <summary>
+    /// Sends the agent one message after another until there's nothing to send: the player's messages first, then, while
+    /// playtesting, "go on" for the next stretch of play. Owns <see cref="_turn"/> while it runs.
+    /// </summary>
+    async Task Pump()
     {
+        while (true)
+        {
+            string message;
+            CancellationToken token;
+            lock (_gate)
+            {
+                if (_turn is null || _turn.IsCancellationRequested)
+                {
+                    _turn = null;
+                    break;
+                }
+                if (_queued.Count > 0)
+                    message = _queued.Dequeue();
+                else if (Playing && match.Status().Phase == "playing")
+                {
+                    _entries.Add(new("note", _played ? "Playing on." : "Playtest started."));
+                    message = _played ? PlaytestPrompt.GoOn : PlaytestPrompt.Begin(match, seat);
+                    _played = true;
+                    _stretchFrom = -1;
+                }
+                else
+                {
+                    if (Playing)
+                        _playtest = ModePaused;
+                    _turn = null;
+                    break;
+                }
+                token = _turn.Token;
+            }
+            Publish(force: true);
+            if (!await Run(message, token))
+            {
+                lock (_gate)
+                {
+                    // Stopped, or the agent failed: don't go on playing into the same failure.
+                    if (_playtest == ModePlaying)
+                        _playtest = ModePaused;
+                    _turn = null;
+                }
+                break;
+            }
+        }
+        Publish(force: true);
+    }
+
+    async Task<bool> Run(string message, CancellationToken cancel)
+    {
+        var failed = false;
         try
         {
             var status = await agent.GetStatusAsync();
             if (!status.IsAvailable)
             {
                 Add(new("error", status.Reason));
-                return;
+                return false;
             }
             LocalAgentSession session;
             lock (_gate)
                 session = _session ??= CreateSession();
             await foreach (var e in session.SendAsync(message, cancel))
             {
+                failed |= e is AgentTurnFailed;
                 lock (_gate)
                     Apply(e);
                 Publish(force: e is not AgentText);
             }
             if (cancel.IsCancellationRequested)
+            {
                 Add(new("note", "Stopped."));
+                return false;
+            }
+            return !failed;
         }
         catch (Exception ex)
         {
             Add(new("error", ex.Message));
+            return false;
         }
         finally
         {
@@ -131,7 +286,6 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
             {
                 if (_entries is [.., { Streaming: true } last])
                     _entries[^1] = last with { Streaming = false };
-                _turn = null;
             }
             Publish(force: true);
         }
@@ -235,7 +389,7 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
         ];
         if (sourceRoot is not null)
             arguments.AddRange(["--add-dir", sourceRoot]);
-        return agent.CreateSession(folder, arguments, settings.AssistantModel, settings.AssistantEffort);
+        return agent.CreateSession(folder, arguments, _model, settings.AssistantEffort);
     }
 }
 

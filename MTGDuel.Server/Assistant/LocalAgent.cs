@@ -112,13 +112,10 @@ public sealed class LocalAgent(LocalAgentSettings settings)
 
         List<string> all = ["--print", "--output-format", "stream-json", "--verbose", "--include-partial-messages", .. arguments];
 
-        if (!string.IsNullOrWhiteSpace(model))
-            all.AddRange(["--model", model.Trim()]);
-
         if (!string.IsNullOrWhiteSpace(effort))
             all.AddRange(["--effort", effort.Trim()]);
 
-        return new LocalAgentSession(_path, workingDirectory, all);
+        return new LocalAgentSession(_path, workingDirectory, all) { Model = model };
     }
 
     async Task<LocalAgentStatus> CheckAsync()
@@ -223,6 +220,9 @@ public sealed class LocalAgentSession
 
     bool _sessionExists;
 
+    /// <summary>The model the next message runs on, as the CLI's <c>--model</c> takes it (the CLI's default when blank); it may change between messages, the conversation carrying on.</summary>
+    public string Model { get; set; }
+
     internal LocalAgentSession(string path, string workingDirectory, IReadOnlyList<string> arguments)
     {
         _path = path;
@@ -248,6 +248,12 @@ public sealed class LocalAgentSession
 
         foreach (var argument in _arguments)
             startInfo.ArgumentList.Add(argument);
+
+        if (!string.IsNullOrWhiteSpace(Model))
+        {
+            startInfo.ArgumentList.Add("--model");
+            startInfo.ArgumentList.Add(Model.Trim());
+        }
 
         startInfo.ArgumentList.Add(_sessionExists ? "--resume" : "--session-id");
         startInfo.ArgumentList.Add(_sessionId);

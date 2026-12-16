@@ -37,6 +37,8 @@ export interface DuelTransport {
   assistantSend?(text: string, context: string[]): Promise<boolean>
   assistantStop?(): Promise<void>
   assistantReset?(): Promise<void>
+  assistantPlaytest?(mode: 'play' | 'pause' | 'stop'): Promise<void>
+  assistantModel?(model: string): Promise<void>
 }
 
 /** The live server: one hub connection, joined to one seat of one match. */
@@ -76,6 +78,8 @@ export class SignalRTransport implements DuelTransport {
   assistantSend(text: string, context: string[]) { return this.connection.invoke<boolean>('AssistantSend', this.matchId, this.seat, text, context) }
   assistantStop() { return this.connection.invoke('AssistantStop', this.matchId, this.seat) }
   assistantReset() { return this.connection.invoke('AssistantReset', this.matchId, this.seat) }
+  assistantPlaytest(mode: 'play' | 'pause' | 'stop') { return this.connection.invoke('AssistantPlaytest', this.matchId, this.seat, mode) }
+  assistantModel(model: string) { return this.connection.invoke('AssistantModel', this.matchId, this.seat, model) }
 }
 
 let shared: Promise<signalR.HubConnection> | null = null

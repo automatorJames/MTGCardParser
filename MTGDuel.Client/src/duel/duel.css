@@ -370,3 +370,9 @@
 
 /* A report the game auditor filed rather than a player. */
 .report-source { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 3px; background: #3b2f5c; color: #d9cbff; font-size: 10px; font-weight: 700; vertical-align: 1px; }
+
+/* The assistant's playtest controls and model picker. */
+.assistant-playtest { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.assistant-playtest button { font-size: 12px; padding: 3px 10px; }
+.assistant-queued { font-size: 11px; color: var(--muted); }
+.assistant-model { font-size: 11px; background: #0e1013; color: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; }

@@ -153,6 +153,23 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void The_playtesters_picks_become_the_answer_its_decision_takes()
+    {
+        var blockers = new PromptView(7, 0, "blockers", "Declare blockers", Blocks: [new BlockOption(1, 9), new BlockOption(2, 9)]);
+        var answer = MTGDuel.Server.Assistant.PlaytestText.Answer(blockers, null, [1], null, null, false);
+        Assert.Equal(7, answer.Seq);
+        Assert.Equal(new BlockOption(2, 9), Assert.Single(answer.Blocks!));
+        // A pick that wasn't listed, or a decision answered with the wrong field, is refused rather than guessed.
+        Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(blockers, null, [5], null, null, false));
+        var action = new PromptView(8, 0, "action", "Play a land or cast a spell, or pass", Actions: [new ActionOption(0, "pass", null, "Pass"), new ActionOption(1, "land", 4, "Play Island")]);
+        Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(action, null, null, true, null, false));
+        Assert.Equal(1, MTGDuel.Server.Assistant.PlaytestText.Answer(action, 1, null, null, null, false).Index);
+        var targets = new PromptView(9, 0, "targets", "Choose a target", Candidates: [new TargetView(4, null), new TargetView(null, 1)], Min: 1, Max: 1, Cancelable: true);
+        Assert.Equal(new TargetView(null, 1), Assert.Single(MTGDuel.Server.Assistant.PlaytestText.Answer(targets, null, [1], null, null, false).Targets!));
+        Assert.True(MTGDuel.Server.Assistant.PlaytestText.Answer(targets, null, null, null, null, true).Cancel);
+    }
+
+    [Fact]
     public void A_rooms_view_says_which_doors_are_unlocked()
     {
         var (game, _, _, _, _) = ShelteredByGhosts();

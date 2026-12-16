@@ -82,6 +82,12 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
     /// <summary>Debug: starts a new conversation with the assistant.</summary>
     public void AssistantReset(string matchId, int seat) => assistants.Existing(matchId, seat)?.Reset();
 
+    /// <summary>Debug: the assistant plays the seat ("play"), stops at its next move ("pause"), or ends the playtest ("stop").</summary>
+    public void AssistantPlaytest(string matchId, int seat, string mode) => assistants.For(matchId, seat).Playtest(mode);
+
+    /// <summary>Debug: the model the assistant goes on with.</summary>
+    public void AssistantModel(string matchId, int seat, string model) => assistants.For(matchId, seat).SetModel(model);
+
     public void Answer(string matchId, int seat, PromptAnswer answer) => Human(matchId, seat).Answer(answer);
 
     public void SetStops(string matchId, int seat, StopSettings stops) => Human(matchId, seat).Stops.Settings = stops;

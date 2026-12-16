@@ -142,6 +142,73 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         return found.Count == 0 ? "None." : string.Join("\n", found.TakeLast(Math.Max(1, count)));
     }
 
+    // ---- Playtesting: the assistant plays its seat (DuelAssistant.Playtest). ----
+
+    [McpServerTool(Name = "next_decision"), Description("Playtesting only: waits for your next decision (up to the given seconds; the bot may be thinking) and returns the board and the decision with its numbered options.")]
+    public async Task<string> NextDecision([Description("How long to wait, in seconds (1-120).")] int waitSeconds = 60)
+    {
+        var (match, seat) = Current();
+        var assistant = Playtester(match, seat);
+        return await Await(match, seat, assistant, Math.Clamp(waitSeconds, 1, 120));
+    }
+
+    [McpServerTool(Name = "decide"), Description("Playtesting only: answers the decision with this seq, then waits for the next one and returns it (or says to stop). Give the field the decision asks for: index (action, choose), picks (targets, bottom, attackers, blockers: the pick numbers listed), yes (mulligan: true keeps; yes/no), number, or cancel (back out of a spell's targets).")]
+    public async Task<string> Decide(
+        [Description("The decision's seq, as listed.")] long seq,
+        [Description("The option's index (action, choose).")] int? index = null,
+        [Description("The pick numbers chosen (targets, bottom, attackers, blockers).")] int[] picks = null,
+        [Description("Yes or no (mulligan: true keeps the hand).")] bool? yes = null,
+        [Description("The number chosen (number).")] int? number = null,
+        [Description("Back out of the spell or ability whose targets are being chosen.")] bool cancel = false)
+    {
+        var (match, seat) = Current();
+        var assistant = Playtester(match, seat);
+        var human = match.Human(seat) ?? throw new McpException("This seat isn't played from the screen.");
+        if (human.Pending is not { } prompt || prompt.Seq != seq)
+            return "That decision isn't pending any more (the player may have answered it).\n" + await Await(match, seat, assistant, 30);
+        try
+        {
+            human.Answer(PlaytestText.Answer(prompt, index, picks, yes, number, cancel));
+        }
+        catch (ArgumentException ex)
+        {
+            throw new McpException(ex.Message);
+        }
+        assistant.Decided();
+        // The answer is taken on the game's thread; give it a moment before looking for the next decision.
+        for (var i = 0; i < 50 && human.Pending?.Seq == seq; i++)
+            await Task.Delay(20);
+        return await Await(match, seat, assistant, 90);
+    }
+
+    DuelAssistant Playtester(Match match, int seat) =>
+        assistants.Existing(match.Id, seat) is { Playing: true } assistant ? assistant
+        : throw new McpException("You aren't playtesting now: the player has paused or stopped you. Stop here and wait for them.");
+
+    /// <summary>The next decision for the seat, or why there won't be one: paused, the game over, a stretch of play finished.</summary>
+    static async Task<string> Await(Match match, int seat, DuelAssistant assistant, int seconds)
+    {
+        var human = match.Human(seat);
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        while (true)
+        {
+            if (!assistant.Playing)
+                return "The player paused you. Stop here: say in a sentence where things stand, and wait.";
+            var status = match.Status();
+            if (status.Phase != "playing")
+                return $"The match is {status.Phase}" + (status.Games.LastOrDefault() is { } g ? $" (game {g.GameNumber}: {(g.WinnerSeat == seat ? "you won" : g.WinnerSeat is null ? "drawn" : "you lost")}, {g.Reason})" : "") + ". Stop here and sum up what you found.";
+            if (human?.Pending is { } prompt && match.WholeView(seat) is { } view)
+            {
+                if (assistant.StretchDone(view.Turn))
+                    return $"Turn {view.Turn} has begun: this stretch of play is done. Stop here. In two or three sentences say whether anything since you last stopped looked wrong (and file a report for each real bug), then end your reply; you'll be told to continue.";
+                return PlaytestText.Board(view) + "\n" + PlaytestText.Decision(view, prompt);
+            }
+            if (DateTime.UtcNow > until)
+                return "No decision for you yet (the bot is still thinking, or the game is between steps). Call next_decision again.";
+            await Task.Delay(100);
+        }
+    }
+
     [McpServerTool(Name = "card", ReadOnly = true), Description("A card's rules as the engine has them: its text line by line, with the IR each line lowered to, and whether the engine can run it.")]
     public string Card([Description("The card's name.")] string name)
     {
@@ -157,7 +224,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         return all.Count == 0 ? "No reports." : string.Join("\n", all.Select(x => $"{x.File}: [{x.Category}, {x.Status}] {x.Title}"));
     }
 
-    [McpServerTool(Name = "file_report"), Description("Files a bug report about this game, saved with the whole state and log as they are now and this conversation. Only when the player asks. Returns the report's file name.")]
+    [McpServerTool(Name = "file_report"), Description("Files a bug report about this game, saved with the whole state and log as they are now and this conversation. Only when the player asks, or while playtesting, when you've found a bug. Returns the report's file name.")]
     public string FileReport(
         [Description("A title that names the problem.")] string title,
         [Description("What happened (turn, cards, log line numbers) and what should have happened, and why.")] string description,
@@ -167,7 +234,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         var client = JsonSerializer.SerializeToElement(new { via = "assistant", chat = assistants.Existing(match.Id, seat)?.Transcript() }, Json);
         try
         {
-            var saved = match.ReportBug(seat, new BugReportInput(title, description, category, client));
+            var saved = match.ReportBug(seat, new BugReportInput(title, description, category, client), assistants.Existing(match.Id, seat) is { Playtesting: true } ? DuelAssistant.PlaytestSource : null);
             return $"Filed: {saved.File}";
         }
         catch (ArgumentException ex)

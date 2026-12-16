@@ -151,6 +151,8 @@ export function createDuelStore(transport: DuelTransport) {
     },
     assistantStop: () => void act(() => transport.assistantStop?.() ?? Promise.resolve()),
     assistantReset: () => void act(() => transport.assistantReset?.() ?? Promise.resolve()),
+    assistantPlaytest: (mode: 'play' | 'pause' | 'stop') => void act(() => transport.assistantPlaytest?.(mode) ?? Promise.resolve()),
+    assistantModel: (model: string) => void act(() => transport.assistantModel?.(model) ?? Promise.resolve()),
     hover: (hover: UiState['hover']) => ui({ hover }),
     hoverStack: (id: number | null) => set({ stackHover: id }),
     showBig: (big: UiState['big']) => ui({ big }),

@@ -1,0 +1,122 @@
+using System.Text;
+using MTGDuel.Server.Views;
+
+namespace MTGDuel.Server.Assistant;
+
+/// <summary>
+/// The game as the AI playtester reads it between moves: a compact board (life, hands, permanents with power and
+/// toughness, the stack) and the decision in front of it, every option numbered the way <c>decide</c> takes it back.
+/// </summary>
+public static class PlaytestText
+{
+    public static string Board(SeatView view)
+    {
+        string Name(int id) => view.Objects.FirstOrDefault(x => x.Id == id) is { } o ? Short(o) : $"#{id}";
+        var text = new StringBuilder();
+        text.AppendLine($"Turn {view.Turn}, {view.Players.First(p => p.Id == view.ActivePlayer).Name}'s {view.Step}.");
+        foreach (var p in view.Players)
+        {
+            var you = p.Id == view.Viewer;
+            text.AppendLine($"{p.Name}{(you ? " (you)" : "")}: {p.Life} life{(p.Poison > 0 ? $", {p.Poison} poison" : "")}, library {p.LibraryCount}, " +
+                (you ? $"hand: {string.Join("; ", p.Hand.Select(Name))}" : $"{p.Hand.Count} cards in hand") +
+                (p.Graveyard.Count > 0 ? $"; graveyard: {string.Join(", ", p.Graveyard.Select(id => view.Objects.FirstOrDefault(x => x.Id == id)?.Name ?? "?"))}" : ""));
+            var permanents = view.Objects.Where(x => x.Zone == "Battlefield" && x.Controller == p.Id).ToList();
+            text.AppendLine($"  battlefield: {(permanents.Count == 0 ? "nothing" : string.Join("; ", permanents.Select(Permanent)))}");
+        }
+        if (view.Stack.Count > 0)
+            text.AppendLine("Stack (top first): " + string.Join("; ", view.Stack.Reverse().Select(s =>
+                $"{s.SourceName ?? s.CardName} ({s.Kind}, {view.Players.First(p => p.Id == s.Controller).Name})" +
+                (s.Targets is { Count: > 0 } t ? " targeting " + string.Join(", ", t.Select(x => Target(view, x))) : ""))));
+        return text.ToString();
+    }
+
+    public static string Decision(SeatView view, PromptView prompt)
+    {
+        var text = new StringBuilder();
+        text.AppendLine($"DECISION seq={prompt.Seq} ({prompt.Kind}): {prompt.Text}");
+        switch (prompt.Kind)
+        {
+            case "action":
+                foreach (var a in prompt.Actions ?? [])
+                    if (!a.Disabled && a.Kind != "mana")
+                        text.AppendLine($"  index {a.Index}: {a.Text}{(a.MaxX > 0 ? $" (X up to {a.MaxX}: you'll be asked)" : "")}");
+                text.AppendLine("  Answer with decide(seq, index). Mana is paid for you; pass is the 'pass' option.");
+                break;
+            case "targets" or "bottom":
+                for (var i = 0; i < (prompt.Candidates?.Count ?? 0); i++)
+                    text.AppendLine($"  pick {i}: {Target(view, prompt.Candidates[i])}");
+                text.AppendLine($"  Choose {(prompt.Min == prompt.Max ? $"exactly {prompt.Min}" : $"{prompt.Min} to {prompt.Max}")}: decide(seq, picks=[…]){(prompt.Cancelable ? "; or cancel=true to back out of the spell" : "")}.");
+                break;
+            case "attackers":
+                for (var i = 0; i < (prompt.Attackers?.Count ?? 0); i++)
+                    text.AppendLine($"  pick {i}: {Name(view, prompt.Attackers[i])}");
+                text.AppendLine("  Choose which attack: decide(seq, picks=[…]); picks=[] attacks with nothing.");
+                break;
+            case "blockers":
+                for (var i = 0; i < (prompt.Blocks?.Count ?? 0); i++)
+                    text.AppendLine($"  pick {i}: {Name(view, prompt.Blocks[i].Blocker)} blocks {Name(view, prompt.Blocks[i].Attacker)}");
+                text.AppendLine("  Choose the blocks: decide(seq, picks=[…]); picks=[] blocks nothing.");
+                break;
+            case "choose":
+                for (var i = 0; i < (prompt.Choices?.Count ?? 0); i++)
+                    text.AppendLine($"  index {i}: {prompt.Choices[i]}");
+                text.AppendLine("  decide(seq, index).");
+                break;
+            case "number":
+                text.AppendLine($"  decide(seq, number) with a number from {prompt.Min} to {prompt.Max}.");
+                break;
+            case "mulligan":
+                text.AppendLine("  decide(seq, yes=true) keeps the hand; yes=false mulligans.");
+                break;
+            default:
+                text.AppendLine("  decide(seq, yes=true|false).");
+                break;
+        }
+        return text.ToString();
+    }
+
+    /// <summary>The answer <c>decide</c>'s arguments make for this prompt.</summary>
+    public static PromptAnswer Answer(PromptView prompt, int? index, IReadOnlyList<int> picks, bool? yes, int? number, bool cancel)
+    {
+        picks ??= [];
+        T[] Picked<T>(IReadOnlyList<T> from) => from is null ? [] : picks.Select(i => i >= 0 && i < from.Count ? from[i] : throw new ArgumentException($"pick {i} isn't one of the {from.Count} listed")).ToArray();
+        return prompt.Kind switch
+        {
+            "targets" or "bottom" => new PromptAnswer(prompt.Seq, Targets: Picked(prompt.Candidates), Cancel: cancel),
+            "attackers" => new PromptAnswer(prompt.Seq, Objects: Picked(prompt.Attackers)),
+            "blockers" => new PromptAnswer(prompt.Seq, Blocks: Picked(prompt.Blocks)),
+            "number" => new PromptAnswer(prompt.Seq, Number: number ?? prompt.Min),
+            "action" or "choose" => new PromptAnswer(prompt.Seq, Index: index ?? throw new ArgumentException("This decision needs an index.")),
+            _ => new PromptAnswer(prompt.Seq, Yes: yes ?? throw new ArgumentException("This decision needs yes=true or yes=false.")),
+        };
+    }
+
+    static string Name(SeatView view, int id) => view.Objects.FirstOrDefault(x => x.Id == id) is { } o ? Short(o) : $"#{id}";
+
+    static string Target(SeatView view, TargetView t) =>
+        t.Player is { } p ? view.Players.FirstOrDefault(x => x.Id == p)?.Name ?? $"player {p}"
+        : t.Object is { } o ? Name(view, o) + (view.Objects.FirstOrDefault(x => x.Id == o) is { Zone: not "Battlefield" } obj ? $" (in {obj.Zone})" : "")
+        : t.Ability is { } a ? $"stack item {a}" : "?";
+
+    static string Short(ObjectView o) => $"{(o.FaceDown ? "face-down " : "")}{o.Name ?? "a hidden card"} #{o.Id}" + (o.Power is { } p ? $" {p}/{o.Toughness}" : "");
+
+    static string Permanent(ObjectView o)
+    {
+        var parts = new List<string> { Short(o) };
+        if (o.Keywords is { Count: > 0 } k)
+            parts.Add($"[{string.Join(", ", k)}]");
+        if (o.Counters is { Count: > 0 } c)
+            parts.Add(string.Join(", ", c.Select(x => $"{x.Value} {x.Key}")));
+        if (o.Damage > 0)
+            parts.Add($"{o.Damage} damage");
+        if (o.Tapped)
+            parts.Add("tapped");
+        if (o.Sick)
+            parts.Add("summoning sick");
+        if (o.Attacking)
+            parts.Add("attacking");
+        if (o.AttachedTo is { } to)
+            parts.Add($"on #{to}");
+        return string.Join(", ", parts);
+    }
+}
