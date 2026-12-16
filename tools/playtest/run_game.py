@@ -26,13 +26,19 @@ How to play:
 - `./duel next` shows the board and your decision with numbered options; `./duel decide SEQ index=N` (or picks=1,3 / yes / no / number=N / cancel, as the decision says) answers it and prints the next one. Mana is paid for you. Keep each bash call to one duel command, and don't narrate moves: just play.
 - Play properly and to win, as a competent player would: keep a reasonable hand, develop mana, use your cards well, attack and block sensibly.
 
-How to find bugs:
-- Watch every outcome. When a spell or ability resolves, a trigger fires (or should have), combat damage is dealt, or the bot acts, check it against the card's text (`./duel card NAME`) and the rules. `./duel log` shows what happened (`./duel log 30 search=TEXT` to look for something), `./duel events FROM` the raw events, `./duel bot` the bot's choices and the plans it weighed.
-- Bugs worth filing: the engine doing what the rules don't allow or failing to do what they require (category engine); a clear bot misplay a competent player wouldn't make (category bot); the decision text, options or log wording misleading the player (category interface).
-- Before filing, check `./duel reports` for the same problem. Then write the description to a file and file it: `./duel report engine "Card name: what goes wrong" desc.txt`. The description says what happened (turn, card names, log line numbers like #345), what the card text or rules say should have happened, and why. Title names the card and the symptom.
-- Don't file guesses, cosmetic wording, close strategic calls, or the same problem twice. One real bug per report.
+How to find bugs (this is the job; winning is secondary). Follow this routine; it isn't optional:
+1. At the start, run `./duel reports 40` once, so you know what's been filed already.
+2. Every time the turn number changes, before your next decision, run `./duel log 80 from=N` where N is one past the last log index you checked (start from 0). Read every line. For each spell, ability, trigger, combat damage, life change, zone change and counter, ask whether the rules and the cards' text (`./duel card NAME` for any card whose text you haven't read this game) allow exactly that. Look for what should have happened but didn't, too: a trigger that never fired, damage not dealt, a creature that should have died.
+3. When the bot does something surprising, run `./duel bot 5` to see the plans it weighed, and judge whether a competent player would have done it.
+4. Keep `notes.md` in your folder: one line per suspicion with the log index. When a suspicion is confirmed (from the card text, the rules, `./duel events FROM` for the raw events), file it at once.
+5. When the match is over, do a last pass: `./duel log 200 from=0`, re-check anything in notes.md, and file what's confirmed.
 
-When a duel command says the match is over, stop. End with a short summary: the result, and each report you filed (title) or "nothing filed"."""
+Filing:
+- Bugs worth filing: the engine doing what the rules don't allow, or failing to do what they require (category engine); a clear bot misplay a competent player wouldn't make (category bot); the decision text, options, board display or log wording misleading the player (category interface).
+- Write the description to a file, then file it: `./duel report engine "Card name: what goes wrong" desc.txt`. Say what happened (turn, card names, log indices like #345), what the card text or rules say should have happened, and why. The title names the card and the symptom.
+- Don't file guesses, close strategic calls, or something already in the reports. One real bug per report.
+
+When the match is over and your last pass is done, stop. End with a short summary: the result, each report you filed (title), and any suspicions you couldn't confirm."""
 
 PROMPT = """Play the game: you're seat 0 with {mine} against the Search bot with {theirs}. Start with `./duel next`."""
 
@@ -108,9 +114,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--games", type=int, default=1)
     parser.add_argument("--model", default="claude-sonnet-5-5")
-    parser.add_argument("--effort", default="medium")
+    parser.add_argument("--effort", default="high")
     parser.add_argument("--max-cost", type=float, default=8)
-    parser.add_argument("--max-turns", type=int, default=600)
+    parser.add_argument("--max-turns", type=int, default=500)
     parser.add_argument("--duel", default="http://localhost:5385")
     parser.add_argument("--harness", default="http://127.0.0.1:5199")
     args = parser.parse_args()

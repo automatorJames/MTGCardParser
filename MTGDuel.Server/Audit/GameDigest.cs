@@ -103,7 +103,7 @@ public static class GameDigest
                     }
                     break;
             }
-            if (LogFormatter.Format(i, e, state, viewer, true, i > 0 ? game.Log[i - 1] : null, step) is { } line)
+            if (LogFormatter.Format(i, e, state, viewer, true, i > 0 ? game.Log[i - 1] : null, step, game.Log) is { } line)
                 text.AppendLine($"  {(resolving.Count > 0 ? "   " : "")}[{line.Step ?? step?.ToString()}] {line.Text}");
         }
         if (game.State.Over)

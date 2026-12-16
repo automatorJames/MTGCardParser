@@ -408,7 +408,11 @@ public static class Interpreter
                 {
                     var yes = game.Decide(new YesNo(player, $"You may: {Said(eachMay, eachMay.Effect)}")).Yes;
                     game.Emit(new ChoiceMade(player, "may", yes ? "yes" : "no"));
-                    if (yes)
+                    // "Each player may put an artifact … card from their hand onto the battlefield" (Show and Tell): the
+                    // "each player" inside is the one who said yes, not every player again for each yes.
+                    if (yes && eachMay.Effect is PlayerDoes { Player: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } } each)
+                        Execute(each.Effect, ctx with { Controller = player, Acting = player, Last = [TargetRef.Of(player)] });
+                    else if (yes)
                         Execute(eachMay.Effect, ctx with { Last = [TargetRef.Of(player)] });
                 }
                 return ctx;
@@ -427,6 +431,21 @@ public static class Interpreter
                         Execute(eachOfThem.Effect, ctx with { Last = [TargetRef.Of(player)], Acting = player });
                 }
                 return ctx;
+            }
+
+            // "When you cycle this card, you may pay {x}. If you do, create x 1/1 white soldier creature tokens": X is chosen as
+            // it's paid, up to what can be paid, and stays X for the steps after.
+            case Optional { Effect: PayCost { Cost: PayMana { Symbols: ["{x}"] } } unbounded } when ctx.X == 0:
+            {
+                var payer = unbounded.Player is null ? ctx.Controller : Resolver.Players(unbounded.Player, ctx).FirstOrDefault(ctx.Controller);
+                var open = ManaCost.Parse("{X}");
+                var most = ManaPayment.MaxX(state, payer, open);
+                var chosen = most > 0 ? Math.Clamp(game.Decide(new ChooseNumber(payer, "Pay how much for X? (0 to decline)", 0, most)).Number, 0, most) : 0;
+                if (chosen > 0 && !game.PayMana(payer, open.WithX(chosen)))
+                    chosen = 0;
+                game.LastOptionalTaken = chosen > 0;
+                game.LastOptionalTaker = chosen > 0 ? payer : null;
+                return ctx with { X = chosen, LastAmount = chosen };
             }
 
             case Optional optional:
@@ -450,7 +469,8 @@ public static class Interpreter
                 PlayerId? taker = null;
                 foreach (var chooser in several ? askable : askable.Take(1).ToImmutableList())
                 {
-                    var yes = game.Decide(new YesNo(chooser, $"You may: {Said(optional, optional.Effect)}")).Yes;
+                    // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
+                    var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, $"You may: {MaySentence(Said(optional, optional.Effect))}")).Yes;
                     game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no"));
                     if (yes)
                     {
@@ -4805,6 +4825,22 @@ public static class Interpreter
             return text;
         var words = System.Text.RegularExpressions.Regex.Replace(text, "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant();
         return capital ? char.ToUpperInvariant(words[0]) + words[1..] : words;
+    }
+
+    /// <summary>
+    /// The sentence of a line that offers the choice: "Counter target spell. Its controller may draw up to two cards at the
+    /// beginning of the next turn's upkeep" asks about the drawing alone, not the countering done as the spell resolved.
+    /// </summary>
+    public static string MaySentence(string line)
+    {
+        if (line is null)
+            return null;
+        var sentences = System.Text.RegularExpressions.Regex.Split(line, @"(?<=\.)\s+(?![^(]*\))");
+        var offering = Array.FindIndex(sentences, x => System.Text.RegularExpressions.Regex.IsMatch(x, @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+        if (sentences.Length < 2 || offering <= 0 || sentences.Count(x => System.Text.RegularExpressions.Regex.IsMatch(x, @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) > 1)
+            return line;
+        // From that sentence on: "… may choose a creature card. If you do, return it …" keeps what it's for.
+        return string.Join(" ", sentences[offering..]).TrimEnd('.');
     }
 
     public static string Said(IrNode node, IrNode instead) => node is not null && LineText.TryGetValue(node, out var line) ? line : Describe(instead);

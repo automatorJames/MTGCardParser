@@ -30,7 +30,7 @@ public static class ReplayFrames
             {
                 if (game.Log[formatted] is StepBegan began)
                     step = began.Step;
-                if (LogFormatter.Format(formatted, game.Log[formatted], game.State, viewer, reveal, formatted > 0 ? game.Log[formatted - 1] : null, step) is { } line)
+                if (LogFormatter.Format(formatted, game.Log[formatted], game.State, viewer, reveal, formatted > 0 ? game.Log[formatted - 1] : null, step, game.Log) is { } line)
                     lines.Add(line);
             }
         }

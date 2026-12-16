@@ -147,7 +147,8 @@ public sealed class EngineRoundTwoHundredNinetyTwoTests
     public void TruceGainsTwoLifePerCardNotDrawn()
     {
         // P0 draws 2 (0 life); P1 declines drawing (0 drawn -> gains 4 life).
-        var game = Started(new EagerAgent(yes: true, number: 2), new EagerAgent(yes: false));
+        // "Up to two" is answered by how many: declining is drawing none.
+        var game = Started(new EagerAgent(yes: true, number: 2), new EagerAgent(yes: false, number: 0));
         Flush(game);
         var p0Hand = game.State.Player(P0).Hand.Count;
         var p1Hand = game.State.Player(P1).Hand.Count;

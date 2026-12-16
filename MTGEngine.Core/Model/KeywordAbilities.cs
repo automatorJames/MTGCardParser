@@ -152,12 +152,25 @@ public static class KeywordAbilities
                 foreach (var expanded in Of(keyword, spell, list.Skip(i + 1).ToList()))
                 {
                     _standsFor.AddOrUpdate(expanded, CardDefinition.Normalize(keyword.Keyword));
+                    // "Mountaincycling {2}", "Equip {1}": an ability a keyword stands for is offered and logged by the keyword.
+                    var activated = expanded switch { ActivatedAbility a => a, ZoneAbility z => z.Ability, _ => null };
+                    if (activated?.Effect is { } done && Interpreter.Printed(done) is null && keyword.Cost is { } cost)
+                        Interpreter.AbilityText.AddOrUpdate(done, $"{Label(keyword)} {Game.CostText(cost)}");
                     yield return expanded;
                 }
         }
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Ability, string> _standsFor = new();
+
+    /// <summary>A keyword as it's printed: "Mountaincycling" for typecycling of mountains, "Aura swap" for AuraSwap.</summary>
+    static string Label(KeywordInstance keyword)
+    {
+        if (CardDefinition.Normalize(keyword.Keyword) == "Typecycling" && keyword.Parameter is { Length: > 0 } type)
+            return char.ToUpperInvariant(type[0]) + type[1..].ToLowerInvariant().Replace(" ", "") + "cycling";
+        var spaced = System.Text.RegularExpressions.Regex.Replace(keyword.Keyword, "(?<=[a-z])(?=[A-Z])", " ");
+        return char.ToUpperInvariant(spaced[0]) + spaced[1..].ToLowerInvariant();
+    }
 
     /// <summary>
     /// The keyword an ability was expanded from: flanking for "whenever a creature without flanking blocks this creature

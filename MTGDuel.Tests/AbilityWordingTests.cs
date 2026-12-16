@@ -124,4 +124,22 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.EndsWith("transformed", LogFormatter.Format(0, new Transformed(werewolf), game.State, P0, true).Text);
         Assert.True(ViewProjector.Project(game.State, P0, Context).Objects.Single(x => x.Id == werewolf.Value).BackFace);
     }
+
+    [Fact]
+    public void A_batch_of_life_changes_logs_each_total_it_left()
+    {
+        var game = Started();
+        var start = game.State.Player(P1).Life;
+        var from = game.Log.Count;
+        foreach (var _ in Enumerable.Range(0, 3))
+            game.Emit(new LifeChanged(P1, -2, "damage"));
+        game.Emit(new LifeChanged(P1, 1, "gain"));
+        var lines = Enumerable.Range(from, 4).Select(i => LogFormatter.Format(i, game.Log[i], game.State, P0, true, game.Log[i - 1], null, game.Log).Text).ToList();
+        Assert.EndsWith($"({start - 2})", lines[0]);
+        Assert.EndsWith($"({start - 4})", lines[1]);
+        Assert.EndsWith($"({start - 6})", lines[2]);
+        Assert.EndsWith($"({start - 5})", lines[3]);
+        // Without the log, it's the total now.
+        Assert.EndsWith($"({start - 5})", LogFormatter.Format(from, game.Log[from], game.State, P0, true).Text);
+    }
 }

@@ -203,8 +203,9 @@ public sealed class EngineRoundEightHundredFortyFiveTests
         var white = Put(game, Creature("White", "{1}{W}", 2, 2, "Soldier"), 0);
         var green = Put(game, Creature("Green", "{1}{G}", 2, 2, "Bear"), 0);
         var theirs = Put(game, Creature("Theirs", "{1}{R}", 2, 2, "Goblin"), 1);
-        Lands(game, "Mountain");
+        // Its "enters, you may pay {x}" trigger resolves before there's mana to pay with.
         Settle(game);
+        Lands(game, "Mountain");
         game.Take(game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == rise), P0);
         Settle(game);
         Assert.True(Of(game, red).HasKeyword("First Strike") || Of(game, red).HasKeyword("FirstStrike"));

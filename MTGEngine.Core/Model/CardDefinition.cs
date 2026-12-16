@@ -35,7 +35,7 @@ public sealed record CardDefinition(
         var cost = ManaCost.Parse(info.ManaCost);
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).Select(NoteModeTexts).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, WithoutCastingReminders(line)))))))).Select(Unwrap))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).Select(NoteModeTexts).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, OutcomeAfterTrigger(WithoutCastingReminders(line))))))))).Select(Unwrap))
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             // "Permanents enter tapped this turn" on an instant or sorcery is set up as the spell resolves too.
@@ -458,6 +458,25 @@ public sealed record CardDefinition(
     /// "you may look at the cards exiled with this, and you may play lands and cast spells from among those cards" (Colfenor's Plans),
     /// and "equip—pay 1 life for each card in your hand" (Hand of Vecna).
     /// </summary>
+    /// <summary>
+    /// "When you cycle this card, you may pay {x}. If you do, create x 1/1 white soldier creature tokens", "at the beginning
+    /// of your next upkeep, pay {3}{u}{u}. If you don't, you lose the game": on an instant or sorcery the lowering gives the
+    /// "if you do" sentence after a trigger as a spell ability of its own, done whenever the spell resolves (Decree of
+    /// Justice cast for X made the Soldiers too). It's the rest of that trigger.
+    /// </summary>
+    public static IEnumerable<Ability> OutcomeAfterTrigger(IEnumerable<Ability> abilities)
+    {
+        var list = abilities.ToList();
+        static bool OnOutcome(Effect effect) => effect is Conditional { If: OutcomeCondition } or Sequence { Steps: [Conditional { If: OutcomeCondition }, ..] };
+        for (var i = list.Count - 1; i > 0; i--)
+            if (list[i] is SpellAbility { Effect: { } rest } && OnOutcome(rest) && list[i - 1] is TriggeredAbility trigger)
+            {
+                list[i - 1] = trigger with { Effect = new Sequence([trigger.Effect, rest]) };
+                list.RemoveAt(i);
+            }
+        return list;
+    }
+
     public static IEnumerable<Ability> FoldSpecialEffectLines(IEnumerable<Ability> abilities)
     {
         foreach (var ability in abilities)

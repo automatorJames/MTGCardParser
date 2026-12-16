@@ -9,8 +9,19 @@ namespace MTGDuel.Server.Views;
 public static class LogFormatter
 {
     /// <param name="step">The step the event happened in (the state given may be past it, when a batch of events is formatted at once).</param>
-    public static LogLine Format(int index, GameEvent e, GameState state, PlayerId viewer, bool revealAll, GameEvent previous = null, Step? step = null)
+    /// <param name="log">The game's log, when the state given may be past the event: a life total is then the one the event left.</param>
+    public static LogLine Format(int index, GameEvent e, GameState state, PlayerId viewer, bool revealAll, GameEvent previous = null, Step? step = null, IReadOnlyList<GameEvent> log = null)
     {
+        // Three pings formatted at once read 12, 10, 8, not 8 each: the total now, less what changed after this event.
+        int LifeAfter(PlayerId p)
+        {
+            var life = state.Player(p).Life;
+            if (log is not null)
+                for (var later = index + 1; later < log.Count; later++)
+                    if (log[later] is LifeChanged { } changed && changed.Player == p)
+                        life -= changed.Delta;
+            return life;
+        }
         string P(PlayerId p) => p == viewer ? "You" : state.Player(p).Name;
         var cards = new List<string>();
         string Obj(ObjectId id, bool shown = true)
@@ -60,8 +71,8 @@ public static class LogFormatter
             AttackersDeclared a => ("combat", $"{P(a.Player)} attacked with {string.Join(", ", a.Attackers.Select(x => Obj(x)))}", a.Attackers.Select(x => x.Value).ToList()),
             BlockersDeclared b when b.Blocks.Count > 0 => ("combat", $"{P(b.Player)} blocked: {string.Join("; ", b.Blocks.Select(x => $"{Obj(x.Blocker)} blocks {Obj(x.Attacker)}"))}", b.Blocks.SelectMany(x => new[] { x.Blocker.Value, x.Attacker.Value }).ToList()),
             DamageDealt d when d.Amount > 0 => ("damage", $"{(d.Source is { } s ? Obj(s) : "Something")} dealt {d.Amount} damage to {Target(d.Target)}", Ids(d.Source, d.Target.Object)),
-            LifeChanged l when l.Delta > 0 => ("life", $"{P(l.Player)} gained {l.Delta} life ({state.Player(l.Player).Life})", null),
-            LifeChanged l when l.Delta < 0 => ("life", $"{P(l.Player)} lost {-l.Delta} life ({state.Player(l.Player).Life})", null),
+            LifeChanged l when l.Delta > 0 => ("life", $"{P(l.Player)} gained {l.Delta} life ({LifeAfter(l.Player)})", null),
+            LifeChanged l when l.Delta < 0 => ("life", $"{P(l.Player)} lost {-l.Delta} life ({LifeAfter(l.Player)})", null),
             PoisonChanged p => ("life", $"{P(p.Player)} got {p.Delta} poison counter{(p.Delta == 1 ? "" : "s")}", null),
             Drew d => ("draw", d.Card is { } card && (d.Player == viewer || revealAll) ? $"{P(d.Player)} drew {Obj(card)}" : $"{P(d.Player)} drew a card", null),
             Discarded d => ("zone", $"{P(d.Player)} discarded {Obj(d.Card)}", Ids(d.Card)),
