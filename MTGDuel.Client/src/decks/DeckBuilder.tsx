@@ -6,9 +6,11 @@ import { DeckListPanel } from './DeckListPanel'
 import { DeckPiles } from './DeckPiles'
 import { FilterPanel } from './FilterPanel'
 import { ImportDialog } from './ImportDialog'
-import { add, emptyDeck, merge, move, planLands, problems as deckProblems, remove, sameCards, toText, type Board, type Deck, type DeckEntry } from './deck'
+import { add, emptyDeck, merge, move, planLands, printingIn, problems as deckProblems, remove, sameCards, setPrinting, toText, type Board, type Deck, type DeckEntry } from './deck'
 import { applyFilters, NO_FILTERS, upgradeFilters, type Filters } from './filters'
 import { usePool, type PoolCard } from './pool'
+import { PrintingPicker } from './PrintingPicker'
+import { printingFor, printingLabel, printingUrl, usePrintings } from './printings'
 import './decks.css'
 
 interface DeckBuilderProps {
@@ -56,7 +58,11 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
     const v = stored<ViewSettings>(VIEW, { filters: NO_FILTERS, tile: 150, pile: 110, piles: 300 })
     return { ...v, filters: upgradeFilters(v.filters) }
   })
-  const [hover, setHover] = useState<PoolCard | null>(null)
+  const [hover, setHoverState] = useState<{ card: PoolCard; printing: string | null } | null>(null)
+  const setHover = useCallback((card: PoolCard | null, printing?: string | null) => setHoverState(card ? { card, printing: printing ?? null } : null), [])
+  const printings = usePrintings()
+  // The card whose art is being chosen.
+  const [picking, setPicking] = useState<string | null>(null)
   const [decks, setDecks] = useState<DeckSummary[]>([])
   const [importing, setImporting] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -132,7 +138,7 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
     setView((v) => ({ ...v, filters: to.filters }))
   }, [])
 
-  const addCard = useCallback((card: PoolCard, board: Board) => edit((d) => add(d, card, board), `${card.name}: a deck may hold ${card.limit}`), [edit])
+  const addCard = useCallback((card: PoolCard, board: Board, printing?: string) => edit((d) => add(d, card, board, 1, printing), `${card.name}: a deck may hold ${card.limit}`), [edit])
   const removeCard = useCallback((name: string, board: Board) => edit((d) => remove(d, name, board)), [edit])
   const moveCard = useCallback((name: string, from: Board) => edit((d) => move(d, name, from)), [edit])
 
@@ -226,6 +232,8 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
   }, [save, undoOnce, redoOnce])
 
   const shown = useMemo(() => (pool ? applyFilters(pool, filters) : []), [pool, filters])
+  // With sets chosen, each card shows its newest printing among them: a deck built from one set looks like that set.
+  const printingOf = useCallback((card: PoolCard) => (filters.sets.length > 0 ? printingFor(printings?.get(card.name), filters.sets) : undefined), [filters.sets, printings])
   const problems = useMemo(() => (pool ? deckProblems(deck, pool) : []), [pool, deck])
   const lands = useMemo(() => (pool ? planLands(deck, pool) : ''), [pool, deck])
   const exportBlocked = problems.length > 0 ? `Can't export yet:\n${problems.map((p) => `• ${p}`).join('\n')}` : null
@@ -276,38 +284,46 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
       <div className="builder-body">
         <FilterPanel pool={pool} filters={filters} onChange={setFilters} shown={shown.length} />
         <div className="builder-center" ref={center} style={{ gridTemplateRows: `1fr 6px ${view.piles}px` }}>
-          <CollectionGrid cards={shown} deck={deck} width={view.tile} resetKey={resetKey} onAdd={(c, side) => addCard(c, side ? 'sideboard' : 'main')} onRemove={(c) => removeCard(c.name, 'main')} onHover={setHover} />
+          <CollectionGrid cards={shown} deck={deck} width={view.tile} resetKey={resetKey} printingOf={printingOf} onAdd={(c, side, printing) => addCard(c, side ? 'sideboard' : 'main', printing)} onRemove={(c) => removeCard(c.name, 'main')} onHover={setHover} />
           <div className="splitter" onPointerDown={drag} title="Drag to resize" />
           <DeckPiles deck={deck} pool={pool} width={view.pile} onRemove={removeCard} onAddCopy={addCard} onMove={moveCard} onHover={setHover} />
         </div>
         <div className="builder-right">
-          <Preview card={hover} pool={pool} />
-          <DeckListPanel deck={deck} pool={pool} lands={lands}
+          <Preview shown={hover} pool={pool} />
+          <DeckListPanel deck={deck} pool={pool} lands={lands} problems={problems}
             onLands={() => edit((d) => { const plan = pool && planLands(d, pool); return plan && typeof plan !== 'string' ? { ...d, main: plan.main } : null })}
+            onPickArt={setPicking}
             onAdd={addCard} onRemove={removeCard} onMove={moveCard} onHover={setHover} />
         </div>
       </div>
+      {picking && pool.byName.get(picking) ? (
+        <PrintingPicker card={pool.byName.get(picking)!} pool={pool} printings={printings?.get(picking) ?? []} current={printingIn(deck, picking)}
+          onPick={(p) => { edit((d) => setPrinting(d, picking, p)); setPicking(null) }} onClose={() => setPicking(null)} />
+      ) : null}
       {importing ? <ImportDialog onImport={importDeck} onClose={() => setImporting(false)} /> : null}
       {toast ? <div className={`toast ${toast.bad ? 'error' : 'note'}`} onClick={() => setToast(null)}>{toast.text}</div> : null}
     </div>
   )
 }
 
-/** The card under the pointer, large, with where it was printed and how many a deck may hold. */
-function Preview({ card, pool }: { card: PoolCard | null; pool: { setsByCode: Map<string, { name: string }> } }) {
-  const [last, setLast] = useState<PoolCard | null>(null)
-  useEffect(() => { if (card) setLast(card) }, [card])
-  const shown = card ?? last
+/** The card under the pointer, large, in the printing it's shown in, with that set and how many a deck may hold. */
+function Preview({ shown: now, pool }: { shown: { card: PoolCard; printing: string | null } | null; pool: { setsByCode: Map<string, { name: string }> } }) {
+  const [last, setLast] = useState<{ card: PoolCard; printing: string | null } | null>(null)
+  useEffect(() => { if (now) setLast(now) }, [now])
+  const shown = now ?? last
   const [failed, setFailed] = useState<string | null>(null)
   if (!shown) return <div className="builder-preview empty"><span className="hint">Point at a card to see it here.</span></div>
-  const sets = shown.sets.length
+  const { card, printing } = shown
+  const chosen = printing ? printingUrl(printing, 'scan') : null
+  const fallback = card.scan ? `/assets/${card.scan}` : null
+  const src = chosen && failed !== chosen ? chosen : fallback && failed !== fallback ? fallback : null
+  const setCode = printing ? printing.slice(0, printing.indexOf(':')) : card.set
+  const sets = card.sets.length
   return (
     <div className="builder-preview">
-      {shown.scan && failed !== shown.scan
-        ? <img src={`/assets/${shown.scan}`} alt={shown.name} onError={() => setFailed(shown.scan)} />
-        : <Card cardName={shown.name} width={400} />}
+      {src ? <img src={src} alt={card.name} onError={() => setFailed(src)} /> : <Card cardName={card.name} width={400} />}
       <div className="hint preview-facts">
-        {shown.rarity} · {pool.setsByCode.get(shown.set)?.name ?? shown.set.toUpperCase()}{sets > 1 ? ` (+${sets - 1} more set${sets > 2 ? 's' : ''})` : ''} · {shown.limit == null ? 'any number per deck' : `up to ${shown.limit} per deck`}
+        {card.rarity} · {pool.setsByCode.get(setCode)?.name ?? setCode.toUpperCase()}{printing ? ` ${printingLabel(printing).split(' ')[1]}` : ''}{sets > 1 ? ` (${sets} sets)` : ''} · {card.limit == null ? 'any number per deck' : `up to ${card.limit} per deck`}
       </div>
     </div>
   )

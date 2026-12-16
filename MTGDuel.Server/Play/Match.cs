@@ -43,6 +43,7 @@ public sealed class Match
     readonly MatchSetup _setup;
     readonly Seat[] _seats;
     readonly DeckList[] _decks;
+    readonly Dictionary<string, string>[] _printings;
     readonly List<DeckEntry>[] _main;
     readonly List<DeckEntry>[] _side;
     readonly bool[] _submitted;
@@ -85,10 +86,17 @@ public sealed class Match
                     ? userDecks?.AsDeckList(s.DeckId[UserDecks.Prefix.Length..], catalog) ?? throw new ArgumentException($"No saved deck {s.DeckId[UserDecks.Prefix.Length..]}")
                     : catalog.NetDecks.FirstOrDefault(x => x.Id == s.DeckId) ?? throw new ArgumentException($"No deck {s.DeckId}"))
             .ToArray();
+        // A debug match plays any deck: no copy limits or minimum size, and cards the engine can't run left out (it
+        // has no rules for them). Otherwise a deck must be playable as it stands.
+        if (setup.Debug)
+            _decks = _decks.Select(x => x with { Main = Runnable(x.Main), Sideboard = Runnable(x.Sideboard), Missing = [], MinimumCards = 0 }).ToArray();
         foreach (var deck in _decks)
             if (!deck.Playable)
                 throw new ArgumentException($"{deck.Archetype} can't be played: {(deck.MainCount < deck.MinimumCards ? $"{deck.MainCount} cards" : string.Join(", ", deck.Missing.Select(x => x.Contains("copies") ? x : $"the engine can't run {x}")))}");
         _main = _decks.Select(x => x.Main.ToList()).ToArray();
+        // The art each deck chose, by card: shown on its cards wherever they go.
+        _printings = _decks.Select(x => x.Main.Concat(x.Sideboard).Where(e => e.Printing is not null).GroupBy(e => e.Name)
+            .ToDictionary(g => g.Key, g => g.First().Printing, StringComparer.OrdinalIgnoreCase)).ToArray();
         _side = _decks.Select(x => x.Sideboard.ToList()).ToArray();
         _submitted = new bool[2];
         // A searching bot guesses its opponent's deck from the format's playable lists (it isn't told the list).
@@ -119,6 +127,8 @@ public sealed class Match
     public MatchStatus Status() => new(Id, _phase, _gameNumber, _setup.BestOf, _score.ToList(),
         _seats.Select(s => new SeatStatus(s.Index, s.Name, s.IsHuman, (s as BotSeat)?.Spec, _decks[s.Index].Id, _decks[s.Index].Archetype, _main[s.Index], _side[s.Index], _submitted[s.Index])).ToList(),
         _games.ToList(), _error, _setup.Debug);
+
+    List<DeckEntry> Runnable(IEnumerable<DeckEntry> entries) => entries.Where(x => _catalog.Definition(x.Name) is not null).ToList();
 
     /// <summary>A human's deck for the next game: the same cards as the list they registered, moved between main deck and sideboard.</summary>
     public string SubmitDeck(int seat, IReadOnlyList<DeckEntry> main, IReadOnlyList<DeckEntry> side)
@@ -295,7 +305,8 @@ public sealed class Match
 
     internal void SendPrompt(HumanSeat seat, PromptView prompt) => _sink.Prompt(this, seat.Index, prompt);
 
-    ViewProjector.Context Context() => new(Id, _gameNumber, p => _seatOfPlayer[p.Value], p => _seats[_seatOfPlayer[p.Value]].Clock?.View(), _skipped);
+    ViewProjector.Context Context() => new(Id, _gameNumber, p => _seatOfPlayer[p.Value], p => _seats[_seatOfPlayer[p.Value]].Clock?.View(), _skipped,
+        (p, name) => name is not null && _printings[_seatOfPlayer[p.Value]].TryGetValue(name, out var printing) ? printing : null);
 
     PlayerId PlayerOf(int seat) => new(Array.IndexOf(_seatOfPlayer, seat));
 

@@ -1,24 +1,28 @@
 """Downloads card art for the duel GUI from Scryfall and writes the card catalog the client reads.
 
-Usage: sync_card_art.py <names>... [--root DIR] [--workers N] [--limit N] [--no-images]
+Usage: sync_card_art.py <names>... [--root DIR] [--workers N] [--limit N] [--no-images] [--original-only] [--min-free-gb N]
 
 Each <names> argument is a corpus file: a .jsonl of card rules (the "Name" of each line, as rules.jsonl and
 decks/vanilla.jsonl have) or a .txt with one card name a line. For every card it picks the original printing (the
 earliest paper, non-promo, non-digital printing in a regular set type) from Scryfall's default_cards bulk file and
-downloads each face's art crop and large scan:
+downloads each face's art crop and large scan; then the same for every other printing of the card (paper, English,
+regular set types, promos and variants included), so a deck can show the art of the set it's built from:
 
   <root>/art/<scryfall-id>[-b].jpg      art crop, for our own card frame
   <root>/scans/<scryfall-id>[-b].jpg    large scan (672x936), for the zoom preview
   <root>/symbols/<name>.svg             mana and other symbols, with symbols.json mapping "{W}" to its file
-  <root>/catalog.json                   card name -> printing, artist and per-face text, art and scan paths
+  <root>/catalog.json                   card name -> printing, artist and per-face text, art and scan paths, and
+                                        "versions": every printing (id, set, number, date, rarity, frame, flags)
   <root>/missing.txt                    corpus names Scryfall has no card for
 
-Resumable: files already on disk are skipped, so a rerun downloads only what's missing. The default root is
+Resumable: files already on disk are skipped, so a rerun downloads only what's missing. Downloading stops (cleanly,
+resumable) when the disk's free space falls below --min-free-gb. The default root is
 %LocalAppData%/MTGDuel/assets. Run with -I -X utf8.
 """
 
 import argparse
 import concurrent.futures
+import shutil
 import gzip
 import json
 import os
@@ -33,6 +37,8 @@ API = "https://api.scryfall.com"
 HEADERS = {"User-Agent": "MTGDuelArtSync/0.1", "Accept": "application/json;q=0.9,*/*;q=0.8"}
 # Sets whose printings never represent a card: joke sets, tokens, oversized and memorabilia, digital-only.
 SKIPPED_SET_TYPES = {"funny", "token", "memorabilia", "minigame", "alchemy", "treasure_chest", "vanguard", "planechase", "archenemy"}
+# Layouts that aren't a playable card's: art cards ("Mountain // Mountain" in an Art Series), Jumpstart front cards, tokens, emblems.
+NOT_CARD_LAYOUTS = {"art_series", "token", "double_faced_token", "emblem", "front_card"}
 TWO_IMAGE_LAYOUTS = {"transform", "modal_dfc", "double_faced_token", "reversible_card", "art_series"}
 
 
@@ -120,7 +126,7 @@ def pick_printings(cards):
     by_oracle = {}
     for card in cards:
         oracle = card.get("oracle_id") or (card.get("card_faces") or [{}])[0].get("oracle_id")
-        if oracle and card.get("lang", "en") == "en" and has_images(card):
+        if oracle and card.get("lang", "en") == "en" and has_images(card) and card.get("layout") not in NOT_CARD_LAYOUTS:
             by_oracle.setdefault(oracle, []).append(card)
     picked = {}
     for oracle, printings in by_oracle.items():
@@ -144,6 +150,37 @@ def sets_of(cards):
         if oracle:
             printed.setdefault(oracle, set()).add(code)
     return sets, {oracle: sorted(codes, key=lambda c: (sets[c]["released"], c)) for oracle, codes in printed.items()}
+
+
+def printing(card):
+    """Whether a printing counts as one of the card's versions: the printings the set filter counts, with images."""
+    return (card.get("lang", "en") == "en" and "paper" in card.get("games", []) and card.get("set_type") not in SKIPPED_SET_TYPES
+            and not card.get("oversized") and has_images(card) and card.get("image_status") not in ("missing", "placeholder"))
+
+
+def versions_of(cards):
+    """Oracle id -> its printings, oldest first (the plain printing first within a set)."""
+    by_oracle = {}
+    for card in cards:
+        oracle = card.get("oracle_id") or (card.get("card_faces") or [{}])[0].get("oracle_id")
+        if oracle and printing(card) and card.get("layout") not in NOT_CARD_LAYOUTS:
+            by_oracle.setdefault(oracle, []).append(card)
+    return {oracle: sorted(printings, key=released_rank) for oracle, printings in by_oracle.items()}
+
+
+def version_entry(card):
+    """A printing as the catalog lists it: enough to show it, pick it, and print its (SET) number."""
+    flags = [x for x in ("promo", "variation", "full_art", "textless") if card.get(x)]
+    flags += [x for x in card.get("frame_effects", []) if x in ("showcase", "extendedart", "etched", "inverted")]
+    if card.get("border_color") == "borderless":
+        flags.append("borderless")
+    entry = {"id": card["id"], "set": card["set"], "number": card["collector_number"], "released": card.get("released_at"),
+             "rarity": card.get("rarity"), "frame": card.get("frame")}
+    if flags:
+        entry["flags"] = flags
+    if card.get("image_status") == "lowres":
+        entry["lowres"] = True
+    return entry
 
 
 def faces_of(card):
@@ -181,6 +218,8 @@ def main():
     parser.add_argument("--rate", type=float, default=10.0, help="image requests a second")
     parser.add_argument("--limit", type=int, default=0, help="only the first N cards (for a trial run)")
     parser.add_argument("--no-images", action="store_true")
+    parser.add_argument("--original-only", action="store_true", help="only each card's original printing, not its other versions")
+    parser.add_argument("--min-free-gb", type=float, default=8.0, help="stop downloading when the disk has less free space than this")
     parser.add_argument("--offline", action="store_true", help="rebuild catalog.json and sets.json from the cached bulk file only (no requests, no images)")
     args = parser.parse_args()
     if args.offline:
@@ -223,17 +262,20 @@ def main():
     print(f"{len(cards)} printings in default_cards", flush=True)
 
     printings = pick_printings(cards)
+    versions = {} if args.original_only else versions_of(cards)
     sets, printed_in = sets_of(cards)
+    # Full names first, so a card's own name always beats another card's face of the same name; then front faces
+    # ("Fire" for "Fire // Ice") and the slash spelling ("Fire/Ice").
     by_name = {}
     for card in printings.values():
-        keys = [card["name"]] + [x["name"] for x in card.get("card_faces", [])[:1]]
-        for key in keys:
-            by_name.setdefault(normalize(key), card)
-        # "Fire // Ice" is also written "Fire/Ice".
+        by_name.setdefault(normalize(card["name"]), card)
+    for card in printings.values():
+        for x in card.get("card_faces", [])[:1]:
+            by_name.setdefault(normalize(x["name"]), card)
         if " // " in card["name"]:
             by_name.setdefault(normalize(card["name"].replace(" // ", "/")), card)
 
-    catalog, missing, downloads = {}, [], []
+    catalog, missing, downloads, later = {}, [], [], []
     for name in names:
         card = by_name.get(normalize(name)) or by_name.get(normalize(name.split(" // ")[0]))
         if card is None:
@@ -264,6 +306,17 @@ def main():
             "printings": printed_in.get(card.get("oracle_id") or (card.get("card_faces") or [{}])[0].get("oracle_id"), [card["set"]]),
             "faces": faces,
         }
+        # Every other printing: listed in the catalog, its images downloaded after the originals'.
+        oracle = card.get("oracle_id") or (card.get("card_faces") or [{}])[0].get("oracle_id")
+        others = versions.get(oracle, [])
+        if others:
+            catalog[name]["versions"] = [version_entry(x) for x in others]
+            for other in others:
+                for face in faces_of(other):
+                    uris = face["_uris"]
+                    if uris:
+                        later.append((uris["art_crop"], os.path.join(root, face["art"])))
+                        later.append((uris["large"], os.path.join(root, face["scan"])))
 
     with open(os.path.join(root, "catalog.json"), "w", encoding="utf-8") as f:
         json.dump(catalog, f, ensure_ascii=False, separators=(",", ":"))
@@ -293,13 +346,21 @@ def main():
 
     if args.no_images:
         return
-    todo = [(url, path) for url, path in downloads if not os.path.exists(path)]
-    print(f"{len(downloads)} images, {len(todo)} to download", flush=True)
+    seen = set()
+    todo = [(url, path) for url, path in downloads + later if not (path in seen or seen.add(path)) and not os.path.exists(path)]
+    print(f"{len(seen)} images, {len(todo)} to download", flush=True)
     images = RateLimiter(args.rate)
     done, failed, started = 0, [], time.monotonic()
 
+    low_disk = threading.Event()
+
     def get(item):
         url, path = item
+        if low_disk.is_set():
+            return
+        if shutil.disk_usage(root).free < args.min_free_gb * 1e9:
+            low_disk.set()
+            return
         save(path, fetch(url, images))
 
     with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
@@ -313,7 +374,9 @@ def main():
                 print(f"  {done}/{len(todo)} ({rate:.1f}/s, {len(failed)} failed, ~{(len(todo) - done) / max(rate, 1e-9) / 60:.0f} min left)", flush=True)
     with open(os.path.join(root, "failed.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(failed))
-    print(f"done: {len(todo) - len(failed)} downloaded, {len(failed)} failed (failed.txt)", flush=True)
+    if low_disk.is_set():
+        print(f"stopped: the disk has less than {args.min_free_gb} GB free; rerun to resume once there's room", flush=True)
+    print(f"done: {len(todo) - len(failed)} downloaded or skipped, {len(failed)} failed (failed.txt)", flush=True)
 
 
 if __name__ == "__main__":

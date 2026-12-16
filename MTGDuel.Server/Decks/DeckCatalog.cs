@@ -6,7 +6,8 @@ using MTGRulesIR.Model;
 namespace MTGDuel.Server.Decks;
 
 /// <summary>A card and how many of it.</summary>
-public sealed record DeckEntry(string Name, int Count);
+/// <param name="Printing">The printing whose art the deck shows, as "set:number" ("m10:146"); null for the card's default art.</param>
+public sealed record DeckEntry(string Name, int Count, string Printing = null);
 
 /// <summary>
 /// A decklist as the duel uses it: its main deck and sideboard by name, and the cards in it the engine can't run (or
@@ -142,8 +143,9 @@ public sealed class DeckCatalog
     }
 
     /// <summary>A pasted list read against the corpus: cards resolve by any name they're listed under (loosely), the rest come back with suggestions.</summary>
-    public ParsedDeckText Read(string text, bool blankLineStartsSideboard = true) =>
-        DeckText.Parse(text, Resolve, name => Suggest(name), blankLineStartsSideboard);
+    /// <param name="printing">Finds the printing a line names ("(M10) 146"): card, set code, collector number or null.</param>
+    public ParsedDeckText Read(string text, bool blankLineStartsSideboard = true, Func<string, string, string, string> printing = null) =>
+        DeckText.Parse(text, Resolve, name => Suggest(name), blankLineStartsSideboard, printing);
 
     /// <summary>The engine's definition of a card, by any name it's listed under; null when it isn't in the corpus or can't run.</summary>
     public CardDefinition Definition(string name)

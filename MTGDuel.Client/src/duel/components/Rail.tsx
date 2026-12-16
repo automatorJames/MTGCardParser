@@ -66,7 +66,7 @@ export function Preview() {
   const name = object && !object.hidden ? object.cardName ?? object.name : hover?.cardName
   const entry = useCard(name)
   const face = faceOf(entry, object?.name ?? hover?.cardName, object?.backFace)
-  const scan = scanOf(entry, face)
+  const scan = scanOf(entry, face, object?.printing)
   const [failed, setFailed] = useState<string | null>(null)
   if (!hover || (!object && !hover.cardName) || object?.hidden) return <div className="preview empty" />
   return (

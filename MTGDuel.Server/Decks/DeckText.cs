@@ -43,16 +43,25 @@ public static partial class DeckText
     [GeneratedRegex(@"\s*(?:\*[A-Za-z]+\*|<[^>]*>|#\d+[a-z]?|\|\s*[A-Za-z0-9]{2,6}(?:\s*\|\s*[A-Za-z0-9-]+)?\s*\|?|\(\s*(?![xX×]?\d+\s*[xX×]?\s*\))[A-Za-z0-9]{2,6}\s*\)(?:\s*[A-Za-z0-9-]+)?|\[\s*(?![xX×]?\d+\s*\])[A-Za-z0-9]{2,6}(?::[A-Za-z0-9-]+)?\s*\](?:\s*[A-Za-z0-9-]+)?)\s*$")]
     private static partial Regex PrintingSuffix();
 
+    // The set and collector number a printing suffix names: "(M10) 146", "[M10:146]", "| M10 | 146", "(M10)".
+    [GeneratedRegex(@"(?:\((?<set>[A-Za-z0-9]{2,6})\)(?:\s*(?<number>[A-Za-z0-9-]+\*?))?|\[(?<set>[A-Za-z0-9]{2,6})(?::(?<number>[A-Za-z0-9-]+))?\](?:\s*(?<number>[A-Za-z0-9-]+))?|\|\s*(?<set>[A-Za-z0-9]{2,6})(?:\s*\|\s*(?<number>[A-Za-z0-9-]+))?\s*\|?)\s*$")]
+    private static partial Regex PrintingParts();
+
     [GeneratedRegex(@"^(?:sb|sideboard)\s*[:\-–—]\s*", RegexOptions.IgnoreCase)]
     private static partial Regex SideboardPrefix();
 
     [GeneratedRegex(@"\s*[\(\[:\-–—]?\s*\d*\s*[\)\]]?\s*(cards?)?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex HeaderCount();
 
-    public static ParsedDeckText Parse(string text, Func<string, string> resolve, Func<string, IReadOnlyList<string>> suggest = null, bool blankLineStartsSideboard = true)
+    /// <param name="printing">
+    /// The printing a line names, as a reference ("m10:146") the deck keeps for its art: given the card, the set code and
+    /// the collector number (null when the line gives only a set), or null when the card has no such printing.
+    /// </param>
+    public static ParsedDeckText Parse(string text, Func<string, string> resolve, Func<string, IReadOnlyList<string>> suggest = null, bool blankLineStartsSideboard = true,
+        Func<string, string, string, string> printing = null)
     {
         var lines = (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-        var read = new List<(int Line, string Text, string Name, int Count, bool Sideboard, bool Known, int Block)>();
+        var read = new List<(int Line, string Text, string Name, int Count, bool Sideboard, bool Known, int Block, string Printing)>();
         var notes = new List<string>();
         var sideboard = false;
         var explicitSideboard = false;
@@ -106,12 +115,15 @@ public static partial class DeckText
                 continue;
             if (Read(line, resolve) is { } found)
             {
-                read.Add((i + 1, lines[i].Trim(), found.Name, found.Count, lineSide, true, block));
+                var named = printing is not null && PrintingParts().Match(line) is { Success: true } parts
+                    ? printing(found.Name, parts.Groups["set"].Value.ToLowerInvariant(), parts.Groups["number"].Success ? parts.Groups["number"].Value.TrimEnd('*') : null)
+                    : null;
+                read.Add((i + 1, lines[i].Trim(), found.Name, found.Count, lineSide, true, block, named));
                 blockHasCards = true;
                 continue;
             }
             var guess = Readings(line, wholeLineFirst: false).First();
-            read.Add((i + 1, lines[i].Trim(), guess.Name, guess.Count, lineSide, false, block));
+            read.Add((i + 1, lines[i].Trim(), guess.Name, guess.Count, lineSide, false, block, null));
             blockHasCards = true;
         }
 
@@ -136,10 +148,11 @@ public static partial class DeckText
         {
             var list = x.Sideboard ? side : main;
             var at = list.FindIndex(e => e.Name == x.Name);
+            // Lines for one card merge; the first printing named is the one kept.
             if (at >= 0)
-                list[at] = list[at] with { Count = list[at].Count + x.Count };
+                list[at] = list[at] with { Count = list[at].Count + x.Count, Printing = list[at].Printing ?? x.Printing };
             else
-                list.Add(new DeckEntry(x.Name, x.Count));
+                list.Add(new DeckEntry(x.Name, x.Count, x.Printing));
         }
         var unknown = read.Where(x => !x.Known).Select(x => new UnknownLine(x.Line, x.Text, x.Name, x.Count, x.Sideboard, suggest?.Invoke(x.Name) ?? [])).ToList();
         return new ParsedDeckText(main, side, unknown, notes);

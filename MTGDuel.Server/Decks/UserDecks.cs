@@ -19,7 +19,7 @@ public sealed record UserDeckInput(string Name, IReadOnlyList<DeckEntry> Main, I
 /// cards the engine can run. A deck that breaks those rules still saves (a deck in progress), with its problems listed,
 /// but can't be played. Either seat of a match can play one, as "my/&lt;id&gt;".
 /// </summary>
-public sealed class UserDecks(string folder, CardPool pool)
+public sealed class UserDecks(string folder, CardPool pool, Printings printings = null)
 {
     public const string Prefix = "my/";
 
@@ -92,9 +92,13 @@ public sealed class UserDecks(string folder, CardPool pool)
     public IReadOnlyList<string> Problems(UserDeck deck) => pool.Problems(deck.Main, deck.Sideboard);
 
     /// <summary>The same card listed twice counts once with both counts; nothing with a count below one.</summary>
-    static IReadOnlyList<DeckEntry> Merge(IReadOnlyList<DeckEntry> entries) =>
+    /// <summary>
+    /// One entry a card, counts summed; the printing kept is the first one named that the card has (a reference to no
+    /// printing of it is dropped, so the deck shows the default art).
+    /// </summary>
+    IReadOnlyList<DeckEntry> Merge(IReadOnlyList<DeckEntry> entries) =>
         (entries ?? []).Where(x => !string.IsNullOrWhiteSpace(x.Name) && x.Count > 0).GroupBy(x => x.Name.Trim())
-            .Select(x => new DeckEntry(x.Key, x.Sum(e => e.Count))).ToList();
+            .Select(x => new DeckEntry(x.Key, x.Sum(e => e.Count), x.Select(e => printings?.Check(x.Key, e.Printing)).FirstOrDefault(p => p is not null))).ToList();
 
     UserDeck Load(string path)
     {

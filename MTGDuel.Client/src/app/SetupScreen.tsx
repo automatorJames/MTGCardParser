@@ -52,6 +52,9 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
   useEffect(() => { localStorage.setItem(SAVED, JSON.stringify(setup)) }, [setup])
 
   const playable = decks.filter((x) => x.playable)
+  // A debug match plays any deck: limits aren't enforced, and cards the engine can't run are left out.
+  const debug = setup.debug ?? false
+  const offered = debug ? decks : playable
   const bot = bots.find((x) => x.kind === setup.botKind)
   const update = (patch: Partial<Setup>) => setSetup((s) => ({ ...s, ...patch }))
 
@@ -86,8 +89,8 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
   const ready = (c: SeatChoice) => {
     switch (sourceOf(c)) {
       case 'paste': return c.pasted.trim().length > 0
-      case 'mine': return mine.some((x) => x.id === c.myDeckId && x.problems.length === 0)
-      default: return playable.some((x) => x.id === c.deckId)
+      case 'mine': return mine.some((x) => x.id === c.myDeckId && (debug || x.problems.length === 0))
+      default: return offered.some((x) => x.id === c.deckId)
     }
   }
 
@@ -95,8 +98,8 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
     <div className="setup">
       <h1>Duel</h1>
       <div className="setup-columns">
-        <DeckPicker title="Your deck" decks={playable} mine={mine} choice={setup.you} onChange={(you) => update({ you })} onHover={setHover} onDecks={onDecks} />
-        <DeckPicker title="Bot's deck" decks={playable} mine={mine} choice={setup.bot} onChange={(b) => update({ bot: b })} onHover={setHover} onDecks={onDecks} />
+        <DeckPicker title="Your deck" decks={offered} mine={mine} debug={debug} choice={setup.you} onChange={(you) => update({ you })} onHover={setHover} onDecks={onDecks} />
+        <DeckPicker title="Bot's deck" decks={offered} mine={mine} debug={debug} choice={setup.bot} onChange={(b) => update({ bot: b })} onHover={setHover} onDecks={onDecks} />
         <div className="setup-panel">
           <h2>Match</h2>
           <label>Your name <input value={setup.name} onChange={(e) => update({ name: e.target.value })} /></label>
@@ -132,7 +135,7 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
           <label title="Logs the whole game state at each of your decisions and adds a bug report button (F8) to the duel screen"><span><input type="checkbox" checked={setup.debug ?? false} onChange={(e) => update({ debug: e.target.checked })} /> Debug mode (playtesting)</span></label>
           <button className="primary big" disabled={starting || !ready(setup.you) || !ready(setup.bot)} onClick={start}>{starting ? 'Starting' : 'Start'}</button>
           {error ? <div className="error-text">{error}</div> : null}
-          <p className="hint">{playable.length} of {decks.length} net decks are playable with the engine as it stands.</p>
+          <p className="hint">{debug ? `Debug mode: all ${decks.length} net decks are offered; cards the engine can't run are left out of them.` : `${playable.length} of ${decks.length} net decks are playable with the engine as it stands (debug mode offers them all).`}</p>
           <button className="link" onClick={onReplays}>Saved games and replays</button>
           <button className="link" onClick={onDecks}>Deck builder</button>
         </div>
@@ -142,7 +145,7 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
   )
 }
 
-function DeckPicker({ title, decks, mine, choice, onChange, onHover, onDecks }: { title: string; decks: DeckSummary[]; mine: MyDeck[]; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: () => void }) {
+function DeckPicker({ title, decks, mine, debug, choice, onChange, onHover, onDecks }: { title: string; decks: DeckSummary[]; mine: MyDeck[]; debug: boolean; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: () => void }) {
   const source = sourceOf(choice)
   const setSource = (s: DeckSource) => onChange({ ...choice, source: s, usePasted: s === 'paste' })
   const formats = useMemo(() => [...new Set(decks.map((x) => x.format))], [decks])
@@ -186,7 +189,11 @@ function DeckPicker({ title, decks, mine, choice, onChange, onHover, onDecks }: 
           <div className="hint">No saved decks yet. <button className="link" onClick={onDecks}>Build one</button></div>
         ) : (
           <select size={10} value={choice.myDeckId ?? ''} onChange={(e) => onChange({ ...choice, myDeckId: e.target.value })}>
-            {mine.map((d) => <option key={d.id} value={d.id}>{d.problems.length ? '⚠ ' : ''}{d.name} · {d.mainCount}{d.sideboardCount ? ` + ${d.sideboardCount}` : ''}</option>)}
+            {mine.map((d) => (
+              <option key={d.id} value={d.id} title={d.problems.length ? `Not playable outside debug mode:\n${d.problems.join('\n')}` : undefined}>
+                {d.problems.length ? '⚠ ' : ''}{d.name} · {d.mainCount}{d.sideboardCount ? ` + ${d.sideboardCount}` : ''}{d.problems.length ? ` (${d.problems.length === 1 ? d.problems[0] : `${d.problems.length} problems`})` : ''}
+              </option>
+            ))}
           </select>
         )
       ) : source === 'paste' ? (
@@ -197,14 +204,19 @@ function DeckPicker({ title, decks, mine, choice, onChange, onHover, onDecks }: 
             {formats.map((f) => <option key={f} value={f}>{f}</option>)}
           </select>
           <select size={10} value={choice.deckId} onChange={(e) => onChange({ ...choice, deckId: e.target.value })}>
-            {inFormat.map((d) => <option key={d.id} value={d.id}>{d.archetype} · {d.id.split('/').pop()}</option>)}
+            {inFormat.map((d) => <option key={d.id} value={d.id}>{d.playable ? '' : '⚠ '}{d.archetype} · {d.id.split('/').pop()}{d.playable ? '' : ` (${d.missing} card${d.missing === 1 ? '' : 's'} the engine can't run)`}</option>)}
           </select>
         </>
       )}
       {list ? (
         <div className="deck-list">
           <div className="hint">{list.mainCount} cards{list.sideboard.length ? `, ${list.sideboard.reduce((n, x) => n + x.count, 0)} in the sideboard` : ''}{list.source ? ` · ${list.source}` : ''}</div>
-          {list.missing.length ? <div className="error-text">{source === 'mine' ? `Can't be played yet: ${list.missing.join('; ')}` : `The engine can't run: ${list.missing.join(', ')}`}</div> : null}
+          {list.missing.length ? (
+            <div className={debug ? 'hint deck-issues' : 'deck-issues'}>
+              <b>{debug ? 'Debug mode plays it anyway.' : 'Not playable outside debug mode:'}</b>
+              {list.missing.map((m) => <div key={m}>• {source === 'mine' || m.includes('copies') ? m : `the engine can't run ${m}`}{debug && !m.includes('copies') && !m.includes('empty') ? ' (left out)' : ''}</div>)}
+            </div>
+          ) : null}
           {list.main.map((x) => (
             <div key={x.name} className="deck-line" onMouseEnter={() => onHover(x.name)} onMouseLeave={() => onHover(null)}>{x.count} {x.name}</div>
           ))}

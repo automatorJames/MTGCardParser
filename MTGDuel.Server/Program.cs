@@ -24,7 +24,8 @@ builder.Services.AddSingleton(_ =>
 });
 builder.Services.AddSingleton(new CardCatalog(settings.AssetsRoot));
 builder.Services.AddSingleton<CardPool>();
-builder.Services.AddSingleton(x => new UserDecks(settings.UserDecksFolder, x.GetRequiredService<CardPool>()));
+builder.Services.AddSingleton(new Printings(settings.AssetsRoot));
+builder.Services.AddSingleton(x => new UserDecks(settings.UserDecksFolder, x.GetRequiredService<CardPool>(), x.GetRequiredService<Printings>()));
 // The card pool is a few megabytes of JSON; compressed it's a fraction of that.
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 builder.Services.AddSingleton(new EngineInfo(EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
@@ -65,7 +66,18 @@ app.MapGet("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Get(id) is {
 app.MapPost("/api/mydecks", (UserDeckInput input, UserDecks mine) => SaveDeck(mine, null, input));
 app.MapPut("/api/mydecks/{id}", (string id, UserDeckInput input, UserDecks mine) => SaveDeck(mine, id, input));
 app.MapDelete("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Delete(id) ? Results.NoContent() : Results.NotFound());
-app.MapPost("/api/import", (DeckTextBody body, DeckCatalog decks) => decks.Read(body.Text ?? ""));
+app.MapPost("/api/import", (DeckTextBody body, DeckCatalog decks, Printings printings) => decks.Read(body.Text ?? "", printing: printings.Find));
+// Every printing of every card in the pool, compactly ("lea:161 leb:162 …"): the deck builder's art choices.
+app.MapGet("/api/printings", (CardPool pool, Printings printings) => printings.Compact(pool.View().Cards.Select(x => x.Name)));
+// A printing's image by its reference: the art crop or the whole card, of a face; the card's default art while the sync
+// hasn't downloaded it.
+app.MapGet("/api/art/{set}/{number}/{kind}", (string set, string number, string kind, int? face, Printings printings, HttpContext http) =>
+{
+    if (printings.FileFor($"{set.ToLowerInvariant()}:{number}", kind, face ?? 0) is not { } path)
+        return Results.NotFound();
+    http.Response.Headers.CacheControl = "public, max-age=86400";
+    return Results.File(path, "image/jpeg");
+});
 app.MapGet("/api/reports", () => MTGDuel.Server.Logs.BugReports.List(settings.ReportsFolder));
 app.MapGet("/api/reports/{name}", (string name) =>
     name.IndexOfAny(['/', '\\']) < 0 && name.EndsWith(".json") && File.Exists(Path.Combine(settings.ReportsFolder, name))

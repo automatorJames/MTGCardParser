@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
-import { CardImage } from './CardImage'
+import { CardImage, type OnHover } from './CardImage'
 import { copies, countOf, type Deck } from './deck'
 import type { PoolCard } from './pool'
 
@@ -9,9 +9,11 @@ interface CollectionGridProps {
   width: number
   /** Changes when the filters do: the grid goes back to the top. */
   resetKey: string
-  onAdd: (card: PoolCard, sideboard: boolean) => void
+  /** The printing each card is shown in (by the chosen sets), or undefined for its default art. */
+  printingOf: (card: PoolCard) => string | undefined
+  onAdd: (card: PoolCard, sideboard: boolean, printing: string | undefined) => void
   onRemove: (card: PoolCard) => void
-  onHover: (card: PoolCard | null) => void
+  onHover: OnHover
 }
 
 const GAP = 8
@@ -20,7 +22,7 @@ const GAP = 8
  * The collection as card images, only the rows in view drawn (the pool is tens of thousands of cards). Click adds a
  * copy to the main deck, shift-click to the sideboard, right-click takes one out.
  */
-export function CollectionGrid({ cards, deck, width, resetKey, onAdd, onRemove, onHover }: CollectionGridProps) {
+export function CollectionGrid({ cards, deck, width, resetKey, printingOf, onAdd, onRemove, onHover }: CollectionGridProps) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 800, height: 600 })
   const [scroll, setScroll] = useState(0)
@@ -53,13 +55,15 @@ export function CollectionGrid({ cards, deck, width, resetKey, onAdd, onRemove, 
       const main = countOf(deck.main, card.name)
       const side = countOf(deck.sideboard, card.name)
       const full = card.limit != null && copies(deck, card.name) >= card.limit
+      const printing = printingOf(card)
       tiles.push(
         <div key={card.name} className="grid-slot" style={{ top: row * rowHeight + GAP, left: left + col * (width + GAP), width, height }}>
           <CardImage
             card={card}
+            printing={printing}
             width={width}
             onHover={onHover}
-            onClick={(e: MouseEvent) => onAdd(card, e.shiftKey)}
+            onClick={(e: MouseEvent) => onAdd(card, e.shiftKey, printing)}
             onContextMenu={(e: MouseEvent) => { e.preventDefault(); onRemove(card) }}
             title={full ? `${card.name}: the deck has ${card.limit} (the most it may)` : undefined}
           >

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { printingUrl } from '../decks/printings'
 import type { CardEntry, CardFace } from './types'
 
 // The card catalog, fetched by name as cards come into view and kept for the page's life. A name the server
@@ -57,13 +58,24 @@ export function faceOf(entry: CardEntry | null | undefined, name?: string | null
   return back ? entry.faces[1] ?? entry.faces[0] : entry.faces[0]
 }
 
-/** A face's art: its own, or the card's front art when the faces share one image (split, adventure, flip cards). */
-export function artOf(entry: CardEntry | null | undefined, face: CardFace | undefined): string | undefined {
+/** Which image of a printing shows a face: its own when the faces have separate images, else the front's. */
+function imageIndex(entry: CardEntry | null | undefined, face: CardFace | undefined) {
+  const at = entry && face ? entry.faces.indexOf(face) : 0
+  return at > 0 && face?.art ? at : 0
+}
+
+/**
+ * A face's art: its own, or the card's front art when the faces share one image (split, adventure, flip cards); in
+ * the printing a deck chose when given ("m10:146").
+ */
+export function artOf(entry: CardEntry | null | undefined, face: CardFace | undefined, printing?: string | null): string | undefined {
+  if (printing && entry) return printingUrl(printing, 'art', imageIndex(entry, face))
   const art = face?.art ?? entry?.faces[0]?.art
   return art ? `/assets/${art}` : undefined
 }
 
-export function scanOf(entry: CardEntry | null | undefined, face: CardFace | undefined): string | undefined {
+export function scanOf(entry: CardEntry | null | undefined, face: CardFace | undefined, printing?: string | null): string | undefined {
+  if (printing && entry) return printingUrl(printing, 'scan', imageIndex(entry, face))
   const scan = face?.scan ?? entry?.faces[0]?.scan
   return scan ? `/assets/${scan}` : undefined
 }

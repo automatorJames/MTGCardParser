@@ -49,6 +49,8 @@ export interface ObjectView {
   hidden: boolean
   name?: string
   cardName?: string
+  /** The printing whose art the owner's deck shows ("m10:146"); absent for the default art. */
+  printing?: string | null
   backFace?: boolean
   faceDown?: boolean
   token?: boolean

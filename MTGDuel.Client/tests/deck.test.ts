@@ -1,7 +1,8 @@
 // The deck builder's pure logic (src/decks/deck.ts), run with `npm test` (Node's test runner, types stripped).
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { add, emptyDeck, pips, planLands, type Deck, type DeckEntry } from '../src/decks/deck.ts'
+import { add, emptyDeck, move, pips, planLands, sameCards, setPrinting, toText, type Deck, type DeckEntry } from '../src/decks/deck.ts'
+import { parsePrintings, printingFor, printingLabel, printingUrl } from '../src/decks/printings.ts'
 import type { Pool, PoolCard } from '../src/decks/pool.ts'
 
 function card(name: string, manaCost: string, manaValue: number, types: string[], limit: number | null = 4): PoolCard {
@@ -74,4 +75,53 @@ test('a fifth copy is refused; basics have no limit', () => {
   for (let i = 0; i < 4; i++) deck = add(deck!, pool.byName.get('Lightning Bolt')!)
   assert.equal(add(deck!, pool.byName.get('Lightning Bolt')!), null)
   assert.ok(add(deck!, pool.byName.get('Mountain')!, 'main', 60))
+})
+
+test('a card added with a printing keeps it; more copies keep the first; moving and both boards follow it', () => {
+  const bolt = pool.byName.get('Lightning Bolt')!
+  let deck = add(emptyDeck(), bolt, 'main', 1, 'm10:146')!
+  deck = add(deck, bolt, 'main', 1, 'lea:161')!
+  assert.deepEqual(deck.main, [{ name: 'Lightning Bolt', count: 2, printing: 'm10:146' }])
+  deck = move(deck, 'Lightning Bolt', 'main')
+  assert.equal(deck.sideboard[0].printing, 'm10:146')
+  deck = add(deck, bolt, 'sideboard')!
+  assert.equal(deck.sideboard[0].printing, 'm10:146')
+  deck = setPrinting(deck, 'Lightning Bolt', 'lea:161')
+  assert.ok([...deck.main, ...deck.sideboard].every((x) => x.printing === 'lea:161'))
+  deck = setPrinting(deck, 'Lightning Bolt', null)
+  assert.ok([...deck.main, ...deck.sideboard].every((x) => !('printing' in x)))
+})
+
+test('export writes a chosen printing as Arena does, and only then', () => {
+  const deck: Deck = { ...emptyDeck(), main: [{ name: 'Lightning Bolt', count: 4, printing: 'm10:146' }, { name: 'Mountain', count: 20 }], sideboard: [{ name: 'Goblin Guide', count: 2, printing: 'zen:126' }] }
+  assert.equal(toText(deck), '4 Lightning Bolt (M10) 146\n20 Mountain\n\nSideboard\n2 Goblin Guide (ZEN) 126\n')
+})
+
+test('a deck with a different printing is a different deck to save', () => {
+  const a: Deck = { ...emptyDeck(), main: [{ name: 'Mountain', count: 20 }] }
+  assert.ok(sameCards(a, { ...a, main: [{ name: 'Mountain', count: 20, printing: null }] }))
+  assert.ok(!sameCards(a, { ...a, main: [{ name: 'Mountain', count: 20, printing: 'lea:291' }] }))
+})
+
+test('printings parse from the compact list, flags included', () => {
+  assert.deepEqual(parsePrintings('lea:161 2xm:117|borderless,full_art'), [
+    { ref: 'lea:161', set: 'lea', number: '161', flags: [] },
+    { ref: '2xm:117', set: '2xm', number: '117', flags: ['borderless', 'full_art'] },
+  ])
+})
+
+test('with sets chosen, a card shows its newest printing among them, the plain one of that set', () => {
+  const printings = parsePrintings('lea:161 leb:162 m10:146 m10:300|showcase 2xm:117 2xm:300|borderless')
+  assert.equal(printingFor(printings, ['lea']), 'lea:161')
+  assert.equal(printingFor(printings, ['lea', 'm10']), 'm10:146')
+  assert.equal(printingFor(printings, ['m10', 'lea', '2xm']), '2xm:117')
+  assert.equal(printingFor(printings, ['zen']), undefined)
+  assert.equal(printingFor(printings, []), undefined)
+  assert.equal(printingFor(undefined, ['lea']), undefined)
+})
+
+test('a printing names its images, and labels as SET #number', () => {
+  assert.equal(printingUrl('m10:146', 'scan'), '/api/art/m10/146/scan')
+  assert.equal(printingUrl('isd:51', 'art', 1), '/api/art/isd/51/art?face=1')
+  assert.equal(printingLabel('m10:146'), 'M10 #146')
 })

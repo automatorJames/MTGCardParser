@@ -56,10 +56,10 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
           <span className="card-name">{face?.name ?? object?.name ?? cardName}</span>
           <ManaCost cost={face?.manaCost ?? (types.includes('Land') ? '' : object?.manaCost)} />
         </div>
-        <Art entry={entry} face={face} token={object?.token} />
+        <Art entry={entry} face={face} token={object?.token} printing={object?.printing} />
         <div className="card-type-bar">
           <span className="card-type">{typeLine}</span>
-          {entry ? <span className={`card-rarity rarity-${entry.rarity}`}>{entry.set.toUpperCase()}</span> : null}
+          {entry ? <span className={`card-rarity rarity-${entry.rarity}`}>{(object?.printing?.split(':')[0] ?? entry.set).toUpperCase()}</span> : null}
         </div>
         {compact ? null : <TextBox face={face} object={object} />}
         <Stats object={object} face={face} />
@@ -69,8 +69,8 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
   )
 })
 
-function Art({ entry, face, token }: { entry: CardEntry | null | undefined; face: CardFace | undefined; token?: boolean }) {
-  const src = artOf(entry, face)
+function Art({ entry, face, token, printing }: { entry: CardEntry | null | undefined; face: CardFace | undefined; token?: boolean; printing?: string | null }) {
+  const src = artOf(entry, face, printing)
   return (
     <div className="card-art">
       {src ? <img src={src} alt="" draggable={false} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} /> : <div className={`card-art-empty ${token ? 'token' : ''}`}>{token ? 'Token' : ''}</div>}

@@ -2,7 +2,8 @@ import type { Pool, PoolCard } from './pool'
 
 // A deck being built, and what can be done to it. Immutable updates, so the builder can keep an undo history.
 
-export interface DeckEntry { name: string; count: number }
+/** A card in a deck; `printing` ("m10:146") is the printing whose art it shows, absent for the card's default art. */
+export interface DeckEntry { name: string; count: number; printing?: string | null }
 
 export interface Deck {
   /** The saved deck's id; null until it's first saved. */
@@ -23,18 +24,35 @@ export const total = (entries: DeckEntry[]) => entries.reduce((n, x) => n + x.co
 /** How many copies of a card the deck holds, main deck and sideboard together. */
 export const copies = (deck: Deck, name: string) => countOf(deck.main, name) + countOf(deck.sideboard, name)
 
-function change(entries: DeckEntry[], name: string, by: number): DeckEntry[] {
+function change(entries: DeckEntry[], name: string, by: number, printing?: string | null): DeckEntry[] {
   const at = entries.findIndex((x) => x.name === name)
-  if (at < 0) return by > 0 ? [...entries, { name, count: by }] : entries
+  if (at < 0) return by > 0 ? [...entries, printing ? { name, count: by, printing } : { name, count: by }] : entries
   const count = entries[at].count + by
   return count > 0 ? entries.map((x, i) => (i === at ? { ...x, count } : x)) : entries.filter((_, i) => i !== at)
 }
 
-/** One more (or <paramref name="n"/> more) of a card, unless that breaks its copy limit: returns null then. */
-export function add(deck: Deck, card: PoolCard, board: Board = 'main', n = 1): Deck | null {
+/**
+ * One more (or n more) of a card, unless that breaks its copy limit: returns null then. A card new to the board
+ * takes the printing given (the art it was shown with); one already there keeps its own.
+ */
+export function add(deck: Deck, card: PoolCard, board: Board = 'main', n = 1, printing?: string | null): Deck | null {
   if (card.limit != null && copies(deck, card.name) + n > card.limit) return null
-  return { ...deck, [board]: change(deck[board], card.name, n) }
+  const other: Board = board === 'main' ? 'sideboard' : 'main'
+  return { ...deck, [board]: change(deck[board], card.name, n, printing ?? deck[other].find((x) => x.name === card.name)?.printing) }
 }
+
+/** The art a card shows in the deck: a printing ("m10:146"), or null for its default; both boards follow it. */
+export function setPrinting(deck: Deck, name: string, printing: string | null): Deck {
+  const set = (entries: DeckEntry[]) => entries.map((x) => {
+    if (x.name !== name) return x
+    const { printing: _, ...rest } = x
+    return printing ? { ...rest, printing } : rest
+  })
+  return { ...deck, main: set(deck.main), sideboard: set(deck.sideboard) }
+}
+
+/** The printing a deck shows a card in, if it chose one. */
+export const printingIn = (deck: Deck, name: string) => deck.main.find((x) => x.name === name)?.printing ?? deck.sideboard.find((x) => x.name === name)?.printing ?? null
 
 export function remove(deck: Deck, name: string, board: Board = 'main', n = 1): Deck {
   return { ...deck, [board]: change(deck[board], name, -n) }
@@ -44,7 +62,7 @@ export function remove(deck: Deck, name: string, board: Board = 'main', n = 1): 
 export function move(deck: Deck, name: string, from: Board): Deck {
   if (countOf(deck[from], name) === 0) return deck
   const to: Board = from === 'main' ? 'sideboard' : 'main'
-  return { ...deck, [from]: change(deck[from], name, -1), [to]: change(deck[to], name, 1) }
+  return { ...deck, [from]: change(deck[from], name, -1), [to]: change(deck[to], name, 1, printingIn(deck, name)) }
 }
 
 /** The cards over their copy limit or not in the pool, as the server would report them. */
@@ -85,22 +103,30 @@ export function curve(deck: Deck, pool: Pool): number[] {
   return bins
 }
 
-/** The deck as text: "4 Name" lines, then "Sideboard" and its lines (what the importer and most tools read). */
+/**
+ * The deck as text: "4 Name" lines, then "Sideboard" and its lines (what the importer and most tools read). A chosen
+ * printing follows its name as Arena writes it, "4 Lightning Bolt (M10) 146", which the importer reads back.
+ */
 export function toText(deck: Deck): string {
-  const lines = deck.main.map((x) => `${x.count} ${x.name}`)
-  if (deck.sideboard.length > 0) lines.push('', 'Sideboard', ...deck.sideboard.map((x) => `${x.count} ${x.name}`))
+  const line = (x: DeckEntry) => {
+    const [set, number] = x.printing?.split(':') ?? []
+    return set && number ? `${x.count} ${x.name} (${set.toUpperCase()}) ${number}` : `${x.count} ${x.name}`
+  }
+  const lines = deck.main.map(line)
+  if (deck.sideboard.length > 0) lines.push('', 'Sideboard', ...deck.sideboard.map(line))
   return lines.join('\n') + '\n'
 }
 
 /** Adds one list's entries to another's. */
 export function merge(into: DeckEntry[], from: DeckEntry[]): DeckEntry[] {
   let out = into
-  for (const x of from) out = change(out, x.name, x.count)
+  for (const x of from) out = change(out, x.name, x.count, x.printing)
   return out
 }
 
 export function sameCards(a: Deck, b: Deck) {
-  const key = (d: Deck) => JSON.stringify([d.name, d.notes, [...d.main].sort(byName), [...d.sideboard].sort(byName)])
+  const entries = (list: DeckEntry[]) => [...list].sort(byName).map((x) => [x.name, x.count, x.printing ?? null])
+  const key = (d: Deck) => JSON.stringify([d.name, d.notes, entries(d.main), entries(d.sideboard)])
   return key(a) === key(b)
 }
 

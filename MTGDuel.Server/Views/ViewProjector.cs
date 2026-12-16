@@ -9,7 +9,9 @@ namespace MTGDuel.Server.Views;
 /// </summary>
 public static class ViewProjector
 {
-    public sealed record Context(string MatchId, int GameNumber, Func<PlayerId, int> SeatOf, Func<PlayerId, ClockView> ClockOf, IReadOnlyDictionary<ObjectId, List<string>> Skipped);
+    /// <param name="PrintingOf">The printing whose art a player's deck shows for a card ("m10:146"), or null for the default.</param>
+    public sealed record Context(string MatchId, int GameNumber, Func<PlayerId, int> SeatOf, Func<PlayerId, ClockView> ClockOf, IReadOnlyDictionary<ObjectId, List<string>> Skipped,
+        Func<PlayerId, string, string> PrintingOf = null);
 
     public static SeatView Project(GameState state, PlayerId viewer, Context context, bool revealAll = false)
     {
@@ -79,6 +81,7 @@ public static class ViewProjector
         }
         var types = traits?.Types ?? card.Types;
         var creature = types.Contains("Creature");
+        var cardName = (obj.FrontFace ?? obj.OriginalCard ?? card).Name;
         return new ObjectView(
             obj.Id.Value,
             obj.Zone.ToString(),
@@ -86,7 +89,7 @@ public static class ViewProjector
             obj.Controller.Value,
             false,
             Name: card.Name,
-            CardName: (obj.FrontFace ?? obj.OriginalCard ?? card).Name,
+            CardName: cardName,
             BackFace: obj.Transformed,
             FaceDown: obj.FaceDown,
             Token: obj.IsToken,
@@ -110,7 +113,8 @@ public static class ViewProjector
             AttachedTo: obj.AttachedTo?.Value,
             AttachedToPlayer: obj.AttachedToPlayer?.Value,
             PhasedOut: obj.PhasedOut,
-            Skipped: context.Skipped.TryGetValue(obj.Id, out var skipped) ? skipped : null);
+            Skipped: context.Skipped.TryGetValue(obj.Id, out var skipped) ? skipped : null,
+            Printing: obj.IsToken ? null : context.PrintingOf?.Invoke(obj.Owner, cardName));
     }
 
     static List<string> Order(IEnumerable<string> values) => values?.Order(StringComparer.Ordinal).ToList() ?? [];

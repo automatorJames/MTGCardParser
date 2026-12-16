@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react'
-import { CardImage } from './CardImage'
+import { CardImage, type OnHover } from './CardImage'
 import { colorRank } from './filters'
 import { unknownCard, type Board, type Deck, type DeckEntry } from './deck'
 import type { Pool, PoolCard } from './pool'
@@ -11,7 +11,7 @@ interface DeckPilesProps {
   onRemove: (name: string, board: Board) => void
   onAddCopy: (card: PoolCard, board: Board) => void
   onMove: (name: string, from: Board) => void
-  onHover: (card: PoolCard | null) => void
+  onHover: OnHover
 }
 
 /** How much of each card under the top one shows: its name bar. */
@@ -28,12 +28,13 @@ export function DeckPiles({ deck, pool, width, onRemove, onAddCopy, onMove, onHo
     <div className="pile" key={`${board}-${pile.label}`}>
       <div className="pile-label">{pile.label === 'Lands' ? 'Lands' : `${pile.label} mana`} <span className="hint">({pile.count})</span></div>
       <div className="pile-cards" style={{ height: Math.round(width * 1.3929) + Math.max(0, pile.count - 1) * Math.round(width * 1.3929 * OVERLAP), width }}>
-        {pile.cards.flatMap(({ card, count }, i, all) => {
+        {pile.cards.flatMap(({ card, count, printing }, i, all) => {
           const before = all.slice(0, i).reduce((n, x) => n + x.count, 0)
           return Array.from({ length: count }, (_, k) => (
             <div key={`${card.name}-${k}`} className="pile-slot" style={{ top: (before + k) * Math.round(width * 1.3929 * OVERLAP) }}>
               <CardImage
                 card={card}
+                printing={printing}
                 width={width}
                 onHover={onHover}
                 onClick={(e: MouseEvent) => (e.shiftKey ? onMove(card.name, board) : onRemove(card.name, board))}
@@ -60,13 +61,13 @@ export function DeckPiles({ deck, pool, width, onRemove, onAddCopy, onMove, onHo
   )
 }
 
-interface Pile { label: string; count: number; cards: { card: PoolCard; count: number }[] }
+interface Pile { label: string; count: number; cards: { card: PoolCard; count: number; printing?: string | null }[] }
 
 function piles(entries: DeckEntry[], pool: Pool): Pile[] {
   const groups = new Map<string, Pile>()
   const order: string[] = []
   const sorted = entries
-    .map((x) => ({ card: pool.byName.get(x.name) ?? unknownCard(x.name), count: x.count }))
+    .map((x) => ({ card: pool.byName.get(x.name) ?? unknownCard(x.name), count: x.count, printing: x.printing }))
     .sort((a, b) => colorRank(a.card) - colorRank(b.card) || (a.card.name < b.card.name ? -1 : 1))
   for (const x of sorted) {
     const label = x.card.types.includes('Land') ? 'Lands' : x.card.manaValue >= 7 ? '7+' : String(Math.floor(x.card.manaValue))

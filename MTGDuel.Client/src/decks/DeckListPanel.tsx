@@ -1,17 +1,23 @@
 import { ManaCost } from '../duel/components/Symbols'
 import { GROUP_LABELS, GROUPS, copies, curve, groupOf, total, unknownCard, type Board, type Deck, type LandPlan } from './deck'
 import type { Pool, PoolCard } from './pool'
+import type { OnHover } from './CardImage'
+import { printingLabel } from './printings'
 
 interface DeckListPanelProps {
   deck: Deck
   pool: Pool
   /** The basic lands the deck should have, or why none can be suggested. */
   lands: LandPlan | string
+  /** What keeps the deck from being played outside debug mode. */
+  problems: string[]
   onLands: () => void
   onAdd: (card: PoolCard, board: Board) => void
   onRemove: (name: string, board: Board) => void
   onMove: (name: string, from: Board) => void
-  onHover: (card: PoolCard | null) => void
+  onHover: OnHover
+  /** Choosing the art a card shows. */
+  onPickArt: (name: string) => void
 }
 
 function landsHint(plan: LandPlan | string) {
@@ -23,7 +29,7 @@ function landsHint(plan: LandPlan | string) {
 }
 
 /** The deck as a list: grouped by type with counts (over-limit cards in red), a mana curve, and basic lands to suit it. */
-export function DeckListPanel({ deck, pool, lands, onLands, onAdd, onRemove, onMove, onHover }: DeckListPanelProps) {
+export function DeckListPanel({ deck, pool, lands, problems, onLands, onAdd, onRemove, onMove, onHover, onPickArt }: DeckListPanelProps) {
   const bins = curve(deck, pool)
   const tallest = Math.max(1, ...bins)
   const board = (which: Board) => {
@@ -36,11 +42,12 @@ export function DeckListPanel({ deck, pool, lands, onLands, onAdd, onRemove, onM
           const card = pool.byName.get(x.name)
           const over = card ? card.limit != null && copies(deck, x.name) > card.limit : true
           return (
-            <div key={x.name} className={`list-line ${over ? 'over' : ''}`} onMouseEnter={() => onHover(card ?? unknownCard(x.name))} onMouseLeave={() => onHover(null)}>
+            <div key={x.name} className={`list-line ${over ? 'over' : ''}`} onMouseEnter={() => onHover(card ?? unknownCard(x.name), x.printing ?? null)} onMouseLeave={() => onHover(null)}>
               <span className="list-count">{x.count}</span>
-              <span className="list-name">{x.name}</span>
+              <span className="list-name" title={x.printing ? `Shown as ${printingLabel(x.printing)}` : undefined}>{x.name}</span>
               <ManaCost cost={card?.manaCost} />
               <span className="list-buttons">
+                <button title={x.printing ? `Art: ${printingLabel(x.printing)}. Choose another` : 'Choose its art'} disabled={!card} onClick={() => onPickArt(x.name)}>Art</button>
                 <button title="One fewer" onClick={() => onRemove(x.name, which)}>−</button>
                 <button title="One more" disabled={!card} onClick={() => card && onAdd(card, which)}>+</button>
                 <button title={which === 'main' ? 'Move one to the sideboard' : 'Move one to the main deck'} onClick={() => onMove(x.name, which)}>{which === 'main' ? '→SB' : '→Main'}</button>
@@ -59,6 +66,11 @@ export function DeckListPanel({ deck, pool, lands, onLands, onAdd, onRemove, onM
         <span className="spacer" />
         <button className="small" onClick={onLands} disabled={typeof lands === 'string'} title={landsHint(lands)}>Add basic lands</button>
       </div>
+      {problems.length > 0 && total(deck.main) > 0 ? (
+        <div className="deck-issues" title="A debug match plays it anyway">
+          Not playable outside debug mode: {problems.join('; ')}
+        </div>
+      ) : null}
       <div className="curve" title="Nonland cards of the main deck by mana value">
         {bins.map((n, i) => (
           <div key={i} className="curve-bar">
