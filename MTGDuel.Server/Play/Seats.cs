@@ -11,6 +11,9 @@ public sealed class GameAbandoned(int loserSeat, string reason) : Exception(reas
     public int LoserSeat { get; } = loserSeat;
 }
 
+/// <summary>Thrown out of a human seat's decision in a debug match to take the game back to before their last action (Ctrl+Z).</summary>
+public sealed class GameRewound() : Exception("rewound");
+
 /// <summary>
 /// A player at the table for the whole match (its <see cref="Index"/> is fixed, while its engine <see cref="PlayerId"/>
 /// follows the turn order of each game). The engine asks it for decisions; it lets the match publish the game to
@@ -28,6 +31,12 @@ public abstract class Seat(int index, string name) : IGameDecisionMaker
 
     public DecisionResponse Decide(Game game, Decision decision)
     {
+        // Replaying a rewound game: the answer given before, without asking or showing anyone.
+        if (Match.Replayed(this, out var replayed, out var wasAutomatic))
+        {
+            Match.AfterDecision(game, this, decision, replayed, 0, wasAutomatic);
+            return replayed;
+        }
         Match.BeforeDecision(game, this);
         var watch = Stopwatch.StartNew();
         var (response, automatic) = Choose(game, decision);
@@ -75,6 +84,7 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
     readonly BlockingCollection<PromptAnswer> _answers = new();
     long _seq;
     volatile string _abandon;
+    volatile bool _rewind;
 
     public override bool IsHuman => true;
     public StopPolicy Stops { get; } = new();
@@ -86,6 +96,13 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
     public bool RevealAll { get; set; }
 
     public void Answer(PromptAnswer answer) => _answers.Add(answer);
+
+    /// <summary>Debug: takes the game back to before this seat's last action, at its next decision (or the one it's waiting on).</summary>
+    public void Rewind()
+    {
+        _rewind = true;
+        _answers.Add(null);
+    }
 
     /// <summary>Ends the game at this seat's next decision (or the one it's waiting on): a concession, or the match being closed.</summary>
     public void Abandon(string reason)
@@ -99,6 +116,11 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
         var state = game.State;
         if (_abandon is { } early)
             throw new GameAbandoned(Index, early);
+        if (_rewind)
+        {
+            _rewind = false;
+            throw new GameRewound();
+        }
         if (decision is ChooseAction action && Stops.AutoPass(state, action))
         {
             Stops.Answered(state, new PassPriority());
@@ -124,6 +146,11 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
                     throw new GameAbandoned(Index, "ran out of time");
                 if (_abandon is { } reason)
                     throw new GameAbandoned(Index, reason);
+                if (_rewind)
+                {
+                    _rewind = false;
+                    throw new GameRewound();
+                }
                 if (answer is null || answer.Seq != prompt.Seq)
                     continue;
                 var response = Prompts.ToResponse(decision, answer);

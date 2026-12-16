@@ -1,0 +1,54 @@
+// The blocking preview's arithmetic (src/duel/combat.ts), run with `npm test`.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { previewBlocks } from '../src/duel/combat.ts'
+import type { ObjectView } from '../src/duel/types.ts'
+
+let next = 1
+function creature(power: number, toughness: number, extra: Partial<ObjectView> = {}): ObjectView {
+  return { id: next++, name: 'Creature', zone: 'Battlefield', owner: 0, controller: 0, power, toughness, ...extra } as ObjectView
+}
+
+test('unblocked attackers come off the defender’s life, double strike twice', () => {
+  const a = creature(3, 3, { attacking: true })
+  const b = creature(2, 2, { attacking: true, keywords: ['Double strike'] })
+  const p = previewBlocks([a, b], [], 20)
+  assert.equal(p.lifeAfter, 13)
+  assert.equal(p.damage.size, 0)
+})
+
+test('a blocked attacker deals its damage to the blocker and takes the blocker’s', () => {
+  const a = creature(4, 3, { attacking: true, keywords: ['Double strike'] })
+  const blocker = creature(3, 3)
+  const p = previewBlocks([a, blocker], [{ blocker: blocker.id, attacker: a.id }], 20)
+  assert.equal(p.lifeAfter, 20)
+  assert.equal(p.damage.get(blocker.id), 8)
+  assert.equal(p.damage.get(a.id), 3)
+})
+
+test('trample carries what’s beyond lethal to the defender; marked damage counts toward lethal', () => {
+  const a = creature(6, 6, { attacking: true, keywords: ['Trample'] })
+  const blocker = creature(2, 4, { damage: 1 })
+  const p = previewBlocks([a, blocker], [{ blocker: blocker.id, attacker: a.id }], 10)
+  assert.equal(p.damage.get(blocker.id), 3)
+  assert.equal(p.lifeAfter, 7)
+})
+
+test('two blockers: lethal to the first, the rest to the last; both deal damage back', () => {
+  const a = creature(5, 5, { attacking: true })
+  const first = creature(1, 2)
+  const second = creature(2, 2)
+  const p = previewBlocks([a, first, second], [{ blocker: first.id, attacker: a.id }, { blocker: second.id, attacker: a.id }], 20)
+  assert.equal(p.damage.get(first.id), 2)
+  assert.equal(p.damage.get(second.id), 3)
+  assert.equal(p.damage.get(a.id), 3)
+  assert.equal(p.lifeAfter, 20)
+})
+
+test('a deathtouch attacker needs only one damage per blocker before trampling over', () => {
+  const a = creature(4, 4, { attacking: true, keywords: ['Deathtouch', 'Trample'] })
+  const blocker = creature(1, 5)
+  const p = previewBlocks([a, blocker], [{ blocker: blocker.id, attacker: a.id }], 20)
+  assert.equal(p.damage.get(blocker.id), 1)
+  assert.equal(p.lifeAfter, 17)
+})

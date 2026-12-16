@@ -139,7 +139,11 @@ export function ActionMenu() {
     <div className="action-menu-backdrop" onClick={actions.closeMenu}>
       <div className="action-menu" style={{ left: menu.x, top: menu.y }} onClick={(e) => e.stopPropagation()}>
         {options.map((x) => (
-          <button key={x.index} className={`action-${x.kind}`} onClick={() => actions.choose(x)}><RulesLine text={x.text} /></button>
+          <button key={`${x.index}-${x.face ?? ''}`} className={`action-${x.kind}${x.disabled ? ' action-disabled' : ''}`} aria-disabled={x.disabled}
+            title={x.disabled ? "Can't be cast now" : undefined}
+            onClick={() => actions.choose(x)} onMouseEnter={() => actions.focusOption(x)} onMouseLeave={() => actions.focusOption(null)}>
+            <RulesLine text={x.text} />{x.cost ? <span className="action-cost"><RulesLine text={x.cost} /></span> : null}
+          </button>
         ))}
       </div>
     </div>

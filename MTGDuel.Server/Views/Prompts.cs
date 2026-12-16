@@ -10,7 +10,7 @@ public static class Prompts
     public static PromptView ToPrompt(long seq, GameState state, Decision decision) => decision switch
     {
         ChooseAction choose => new PromptView(seq, choose.Player.Value, "action", PriorityText(state, choose.Player),
-            Actions: choose.Options.Select((option, i) => Action(state, option, i)).ToList()),
+            Actions: WithBothHalves(state, choose.Player, choose.Options.Select((option, i) => Action(state, option, i)).ToList())),
         YesNo yes when yes.Prompt.StartsWith(Game.KeepPrompt, StringComparison.Ordinal) =>
             new PromptView(seq, yes.Player.Value, "mulligan", yes.Prompt),
         YesNo yes => new PromptView(seq, yes.Player.Value, "yesno", yes.Prompt),
@@ -43,8 +43,42 @@ public static class Prompts
         // A room's locked door, unlocked from the room itself (clicking the room offers it).
         UnlockDoor unlock => new ActionOption(index, "activate", unlock.Room.Value,
             state.Object(unlock.Room) is { } room && Game.LockedDoor(room) is { } door ? $"Unlock {door.Name}" : "Unlock a door"),
-        _ => new ActionOption(index, "other", null, action.ToString()),
+        // A face-down permanent turned up: named for its controller, who knows what it is, with what turning it costs.
+        TurnFaceUp turn => new ActionOption(index, "activate", turn.Permanent.Value,
+            state.Object(turn.Permanent) is { } down && Game.PrintedFaceUpMana(down) is { } cost ? $"Turn {Name(state, turn.Permanent)} face up ({cost})" : $"Turn {Name(state, turn.Permanent)} face up"),
+        EndEffect end => new ActionOption(index, "activate", end.Permanent.Value, $"Pay to end the effect on {Name(state, end.Permanent)}"),
+        // Anything else: its own words, never an object's number.
+        _ => new ActionOption(index, "other", null, System.Text.RegularExpressions.Regex.Replace(action.ToString(), @"#\d+", m => Name(state, new ObjectId(int.Parse(m.Value[1..]))))),
     };
+
+    /// <summary>
+    /// A card in hand with two halves that can be cast always offers both: each legal option names its half and that half's
+    /// cost, and a half with no legal option is listed disabled, so clicking the card shows the choice (and what isn't
+    /// possible) rather than quietly casting the one half that is.
+    /// </summary>
+    static List<ActionOption> WithBothHalves(GameState state, PlayerId player, List<ActionOption> options)
+    {
+        foreach (var obj in state.Player(player).Hand.Select(state.Object).Where(x => x is { Card: { BackCastableFromHand: true, Back: not null } }))
+        {
+            var card = obj.FrontFace ?? obj.Card;
+            var halves = new[] { (Name: card.Name.Split(" // ")[0], Cost: card.ManaCost, Land: card.Types.Contains("Land"), Back: false),
+                (Name: card.Back.Name, Cost: card.Back.ManaCost, Land: card.Back.Types.Contains("Land"), Back: true) };
+            for (var i = 0; i < options.Count; i++)
+            {
+                var option = options[i];
+                if (option.Object != obj.Id.Value || option.Kind is not ("cast" or "land") || option.Alternative == Game.FusedCast)
+                    continue;
+                var back = option.Kind == "land" ? option.Back : option.Alternative == Game.BackFaceCast;
+                var half = halves[back ? 1 : 0];
+                options[i] = option with { Face = half.Name, Cost = half.Land ? null : half.Cost?.ToString() };
+            }
+            foreach (var half in halves)
+                if (!options.Any(x => x.Object == obj.Id.Value && x.Face == half.Name))
+                    options.Add(new ActionOption(-1, half.Land ? "land" : "cast", obj.Id.Value, half.Land ? $"Play {half.Name}" : $"Cast {half.Name}", Back: half.Back,
+                        Face: half.Name, Cost: half.Land ? null : half.Cost?.ToString(), Disabled: true));
+        }
+        return options;
+    }
 
     static string CastText(GameState state, CastSpell cast)
     {
@@ -55,7 +89,7 @@ public static class Prompts
             : $"Cast {name}{from}";
     }
 
-    static string Name(GameState state, ObjectId id) => state.Object(id)?.Card.Name ?? id.ToString();
+    static string Name(GameState state, ObjectId id) => (state.Object(id) ?? state.LastKnownOf(id))?.Card.Name ?? "a card";
 
     /// <summary>
     /// The half a cast casts, for a card with two (a room's door, a split card's half, an adventure, a modal back face): the
@@ -64,7 +98,7 @@ public static class Prompts
     static string FaceName(GameState state, CastSpell cast)
     {
         if (state.Object(cast.Card) is not { } obj)
-            return cast.Card.ToString();
+            return "a card";
         var card = obj.FrontFace ?? obj.Card;
         if (card.Back is not { } back)
             return obj.Card.Name;

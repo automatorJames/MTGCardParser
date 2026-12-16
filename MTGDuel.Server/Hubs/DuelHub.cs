@@ -81,6 +81,9 @@ public sealed class DuelHub(MatchRegistry matches) : Hub
 
     public void SetRevealAll(string matchId, int seat, bool on) => matches.Get(matchId).SetRevealAll(seat, on);
 
+    /// <summary>Debug: takes the game back to before the seat's last action (Ctrl+Z); false when there's nothing to take back.</summary>
+    public bool Undo(string matchId, int seat) => matches.Get(matchId).Undo(seat);
+
     public string SubmitDeck(string matchId, int seat, List<DeckEntry> main, List<DeckEntry> side) => matches.Get(matchId).SubmitDeck(seat, main, side);
 
     public void LeaveMatch(string matchId) => matches.Remove(matchId);

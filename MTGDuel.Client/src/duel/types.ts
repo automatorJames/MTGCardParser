@@ -117,6 +117,11 @@ export interface ActionOption {
   alternative: number
   back: boolean
   abilityIndex: number
+  /** A two-halved card's half this casts or plays, and that half's mana cost. */
+  face?: string | null
+  cost?: string | null
+  /** A half that can't be cast now: shown, never chosen. */
+  disabled?: boolean
 }
 
 export interface BlockOption { blocker: number; attacker: number }

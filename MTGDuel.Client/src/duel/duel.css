@@ -80,6 +80,12 @@
 .report-reopen-note { font-size: 13px; }
 .report-opened .report-edit { margin-left: 8px; font-size: 12px; padding: 1px 8px; }
 .bug-report input[readonly], .bug-report textarea[readonly] { opacity: 0.8; }
+.action-menu button.action-disabled { opacity: 0.4; cursor: not-allowed; }
+.action-menu .action-cost { margin-left: 10px; white-space: nowrap; }
+.damage-preview { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 6; pointer-events: none; min-width: 34px; padding: 2px 8px; border-radius: 14px; background: #1b1f27e6; border: 2px solid #e0a040; color: #ffd27a; font: 700 20px/1.2 system-ui; text-align: center; }
+.damage-preview.lethal { border-color: #e04848; color: #ff8a8a; }
+.player-life .life-after { margin-left: 8px; font-size: 0.7em; font-weight: 700; color: #f0b050; }
+.player-life .life-after.dead { color: #ff6a6a; }
 .snap-banner { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 45; padding: 4px 14px; border-radius: 6px; background: #3a2e14ee; border: 1px solid #d8b24a; color: #f3e3b5; font-size: 13px; pointer-events: none; }
 .big-preview { position: fixed; z-index: 60; pointer-events: none; height: min(80vh, 900px); border-radius: 18px; box-shadow: 0 8px 40px #000; }
 .bug-report .modal-title { cursor: move; }

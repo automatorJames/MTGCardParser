@@ -16,8 +16,10 @@ export interface UiState {
   blocker: number | null
   /** A card's actions to choose from, when it has more than one. */
   menu: { object: number; x: number; y: number } | null
-  /** The card under the pointer (an object), or a card by name (from the log, a decklist). */
-  hover: { object?: number; cardName?: string } | null
+  /** The card under the pointer (an object), or a card by name (from the log, a decklist); face: which half of it to show. */
+  hover: { object?: number; cardName?: string; face?: string } | null
+  /** The card an option under the pointer is about: it stays lit while every other card steps back. */
+  focus: number | null
   /** A zone opened for browsing. */
   zone: { player: number; zone: 'Graveyard' | 'Exile' | 'Library' | 'Hand' } | null
   /** The card shown large in place while both mouse buttons are held on it (MTGO's left+right click). */
@@ -50,7 +52,7 @@ export const shown = (s: DuelState) => s.snap?.view ?? s.view
 const KEPT_VIEWS = 400
 
 const freshUi = (ui?: UiState): UiState => ({
-  selected: [], attackers: [], blocks: [], blocker: null, menu: null,
+  selected: [], attackers: [], blocks: [], blocker: null, menu: null, focus: null,
   hover: ui?.hover ?? null, zone: ui?.zone ?? null, showLog: ui?.showLog ?? true, big: ui?.big ?? null,
 })
 
@@ -92,7 +94,11 @@ export function createDuelStore(transport: DuelTransport) {
         views: [...s.views.slice(-(KEPT_VIEWS - 1)), { last: s.log.length ? s.log[s.log.length - 1].index : -1, view }],
       })),
       prompt: (prompt) => set({ prompt, ui: freshUi(get().ui) }),
-      log: (lines) => set((s) => ({ log: mergeLog(s.log, lines) })),
+      // The whole log sent again (from where the old one starts, or before) is a new game, the same one taken back
+      // (Ctrl+Z), or a reconnect: the views kept for the old log's lines may no longer match it.
+      log: (lines) => set((s) => (lines.length > 0 && s.log.length > 0 && lines[0].index <= s.log[0].index
+        ? { log: mergeLog(s.log, lines), views: [], snap: null }
+        : { log: mergeLog(s.log, lines) })),
       status: (status) => set({ status }),
       // The player's stops are kept in this browser: a new match starts with the ones they set last.
       stops: (stops) => {
@@ -118,7 +124,7 @@ export function createDuelStore(transport: DuelTransport) {
     },
     openZone: (zone: UiState['zone']) => ui({ zone }),
     toggleLog: () => ui({ showLog: !get().ui.showLog }),
-    closeMenu: () => ui({ menu: null }),
+    closeMenu: () => ui({ menu: null, focus: null }),
     /** Closes a card's menu or an open zone; whether there was one. */
     closeOverlays: () => {
       const { menu, zone } = get().ui
@@ -128,11 +134,24 @@ export function createDuelStore(transport: DuelTransport) {
     clearError: () => set({ error: null }),
 
     /** Priority: one of the listed actions. */
-    choose: (option: ActionOption) => answer({ index: option.index }),
-    /** Ctrl+Z: untap the land tapped by hand most recently, its mana leaving the pool. */
+    choose: (option: ActionOption) => {
+      if (option.disabled || option.index < 0) return
+      ui({ focus: null })
+      answer({ index: option.index })
+    },
+    /** Pointing at an option: its card stays lit, the rest step back; a half of a two-halved card is previewed. */
+    focusOption: (option: ActionOption | null) => {
+      if (!option || option.object == null) { ui({ focus: null }); return }
+      ui({ focus: option.object, hover: { object: option.object, face: option.face ?? undefined } })
+    },
+    /**
+     * Ctrl+Z: untap the land tapped by hand most recently, its mana leaving the pool; with none, in a debug match, take
+     * the game back to before the player's last action (whatever the bot did since is undone too).
+     */
     undoTap: () => {
       const untaps = get().prompt?.actions?.filter((x) => x.kind === 'untap') ?? []
       if (untaps.length) actions.choose(untaps[untaps.length - 1])
+      else if (get().status?.debug) void act(() => transport.undo())
     },
     pass: () => {
       const pass = get().prompt?.actions?.find((x) => x.kind === 'pass')
@@ -152,7 +171,9 @@ export function createDuelStore(transport: DuelTransport) {
       switch (prompt.kind) {
         case 'action': {
           const options = (prompt.actions ?? []).filter((x) => x.object === object.id)
-          if (options.length === 1) actions.choose(options[0])
+          const open = options.filter((x) => !x.disabled)
+          // A two-halved card always shows both halves (one that can't be cast, dimmed); otherwise one option is taken at once.
+          if (open.length === 1 && options.length === 1) actions.choose(open[0])
           else if (options.length > 1) ui({ menu: { object: object.id, x: at?.x ?? 200, y: at?.y ?? 200 } })
           break
         }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { faceOf, scanOf, useCard } from '../cards'
 import { sameTarget, useDuel, useDuelActions, shown } from '../store'
+import { useBlockPreview } from '../useBlockPreview'
 import type { ClockView, ObjectView, PlayerView } from '../types'
 import { Card } from './Card'
 import { ManaSymbol } from './Symbols'
@@ -25,6 +26,7 @@ function Clock({ clock }: { clock: ClockView | null }) {
 const MANA: [keyof PlayerView['pool'], string][] = [['w', '{W}'], ['u', '{U}'], ['b', '{B}'], ['r', '{R}'], ['g', '{G}'], ['c', '{C}']]
 
 export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean }) {
+  const preview = useBlockPreview()
   const view = useDuel(shown)
   const debug = useDuel((s) => s.status?.debug ?? false)
   const prompt = useDuel((s) => s.prompt)
@@ -43,6 +45,9 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
       </div>
       <div className="player-life">
         <span className="life">{player.life}</span>
+        {me && preview && preview.lifeAfter !== player.life ? (
+          <span className={`life-after${preview.lifeAfter <= 0 ? ' dead' : ''}`} title="Your life after combat, as the blocks stand">→ {preview.lifeAfter}</span>
+        ) : null}
         {player.poison ? <span className="poison" title="Poison counters">☠ {player.poison}</span> : null}
       </div>
       <div className="player-name">{player.name}</div>
@@ -69,7 +74,7 @@ export function Preview() {
   const object = useDuel((s) => (s.ui.hover?.object != null ? shown(s)?.objects.find((o) => o.id === s.ui.hover!.object) : undefined))
   const name = object && !object.hidden ? object.cardName ?? object.name : hover?.cardName
   const entry = useCard(name)
-  const face = faceOf(entry, object?.name ?? hover?.cardName, object?.backFace)
+  const face = faceOf(entry, hover?.face ?? object?.name ?? hover?.cardName, object?.backFace)
   const scan = scanOf(entry, face, object?.printing)
   const [failed, setFailed] = useState<string | null>(null)
   if (!hover || (!object && !hover.cardName) || object?.hidden) return <div className="preview empty" />

@@ -84,7 +84,13 @@ public sealed record TargetView(int? Object, int? Player, int? Ability = null);
 public sealed record StackItemView(int Id, int Controller, string Kind, int? Source, string SourceName, string CardName, string Text, IReadOnlyList<TargetView> Targets, int X);
 
 /// <summary>One thing a player with priority may do: <see cref="Kind"/> is pass, land, cast, activate or mana (a mana ability).</summary>
-public sealed record ActionOption(int Index, string Kind, int? Object, string Text, int MaxX = 0, bool Free = false, int Alternative = -1, bool Back = false, int AbilityIndex = -1);
+/// <remarks>
+/// <see cref="Face"/> and <see cref="Cost"/>: for a card with two halves that can be cast (a split card, a room, an
+/// adventure, a modal card), the half the option casts or plays and that half's mana cost. <see cref="Disabled"/>: a half
+/// that can't be cast now, listed so the card always shows both (its <see cref="Index"/> is -1; it can't be chosen).
+/// </remarks>
+public sealed record ActionOption(int Index, string Kind, int? Object, string Text, int MaxX = 0, bool Free = false, int Alternative = -1, bool Back = false, int AbilityIndex = -1,
+    string Face = null, string Cost = null, bool Disabled = false);
 
 public sealed record BlockOption(int Blocker, int Attacker);
 

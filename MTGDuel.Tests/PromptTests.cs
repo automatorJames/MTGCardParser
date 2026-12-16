@@ -50,14 +50,14 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.False(RecordedResponse.From(new DecisionResponse(Index: 2)).ToResponse().Cancel);
     }
 
-    /// <summary>A game on its first main phase with eight Mountains out and a Room (Glassworks // Shattered Yard) in hand.</summary>
-    Game WithRoomInHand(out ObjectId room)
+    /// <summary>A game on its first main phase with eight Mountains out (or as many as asked) and a Room (Glassworks // Shattered Yard) in hand.</summary>
+    Game WithRoomInHand(out ObjectId room, int mountains = 8)
     {
         var mountain = corpus.Catalog.Definition("Mountain");
         var deck = new Deck("A", Enumerable.Repeat(mountain, 30).ToImmutableList());
         var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
         game.Emit(new StepBegan(Step.Main1, P0));
-        foreach (var _ in Enumerable.Range(0, 8))
+        foreach (var _ in Enumerable.Range(0, mountains))
             Put(game, mountain, Zone.Battlefield);
         room = Put(game, corpus.Catalog.Definition("Glassworks // Shattered Yard"), Zone.Hand);
         return game;
@@ -108,5 +108,82 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Contains("Under the Skin", runnable);
         Assert.Contains("Growing Dread", runnable);
         Assert.DoesNotContain("Mysterious Tome // Chilling Chronicle", runnable);
+    }
+
+    [Fact]
+    public void A_two_halved_cards_casts_carry_each_halfs_name_and_cost()
+    {
+        var game = WithRoomInHand(out var room);
+        var prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, game.LegalActions(P0)));
+        var casts = prompt.Actions.Where(x => x.Object == room.Value).OrderBy(x => x.Face).ToList();
+        Assert.Equal(["Glassworks", "Shattered Yard"], casts.Select(x => x.Face));
+        Assert.All(casts, x => Assert.False(x.Disabled));
+        Assert.All(casts, x => Assert.StartsWith("{", x.Cost));
+    }
+
+    [Fact]
+    public void A_half_that_cant_be_cast_is_listed_disabled_and_choosing_it_does_nothing()
+    {
+        var game = WithRoomInHand(out var room, mountains: 0);
+        var decision = new ChooseAction(P0, game.LegalActions(P0));
+        var prompt = Prompts.ToPrompt(1, game.State, decision);
+        var halves = prompt.Actions.Where(x => x.Object == room.Value).ToList();
+        Assert.Equal(2, halves.Count);
+        Assert.All(halves, x => { Assert.True(x.Disabled); Assert.Equal(-1, x.Index); });
+        // Never sent by the client; were it, it's a pass, not a cast.
+        Assert.IsType<PassPriority>(decision.Options[Prompts.ToResponse(decision, new PromptAnswer(1, Index: -1)).Index]);
+    }
+
+    [Fact]
+    public void A_face_down_permanent_is_turned_up_by_name_never_by_number()
+    {
+        var game = WithRoomInHand(out _, mountains: 0);
+        var bears = Put(game, corpus.Catalog.Definition("Grizzly Bears"), Zone.Hand);
+        game.MoveToZone(bears, Zone.Library, P0, position: 0);
+        game.Manifest(bears, P0);
+        game.Emit(new ManaAdded(P0, Color.Green, 2));
+        var prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, game.LegalActions(P0)));
+        var turn = Assert.Single(prompt.Actions, x => x.Text.StartsWith("Turn"));
+        Assert.Equal("Turn Grizzly Bears face up ({1}{G})", turn.Text);
+        Assert.Equal(bears.Value, turn.Object);
+        Assert.DoesNotContain(prompt.Actions, x => x.Text.Contains('#'));
+    }
+
+    /// <summary>A first main phase with Mountains in hand, one played this turn, and the stop policy told the player just acted.</summary>
+    (Game Game, MTGDuel.Server.Play.StopPolicy Policy) JustPlayedALand(params string[] alsoInHand)
+    {
+        var mountain = corpus.Catalog.Definition("Mountain");
+        var deck = new Deck("A", Enumerable.Repeat(mountain, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        foreach (var name in alsoInHand)
+            Put(game, corpus.Catalog.Definition(name), Zone.Hand);
+        var land = game.LegalActions(P0).OfType<PlayLand>().First();
+        game.Take(land, P0);
+        var policy = new MTGDuel.Server.Play.StopPolicy();
+        policy.Answered(game.State, land);
+        return (game, policy);
+    }
+
+    [Fact]
+    public void With_nothing_left_to_do_after_playing_a_land_priority_is_passed()
+    {
+        var (game, policy) = JustPlayedALand();
+        Assert.True(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    [Fact]
+    public void With_a_spell_to_cast_after_playing_a_land_the_player_keeps_priority()
+    {
+        var (game, policy) = JustPlayedALand("Lightning Bolt");
+        Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    [Fact]
+    public void With_the_setting_off_the_player_keeps_priority_after_acting()
+    {
+        var (game, policy) = JustPlayedALand();
+        policy.Settings = policy.Settings with { SkipWhenNothingToDo = false };
+        Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
     }
 }

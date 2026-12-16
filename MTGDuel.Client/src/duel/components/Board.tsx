@@ -2,14 +2,17 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { sameTarget, useDuel, useDuelActions, type UiState, shown } from '../store'
 import type { ObjectView, PromptView } from '../types'
 import { Card, type Highlight } from './Card'
+import { useBlockPreview } from '../useBlockPreview'
 
 /** How a card should look given the prompt: something to click, a candidate, picked, attacking or blocking. */
 export function highlightOf(object: ObjectView, prompt: PromptView | null, ui: UiState): Highlight {
   if (!prompt) return null
   switch (prompt.kind) {
     case 'action':
+      // An option pointed at: its card alone stays lit.
+      if (ui.focus != null && object.id !== ui.focus) return 'dim'
       // Tapping for mana is always there for an untapped land; only other things to do light a card up.
-      if (prompt.actions?.some((x) => x.object === object.id && x.kind !== 'pass' && x.kind !== 'mana' && x.kind !== 'untap')) return 'playable'
+      if (prompt.actions?.some((x) => x.object === object.id && !x.disabled && x.kind !== 'pass' && x.kind !== 'mana' && x.kind !== 'untap')) return 'playable'
       // A land tapped by hand can be clicked again to untap it.
       return prompt.actions?.some((x) => x.object === object.id && (x.kind === 'mana' || x.kind === 'untap')) ? 'mana' : null
     case 'targets':
@@ -37,6 +40,9 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
   const ui = useDuel((s) => s.ui)
   const actions = useDuelActions()
   const highlight = highlightOf(object, prompt, ui)
+  // Declaring blockers: the damage this creature would take as the blocks stand, lethal in red.
+  const taking = useBlockPreview()?.damage.get(object.id)
+  const dies = taking != null && taking >= Math.max(0, (object.toughness ?? 0) - (object.damage ?? 0))
   const onClick = (e: MouseEvent) => {
     e.stopPropagation()
     actions.clickObject(object, { x: e.clientX, y: e.clientY })
@@ -51,6 +57,7 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
       style={{ width: object.tapped ? height : width, height: object.tapped ? width : height }}
     >
       <Card object={object} width={width} highlight={highlight} onClick={onClick} onHover={onHover} />
+      {taking ? <div className={`damage-preview${dies ? ' lethal' : ''}`} title={dies ? 'Would be destroyed' : 'Damage it would take'}>{taking}</div> : null}
     </div>
   )
 }

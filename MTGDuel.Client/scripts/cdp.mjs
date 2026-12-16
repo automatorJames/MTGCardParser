@@ -4,6 +4,7 @@
 //   node scripts/cdp.mjs goto http://localhost:5380/#/match/<id>/0
 //   node scripts/cdp.mjs eval "document.querySelectorAll('.card').length"
 //   node scripts/cdp.mjs click ".prompt-buttons .primary"
+//   node scripts/cdp.mjs mouse ".hand .card" "L+ R+ ? L- ? R-"   (real presses and releases; ? prints what $PROBE evaluates to)
 //   node scripts/cdp.mjs shot out.png [waitMs]
 //
 // Every command acts on the first page tab. Needs Node 22+ (global WebSocket).
@@ -59,6 +60,24 @@ try {
       console.log(`clicked ${arg} at ${Math.round(box.x)},${Math.round(box.y)}`)
       break
     }
+    case 'mouse': {
+      // Presses and releases at the element's centre through Chrome's input pipeline, so chords behave as a real mouse's
+      // do: "L+" presses left, "R-" releases right, "?" evaluates process.env.PROBE and prints it.
+      const box = await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(arg)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+      if (!box) throw new Error(`nothing matches ${arg}`)
+      const bit = { L: 1, R: 2 }
+      const name = { L: 'left', R: 'right' }
+      let held = 0
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y })
+      for (const step of (extra ?? '').split(/\s+/).filter(Boolean)) {
+        if (step === '?') { console.log(JSON.stringify(await evaluate(process.env.PROBE ?? 'null'))); continue }
+        const [b, sign] = [step[0], step[1]]
+        held = sign === '+' ? held | bit[b] : held & ~bit[b]
+        await send('Input.dispatchMouseEvent', { type: sign === '+' ? 'mousePressed' : 'mouseReleased', x: box.x, y: box.y, button: name[b], buttons: held, clickCount: 1 })
+        await sleep(150)
+      }
+      break
+    }
     case 'key':
       for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: arg, code: arg, windowsVirtualKeyCode: { F2: 113, F4: 115, F6: 117, Enter: 13, Escape: 27 }[arg] ?? 0 })
       await sleep(Number(extra ?? 600))
@@ -72,7 +91,7 @@ try {
       break
     }
     default:
-      console.log('commands: goto <url> [ms] | eval <js> | click <selector> [ms] | key <F2|Enter|...> [ms] | shot <file.png> [ms]')
+      console.log('commands: goto <url> [ms] | eval <js> | click <selector> [ms] | mouse <selector> <steps> | key <F2|Enter|...> [ms] | shot <file.png> [ms]')
   }
 } finally {
   ws.close()

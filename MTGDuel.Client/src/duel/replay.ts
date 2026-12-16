@@ -47,6 +47,7 @@ export class ReplayTransport implements DuelTransport {
   setPassMode() { return Promise.resolve() }
   concede() { return Promise.resolve() }
   setRevealAll() { return Promise.resolve() }
+  undo() { return Promise.resolve(false) }
   submitDeck() { return Promise.resolve(null) }
   leave() { return Promise.resolve() }
   reportBug(): Promise<never> { return Promise.reject(new Error('A replay has no live game to report on.')) }

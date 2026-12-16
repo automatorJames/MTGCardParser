@@ -101,6 +101,14 @@ public sealed partial class Game
         return card;
     }
 
+    /// <summary>
+    /// The printed cost to turn a face-down permanent face up, for showing to its controller: its morph, megamorph or
+    /// disguise cost, or a manifested creature card's mana cost (what changes it, as "morph costs cost {2} more", left out).
+    /// </summary>
+    public static ManaCost PrintedFaceUpMana(GameObject obj) =>
+        FaceUpKeyword(obj.Card) is { Cost: PayMana mana } ? ManaCost.Parse(string.Concat(mana.Symbols))
+            : obj.Chosen("Manifested") is not null && obj.Card.IsCreature ? obj.Card.ManaCost.WithX(0) : null;
+
     /// <summary>The mana to turn a face-down permanent face up: its morph, megamorph or disguise cost, or a manifested creature card's mana cost.</summary>
     ManaCost FaceUpMana(GameObject obj) =>
         FaceUpKeyword(obj.Card) is { Cost: PayMana mana } keyword

@@ -150,17 +150,34 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
   const showLog = useDuel((s) => s.ui.showLog)
   const matBrightness = useDuel((s) => s.matBrightness)
   const [menu, setMenu] = useState(false)
+  const settings = useRef<HTMLDivElement>(null)
+  const gear = useRef<HTMLButtonElement>(null)
+  // The settings panel closes on a press anywhere outside it (the ⚙ toggles it itself), or on Escape.
+  useEffect(() => {
+    if (!menu) return
+    const press = (e: globalThis.PointerEvent) => {
+      const target = e.target as Node
+      if (!settings.current?.contains(target) && !gear.current?.contains(target)) setMenu(false)
+    }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(false) } }
+    window.addEventListener('pointerdown', press, true)
+    window.addEventListener('keydown', key, true)
+    return () => {
+      window.removeEventListener('pointerdown', press, true)
+      window.removeEventListener('keydown', key, true)
+    }
+  }, [menu])
   return (
     <div className="rail-footer">
-      <button onClick={() => setMenu(!menu)} title="Settings">⚙</button>
+      <button ref={gear} onClick={() => setMenu(!menu)} title="Settings">⚙</button>
       <button onClick={actions.toggleLog} title="Game log" className={showLog ? 'on' : ''}>📜</button>
       {onReport ? <button onClick={(e) => { e.stopPropagation(); onReport() }} title="Report an issue: engine, bot or interface (F8)" className="report-bug">🐞</button> : null}
       {actions.transport.interactive ? <button onClick={() => { if (window.confirm('Concede this game?')) void actions.concede() }} title="Concede">🏳</button> : null}
       {onExit ? <button onClick={onExit} title="Leave">⏏</button> : null}
       {menu ? (
-        <div className="settings-menu" onClick={(e) => e.stopPropagation()}>
+        <div className="settings-menu" ref={settings} onClick={(e) => e.stopPropagation()}>
           <label><input type="checkbox" checked={stops?.autoPassOwnSpells ?? true} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Pass after casting my own spells</label>
-          <label><input type="checkbox" checked={stops?.skipWhenNothingToDo ?? true} onChange={(e) => actions.setStopOptions({ skipWhenNothingToDo: e.target.checked })} /> Skip stops when I can't do anything</label>
+          <label><input type="checkbox" checked={stops?.skipWhenNothingToDo ?? true} onChange={(e) => actions.setStopOptions({ skipWhenNothingToDo: e.target.checked })} /> Pass priority whenever I can't do anything</label>
           <label>Playmat brightness {matBrightness}%
             <input type="range" min={30} max={150} step={5} value={matBrightness} onChange={(e) => actions.setMatBrightness(Number(e.target.value))} />
           </label>
@@ -178,36 +195,51 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
 function useBigPreview() {
   const actions = useDuelActions()
   useEffect(() => {
+    // Mouse events, not pointer events: a pointer event fires "down" only for the first button of a chord (the second
+    // press is a pointermove), while mousedown and mouseup fire for each button. Left and right held together, pressed in
+    // either order, show the card large; it stays until both are released, in either order. Nothing that follows (the
+    // click of the left button, the context menu of the right) reaches the card.
     let showing = false
     let swallow = false
-    const down = (e: globalThis.PointerEvent) => {
-      if (e.buttons !== 3) return
-      const el = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-oid], [data-sid]') : null
+    const cardAt = (target: EventTarget | null) => {
+      const el = target instanceof Element ? target.closest<HTMLElement>('[data-oid], [data-sid]') : null
       const oid = el?.dataset.oid ?? el?.closest<HTMLElement>('[data-sid]')?.querySelector<HTMLElement>('[data-oid]')?.dataset.oid
       const named = el?.dataset.sid ? el.querySelector('.card-name')?.textContent ?? undefined : undefined
-      if (!oid && !named) return
-      showing = swallow = true
-      actions.showBig({ object: oid ? Number(oid) : undefined, cardName: oid ? undefined : named, x: e.clientX, y: e.clientY })
+      return oid || named ? { object: oid ? Number(oid) : undefined, cardName: oid ? undefined : named } : null
     }
-    const up = (e: globalThis.PointerEvent) => {
-      if (!showing || e.buttons !== 0) return
+    const down = (e: MouseEvent) => {
+      if ((e.buttons & 3) !== 3 || showing) return
+      const card = cardAt(e.target)
+      if (!card) return
+      showing = swallow = true
+      e.preventDefault()
+      actions.showBig({ ...card, x: e.clientX, y: e.clientY })
+    }
+    const up = (e: MouseEvent) => {
+      if (!swallow) return
+      e.stopPropagation()
+      if ((e.buttons & 3) !== 0) return
+      if (showing) actions.showBig(null)
       showing = false
-      actions.showBig(null)
-      // The click that follows the release isn't a click on the card.
+      // The click (or context menu) that follows the last release isn't one on the card.
       window.setTimeout(() => { swallow = false }, 0)
     }
-    const click = (e: MouseEvent) => {
+    const eat = (e: MouseEvent) => {
       if (!swallow) return
       e.stopPropagation()
       e.preventDefault()
     }
-    window.addEventListener('pointerdown', down, true)
-    window.addEventListener('pointerup', up, true)
-    window.addEventListener('click', click, true)
+    window.addEventListener('mousedown', down, true)
+    window.addEventListener('mouseup', up, true)
+    window.addEventListener('click', eat, true)
+    window.addEventListener('auxclick', eat, true)
+    window.addEventListener('contextmenu', eat, true)
     return () => {
-      window.removeEventListener('pointerdown', down, true)
-      window.removeEventListener('pointerup', up, true)
-      window.removeEventListener('click', click, true)
+      window.removeEventListener('mousedown', down, true)
+      window.removeEventListener('mouseup', up, true)
+      window.removeEventListener('click', eat, true)
+      window.removeEventListener('auxclick', eat, true)
+      window.removeEventListener('contextmenu', eat, true)
     }
   }, [actions])
 }

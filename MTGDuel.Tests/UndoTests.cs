@@ -1,0 +1,132 @@
+using System.Collections.Concurrent;
+using MTGDuel.Server.Bots;
+using MTGDuel.Server.Play;
+using MTGDuel.Server.Views;
+using Xunit;
+
+namespace MTGDuel.Tests;
+
+/// <summary>
+/// Ctrl+Z in a debug match: the game goes back to before the human's last action of their own, the bot's actions since
+/// undone with it. The same game is started again from its seed and every answer replayed up to that one, which the
+/// human is asked again; the log is sent again from its first line.
+/// </summary>
+public sealed class UndoTests(Corpus corpus) : IClassFixture<Corpus>
+{
+    const string Burn = "30 Mountain\n30 Lightning Bolt";
+
+    /// <summary>Plays the first land it can, then at the next prompt asks to undo, and records what it's asked after.</summary>
+    sealed class UndoingHuman(bool undo = true) : IMatchSink
+    {
+        public readonly ManualResetEventSlim Rewound = new();
+        public readonly ManualResetEventSlim Done = new();
+        public readonly ConcurrentQueue<string> Notes = new();
+        public PromptView Before, After;
+        public SeatView ViewBefore, ViewAfter;
+        public bool? Accepted;
+        public int FirstLineAfterUndo = -1, FirstLine = -1;
+        SeatView _view;
+        int _stage;
+
+        public void View(Match match, int seat, SeatView view) => _view = view;
+        public void Status(Match match, MatchStatus status)
+        {
+            if (status.Phase is "over" or "error")
+                Done.Set();
+        }
+
+        public void Log(Match match, int seat, IReadOnlyList<LogLine> lines)
+        {
+            Notes.Enqueue($"stage {_stage}: lines {lines.FirstOrDefault()?.Index}..{lines.LastOrDefault()?.Index} ({lines.Count})");
+            if (FirstLine < 0 && lines.Count > 0)
+                FirstLine = lines[0].Index;
+            if (_stage == 2 && FirstLineAfterUndo < 0 && lines.Count > 0)
+                FirstLineAfterUndo = lines[0].Index;
+        }
+
+        public void Prompt(Match match, int seat, PromptView prompt)
+        {
+            if (prompt is null)
+                return;
+            var human = match.Human(seat);
+            if (_stage == 0 && prompt.Kind == "action" && prompt.Actions.FirstOrDefault(x => x.Kind == "land") is { } land)
+            {
+                (Before, ViewBefore, _stage) = (prompt, _view, 1);
+                human.Answer(new PromptAnswer(prompt.Seq, Index: land.Index));
+                return;
+            }
+            if (_stage == 1 && undo)
+            {
+                _stage = 2;
+                Accepted = match.Undo(seat);
+                Notes.Enqueue($"undo asked at {prompt.Kind}: {prompt.Text}");
+                if (Accepted == true)
+                    return;
+            }
+            if (_stage == 2 && prompt.Kind == "action")
+            {
+                (After, ViewAfter, _stage) = (prompt, _view, 3);
+                Rewound.Set();
+                match.Concede(seat);
+                return;
+            }
+            if (_stage == 1 && !undo)
+            {
+                Accepted = match.Undo(seat);
+                Rewound.Set();
+                match.Concede(seat);
+                return;
+            }
+            human.Answer(prompt.Kind switch
+            {
+                "action" => new PromptAnswer(prompt.Seq, Index: prompt.Actions.First(x => x.Kind == "pass").Index),
+                "mulligan" => new PromptAnswer(prompt.Seq, Yes: true),
+                "targets" or "bottom" => new PromptAnswer(prompt.Seq, Targets: prompt.Candidates.Take(prompt.Min).ToList()),
+                "blockers" => new PromptAnswer(prompt.Seq, Blocks: []),
+                "attackers" => new PromptAnswer(prompt.Seq, Objects: []),
+                _ => new PromptAnswer(prompt.Seq),
+            });
+        }
+    }
+
+    Match Start(IMatchSink sink, bool debug)
+    {
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, null, Burn), new SeatSetup("Bot", false, new BotSpec("heuristic"), null, Burn)],
+            Seed: 21, Mulligans: false, Debug: debug);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test");
+        match.Start();
+        return match;
+    }
+
+    static int MyLands(SeatView view) => view.Objects.Count(o => o.Zone == "Battlefield" && o.Controller == view.Viewer && o.Name == "Mountain");
+    static int MyHand(SeatView view) => view.Objects.Count(o => o.Zone == "Hand" && o.Owner == view.Viewer);
+
+    [Fact]
+    public void Undo_takes_the_game_back_to_before_the_humans_last_action()
+    {
+        var sink = new UndoingHuman();
+        var match = Start(sink, debug: true);
+        Assert.True(sink.Rewound.Wait(TimeSpan.FromMinutes(2)), string.Join("; ", sink.Notes));
+        Assert.True(sink.Accepted);
+        // The same prompt as before the land was played, the land back in hand and not on the battlefield.
+        Assert.Equal(sink.Before.Text, sink.After.Text);
+        Assert.Contains(sink.After.Actions, x => x.Kind == "land");
+        Assert.Equal(MyLands(sink.ViewBefore), MyLands(sink.ViewAfter));
+        Assert.Equal(MyHand(sink.ViewBefore), MyHand(sink.ViewAfter));
+        Assert.Equal(sink.ViewBefore.Turn, sink.ViewAfter.Turn);
+        // The log is sent again from its first line.
+        Assert.True(sink.FirstLineAfterUndo == sink.FirstLine, string.Join("\n", sink.Notes));
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(1)));
+        match.Close();
+    }
+
+    [Fact]
+    public void Outside_a_debug_match_there_is_no_undo()
+    {
+        var sink = new UndoingHuman(undo: false);
+        var match = Start(sink, debug: false);
+        Assert.True(sink.Rewound.Wait(TimeSpan.FromMinutes(2)));
+        Assert.False(sink.Accepted);
+        match.Close();
+    }
+}

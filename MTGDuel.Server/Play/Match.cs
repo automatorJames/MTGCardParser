@@ -70,6 +70,10 @@ public sealed class Match
     int? _resolving;
     readonly Dictionary<int, List<LogLine>> _lines = new();
     readonly Dictionary<int, SeatView> _views = new();
+    // Every answer given in the game being played, in order, so it can be replayed up to a point (Ctrl+Z in a debug
+    // match); and while replaying, the answers still to give.
+    readonly List<(int Seat, DecisionResponse Response, bool Automatic)> _answered = [];
+    readonly Queue<(int Seat, DecisionResponse Response, bool Automatic)> _replay = new();
     readonly IReadOnlyList<Deck> _botDeckModel;
 
     public string Id { get; } = Guid.NewGuid().ToString("N")[..10];
@@ -201,13 +205,9 @@ public sealed class Match
         _seatOfPlayer = [firstSeat, 1 - firstSeat];
         _published = 0;
         _game = null;
-        _skipped.Clear();
-        _stackSources.Clear();
-        lock (_lines)
-        {
-            _lines.Clear();
-            _views.Clear();
-        }
+        _answered.Clear();
+        _replay.Clear();
+        ResetPublished();
         var order = _seatOfPlayer.Select(i => _seats[i]).ToList();
         var decks = order.Select(s => new Deck(s.Name, _catalog.Cards(_main[s.Index]))).ToList();
         foreach (var seat in _seats)
@@ -230,10 +230,36 @@ public sealed class Match
         string reason;
         try
         {
-            // Start already asks for decisions (mulligans), which hand the seats the game before it's returned here.
-            _game = Game.Start(decks, order, seed, startingLife: _setup.StartingLife, mulligans: _setup.Mulligans);
-            _game.TapsForManaByHand = header.TapsForManaByHand.Select(p => new PlayerId(p)).ToImmutableHashSet();
-            _game.Run(_settings.MaxTurns);
+            while (true)
+            {
+                try
+                {
+                    // Start already asks for decisions (mulligans), which hand the seats the game before it's returned here.
+                    _game = Game.Start(decks, order, seed, startingLife: _setup.StartingLife, mulligans: _setup.Mulligans);
+                    _game.TapsForManaByHand = header.TapsForManaByHand.Select(p => new PlayerId(p)).ToImmutableHashSet();
+                    _game.Run(_settings.MaxTurns);
+                    break;
+                }
+                catch (GameRewound)
+                {
+                    // The same game again from the same seed, every answer replayed up to the human's last one of their
+                    // own, which they're asked again; the bots think afresh from there.
+                    var cut = _answered.FindLastIndex(x => _seats[x.Seat].IsHuman && !x.Automatic);
+                    var replay = _answered.Take(Math.Max(0, cut)).ToList();
+                    _answered.Clear();
+                    _replay.Clear();
+                    foreach (var answer in replay)
+                        _replay.Enqueue(answer);
+                    foreach (var seat in _seats)
+                        (seat as BotSeat)?.NewGame();
+                    ResetPublished();
+                    lock (_writerLock)
+                    {
+                        _writer.Dispose();
+                        _writer = new GameLogWriter(_settings.LogsFolder, header);
+                    }
+                }
+            }
             var ended = _game?.Log.OfType<GameEnded>().LastOrDefault();
             winnerSeat = _game?.State.Winner is { } w ? _seatOfPlayer[w.Value] : null;
             reason = ended?.Reason ?? "ended";
@@ -260,6 +286,49 @@ public sealed class Match
         foreach (var seat in _seats)
             seat.Clock?.Stop();
         return new GameResult(_gameNumber, winnerSeat, reason, _game?.State.Turn ?? 0, _writer.Path);
+    }
+
+    /// <summary>What's been shown of the game, forgotten: the next publish sends its whole log again (from line 0, which the client takes as a new log).</summary>
+    void ResetPublished()
+    {
+        _published = 0;
+        _skipped.Clear();
+        _stackSources.Clear();
+        lock (_lines)
+        {
+            _lines.Clear();
+            _views.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Debug: takes the game back to before <paramref name="seat"/>'s last action of its own (not one made for it), undoing
+    /// whatever the bot did since. False when there's nothing to take back or the match isn't a debug match.
+    /// </summary>
+    public bool Undo(int seat)
+    {
+        if (!_setup.Debug || _phase != "playing" || _seats.ElementAtOrDefault(seat) is not HumanSeat human)
+            return false;
+        lock (_answered)
+            if (!_answered.Any(x => x.Seat == seat && !x.Automatic))
+                return false;
+        human.Rewind();
+        return true;
+    }
+
+    /// <summary>While a rewound game is replayed: the answer this seat gave before.</summary>
+    internal bool Replayed(Seat seat, out DecisionResponse response, out bool automatic)
+    {
+        if (_replay.Count == 0)
+        {
+            (response, automatic) = (null, false);
+            return false;
+        }
+        var next = _replay.Dequeue();
+        if (next.Seat != seat.Index)
+            throw new InvalidOperationException($"The replay went astray: seat {seat.Index} was asked where seat {next.Seat} answered.");
+        (response, automatic) = (next.Response, next.Automatic);
+        return true;
     }
 
     /// <summary>Ends the match: a human seat abandons the game it's in (a concession when <paramref name="seat"/> is given).</summary>
@@ -289,6 +358,8 @@ public sealed class Match
     {
         var state = game.State;
         var player = decision.Player;
+        lock (_answered)
+            _answered.Add((seat.Index, response, automatic));
         var prompt = Prompts.ToPrompt(++_logSeq, state, decision);
         var choices = prompt.Actions?.Count ?? prompt.Candidates?.Count ?? prompt.Choices?.Count ?? prompt.Attackers?.Count ?? prompt.Blocks?.Count ?? 2;
         var observation = !automatic && choices > 1 ? ViewProjector.Project(state, player, Context()) : null;

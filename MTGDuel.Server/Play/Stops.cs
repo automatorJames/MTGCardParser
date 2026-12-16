@@ -56,8 +56,10 @@ public sealed class StopPolicy
             return true;
         if (top is not null && top.Controller == me)
             return newTop && _justActed ? Settings.AutoPassOwnSpells : !_justActed;
+        // Having just acted (played a land, say), the player gets priority back to do more, unless there's nothing more
+        // they can do: then, skipping, it's passed for them (a Plains on turn one with no one-mana white spell ends the turn).
         if (_justActed)
-            return false;
+            return Settings.SkipWhenNothingToDo && onlyPass;
         if (top is not null)
             return true;
         return !Settings.StopsAt(state.Step, state.ActivePlayer == me) || Settings.SkipWhenNothingToDo && onlyPass;
