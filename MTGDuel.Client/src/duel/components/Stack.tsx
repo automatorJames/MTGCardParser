@@ -13,7 +13,10 @@ function StackCard({ item, width, top }: { item: StackItemView; width: number; t
   const mine = item.controller === view?.viewer
   const named = (t: { object?: number | null; player?: number | null }) =>
     t.player != null ? view?.players.find((p) => p.id === t.player)?.name : view?.objects.find((o) => o.id === t.object)?.name ?? 'a card'
-  const hover = (on: boolean) => actions.hover(on ? (object ? { object: object.id } : item.cardName ? { cardName: item.cardName } : null) : null)
+  const hover = (on: boolean) => {
+    actions.hover(on ? (object ? { object: object.id } : item.cardName ? { cardName: item.cardName } : null) : null)
+    actions.hoverStack(on ? item.id : null)
+  }
   const ability = item.kind !== 'Spell'
   // As a target: a spell is its card, an ability its place on the stack.
   const prompt = useDuel((s) => s.prompt)
@@ -46,10 +49,13 @@ function StackCard({ item, width, top }: { item: StackItemView; width: number; t
  */
 export function StackView({ height }: { height: number }) {
   const stack = useDuel((s) => shown(s)?.stack)
+  const fieldWidth = useDuel((s) => s.fieldCardWidth)
+  const cardSize = useDuel((s) => s.prefs.cardSize)
   if (!stack?.length) return null
-  // Each card under the top shows its name bar; the top card is shown whole. Smaller as the stack grows.
+  // Each card under the top shows its name bar; the top card is shown whole. As large as the battlefield's cards, and
+  // smaller only where the cascade wouldn't fit the table's height.
   const peek = 30
-  const width = Math.floor(Math.max(90, Math.min(190, (height * 0.8 - peek * (stack.length - 1)) / TALL)))
+  const width = Math.floor(Math.max(90, Math.min(fieldWidth || cardSize, (height * 0.95 - 24 - peek * (stack.length - 1)) / TALL)))
   return (
     <div className="stack-view">
       <div className="stack-heading">Stack · {stack.length}</div>

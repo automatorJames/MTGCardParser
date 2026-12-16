@@ -210,6 +210,50 @@ def faces_of(card):
     return result
 
 
+TOKEN_LAYOUTS = {"token", "double_faced_token"}
+
+
+def tokens_of(cards):
+    """
+    Token art by token name: one printing for each kind of token (its colors, power and toughness), the newest English
+    paper printing with art, as {name: [{colors, power, toughness, typeLine, set, number, art}]}, and the art crops to
+    download (url, path under the root). The duel screen draws a token with the art of the kind that matches it best.
+    """
+    best = {}
+    for card in cards:
+        if card.get("layout") not in TOKEN_LAYOUTS or card.get("lang", "en") != "en" or card.get("digital"):
+            continue
+        faces = card.get("card_faces") if card.get("layout") == "double_faced_token" else None
+        for index, face in enumerate(faces or [card]):
+            uris = face.get("image_uris") or (card.get("image_uris") if faces is None else None)
+            if not uris or "art_crop" not in uris or not face.get("name"):
+                continue
+            colors = face.get("colors") if face.get("colors") is not None else card.get("colors") or []
+            key = (face["name"], tuple(sorted(colors)), face.get("power"), face.get("toughness"))
+            if key not in best or card.get("released_at", "") > best[key][0].get("released_at", ""):
+                best[key] = (card, face, index if faces else None, uris)
+    tokens, downloads = {}, []
+    for (name, colors, power, toughness), (card, face, side, uris) in sorted(best.items(), key=lambda x: (x[0][0], x[0][1], x[0][2] or "", x[0][3] or "")):
+        suffix = "" if side is None else f"-{side}"
+        art = f"art/tokens/{card['id']}{suffix}.jpg"
+        tokens.setdefault(name, []).append({
+            "colors": list(colors), "power": power, "toughness": toughness, "typeLine": face.get("type_line", ""),
+            "set": card["set"], "number": card["collector_number"], "art": art,
+        })
+        downloads.append((uris["art_crop"], art))
+    return tokens, downloads
+
+
+def try_save(item, limiter):
+    url, path = item
+    try:
+        save(path, fetch(url, limiter))
+        return True
+    except Exception as e:  # noqa: BLE001 - one image failing doesn't stop the rest
+        print(f"  failed {url}: {e}", flush=True)
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("names", nargs="+")
@@ -221,12 +265,15 @@ def main():
     parser.add_argument("--original-only", action="store_true", help="only each card's original printing, not its other versions")
     parser.add_argument("--min-free-gb", type=float, default=8.0, help="stop downloading when the disk has less free space than this")
     parser.add_argument("--offline", action="store_true", help="rebuild catalog.json and sets.json from the cached bulk file only (no requests, no images)")
+    parser.add_argument("--tokens-only", action="store_true", help="only write tokens.json and download the token art, from the cached bulk file")
     args = parser.parse_args()
     if args.offline:
         args.no_images = True
+    if args.tokens_only:
+        args.offline = True
 
     root = args.root
-    for sub in ("art", "scans", "symbols", "bulk"):
+    for sub in ("art", "art/tokens", "scans", "symbols", "bulk"):
         os.makedirs(os.path.join(root, sub), exist_ok=True)
     api = RateLimiter(8)
 
@@ -261,6 +308,19 @@ def main():
             cards = json.load(f)
     print(f"{len(cards)} printings in default_cards", flush=True)
 
+    tokens, token_art = tokens_of(cards)
+    with open(os.path.join(root, "tokens.json"), "w", encoding="utf-8") as f:
+        json.dump(tokens, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"tokens: {sum(len(x) for x in tokens.values())} kinds of {len(tokens)} names", flush=True)
+    if args.tokens_only:
+        todo = [(url, os.path.join(root, art)) for url, art in token_art if not os.path.exists(os.path.join(root, art))]
+        print(f"{len(token_art)} token images, {len(todo)} to download", flush=True)
+        images = RateLimiter(args.rate)
+        with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
+            failed = [x for x, ok in zip(todo, pool.map(lambda item: try_save(item, images), todo)) if not ok]
+        print(f"done: {len(todo) - len(failed)} downloaded, {len(failed)} failed", flush=True)
+        return
+
     printings = pick_printings(cards)
     versions = {} if args.original_only else versions_of(cards)
     sets, printed_in = sets_of(cards)
@@ -275,7 +335,8 @@ def main():
         if " // " in card["name"]:
             by_name.setdefault(normalize(card["name"].replace(" // ", "/")), card)
 
-    catalog, missing, downloads, later = {}, [], [], []
+    catalog, missing, later = {}, [], []
+    downloads = [(url, os.path.join(root, art)) for url, art in token_art]
     for name in names:
         card = by_name.get(normalize(name)) or by_name.get(normalize(name.split(" // ")[0]))
         if card is None:

@@ -128,7 +128,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   }
 
   return (
-    <div className="modal-backdrop">
+    <div className="modal-backdrop report-backdrop">
       <div className="modal bug-report" onClick={(e) => e.stopPropagation()} style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
         onKeyDown={(e) => {
           e.stopPropagation()

@@ -293,6 +293,8 @@
 .toast.error { background: #5a1414; border: 1px solid var(--bad); }
 .toast.note { background: #1d3a24; border: 1px solid var(--good); }
 .bug-report { width: 620px; }
+/* The report dialog opens at the left, over the rail, leaving the table it's about in view. */
+.report-backdrop { justify-content: flex-start; padding-left: 24px; }
 .bug-report input, .bug-report select, .bug-report textarea { width: 100%; }
 .report-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
 .report-kind { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; }
@@ -356,3 +358,11 @@
 .log-line { position: relative; }
 .log-ask { display: none; position: absolute; right: 2px; top: 0; font-size: 10px; padding: 0 5px; border-radius: 3px; background: #2d220c; border: 1px solid var(--accent); color: var(--accent); cursor: pointer; }
 .log-line:hover .log-ask { display: block; }
+
+/* A Room on the battlefield: its scan turned a quarter clockwise (the first door on the left), each locked door shaded with a lock. */
+.room-card { position: relative; overflow: hidden; border-radius: calc(var(--w) * 0.045); background: #000; }
+.room-scan { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); pointer-events: none; }
+.room-locked { position: absolute; top: 0; bottom: 0; width: 50%; display: flex; align-items: center; justify-content: center; background: rgba(8, 10, 14, 0.55); }
+.room-locked.first { left: 0; }
+.room-locked.second { right: 0; }
+.room-lock { font-size: calc(var(--w) * 0.3); filter: drop-shadow(0 1px 3px #000); }

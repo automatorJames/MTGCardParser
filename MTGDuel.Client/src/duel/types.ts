@@ -77,6 +77,8 @@ export interface ObjectView {
   skipped?: string[] | null
   /** The cards this permanent exiled until it leaves the battlefield, still in exile: shown under it. */
   holding?: number[] | null
+  /** A Room on the battlefield: whether its first door, then its second, is unlocked. */
+  doors?: boolean[] | null
 }
 
 export interface TargetView { object?: number | null; player?: number | null; ability?: number | null }

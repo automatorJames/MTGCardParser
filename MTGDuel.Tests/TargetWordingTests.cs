@@ -153,6 +153,23 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void A_rooms_view_says_which_doors_are_unlocked()
+    {
+        var (game, _, _, _, _) = ShelteredByGhosts();
+        var room = Put(game, corpus.Catalog.Definition("Surgical Suite // Hospital Room"), P0, Zone.Battlefield);
+        var context = new ViewProjector.Context("m", 1, p => p.Value, _ => null, new Dictionary<ObjectId, List<string>>());
+        IReadOnlyList<bool> Doors() => ViewProjector.Project(game.State, P1, context).Objects.Single(x => x.Id == room.Value).Doors!;
+        // Neither door open (put onto the battlefield without being cast); then the first half's, as when it's cast; then both.
+        Assert.Equal([false, false], Doors());
+        game.Emit(new ChoiceRecorded(room, Game.DoorsChoice, "Front"));
+        Assert.Equal([true, false], Doors());
+        game.Emit(new ChoiceRecorded(room, Game.DoorsChoice, "Both"));
+        Assert.Equal([true, true], Doors());
+        // Anything else has no doors.
+        Assert.Null(ViewProjector.Project(game.State, P1, context).Objects.First(x => x.Name == "Plains").Doors);
+    }
+
+    [Fact]
     public void A_log_line_carries_its_step_its_targets_and_its_card_names()
     {
         var (game, _, aura, _, theirs) = ShelteredByGhosts();

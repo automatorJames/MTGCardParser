@@ -3,6 +3,7 @@ import { sameTarget, useDuel, useDuelActions, type UiState, shown } from '../sto
 import type { ObjectView, PromptView } from '../types'
 import { Card, type Highlight } from './Card'
 import { useBlockPreview } from '../useBlockPreview'
+import { sideOf } from '../sides'
 
 /** How a card should look given the prompt: something to click, a candidate, picked, attacking or blocking. */
 export function highlightOf(object: ObjectView, prompt: PromptView | null, ui: UiState): Highlight {
@@ -51,13 +52,14 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
     actions.clickObject(object, { x: e.clientX, y: e.clientY })
   }
   const onHover = (on: boolean) => actions.hover(on ? { object: object.id } : null)
-  // A tapped card turns sideways, so its slot is as wide as the card is tall.
+  // A tapped card turns sideways, and a Room lies sideways, so its slot is as wide as the card is tall.
   const height = Math.round(width * 1.395)
+  const wide = sideways(object)
   return (
     <div
-      className={`card-slot ${object.tapped ? 'tapped' : ''}`}
+      className={`card-slot ${object.tapped && !isRoom(object) ? 'tapped' : ''}`}
       data-oid={object.id}
-      style={{ width: object.tapped ? height : width, height: object.tapped ? width : height }}
+      style={{ width: wide ? height : width, height: wide ? width : height }}
     >
       <Card object={object} width={width} highlight={highlight} onClick={onClick} onHover={onHover} />
       {taking ? <div className={`damage-preview${dies ? ' lethal' : ''}`} title={dies ? 'Would be destroyed' : 'Damage it would take'}>{taking}</div> : null}
@@ -69,6 +71,11 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
  * Permanents in MTGO's two rows: lands at the back, everything else in front; attachments ride on their host, and so
  * do the cards a permanent exiled until it leaves (from <paramref name="all"/>, dimmed: they're in exile).
  */
+/** A Room the player can see, drawn lying sideways with its two doors. */
+const isRoom = (o: ObjectView) => !!o.doors && !o.hidden
+/** Whether a card takes a sideways slot: tapped, or a Room. */
+const sideways = (o: ObjectView) => o.tapped || isRoom(o)
+
 function rows(objects: ObjectView[], all: ObjectView[]) {
   const attached = new Map<number, ObjectView[]>()
   const loose: ObjectView[] = []
@@ -109,7 +116,7 @@ const pileKey = (group: ObjectView[]) => `${group[0].cardName}-${Math.min(...gro
 
 /** How far a pile reaches past its last card: a tapped land behind is wider than the untapped ones over it. */
 function overhang(group: ObjectView[], width: number) {
-  const reach = (o: ObjectView, i: number) => i * PILE_STEP + (o.tapped ? width * TALL : width)
+  const reach = (o: ObjectView, i: number) => i * PILE_STEP + (sideways(o) ? width * TALL : width)
   return Math.max(0, Math.max(...group.map(reach)) - reach(group[group.length - 1], group.length - 1))
 }
 
@@ -129,7 +136,7 @@ function rowWidth(groups: ObjectView[][], attached: Map<number, ObjectView[]>, s
   let a = Math.max(0, groups.length - 1) * GAP + (split > 0 && split < groups.length ? SPLIT : 0)
   let b = 0
   for (const group of groups) {
-    b += group.some((x) => x.tapped) ? TALL : 1
+    b += group.some(sideways) ? TALL : 1
     a += (group.length - 1) * PILE_STEP + (attached.get(group[0].id)?.length ?? 0) * ATTACH_STEP
   }
   return { a, b }
@@ -143,7 +150,7 @@ function Row({ groups, attached, width, split = 0 }: { groups: ObjectView[][]; a
         <div key={pileKey(group)} className={`bf-group${g === split && split > 0 ? ' bf-split' : ''}`} style={{ marginRight: overhang(group, width), marginLeft: g === split && split > 0 ? SPLIT : undefined }}>
           {group.map((o, i) => (
             // Each card starts a step to the right of the one behind it, whatever their widths.
-            <div key={o.id} className="bf-host" style={{ marginLeft: i === 0 ? 0 : -(group[i - 1].tapped ? width * TALL : width) + PILE_STEP }}>
+            <div key={o.id} className="bf-host" style={{ marginLeft: i === 0 ? 0 : -(sideways(group[i - 1]) ? width * TALL : width) + PILE_STEP }}>
               {(attached.get(o.id) ?? []).map((a, j) => (
                 <div key={a.id} className={`bf-attachment${a.zone === 'Battlefield' ? '' : ' bf-held'}`} title={a.zone === 'Battlefield' ? undefined : `Exiled by ${o.name ?? 'this'} until it leaves the battlefield`} style={{ marginBottom: -width * 1.15, marginLeft: (j + 1) * ATTACH_STEP }}>
                   <CardSlot object={a} width={width} />
@@ -162,7 +169,9 @@ function Row({ groups, attached, width, split = 0 }: { groups: ObjectView[][]; a
 export function Battlefield({ player, mirrored }: { player: number; mirrored: boolean }) {
   const objects = useDuel((s) => shown(s)?.objects)
   const priority = useDuel((s) => { const v = shown(s); return !!v && !v.over && v.priorityPlayer === player })
-  const mine = useMemo(() => (objects ?? []).filter((o) => o.zone === 'Battlefield' && o.controller === player && !o.phasedOut), [objects, player])
+  // What this side shows: its permanents, with whatever is attached to them, whoever controls that (an opponent's aura
+  // on one of them lies under it here, as on MTGO); what's attached to the other side's permanents goes there.
+  const mine = useMemo(() => sideOf(objects ?? [], player), [objects, player])
   const { lands, front, creatures, attached } = rows(mine, objects ?? [])
   const cardSize = useDuel((s) => s.prefs.cardSize)
   const box = useRef<HTMLDivElement>(null)

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { printingUrl } from '../decks/printings'
 import type { CardEntry, CardFace } from './types'
+import { tokenArtFor, type TokenIndex } from './tokens'
 
 // The card catalog, fetched by name as cards come into view and kept for the page's life. A name the server
 // doesn't know (a token, a card missing from the art sync) is remembered as null so it isn't asked for again.
@@ -78,4 +79,30 @@ export function scanOf(entry: CardEntry | null | undefined, face: CardFace | und
   if (printing && entry) return printingUrl(printing, 'scan', imageIndex(entry, face))
   const scan = face?.scan ?? entry?.faces[0]?.scan
   return scan ? `/assets/${scan}` : undefined
+}
+
+// Token art, fetched once when the first token is drawn.
+let tokenIndex: TokenIndex | null | undefined
+const tokenListeners = new Set<() => void>()
+const subscribeTokens = (listener: () => void) => {
+  tokenListeners.add(listener)
+  return () => { tokenListeners.delete(listener) }
+}
+
+function loadTokens() {
+  if (tokenIndex !== undefined) return
+  tokenIndex = null
+  fetch('/assets/tokens.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((x: TokenIndex) => {
+    tokenIndex = x
+    tokenListeners.forEach((l) => l())
+  })
+}
+
+/** A token's art (a URL), from Scryfall's printings of tokens of its name; null while loading or when there's none. */
+export function useTokenArt(token: Parameters<typeof tokenArtFor>[1] | null | undefined): string | null {
+  const index = useSyncExternalStore(subscribeTokens, () => tokenIndex)
+  if (!token) return null
+  if (index === undefined) loadTokens()
+  const art = index ? tokenArtFor(index, token) : null
+  return art ? `/assets/${art}` : null
 }

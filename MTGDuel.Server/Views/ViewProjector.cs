@@ -56,6 +56,17 @@ public static class ViewProjector
             _ => !obj.FaceDown || obj.Controller == viewer || obj.IsKnownTo(viewer),
         };
 
+    /// <summary>A Room's doors, the first half's then the second's: whether each is unlocked. Null for anything else.</summary>
+    public static IReadOnlyList<bool> Doors(GameObject obj)
+    {
+        if ((obj.FrontFace ?? obj.Card).Layout != CardLayout.Room)
+            return null;
+        var both = Game.FullyUnlocked(obj);
+        var one = Game.UnlockedDoorsOf(obj) == 1;
+        // The half cast is the one unlocked: the second when the room shows its back.
+        return [both || one && !obj.Transformed, both || one && obj.Transformed];
+    }
+
     static ObjectView View(GameState state, GameObject obj, PlayerId viewer, Context context, bool revealAll)
     {
         if (!revealAll && !Visible(state, obj, viewer))
@@ -127,7 +138,8 @@ public static class ViewProjector
             PhasedOut: obj.PhasedOut,
             Skipped: context.Skipped.TryGetValue(obj.Id, out var skipped) ? skipped : null,
             Printing: obj.IsToken ? null : context.PrintingOf?.Invoke(obj.Owner, cardName),
-            Holding: obj.Zone == Zone.Battlefield ? Holding(state, obj) : null);
+            Holding: obj.Zone == Zone.Battlefield ? Holding(state, obj) : null,
+            Doors: obj.Zone == Zone.Battlefield ? Doors(obj) : null);
     }
 
     /// <summary>

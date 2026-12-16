@@ -154,6 +154,10 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
         // usual automatic mana) rather than asking a question whose answer is all but always yes.
         if (decision is YesNo { Ward: true })
             return (new DecisionResponse(Yes: true), true);
+        // One option is no choice: a modal spell whose other modes have nothing to target ("counter target spell" with
+        // none on the stack) has its one possible mode chosen.
+        if (decision is ChooseOne { Options.Count: 1 })
+            return (DecisionResponse.Choose(0), true);
         if (decision is ChooseBlockers { LegalBlocks.Count: 0 })
             return (new DecisionResponse(Blocks: []), true);
         // A choice with only one answer (the lone attacking creature a trigger must target, every card when all must be

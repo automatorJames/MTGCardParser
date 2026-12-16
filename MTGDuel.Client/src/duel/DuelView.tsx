@@ -55,11 +55,11 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
   const matBrightness = useDuel((s) => s.matBrightness)
   useHotkeys()
   useBigPreview()
-  // F8 files a bug report in a debug match.
+  // F8 or Ctrl+B files a bug report in a debug match.
   useEffect(() => {
     if (!debug) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'F8') { e.preventDefault(); setReporting(true) }
+      if (e.key === 'F8' || e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') { e.preventDefault(); setReporting(true) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -174,7 +174,7 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
     <div className="rail-footer">
       <button ref={gear} onClick={() => setMenu(!menu)} title="Settings">⚙</button>
       <button onClick={actions.toggleLog} title="Game log" className={showLog ? 'on' : ''}>📜</button>
-      {onReport ? <button onClick={(e) => { e.stopPropagation(); onReport() }} title="Report an issue: engine, bot or interface (F8)" className="report-bug">🐞</button> : null}
+      {onReport ? <button onClick={(e) => { e.stopPropagation(); onReport() }} title="Report an issue: engine, bot or interface (F8 or Ctrl+B)" className="report-bug">🐞</button> : null}
       {actions.transport.interactive ? <button onClick={() => { if (window.confirm('Concede this game?')) void actions.concede() }} title="Concede">🏳</button> : null}
       {onExit ? <button onClick={onExit} title="Leave">⏏</button> : null}
       {menu ? (

@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef, type MouseEvent } from 'react'
-import { artOf, faceOf, useCard } from '../cards'
+import { artOf, faceOf, scanOf, useCard, useTokenArt } from '../cards'
 import type { CardEntry, CardFace, ObjectView } from '../types'
 import { ManaCost, ManaSymbol, RulesText } from './Symbols'
 
@@ -25,6 +25,8 @@ interface CardProps {
 export const Card = memo(function Card({ object, cardName, width, highlight, onClick, onHover, compact }: CardProps) {
   const name = object?.cardName ?? object?.name ?? cardName
   const entry = useCard(object?.hidden ? null : name)
+  // A token has no catalog entry: its art is the Scryfall token of its name that matches it best.
+  const tokenArt = useTokenArt(object?.token && !object.hidden ? object : null)
   const face = faceOf(entry, object?.name ?? cardName, object?.backFace)
   const events = {
     onClick,
@@ -35,6 +37,21 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
 
   if (object?.hidden && !object.faceDown) {
     return <div className={`${classes} card-back`} style={{ width, ['--w' as string]: `${width}px` }} {...events}><div className="card-back-inner" /></div>
+  }
+  // A Room lies sideways, its scan turned a quarter clockwise so both doors read (the first on the left), a lock on each
+  // door still locked.
+  const roomScan = object?.doors && !object.hidden && object.zone === 'Battlefield' ? scanOf(entry, faceOf(entry), object.printing) : undefined
+  if (object?.doors && roomScan) {
+    const height = Math.round(width * 1.395)
+    return (
+      <div className={`${classes} room-card`} style={{ width: height, height: width, ['--w' as string]: `${width}px` }} {...events}>
+        <img className="room-scan" src={roomScan} alt={name ?? ''} draggable={false} style={{ width, height }} />
+        {object.doors.map((open, i) => (open ? null : (
+          <div key={i} className={`room-locked ${i === 0 ? 'first' : 'second'}`} title="This door is locked"><span className="room-lock">🔒</span></div>
+        )))}
+        <Badges object={object} />
+      </div>
+    )
   }
   if (object?.faceDown && object.hidden) {
     return (
@@ -58,7 +75,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
           <span className="card-name">{face?.name ?? object?.name ?? cardName}</span>
           <ManaCost cost={face?.manaCost ?? (types.includes('Land') ? '' : object?.manaCost)} />
         </div>
-        <Art entry={entry} face={face} token={object?.token} printing={object?.printing} sick={!!object?.sick && object.zone === 'Battlefield'} />
+        <Art entry={entry} face={face} token={object?.token} tokenArt={tokenArt} printing={object?.printing} sick={!!object?.sick && object.zone === 'Battlefield'} />
         <div className="card-type-bar">
           <span className="card-type">{typeLine}</span>
           {entry ? <span className={`card-rarity rarity-${entry.rarity}`}>{(object?.printing?.split(':')[0] ?? entry.set).toUpperCase()}</span> : null}
@@ -71,8 +88,8 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
   )
 })
 
-function Art({ entry, face, token, printing, sick }: { entry: CardEntry | null | undefined; face: CardFace | undefined; token?: boolean; printing?: string | null; sick?: boolean }) {
-  const src = artOf(entry, face, printing)
+function Art({ entry, face, token, tokenArt, printing, sick }: { entry: CardEntry | null | undefined; face: CardFace | undefined; token?: boolean; tokenArt?: string | null; printing?: string | null; sick?: boolean }) {
+  const src = artOf(entry, face, printing) ?? tokenArt
   return (
     <div className="card-art">
       {src ? <img src={src} alt="" draggable={false} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} /> : <div className={`card-art-empty ${token ? 'token' : ''}`}>{token ? 'Token' : ''}</div>}

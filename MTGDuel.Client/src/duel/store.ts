@@ -50,6 +50,8 @@ export interface DuelState {
   snap: { view: SeatView; line: LogLine } | null
   /** The log line under the pointer, whether or not the game has moved on since: its step is marked, its targets pointed at. */
   logLine: LogLine | null
+  /** The stack item under the pointer: its targets are pointed at. */
+  stackHover: number | null
   /** Debug: the assistant's chat (null until first used), whether its pane is pulled out, and what's attached to the next question. */
   assistant: AssistantState | null
   assistantOpen: boolean
@@ -77,7 +79,7 @@ export function createDuelStore(transport: DuelTransport) {
     view: null, prompt: null, log: [], status: null, stops: null, passMode: 'None', passTurn: 0, ui: freshUi(), error: null,
     matBrightness: Number(localStorage.getItem(MAT_BRIGHTNESS)) || 100,
     prefs: loadPrefs(), redo: [],
-    views: [], snap: null, logLine: null,
+    views: [], snap: null, logLine: null, stackHover: null,
     fieldCardWidth: 0, assistant: null, assistantOpen: localStorage.getItem(ASSISTANT_OPEN) === '1', asking: [],
   }))
   const set = store.setState
@@ -150,6 +152,7 @@ export function createDuelStore(transport: DuelTransport) {
     assistantStop: () => void act(() => transport.assistantStop?.() ?? Promise.resolve()),
     assistantReset: () => void act(() => transport.assistantReset?.() ?? Promise.resolve()),
     hover: (hover: UiState['hover']) => ui({ hover }),
+    hoverStack: (id: number | null) => set({ stackHover: id }),
     showBig: (big: UiState['big']) => ui({ big }),
     /** Hovering a log line: the first view sent after it (the game just after it happened); null shows the game as it is. */
     snapTo: (line: LogLine | null) => {

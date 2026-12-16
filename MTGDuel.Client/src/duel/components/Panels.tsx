@@ -240,6 +240,7 @@ export function Arrows() {
   const view = useDuel(shown)
   const ui = useDuel((s) => s.ui)
   const logLine = useDuel((s) => s.logLine)
+  const stackHover = useDuel((s) => s.stackHover)
   const [lines, setLines] = useState<{ x1: number; y1: number; x2: number; y2: number; kind: string }[]>([])
   useLayoutEffect(() => {
     const center = (selector: string) => {
@@ -256,7 +257,8 @@ export function Arrows() {
     }
     for (const o of view?.objects ?? []) for (const attacker of o.blocking ?? []) link(`[data-oid="${o.id}"]`, `[data-oid="${attacker}"]`, 'block')
     for (const b of ui.blocks) link(`[data-oid="${b.blocker}"]`, `[data-oid="${b.attacker}"]`, 'block')
-    const top = view?.stack[0]
+    // The stack item under the pointer, else the top of the stack (the last item).
+    const top = view?.stack.find((x) => x.id === stackHover) ?? view?.stack[view.stack.length - 1]
     const to = (t: { player?: number | null; object?: number | null }) => (t.player != null ? `[data-pid="${t.player}"]` : `[data-oid="${t.object}"]`)
     // A hovered log line's targets, from what targeted them: the spell on the stack, or the permanent whose ability it was.
     const source = logLine?.objects?.[0]
@@ -266,7 +268,7 @@ export function Arrows() {
       if (from) for (const t of logLine.targets) link(from, to(t), 'log')
     } else if (top) for (const t of top.targets) link(`[data-sid="${top.id}"]`, to(t), 'target')
     setLines(next)
-  }, [view, ui.blocks, logLine])
+  }, [view, ui.blocks, logLine, stackHover])
   if (lines.length === 0) return null
   return (
     <svg className="arrows">
