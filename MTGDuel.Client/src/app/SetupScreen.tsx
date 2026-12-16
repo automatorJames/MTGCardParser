@@ -176,6 +176,19 @@ function DeckPicker({ title, decks, mine, debug, choice, onChange, onHover, onDe
   const inFormat = decks.filter((x) => x.format === shownFormat)
   const [list, setList] = useState<DeckList | null>(null)
 
+  // A list box whose value matches none of its options still shows its first option selected (React picks it), and
+  // clicking an option that already looks selected changes nothing: so the seat would seem to have a deck it doesn't.
+  // When the shown list doesn't hold the chosen deck, choose what it shows.
+  const firstMine = mine[0]?.id
+  const firstNet = inFormat[0]?.id
+  const holdsMine = mine.some((x) => x.id === choice.myDeckId)
+  const holdsNet = inFormat.some((x) => x.id === choice.deckId)
+  useEffect(() => {
+    if (source === 'mine' && firstMine && !holdsMine) onChange({ ...choice, myDeckId: firstMine })
+    else if (source === 'net' && firstNet && !holdsNet) onChange({ ...choice, deckId: firstNet })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, firstMine, firstNet, holdsMine, holdsNet])
+
   useEffect(() => {
     if (source === 'mine') {
       if (!choice.myDeckId) return setList(null)
