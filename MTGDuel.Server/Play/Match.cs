@@ -429,8 +429,9 @@ public sealed class Match
         if (log.Count == _published && !final)
             return;
         var state = game.State;
-        // What the bot did that the screen holds a moment on: putting something on the stack (spells, abilities), or
-        // anything else worth seeing (a land, attackers, blockers).
+        // What the bot did that the screen holds a moment on: a permanent spell that targets nothing, its other spells and
+        // abilities (and its triggers that target), or anything else worth seeing (a land, attackers, blockers).
+        var botPermanent = false;
         var botStacked = false;
         var botActed = false;
         var humans = _seats.OfType<HumanSeat>().ToList();
@@ -439,12 +440,17 @@ public sealed class Match
         {
             var e = log[i];
             Track(e);
-            botStacked |= e switch
+            var bots = e switch
             {
                 SpellCast c => !_seats[_seatOfPlayer[c.Item.Controller.Value]].IsHuman,
                 AbilityActivated a => !_seats[_seatOfPlayer[a.Item.Controller.Value]].IsHuman,
+                Triggered t => t.Item.Targets.Count > 0 && !_seats[_seatOfPlayer[t.Item.Controller.Value]].IsHuman,
                 _ => false,
             };
+            if (bots && e is SpellCast { Item: { Targets.Count: 0, Spell: { } spell } } && state.Object(spell)?.Card.IsPermanentCard == true)
+                botPermanent = true;
+            else
+                botStacked |= bots;
             botActed |= e switch
             {
                 LandPlayed l => !_seats[_seatOfPlayer[l.Player.Value]].IsHuman,
@@ -471,16 +477,28 @@ public sealed class Match
                 _sink.Log(this, human.Index, newLines[human.Index]);
             _sink.View(this, human.Index, view);
         }
-        if (PausesFor(botStacked, botActed, humans) && !final && _settings.BotActionDelayMs > 0)
-            Thread.Sleep(_settings.BotActionDelayMs);
+        if (!final && PauseFor(botPermanent, botStacked, botActed, humans, _settings.BotActionDelayMs) is > 0 and var pause)
+            Thread.Sleep(pause);
     }
 
     /// <summary>
-    /// Whether the screen holds a moment after the bot acted: for a land, attackers or blockers always; for something put
-    /// on the stack unless every human has turned stack pauses off (where they can respond, their prompt stops anyway).
+    /// How long (ms) the screen holds after the bot acted: <paramref name="usual"/> for a land, attackers or blockers, and
+    /// for what it put on the stack. Where every human has turned stack pauses down, a permanent spell that targets nothing
+    /// doesn't hold at all, and its other spells and abilities hold for the time they chose (where they can respond, their
+    /// prompt stops anyway).
     /// </summary>
-    public static bool PausesFor(bool botStacked, bool botActed, IReadOnlyList<HumanSeat> humans) =>
-        humans.Count > 0 && (botActed || botStacked && !humans.All(h => h.Stops.Settings.NoStackPauses));
+    public static int PauseFor(bool botPermanent, bool botStacked, bool botActed, IReadOnlyList<HumanSeat> humans, int usual)
+    {
+        if (humans.Count == 0)
+            return 0;
+        var quiet = humans.All(h => h.Stops.Settings.NoStackPauses);
+        var pause = botActed ? usual : 0;
+        if (botStacked)
+            pause = Math.Max(pause, quiet ? humans.Max(h => Math.Clamp(h.Stops.Settings.StackPauseMs, 0, 5000)) : usual);
+        if (botPermanent && !quiet)
+            pause = Math.Max(pause, usual);
+        return pause;
+    }
 
     /// <summary>What resolves where, so an effect the engine skips is pinned to the card it came from.</summary>
     /// <summary>The step the events being published happened in, followed through them.</summary>

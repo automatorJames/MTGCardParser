@@ -178,7 +178,12 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
       {menu ? (
         <div className="settings-menu" ref={settings} onClick={(e) => e.stopPropagation()}>
           <label><input type="checkbox" checked={stops?.autoPassOwnSpells ?? true} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Pass after casting my own spells</label>
-          <label title="The bot's spells and abilities resolve without the screen holding on them; where you could respond, you're still stopped"><input type="checkbox" checked={stops?.noStackPauses ?? false} onChange={(e) => actions.setStopOptions({ noStackPauses: e.target.checked })} /> Don't pause on the bot's spells I can't answer</label>
+          <label title="The bot's creatures and other permanents that target nothing just appear; where you could respond, you're still stopped"><input type="checkbox" checked={stops?.noStackPauses ?? false} onChange={(e) => actions.setStopOptions({ noStackPauses: e.target.checked })} /> Don't pause on the bot's permanents I can't answer</label>
+          {stops?.noStackPauses ? (
+            <label className="sub" title="How long the bot's other spells and abilities stay on screen, with arrows to what they target">Show the bot's other spells for {((stops.stackPauseMs ?? 1200) / 1000).toFixed(1)}s
+              <input type="range" min={200} max={4000} step={100} value={stops.stackPauseMs ?? 1200} onChange={(e) => actions.setStopOptions({ stackPauseMs: Number(e.target.value) })} />
+            </label>
+          ) : null}
           <label><input type="checkbox" checked={stops?.skipWhenNothingToDo ?? true} onChange={(e) => actions.setStopOptions({ skipWhenNothingToDo: e.target.checked })} /> Pass priority whenever I can't do anything</label>
           <label title="Clicking it declares the attack straight away; off, it selects them all for you to adjust first"><input type="checkbox" checked={prefs.attackAllAtOnce} onChange={(e) => actions.setPrefs({ attackAllAtOnce: e.target.checked })} /> "Attack with all" attacks at once</label>
           <label title="The largest cards on the battlefield are drawn; they still shrink where a row wouldn't fit">Battlefield card size {prefs.cardSize}px
@@ -259,11 +264,19 @@ function BigPreview() {
   const face = faceOf(entry, object?.name ?? big?.cardName, object?.backFace)
   const scan = scanOf(entry, face, object?.printing)
   if (!big || !scan || object?.hidden) return null
+  // A split card or Room lies sideways, the way its halves read: the scan turned a quarter clockwise.
+  const wide = entry?.layout === 'split'
+  const height = wide ? Math.min(window.innerHeight * 0.6, window.innerWidth * 0.45 * 0.716, 650) : Math.min(window.innerHeight * 0.8, 900)
+  const width = wide ? height / 0.716 : height * 0.716
   // Beside the pointer, on whichever side has room, and within the window.
-  const height = Math.min(window.innerHeight * 0.8, 900)
-  const width = height * 0.716
   const left = big.x + 20 + width < window.innerWidth ? big.x + 20 : Math.max(0, big.x - 20 - width)
   const top = Math.max(0, Math.min(window.innerHeight - height, big.y - height / 2))
+  if (wide)
+    return (
+      <div className="big-preview big-preview-wide" style={{ left, top, width, height }}>
+        <img src={scan} alt={name} style={{ width: height, height: width }} />
+      </div>
+    )
   return <img className="big-preview" src={scan} alt={name} style={{ left, top }} />
 }
 
@@ -283,15 +296,37 @@ function useHotkeys() {
         case 'F4': e.preventDefault(); actions.passUntil('UntilNextTurn'); break
         case 'F6': e.preventDefault(); actions.passUntil('PassTurn'); break
         // A focused button takes Enter itself.
-        case 'Enter': if (!(e.target instanceof HTMLButtonElement)) actions.submit(); break
+        // Ctrl+Enter passes until the turn ends (F4); a focused button takes a plain Enter itself.
+        case 'Enter':
+          if (e.ctrlKey || e.metaKey) { e.preventDefault(); actions.passUntil('UntilNextTurn') }
+          else if (!(e.target instanceof HTMLButtonElement)) actions.submit()
+          break
+        // Held, Shift shows the last spell or ability as it was on the stack, with what it targeted.
+        case 'Shift': if (!e.repeat && !e.ctrlKey && !e.metaKey) actions.showLastPlay(true); break
         case 'z': case 'Z': if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (e.shiftKey) actions.redoTap(); else actions.undoTap() } break
         case 'y': case 'Y': if (e.ctrlKey || e.metaKey) { e.preventDefault(); actions.redoTap() } break
         // Escape closes what's open (a card's menu, a zone); with nothing open, it backs out of the spell or ability being targeted.
         case 'Escape': if (!actions.closeOverlays()) actions.cancel(); break
       }
     }
+    const onKeyUp = (e: KeyboardEvent) => { if (e.key === 'Shift') actions.showLastPlay(false) }
+    const onBlur = () => actions.showLastPlay(false)
+    // The middle button does what Enter does (not the browser's scrolling).
+    const onMiddle = (e: MouseEvent) => {
+      if (e.button !== 1 || (e.target instanceof Element && e.target.closest('.modal'))) return
+      e.preventDefault()
+      actions.submit()
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    window.addEventListener('mousedown', onMiddle)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+      window.removeEventListener('mousedown', onMiddle)
+    }
   }, [actions])
 }
 

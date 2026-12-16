@@ -127,6 +127,18 @@ export function createDuelStore(transport: DuelTransport) {
       const at = line ? views.find((x) => x.last >= line.index) : undefined
       set({ snap: line && at && at.view !== view ? { view: at.view, line } : null, logLine: line })
     },
+    /**
+     * Shift held: the last spell or ability put on the stack (a trigger only where it targeted), shown as it was then,
+     * with arrows to its targets, as hovering its log line does; let go, the game as it is.
+     */
+    showLastPlay: (on: boolean) => {
+      if (!on) { if (get().logLine) actions.snapTo(null); return }
+      const log = get().log
+      for (let i = log.length - 1; i >= 0; i--) {
+        const line = log[i]
+        if (line.kind === 'cast' || line.kind === 'activate' || (line.kind === 'trigger' && line.targets?.length)) { actions.snapTo(line); return }
+      }
+    },
     setMatBrightness: (percent: number) => {
       set({ matBrightness: percent })
       localStorage.setItem(MAT_BRIGHTNESS, String(percent))

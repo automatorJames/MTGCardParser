@@ -41,6 +41,9 @@ public static class TargetWording
         var bare = Bare(selector);
         if (bare is null)
             return null;
+        // "Any target" takes no article ("choose any target", not "an any").
+        if (bare.StartsWith("any ", StringComparison.Ordinal))
+            return bare;
         return bare.StartsWith("other ", StringComparison.Ordinal) ? "another " + bare[6..] : Article(bare) + " " + bare;
     }
 
@@ -60,7 +63,8 @@ public static class TargetWording
             words.Add("other");
         foreach (var q in filter?.Qualifiers ?? [])
             words.Add((q.Negated ? "non" : "") + Lower(q.Quality));
-        var kinds = filter?.Kinds is { Count: > 0 } named ? List(named.Select(k => Lower(k.Value)).ToList(), "or") : filter?.Zone is null ? "permanent" : "card";
+        // "Any target": the kind "any" (a creature, player, planeswalker or battle).
+        var kinds = filter?.Kinds is { Count: > 0 } named ? List(named.Select(k => k is { Value: "Any", Vocabulary: "ObjectKind" } ? "any target" : Lower(k.Value)).ToList(), "or") : filter?.Zone is null ? "permanent" : "card";
         words.Add(filter?.Zone is { Zone: not "Battlefield" } && filter.Kinds is { Count: > 0 } ? kinds + " card" : kinds);
         if (filter?.Zone is { Zone: not "Battlefield" } zone)
             words.Add($"in {(zone.Owner is PlayerSelector { Kind: PlayerKind.You } ? "your" : "a")} {Lower(zone.Zone)}");

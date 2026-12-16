@@ -212,8 +212,12 @@ export interface StopSettings {
   theirTurn: Step[]
   autoPassOwnSpells: boolean
   skipWhenNothingToDo: boolean
-  /** Don't hold the screen on what the bot puts on the stack (where the player could respond, their prompt stops anyway). */
+  /**
+   * Don't hold the screen on the bot's permanent spells that target nothing, and hold on its other spells and abilities
+   * only {@link stackPauseMs} (where the player could respond, their prompt stops anyway).
+   */
   noStackPauses?: boolean
+  stackPauseMs?: number
 }
 
 export type PassMode = 'None' | 'UntilNextTurn' | 'PassTurn'

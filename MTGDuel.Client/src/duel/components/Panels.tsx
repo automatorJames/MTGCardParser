@@ -20,6 +20,14 @@ export function LogPanel() {
   const actions = useDuelActions()
   const end = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
+  // Clicking a line copies its text; it's marked a moment.
+  const [copied, setCopied] = useState<number | null>(null)
+  const copy = (line: LogLine) => {
+    void navigator.clipboard?.writeText(line.text).then(() => {
+      setCopied(line.index)
+      window.setTimeout(() => setCopied((x) => (x === line.index ? null : x)), 1200)
+    })
+  }
   const wanted = query.trim().toLowerCase()
   const lines = wanted ? log.filter((x) => x.text.toLowerCase().includes(wanted)) : log
   const cardNames = useMemo(() => [...new Set(log.flatMap((x) => x.cards ?? []))].sort(), [log])
@@ -37,8 +45,10 @@ export function LogPanel() {
         {wanted ? <span className="hint">{lines.length} of {log.length}</span> : null}
       </div>
       <div className="log-lines" onMouseLeave={() => actions.snapTo(null)}>
+        {copied != null ? <div className="log-copied" role="status">Copied</div> : null}
         {lines.map((line) => (
-          <div key={line.index} className={`log-line log-${line.kind}`}
+          <div key={line.index} className={`log-line log-${line.kind}${copied === line.index ? ' copied' : ''}`}
+            title={copied === line.index ? 'Copied' : 'Click to copy'} onClick={() => copy(line)}
             onMouseEnter={() => { actions.snapTo(line); if (line.objects?.length) actions.hover({ object: line.objects[0] }) }}
             onMouseLeave={() => actions.hover(null)}>
             {line.kind === 'turn' ? <b>{line.text}</b> : <LogText line={line} opponents={opponents} />}

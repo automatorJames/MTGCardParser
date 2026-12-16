@@ -76,6 +76,15 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void Any_target_is_worded_as_the_card_says()
+    {
+        // Shock's "any target" read "Choose an any to deal damage to".
+        var slot = new MTGRulesIR.Model.ObjectSelector(MTGRulesIR.Model.Quantifier.Target, new MTGRulesIR.Model.ObjectFilter(Kinds: [new MTGRulesIR.Model.Term("Any", "ObjectKind")]));
+        Assert.Equal("any target", TargetWording.Noun(slot));
+        Assert.Equal("Choose any target", TargetWording.Text(null, new ChooseTargets(P0, TargetWording.Plain, [TargetRef.Of(new ObjectId(9))], 1, 1, null, slot)));
+    }
+
+    [Fact]
     public void A_plain_target_with_one_candidate_is_still_asked()
     {
         // "Target creature" names no side: the lone creature may be one the player didn't mean to hit.
