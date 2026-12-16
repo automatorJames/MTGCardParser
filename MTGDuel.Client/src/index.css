@@ -52,3 +52,8 @@ input, select, textarea { font: inherit; color: var(--text); background: #111317
 .replay-list td, .replay-list th { padding: 4px 12px; text-align: left; border-bottom: 1px solid var(--line); }
 .replay-list tbody tr { cursor: pointer; }
 .replay-list tbody tr:hover { background: var(--panel-2); }
+
+/* A tooltip for a control that may be disabled: on a wrapper, since a disabled button gets no pointer events in some browsers. */
+.tip-wrap { display: inline-flex; }
+.tip-wrap > button { flex: 1; }
+.tip-wrap button:disabled { pointer-events: none; }

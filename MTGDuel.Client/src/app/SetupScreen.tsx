@@ -86,13 +86,31 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
     }
   }
 
-  const ready = (c: SeatChoice) => {
+  /** Why a seat's deck can't start a match yet, or null when it can. */
+  const notReady = (c: SeatChoice, whose: string): string | null => {
     switch (sourceOf(c)) {
-      case 'paste': return c.pasted.trim().length > 0
-      case 'mine': return mine.some((x) => x.id === c.myDeckId && (debug || x.problems.length === 0))
-      default: return offered.some((x) => x.id === c.deckId)
+      case 'paste':
+        return c.pasted.trim().length > 0 ? null : `Paste a decklist for ${whose} deck.`
+      case 'mine': {
+        if (!c.myDeckId) return `Choose one of your saved decks for ${whose} deck.`
+        const deck = mine.find((x) => x.id === c.myDeckId)
+        if (!deck) return `${whose[0].toUpperCase() + whose.slice(1)} saved deck isn't there any more (deleted or renamed): choose another.`
+        if (deck.problems.length > 0 && !debug)
+          return `${whose[0].toUpperCase() + whose.slice(1)} deck, ${deck.name}, can't be played outside debug mode:\n${deck.problems.map((p) => `• ${p}`).join('\n')}\nFix it in the deck builder, or tick Debug mode to play it anyway.`
+        return null
+      }
+      default: {
+        if (decks.length === 0) return "The net decks haven't loaded (is the duel server running?)."
+        if (!c.deckId) return `Choose a net deck for ${whose} deck.`
+        const deck = decks.find((x) => x.id === c.deckId)
+        if (!deck) return `${whose[0].toUpperCase() + whose.slice(1)} net deck isn't on the list any more: choose another.`
+        if (!offered.includes(deck))
+          return `${whose[0].toUpperCase() + whose.slice(1)} net deck, ${deck.archetype}, has ${deck.missing} card${deck.missing === 1 ? '' : 's'} the engine can't run. Choose another, or tick Debug mode to play it without them.`
+        return null
+      }
     }
   }
+  const blocked = [notReady(setup.you, 'your'), notReady(setup.bot, "the bot's")].filter((x): x is string => x != null)
 
   return (
     <div className="setup">
@@ -133,7 +151,10 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
           <label><input type="checkbox" checked={setup.mulligans} onChange={(e) => update({ mulligans: e.target.checked })} /> Mulligans</label>
           <label>Seed <input placeholder="random" value={setup.seed} onChange={(e) => update({ seed: e.target.value.replace(/[^0-9]/g, '') })} /></label>
           <label title="Logs the whole game state at each of your decisions and adds a bug report button (F8) to the duel screen"><span><input type="checkbox" checked={setup.debug ?? false} onChange={(e) => update({ debug: e.target.checked })} /> Debug mode (playtesting)</span></label>
-          <button className="primary big" disabled={starting || !ready(setup.you) || !ready(setup.bot)} onClick={start}>{starting ? 'Starting' : 'Start'}</button>
+          {/* The reason Start is disabled, on hover; on a wrapper, since a disabled button doesn't get the pointer in every browser. */}
+          <span className="tip-wrap" title={starting ? 'Starting the match' : blocked.length > 0 ? `Can't start yet:\n${blocked.join('\n')}` : undefined}>
+            <button className="primary big" disabled={starting || blocked.length > 0} onClick={start}>{starting ? 'Starting' : 'Start'}</button>
+          </span>
           {error ? <div className="error-text">{error}</div> : null}
           <p className="hint">{debug ? `Debug mode: all ${decks.length} net decks are offered; cards the engine can't run are left out of them.` : `${playable.length} of ${decks.length} net decks are playable with the engine as it stands (debug mode offers them all).`}</p>
           <button className="link" onClick={onReplays}>Saved games and replays</button>
