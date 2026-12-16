@@ -31,6 +31,9 @@ public sealed class DuelSettings
     public bool AssistantCheckIns { get; set; }
     public string AssistantEffort { get; set; } = "medium";
 
+    /// <summary>The engine build recorded in game logs, when the server doesn't run from the repository (the published service: Service/publish.ps1 writes it); otherwise git is asked.</summary>
+    public string EngineCommit { get; set; }
+
     /// <summary>The full path of the claude executable, when it isn't on the PATH.</summary>
     public string ClaudePath { get; set; }
 

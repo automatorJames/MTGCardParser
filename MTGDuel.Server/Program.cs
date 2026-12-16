@@ -17,6 +17,8 @@ if (args is ["audit", ..])
     return;
 }
 var builder = WebApplication.CreateBuilder(args);
+// As the MTGDuel Windows service (Service/README.md): started and stopped by Windows, logging to the event log. A no-op otherwise.
+builder.Host.UseWindowsService(o => o.ServiceName = "MTGDuel");
 var settings = builder.Configuration.GetSection("Duel").Get<DuelSettings>() ?? new DuelSettings();
 settings.ResolveAgainst(builder.Environment.ContentRootPath);
 
@@ -34,7 +36,7 @@ builder.Services.AddSingleton(new Printings(settings.AssetsRoot));
 builder.Services.AddSingleton(x => new UserDecks(settings.UserDecksFolder, x.GetRequiredService<CardPool>(), x.GetRequiredService<Printings>()));
 // The card pool is a few megabytes of JSON; compressed it's a fraction of that.
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
-builder.Services.AddSingleton(new EngineInfo(EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
+builder.Services.AddSingleton(new EngineInfo(settings.EngineCommit ?? EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
 builder.Services.AddSingleton<MatchRegistry>();
 // The debug assistant: the local Claude Code CLI, with the match's tools served at /mcp (see Assistant/DuelAssistant.cs).
 builder.Services.AddSingleton(new MTGDuel.Server.Assistant.LocalAgent(new() { ClaudePath = settings.ClaudePath, Model = settings.AssistantModel, Effort = settings.AssistantEffort }));
@@ -160,6 +162,14 @@ app.MapGet("/api/replays/{name}", (string name, int? seat, bool? reveal, DeckCat
     }
 });
 app.MapGet("/api/info", (CardCatalog cards, EngineInfo engine) => new { engine.Commit, settings.RulesPath, settings.AssetsRoot, settings.LogsFolder, settings.UserDecksFolder, settings.ReportsFolder, Cards = cards.Count });
+// What this run of the server is: an open page polls it and reloads itself when the server comes back as another
+// (a publish, or a restart in Visual Studio), so it never runs an old client against a new server.
+var build = $"{app.Services.GetRequiredService<EngineInfo>().Commit}@{DateTime.UtcNow:O}";
+app.MapGet("/api/build", (HttpContext http) =>
+{
+    http.Response.Headers.CacheControl = "no-store";
+    return new { build };
+});
 app.MapFallbackToFile("index.html");
 
 app.Run();

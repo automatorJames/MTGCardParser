@@ -19,6 +19,8 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
     <!-- The debug assistant's tools, served at /mcp to the local Claude Code CLI (as DocumentAnalysisInterface does). -->
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.2.0" />
+    <!-- Runs as the MTGDuel Windows service when published (Service/README.md); nothing changes under Visual Studio. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.14" />
   </ItemGroup>
 
 </Project>
