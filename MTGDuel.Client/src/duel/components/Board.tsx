@@ -125,6 +125,7 @@ function Row({ groups, attached, width }: { groups: ObjectView[][]; attached: Ma
 /** One player's half of the table, in two centred rows. The opponent's is mirrored: their lands at the far edge. */
 export function Battlefield({ player, mirrored }: { player: number; mirrored: boolean }) {
   const objects = useDuel((s) => s.view?.objects)
+  const priority = useDuel((s) => s.view && !s.view.over && s.view.priorityPlayer === player)
   const mine = useMemo(() => (objects ?? []).filter((o) => o.zone === 'Battlefield' && o.controller === player && !o.phasedOut), [objects, player])
   const { lands, front, attached } = rows(mine)
   const box = useRef<HTMLDivElement>(null)
@@ -148,7 +149,7 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
   const frontRow = <Row groups={frontGroups} attached={attached} width={width} />
   const landRow = <Row groups={landGroups} attached={attached} width={width} />
   return (
-    <div className={`battlefield ${mirrored ? 'opponent' : 'mine'}`} ref={box} data-pid-zone={player}>
+    <div className={`battlefield ${mirrored ? 'opponent' : 'mine'} ${priority ? 'has-priority' : ''}`} ref={box} data-pid-zone={player}>
       {mirrored ? <>{landRow}{frontRow}</> : <>{frontRow}{landRow}</>}
     </div>
   )

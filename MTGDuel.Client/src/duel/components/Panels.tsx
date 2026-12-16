@@ -4,6 +4,7 @@ import { useDuel, useDuelActions } from '../store'
 import type { DeckEntry, ObjectView } from '../types'
 import { Card } from './Card'
 import { CardSlot } from './Board'
+import { sortingOf } from '../sorting'
 
 /** The game log, MTGO style: one line per thing that happened, newest at the bottom; hover a line to see its card. */
 export function LogPanel() {
@@ -36,14 +37,23 @@ export function ZoneViewer() {
   const zone = useDuel((s) => s.ui.zone)
   const view = useDuel((s) => s.view)
   const actions = useDuelActions()
+  // Peeking at a hand (debug) shows hidden cards while the viewer is open, unless they were shown already.
+  const peeking = zone?.zone === 'Hand' && zone.player !== view?.viewer
+  const alreadyRevealed = useDuel((s) => s.view?.revealAll ?? false)
+  const [wasRevealed] = useState(alreadyRevealed)
+  useEffect(() => {
+    if (!peeking || wasRevealed) return
+    void actions.setRevealAll(true)
+    return () => { void actions.setRevealAll(false) }
+  }, [peeking, wasRevealed, actions])
   if (!zone || !view) return null
   const player = view.players.find((p) => p.id === zone.player)
-  const ids = zone.zone === 'Graveyard' ? player?.graveyard : zone.zone === 'Exile' ? player?.exile : player?.libraryKnown
+  const ids = zone.zone === 'Graveyard' ? player?.graveyard : zone.zone === 'Exile' ? player?.exile : zone.zone === 'Hand' ? player?.hand : player?.libraryKnown
   const cards = (ids ?? []).map((id) => view.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x)
   return (
     <div className="modal-backdrop" onClick={() => actions.openZone(null)}>
       <div className="modal zone-viewer" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-title">{player?.name}: {zone.zone === 'Library' ? 'known library cards' : zone.zone.toLowerCase()} ({cards.length})</div>
+        <div className="modal-title">{player?.name}: {zone.zone === 'Library' ? 'known library cards' : zone.zone === 'Hand' ? 'hand (peeking)' : zone.zone.toLowerCase()} ({cards.length})</div>
         <div className="zone-cards">
           {cards.length === 0 ? <div className="empty">Empty</div> : [...cards].reverse().map((o) => <CardSlot key={o.id} object={o} width={140} />)}
         </div>
@@ -61,8 +71,10 @@ export function ZoneViewer() {
 export function ChoiceTray() {
   const prompt = useDuel((s) => s.prompt)
   const view = useDuel((s) => s.view)
+  const selected = useDuel((s) => s.ui.selected)
   const [hidden, setHidden] = useState<number | null>(null)
   if (!prompt || !view || (prompt.kind !== 'targets' && prompt.kind !== 'bottom')) return null
+  const sorting = sortingOf(prompt.text)
   const offTable = (prompt.candidates ?? [])
     .map((x) => (x.object != null ? view.objects.find((o) => o.id === x.object) : undefined))
     .filter((o): o is ObjectView => !!o && o.zone !== 'Battlefield' && o.zone !== 'Stack' && !(o.zone === 'Hand' && o.owner === view.viewer))
@@ -82,6 +94,7 @@ export function ChoiceTray() {
           <div key={o.id} className="choice-tray-card">
             <CardSlot object={o} width={150} />
             <div className="choice-tray-zone">{o.zone === 'Library' ? `top of ${whose(o)} library` : `${whose(o)} ${o.zone.toLowerCase()}`}</div>
+            {sorting ? <div className={`choice-tray-fate ${selected.some((x) => x.object === o.id) ? 'away' : ''}`}>{selected.some((x) => x.object === o.id) ? sorting.away : sorting.kept}</div> : null}
           </div>
         ))}
       </div>

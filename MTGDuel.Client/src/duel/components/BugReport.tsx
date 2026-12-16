@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type PointerEvent } from 'react'
 import { useDuel, useDuelActions } from '../store'
 import { REPORT_KINDS, type ReportKind } from '../reportKinds'
 
@@ -20,6 +20,21 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   const kind = REPORT_KINDS.find((k) => k.key === category)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Cancel with words written asks first; clicking outside does nothing.
+  const [confirming, setConfirming] = useState(false)
+  const dirty = !!(title.trim() || description.trim())
+  const cancel = () => (dirty ? setConfirming(true) : onClose())
+  // Dragged by its title to see what's under it; it opens in the middle.
+  const [offset, setOffset] = useState({ x: 0, y: 0 })
+  const drag = useRef<{ x: number; y: number; from: { x: number; y: number } } | null>(null)
+  const startDrag = (e: PointerEvent<HTMLDivElement>) => {
+    drag.current = { x: e.clientX, y: e.clientY, from: offset }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const moveDrag = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current
+    if (d) setOffset({ x: d.from.x + e.clientX - d.x, y: d.from.y + e.clientY - d.y })
+  }
   // Captured when the dialog opened: the hover and selection are what the player was looking at.
   const [context] = useState(() => ({
     hover: ui.hover,
@@ -52,15 +67,16 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   }
 
   return (
-    <div className="modal-backdrop" onClick={() => onClose()}>
-      <div className="modal bug-report" onClick={(e) => e.stopPropagation()}
+    <div className="modal-backdrop">
+      <div className="modal bug-report" onClick={(e) => e.stopPropagation()} style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
         onKeyDown={(e) => {
           e.stopPropagation()
+          if (e.key === 'Escape') { e.preventDefault(); cancel(); return }
           // Alt+1/2/3 picks a kind from anywhere in the dialog.
           const picked = e.altKey ? REPORT_KINDS.find((k) => k.keyHint === e.key) : undefined
           if (picked) { e.preventDefault(); setCategory(picked.key); setError(null) }
         }}>
-        <div className="modal-title">Report an issue</div>
+        <div className="modal-title" title="Drag to move" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={() => { drag.current = null }}>Report an issue</div>
         <div className="hint">Saved with the game exactly as it is now{context.hoveredName ? `, and the card you were pointing at (${context.hoveredName})` : ''}.</div>
         <div className="report-kinds" role="radiogroup" aria-label="Kind of report">
           {REPORT_KINDS.map((k) => (
@@ -75,8 +91,15 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
         <textarea rows={7} placeholder={kind?.placeholder ?? 'What happened, and what you expected instead'} value={description} onChange={(e) => setDescription(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void send() }} />
         {error ? <div className="error-text">{error}</div> : null}
+        {confirming ? (
+          <div className="discard-confirm">
+            Discard this report?
+            <button onClick={() => onClose()}>Discard</button>
+            <button className="primary" autoFocus onClick={() => setConfirming(false)}>Keep editing</button>
+          </div>
+        ) : null}
         <div className="modal-buttons">
-          <button onClick={() => onClose()}>Cancel</button>
+          <button onClick={cancel}>Cancel</button>
           <button className="primary" disabled={sending || !category || (!title.trim() && !description.trim())} onClick={() => void send()} title="Ctrl+Enter">{sending ? 'Saving' : 'Save report'}</button>
         </div>
       </div>

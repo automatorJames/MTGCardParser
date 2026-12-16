@@ -19,7 +19,9 @@ export interface UiState {
   /** The card under the pointer (an object), or a card by name (from the log, a decklist). */
   hover: { object?: number; cardName?: string } | null
   /** A zone opened for browsing. */
-  zone: { player: number; zone: 'Graveyard' | 'Exile' | 'Library' } | null
+  zone: { player: number; zone: 'Graveyard' | 'Exile' | 'Library' | 'Hand' } | null
+  /** The card shown large in place while both mouse buttons are held on it (MTGO's left+right click). */
+  big: { object?: number; cardName?: string; x: number; y: number } | null
   showLog: boolean
 }
 
@@ -34,11 +36,13 @@ export interface DuelState {
   passTurn: number
   ui: UiState
   error: string | null
+  /** The playmats' brightness, percent (100: as drawn); kept in this browser. */
+  matBrightness: number
 }
 
 const freshUi = (ui?: UiState): UiState => ({
   selected: [], attackers: [], blocks: [], blocker: null, menu: null,
-  hover: ui?.hover ?? null, zone: ui?.zone ?? null, showLog: ui?.showLog ?? true,
+  hover: ui?.hover ?? null, zone: ui?.zone ?? null, showLog: ui?.showLog ?? true, big: ui?.big ?? null,
 })
 
 /**
@@ -48,6 +52,7 @@ const freshUi = (ui?: UiState): UiState => ({
 export function createDuelStore(transport: DuelTransport) {
   const store = createStore<DuelState>(() => ({
     view: null, prompt: null, log: [], status: null, stops: null, passMode: 'None', passTurn: 0, ui: freshUi(), error: null,
+    matBrightness: Number(localStorage.getItem(MAT_BRIGHTNESS)) || 100,
   }))
   const set = store.setState
   const get = store.getState
@@ -75,10 +80,22 @@ export function createDuelStore(transport: DuelTransport) {
       prompt: (prompt) => set({ prompt, ui: freshUi(get().ui) }),
       log: (lines) => set((s) => ({ log: mergeLog(s.log, lines) })),
       status: (status) => set({ status }),
-      stops: (stops) => set({ stops }),
+      // The player's stops are kept in this browser: a new match starts with the ones they set last.
+      stops: (stops) => {
+        const saved = transport.interactive ? loadStops() : null
+        if (saved && JSON.stringify(saved) !== JSON.stringify(stops)) {
+          set({ stops: saved })
+          void act(() => transport.setStops(saved))
+        } else set({ stops })
+      },
     }),
 
     hover: (hover: UiState['hover']) => ui({ hover }),
+    showBig: (big: UiState['big']) => ui({ big }),
+    setMatBrightness: (percent: number) => {
+      set({ matBrightness: percent })
+      localStorage.setItem(MAT_BRIGHTNESS, String(percent))
+    },
     openZone: (zone: UiState['zone']) => ui({ zone }),
     toggleLog: () => ui({ showLog: !get().ui.showLog }),
     closeMenu: () => ui({ menu: null }),
@@ -192,6 +209,7 @@ export function createDuelStore(transport: DuelTransport) {
       const key = mine ? 'myTurn' : 'theirTurn'
       const next = { ...stops, [key]: stops[key].includes(step) ? stops[key].filter((x) => x !== step) : [...stops[key], step] }
       set({ stops: next })
+      saveStops(next)
       void act(() => transport.setStops(next))
     },
     setStopOptions: (patch: Partial<StopSettings>) => {
@@ -199,6 +217,7 @@ export function createDuelStore(transport: DuelTransport) {
       if (!stops) return
       const next = { ...stops, ...patch }
       set({ stops: next })
+      saveStops(next)
       void act(() => transport.setStops(next))
     },
     setRevealAll: (on: boolean) => act(() => transport.setRevealAll(on)),
@@ -225,6 +244,27 @@ export function useDuelActions() {
 
 export const sameTarget = (a: TargetView, b: TargetView) =>
   (a.object ?? null) === (b.object ?? null) && (a.player ?? null) === (b.player ?? null) && (a.ability ?? null) === (b.ability ?? null)
+
+const STOPS = 'mtgduel.stops'
+const MAT_BRIGHTNESS = 'mtgduel.matBrightness'
+
+/** The playmats' overlay for a brightness: black over them below 100%, white above. */
+export function matOverlay(percent: number) {
+  return percent < 100 ? `rgba(0, 0, 0, ${((100 - percent) / 100) * 0.9})` : percent > 100 ? `rgba(255, 255, 255, ${((percent - 100) / 100) * 0.35})` : 'transparent'
+}
+
+function loadStops(): StopSettings | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STOPS) ?? 'null')
+    return saved && Array.isArray(saved.myTurn) && Array.isArray(saved.theirTurn) ? saved : null
+  } catch {
+    return null
+  }
+}
+
+function saveStops(stops: StopSettings) {
+  localStorage.setItem(STOPS, JSON.stringify(stops))
+}
 
 const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 

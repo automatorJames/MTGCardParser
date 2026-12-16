@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useDuel, useDuelActions } from '../store'
 import { STEPS } from '../types'
 import { RulesLine } from './Symbols'
+import { sortingOf } from '../sorting'
 
 /** What the game is asking the player, MTGO's prompt box: the question and the buttons to answer it. */
 export function PromptBox() {
@@ -55,7 +56,7 @@ export function PromptBox() {
         <div className="prompt-box">
           {source ? <div className="prompt-source">{source}</div> : null}
           <div className="prompt-text">{prompt.text}</div>
-          <div className="prompt-hint">{prompt.min === prompt.max ? `Choose ${prompt.min}` : `Choose ${prompt.min} to ${prompt.max}`} ({count} chosen)</div>
+          <div className="prompt-hint">{sortingOf(prompt.text)?.hint ?? (prompt.min === prompt.max ? `Choose ${prompt.min}` : prompt.min === 0 ? `Choose up to ${prompt.max}` : `Choose ${prompt.min} to ${prompt.max}`) + ` (${count} chosen)`}</div>
           <div className="prompt-buttons">
             {prompt.min === 1 && prompt.max === 1 ? null : <button className="primary" disabled={!ok} onClick={actions.submit}>Done</button>}
             {prompt.cancelable ? <button onClick={actions.cancel} title="Escape">Cancel</button> : null}

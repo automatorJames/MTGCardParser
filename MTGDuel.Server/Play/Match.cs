@@ -456,11 +456,21 @@ public sealed class Match
         return BugReports.Write(_settings.ReportsFolder, report, Id, _gameNumber, state?.Turn ?? 0, logPath);
     }
 
-    /// <summary>Debug: show a seat every hidden card from now on (the bot is unaffected).</summary>
+    /// <summary>
+    /// Debug: show a seat every hidden card from now on (the bot is unaffected). The seat's view is sent again at once, so
+    /// it shows while the game waits on the player (peeking at the bot's hand).
+    /// </summary>
     public void SetRevealAll(int seat, bool on)
     {
-        if (_seats[seat] is HumanSeat human)
-            human.RevealAll = on;
+        if (_seats[seat] is not HumanSeat human)
+            return;
+        human.RevealAll = on;
+        if (_game?.State is not { } state)
+            return;
+        var view = ViewProjector.Project(state, PlayerOf(seat), Context(), on);
+        lock (_lines)
+            _views[seat] = view;
+        _sink.View(this, seat, view);
     }
 
     public HumanSeat Human(int seat) => _seats.ElementAtOrDefault(seat) as HumanSeat;

@@ -1,5 +1,6 @@
 import { Component, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { createDuelStore, DuelContext, useDuel, useDuelActions } from './store'
+import { createDuelStore, DuelContext, matOverlay, useDuel, useDuelActions } from './store'
+import { faceOf, scanOf, useCard } from './cards'
 import type { DuelTransport } from './transport'
 import { Battlefield, Hand } from './components/Board'
 import { ActionMenu, PhaseBar, PromptBox } from './components/Prompt'
@@ -49,7 +50,9 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
   const debug = useDuel((s) => s.status?.debug ?? false) && actions.transport.interactive
   const [reporting, setReporting] = useState(false)
   const [reported, setReported] = useState<string | null>(null)
+  const matBrightness = useDuel((s) => s.matBrightness)
   useHotkeys()
+  useBigPreview()
   // F8 files a bug report in a debug match.
   useEffect(() => {
     if (!debug) return
@@ -63,7 +66,8 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
   const me = view.players.find((p) => p.id === view.viewer) ?? view.players[0]
   const opponent = view.players.find((p) => p.id !== me.id) ?? view.players[1]
   return (
-    <div className={`duel ${showLog ? 'with-log' : ''}`} onClick={actions.closeMenu}>
+    <div className={`duel ${showLog ? 'with-log' : ''}`} onClick={actions.closeMenu} style={{ ['--mat-overlay' as string]: matOverlay(matBrightness) }}
+      onContextMenu={(e) => e.preventDefault()}>
       {/* MTGO's rail: the opponent at the top, you at the bottom, what to do now in the middle. */}
       <div className="rail">
         <PlayerPanel player={opponent} me={false} />
@@ -78,6 +82,7 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
       <Arrows />
       <ActionMenu />
       <ZoneViewer />
+      <BigPreview />
       <MatchOverlay seat={seat} onExit={onExit} />
       {error ? <div className="toast error" onClick={actions.clearError}>{error}</div> : null}
       {reporting ? <BugReportDialog onClose={(file) => { setReporting(false); if (file) { setReported(file); window.setTimeout(() => setReported(null), 4000) } }} /> : null}
@@ -141,6 +146,7 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
   const reveal = useDuel((s) => s.view?.revealAll ?? false)
   const stops = useDuel((s) => s.stops)
   const showLog = useDuel((s) => s.ui.showLog)
+  const matBrightness = useDuel((s) => s.matBrightness)
   const [menu, setMenu] = useState(false)
   return (
     <div className="rail-footer">
@@ -153,11 +159,72 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
         <div className="settings-menu" onClick={(e) => e.stopPropagation()}>
           <label><input type="checkbox" checked={stops?.autoPassOwnSpells ?? true} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Pass after casting my own spells</label>
           <label><input type="checkbox" checked={stops?.skipWhenNothingToDo ?? true} onChange={(e) => actions.setStopOptions({ skipWhenNothingToDo: e.target.checked })} /> Skip stops when I can't do anything</label>
+          <label>Playmat brightness {matBrightness}%
+            <input type="range" min={30} max={150} step={5} value={matBrightness} onChange={(e) => actions.setMatBrightness(Number(e.target.value))} />
+          </label>
           <label className="debug"><input type="checkbox" checked={reveal} onChange={(e) => void actions.setRevealAll(e.target.checked)} /> Debug: reveal all hidden cards</label>
         </div>
       ) : null}
     </div>
   )
+}
+
+/**
+ * MTGO's left+right click: holding both buttons on a card shows it large where it is; letting go does nothing else (no
+ * cast, no selection).
+ */
+function useBigPreview() {
+  const actions = useDuelActions()
+  useEffect(() => {
+    let showing = false
+    let swallow = false
+    const down = (e: globalThis.PointerEvent) => {
+      if (e.buttons !== 3) return
+      const el = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-oid], [data-sid]') : null
+      const oid = el?.dataset.oid ?? el?.closest<HTMLElement>('[data-sid]')?.querySelector<HTMLElement>('[data-oid]')?.dataset.oid
+      const named = el?.dataset.sid ? el.querySelector('.card-name')?.textContent ?? undefined : undefined
+      if (!oid && !named) return
+      showing = swallow = true
+      actions.showBig({ object: oid ? Number(oid) : undefined, cardName: oid ? undefined : named, x: e.clientX, y: e.clientY })
+    }
+    const up = (e: globalThis.PointerEvent) => {
+      if (!showing || e.buttons !== 0) return
+      showing = false
+      actions.showBig(null)
+      // The click that follows the release isn't a click on the card.
+      window.setTimeout(() => { swallow = false }, 0)
+    }
+    const click = (e: MouseEvent) => {
+      if (!swallow) return
+      e.stopPropagation()
+      e.preventDefault()
+    }
+    window.addEventListener('pointerdown', down, true)
+    window.addEventListener('pointerup', up, true)
+    window.addEventListener('click', click, true)
+    return () => {
+      window.removeEventListener('pointerdown', down, true)
+      window.removeEventListener('pointerup', up, true)
+      window.removeEventListener('click', click, true)
+    }
+  }, [actions])
+}
+
+/** The card held with both buttons, as large as the window allows, beside the pointer. */
+function BigPreview() {
+  const big = useDuel((s) => s.ui.big)
+  const object = useDuel((s) => (s.ui.big?.object != null ? s.view?.objects.find((o) => o.id === s.ui.big!.object) : undefined))
+  const name = object && !object.hidden ? object.cardName ?? object.name : big?.cardName
+  const entry = useCard(name)
+  const face = faceOf(entry, object?.name ?? big?.cardName, object?.backFace)
+  const scan = scanOf(entry, face, object?.printing)
+  if (!big || !scan || object?.hidden) return null
+  // Beside the pointer, on whichever side has room, and within the window.
+  const height = Math.min(window.innerHeight * 0.8, 900)
+  const width = height * 0.716
+  const left = big.x + 20 + width < window.innerWidth ? big.x + 20 : Math.max(0, big.x - 20 - width)
+  const top = Math.max(0, Math.min(window.innerHeight - height, big.y - height / 2))
+  return <img className="big-preview" src={scan} alt={name} style={{ left, top }} />
 }
 
 /** MTGO's keys: F2 pass, F4 pass until next turn, F6 pass the turn; Enter confirms, Escape cancels. */
