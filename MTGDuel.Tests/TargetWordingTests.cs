@@ -132,6 +132,27 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void A_face_down_creature_shows_its_counters_and_the_size_they_make_it()
+    {
+        var (game, _, _, _, _) = ShelteredByGhosts();
+        var hidden = Put(game, corpus.Catalog.Definition("Plains"), P1, Zone.Battlefield);
+        var state = game.State.WithObject(game.State.Object(hidden)! with { FaceDown = true, Counters = ImmutableDictionary<string, int>.Empty.Add("+1/+1", 1) });
+        var context = new ViewProjector.Context("m", 1, p => p.Value, _ => null, new Dictionary<ObjectId, List<string>>());
+        // The playtest's manifested Plains with a counter, as its controller's opponent sees it: a 3/3 with no name.
+        var seen = ViewProjector.Project(state, P0, context).Objects.Single(x => x.Id == hidden.Value);
+        Assert.True(seen.Hidden);
+        Assert.True(seen.FaceDown);
+        Assert.Null(seen.Name);
+        Assert.Equal((3, 3), (seen.Power, seen.Toughness));
+        Assert.Equal((2, 2), (seen.BasePower, seen.BaseToughness));
+        Assert.Equal(1, seen.Counters!["+1/+1"]);
+        // Without the counter, a plain 2/2.
+        var plain = ViewProjector.Project(state.WithObject(state.Object(hidden)! with { Counters = null }), P0, context).Objects.Single(x => x.Id == hidden.Value);
+        Assert.Equal((2, 2), (plain.Power, plain.Toughness));
+        Assert.Null(plain.Counters);
+    }
+
+    [Fact]
     public void A_log_line_carries_its_step_its_targets_and_its_card_names()
     {
         var (game, _, aura, _, theirs) = ShelteredByGhosts();

@@ -41,6 +41,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
       <div className={`${classes} frame-colorless face-down`} style={{ width, ['--w' as string]: `${width}px` }} {...events}>
         <div className="card-back-inner" />
         <Stats object={object} face={undefined} />
+        <Badges object={object} />
         {object.sick ? <Sick /> : null}
       </div>
     )

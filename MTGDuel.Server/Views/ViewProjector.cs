@@ -60,11 +60,23 @@ public static class ViewProjector
     {
         if (!revealAll && !Visible(state, obj, viewer))
         {
-            // A face-down permanent shows as what it is to everyone: a 2/2 with no name.
-            return obj.Zone == Zone.Battlefield
-                ? new ObjectView(obj.Id.Value, obj.Zone.ToString(), obj.Owner.Value, obj.Controller.Value, true, FaceDown: true, Types: ["Creature"], Power: 2, Toughness: 2,
-                    Tapped: obj.Tapped, Damage: obj.Damage, Attacking: obj.Attacking, Blocking: obj.BlockingAll.Select(x => x.Value).ToList(), Counters: obj.Counters)
-                : new ObjectView(obj.Id.Value, obj.Zone.ToString(), obj.Owner.Value, obj.Controller.Value, true);
+            // A face-down permanent shows as what it is to everyone: a 2/2 with no name, as its counters and the effects on
+            // it (all public) make it now.
+            if (obj.Zone != Zone.Battlefield)
+                return new ObjectView(obj.Id.Value, obj.Zone.ToString(), obj.Owner.Value, obj.Controller.Value, true);
+            Characteristics hidden = null;
+            try
+            {
+                hidden = Characteristics.Of(state, obj);
+            }
+            catch (Exception)
+            {
+                // A view never stops the game; a plain 2/2 stands in.
+            }
+            return new ObjectView(obj.Id.Value, obj.Zone.ToString(), obj.Owner.Value, obj.Controller.Value, true, FaceDown: true, Types: ["Creature"],
+                Power: hidden?.Power ?? 2, Toughness: hidden?.Toughness ?? 2, BasePower: 2, BaseToughness: 2,
+                Tapped: obj.Tapped, Damage: obj.Damage, Attacking: obj.Attacking, Blocking: obj.BlockingAll.Select(x => x.Value).ToList(),
+                Counters: obj.Counters is { Count: > 0 } onIt ? onIt : null);
         }
         var card = obj.Card;
         Characteristics traits = null;
