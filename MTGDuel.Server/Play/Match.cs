@@ -28,6 +28,9 @@ public sealed record MatchStatus(string Id, string Phase, int GameNumber, int Be
 public sealed record SeatSetup(string Name, bool Human, Bots.BotSpec Bot, string DeckId, string DeckText = null);
 
 /// <summary><see cref="Debug"/>: playtesting — the log keeps the whole game state at each human decision, and the screen offers bug reports.</summary>
+/// <summary>A decision a bot made: the decision's number in the game's log, the prompt, the answer in words, and the plans a searching bot weighed (best first).</summary>
+public sealed record BotDecision(int Game, int Decision, int Turn, string Step, int Seat, string Kind, string Prompt, string Chosen, long Ms, IReadOnlyList<PlanScore> Plans);
+
 public sealed record MatchSetup(IReadOnlyList<SeatSetup> Seats, int BestOf = 1, int? ClockMinutes = null, int? Seed = null, bool Mulligans = true, int StartingLife = 20, bool Debug = false);
 
 /// <summary>
@@ -402,6 +405,14 @@ public sealed class Match
                 _redo.Clear();
         }
         var prompt = Prompts.ToPrompt(++_logSeq, state, decision);
+        if (seat is BotSeat bot && !replayed)
+            lock (_botDecisions)
+            {
+                _botDecisions.Add(new BotDecision(_gameNumber, _writer?.Decisions ?? 0, state.Turn, state.Step.ToString(), seat.Index, prompt.Kind, prompt.Text,
+                    Chosen(state, prompt, response), ms, bot.LastPlans));
+                if (_botDecisions.Count > 400)
+                    _botDecisions.RemoveRange(0, 100);
+            }
         var choices = prompt.Actions?.Count ?? prompt.Candidates?.Count ?? prompt.Choices?.Count ?? prompt.Attackers?.Count ?? prompt.Blocks?.Count ?? 2;
         var observation = !automatic && choices > 1 ? ViewProjector.Project(state, player, Context()) : null;
         // Playtesting: the whole game at each human decision, so the log alone shows what the board really was.
@@ -623,4 +634,71 @@ public sealed class Match
     }
 
     public HumanSeat Human(int seat) => _seats.ElementAtOrDefault(seat) as HumanSeat;
+
+    // What the debug assistant reads (Assistant/DuelAssistantTools.cs): the match as the player can't see it.
+
+    readonly List<BotDecision> _botDecisions = [];
+
+    public bool Debug => _setup.Debug;
+
+    /// <summary>The bots' recent decisions, oldest first, with what a searching bot weighed for each.</summary>
+    public IReadOnlyList<BotDecision> BotDecisions()
+    {
+        lock (_botDecisions)
+            return _botDecisions.ToList();
+    }
+
+    /// <summary>The game as it is now with nothing hidden, from the seat's side; null between games.</summary>
+    public SeatView WholeView(int seat) => _game?.State is { } state ? ViewProjector.Project(state, PlayerOf(seat), Context(), revealAll: true) : null;
+
+    /// <summary>The engine's events <paramref name="from"/> on (at most <paramref name="count"/>), as the game log records them.</summary>
+    public (int Total, IReadOnlyList<JsonNode> Events) Events(int from, int count)
+    {
+        var log = _game?.Log;
+        if (log is null)
+            return (0, []);
+        var total = log.Count;
+        from = Math.Clamp(from, 0, total);
+        var events = new List<JsonNode>();
+        for (var i = from; i < Math.Min(total, from + count); i++)
+        {
+            var node = EventJson.Event(log[i]);
+            if (node is JsonObject o)
+                o["index"] = i;
+            events.Add(node);
+        }
+        return (total, events);
+    }
+
+    /// <summary>The game's log file, written out to this moment; null between games.</summary>
+    public string FlushedLog()
+    {
+        lock (_writerLock)
+        {
+            _writer?.Flush();
+            return _writer?.Path;
+        }
+    }
+
+    /// <summary>A bot's answer in words: the action, the targets or attackers by name, the choice.</summary>
+    static string Chosen(GameState state, PromptView prompt, DecisionResponse response)
+    {
+        string Name(int id) => (state.Object(new ObjectId(id)) ?? state.LastKnownOf(new ObjectId(id)))?.Card.Name is { } name ? $"{name} #{id}" : $"#{id}";
+        string Target(TargetView t) => t.Player is int p ? state.Player(new PlayerId(p)).Name : t.Object is int o ? Name(o) : "?";
+        var r = RecordedResponse.From(response);
+        if (r.Cancel)
+            return "backed out";
+        return prompt.Kind switch
+        {
+            "action" => prompt.Actions?.FirstOrDefault(x => x.Index == r.Index)?.Text ?? $"option {r.Index}",
+            "targets" => r.Targets is { Count: > 0 } targets ? string.Join(", ", targets.Select(Target)) : "no targets",
+            "attackers" when response.Attacks is { Count: > 0 } attacks => string.Join(", ", attacks.Select(a => $"{Name(a.Attacker.Value)} at {Target(ViewProjector.Target(a.Defender))}")),
+            "attackers" or "bottom" => r.Objects is { Count: > 0 } objects ? string.Join(", ", objects.Select(Name)) : "none",
+            "blockers" => r.Blocks is { Count: > 0 } blocks ? string.Join(", ", blocks.Select(b => $"{Name(b.Blocker)} blocks {Name(b.Attacker)}")) : "no blocks",
+            "yesno" or "mulligan" => r.Yes ? "yes" : "no",
+            "choose" => prompt.Choices?.ElementAtOrDefault(r.Index) ?? $"choice {r.Index}",
+            "number" => r.Number.ToString(),
+            _ => System.Text.Json.JsonSerializer.Serialize(r, EventJson.Options),
+        };
+    }
 }

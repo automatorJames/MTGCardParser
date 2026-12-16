@@ -8,6 +8,7 @@ import { PlayerPanel, Preview } from './components/Rail'
 import { StackView } from './components/Stack'
 import { Arrows, ChoiceTray, LogPanel, MatchOverlay, ZoneViewer } from './components/Panels'
 import { BugReportDialog } from './components/BugReport'
+import { AssistantPane } from './components/Assistant'
 import './duel.css'
 
 export interface DuelViewProps {
@@ -89,6 +90,7 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
       {error ? <div className="toast error" onClick={actions.clearError}>{error}</div> : null}
       {reporting ? <BugReportDialog onClose={(file) => { setReporting(false); if (file) { setReported(file); window.setTimeout(() => setReported(null), 4000) } }} /> : null}
       {reported ? <div className="toast note" onClick={() => setReported(null)}>Bug report saved: {reported}</div> : null}
+      {debug && actions.transport.assistantSend ? <AssistantPane /> : null}
     </div>
   )
 }
@@ -313,7 +315,7 @@ function useHotkeys() {
     const onBlur = () => actions.showLastPlay(false)
     // The middle button does what Enter does (not the browser's scrolling).
     const onMiddle = (e: MouseEvent) => {
-      if (e.button !== 1 || (e.target instanceof Element && e.target.closest('.modal'))) return
+      if (e.button !== 1 || (e.target instanceof Element && e.target.closest('.modal, .assistant-pane'))) return
       e.preventDefault()
       actions.submit()
     }

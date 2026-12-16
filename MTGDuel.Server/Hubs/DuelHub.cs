@@ -51,7 +51,7 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
 /// The duel's real-time channel. A client creates a match, then joins a seat: it's sent the match status, the seat's
 /// view and pending prompt and the log so far, then every update. Answers, stops and the rest come back here.
 /// </summary>
-public sealed class DuelHub(MatchRegistry matches) : Hub
+public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry assistants) : Hub
 {
     public string CreateMatch(MatchSetup setup) => matches.Create(setup).Id;
 
@@ -69,7 +69,18 @@ public sealed class DuelHub(MatchRegistry matches) : Hub
         await Clients.Caller.SendAsync("prompt", prompt);
         if (match.Human(seat) is { } human)
             await Clients.Caller.SendAsync("stops", human.Stops.Settings);
+        if (assistants.Existing(match.Id, seat) is { } assistant)
+            await Clients.Caller.SendAsync("assistant", assistant.State());
     }
+
+    /// <summary>Debug: asks the assistant, with what the screen attached (log lines, cards); false while it's still answering.</summary>
+    public bool AssistantSend(string matchId, int seat, string text, List<string> context) => assistants.For(matchId, seat).Send(text, context);
+
+    /// <summary>Debug: stops the assistant's answer.</summary>
+    public void AssistantStop(string matchId, int seat) => assistants.Existing(matchId, seat)?.Stop();
+
+    /// <summary>Debug: starts a new conversation with the assistant.</summary>
+    public void AssistantReset(string matchId, int seat) => assistants.Existing(matchId, seat)?.Reset();
 
     public void Answer(string matchId, int seat, PromptAnswer answer) => Human(matchId, seat).Answer(answer);
 
@@ -89,7 +100,11 @@ public sealed class DuelHub(MatchRegistry matches) : Hub
 
     public string SubmitDeck(string matchId, int seat, List<DeckEntry> main, List<DeckEntry> side) => matches.Get(matchId).SubmitDeck(seat, main, side);
 
-    public void LeaveMatch(string matchId) => matches.Remove(matchId);
+    public void LeaveMatch(string matchId)
+    {
+        assistants.Forget(matchId);
+        matches.Remove(matchId);
+    }
 
     /// <summary>A bug report from a seat, saved with the game's state as it is now; returns the report's file name.</summary>
     public Logs.BugReportSaved ReportBug(string matchId, int seat, Logs.BugReportInput input)

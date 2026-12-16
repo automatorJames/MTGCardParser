@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 import { createStore, useStore, type StoreApi } from 'zustand'
 import type { DuelTransport } from './transport'
 import type {
-  ActionOption, BlockOption, LogLine, MatchStatus, ObjectView, PassMode, PlayerView, PromptView, SeatView, StopSettings, Step, TargetView,
+  ActionOption, AssistantState, BlockOption, LogLine, MatchStatus, ObjectView, PassMode, PlayerView, PromptView, SeatView, StopSettings, Step, TargetView,
 } from './types'
 
 /** What the screen is doing apart from the game: what's selected for the prompt, what's hovered, what's open. */
@@ -50,6 +50,10 @@ export interface DuelState {
   snap: { view: SeatView; line: LogLine } | null
   /** The log line under the pointer, whether or not the game has moved on since: its step is marked, its targets pointed at. */
   logLine: LogLine | null
+  /** Debug: the assistant's chat (null until first used), whether its pane is pulled out, and what's attached to the next question. */
+  assistant: AssistantState | null
+  assistantOpen: boolean
+  asking: string[]
 }
 
 /** The view to draw: a hovered log line's moment, else the game as it is. */
@@ -72,6 +76,7 @@ export function createDuelStore(transport: DuelTransport) {
     matBrightness: Number(localStorage.getItem(MAT_BRIGHTNESS)) || 100,
     prefs: loadPrefs(), redo: [],
     views: [], snap: null, logLine: null,
+    assistant: null, assistantOpen: localStorage.getItem(ASSISTANT_OPEN) === '1', asking: [],
   }))
   const set = store.setState
   const get = store.getState
@@ -109,6 +114,7 @@ export function createDuelStore(transport: DuelTransport) {
         ? { log: mergeLog(s.log, lines), views: [], snap: null }
         : { log: mergeLog(s.log, lines) })),
       status: (status) => set({ status }),
+      assistant: (assistant) => set({ assistant }),
       // The player's stops are kept in this browser: a new match starts with the ones they set last.
       stops: (stops) => {
         const saved = transport.interactive ? loadStops() : null
@@ -119,6 +125,28 @@ export function createDuelStore(transport: DuelTransport) {
       },
     }),
 
+    /** Debug: pulls the assistant's pane out or puts it away (remembered in this browser). */
+    openAssistant: (open: boolean) => {
+      localStorage.setItem(ASSISTANT_OPEN, open ? '1' : '0')
+      set({ assistantOpen: open })
+    },
+    /** Debug: attaches something on the screen (a log line) to the next question for the assistant, opening its pane. */
+    askAbout: (text: string) => set((s) => ({ assistantOpen: true, asking: s.asking.includes(text) ? s.asking : [...s.asking, text] })),
+    unask: (text: string) => set((s) => ({ asking: s.asking.filter((x) => x !== text) })),
+    /** Debug: sends a question to the assistant with what's attached; false when it's still answering (nothing is sent). */
+    assistantSend: async (text: string) => {
+      if (!transport.assistantSend) return false
+      try {
+        const sent = await transport.assistantSend(text, get().asking)
+        if (sent) set({ asking: [] })
+        return sent
+      } catch (e) {
+        set({ error: e instanceof Error ? e.message : String(e) })
+        return false
+      }
+    },
+    assistantStop: () => void act(() => transport.assistantStop?.() ?? Promise.resolve()),
+    assistantReset: () => void act(() => transport.assistantReset?.() ?? Promise.resolve()),
     hover: (hover: UiState['hover']) => ui({ hover }),
     showBig: (big: UiState['big']) => ui({ big }),
     /** Hovering a log line: the first view sent after it (the game just after it happened); null shows the game as it is. */
@@ -360,6 +388,7 @@ export const sameTarget = (a: TargetView, b: TargetView) =>
 
 const STOPS = 'mtgduel.stops'
 const MAT_BRIGHTNESS = 'mtgduel.matBrightness'
+const ASSISTANT_OPEN = 'mtgduel.assistantOpen'
 const PREFS = 'mtgduel.prefs'
 
 /** Screen preferences: the largest a card on the battlefield is drawn (px; smaller where the rows wouldn't fit), and whether "Attack with all" declares at once. */

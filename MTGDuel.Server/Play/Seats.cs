@@ -51,6 +51,14 @@ public abstract class Seat(int index, string name) : IGameDecisionMaker
 /// <summary>A bot: the agent decides, with the game itself when it looks ahead.</summary>
 public sealed class BotSeat(int index, string name, Func<IDecisionMaker> create, string spec) : Seat(index, name)
 {
+    // Each search sets a new list, so a list that's still the one from before means this decision wasn't searched.
+    object Searched() => _agent switch
+    {
+        MTGEngine.Agents.Search.SearchAgent s => s.LastSearch,
+        MTGEngine.Agents.Search.TreeSearchAgent t => t.LastSearch,
+        _ => null,
+    };
+
     IDecisionMaker _agent;
     public string Spec { get; } = spec;
     public override bool IsHuman => false;
@@ -58,12 +66,18 @@ public sealed class BotSeat(int index, string name, Func<IDecisionMaker> create,
     /// <summary>A fresh agent for each game, so nothing it learned carries over.</summary>
     public void NewGame() => _agent = create();
 
+    /// <summary>What a searching bot weighed for its last decision, best first; null when it didn't search for it.</summary>
+    public IReadOnlyList<PlanScore> LastPlans { get; private set; }
+
     protected override (DecisionResponse, bool) Choose(Game game, Decision decision)
     {
         Clock?.Start();
         try
         {
+            var before = Searched();
             var response = _agent is IGameDecisionMaker withGame ? withGame.Decide(game, decision) : _agent.Decide(game.State, decision);
+            var after = Searched();
+            LastPlans = ReferenceEquals(before, after) ? null : Scores(after);
             return (response ?? new DecisionResponse(), false);
         }
         finally
@@ -73,7 +87,17 @@ public sealed class BotSeat(int index, string name, Func<IDecisionMaker> create,
                 throw new GameAbandoned(Index, "ran out of time");
         }
     }
+
+    /// <summary>The plans of the agent's last search, as <see cref="LastPlans"/> shows them (tree search's moves too: the tuples match by shape).</summary>
+    static IReadOnlyList<PlanScore> Scores(object search) => search switch
+    {
+        IReadOnlyList<(string Plan, int Rollouts, double WinChance)> plans => plans.Select(x => new PlanScore(x.Plan, x.Rollouts, x.WinChance)).ToList(),
+        _ => null,
+    };
 }
+
+/// <summary>One plan a searching bot weighed: how many games it played out with it, and how many of those it won.</summary>
+public sealed record PlanScore(string Plan, int Rollouts, double WinChance);
 
 /// <summary>
 /// A person in a browser. Priority they don't want (by their stops) is passed for them; anything else is sent as a

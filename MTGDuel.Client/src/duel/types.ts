@@ -207,6 +207,22 @@ export interface MatchStatus {
 export interface BugReportInput { title: string; description: string; category: string; client: unknown }
 export interface BugReportSaved { file: string; logCopy: string | null }
 
+/**
+ * One thing in the debug assistant's chat: what the player said, what the agent answered (Markdown), a tool it called
+ * (tool, a few words of what for, and its result once back), an error, or a note from the server.
+ */
+export interface AssistantEntry {
+  kind: 'person' | 'agent' | 'tool' | 'error' | 'note'
+  text: string
+  streaming?: boolean
+  tool?: string | null
+  result?: string | null
+  failed?: boolean
+}
+
+/** The debug assistant's chat, as the server sends it whenever it changes. */
+export interface AssistantState { running: boolean; entries: AssistantEntry[]; costUsd: number; model: string }
+
 export interface StopSettings {
   myTurn: Step[]
   theirTurn: Step[]

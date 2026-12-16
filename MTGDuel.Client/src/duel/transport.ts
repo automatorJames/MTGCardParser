@@ -1,5 +1,5 @@
 import * as signalR from '@microsoft/signalr'
-import type { BugReportInput, BugReportSaved, DeckEntry, LogLine, MatchStatus, PassMode, PromptAnswer, PromptView, SeatView, StopSettings } from './types'
+import type { AssistantState, BugReportInput, BugReportSaved, DeckEntry, LogLine, MatchStatus, PassMode, PromptAnswer, PromptView, SeatView, StopSettings } from './types'
 
 /** What the duel screen hears from a game. */
 export interface DuelEvents {
@@ -8,6 +8,8 @@ export interface DuelEvents {
   log(lines: LogLine[]): void
   status(status: MatchStatus): void
   stops(stops: StopSettings): void
+  /** Debug: the assistant's chat, whenever it changes. */
+  assistant?(state: AssistantState): void
 }
 
 /**
@@ -31,6 +33,10 @@ export interface DuelTransport {
   leave(): Promise<void>
   /** Saves a bug report bound to the game's state as it is now (debug matches). */
   reportBug(input: BugReportInput): Promise<BugReportSaved>
+  /** Debug: asks the assistant, with what the screen attached; false while it's still answering. Missing where there's no live server. */
+  assistantSend?(text: string, context: string[]): Promise<boolean>
+  assistantStop?(): Promise<void>
+  assistantReset?(): Promise<void>
 }
 
 /** The live server: one hub connection, joined to one seat of one match. */
@@ -47,8 +53,8 @@ export class SignalRTransport implements DuelTransport {
   }
 
   async connect(events: DuelEvents) {
-    const names = ['view', 'prompt', 'log', 'status', 'stops'] as const
-    for (const name of names) this.connection.on(name, events[name] as (...args: unknown[]) => void)
+    const names = ['view', 'prompt', 'log', 'status', 'stops', 'assistant'] as const
+    for (const name of names) if (events[name]) this.connection.on(name, events[name] as (...args: unknown[]) => void)
     const rejoin = () => this.connection.invoke('JoinSeat', this.matchId, this.seat)
     this.connection.onreconnected(rejoin)
     await rejoin()
@@ -67,6 +73,9 @@ export class SignalRTransport implements DuelTransport {
   submitDeck(main: DeckEntry[], side: DeckEntry[]) { return this.connection.invoke<string | null>('SubmitDeck', this.matchId, this.seat, main, side) }
   leave() { return this.connection.invoke('LeaveMatch', this.matchId) }
   reportBug(input: BugReportInput) { return this.connection.invoke<BugReportSaved>('ReportBug', this.matchId, this.seat, input) }
+  assistantSend(text: string, context: string[]) { return this.connection.invoke<boolean>('AssistantSend', this.matchId, this.seat, text, context) }
+  assistantStop() { return this.connection.invoke('AssistantStop', this.matchId, this.seat) }
+  assistantReset() { return this.connection.invoke('AssistantReset', this.matchId, this.seat) }
 }
 
 let shared: Promise<signalR.HubConnection> | null = null

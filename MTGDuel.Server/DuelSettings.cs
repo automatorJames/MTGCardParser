@@ -21,6 +21,19 @@ public sealed class DuelSettings
     /// <summary>Bug reports written from the duel screen in debug mode, each with a copy of its game's log.</summary>
     public string ReportsFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "reports");
 
+    /// <summary>The debug assistant's working folders (one per match: its system prompt, MCP config and the CLI's sessions).</summary>
+    public string AssistantFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "assistant");
+
+    /// <summary>The model and effort the debug assistant runs on, as the Claude Code CLI's <c>--model</c> and <c>--effort</c> take them.</summary>
+    public string AssistantModel { get; set; } = "sonnet";
+    public string AssistantEffort { get; set; } = "medium";
+
+    /// <summary>The full path of the claude executable, when it isn't on the PATH.</summary>
+    public string ClaudePath { get; set; }
+
+    /// <summary>The repository the assistant may read the source of: by default the one holding the server (the folder with MTGCardParser.sln above it); none if there isn't one.</summary>
+    public string SourceRoot { get; set; }
+
     /// <summary>How long the screen holds after a bot does something visible (casts, attacks, plays a land), so a human can follow it.</summary>
     public int BotActionDelayMs { get; set; } = 700;
 
@@ -32,6 +45,15 @@ public sealed class DuelSettings
     {
         string Full(string path) => Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(root, path));
         (RulesPath, DecksFolder, AssetsRoot, LogsFolder) = (Full(RulesPath), Full(DecksFolder), Full(AssetsRoot), Full(LogsFolder));
-        (UserDecksFolder, ReportsFolder) = (Full(UserDecksFolder), Full(ReportsFolder));
+        (UserDecksFolder, ReportsFolder, AssistantFolder) = (Full(UserDecksFolder), Full(ReportsFolder), Full(AssistantFolder));
+        SourceRoot = SourceRoot is null ? Repository(root) : Full(SourceRoot);
+    }
+
+    static string Repository(string from)
+    {
+        for (var folder = new DirectoryInfo(from); folder is not null; folder = folder.Parent)
+            if (File.Exists(Path.Combine(folder.FullName, "MTGCardParser.sln")))
+                return folder.FullName;
+        return null;
     }
 }

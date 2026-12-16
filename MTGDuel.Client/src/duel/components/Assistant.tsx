@@ -1,0 +1,152 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useDuel, useDuelActions } from '../store'
+import type { AssistantEntry } from '../types'
+
+/**
+ * Debug: the assistant's pane, pulled out from the right edge by its handle (as Glyphotype's grammar agent is). The
+ * player asks about the game (a log line, the bot's play, a ruling) and can have it file a bug report; it answers
+ * from the match's own data and the source, through the local Claude Code CLI on the server.
+ */
+export function AssistantPane() {
+  const open = useDuel((s) => s.assistantOpen)
+  const chat = useDuel((s) => s.assistant)
+  const asking = useDuel((s) => s.asking)
+  const actions = useDuelActions()
+  const [unavailable, setUnavailable] = useState<string | null>(null)
+  const [text, setText] = useState('')
+  const end = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const running = chat?.running ?? false
+  const entries = chat?.entries ?? []
+
+  // Whether the server can run the assistant at all (the CLI installed and signed in), asked when the pane opens.
+  useEffect(() => {
+    if (!open) return
+    let gone = false
+    fetch('/api/assistant').then((r) => r.json()).then((x: { unavailable: string | null }) => { if (!gone) setUnavailable(x.unavailable) }).catch(() => {})
+    input.current?.focus()
+    return () => { gone = true }
+  }, [open])
+  const last = entries[entries.length - 1]
+  useEffect(() => { void end.current?.scrollIntoView({ block: 'end' }) }, [entries.length, last?.text, last?.result, open])
+
+  const send = async () => {
+    if (!text.trim() || running) return
+    if (await actions.assistantSend(text)) setText('')
+  }
+
+  return (
+    <aside className={`assistant-pane ${open ? 'open' : ''}`} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
+      <button className={`assistant-handle ${running ? 'running' : ''}`} onClick={() => actions.openAssistant(!open)}
+        title={open ? 'Put the assistant away' : 'Ask the assistant about the game, or have it file a report'}>
+        <span className="assistant-icon">{open ? '›' : '✦'}</span>
+        <span className="assistant-handle-label">Assistant</span>
+      </button>
+      <header className="assistant-header">
+        <h3>Assistant</h3>
+        <span className={`assistant-state ${running ? 'running' : ''}`}>{running ? 'working…' : chat?.model ?? ''}</span>
+        {chat && chat.costUsd > 0 ? <span className="assistant-cost" title="What this conversation's requests would cost at list prices">${chat.costUsd.toFixed(2)}</span> : null}
+        <button className="link" disabled={running || entries.length === 0} onClick={actions.assistantReset} title="Start a new conversation, forgetting this one">new chat</button>
+      </header>
+      <div className="assistant-entries">
+        {unavailable ? <div className="assistant-entry error">{unavailable}</div> : null}
+        {entries.length === 0 && !unavailable ? (
+          <div className="assistant-empty">
+            Ask about a log line, the bot&apos;s play, or a ruling. Use <b>Ask</b> on a log line to point at it. Say &quot;file a report&quot; to have it written up.
+          </div>
+        ) : null}
+        {entries.map((entry, i) => <Entry key={i} entry={entry} />)}
+        <div ref={end} />
+      </div>
+      <div className="assistant-compose">
+        {asking.length > 0 ? (
+          <div className="assistant-asking">
+            {asking.map((x) => (
+              <span key={x} className="assistant-chip" title={x}>
+                {x.length > 60 ? x.slice(0, 60) + '…' : x}
+                <button onClick={() => actions.unask(x)} title="Leave this out">×</button>
+              </span>
+            ))}
+          </div>
+        ) : null}
+        <textarea ref={input} value={text} rows={3} placeholder={running ? 'Answering…' : 'Ask about the game (Enter sends, Shift+Enter for a new line)'}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() }
+            if (e.key === 'Escape') { e.preventDefault(); actions.openAssistant(false) }
+          }} />
+        <div className="assistant-buttons">
+          {running
+            ? <button onClick={actions.assistantStop}>Stop</button>
+            : <button className="primary" disabled={!text.trim()} onClick={() => void send()}>Send</button>}
+        </div>
+      </div>
+    </aside>
+  )
+}
+
+function Entry({ entry }: { entry: AssistantEntry }) {
+  const [expanded, setExpanded] = useState(false)
+  switch (entry.kind) {
+    case 'person': return <div className="assistant-entry person">{entry.text}</div>
+    case 'agent': return <div className={`assistant-entry agent ${entry.streaming ? 'streaming' : ''}`}><Markdown text={entry.text} /></div>
+    case 'tool':
+      return (
+        <div className={`assistant-entry tool ${entry.failed ? 'failed' : ''} ${entry.result == null ? 'pending' : ''}`}>
+          <button className="assistant-tool" onClick={() => setExpanded(!expanded)} title={entry.result == null ? 'Waiting for the result' : 'Show what it answered'}>
+            <b>{entry.tool}</b> {entry.text}
+          </button>
+          {expanded && entry.result != null ? <pre className="assistant-result">{entry.result}</pre> : null}
+        </div>
+      )
+    default: return <div className={`assistant-entry ${entry.kind}`}>{entry.text}</div>
+  }
+}
+
+/** Enough Markdown for the agent's answers: headings, lists, code blocks, and bold, italic and code within lines. */
+export function Markdown({ text }: { text: string }) {
+  const blocks: ReactNode[] = []
+  const lines = text.replace(/\r\n/g, '\n').split('\n')
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i]
+    if (line.startsWith('```')) {
+      const code: string[] = []
+      for (i++; i < lines.length && !lines[i].startsWith('```'); i++) code.push(lines[i])
+      i++
+      blocks.push(<pre key={blocks.length}><code>{code.join('\n')}</code></pre>)
+    } else if (/^#{1,6}\s/.test(line)) {
+      blocks.push(<p key={blocks.length} className="md-heading">{inline(line.replace(/^#+\s*/, ''))}</p>)
+      i++
+    } else if (/^\s*([-*]|\d+\.)\s/.test(line)) {
+      const ordered = /^\s*\d+\./.test(line)
+      const items: string[] = []
+      for (; i < lines.length && /^\s*([-*]|\d+\.)\s/.test(lines[i]); i++) items.push(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, ''))
+      const children = items.map((x, k) => <li key={k}>{inline(x)}</li>)
+      blocks.push(ordered ? <ol key={blocks.length}>{children}</ol> : <ul key={blocks.length}>{children}</ul>)
+    } else if (!line.trim()) {
+      i++
+    } else {
+      const para: string[] = []
+      for (; i < lines.length && lines[i].trim() && !/^(```|#{1,6}\s|\s*([-*]|\d+\.)\s)/.test(lines[i]); i++) para.push(lines[i])
+      blocks.push(<p key={blocks.length}>{inline(para.join('\n'))}</p>)
+    }
+  }
+  return <>{blocks}</>
+}
+
+function inline(text: string): ReactNode[] {
+  const parts: ReactNode[] = []
+  const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g
+  let at = 0
+  for (const m of text.matchAll(pattern)) {
+    if (m.index > at) parts.push(text.slice(at, m.index))
+    const t = m[0]
+    parts.push(t.startsWith('`') ? <code key={m.index}>{t.slice(1, -1)}</code>
+      : t.startsWith('**') ? <b key={m.index}>{t.slice(2, -2)}</b>
+        : <i key={m.index}>{t.slice(1, -1)}</i>)
+    at = m.index + t.length
+  }
+  if (at < text.length) parts.push(text.slice(at))
+  return parts
+}

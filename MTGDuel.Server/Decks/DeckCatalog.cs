@@ -149,6 +149,9 @@ public sealed class DeckCatalog
     public ParsedDeckText Read(string text, bool blankLineStartsSideboard = true, Func<string, string, string, string> printing = null) =>
         DeckText.Parse(text, Resolve, name => Suggest(name), blankLineStartsSideboard, printing);
 
+    /// <summary>A card's lowered rules (its text and the IR the engine runs), by any name it's listed under, and whether the engine can run it; null when it isn't in the corpus.</summary>
+    public (CardRules Rules, bool Runnable)? Rules(string name) => _known.TryGetValue(Normalize(name), out var card) ? card : null;
+
     /// <summary>The engine's definition of a card, by any name it's listed under; null when it isn't in the corpus or can't run.</summary>
     public CardDefinition Definition(string name)
     {

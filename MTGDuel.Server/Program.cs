@@ -30,6 +30,11 @@ builder.Services.AddSingleton(x => new UserDecks(settings.UserDecksFolder, x.Get
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 builder.Services.AddSingleton(new EngineInfo(EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
 builder.Services.AddSingleton<MatchRegistry>();
+// The debug assistant: the local Claude Code CLI, with the match's tools served at /mcp (see Assistant/DuelAssistant.cs).
+builder.Services.AddSingleton(new MTGDuel.Server.Assistant.LocalAgent(new() { ClaudePath = settings.ClaudePath, Model = settings.AssistantModel, Effort = settings.AssistantEffort }));
+builder.Services.AddSingleton<MTGDuel.Server.Assistant.AssistantRegistry>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddMcpServer().WithHttpTransport().WithTools<MTGDuel.Server.Assistant.DuelAssistantTools>();
 builder.Services.AddSignalR(o => o.MaximumReceiveMessageSize = 1 << 20)
     .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -51,6 +56,9 @@ if (Directory.Exists(settings.AssetsRoot))
     });
 
 app.MapHub<DuelHub>("/hubs/duel");
+app.MapMcp("/mcp");
+// Whether the debug assistant can run here: null when it can, otherwise why not.
+app.MapGet("/api/assistant", async (MTGDuel.Server.Assistant.AssistantRegistry assistants) => new { unavailable = await assistants.Unavailable() });
 
 app.MapGet("/api/decks", (DeckCatalog decks) => decks.NetDecks
     .Select(x => new { x.Id, x.Format, x.Archetype, x.Source, x.MainCount, x.Playable, Missing = x.Missing.Count })

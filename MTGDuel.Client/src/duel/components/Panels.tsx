@@ -18,6 +18,8 @@ export function LogPanel() {
   const players = useDuel((s) => s.view?.players)
   const viewer = useDuel((s) => s.view?.viewer)
   const actions = useDuelActions()
+  // Debug: each line can be pointed out to the assistant.
+  const ask = useDuel((s) => (s.status?.debug ?? false) && !!actions.transport.assistantSend)
   const end = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   // Clicking a line copies its text; it's marked a moment.
@@ -52,6 +54,10 @@ export function LogPanel() {
             onMouseEnter={() => { actions.snapTo(line); if (line.objects?.length) actions.hover({ object: line.objects[0] }) }}
             onMouseLeave={() => actions.hover(null)}>
             {line.kind === 'turn' ? <b>{line.text}</b> : <LogText line={line} opponents={opponents} />}
+            {ask ? (
+              <button className="log-ask" title="Ask the assistant about this line"
+                onClick={(e) => { e.stopPropagation(); actions.askAbout(`log #${line.index} (turn ${line.turn}, ${line.step ?? ''}): ${line.text}`) }}>Ask</button>
+            ) : null}
           </div>
         ))}
         <div ref={end} />
