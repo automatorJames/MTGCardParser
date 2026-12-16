@@ -4350,7 +4350,8 @@ public sealed partial class Game
                     var self = enters.Objects is null or Self;
                     if (self ? source.Id != obj.Id : !Applies(enters.Objects, source, entering))
                         return;
-                    if (enters.If is { } condition && Conditions.Evaluate(condition, EffectContext.Snapshot(State, controller, obj.Id)) == false)
+                    // "This creature enters with two -1/-1 counters on it if you cast it from your hand": "it" is what's entering.
+                    if (enters.If is { } condition && Conditions.Evaluate(condition, EffectContext.Snapshot(State, controller, obj.Id) with { TriggerSubject = TargetRef.Of(obj.Id) }) == false)
                         return;
                     // "It escapes with …": only when it was cast with escape.
                     if (enters.States?.Contains("Escapes") == true && !obj.WasCastWith("Escaped"))

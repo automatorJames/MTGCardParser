@@ -38,12 +38,15 @@ public static class Prompts
         ActivateAbility activate => new ActionOption(index, IsManaAbility(state, activate) ? "mana" : "activate", activate.Source.Value,
             string.IsNullOrWhiteSpace(activate.Text) ? $"Activate {Name(state, activate.Source)}" : activate.Text, AbilityIndex: activate.Index),
         TapForMana tap => new ActionOption(index, "mana", tap.Source.Value, "Add {" + (tap.Color is { } c ? ManaCost.Symbol(c) : "C") + "}"),
+        // A room's locked door, unlocked from the room itself (clicking the room offers it).
+        UnlockDoor unlock => new ActionOption(index, "activate", unlock.Room.Value,
+            state.Object(unlock.Room) is { } room && Game.LockedDoor(room) is { } door ? $"Unlock {door.Name}" : "Unlock a door"),
         _ => new ActionOption(index, "other", null, action.ToString()),
     };
 
     static string CastText(GameState state, CastSpell cast)
     {
-        var name = Name(state, cast.Card);
+        var name = FaceName(state, cast);
         var from = state.Object(cast.Card)?.Zone is { } zone and not Zone.Hand ? $" from {zone.ToString().ToLowerInvariant()}" : "";
         return cast.Free ? $"Cast {name}{from} without paying its mana cost"
             : cast.Alternative >= 0 ? $"Cast {name}{from} (alternative cost {cast.Alternative + 1})"
@@ -51,6 +54,26 @@ public static class Prompts
     }
 
     static string Name(GameState state, ObjectId id) => state.Object(id)?.Card.Name ?? id.ToString();
+
+    /// <summary>
+    /// The half a cast casts, for a card with two (a room's door, a split card's half, an adventure, a modal back face): the
+    /// back face's name for <see cref="Game.BackFaceCast"/>, both for a fused cast, else the front's. Otherwise the card's name.
+    /// </summary>
+    static string FaceName(GameState state, CastSpell cast)
+    {
+        if (state.Object(cast.Card) is not { } obj)
+            return cast.Card.ToString();
+        var card = obj.FrontFace ?? obj.Card;
+        if (card.Back is not { } back)
+            return obj.Card.Name;
+        var front = card.Name.Split(" // ")[0];
+        return cast.Alternative switch
+        {
+            Game.BackFaceCast => back.Name,
+            Game.FusedCast => $"{front} // {back.Name} (fused)",
+            _ => obj.Transformed ? obj.Card.Name : front,
+        };
+    }
 
     /// <summary>A mana ability (the engine's own test, which it keeps private): it adds mana and doesn't use the stack.</summary>
     public static bool IsManaAbility(GameState state, ActivateAbility activate) =>

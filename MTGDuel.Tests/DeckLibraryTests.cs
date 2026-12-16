@@ -218,6 +218,12 @@ public sealed class DeckLibraryTests(Corpus corpus, ITestOutputHelper output) : 
         Assert.Equal((int)position["decisions"]!, replay.Answers.Count);
         Assert.Equal((int)position["turn"]!, replay.Run(corpus.Catalog).State.Turn);
         Assert.Contains(BugReports.List(settings.ReportsFolder), x => x.File == sink.Report.File);
+
+        // After the game is over, a report still saves, with the finished game's log.
+        var after = match.ReportBug(0, new BugReportInput("Filed after the game", "", "bot", null));
+        var afterReport = JsonNode.Parse(File.ReadAllText(Path.Combine(settings.ReportsFolder, after.File)))!.AsObject();
+        Assert.Equal("bot", (string)afterReport["category"]);
+        Assert.True(File.Exists(Path.Combine(settings.ReportsFolder, after.LogCopy)));
     }
 
     [Theory]

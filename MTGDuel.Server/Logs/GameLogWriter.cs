@@ -117,7 +117,18 @@ public sealed class GameLogWriter : IDisposable
         // Flushed at each decision a human makes (through Flush) and at the end; a crash loses at most a turn of bot play.
     }
 
-    public void Flush() => _writer.Flush();
+    // A finished game's log is closed and complete: a bug report filed after the game (Match.ReportBug) flushes nothing.
+    bool _closed;
 
-    public void Dispose() => _writer.Dispose();
+    public void Flush()
+    {
+        if (!_closed)
+            _writer.Flush();
+    }
+
+    public void Dispose()
+    {
+        _closed = true;
+        _writer.Dispose();
+    }
 }
