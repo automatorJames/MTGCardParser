@@ -10,6 +10,7 @@ export function PromptBox() {
   const ui = useDuel((s) => s.ui)
   const view = useDuel((s) => s.view)
   const status = useDuel((s) => s.status)
+  const prefs = useDuel((s) => s.prefs)
   const actions = useDuelActions()
   const [number, setNumber] = useState<number | null>(null)
 
@@ -70,7 +71,7 @@ export function PromptBox() {
           <div className="prompt-text">Declare attackers: click creatures to attack with.</div>
           <div className="prompt-buttons">
             <button className="primary" onClick={actions.submit}>{ui.attackers.length ? `Attack with ${ui.attackers.length}` : 'No attack'}</button>
-            <button onClick={actions.attackWithAll}>All</button>
+            <button onClick={actions.attackWithAll} title={prefs.attackAllAtOnce ? 'Attack with every creature that can' : 'Select every creature that can attack'}>{prefs.attackAllAtOnce ? 'Attack with All' : 'Select All'}</button>
           </div>
         </div>
       )

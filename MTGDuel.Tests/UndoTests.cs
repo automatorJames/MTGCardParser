@@ -89,6 +89,85 @@ public sealed class UndoTests(Corpus corpus) : IClassFixture<Corpus>
         }
     }
 
+    /// <summary>
+    /// Plays a land, undoes it at the next prompt, then (Ctrl+Y) redoes it at the prompt after; with <paramref name="answerFirst"/>,
+    /// passes once before asking to redo, which changes history so there's nothing to redo.
+    /// </summary>
+    sealed class RedoingHuman(bool answerFirst = false) : IMatchSink
+    {
+        public readonly ManualResetEventSlim Finished = new();
+        public SeatView Played, Undone, Redone;
+        public bool? Redid;
+        SeatView _view;
+        int _stage;
+
+        public void View(Match match, int seat, SeatView view) => _view = view;
+        public void Status(Match match, MatchStatus status) { }
+        public void Log(Match match, int seat, IReadOnlyList<LogLine> lines) { }
+
+        public void Prompt(Match match, int seat, PromptView prompt)
+        {
+            if (prompt is null)
+                return;
+            var human = match.Human(seat);
+            switch (_stage)
+            {
+                case 0 when prompt.Kind == "action" && prompt.Actions.FirstOrDefault(x => x.Kind == "land") is { } land:
+                    _stage = 1;
+                    human.Answer(new PromptAnswer(prompt.Seq, Index: land.Index));
+                    return;
+                case 1:
+                    (Played, _stage) = (_view, 2);
+                    match.Undo(seat);
+                    return;
+                case 2 when prompt.Kind == "action":
+                    (Undone, _stage) = (_view, 3);
+                    if (answerFirst)
+                    {
+                        human.Answer(new PromptAnswer(prompt.Seq, Index: prompt.Actions.First(x => x.Kind == "land").Index));
+                        return;
+                    }
+                    Redid = match.Redo(seat);
+                    return;
+                case 3:
+                    if (answerFirst)
+                        Redid = match.Redo(seat);
+                    (Redone, _stage) = (_view, 4);
+                    Finished.Set();
+                    match.Concede(seat);
+                    return;
+            }
+            human.Answer(prompt.Kind switch
+            {
+                "action" => new PromptAnswer(prompt.Seq, Index: prompt.Actions.First(x => x.Kind == "pass").Index),
+                _ => new PromptAnswer(prompt.Seq),
+            });
+        }
+    }
+
+    [Fact]
+    public void Redo_puts_back_what_undo_took_back()
+    {
+        var sink = new RedoingHuman();
+        var match = Start(sink, debug: true);
+        Assert.True(sink.Finished.Wait(TimeSpan.FromMinutes(2)));
+        Assert.True(sink.Redid);
+        Assert.Equal(MyLands(sink.Played) - 1, MyLands(sink.Undone));
+        Assert.Equal(MyLands(sink.Played), MyLands(sink.Redone));
+        Assert.Equal(MyHand(sink.Played), MyHand(sink.Redone));
+        match.Close();
+    }
+
+    [Fact]
+    public void A_new_answer_after_undo_leaves_nothing_to_redo()
+    {
+        var sink = new RedoingHuman(answerFirst: true);
+        var match = Start(sink, debug: true);
+        Assert.True(sink.Finished.Wait(TimeSpan.FromMinutes(2)));
+        Assert.False(sink.Redid);
+        match.Close();
+    }
+
     Match Start(IMatchSink sink, bool debug)
     {
         var setup = new MatchSetup([new SeatSetup("Human", true, null, null, Burn), new SeatSetup("Bot", false, new BotSpec("heuristic"), null, Burn)],

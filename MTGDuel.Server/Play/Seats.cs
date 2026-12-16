@@ -34,7 +34,7 @@ public abstract class Seat(int index, string name) : IGameDecisionMaker
         // Replaying a rewound game: the answer given before, without asking or showing anyone.
         if (Match.Replayed(this, out var replayed, out var wasAutomatic))
         {
-            Match.AfterDecision(game, this, decision, replayed, 0, wasAutomatic);
+            Match.AfterDecision(game, this, decision, replayed, 0, wasAutomatic, replayed: true);
             return replayed;
         }
         Match.BeforeDecision(game, this);
@@ -126,6 +126,10 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
             Stops.Answered(state, new PassPriority());
             return (DecisionResponse.Choose(action.Options.FindIndex(x => x is PassPriority)), true);
         }
+        // Ward on what the player chose to target: they're only asked when they can pay, so it's paid for them (with the
+        // usual automatic mana) rather than asking a question whose answer is all but always yes.
+        if (decision is YesNo { Ward: true })
+            return (new DecisionResponse(Yes: true), true);
         if (decision is ChooseBlockers { LegalBlocks.Count: 0 })
             return (new DecisionResponse(Blocks: []), true);
         // A choice with only one answer (the lone attacking creature a trigger must target, every card when all must be

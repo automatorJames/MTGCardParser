@@ -83,9 +83,10 @@ function rows(objects: ObjectView[], all: ObjectView[]) {
     }
   const isCreature = (o: ObjectView) => o.types?.includes('Creature') || (o.faceDown && o.hidden)
   const isLand = (o: ObjectView) => o.types?.includes('Land') && !isCreature(o)
-  // Creatures first, then the other permanents, each in the order they arrived.
-  const front = [...loose.filter(isCreature), ...loose.filter((o) => !isLand(o) && !isCreature(o))]
-  return { lands: loose.filter(isLand), front, attached }
+  // Creatures first, then the other permanents (apart from them: see Row's split), each in the order they arrived.
+  const creatures = loose.filter(isCreature)
+  const front = [...creatures, ...loose.filter((o) => !isLand(o) && !isCreature(o))]
+  return { lands: loose.filter(isLand), front, creatures: creatures.length, attached }
 }
 
 /**
@@ -116,14 +117,16 @@ const TALL = 1.395
 const GAP = 8
 const PILE_STEP = 14
 const ATTACH_STEP = 12
+/** The space between the creatures and the other permanents in the front row. */
+const SPLIT = 40
 
 function groupsOf(objects: ObjectView[], attached: Map<number, ObjectView[]>, piles: boolean) {
   return piles ? pile(objects, attached) : objects.map((x) => [x])
 }
 
 /** A row's width as a + b * cardWidth, so the card width that fits the table can be solved for. */
-function rowWidth(groups: ObjectView[][], attached: Map<number, ObjectView[]>) {
-  let a = Math.max(0, groups.length - 1) * GAP
+function rowWidth(groups: ObjectView[][], attached: Map<number, ObjectView[]>, split = 0) {
+  let a = Math.max(0, groups.length - 1) * GAP + (split > 0 && split < groups.length ? SPLIT : 0)
   let b = 0
   for (const group of groups) {
     b += group.some((x) => x.tapped) ? TALL : 1
@@ -132,11 +135,12 @@ function rowWidth(groups: ObjectView[][], attached: Map<number, ObjectView[]>) {
   return { a, b }
 }
 
-function Row({ groups, attached, width }: { groups: ObjectView[][]; attached: Map<number, ObjectView[]>; width: number }) {
+/** A row of cards; with <paramref name="split"/>, the groups from that one on stand apart from those before (creatures, then the rest). */
+function Row({ groups, attached, width, split = 0 }: { groups: ObjectView[][]; attached: Map<number, ObjectView[]>; width: number; split?: number }) {
   return (
     <div className="bf-row">
-      {groups.map((group) => (
-        <div key={pileKey(group)} className="bf-group" style={{ marginRight: overhang(group, width) }}>
+      {groups.map((group, g) => (
+        <div key={pileKey(group)} className={`bf-group${g === split && split > 0 ? ' bf-split' : ''}`} style={{ marginRight: overhang(group, width), marginLeft: g === split && split > 0 ? SPLIT : undefined }}>
           {group.map((o, i) => (
             // Each card starts a step to the right of the one behind it, whatever their widths.
             <div key={o.id} className="bf-host" style={{ marginLeft: i === 0 ? 0 : -(group[i - 1].tapped ? width * TALL : width) + PILE_STEP }}>
@@ -159,7 +163,8 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
   const objects = useDuel((s) => shown(s)?.objects)
   const priority = useDuel((s) => { const v = shown(s); return !!v && !v.over && v.priorityPlayer === player })
   const mine = useMemo(() => (objects ?? []).filter((o) => o.zone === 'Battlefield' && o.controller === player && !o.phasedOut), [objects, player])
-  const { lands, front, attached } = rows(mine, objects ?? [])
+  const { lands, front, creatures, attached } = rows(mine, objects ?? [])
+  const cardSize = useDuel((s) => s.prefs.cardSize)
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 1000, height: 400 })
   useEffect(() => {
@@ -174,11 +179,12 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
   // As tall as two rows allow, then narrower until the wider row fits across.
   const byHeight = (size.height - 14) / 2 / TALL
   const byWidth = Math.min(...[landGroups, frontGroups].map((g) => {
-    const { a, b } = rowWidth(g, attached)
+    const { a, b } = rowWidth(g, attached, g === frontGroups ? creatures : 0)
     return b > 0 ? (size.width - 8 - a) / b : Infinity
   }))
-  const width = Math.floor(Math.max(36, Math.min(170, byHeight, byWidth)))
-  const frontRow = <Row groups={frontGroups} attached={attached} width={width} />
+  // As large as the player asks for (the settings' card size), and never larger than fits.
+  const width = Math.floor(Math.max(36, Math.min(cardSize, byHeight, byWidth)))
+  const frontRow = <Row groups={frontGroups} attached={attached} width={width} split={creatures} />
   const landRow = <Row groups={landGroups} attached={attached} width={width} />
   return (
     <div className={`battlefield ${mirrored ? 'opponent' : 'mine'} ${priority ? 'has-priority' : ''}`} ref={box} data-pid-zone={player}>

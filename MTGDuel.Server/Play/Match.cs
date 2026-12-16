@@ -74,6 +74,9 @@ public sealed class Match
     // match); and while replaying, the answers still to give.
     readonly List<(int Seat, DecisionResponse Response, bool Automatic)> _answered = [];
     readonly Queue<(int Seat, DecisionResponse Response, bool Automatic)> _replay = new();
+    // Debug: what each undo took back, latest last, for redo; emptied when the player answers anything anew.
+    readonly Stack<List<(int Seat, DecisionResponse Response, bool Automatic)>> _redo = new();
+    volatile bool _redoing;
     readonly IReadOnlyList<Deck> _botDeckModel;
 
     public string Id { get; } = Guid.NewGuid().ToString("N")[..10];
@@ -207,6 +210,8 @@ public sealed class Match
         _game = null;
         _answered.Clear();
         _replay.Clear();
+        lock (_answered)
+            _redo.Clear();
         ResetPublished();
         var order = _seatOfPlayer.Select(i => _seats[i]).ToList();
         var decks = order.Select(s => new Deck(s.Name, _catalog.Cards(_main[s.Index]))).ToList();
@@ -244,8 +249,20 @@ public sealed class Match
                 {
                     // The same game again from the same seed, every answer replayed up to the human's last one of their
                     // own, which they're asked again; the bots think afresh from there.
-                    var cut = _answered.FindLastIndex(x => _seats[x.Seat].IsHuman && !x.Automatic);
-                    var replay = _answered.Take(Math.Max(0, cut)).ToList();
+                    // A redo replays what the last undo took back as well, back to where the player was.
+                    List<(int Seat, DecisionResponse Response, bool Automatic)> replay;
+                    lock (_answered)
+                    {
+                        if (_redoing && _redo.Count > 0)
+                            replay = [.. _answered, .. _redo.Pop()];
+                        else
+                        {
+                            var cut = _answered.FindLastIndex(x => _seats[x.Seat].IsHuman && !x.Automatic);
+                            replay = _answered.Take(Math.Max(0, cut)).ToList();
+                            _redo.Push(_answered.Skip(Math.Max(0, cut)).ToList());
+                        }
+                        _redoing = false;
+                    }
                     _answered.Clear();
                     _replay.Clear();
                     foreach (var answer in replay)
@@ -317,6 +334,24 @@ public sealed class Match
         return true;
     }
 
+    /// <summary>
+    /// Debug: puts back what the last <see cref="Undo"/> took back (Ctrl+Y), as long as the player hasn't answered anything
+    /// since. False when there's nothing to put back.
+    /// </summary>
+    public bool Redo(int seat)
+    {
+        if (!_setup.Debug || _phase != "playing" || _seats.ElementAtOrDefault(seat) is not HumanSeat human)
+            return false;
+        lock (_answered)
+        {
+            if (_redo.Count == 0)
+                return false;
+            _redoing = true;
+        }
+        human.Rewind();
+        return true;
+    }
+
     /// <summary>While a rewound game is replayed: the answer this seat gave before.</summary>
     internal bool Replayed(Seat seat, out DecisionResponse response, out bool automatic)
     {
@@ -355,12 +390,17 @@ public sealed class Match
         Publish(game, seat);
     }
 
-    internal void AfterDecision(Game game, Seat seat, Decision decision, DecisionResponse response, long ms, bool automatic)
+    internal void AfterDecision(Game game, Seat seat, Decision decision, DecisionResponse response, long ms, bool automatic, bool replayed = false)
     {
         var state = game.State;
         var player = decision.Player;
         lock (_answered)
+        {
             _answered.Add((seat.Index, response, automatic));
+            // A new answer of the player's own: history has changed, and what was undone can't be put back.
+            if (seat.IsHuman && !automatic && _replay.Count == 0 && !replayed)
+                _redo.Clear();
+        }
         var prompt = Prompts.ToPrompt(++_logSeq, state, decision);
         var choices = prompt.Actions?.Count ?? prompt.Candidates?.Count ?? prompt.Choices?.Count ?? prompt.Attackers?.Count ?? prompt.Blocks?.Count ?? 2;
         var observation = !automatic && choices > 1 ? ViewProjector.Project(state, player, Context()) : null;

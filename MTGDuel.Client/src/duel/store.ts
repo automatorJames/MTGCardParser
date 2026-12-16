@@ -40,6 +40,10 @@ export interface DuelState {
   error: string | null
   /** The playmats' brightness, percent (100: as drawn); kept in this browser. */
   matBrightness: number
+  /** Screen preferences kept in this browser. */
+  prefs: Prefs
+  /** What Ctrl+Y puts back, latest last: a land Ctrl+Z untapped, or (debug) a rewind. Emptied by any other answer. */
+  redo: Redo[]
   /** Views as they came, each with the last log line it followed: hovering a log line shows the game as it was then. */
   views: { last: number; view: SeatView }[]
   /** The view shown instead of the live one while a log line is hovered, and that line. */
@@ -66,6 +70,7 @@ export function createDuelStore(transport: DuelTransport) {
   const store = createStore<DuelState>(() => ({
     view: null, prompt: null, log: [], status: null, stops: null, passMode: 'None', passTurn: 0, ui: freshUi(), error: null,
     matBrightness: Number(localStorage.getItem(MAT_BRIGHTNESS)) || 100,
+    prefs: loadPrefs(), redo: [],
     views: [], snap: null, logLine: null,
   }))
   const set = store.setState
@@ -80,10 +85,12 @@ export function createDuelStore(transport: DuelTransport) {
     }
   }
 
-  const answer = (patch: Omit<Parameters<DuelTransport['answer']>[0], 'seq'>) => {
+  // Lands tapped by hand, in order: what Ctrl+Z untaps is put back by Ctrl+Y the same way (the color it was tapped for).
+  let tappedByHand: { object: number; text: string }[] = []
+  const answer = (patch: Omit<Parameters<DuelTransport['answer']>[0], 'seq'>, keepRedo = false) => {
     const prompt = get().prompt
     if (!prompt || !transport.interactive) return
-    set({ prompt: null, ui: freshUi(get().ui) })
+    set({ prompt: null, ui: freshUi(get().ui), ...(keepRedo ? {} : { redo: [] }) })
     void act(() => transport.answer({ seq: prompt.seq, ...patch }))
   }
 
@@ -136,10 +143,11 @@ export function createDuelStore(transport: DuelTransport) {
     clearError: () => set({ error: null }),
 
     /** Priority: one of the listed actions. */
-    choose: (option: ActionOption) => {
+    choose: (option: ActionOption, keepRedo = false) => {
       if (option.disabled || option.index < 0) return
       ui({ focus: null })
-      answer({ index: option.index })
+      if (option.kind === 'mana' && option.object != null) tappedByHand = [...tappedByHand, { object: option.object, text: option.text }]
+      answer({ index: option.index }, keepRedo)
     },
     /** Pointing at an option: its card stays lit, the rest step back; a half of a two-halved card is previewed. */
     focusOption: (option: ActionOption | null) => {
@@ -152,8 +160,34 @@ export function createDuelStore(transport: DuelTransport) {
      */
     undoTap: () => {
       const untaps = get().prompt?.actions?.filter((x) => x.kind === 'untap') ?? []
-      if (untaps.length) actions.choose(untaps[untaps.length - 1])
-      else if (get().status?.debug) void act(() => transport.undo())
+      const untap = untaps[untaps.length - 1]
+      if (untap) {
+        const at = tappedByHand.map((x) => x.object).lastIndexOf(untap.object ?? -1)
+        const tap = at >= 0 ? tappedByHand[at] : null
+        if (at >= 0) tappedByHand = tappedByHand.filter((_, i) => i !== at)
+        const redo = get().redo
+        actions.choose(untap, true)
+        if (tap) set({ redo: [...redo, { kind: 'tap', ...tap }] })
+      } else if (get().status?.debug) {
+        const redo = get().redo
+        void act(async () => { if (await transport.undo()) set({ redo: [...redo, { kind: 'rewind' }] }) })
+      }
+    },
+    /** Ctrl+Y: puts back what Ctrl+Z took back (a land tapped again for the same mana, or a rewound action), latest first. */
+    redoTap: () => {
+      const redo = get().redo
+      const last = redo[redo.length - 1]
+      if (!last) return
+      const rest = redo.slice(0, -1)
+      if (last.kind === 'tap') {
+        const options = get().prompt?.actions?.filter((x) => x.kind === 'mana' && x.object === last.object) ?? []
+        const option = options.find((x) => x.text === last.text) ?? options[0]
+        if (!option) return
+        actions.choose(option, true)
+        set({ redo: rest })
+      } else {
+        void act(async () => { if (await transport.redo()) set({ redo: rest }) })
+      }
     },
     pass: () => {
       const pass = get().prompt?.actions?.find((x) => x.kind === 'pass')
@@ -249,9 +283,17 @@ export function createDuelStore(transport: DuelTransport) {
           break
       }
     },
+    /** "Attack with all": every creature that can attack, declared at once unless the player has asked to look first. */
     attackWithAll: () => {
       const prompt = get().prompt
-      if (prompt?.kind === 'attackers') ui({ attackers: [...(prompt.attackers ?? [])] })
+      if (prompt?.kind !== 'attackers') return
+      ui({ attackers: [...(prompt.attackers ?? [])] })
+      if (get().prefs.attackAllAtOnce) actions.submit()
+    },
+    setPrefs: (patch: Partial<Prefs>) => {
+      const prefs = { ...get().prefs, ...patch }
+      set({ prefs })
+      localStorage.setItem(PREFS, JSON.stringify(prefs))
     },
     /** Back out of the spell or ability whose targets are being chosen (where the game allows it). */
     cancel: () => {
@@ -306,6 +348,21 @@ export const sameTarget = (a: TargetView, b: TargetView) =>
 
 const STOPS = 'mtgduel.stops'
 const MAT_BRIGHTNESS = 'mtgduel.matBrightness'
+const PREFS = 'mtgduel.prefs'
+
+/** Screen preferences: the largest a card on the battlefield is drawn (px; smaller where the rows wouldn't fit), and whether "Attack with all" declares at once. */
+export interface Prefs { cardSize: number; attackAllAtOnce: boolean }
+export const DEFAULT_PREFS: Prefs = { cardSize: 170, attackAllAtOnce: true }
+
+export type Redo = { kind: 'tap'; object: number; text: string } | { kind: 'rewind' }
+
+function loadPrefs(): Prefs {
+  try {
+    return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS) ?? '{}') }
+  } catch {
+    return DEFAULT_PREFS
+  }
+}
 
 /** The playmats' overlay for a brightness: black over them below 100%, white above. */
 export function matOverlay(percent: number) {

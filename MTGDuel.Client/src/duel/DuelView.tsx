@@ -149,6 +149,7 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
   const stops = useDuel((s) => s.stops)
   const showLog = useDuel((s) => s.ui.showLog)
   const matBrightness = useDuel((s) => s.matBrightness)
+  const prefs = useDuel((s) => s.prefs)
   const [menu, setMenu] = useState(false)
   const settings = useRef<HTMLDivElement>(null)
   const gear = useRef<HTMLButtonElement>(null)
@@ -179,6 +180,10 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
           <label><input type="checkbox" checked={stops?.autoPassOwnSpells ?? true} onChange={(e) => actions.setStopOptions({ autoPassOwnSpells: e.target.checked })} /> Pass after casting my own spells</label>
           <label title="The bot's spells and abilities resolve without the screen holding on them; where you could respond, you're still stopped"><input type="checkbox" checked={stops?.noStackPauses ?? false} onChange={(e) => actions.setStopOptions({ noStackPauses: e.target.checked })} /> Don't pause on the bot's spells I can't answer</label>
           <label><input type="checkbox" checked={stops?.skipWhenNothingToDo ?? true} onChange={(e) => actions.setStopOptions({ skipWhenNothingToDo: e.target.checked })} /> Pass priority whenever I can't do anything</label>
+          <label title="Clicking it declares the attack straight away; off, it selects them all for you to adjust first"><input type="checkbox" checked={prefs.attackAllAtOnce} onChange={(e) => actions.setPrefs({ attackAllAtOnce: e.target.checked })} /> "Attack with all" attacks at once</label>
+          <label title="The largest cards on the battlefield are drawn; they still shrink where a row wouldn't fit">Battlefield card size {prefs.cardSize}px
+            <input type="range" min={80} max={360} step={5} value={prefs.cardSize} onChange={(e) => actions.setPrefs({ cardSize: Number(e.target.value) })} />
+          </label>
           <label>Playmat brightness {matBrightness}%
             <input type="range" min={30} max={150} step={5} value={matBrightness} onChange={(e) => actions.setMatBrightness(Number(e.target.value))} />
           </label>
@@ -279,7 +284,8 @@ function useHotkeys() {
         case 'F6': e.preventDefault(); actions.passUntil('PassTurn'); break
         // A focused button takes Enter itself.
         case 'Enter': if (!(e.target instanceof HTMLButtonElement)) actions.submit(); break
-        case 'z': case 'Z': if (e.ctrlKey || e.metaKey) { e.preventDefault(); actions.undoTap() } break
+        case 'z': case 'Z': if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (e.shiftKey) actions.redoTap(); else actions.undoTap() } break
+        case 'y': case 'Y': if (e.ctrlKey || e.metaKey) { e.preventDefault(); actions.redoTap() } break
         // Escape closes what's open (a card's menu, a zone); with nothing open, it backs out of the spell or ability being targeted.
         case 'Escape': if (!actions.closeOverlays()) actions.cancel(); break
       }
