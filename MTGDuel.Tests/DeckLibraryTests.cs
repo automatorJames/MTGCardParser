@@ -90,6 +90,46 @@ public sealed class DeckLibraryTests(Corpus corpus, ITestOutputHelper output) : 
     }
 
     [Fact]
+    public void A_deck_all_of_one_set_is_told_its_set_and_a_mixed_one_isnt()
+    {
+        var pool = Pool();
+        // Duskmourn cards and a basic land (reprinted in it): Duskmourn.
+        Assert.Equal("dsk", pool.OneSet(["Broodspinner", "Overgrown Zealot", "Swamp"])?.Code);
+        // A card from long before: no one set.
+        Assert.Null(pool.OneSet(["Broodspinner", "Lightning Bolt"]));
+        // An unknown card says nothing.
+        Assert.Null(pool.OneSet(["Broodspinner", "No Such Card"]));
+        // The deck's chosen printings settle a choice of several: basic lands alone are in nearly every set.
+        var basics = pool.Card("Swamp")!.Sets;
+        var later = basics[^1];
+        Assert.Equal(later, pool.OneSet(["Swamp", "Island"], [later, later])?.Code);
+        var mine = Mine(out _);
+        var deck = mine.Save(null, new UserDeckInput("Duskmourn", [new("Broodspinner", 2), new("Swamp", 10)], [], ""));
+        Assert.Equal("dsk", mine.Summary(deck).Set);
+    }
+
+    [Fact]
+    public void The_net_decks_become_the_players_own_once_each_keeping_their_format()
+    {
+        var mine = Mine(out _);
+        var added = mine.ImportNetDecks(corpus.Catalog);
+        Assert.Equal(corpus.Catalog.NetDecks.Count, added);
+        Assert.Equal(0, mine.ImportNetDecks(corpus.Catalog));
+        var net = corpus.Catalog.NetDecks.First(x => x.Playable);
+        var name = $"{char.ToUpperInvariant(net.Format[0])}{net.Format[1..]} {net.Archetype} {net.Id.Split('/')[^1]}";
+        var deck = mine.Get(UserDecks.IdFor(name));
+        Assert.NotNull(deck);
+        Assert.Equal(net.Format, deck.Format);
+        Assert.Contains(net.Id, deck.Notes);
+        Assert.Equal(net.MainCount, deck.Main.Sum(x => x.Count));
+        // Played, it's of its format (a searching bot guesses the opponent's deck from that format's lists).
+        Assert.Equal(net.Format, mine.AsDeckList(deck.Id, corpus.Catalog)!.Format);
+        // Saved again from the deck builder (which sends no format), it keeps it.
+        var edited = mine.Save(deck.Id, new UserDeckInput(deck.Name, deck.Main, deck.Sideboard, deck.Notes));
+        Assert.Equal(net.Format, edited.Format);
+    }
+
+    [Fact]
     public void Saved_decks_keep_their_cards_and_say_whats_wrong()
     {
         var mine = Mine(out var folder);

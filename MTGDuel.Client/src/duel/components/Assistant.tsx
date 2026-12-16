@@ -7,6 +7,9 @@ import type { AssistantEntry } from '../types'
  * player asks about the game (a log line, the bot's play, a ruling) and can have it file a bug report; it answers
  * from the match's own data and the source, through the local Claude Code CLI on the server.
  */
+/** The model last picked, remembered in the browser and given to each match's assistant when its pane first opens. */
+const MODEL = 'mtgduel.assistantModel'
+
 export function AssistantPane() {
   const open = useDuel((s) => s.assistantOpen)
   const chat = useDuel((s) => s.assistant)
@@ -28,6 +31,19 @@ export function AssistantPane() {
     input.current?.focus()
     return () => { gone = true }
   }, [open])
+  // The model picked last time, for this match's assistant too: once, as the pane first opens (an assistant that's
+  // never opened needs none).
+  const modelApplied = useRef(false)
+  useEffect(() => {
+    if (!open || modelApplied.current) return
+    modelApplied.current = true
+    const saved = localStorage.getItem(MODEL)
+    if (saved && saved !== chat?.model) actions.assistantModel(saved)
+  }, [open, chat?.model, actions])
+  const chooseModel = (model: string) => {
+    localStorage.setItem(MODEL, model)
+    actions.assistantModel(model)
+  }
   const last = entries[entries.length - 1]
   useEffect(() => { void end.current?.scrollIntoView({ block: 'end' }) }, [entries.length, last?.text, last?.result, open])
 
@@ -47,7 +63,7 @@ export function AssistantPane() {
       <header className="assistant-header">
         <h3>Assistant</h3>
         <span className={`assistant-state ${running ? 'running' : ''}`}>{playtest === 'playing' ? 'playtesting…' : running ? 'working…' : playtest === 'paused' ? 'paused' : ''}</span>
-        <select className="assistant-model" value={chat?.model ?? 'opus'} onChange={(e) => actions.assistantModel(e.target.value)} title="The model it goes on with, from its next message">
+        <select className="assistant-model" value={chat?.model ?? 'opus'} onChange={(e) => chooseModel(e.target.value)} title="The model it goes on with, from its next message">
           {[...new Set(['opus', 'sonnet', 'haiku', chat?.model ?? 'opus'])].map((m) => <option key={m} value={m}>{m}</option>)}
         </select>
         {chat && chat.costUsd > 0 ? <span className="assistant-cost" title="What this conversation's requests would cost at list prices">${chat.costUsd.toFixed(2)}</span> : null}

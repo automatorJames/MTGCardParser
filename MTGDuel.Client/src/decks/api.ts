@@ -2,7 +2,8 @@ import type { Deck, DeckEntry } from './deck'
 
 // The server's saved decks and list reader (MTGDuel.Server/Decks: UserDecks.cs, DeckText.cs).
 
-export interface DeckSummary { id: string; name: string; mainCount: number; sideboardCount: number; colors: string[]; modifiedUtc: string; problems: string[] }
+/** `set`: the one set all its cards were printed in (reprints count), if any. `format`: what it was built for (an imported net deck's). */
+export interface DeckSummary { id: string; name: string; mainCount: number; sideboardCount: number; colors: string[]; modifiedUtc: string; problems: string[]; set?: string | null; setName?: string | null; format?: string | null }
 
 interface SavedDeck { id: string; name: string; main: DeckEntry[]; sideboard: DeckEntry[]; notes: string }
 

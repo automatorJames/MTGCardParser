@@ -91,6 +91,32 @@ app.MapGet("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Get(id) is {
 app.MapPost("/api/mydecks", (UserDeckInput input, UserDecks mine) => SaveDeck(mine, null, input));
 app.MapPut("/api/mydecks/{id}", (string id, UserDeckInput input, UserDecks mine) => SaveDeck(mine, id, input));
 app.MapDelete("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Delete(id) ? Results.NoContent() : Results.NotFound());
+// The net decks saved as the player's own (once each): from then on there's one list of decks.
+app.MapPost("/api/mydecks/import-net", (UserDecks mine, DeckCatalog decks) => new { added = mine.ImportNetDecks(decks) });
+// A set's symbol (an SVG from Scryfall's icon host), kept with the other assets once fetched.
+app.MapGet("/api/setsymbol/{code}", async (string code, HttpContext http) =>
+{
+    if (code.Length is 0 or > 10 || !code.All(char.IsAsciiLetterOrDigit))
+        return Results.NotFound();
+    code = code.ToLowerInvariant();
+    var folder = Path.Combine(settings.AssetsRoot, "setsymbols");
+    var path = Path.Combine(folder, code + ".svg");
+    if (!File.Exists(path))
+    {
+        try
+        {
+            var svg = await SetSymbols.Client.GetStringAsync($"https://svgs.scryfall.io/sets/{code}.svg");
+            Directory.CreateDirectory(folder);
+            await File.WriteAllTextAsync(path, svg);
+        }
+        catch (HttpRequestException)
+        {
+            return Results.NotFound();
+        }
+    }
+    http.Response.Headers.CacheControl = "public, max-age=604800";
+    return Results.File(path, "image/svg+xml");
+});
 app.MapPost("/api/import", (DeckTextBody body, DeckCatalog decks, Printings printings) => decks.Read(body.Text ?? "", printing: printings.Find));
 // Every printing of every card in the pool, compactly ("lea:161 leb:162 …"): the deck builder's art choices.
 app.MapGet("/api/printings", (CardPool pool, Printings printings) => printings.Compact(pool.View().Cards.Select(x => x.Name)));
@@ -202,6 +228,20 @@ namespace MTGDuel.Server
 
     /// <summary>A report marked addressed (with what was done) or open again.</summary>
     public sealed record ReportStatusBody(string Status, string Resolution);
+
+    /// <summary>The client set symbols are fetched with (a plain client name, nothing about the player).</summary>
+    static class SetSymbols
+    {
+        public static readonly HttpClient Client = Make();
+
+        static HttpClient Make()
+        {
+            var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MTGDuel/1.0");
+            client.DefaultRequestHeaders.Accept.ParseAdd("image/svg+xml,*/*");
+            return client;
+        }
+    }
 
     /// <summary>The engine build the server plays with, recorded in every game log.</summary>
     public sealed record EngineInfo(string Commit)

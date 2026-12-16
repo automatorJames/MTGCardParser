@@ -46,6 +46,19 @@ input, select, textarea { font: inherit; color: var(--text); background: #111317
 .setup-preview { position: sticky; top: 16px; }
 .tabs { display: flex; gap: 4px; }
 .deck-list { max-height: 340px; overflow: auto; font-size: 13px; }
+/* The setup screen's deck table: sortable by any column, the chosen deck highlighted. */
+.deck-random { margin-left: auto; }
+.deck-table-wrap { max-height: 300px; overflow: auto; border: 1px solid var(--line, #333); border-radius: 4px; }
+.deck-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.deck-table th { position: sticky; top: 0; background: #1a1d22; text-align: left; font-weight: 600; padding: 4px 6px; cursor: pointer; user-select: none; white-space: nowrap; }
+.deck-table td { padding: 2px 6px; white-space: nowrap; }
+.deck-table td:first-child { white-space: normal; }
+.deck-table .num { text-align: right; }
+.deck-table tbody tr { cursor: pointer; }
+.deck-table tbody tr:hover { background: rgba(255, 255, 255, 0.06); }
+.deck-table tbody tr.on { background: rgba(214, 160, 60, 0.28); }
+.deck-table tbody tr.unplayable td { opacity: 0.6; }
+.set-symbol { height: 15px; width: 18px; object-fit: contain; vertical-align: middle; filter: invert(0.85); }
 .deck-line { padding: 1px 4px; border-radius: 3px; cursor: default; }
 .deck-line:hover { background: var(--panel-2); }
 .replay-list { border-collapse: collapse; margin-top: 12px; }

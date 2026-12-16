@@ -1,18 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, hubConnection, prefetchCards } from '../duel'
 import type { DeckEntry } from '../duel'
 import { getDeck, listDecks, type DeckSummary as MyDeck } from '../decks/api'
 
-interface DeckSummary { id: string; format: string; archetype: string; source: string | null; mainCount: number; playable: boolean; missing: number }
 interface DeckList { id: string; format: string; archetype: string; source: string | null; main: DeckEntry[]; sideboard: DeckEntry[]; missing: string[]; mainCount: number; playable: boolean }
 interface BotSetting { key: string; label: string; type: 'int' | 'real' | 'bool'; default: number | boolean; help?: string }
 interface BotKind { kind: string; label: string; description: string; settings: BotSetting[] }
 
-/** Where a seat's deck comes from: a net deck, one of the player's saved decks, or a pasted list. */
-type DeckSource = 'net' | 'mine' | 'paste'
-interface SeatChoice { deckId: string; pasted: string; usePasted: boolean; source?: DeckSource; myDeckId?: string }
+/** Where a seat's deck comes from: one of the player's decks, or a pasted list. (`deckId` and 'net' are from before the net decks became the player's own.) */
+type DeckSource = 'mine' | 'paste'
+interface SeatChoice { deckId: string; pasted: string; usePasted: boolean; source?: DeckSource | 'net'; myDeckId?: string }
 
-const sourceOf = (c: SeatChoice): DeckSource => c.source ?? (c.usePasted ? 'paste' : 'net')
+const sourceOf = (c: SeatChoice): DeckSource => (c.source === 'paste' || (!c.source && c.usePasted) ? 'paste' : 'mine')
 
 interface Setup {
   name: string
@@ -33,8 +32,7 @@ const blank: SeatChoice = { deckId: '', pasted: '', usePasted: false }
 
 /** Picking the decks and the bot, then starting the match. The last choices are remembered. */
 export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId: string, seat: number) => void; onReplays: () => void; onDecks: (deckId?: string) => void }) {
-  const [decks, setDecks] = useState<DeckSummary[]>([])
-  const [mine, setMine] = useState<MyDeck[]>([])
+  const [mine, setMine] = useState<MyDeck[] | null>(null)
   const [bots, setBots] = useState<BotKind[]>([])
   const [setup, setSetup] = useState<Setup>(() => {
     const saved = localStorage.getItem(SAVED)
@@ -45,16 +43,15 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
   const [hover, setHover] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch('/api/decks').then((x) => x.json()).then(setDecks).catch((e) => setError(`Can't reach the duel server: ${e}`))
     fetch('/api/bots').then((x) => x.json()).then(setBots).catch(() => {})
-    listDecks().then(setMine).catch(() => {})
+    listDecks().then(setMine).catch((e) => setError(`Can't reach the duel server: ${e}`))
   }, [])
   useEffect(() => { localStorage.setItem(SAVED, JSON.stringify(setup)) }, [setup])
 
-  const playable = decks.filter((x) => x.playable)
   // A debug match plays any deck: limits aren't enforced, and cards the engine can't run are left out.
   const debug = setup.debug ?? false
-  const offered = debug ? decks : playable
+  const decks = mine ?? []
+  const playable = decks.filter((x) => x.problems.length === 0)
   const bot = bots.find((x) => x.kind === setup.botKind)
   const update = (patch: Partial<Setup>) => setSetup((s) => ({ ...s, ...patch }))
 
@@ -66,7 +63,7 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
         name,
         human,
         bot: human ? null : { kind: setup.botKind, settings: setup.botSettings },
-        deckId: sourceOf(choice) === 'net' ? choice.deckId : sourceOf(choice) === 'mine' ? `my/${choice.myDeckId}` : null,
+        deckId: sourceOf(choice) === 'mine' ? `my/${choice.myDeckId}` : null,
         deckText: sourceOf(choice) === 'paste' ? choice.pasted : null,
       })
       const connection = await hubConnection()
@@ -91,21 +88,13 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
     switch (sourceOf(c)) {
       case 'paste':
         return c.pasted.trim().length > 0 ? null : `Paste a decklist for ${whose} deck.`
-      case 'mine': {
-        if (!c.myDeckId) return `Choose one of your saved decks for ${whose} deck.`
-        const deck = mine.find((x) => x.id === c.myDeckId)
+      default: {
+        if (mine === null) return "The decks haven't loaded (is the duel server running?)."
+        if (!c.myDeckId) return `Choose a deck for ${whose} deck.`
+        const deck = decks.find((x) => x.id === c.myDeckId)
         if (!deck) return `${whose[0].toUpperCase() + whose.slice(1)} saved deck isn't there any more (deleted or renamed): choose another.`
         if (deck.problems.length > 0 && !debug)
           return `${whose[0].toUpperCase() + whose.slice(1)} deck, ${deck.name}, can't be played outside debug mode:\n${deck.problems.map((p) => `• ${p}`).join('\n')}\nFix it in the deck builder, or tick Debug mode to play it anyway.`
-        return null
-      }
-      default: {
-        if (decks.length === 0) return "The net decks haven't loaded (is the duel server running?)."
-        if (!c.deckId) return `Choose a net deck for ${whose} deck.`
-        const deck = decks.find((x) => x.id === c.deckId)
-        if (!deck) return `${whose[0].toUpperCase() + whose.slice(1)} net deck isn't on the list any more: choose another.`
-        if (!offered.includes(deck))
-          return `${whose[0].toUpperCase() + whose.slice(1)} net deck, ${deck.archetype}, has ${deck.missing} card${deck.missing === 1 ? '' : 's'} the engine can't run. Choose another, or tick Debug mode to play it without them.`
         return null
       }
     }
@@ -116,8 +105,8 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
     <div className="setup">
       <h1>Duel</h1>
       <div className="setup-columns">
-        <DeckPicker title="Your deck" decks={offered} mine={mine} debug={debug} choice={setup.you} onChange={(you) => update({ you })} onHover={setHover} onDecks={onDecks} />
-        <DeckPicker title="Bot's deck" decks={offered} mine={mine} debug={debug} choice={setup.bot} onChange={(b) => update({ bot: b })} onHover={setHover} onDecks={onDecks} />
+        <DeckPicker title="Your deck" mine={decks} debug={debug} choice={setup.you} onChange={(you) => update({ you })} onHover={setHover} onDecks={onDecks} />
+        <DeckPicker title="Bot's deck" mine={decks} debug={debug} choice={setup.bot} onChange={(b) => update({ bot: b })} onHover={setHover} onDecks={onDecks} />
         <div className="setup-panel">
           <h2>Match</h2>
           <label>Your name <input value={setup.name} onChange={(e) => update({ name: e.target.value })} /></label>
@@ -156,7 +145,7 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
             <button className="primary big" disabled={starting || blocked.length > 0} onClick={start}>{starting ? 'Starting' : 'Start'}</button>
           </span>
           {error ? <div className="error-text">{error}</div> : null}
-          <p className="hint">{debug ? `Debug mode: all ${decks.length} net decks are offered; cards the engine can't run are left out of them.` : `${playable.length} of ${decks.length} net decks are playable with the engine as it stands (debug mode offers them all).`}</p>
+          <p className="hint">{debug ? `Debug mode: all ${decks.length} decks can be played; cards the engine can't run are left out of them.` : `${playable.length} of ${decks.length} decks are playable with the engine as it stands (debug mode plays them all).`}</p>
           <button className="link" onClick={onReplays}>Saved games and replays</button>
           <button className="link" onClick={() => onDecks()}>Deck builder</button>
         </div>
@@ -166,28 +155,38 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
   )
 }
 
-function DeckPicker({ title, decks, mine, debug, choice, onChange, onHover, onDecks }: { title: string; decks: DeckSummary[]; mine: MyDeck[]; debug: boolean; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: (deckId?: string) => void }) {
+type SortKey = 'name' | 'modified' | 'cards' | 'set'
+
+/** The column a deck table is sorted by, and which way: kept for the next visit. */
+const SORT = 'mtgduel.deckSort'
+
+function DeckPicker({ title, mine, debug, choice, onChange, onHover, onDecks }: { title: string; mine: MyDeck[]; debug: boolean; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: (deckId?: string) => void }) {
   const source = sourceOf(choice)
   const setSource = (s: DeckSource) => onChange({ ...choice, source: s, usePasted: s === 'paste' })
-  const formats = useMemo(() => [...new Set(decks.map((x) => x.format))], [decks])
-  const current = decks.find((x) => x.id === choice.deckId)
-  const [format, setFormat] = useState<string>(current?.format ?? '')
-  const shownFormat = format || current?.format || formats[0] || ''
-  const inFormat = decks.filter((x) => x.format === shownFormat)
   const [list, setList] = useState<DeckList | null>(null)
-
-  // A list box whose value matches none of its options still shows its first option selected (React picks it), and
-  // clicking an option that already looks selected changes nothing: so the seat would seem to have a deck it doesn't.
-  // When the shown list doesn't hold the chosen deck, choose what it shows.
-  const firstMine = mine[0]?.id
-  const firstNet = inFormat[0]?.id
-  const holdsMine = mine.some((x) => x.id === choice.myDeckId)
-  const holdsNet = inFormat.some((x) => x.id === choice.deckId)
-  useEffect(() => {
-    if (source === 'mine' && firstMine && !holdsMine) onChange({ ...choice, myDeckId: firstMine })
-    else if (source === 'net' && firstNet && !holdsNet) onChange({ ...choice, deckId: firstNet })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, firstMine, firstNet, holdsMine, holdsNet])
+  const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>(() => {
+    try { return JSON.parse(localStorage.getItem(SORT) ?? '') } catch { return { key: 'modified', descending: true } }
+  })
+  useEffect(() => { localStorage.setItem(SORT, JSON.stringify(sort)) }, [sort])
+  const sorted = useMemo(() => {
+    const value = (d: MyDeck): string | number => sort.key === 'name' ? d.name.toLowerCase() : sort.key === 'modified' ? d.modifiedUtc : sort.key === 'cards' ? d.mainCount : (d.setName ?? '\uffff')
+    return [...mine].sort((a, b) => {
+      // Decks of no one set go last, whichever way the set column is sorted.
+      if (sort.key === 'set' && !a.set !== !b.set) return a.set ? -1 : 1
+      const [x, y] = [value(a), value(b)]
+      const order = x < y ? -1 : x > y ? 1 : a.name.localeCompare(b.name)
+      return sort.descending ? -order : order
+    })
+  }, [mine, sort])
+  const sortBy = (key: SortKey) => setSort((s) => s.key === key ? { key, descending: !s.descending } : { key, descending: key === 'modified' || key === 'cards' })
+  const arrow = (key: SortKey) => sort.key === key ? (sort.descending ? ' ▾' : ' ▴') : ''
+  // Random: among those it could play (all of them in debug mode).
+  const pickRandom = () => {
+    const pool = debug ? mine : mine.filter((d) => d.problems.length === 0)
+    if (pool.length > 0) onChange({ ...choice, source: 'mine', usePasted: false, myDeckId: pool[Math.floor(Math.random() * pool.length)].id })
+  }
+  const chosenRow = useRef<HTMLTableRowElement | null>(null)
+  useEffect(() => { chosenRow.current?.scrollIntoView({ block: 'nearest' }) }, [choice.myDeckId])
 
   useEffect(() => {
     if (source === 'mine') {
@@ -197,52 +196,55 @@ function DeckPicker({ title, decks, mine, debug, choice, onChange, onHover, onDe
         .catch(() => setList(null))
       return
     }
-    if (choice.usePasted) {
-      if (!choice.pasted.trim()) return setList(null)
-      const timer = window.setTimeout(() => {
-        fetch('/api/decks/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: choice.pasted }) })
-          .then((x) => x.json()).then(setList).catch(() => setList(null))
-      }, 300)
-      return () => window.clearTimeout(timer)
-    }
-    if (!choice.deckId) return setList(null)
-    fetch(`/api/decks/${choice.deckId}`).then((x) => x.json()).then(setList).catch(() => setList(null))
-  }, [choice.deckId, choice.pasted, choice.usePasted, choice.myDeckId, source, mine])
+    if (!choice.pasted.trim()) return setList(null)
+    const timer = window.setTimeout(() => {
+      fetch('/api/decks/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: choice.pasted }) })
+        .then((x) => x.json()).then(setList).catch(() => setList(null))
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [choice.pasted, choice.myDeckId, source, mine])
   useEffect(() => { if (list) prefetchCards([...list.main, ...list.sideboard].map((x) => x.name)) }, [list])
 
   return (
     <div className="setup-panel deck-picker">
       <h2>{title}</h2>
       <div className="tabs">
-        <button className={source === 'net' ? 'on' : ''} onClick={() => setSource('net')}>Net decks</button>
         <button className={source === 'mine' ? 'on' : ''} onClick={() => setSource('mine')}>My decks</button>
         <button className={source === 'paste' ? 'on' : ''} onClick={() => setSource('paste')}>Paste a list</button>
+        {source === 'mine' && mine.length > 0 ? <button className="deck-random" onClick={pickRandom} title={debug ? 'Choose any deck at random' : 'Choose a playable deck at random'}>🎲 Select random</button> : null}
       </div>
       {source === 'mine' ? (
         mine.length === 0 ? (
           <div className="hint">No saved decks yet. <button className="link" onClick={() => onDecks()}>Build one</button></div>
         ) : (
           // Double-clicking a deck opens it in the deck builder.
-          <select size={10} value={choice.myDeckId ?? ''} onChange={(e) => onChange({ ...choice, myDeckId: e.target.value })}
-            onDoubleClick={(e) => { if (e.target instanceof HTMLOptionElement) onDecks(e.target.value) }} title="Double-click a deck to edit it">
-            {mine.map((d) => (
-              <option key={d.id} value={d.id} title={d.problems.length ? `Not playable outside debug mode:\n${d.problems.join('\n')}` : undefined}>
-                {d.problems.length ? '⚠ ' : ''}{d.name} · {d.mainCount}{d.sideboardCount ? ` + ${d.sideboardCount}` : ''}{d.problems.length ? ` (${d.problems.length === 1 ? d.problems[0] : `${d.problems.length} problems`})` : ''}
-              </option>
-            ))}
-          </select>
+          <div className="deck-table-wrap">
+            <table className="deck-table">
+              <thead>
+                <tr>
+                  <th onClick={() => sortBy('name')}>Name{arrow('name')}</th>
+                  <th onClick={() => sortBy('modified')}>Modified{arrow('modified')}</th>
+                  <th onClick={() => sortBy('cards')} className="num">Cards{arrow('cards')}</th>
+                  <th onClick={() => sortBy('set')} title="The one set all its cards were printed in, if there is one">Set{arrow('set')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((d) => (
+                  <tr key={d.id} ref={d.id === choice.myDeckId ? chosenRow : undefined} className={`${d.id === choice.myDeckId ? 'on' : ''} ${d.problems.length ? 'unplayable' : ''}`}
+                    onClick={() => onChange({ ...choice, myDeckId: d.id })} onDoubleClick={() => onDecks(d.id)}
+                    title={d.problems.length ? `Not playable outside debug mode:\n${d.problems.join('\n')}\n\nDouble-click to edit it` : 'Double-click to edit it'}>
+                    <td>{d.problems.length ? '⚠ ' : ''}{d.name}</td>
+                    <td>{new Date(d.modifiedUtc).toLocaleDateString()}</td>
+                    <td className="num">{d.mainCount}{d.sideboardCount ? `+${d.sideboardCount}` : ''}</td>
+                    <td>{d.set ? <img className="set-symbol" src={`/api/setsymbol/${d.set}`} alt={d.set.toUpperCase()} title={d.setName ?? d.set.toUpperCase()} /> : null}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )
-      ) : source === 'paste' ? (
-        <textarea rows={10} placeholder={'4 Lightning Bolt\n20 Mountain\n\nSideboard\n2 Pyroblast'} value={choice.pasted} onChange={(e) => onChange({ ...choice, pasted: e.target.value })} />
       ) : (
-        <>
-          <select value={shownFormat} onChange={(e) => setFormat(e.target.value)}>
-            {formats.map((f) => <option key={f} value={f}>{f}</option>)}
-          </select>
-          <select size={10} value={choice.deckId} onChange={(e) => onChange({ ...choice, deckId: e.target.value })}>
-            {inFormat.map((d) => <option key={d.id} value={d.id}>{d.playable ? '' : '⚠ '}{d.archetype} · {d.id.split('/').pop()}{d.playable ? '' : ` (${d.missing} card${d.missing === 1 ? '' : 's'} the engine can't run)`}</option>)}
-          </select>
-        </>
+        <textarea rows={10} placeholder={'4 Lightning Bolt\n20 Mountain\n\nSideboard\n2 Pyroblast'} value={choice.pasted} onChange={(e) => onChange({ ...choice, pasted: e.target.value })} />
       )}
       {list ? (
         <div className="deck-list">

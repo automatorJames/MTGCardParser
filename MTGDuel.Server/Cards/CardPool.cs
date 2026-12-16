@@ -52,6 +52,37 @@ public sealed partial class CardPool(DeckCatalog decks, CardCatalog cards)
         }
     }
 
+    /// <summary>
+    /// The one set every one of these cards was printed in (a reprint counts: a basic land is in nearly every set), or
+    /// null when there's none, or a card isn't known. Where several are, the one most of <paramref name="chosen"/> (the
+    /// sets of the printings a deck picked) come from, then a main set (an expansion or core set) before others, then the
+    /// earliest.
+    /// </summary>
+    public PoolSet OneSet(IEnumerable<string> names, IEnumerable<string> chosen = null)
+    {
+        HashSet<string> common = null;
+        foreach (var name in names.Distinct())
+        {
+            if (Card(name) is not { Sets.Count: > 0 } card)
+                return null;
+            if (common is null)
+                common = [.. card.Sets];
+            else
+                common.IntersectWith(card.Sets);
+            if (common.Count == 0)
+                return null;
+        }
+        if (common is null)
+            return null;
+        var picked = (chosen ?? []).Where(x => x is not null).GroupBy(x => x).ToDictionary(x => x.Key, x => x.Count());
+        var sets = View().Sets.ToDictionary(x => x.Code);
+        return common.Select(code => sets.TryGetValue(code, out var set) ? set : new PoolSet(code, code.ToUpperInvariant(), "", "", 0))
+            .OrderByDescending(x => picked.GetValueOrDefault(x.Code))
+            .ThenBy(x => x.Type is "expansion" or "core" ? 0 : 1)
+            .ThenBy(x => x.Released)
+            .First();
+    }
+
     /// <summary>The pool's card for a name as the corpus writes it, or null.</summary>
     public PoolCard Card(string name)
     {
