@@ -427,7 +427,19 @@ public sealed partial class Game
         if (++_decisionsThisTurn > RunawayDecisions)
             throw Runaway("decisions: last " + decision);
         // "You control target player during that player's next turn": whoever controls the player decides for them.
-        var agent = _agents[State.DecidingFor(decision.Player).Value];
+        var decider = State.DecidingFor(decision.Player);
+        // Asked to choose among particular cards in a library or another player's hand (a search, a scry or surveil,
+        // manifest dread), a player is looking at them: from now on they know those cards, as looking makes them known.
+        // Otherwise they'd choose among cards nothing has shown them.
+        if (decision is ChooseTargets { Candidates: var offered })
+        {
+            var unseen = offered.Where(x => x.IsObject).Select(x => State.Object(x.Object.Value))
+                .Where(x => x is not null && (x.Zone == Zone.Library || x.Zone == Zone.Hand && x.Owner != decider) && !x.IsKnownTo(decider))
+                .Select(x => x.Id).ToImmutableList();
+            if (unseen.Count > 0)
+                Emit(new Revealed(unseen, decider));
+        }
+        var agent = _agents[decider.Value];
         var response = (agent is IGameDecisionMaker withGame ? withGame.Decide(this, decision) : agent.Decide(State, decision)) ?? new DecisionResponse();
         return response;
     }

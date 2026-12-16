@@ -370,6 +370,8 @@ public static class KeywordActions
                     var top = ctx.State.Player(ctx.Controller).Library.Take(2).ToImmutableList();
                     if (top.Count == 0)
                         break;
+                    // The player looks at them (they alone), so they know what they're choosing between.
+                    game.Emit(new Revealed(top, ctx.Controller));
                     var choice = top.Count == 1 ? null : game.Decide(new ChooseTargets(ctx.Controller, "Manifest dread: the card to manifest", top.Select(TargetRef.Of).ToImmutableList(), 1, 1)).Targets;
                     var pick = choice?.Where(x => x.IsObject && top.Contains(x.Object.Value)).Select(x => x.Object.Value).FirstOrDefault() is { } chosen && top.Contains(chosen) ? chosen : top[0];
                     foreach (var other in top.Where(x => x != pick).ToList())
