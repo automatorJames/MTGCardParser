@@ -32,7 +32,7 @@ const SAVED = 'mtgduel.setup'
 const blank: SeatChoice = { deckId: '', pasted: '', usePasted: false }
 
 /** Picking the decks and the bot, then starting the match. The last choices are remembered. */
-export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId: string, seat: number) => void; onReplays: () => void; onDecks: () => void }) {
+export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId: string, seat: number) => void; onReplays: () => void; onDecks: (deckId?: string) => void }) {
   const [decks, setDecks] = useState<DeckSummary[]>([])
   const [mine, setMine] = useState<MyDeck[]>([])
   const [bots, setBots] = useState<BotKind[]>([])
@@ -158,7 +158,7 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
           {error ? <div className="error-text">{error}</div> : null}
           <p className="hint">{debug ? `Debug mode: all ${decks.length} net decks are offered; cards the engine can't run are left out of them.` : `${playable.length} of ${decks.length} net decks are playable with the engine as it stands (debug mode offers them all).`}</p>
           <button className="link" onClick={onReplays}>Saved games and replays</button>
-          <button className="link" onClick={onDecks}>Deck builder</button>
+          <button className="link" onClick={() => onDecks()}>Deck builder</button>
         </div>
         <div className="setup-preview">{hover ? <Card cardName={hover} width={260} /> : null}</div>
       </div>
@@ -166,7 +166,7 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
   )
 }
 
-function DeckPicker({ title, decks, mine, debug, choice, onChange, onHover, onDecks }: { title: string; decks: DeckSummary[]; mine: MyDeck[]; debug: boolean; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: () => void }) {
+function DeckPicker({ title, decks, mine, debug, choice, onChange, onHover, onDecks }: { title: string; decks: DeckSummary[]; mine: MyDeck[]; debug: boolean; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: (deckId?: string) => void }) {
   const source = sourceOf(choice)
   const setSource = (s: DeckSource) => onChange({ ...choice, source: s, usePasted: s === 'paste' })
   const formats = useMemo(() => [...new Set(decks.map((x) => x.format))], [decks])
@@ -220,9 +220,11 @@ function DeckPicker({ title, decks, mine, debug, choice, onChange, onHover, onDe
       </div>
       {source === 'mine' ? (
         mine.length === 0 ? (
-          <div className="hint">No saved decks yet. <button className="link" onClick={onDecks}>Build one</button></div>
+          <div className="hint">No saved decks yet. <button className="link" onClick={() => onDecks()}>Build one</button></div>
         ) : (
-          <select size={10} value={choice.myDeckId ?? ''} onChange={(e) => onChange({ ...choice, myDeckId: e.target.value })}>
+          // Double-clicking a deck opens it in the deck builder.
+          <select size={10} value={choice.myDeckId ?? ''} onChange={(e) => onChange({ ...choice, myDeckId: e.target.value })}
+            onDoubleClick={(e) => { if (e.target instanceof HTMLOptionElement) onDecks(e.target.value) }} title="Double-click a deck to edit it">
             {mine.map((d) => (
               <option key={d.id} value={d.id} title={d.problems.length ? `Not playable outside debug mode:\n${d.problems.join('\n')}` : undefined}>
                 {d.problems.length ? '⚠ ' : ''}{d.name} · {d.mainCount}{d.sideboardCount ? ` + ${d.sideboardCount}` : ''}{d.problems.length ? ` (${d.problems.length === 1 ? d.problems[0] : `${d.problems.length} problems`})` : ''}

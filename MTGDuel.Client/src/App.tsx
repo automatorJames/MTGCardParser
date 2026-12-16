@@ -34,7 +34,7 @@ export default function App() {
     case 'replays':
       return <ReplayBrowser file={route.file} onOpen={(f) => go(`#/replays/${encodeURIComponent(f)}`)} onExit={() => go('')} />
     default:
-      return <SetupScreen onStart={(id, seat) => go(`#/match/${id}/${seat}`)} onReplays={() => go('#/replays')} onDecks={() => go('#/decks')} />
+      return <SetupScreen onStart={(id, seat) => go(`#/match/${id}/${seat}`)} onReplays={() => go('#/replays')} onDecks={(id) => go(id ? `#/decks/${encodeURIComponent(id)}` : '#/decks')} />
   }
 }
 
