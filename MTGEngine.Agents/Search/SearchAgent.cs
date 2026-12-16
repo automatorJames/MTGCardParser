@@ -248,7 +248,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     List<Plan> WithTargets(int action, Probe probe)
     {
         // Only warded targets whose ward it couldn't pay after the spell: the spell would just be countered. Not a candidate.
-        if (probe.Found is { Candidates.Count: > 0, Min: > 0 } found && found.Candidates.All(c => Heuristics.Restraint.WardUnaffordable(probe.State, found.Player, c, found.Source)))
+        if (probe.Found is { Candidates.Count: > 0, Min: > 0 } found && found.Candidates.All(c => Heuristics.Restraint.WardUnaffordable(probe.State, found.Player, c, found.Source, found.Slot)))
             return [];
         // Every target it must take would only hurt it (its own creature bounced for nothing, a pump for the opponent's): not a candidate.
         if (probe.Found is { Candidates.Count: > 0, Min: > 0, Prompt: "Choose a target" } must && Heuristics.TargetIntent.Of(probe.State, must).Intent != Heuristics.Intent.Unknown
@@ -257,6 +257,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         if (probe.Found is not { Candidates.Count: > 1 } prompt)
             return [new Plan(action)];
         var ranked = HeuristicAgent.Rank(probe.State, prompt);
+        // A target the effect would only hurt it at (a pump for the opponent's creature, removal at its own) isn't tried
+        // while there's one it wouldn't: rollouts too noisy to tell them apart cast Jump Scare on the opponent's creature.
+        if (Heuristics.TargetIntent.Of(probe.State, prompt).Intent != Heuristics.Intent.Unknown && ranked.Any(x => x.Score >= 0))
+            ranked = ranked.Where(x => x.Score >= 0).ToList();
         return ranked.Take(_options.TargetOptions).Select(first =>
         {
             var rest = ranked.Where(x => !x.Target.Equals(first.Target)).Where((x, i) => i + 1 < prompt.Min || x.Score > 0).Select(x => x.Target);
@@ -472,6 +476,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             if (holdTricks && i != _preferred && IsTrick(state, options[i]))
                 continue;
             if (holdInstants && options[i] is CastSpell { } instant && state.Object(instant.Card) is { Card.IsInstant: true })
+                continue;
+            // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).
+            if (options[i] is CastSpell { } shield && state.Object(shield.Card) is { } shielding && Heuristics.Restraint.Shields(shielding.Card) && !Heuristics.Restraint.UnderThreat(state, state.Priority))
                 continue;
             if (seen.Add(Key(state, options[i])))
                 distinct.Add(i);

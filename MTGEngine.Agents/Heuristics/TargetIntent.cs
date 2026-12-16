@@ -20,8 +20,8 @@ public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves
 /// Reads what a spell or ability does to the target being chosen: finds, in the rules of the prompt's source, the
 /// innermost effect holding the target's selector, and judges it by kind. Damage, destruction, exile, tapping, -N/-N,
 /// -1/-1 counters, bouncing and countering harm; +N/+N, +1/+1 counters, untapping, regeneration, abilities granted and
-/// returning to the battlefield help. A creature that deals the damage or does the fighting is helped, not harmed.
-/// Anything else is unknown, and the agent falls back to guessing.
+/// returning to the battlefield, and types added ("in addition to its other types") help. A creature that deals the
+/// damage or does the fighting is helped, not harmed. Anything else is unknown, and the agent falls back to guessing.
 /// </summary>
 public static class TargetIntent
 {
@@ -82,6 +82,8 @@ public static class TargetIntent
             Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help),
             PutCounters counters => new(counters.Counters?.Kind is { } kind && kind.StartsWith('-') ? Intent.Harm : Intent.Help),
             Untap or Regenerate or PreventDamage or GrantAbility or GainLife or Draw => new(Intent.Help),
+            // "Becomes a Horror enchantment creature in addition to its other types": what it was, and more.
+            Animate { InAddition: true } => new(Intent.Help),
             _ => TargetPurpose.Unknown,
         };
 

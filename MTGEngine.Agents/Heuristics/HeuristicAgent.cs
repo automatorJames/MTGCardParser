@@ -39,6 +39,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             YesNo keep when keep.Prompt.StartsWith(Game.KeepPrompt) => new DecisionResponse(Yes: !mulligan || Mulligans.Keep(state, keep, mulliganColors)),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
             ChooseOne name when nameCards && name.Prompt.EndsWith("CardName") && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
+            ChooseOne color when color.Prompt == "Choose a Color" && ShieldColor(state, color) is { } shield => DecisionResponse.Choose(shield),
             ChooseOne one => DecisionResponse.Choose(_rng.Next(one.Options.Count)),
             ChooseNumber number => new DecisionResponse(Number: number.Max),
             _ => new DecisionResponse(),
@@ -69,7 +70,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         }
 
         var abilities = Enumerable.Range(0, options.Count)
-            .Where(i => options[i] is TurnFaceUp || options[i] is ActivateAbility a && !IsManaAbility(state, a) && _activated.GetValueOrDefault((state.Turn, a.Source, a.Index)) < RepeatsPerTurn)
+            .Where(i => options[i] is TurnFaceUp || options[i] is ActivateAbility a && !IsManaAbility(state, a) && _activated.GetValueOrDefault((state.Turn, a.Source, a.Index)) < RepeatsPerTurn && !Wasted(state, me, a))
             .ToList();
         if (abilitiesByRole && abilities.Count > 0)
         {
@@ -182,6 +183,17 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         }
     }
 
+    /// <summary>Whether the ability has no target worth it (<see cref="Restraint.Wasted"/>): Wasteland with only basic lands across the table.</summary>
+    static bool Wasted(GameState state, PlayerId me, ActivateAbility action) =>
+        Ability(state, action) is ActivatedAbility ability && Restraint.Wasted(state, me, action.Source, [ability], Restraint.SpendsItself(ability));
+
+    /// <summary>
+    /// Whether casting the spell now would be for nothing: no target worth it (<see cref="Restraint.Wasted"/>), or a shield
+    /// (<see cref="Restraint.Shields"/>) with nothing threatening its creatures (<see cref="Restraint.UnderThreat"/>).
+    /// </summary>
+    static bool Pointless(GameState state, PlayerId me, ObjectId id, CardDefinition card) =>
+        Restraint.Shields(card) ? !Restraint.UnderThreat(state, me) : Restraint.Wasted(state, me, id, card.Abilities.OfType<SpellAbility>());
+
     static Role AbilityRole(GameState state, LegalAction action) =>
         action is ActivateAbility a && Ability(state, a) is { } ability ? CardRoles.OfAbility(ability) : Role.Other;
 
@@ -252,14 +264,23 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     int? Spell(GameState state, PlayerId me, ImmutableList<LegalAction> options, bool myTurn, bool mainPhase)
     {
         var spells = Enumerable.Range(0, options.Count).Where(i => options[i] is CastSpell).Select(i => (Index: i, Card: CardOf(state, options[i])))
-            .Where(x => x.Card is not null && !(skipEmptyReanimation && NothingToReanimate(state, me, x.Card))).ToList();
+            .Where(x => x.Card is not null && !(skipEmptyReanimation && NothingToReanimate(state, me, x.Card)) && !Pointless(state, me, ((CastSpell)options[x.Index]).Card, x.Card)).ToList();
         if (spells.Count == 0)
             return null;
         int? Best(Func<(int Index, CardDefinition Card), bool> keep) =>
             spells.Where(keep).OrderByDescending(x => x.Card.ManaCost.ManaValue).ThenBy(_ => _rng.Next()).Select(x => (int?)x.Index).FirstOrDefault();
 
-        if (state.Stack.Count > 0 && state.Stack[^1] is { Kind: StackKind.Spell } top && top.Controller != me)
-            return Best(x => CardRoles.Of(x.Card) == Role.Counter);
+        // An opponent's spell or ability on top: a counterspell for a spell, else a shield for what it threatens (a shield is
+        // left among the spells only when something threatens).
+        if (state.Stack.Count > 0 && state.Stack[^1] is { } top && top.Controller != me)
+        {
+            if (top.Kind == StackKind.Spell && Best(x => CardRoles.Of(x.Card) == Role.Counter) is { } counter)
+                return counter;
+            if (Best(x => Restraint.Shields(x.Card)) is { } shield)
+                return shield;
+            if (top.Kind == StackKind.Spell)
+                return null;
+        }
 
         if (mainPhase)
             return curve && Curve(state, me, spells.Where(x => CastsOnMainPhase(state, me, x.Card)).ToList()) is { } fill
@@ -283,7 +304,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                     ? Best(x => CardRoles.Of(x.Card) == Role.Trick) : null);
 
         if (myTurn && state.Step == Step.DeclareBlockers && state.Battlefield.Any(x => x.Controller == me && x.Attacking))
-            return _rng.NextDouble() < 0.5 ? Best(x => CardRoles.Of(x.Card) == Role.Trick) : null;
+            return _rng.NextDouble() < 0.5 ? Best(x => CardRoles.Of(x.Card) == Role.Trick || Restraint.Shields(x.Card)) : null;
 
         return _rng.NextDouble() < instantChance / 4 ? Best(x => CardRoles.Of(x.Card) is Role.Other or Role.Permanent) : null;
     }
@@ -484,10 +505,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var purpose = targets.Prompt == "Choose a target" ? TargetIntent.Of(state, targets) : TargetPurpose.Unknown;
         Func<TargetRef, double> score;
         if (purpose.Intent != Intent.Unknown)
-            score = x => Aim(state, me, x, purpose, combat, targets.Source);
+            score = x => Aim(state, me, x, purpose, combat, targets.Source, targets.Slot);
         else if (targets.Prompt.StartsWith("Choose a target", StringComparison.OrdinalIgnoreCase))
             // Unknown effect: the opponents' things, the more valuable first, as most targeted effects are hostile.
-            score = x => Mine(state, x, me) ? -1 - Worth(state, x) : 1 + Worth(state, x);
+            score = x => Restraint.WardUnaffordable(state, me, x, targets.Source, targets.Slot) ? -3 : Mine(state, x, me) ? -1 - Worth(state, x) : 1 + Worth(state, x);
         else if (IsLoss(targets.Prompt))
             // Discarding, sacrificing, tapping for a cost: its least valuable things first.
             score = x => -Worth(state, x, discarding: true);
@@ -506,10 +527,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         || prompt.Contains("sacrifice", StringComparison.Ordinal) || prompt is "Tap" || prompt.StartsWith("Exploit") || prompt.StartsWith("Emerge");
 
     /// <summary>How good a target is for an effect that harms or helps it.</summary>
-    static double Aim(GameState state, PlayerId me, TargetRef target, TargetPurpose purpose, bool combat = false, ObjectId? source = null)
+    static double Aim(GameState state, PlayerId me, TargetRef target, TargetPurpose purpose, bool combat = false, ObjectId? source = null, IrNode slot = null)
     {
         // A warded permanent whose ward it couldn't pay after the spell: the spell would only be countered.
-        if (Restraint.WardUnaffordable(state, me, target, source))
+        if (Restraint.WardUnaffordable(state, me, target, source, slot))
             return -3;
         var harm = purpose.Intent == Intent.Harm;
         if (target.IsPlayer)
@@ -574,6 +595,42 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             .GroupBy(x => x.Card.Name).OrderByDescending(g => g.Count()).Select(g => IndexOf(g.First().Card)).FirstOrDefault(i => i is not null) is { } seen)
             return seen;
         return _rng.Next(options.Count);
+    }
+
+    /// <summary>
+    /// The color to choose for protection from the chosen color (Reverent Mantra), as the spell or ability giving it
+    /// resolves: the opponents' most relevant color. Their spells and abilities on the stack first, then their creatures in
+    /// combat, their other permanents (creatures counting double), and their cards seen in graveyards and exile. Null when
+    /// the resolving spell or ability gives no such protection, or none of their colors is offered.
+    /// </summary>
+    static int? ShieldColor(GameState state, ChooseOne choose)
+    {
+        var me = choose.Player;
+        if (state.Stack.Count == 0 || state.Stack[^1] is not { } resolving)
+            return null;
+        var rules = resolving.Effects.Cast<IrNode>();
+        if (resolving.Source is { } from && state.Object(from) is { } source)
+            rules = rules.Concat(source.Card.Abilities);
+        if (!rules.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<KeywordInstance>()
+            .Any(k => k.Keyword == "Protection" && k.Parameter?.Contains("chosen color", StringComparison.OrdinalIgnoreCase) == true))
+            return null;
+        var weights = new Dictionary<Color, double>();
+        void Count(GameObject obj, double weight)
+        {
+            if (obj is null || obj.FaceDown)
+                return;
+            foreach (var color in obj.Zone == Core.Zone.Battlefield ? Characteristics.Of(state, obj).Colors : obj.Card.Colors)
+                weights[color] = weights.GetValueOrDefault(color) + weight;
+        }
+        foreach (var item in state.Stack.Where(x => x.Controller != me))
+            Count((item.Spell ?? item.Source) is { } id ? state.Object(id) : null, 100);
+        foreach (var obj in state.Battlefield.Where(x => x.Controller != me && !x.Card.IsLand))
+            Count(obj, obj.Attacking || obj.Blocking is not null ? 10 : Characteristics.Of(state, obj).IsCreature ? 2 : 1);
+        foreach (var obj in state.Objects.Values.Where(x => x.Owner != me && !x.IsToken && x.Zone is Core.Zone.Graveyard or Core.Zone.Exile))
+            Count(obj, 0.5);
+        return Enumerable.Range(0, choose.Options.Count)
+            .Select(i => (Index: i, Weight: Colors.OfName(choose.Options[i]) is { } c ? weights.GetValueOrDefault(c) : 0))
+            .Where(x => x.Weight > 0).OrderByDescending(x => x.Weight).Select(x => (int?)x.Index).FirstOrDefault();
     }
 
     /// <summary>The names a card may be named by: its own, and for a split or two-faced card each face's ("Fire", "Ice").</summary>
