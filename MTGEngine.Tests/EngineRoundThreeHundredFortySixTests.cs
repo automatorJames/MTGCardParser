@@ -22,6 +22,9 @@ public sealed class EngineRoundThreeHundredFortySixTests
                 YesNo => new DecisionResponse(Yes: true),
                 ChooseNumber asked when pickNumber is not null => new DecisionResponse(Number: pickNumber(asked)),
                 ChooseNumber asked => new DecisionResponse(Number: asked.Max),
+                // Triggers that triggered together: the last noticed resolves first, as before players were asked (a card put
+                // onto the battlefield here leaves its enters trigger waiting beside the one under test).
+                ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => new DecisionResponse(order.Options.Count - 1),
                 ChooseOne => new DecisionResponse(0),
                 ChooseAction => DecisionResponse.Pass,
                 _ => new DecisionResponse(),

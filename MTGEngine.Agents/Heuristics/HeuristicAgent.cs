@@ -40,6 +40,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
             ChooseOne name when nameCards && name.Prompt.EndsWith("CardName") && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
             ChooseOne color when color.Prompt == "Choose a Color" && ShieldColor(state, color) is { } shield => DecisionResponse.Choose(shield),
+            // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
+            // first, as the engine stacked them before it asked; a random order might undo a pump before a fight.
+            ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => DecisionResponse.Choose(order.Options.Count - 1),
             ChooseOne one => DecisionResponse.Choose(_rng.Next(one.Options.Count)),
             ChooseNumber number => new DecisionResponse(Number: number.Max),
             _ => new DecisionResponse(),

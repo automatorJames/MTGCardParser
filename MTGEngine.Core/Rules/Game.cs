@@ -189,6 +189,9 @@ public sealed partial class Game
     /// <summary>The prompt that asks for the cards to put on the bottom after mulligans.</summary>
     public const string BottomPrompt = "Put cards from your opening hand on the bottom of your library";
 
+    /// <summary>The question a player is asked, once per ability but the last, to order their triggered abilities that triggered together (603.3b).</summary>
+    public const string TriggerOrderPrompt = "Your abilities triggered together: choose the one to resolve first";
+
     /// <summary>
     /// The London mulligan (rule 103.5): each player in turn order keeps their hand or shuffles it away and draws a new
     /// one of the same size, as often as they like; once they keep, they put a card on the bottom of their library for each
@@ -3801,6 +3804,46 @@ public sealed partial class Game
         }
     }
 
+    /// <summary>
+    /// 603.3b: each player puts the triggered abilities they control on the stack in any order they choose (the active
+    /// player's first, then the other's, as <see cref="PutTriggersOnStack"/> goes). A player with two or more that
+    /// differ is asked which resolves first, then which next, and so on; they go on the stack in the reverse of that
+    /// order. Copies of one ability of the same card (two Gremlin Tamers' Eerie) aren't asked about: any order is the same.
+    /// </summary>
+    List<PendingTrigger> InChosenOrder(List<PendingTrigger> triggered)
+    {
+        var ordered = new List<PendingTrigger>(triggered.Count);
+        foreach (var controller in State.TurnOrderFrom(State.ActivePlayer))
+        {
+            var mine = triggered.Where(x => x.Controller == controller).ToList();
+            var resolvingFirst = new List<PendingTrigger>();
+            while (mine.Count > 1 && mine.Select(x => (x.Source.Card.Name, x.AbilityIndex, x.Delayed?.Id)).Distinct().Count() > 1)
+            {
+                var options = mine.Select(x => DescribeTrigger(x, mine)).ToImmutableList();
+                var pick = Math.Clamp(Decide(new ChooseOne(controller, TriggerOrderPrompt, options)).Index, 0, mine.Count - 1);
+                resolvingFirst.Add(mine[pick]);
+                mine.RemoveAt(pick);
+            }
+            resolvingFirst.AddRange(mine);
+            // The first to resolve goes on the stack last.
+            resolvingFirst.Reverse();
+            ordered.AddRange(resolvingFirst);
+        }
+        return ordered;
+    }
+
+    /// <summary>A pending triggered ability as its controller is offered it: its source, and which of its abilities where the source has several among them.</summary>
+    string DescribeTrigger(PendingTrigger trigger, IReadOnlyList<PendingTrigger> among)
+    {
+        var name = trigger.Source.FaceDown ? "Face-down creature" : trigger.Source.Card.Name;
+        var what = trigger.Delayed is not null ? " (delayed trigger)" : "";
+        if (among.Count(x => x.Source.Card.Name == trigger.Source.Card.Name && x.AbilityIndex != trigger.AbilityIndex) > 0)
+            what += $" (ability {trigger.AbilityIndex + 1})";
+        if (trigger.Subject is { } about && (about.Object is { } o ? State.Object(o)?.Card.Name : about.Player is { } p ? State.Player(p).Name : null) is { } subject && subject != trigger.Source.Card.Name)
+            what += $", for {subject}";
+        return name + what;
+    }
+
     bool PutTriggersOnStack()
     {
         // A permanent tapped for mana with no mana ability resolving after (an effect that taps it "for mana"): its triggered mana abilities now.
@@ -3914,6 +3957,8 @@ public sealed partial class Game
 
         if (triggered.Count == 0)
             return false;
+
+        triggered = InChosenOrder(triggered);
 
         var any = false;
         foreach (var controller in State.TurnOrderFrom(State.ActivePlayer))
