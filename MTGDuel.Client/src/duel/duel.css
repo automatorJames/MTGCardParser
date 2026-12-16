@@ -313,10 +313,12 @@
 /* ---- Debug assistant ------------------------------------------------------------------------------------- */
 
 /* Pulled out from the right edge, beside the log (so its lines can still be pointed at); only the handle shows while it's away. */
-.assistant-pane { position: fixed; top: 0; bottom: 0; right: 0; width: 440px; z-index: 40; display: flex; flex-direction: column; background: #16191e; border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45); visibility: hidden; opacity: 0; transition: opacity 0.15s ease-in-out; font-size: 13px; }
+.assistant-pane { position: fixed; top: 0; bottom: 0; right: 0; width: 440px; z-index: 40; display: flex; flex-direction: column; background: #16191e; border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45); visibility: hidden; font-size: 13px; }
 .duel.with-log .assistant-pane { right: 280px; }
-.assistant-pane.open { visibility: visible; opacity: 1; }
-.assistant-handle { visibility: visible; opacity: 1; position: absolute; top: 40%; right: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 1px solid var(--line); border-right: none; border-radius: 8px 0 0 8px; background: #23282f; color: var(--accent); cursor: pointer; }
+/* Hidden by visibility alone while away: the handle inside overrides it, which it couldn't an opacity. */
+.assistant-pane:not(.open) { box-shadow: none; border-left: none; }
+.assistant-pane.open { visibility: visible; }
+.assistant-handle { visibility: visible; position: absolute; top: 40%; right: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 1px solid var(--line); border-right: none; border-radius: 8px 0 0 8px; background: #23282f; color: var(--accent); cursor: pointer; }
 .assistant-pane:not(.open) .assistant-handle { right: 0; }
 .assistant-handle:hover { background: #2d333c; }
 .assistant-handle.running .assistant-icon { animation: assistant-pulse 1.2s ease-in-out infinite; }
