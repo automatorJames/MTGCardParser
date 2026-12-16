@@ -50,6 +50,12 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Ad
 var app = builder.Build();
 // Load the rules before the first request rather than during it.
 app.Services.GetRequiredService<DeckCatalog>();
+// The matches being played when the server last stopped (a publish, a restart), taken up where they were; and as it
+// stops, their logs written out, which is what a resume replays.
+var registry = app.Services.GetRequiredService<MatchRegistry>();
+if (registry.Restore() is > 0 and var resumed)
+    Console.WriteLine($"Resumed {resumed} match{(resumed == 1 ? "" : "es")} from {settings.MatchesFolder}");
+app.Lifetime.ApplicationStopping.Register(registry.FlushAll);
 
 app.UseResponseCompression();
 app.UseDefaultFiles();

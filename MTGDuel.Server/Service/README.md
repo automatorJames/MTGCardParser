@@ -7,7 +7,7 @@ change, so a browser window left open on it picks each change up by itself.
 | --- | --- |
 | App | `C:\MTGDuel\app\` (the client built into `wwwroot`, then a `dotnet publish -c Release`) |
 | Service | `MTGDuel`, running as you, starting with Windows |
-| Data | `%LOCALAPPDATA%\MTGDuel\`: games, decks, reports, art, the assistant's folders. The same as a debugging session's |
+| Data | `%LOCALAPPDATA%\MTGDuel\`: games, decks, reports, art, the assistant's folders, the same as a debugging session's; and the matches in progress, in `matches-service` (a debugging session's are in `matches`) |
 | Settings | `appsettings.json` as in the project, plus `appsettings.Production.json`, which `publish.ps1` writes: the repository's `decks` folder, the source root the assistant reads, and the commit published (game logs record it). Only `--urls` is on the service's command line |
 | Network | localhost only: the debug assistant drives Claude as you |
 | Log | the Application event log, source `MTGDuel.Server` |
@@ -38,9 +38,15 @@ fails leaves the server running, and one that works keeps it down only for the c
 rules load before it serves, a few seconds). It says which commit it's serving and how long the start took.
 
 An open page asks `/api/build` every two seconds while it's visible, and reloads itself when the server comes back as
-another build (a debugging session's restart does the same). **Matches live in memory**: a match in progress is gone
-after a publish, and its page goes to the setup screen. The publish warns when it ended one. Its game log, up to the
-restart, is kept as usual.
+another build (a debugging session's restart does the same).
+
+**Matches resume.** Each match in progress is saved as it goes (`%LOCALAPPDATA%\MTGDuel\matches-service\<id>.json`:
+its setup and seed, the decks after sideboarding, the games finished, the log of the one being played). At startup the
+server takes each up again: the game in progress is dealt again from its seed and its log's answers are given again,
+then it waits on the decision it was waiting on, and the reloaded page is back in the game. A publish usually changes
+the engine, so each answer is checked against what the engine asks now; at the first that no longer fits, the game goes
+on from there, played afresh, and the log says how far the replay got. A match not played on for a day is forgotten.
+A debugging session keeps its own in `matches`, so the two never take up each other's.
 
 ## Day to day
 

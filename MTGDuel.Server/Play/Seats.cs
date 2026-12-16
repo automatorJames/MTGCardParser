@@ -32,7 +32,7 @@ public abstract class Seat(int index, string name) : IGameDecisionMaker
     public DecisionResponse Decide(Game game, Decision decision)
     {
         // Replaying a rewound game: the answer given before, without asking or showing anyone.
-        if (Match.Replayed(this, out var replayed, out var wasAutomatic))
+        if (Match.Replayed(game, this, decision, out var replayed, out var wasAutomatic))
         {
             Match.AfterDecision(game, this, decision, replayed, 0, wasAutomatic, replayed: true);
             return replayed;

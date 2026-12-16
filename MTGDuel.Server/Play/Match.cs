@@ -81,14 +81,27 @@ public sealed class Match
     readonly Stack<List<(int Seat, DecisionResponse Response, bool Automatic)>> _redo = new();
     volatile bool _redoing;
     readonly IReadOnlyList<Deck> _botDeckModel;
+    // Resuming after a restart: the record it was saved as, and while the game in progress is replayed, its answers
+    // still to give (checked against what the engine asks now: a change to the engine may part the two).
+    readonly MatchStore _store;
+    readonly MatchRecord _resume;
+    readonly Queue<ResumedAnswer> _resumed = new();
+    int _resumedGiven;
+    int _resumedTotal;
+    // Every answer given again: said in the log at the next decision, once the last one has taken effect.
+    bool _resumedAll;
 
-    public string Id { get; } = Guid.NewGuid().ToString("N")[..10];
+    public string Id { get; }
     public IReadOnlyList<Seat> Seats => _seats;
 
-    public Match(MatchSetup setup, DeckCatalog catalog, DuelSettings settings, IMatchSink sink, string engineCommit, UserDecks userDecks = null)
+    /// <param name="store">Where the match is saved as it goes, to be resumed after a restart (none: it isn't).</param>
+    /// <param name="resume">The record of a match being resumed: its id, seed, decks and games so far.</param>
+    public Match(MatchSetup setup, DeckCatalog catalog, DuelSettings settings, IMatchSink sink, string engineCommit, UserDecks userDecks = null, MatchStore store = null, MatchRecord resume = null)
     {
         if (setup.Seats.Count != 2)
             throw new ArgumentException("A duel has two seats.");
+        Id = resume?.Id ?? Guid.NewGuid().ToString("N")[..10];
+        (_store, _resume) = (store, resume);
         (_setup, _catalog, _settings, _sink, _engineCommit) = (setup, catalog, settings, sink, engineCommit);
         _decks = setup.Seats.Select((s, i) => s.DeckText is { Length: > 0 } text
                 ? catalog.Parse(text, $"pasted/{Id}/{i}")
@@ -103,11 +116,11 @@ public sealed class Match
         foreach (var deck in _decks)
             if (!deck.Playable)
                 throw new ArgumentException($"{deck.Archetype} can't be played: {(deck.MainCount < deck.MinimumCards ? $"{deck.MainCount} cards" : string.Join(", ", deck.Missing.Select(x => x.Contains("copies") ? x : $"the engine can't run {x}")))}");
-        _main = _decks.Select(x => x.Main.ToList()).ToArray();
+        _main = resume?.Main is { Count: 2 } main ? main.Select(x => x.ToList()).ToArray() : _decks.Select(x => x.Main.ToList()).ToArray();
         // The art each deck chose, by card: shown on its cards wherever they go.
         _printings = _decks.Select(x => x.Main.Concat(x.Sideboard).Where(e => e.Printing is not null).GroupBy(e => e.Name)
             .ToDictionary(g => g.Key, g => g.First().Printing, StringComparer.OrdinalIgnoreCase)).ToArray();
-        _side = _decks.Select(x => x.Sideboard.ToList()).ToArray();
+        _side = resume?.Side is { Count: 2 } side ? side.Select(x => x.ToList()).ToArray() : _decks.Select(x => x.Sideboard.ToList()).ToArray();
         _submitted = new bool[2];
         // A searching bot guesses its opponent's deck from the format's playable lists (it isn't told the list).
         var format = _decks.FirstOrDefault(x => x.Format is not ("pasted" or "my"))?.Format;
@@ -127,6 +140,32 @@ public sealed class Match
 
     /// <summary>The turn of the game being played (read from another thread: a reference read of the immutable state).</summary>
     public int CurrentTurn => _game?.State.Turn ?? 0;
+
+    /// <summary>Whether this match was taken up again after a restart.</summary>
+    public bool Resumed => _resume is not null;
+
+    /// <summary>The log of the game in progress written out now (the server is stopping): it's what a resume replays.</summary>
+    public void FlushLog()
+    {
+        lock (_writerLock)
+            _writer?.Flush();
+    }
+
+    /// <summary>Saves where the match stands, so it can be resumed (<paramref name="currentLog"/>: the game in progress's).</summary>
+    void Save(string currentLog)
+    {
+        if (_store is null)
+            return;
+        try
+        {
+            _store.Save(new MatchRecord(Id, _setup with { Seed = Seed }, _main.Select(x => (IReadOnlyList<DeckEntry>)x.ToList()).ToList(),
+                _side.Select(x => (IReadOnlyList<DeckEntry>)x.ToList()).ToList(), _games.ToList(), currentLog, DateTime.UtcNow));
+        }
+        catch (IOException)
+        {
+            // Not saved: the match plays on, and a restart just won't find it.
+        }
+    }
 
     public void Start()
     {
@@ -155,6 +194,7 @@ public sealed class Match
         if (main.Any(x => _catalog.Definition(x.Name) is null))
             return "The engine can't run some of the main deck's cards.";
         (_main[seat], _side[seat], _submitted[seat]) = (main.ToList(), side.ToList(), true);
+        Save(null);
         if (_seats.Where(s => s.IsHuman).All(s => _submitted[s.Index]))
             _sideboarded.Set();
         _sink.Status(this, Status());
@@ -173,12 +213,27 @@ public sealed class Match
         var rng = new Random(Seed);
         var needed = _setup.BestOf / 2 + 1;
         int? first = null;
+        // Resuming: the games finished before the restart count, and the random choices they took are taken again, so
+        // the game in progress is dealt and played first by the same seat as before.
+        foreach (var finished in _resume?.Games ?? [])
+        {
+            _gameNumber++;
+            var previous = _games.LastOrDefault();
+            first = previous is null ? rng.Next(2) : previous.WinnerSeat is { } pw ? 1 - pw : first;
+            rng.Next();
+            _games.Add(finished);
+            if (finished.WinnerSeat is { } fw)
+                _score[fw]++;
+        }
+        Save(_resume?.CurrentLog);
         try
         {
             while (_score.Max() < needed && _phase != "over")
             {
                 _gameNumber++;
-                if (_gameNumber > 1 && _seats.Any(s => s.IsHuman))
+                // A game resumed in progress was sideboarded for already.
+                var resuming = _resume?.CurrentLog is not null && _gameNumber == _resume.Games.Count + 1;
+                if (_gameNumber > 1 && _seats.Any(s => s.IsHuman) && !resuming)
                 {
                     Array.Clear(_submitted);
                     _sideboarded.Reset();
@@ -189,10 +244,11 @@ public sealed class Match
                 // Game one's first player is chosen at random; after that the loser of the last game goes first.
                 var last = _games.LastOrDefault();
                 first = last is null ? rng.Next(2) : last.WinnerSeat is { } w ? 1 - w : first;
-                var result = PlayGame(first.Value, rng.Next());
+                var result = PlayGame(first.Value, rng.Next(), resuming ? _resume.CurrentLog : null);
                 _games.Add(result);
                 if (result.WinnerSeat is { } winner)
                     _score[winner]++;
+                Save(null);
                 if (_games.Count >= _setup.BestOf * 2)
                     break;
             }
@@ -203,10 +259,13 @@ public sealed class Match
             _phase = "error";
             _error = ex.ToString();
         }
+        // Over (or broken): nothing to resume.
+        _store?.Delete(Id);
         _sink.Status(this, Status());
     }
 
-    GameResult PlayGame(int firstSeat, int seed)
+    /// <param name="resumeLog">The log of this game from before a restart: its answers are given again first, and it's written over.</param>
+    GameResult PlayGame(int firstSeat, int seed, string resumeLog = null)
     {
         _seatOfPlayer = [firstSeat, 1 - firstSeat];
         _published = 0;
@@ -223,7 +282,29 @@ public sealed class Match
             (seat as BotSeat)?.NewGame();
             seat.Clock = _setup.ClockMinutes is { } minutes ? new ChessClock(TimeSpan.FromMinutes(minutes)) : null;
         }
-        var header = new GameHeader(1, Id, _gameNumber, seed, _engineCommit, _settings.RulesPath, DateTime.UtcNow, _setup.StartingLife, 7, _setup.Mulligans, _settings.MaxTurns,
+        _resumed.Clear();
+        (_resumedGiven, _resumedTotal, _resumedAll) = (0, 0, false);
+        var started = DateTime.UtcNow;
+        if (resumeLog is not null && File.Exists(resumeLog))
+        {
+            try
+            {
+                var (was, answers) = MatchStore.ReadLog(resumeLog);
+                // The same deal (seed) and the same game of the match, or it isn't this game.
+                if (was.Seed == seed && was.GameNumber == _gameNumber && was.MatchId == Id)
+                {
+                    started = was.StartedUtc;
+                    foreach (var answer in answers)
+                        _resumed.Enqueue(answer);
+                    _resumedTotal = answers.Count;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException)
+            {
+                // Unreadable: the game starts again from its deal.
+            }
+        }
+        var header = new GameHeader(1, Id, _gameNumber, seed, _engineCommit, _settings.RulesPath, started, _setup.StartingLife, 7, _setup.Mulligans, _settings.MaxTurns,
             order.Select((s, p) => new PlayerHeader(p, s.Index, s.Name, s.IsHuman ? "human" : "bot", (s as BotSeat)?.Spec, _decks[s.Index].Id, decks[p].Cards.Select(c => c.Name).ToList())).ToList(),
             order.Select((s, p) => (s, p)).Where(x => x.s.IsHuman).Select(x => x.p).ToList());
         lock (_writerLock)
@@ -232,6 +313,7 @@ public sealed class Match
             _header = header;
         }
         _phase = "playing";
+        Save(_writer.Path);
         _sink.Status(this, Status());
 
         int? winnerSeat = null;
@@ -355,9 +437,33 @@ public sealed class Match
         return true;
     }
 
-    /// <summary>While a rewound game is replayed: the answer this seat gave before.</summary>
-    internal bool Replayed(Seat seat, out DecisionResponse response, out bool automatic)
+    /// <summary>
+    /// While a resumed game is replayed (or a rewound one): the answer this seat gave before. A resumed game's answers are
+    /// checked against what the engine asks now; at the first that no longer fits (the engine changed since), the rest
+    /// are dropped and the game goes on from there, played afresh.
+    /// </summary>
+    internal bool Replayed(Game game, Seat seat, Decision decision, out DecisionResponse response, out bool automatic)
     {
+        if (_resumed.Count > 0)
+        {
+            var saved = _resumed.Peek();
+            var fit = saved.Seat == seat.Index ? Refit(game.State, decision, saved) : null;
+            if (fit is not null)
+            {
+                _resumed.Dequeue();
+                _resumedGiven++;
+                _resumedAll = _resumed.Count == 0;
+                (response, automatic) = (fit, saved.Automatic);
+                return true;
+            }
+            game.Emit(new Note($"Resumed after a server restart: {_resumedGiven} of {_resumedTotal} decisions replayed. The engine has changed since and asks something else here, so the game goes on from this point."));
+            _resumed.Clear();
+        }
+        else if (_resumedAll)
+        {
+            _resumedAll = false;
+            game.Emit(new Note($"Resumed after a server restart: all {_resumedTotal} decisions replayed."));
+        }
         if (_replay.Count == 0)
         {
             (response, automatic) = (null, false);
@@ -368,6 +474,37 @@ public sealed class Match
             throw new InvalidOperationException($"The replay went astray: seat {seat.Index} was asked where seat {next.Seat} answered.");
         (response, automatic) = (next.Response, next.Automatic);
         return true;
+    }
+
+    /// <summary>
+    /// A recorded answer as it applies to the decision the engine asks now, or null when it doesn't: another kind of
+    /// question, the chosen action no longer offered (it's found by what it is, not where it was in the list), or a
+    /// choice among other candidates.
+    /// </summary>
+    internal static DecisionResponse Refit(GameState state, Decision decision, ResumedAnswer answer)
+    {
+        var now = Prompts.ToPrompt(0, state, decision);
+        var was = answer.Prompt;
+        var response = answer.Response;
+        if (was is null || now.Kind != was.Kind || now.Player != was.Player)
+            return null;
+        static bool Same<T>(IReadOnlyList<T> a, IReadOnlyList<T> b) => (a ?? []).ToHashSet().SetEquals(b ?? []);
+        switch (now.Kind)
+        {
+            case "action":
+                var chosen = was.Actions?.FirstOrDefault(x => x.Index == response.Index);
+                var offered = chosen is null ? null : now.Actions?.FirstOrDefault(x => x.Kind == chosen.Kind && x.Object == chosen.Object && x.Text == chosen.Text
+                    && x.Alternative == chosen.Alternative && x.AbilityIndex == chosen.AbilityIndex && x.Face == chosen.Face && x.Back == chosen.Back);
+                return offered is null ? null : response with { Index = offered.Index };
+            case "choose":
+                var choice = was.Choices?.ElementAtOrDefault(response.Index);
+                var at = choice is null || now.Choices is null ? -1 : now.Choices.ToList().IndexOf(choice);
+                return at < 0 ? null : response with { Index = at };
+            default:
+                // Targets, attackers, blockers, the cards to bottom: the same question over the same candidates.
+                return now.Min == was.Min && now.Max == was.Max && Same(now.Candidates, was.Candidates) && Same(now.Attackers, was.Attackers)
+                    && Same(now.Defenders, was.Defenders) && Same(now.Blocks, was.Blocks) && Same(now.Choices, was.Choices) ? response : null;
+        }
     }
 
     /// <summary>Ends the match: a human seat abandons the game it's in (a concession when <paramref name="seat"/> is given).</summary>

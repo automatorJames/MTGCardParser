@@ -51,7 +51,9 @@ if ($LASTEXITCODE -ne 0) { throw "Publish failed ($LASTEXITCODE)." }
 
 # What the published server can't work out for itself away from the repository: the net decks and the source the
 # assistant reads are the repository's, and the engine build game logs record is the commit published (+dirty when
-# tracked files had changes). The service runs as Production, so this file lies over appsettings.json.
+# tracked files had changes). Its matches in progress are saved apart from a debugging session's (which shares the
+# rest of %LOCALAPPDATA%\MTGDuel), so each resumes only its own. The service runs as Production, so this file lies
+# over appsettings.json.
 $commit = (git -C $repo rev-parse HEAD).Trim()
 if (git -C $repo status --porcelain --untracked-files=no) { $commit += '+dirty' }
 $production = [ordered]@{
@@ -59,6 +61,7 @@ $production = [ordered]@{
         DecksFolder  = (Join-Path $repo 'decks')
         SourceRoot   = "$repo"
         EngineCommit = $commit
+        MatchesFolder = (Join-Path $env:LOCALAPPDATA 'MTGDuel\matches-service')
     }
 }
 $production | ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $stage 'appsettings.Production.json') -Encoding utf8
@@ -135,5 +138,5 @@ if ($port) {
     }
 }
 if ($live -gt 0) {
-    Write-Warning "$live match(es) in progress were ended by the restart (matches live in memory)."
+    Write-Host "$live match(es) in progress were saved and resumed (from their game logs)."
 }

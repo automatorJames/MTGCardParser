@@ -27,6 +27,7 @@ public sealed class Corpus
             LogsFolder = Path.Combine(scratch, "games"),
             UserDecksFolder = Path.Combine(scratch, "decks"),
             ReportsFolder = Path.Combine(scratch, "reports"),
+            MatchesFolder = Path.Combine(scratch, "matches"),
         };
         Settings.ResolveAgainst(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../MTGDuel.Server")));
         Catalog = new DeckCatalog(Settings.RulesPath, Settings.DecksFolder);
@@ -40,8 +41,11 @@ public sealed class Corpus
 public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClassFixture<Corpus>
 {
     /// <summary>Answers each prompt as a careless human would: plays things at random, attacks with everything, never blocks.</summary>
-    sealed class ScriptedHuman(int seed, bool tapFirst = false) : IMatchSink
+    sealed class ScriptedHuman(int seed, bool tapFirst = false, int stopAfter = int.MaxValue) : IMatchSink
     {
+        /// <summary>The prompt it stopped at (after <c>stopAfter</c> answers), left unanswered.</summary>
+        public PromptView Waiting;
+        public readonly ManualResetEventSlim Paused = new();
         readonly Random _rng = new(seed);
         /// <summary>Times it tapped a land by hand and then cast a spell with that mana in the pool.</summary>
         public int CastFromPool;
@@ -70,6 +74,12 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
         {
             if (prompt is null)
                 return;
+            if (Prompts >= stopAfter)
+            {
+                Waiting ??= prompt;
+                Paused.Set();
+                return;
+            }
             Prompts++;
             var answer = prompt.Kind switch
             {
@@ -148,6 +158,76 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
         Assert.Equal("game over", frames[^1].Description);
         Assert.Contains(frames, f => f.View.Objects.Any(o => o.Zone == "Hand" && o.Owner != f.View.Viewer && o.Hidden));
         Assert.DoesNotContain(ReplayFrames.Build(game.LogPath, corpus.Catalog, 0, reveal: true), f => f.View.Objects.Any(o => o.Hidden && o.Zone == "Hand"));
+    }
+
+    /// <summary>The board as the seat sees it: enough to tell two games apart.</summary>
+    static string Board(SeatView v) => $"turn {v.Turn} {v.Step} active {v.ActivePlayer}; "
+        + string.Join("; ", v.Players.Select(p => $"{p.Name} {p.Life} life, {p.LibraryCount} library, hand {p.Hand.Count}, graveyard {string.Join(",", p.Graveyard)}"))
+        + "; " + string.Join(", ", v.Objects.Where(o => o.Zone is "Battlefield" or "Stack").OrderBy(o => o.Id).Select(o => $"{o.Id}:{o.Name}:{o.Controller}:{o.Zone}"));
+
+    /// <summary>Plays a match partway (a scripted human, stopping at a prompt), then closes it, returning its saved record and where it stopped.</summary>
+    (MatchRecord Record, PromptView Waiting, string Board, MatchStore Store) PlayedPartway(int answers)
+    {
+        var store = new MatchStore(corpus.Settings.MatchesFolder);
+        var sink = new ScriptedHuman(5, stopAfter: answers);
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, Deck("premodern/goblins")), new SeatSetup("Bot", false, new BotSpec("heuristic"), Deck("premodern/white-weenie"))], Seed: 17);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test", store: store);
+        match.Start();
+        WaitHandle.WaitAny([sink.Paused.WaitHandle, sink.Done.WaitHandle], TimeSpan.FromMinutes(2));
+        Assert.True(sink.Paused.IsSet, $"the human was never asked enough: {sink.Prompts} prompts, {sink.Statuses.LastOrDefault()?.Phase} {sink.Statuses.LastOrDefault()?.Error}");
+        var board = Board(match.Snapshot(0).View);
+        match.FlushLog();
+        // As the server stopping leaves it: the record (read before the match is closed, which forgets it).
+        var record = Assert.Single(store.All(), x => x.Id == match.Id);
+        match.Close();
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(1)));
+        Assert.DoesNotContain(store.All(), x => x.Id == match.Id);
+        return (record, sink.Waiting, board, store);
+    }
+
+    [Fact]
+    public void A_match_resumed_after_a_restart_replays_to_the_decision_it_was_waiting_on()
+    {
+        var (record, waiting, board, store) = PlayedPartway(10);
+        Assert.NotNull(record.CurrentLog);
+        Assert.Equal(17, record.Setup.Seed);
+
+        var sink = new ScriptedHuman(5, stopAfter: 0);
+        var resumed = new Match(record.Setup, corpus.Catalog, corpus.Settings, sink, "test", store: store, resume: record);
+        Assert.Equal(record.Id, resumed.Id);
+        resumed.Start();
+        Assert.True(sink.Paused.Wait(TimeSpan.FromMinutes(2)), "the resumed game never asked the human");
+        Assert.Equal(waiting.Kind, sink.Waiting.Kind);
+        Assert.Equal(waiting.Text, sink.Waiting.Text);
+        Assert.Equal(board, Board(resumed.Snapshot(0).View));
+        Assert.Contains(sink.Lines, x => x.Text?.StartsWith("Resumed after a server restart: all ", StringComparison.Ordinal) == true);
+        // Saved again as it goes on, under the same id and log.
+        var saved = Assert.Single(store.All(), x => x.Id == record.Id);
+        Assert.Equal(record.CurrentLog, saved.CurrentLog);
+        resumed.Close();
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(1)));
+    }
+
+    [Fact]
+    public void A_resumed_game_the_engine_no_longer_plays_the_same_goes_on_from_where_they_part()
+    {
+        var (record, _, _, store) = PlayedPartway(10);
+        // An engine change, as the log sees it: the tenth decision was a question the engine no longer asks.
+        var lines = File.ReadAllLines(record.CurrentLog).ToList();
+        var decisions = lines.Select((l, i) => (l, i)).Where(x => x.l.Contains("\"type\":\"decision\"")).ToList();
+        var (line, at) = decisions[9];
+        var node = System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject();
+        node["prompt"]!["kind"] = "changed";
+        lines[at] = node.ToJsonString();
+        File.WriteAllLines(record.CurrentLog, lines);
+
+        var sink = new ScriptedHuman(5, stopAfter: 0);
+        var resumed = new Match(record.Setup, corpus.Catalog, corpus.Settings, sink, "test", store: store, resume: record);
+        resumed.Start();
+        Assert.True(sink.Paused.Wait(TimeSpan.FromMinutes(2)), "the resumed game never asked the human");
+        Assert.Contains(sink.Lines, x => x.Text?.StartsWith($"Resumed after a server restart: 9 of {decisions.Count} decisions replayed.", StringComparison.Ordinal) == true);
+        resumed.Close();
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(1)));
     }
 
     [Fact]

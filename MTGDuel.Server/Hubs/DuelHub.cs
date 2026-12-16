@@ -10,6 +10,10 @@ namespace MTGDuel.Server.Hubs;
 public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IHubContext<DuelHub> hub, EngineInfo engine, UserDecks userDecks)
 {
     readonly ConcurrentDictionary<string, Match> _matches = new();
+    readonly MatchStore _store = new(settings.MatchesFolder);
+
+    /// <summary>How long a match saved but not played on is kept to be resumed: older, it's taken as left.</summary>
+    public static readonly TimeSpan ResumeWithin = TimeSpan.FromHours(24);
 
     public Match Get(string id) => _matches.TryGetValue(id, out var match) ? match : throw new HubException($"No match {id}");
 
@@ -20,7 +24,7 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
         Match match;
         try
         {
-            match = new Match(setup, catalog, settings, new HubSink(hub), engine.Commit, userDecks);
+            match = new Match(setup, catalog, settings, new HubSink(hub), engine.Commit, userDecks, _store);
         }
         catch (ArgumentException ex)
         {
@@ -29,6 +33,48 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
         _matches[match.Id] = match;
         match.Start();
         return match;
+    }
+
+    /// <summary>
+    /// Takes up again the matches the server was playing when it stopped (each saved as it went), the game in progress
+    /// replayed from its log up to where it was. One not played on for a day, or that can't be set up again (its deck
+    /// gone), is forgotten. Returns how many were resumed.
+    /// </summary>
+    public int Restore()
+    {
+        var resumed = 0;
+        foreach (var record in _store.All().ToList())
+        {
+            var touched = record.UpdatedUtc;
+            if (record.CurrentLog is { } log && File.Exists(log) && File.GetLastWriteTimeUtc(log) > touched)
+                touched = File.GetLastWriteTimeUtc(log);
+            if (DateTime.UtcNow - touched > ResumeWithin || _matches.ContainsKey(record.Id))
+            {
+                _store.Delete(record.Id);
+                continue;
+            }
+            Match match;
+            try
+            {
+                match = new Match(record.Setup, catalog, settings, new HubSink(hub), engine.Commit, userDecks, _store, record);
+            }
+            catch (ArgumentException)
+            {
+                _store.Delete(record.Id);
+                continue;
+            }
+            _matches[match.Id] = match;
+            match.Start();
+            resumed++;
+        }
+        return resumed;
+    }
+
+    /// <summary>The logs of the games being played written out (the server is stopping): what a resume replays.</summary>
+    public void FlushAll()
+    {
+        foreach (var match in _matches.Values)
+            match.FlushLog();
     }
 
     public void Remove(string id)
