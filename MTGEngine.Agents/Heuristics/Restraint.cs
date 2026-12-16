@@ -11,6 +11,10 @@ namespace MTGEngine.Agents.Heuristics;
 /// </summary>
 public static class Restraint
 {
+    /// <summary>Whether an opponent's spell or ability on the stack targets <paramref name="target"/>.</summary>
+    public static bool Threatened(GameState state, PlayerId me, TargetRef target) =>
+        state.Stack.Any(x => x.Controller != me && x.Targets.Contains(target));
+
     /// <summary>The mana the player could make now: what's in its pool and one for each untapped permanent of its with a mana ability.</summary>
     public static int ManaAvailable(GameState state, PlayerId me) =>
         state.Player(me).Pool.Total

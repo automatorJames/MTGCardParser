@@ -199,7 +199,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             : state.Step is Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers or Step.End);
 
     /// <summary>The candidates: each distinct action, and with passing just before a declaration, passing with each combat plan.</summary>
-    List<Plan> Plans(Game game, ChooseAction choose)
+    public List<Plan> Plans(Game game, ChooseAction choose)
     {
         var state = game.State;
         var plans = Candidates(state, choose.Options).SelectMany(i => Targeted(game, choose, i)).ToList();
@@ -249,6 +249,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     {
         // Only warded targets whose ward it couldn't pay after the spell: the spell would just be countered. Not a candidate.
         if (probe.Found is { Candidates.Count: > 0, Min: > 0 } found && found.Candidates.All(c => Heuristics.Restraint.WardUnaffordable(probe.State, found.Player, c, found.Source)))
+            return [];
+        // Every target it must take would only hurt it (its own creature bounced for nothing, a pump for the opponent's): not a candidate.
+        if (probe.Found is { Candidates.Count: > 0, Min: > 0, Prompt: "Choose a target" } must && Heuristics.TargetIntent.Of(probe.State, must).Intent != Heuristics.Intent.Unknown
+            && Heuristics.TargetIntent.Alone(probe.State, must) && HeuristicAgent.Rank(probe.State, must).All(x => x.Score < 0))
             return [];
         if (probe.Found is not { Candidates.Count: > 1 } prompt)
             return [new Plan(action)];

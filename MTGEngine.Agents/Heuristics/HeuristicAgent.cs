@@ -525,8 +525,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var ours = Mine(state, target, me);
         if (!harm)
             return ours ? 1 + worth + (combat && Fighting(state, target) ? 5 : 0) : -1 - worth;
+        // One's own permanent harmed: only worth it to save it from an opponent's spell or ability aimed at it (bouncing it in response).
         if (ours)
-            return -5 - worth;
+            return purpose.Saves && Restraint.Threatened(state, me, target) ? 2 + worth : -5 - worth;
         // Damage that doesn't kill the creature is mostly wasted.
         if (purpose.Damage is { } amount && target.IsObject && state.Object(target.Object.Value) is { } obj && Characteristics.Of(state, obj) is { IsCreature: true } traits
             && traits.Toughness - obj.Damage > amount)
