@@ -110,3 +110,94 @@ const byName = (a: DeckEntry, b: DeckEntry) => (a.name < b.name ? -1 : a.name > 
 export function unknownCard(name: string): PoolCard {
   return { name, faces: [name], manaCost: '', manaValue: 0, colors: [], identity: [], typeLine: '', types: [], rarity: 'common', set: '', sets: [], scan: null, art: null, limit: 4 }
 }
+
+/** The basic land for each color, and for colorless mana. */
+export const BASIC_FOR: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest', C: 'Wastes' }
+const PLAIN_BASICS = new Set(Object.values(BASIC_FOR))
+
+/**
+ * Colored mana symbols in a cost, by color. A hybrid symbol counts a share for each of its colors ({W/U} is half
+ * white, half blue); {2/W} and Phyrexian {R/P} count as their color. Generic, X and snow count for nothing.
+ */
+export function pips(manaCost: string): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const [, symbol] of manaCost.matchAll(/\{([^}]+)\}/g)) {
+    const colors = symbol.toUpperCase().split('/').filter((x) => 'WUBRG'.includes(x) && x.length === 1)
+    for (const c of colors) out[c] = (out[c] ?? 0) + 1 / colors.length
+  }
+  return out
+}
+
+export interface LandPlan {
+  /** The main deck with its basic lands replaced. */
+  main: DeckEntry[]
+  /** The basics it now holds. */
+  basics: DeckEntry[]
+  /** Lands in all, basics and others. */
+  lands: number
+  spells: number
+  averageManaValue: number
+  /** Colored symbols across the spells' costs, by color. */
+  pips: Record<string, number>
+}
+
+/**
+ * Basic lands to suit the deck, as MTGO's auto-land does: how many from how costly the spells are (a land share of
+ * 28% plus 4.5 points per mana of average mana value, kept within 33-45%, so 20-21 lands for 40 cheap spells, 24-25 for
+ * 36 midrange ones, 16-17 for a 23-spell limited deck); which ones from the colored symbols in the spells' costs,
+ * shared out in proportion with every color used getting at least one. Lands other than the five plain basics (and
+ * Wastes) stay and count toward the total. Returns why not when it can't.
+ */
+export function planLands(deck: Deck, pool: Pool): LandPlan | string {
+  let spells = 0
+  let manaValue = 0
+  let otherLands = 0
+  const symbols: Record<string, number> = {}
+  for (const x of deck.main) {
+    const card = pool.byName.get(x.name)
+    if (!card) continue
+    if (card.types.includes('Land')) {
+      if (!PLAIN_BASICS.has(card.name)) otherLands += x.count
+      continue
+    }
+    spells += x.count
+    manaValue += card.manaValue * x.count
+    for (const [c, n] of Object.entries(pips(card.manaCost))) symbols[c] = (symbols[c] ?? 0) + n * x.count
+  }
+  if (spells === 0) return 'Add some spells first: the lands follow their colors and costs'
+  const average = manaValue / spells
+  const share = Math.min(0.45, Math.max(0.33, 0.28 + 0.045 * average))
+  const lands = Math.round((spells * share) / (1 - share))
+  const wanted = Math.max(0, lands - otherLands)
+  const colors = Object.keys(symbols).filter((c) => symbols[c] > 0).sort((a, b) => 'WUBRG'.indexOf(a) - 'WUBRG'.indexOf(b))
+  const counts: Record<string, number> = {}
+  if (wanted > 0 && colors.length === 0) counts.C = wanted
+  else if (wanted > 0) {
+    // Largest remainders: each color its whole share, then the leftovers to the biggest fractions.
+    const sum = colors.reduce((n, c) => n + symbols[c], 0)
+    const exact = colors.map((c) => ({ c, v: (symbols[c] / sum) * wanted }))
+    for (const { c, v } of exact) counts[c] = Math.floor(v)
+    let left = wanted - colors.reduce((n, c) => n + counts[c], 0)
+    for (const { c } of [...exact].sort((a, b) => (b.v - Math.floor(b.v)) - (a.v - Math.floor(a.v)))) {
+      if (left-- <= 0) break
+      counts[c]++
+    }
+    // A splash still gets its land, taken from the color with the most.
+    for (const c of colors) {
+      if (counts[c] > 0) continue
+      const most = colors.reduce((a, b) => (counts[b] > counts[a] ? b : a))
+      if (counts[most] <= 1) break
+      counts[most]--
+      counts[c] = 1
+    }
+  }
+  const basics: DeckEntry[] = []
+  for (const c of [...'WUBRG', 'C']) {
+    if (!counts[c]) continue
+    const name = BASIC_FOR[c]
+    if (!pool.byName.has(name)) return `${name} isn't a card the engine can run`
+    basics.push({ name, count: counts[c] })
+  }
+  const kept = deck.main.filter((x) => !PLAIN_BASICS.has(x.name))
+  return { main: [...kept, ...basics], basics, lands: otherLands + wanted, spells, averageManaValue: average, pips: symbols }
+}

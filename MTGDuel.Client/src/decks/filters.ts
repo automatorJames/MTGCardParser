@@ -26,14 +26,15 @@ export interface Filters {
   rarities: string[]
   /** 7 means seven or more. */
   manaValues: number[]
-  set: string
+  /** Set codes: a card printed in any of them. */
+  sets: string[]
   sort: SortKey
 }
 
-export const NO_FILTERS: Filters = { text: '', colors: [], colorMode: 'any', types: [], supertypes: [], rarities: [], manaValues: [], set: '', sort: 'name' }
+export const NO_FILTERS: Filters = { text: '', colors: [], colorMode: 'any', types: [], supertypes: [], rarities: [], manaValues: [], sets: [], sort: 'name' }
 
 export function isFiltered(f: Filters) {
-  return f.text.trim() !== '' || f.colors.length > 0 || f.types.length > 0 || f.supertypes.length > 0 || f.rarities.length > 0 || f.manaValues.length > 0 || f.set !== ''
+  return f.text.trim() !== '' || f.colors.length > 0 || f.types.length > 0 || f.supertypes.length > 0 || f.rarities.length > 0 || f.manaValues.length > 0 || f.sets.length > 0
 }
 
 const RARITY_ORDER: Record<string, number> = { common: 0, uncommon: 1, rare: 2, mythic: 3, special: 4, bonus: 4 }
@@ -55,12 +56,19 @@ export function applyFilters(pool: Pool, f: Filters): PoolCard[] {
     if (f.supertypes.length > 0 && !f.supertypes.every((t) => card.types.includes(t))) continue
     if (f.rarities.length > 0 && !f.rarities.includes(card.rarity === 'bonus' ? 'special' : card.rarity)) continue
     if (f.manaValues.length > 0 && !f.manaValues.includes(Math.min(7, Math.floor(card.manaValue)))) continue
-    if (f.set && !card.sets.includes(f.set)) continue
+    if (f.sets.length > 0 && !f.sets.some((s) => card.sets.includes(s))) continue
     out.push(i)
   }
   const cmp = comparer(pool, f.sort)
   out.sort(cmp)
   return out.map((i) => pool.cards[i])
+}
+
+/** Filters as stored by an older builder (one set, as `set`), brought up to date. */
+export function upgradeFilters(f: Partial<Filters> & { set?: string }): Filters {
+  const { set, ...rest } = f
+  const sets = Array.isArray(rest.sets) ? rest.sets : set ? [set] : []
+  return { ...NO_FILTERS, ...rest, sets }
 }
 
 function colorsMatch(card: PoolCard, wanted: Set<string>, mode: ColorMode) {

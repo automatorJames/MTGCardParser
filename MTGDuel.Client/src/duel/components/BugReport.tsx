@@ -77,7 +77,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
         {error ? <div className="error-text">{error}</div> : null}
         <div className="modal-buttons">
           <button onClick={() => onClose()}>Cancel</button>
-          <button className="primary" disabled={sending || !category || (!title.trim() && !description.trim())} onClick={() => void send()} title="Ctrl+Enter">{sending ? 'Saving…' : 'Save report'}</button>
+          <button className="primary" disabled={sending || !category || (!title.trim() && !description.trim())} onClick={() => void send()} title="Ctrl+Enter">{sending ? 'Saving' : 'Save report'}</button>
         </div>
       </div>
     </div>

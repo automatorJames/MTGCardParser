@@ -1,0 +1,77 @@
+// The deck builder's pure logic (src/decks/deck.ts), run with `npm test` (Node's test runner, types stripped).
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { add, emptyDeck, pips, planLands, type Deck, type DeckEntry } from '../src/decks/deck.ts'
+import type { Pool, PoolCard } from '../src/decks/pool.ts'
+
+function card(name: string, manaCost: string, manaValue: number, types: string[], limit: number | null = 4): PoolCard {
+  return { name, faces: [name], manaCost, manaValue, colors: [], identity: [], typeLine: types.join(' '), types, rarity: 'common', set: 'tst', sets: ['tst'], scan: null, art: null, limit }
+}
+
+const CARDS = [
+  card('Lightning Bolt', '{R}', 1, ['Instant']),
+  card('Goblin Guide', '{R}', 1, ['Creature']),
+  card('Lava Spike', '{R}', 1, ['Sorcery']),
+  card('Boros Charm', '{R}{W}', 2, ['Instant']),
+  card('Llanowar Elves', '{G}', 1, ['Creature']),
+  card('Kitchen Finks', '{1}{G/W}{G/W}', 3, ['Creature']),
+  card('Birthing Pod', '{3}{G/P}', 4, ['Artifact']),
+  card('Wurmcoil Engine', '{6}', 6, ['Artifact', 'Creature']),
+  card('Inferno Titan', '{4}{R}{R}', 6, ['Creature']),
+  card('Stomping Ground', '', 0, ['Land']),
+  ...['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes'].map((n) => card(n, '', 0, ['Basic', 'Land'], null)),
+]
+const pool = { byName: new Map(CARDS.map((c) => [c.name, c])) } as unknown as Pool
+const deckOf = (main: DeckEntry[]): Deck => ({ ...emptyDeck(), main })
+const lands = (plan: ReturnType<typeof planLands>) => (typeof plan === 'string' ? plan : Object.fromEntries(plan.basics.map((x) => [x.name, x.count])))
+
+test('pips count colored symbols, sharing hybrids and counting phyrexian and {2/W} as their color', () => {
+  assert.deepEqual(pips('{2}{R}{R}'), { R: 2 })
+  assert.deepEqual(pips('{1}{G/W}{G/W}'), { G: 1, W: 1 })
+  assert.deepEqual(pips('{3}{G/P}'), { G: 1 })
+  assert.deepEqual(pips('{2/W}{X}{S}'), { W: 1 })
+  assert.deepEqual(pips('{6}'), {})
+  assert.deepEqual(pips(''), {})
+})
+
+test('a cheap mono-red deck (every spell one mana) gets 20 Mountains for 40 spells', () => {
+  const plan = planLands(deckOf([{ name: 'Lightning Bolt', count: 4 }, { name: 'Goblin Guide', count: 4 }, { name: 'Lava Spike', count: 32 }]), pool)
+  assert.deepEqual(lands(plan), { Mountain: 20 })
+})
+
+test('colors split by their symbols, and existing basics are replaced rather than added to', () => {
+  const deck = deckOf([{ name: 'Inferno Titan', count: 12 }, { name: 'Llanowar Elves', count: 12 }, { name: 'Mountain', count: 40 }])
+  const plan = planLands(deck, pool)
+  assert.ok(typeof plan !== 'string')
+  // Average mana value 3.5: a 43.75% share, 24 spells → 19 lands; red has 24 symbols to green's 12.
+  assert.equal(plan.lands, 19)
+  assert.deepEqual(lands(plan), { Mountain: 13, Forest: 6 })
+  assert.equal(plan.main.find((x) => x.name === 'Mountain')?.count, 13)
+  // Planning again from the result gives the same lands.
+  assert.deepEqual(lands(planLands({ ...deck, main: plan.main }, pool)), lands(plan))
+})
+
+test('other lands stay and count toward the total', () => {
+  const plan = planLands(deckOf([{ name: 'Boros Charm', count: 24 }, { name: 'Stomping Ground', count: 4 }]), pool)
+  assert.ok(typeof plan !== 'string')
+  assert.equal(plan.main.find((x) => x.name === 'Stomping Ground')?.count, 4)
+  assert.equal(plan.lands, plan.basics.reduce((n, x) => n + x.count, 0) + 4)
+})
+
+test('a one-symbol splash still gets a land', () => {
+  const plan = planLands(deckOf([{ name: 'Inferno Titan', count: 20 }, { name: 'Llanowar Elves', count: 1 }]), pool)
+  assert.equal(lands(plan).Forest, 1)
+})
+
+test('a colorless deck gets Wastes; a deck without spells is refused with why', () => {
+  assert.deepEqual(lands(planLands(deckOf([{ name: 'Wurmcoil Engine', count: 20 }]), pool)), { Wastes: 16 })
+  assert.match(lands(planLands(deckOf([{ name: 'Mountain', count: 20 }]), pool)) as string, /Add some spells first/)
+  assert.match(lands(planLands(emptyDeck(), pool)) as string, /Add some spells first/)
+})
+
+test('a fifth copy is refused; basics have no limit', () => {
+  let deck: Deck | null = emptyDeck()
+  for (let i = 0; i < 4; i++) deck = add(deck!, pool.byName.get('Lightning Bolt')!)
+  assert.equal(add(deck!, pool.byName.get('Lightning Bolt')!), null)
+  assert.ok(add(deck!, pool.byName.get('Mountain')!, 'main', 60))
+})

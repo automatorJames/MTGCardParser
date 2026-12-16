@@ -6,8 +6,8 @@ import { DeckListPanel } from './DeckListPanel'
 import { DeckPiles } from './DeckPiles'
 import { FilterPanel } from './FilterPanel'
 import { ImportDialog } from './ImportDialog'
-import { add, emptyDeck, merge, move, problems as deckProblems, remove, sameCards, toText, type Board, type Deck, type DeckEntry } from './deck'
-import { applyFilters, NO_FILTERS, type Filters } from './filters'
+import { add, emptyDeck, merge, move, planLands, problems as deckProblems, remove, sameCards, toText, type Board, type Deck, type DeckEntry } from './deck'
+import { applyFilters, NO_FILTERS, upgradeFilters, type Filters } from './filters'
 import { usePool, type PoolCard } from './pool'
 import './decks.css'
 
@@ -23,6 +23,8 @@ const VIEW = 'mtgduel.deckBuilderView'
 
 interface Draft { deck: Deck; saved: Deck | null }
 interface ViewSettings { filters: Filters; tile: number; pile: number; piles: number }
+/** A point in the builder's history: the deck and the filters, both undone and redone together. */
+interface Snapshot { deck: Deck; filters: Filters }
 
 function stored<T>(key: string, fallback: T): T {
   try {
@@ -42,9 +44,18 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
   const { pool, error: poolError } = usePool()
   const [draft, setDraft] = useState<Draft>(() => stored<Draft>(DRAFT, { deck: emptyDeck(), saved: null }))
   const deck = draft.deck
-  const [undo, setUndo] = useState<Deck[]>([])
-  const [redo, setRedo] = useState<Deck[]>([])
-  const [view, setView] = useState<ViewSettings>(() => stored<ViewSettings>(VIEW, { filters: NO_FILTERS, tile: 150, pile: 110, piles: 300 }))
+  // The history lives in a ref so steps quicker than renders (a held Ctrl+Z) each see the one before; the counts
+  // are state so the buttons follow.
+  const history = useRef<{ undo: Snapshot[]; redo: Snapshot[] }>({ undo: [], redo: [] })
+  const [steps, setSteps] = useState({ undo: 0, redo: 0 })
+  const setHistory = useCallback((undo: Snapshot[], redo: Snapshot[]) => {
+    history.current = { undo, redo }
+    setSteps({ undo: undo.length, redo: redo.length })
+  }, [])
+  const [view, setView] = useState<ViewSettings>(() => {
+    const v = stored<ViewSettings>(VIEW, { filters: NO_FILTERS, tile: 150, pile: 110, piles: 300 })
+    return { ...v, filters: upgradeFilters(v.filters) }
+  })
   const [hover, setHover] = useState<PoolCard | null>(null)
   const [decks, setDecks] = useState<DeckSummary[]>([])
   const [importing, setImporting] = useState(false)
@@ -74,45 +85,69 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
   useEffect(() => {
     if (!deckId || deckId === deck.id) return
     getDeck(deckId)
-      .then(({ deck: loaded }) => { setDraft({ deck: loaded, saved: loaded }); setUndo([]); setRedo([]) })
+      .then(({ deck: loaded }) => { setDraft({ deck: loaded, saved: loaded }); setHistory([], []) })
       .catch((e) => flash(`Couldn't open ${deckId}: ${e}`, true))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckId])
 
-  // The deck as of the last edit, ahead of the render: clicks faster than renders each see the one before.
-  const latest = useRef(deck)
-  latest.current = deck
+  // The deck and filters as of the last change, ahead of the render: clicks faster than renders each see the one before.
+  const latest = useRef<Snapshot>({ deck, filters })
+  latest.current = { deck, filters }
+  // Whether the last step in the history was typing in the search box: a run of keystrokes is one step.
+  const typing = useRef(false)
+
+  const remember = useCallback((before: Snapshot) => {
+    setHistory([...history.current.undo.slice(-199), before], [])
+  }, [setHistory])
 
   /** A change to the deck, undoable; a change that returns null is refused (with why, when given). */
   const edit = useCallback((change: (d: Deck) => Deck | null, refused?: string) => {
     const before = latest.current
-    const next = change(before)
+    const next = change(before.deck)
     if (!next) {
       if (refused) flash(refused, true)
       return
     }
-    latest.current = next
-    setUndo((u) => [...u.slice(-199), before])
-    setRedo([])
+    latest.current = { ...before, deck: next }
+    typing.current = false
+    remember(before)
     setDraft((d) => ({ ...d, deck: next }))
-  }, [flash])
+  }, [flash, remember])
+
+  /** A change to the search, filters or order, undoable like a deck edit; keystrokes in a row are one step. */
+  const setFilters = useCallback((next: Filters) => {
+    const before = latest.current
+    const textOnly = JSON.stringify({ ...next, text: '' }) === JSON.stringify({ ...before.filters, text: '' })
+    if (textOnly && next.text === before.filters.text) return
+    if (!(textOnly && typing.current)) remember(before)
+    typing.current = textOnly
+    latest.current = { ...before, filters: next }
+    setView((v) => ({ ...v, filters: next }))
+  }, [remember])
+
+  const restore = useCallback((to: Snapshot) => {
+    latest.current = to
+    typing.current = false
+    setDraft((d) => ({ ...d, deck: to.deck }))
+    setView((v) => ({ ...v, filters: to.filters }))
+  }, [])
 
   const addCard = useCallback((card: PoolCard, board: Board) => edit((d) => add(d, card, board), `${card.name}: a deck may hold ${card.limit}`), [edit])
   const removeCard = useCallback((name: string, board: Board) => edit((d) => remove(d, name, board)), [edit])
   const moveCard = useCallback((name: string, from: Board) => edit((d) => move(d, name, from)), [edit])
 
   const undoOnce = useCallback(() => {
+    const { undo, redo } = history.current
     if (undo.length === 0) return
-    setRedo((r) => [...r, deck])
-    setDraft((d) => ({ ...d, deck: undo[undo.length - 1] }))
-    setUndo((u) => u.slice(0, -1))
-  }, [undo, deck])
+    setHistory(undo.slice(0, -1), [...redo, latest.current])
+    restore(undo[undo.length - 1])
+  }, [restore, setHistory])
   const redoOnce = useCallback(() => {
+    const { undo, redo } = history.current
     if (redo.length === 0) return
-    setUndo((u) => [...u, deck])
-    setDraft((d) => ({ ...d, deck: redo[redo.length - 1] }))
-    setRedo((r) => r.slice(0, -1))
-  }, [redo, deck])
+    setHistory([...undo, latest.current], redo.slice(0, -1))
+    restore(redo[redo.length - 1])
+  }, [restore, setHistory])
 
   const save = useCallback(async () => {
     if (busy) return
@@ -135,8 +170,7 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
   const newDeck = () => {
     if (!leaveDeck()) return
     setDraft({ deck: emptyDeck(), saved: null })
-    setUndo([])
-    setRedo([])
+    setHistory([], [])
     onOpen(null)
   }
 
@@ -180,10 +214,12 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
+      // The search boxes' edits are in the builder's history, so Ctrl+Z there undoes them with everything else; the
+      // deck's name and the import text keep the browser's own undo.
+      const own = e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && e.target.classList.contains('deck-name'))
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void save() }
-      else if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redoOnce(); else undoOnce() }
-      else if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redoOnce() }
+      else if (!own && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redoOnce(); else undoOnce() }
+      else if (!own && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redoOnce() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -191,6 +227,8 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
 
   const shown = useMemo(() => (pool ? applyFilters(pool, filters) : []), [pool, filters])
   const problems = useMemo(() => (pool ? deckProblems(deck, pool) : []), [pool, deck])
+  const lands = useMemo(() => (pool ? planLands(deck, pool) : ''), [pool, deck])
+  const exportBlocked = problems.length > 0 ? `Can't export yet:\n${problems.map((p) => `• ${p}`).join('\n')}` : null
   const resetKey = JSON.stringify(filters)
 
   // The split between the collection and the deck's piles, dragged.
@@ -220,20 +258,23 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
         <span className={`save-state ${dirty ? 'dirty' : ''}`}>{dirty ? '● unsaved' : 'saved'}</span>
         <button className="primary" disabled={busy} onClick={() => void save()} title="Save (Ctrl+S)">Save</button>
         <select value={deck.id ?? ''} onChange={(e) => openDeck(e.target.value)} title="Open a saved deck">
-          <option value="">Open a deck…</option>
+          <option value="">Open a deck</option>
           {decks.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.mainCount}{d.sideboardCount ? ` + ${d.sideboardCount}` : ''}{d.problems.length ? ' ⚠' : ''}</option>)}
         </select>
         <button onClick={newDeck}>New</button>
-        <button onClick={() => setImporting(true)}>Import…</button>
-        <button onClick={() => void exportDeck()} disabled={deck.main.length + deck.sideboard.length === 0}>Export</button>
-        <button onClick={undoOnce} disabled={undo.length === 0} title="Undo (Ctrl+Z)">↶</button>
-        <button onClick={redoOnce} disabled={redo.length === 0} title="Redo (Ctrl+Y)">↷</button>
+        <button onClick={() => setImporting(true)} title="Add cards from a pasted list">Import</button>
+        {/* The tooltip sits on a wrapper: a disabled button doesn't get the pointer in every browser. */}
+        <span className="tip-wrap" title={exportBlocked ?? 'Copy the list to the clipboard and download it as text'}>
+          <button onClick={() => void exportDeck()} disabled={exportBlocked != null}>Export</button>
+        </span>
+        <button onClick={undoOnce} disabled={steps.undo === 0} title="Undo (Ctrl+Z): cards, filters and search">↶</button>
+        <button onClick={redoOnce} disabled={steps.redo === 0} title="Redo (Ctrl+Y)">↷</button>
         <button onClick={() => void removeDeck()} disabled={!deck.id}>Delete</button>
         <span className="spacer" />
         <label className="zoom" title="Card size">🔍 <input type="range" min={90} max={260} value={view.tile} onChange={(e) => setView((v) => ({ ...v, tile: Number(e.target.value) }))} /></label>
       </div>
       <div className="builder-body">
-        <FilterPanel pool={pool} filters={filters} onChange={(f) => setView((v) => ({ ...v, filters: f }))} shown={shown.length} />
+        <FilterPanel pool={pool} filters={filters} onChange={setFilters} shown={shown.length} />
         <div className="builder-center" ref={center} style={{ gridTemplateRows: `1fr 6px ${view.piles}px` }}>
           <CollectionGrid cards={shown} deck={deck} width={view.tile} resetKey={resetKey} onAdd={(c, side) => addCard(c, side ? 'sideboard' : 'main')} onRemove={(c) => removeCard(c.name, 'main')} onHover={setHover} />
           <div className="splitter" onPointerDown={drag} title="Drag to resize" />
@@ -241,7 +282,9 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
         </div>
         <div className="builder-right">
           <Preview card={hover} pool={pool} />
-          <DeckListPanel deck={deck} pool={pool} problems={problems} onAdd={addCard} onRemove={removeCard} onMove={moveCard} onHover={setHover} />
+          <DeckListPanel deck={deck} pool={pool} lands={lands}
+            onLands={() => edit((d) => { const plan = pool && planLands(d, pool); return plan && typeof plan !== 'string' ? { ...d, main: plan.main } : null })}
+            onAdd={addCard} onRemove={removeCard} onMove={moveCard} onHover={setHover} />
         </div>
       </div>
       {importing ? <ImportDialog onImport={importDeck} onClose={() => setImporting(false)} /> : null}
@@ -262,7 +305,7 @@ function Preview({ card, pool }: { card: PoolCard | null; pool: { setsByCode: Ma
     <div className="builder-preview">
       {shown.scan && failed !== shown.scan
         ? <img src={`/assets/${shown.scan}`} alt={shown.name} onError={() => setFailed(shown.scan)} />
-        : <Card cardName={shown.name} width={260} />}
+        : <Card cardName={shown.name} width={400} />}
       <div className="hint preview-facts">
         {shown.rarity} · {pool.setsByCode.get(shown.set)?.name ?? shown.set.toUpperCase()}{sets > 1 ? ` (+${sets - 1} more set${sets > 2 ? 's' : ''})` : ''} · {shown.limit == null ? 'any number per deck' : `up to ${shown.limit} per deck`}
       </div>

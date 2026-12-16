@@ -1,7 +1,8 @@
-import { useMemo, useRef } from 'react'
+import { useRef } from 'react'
 import { ManaSymbol } from '../duel/components/Symbols'
 import { COLOR_NAMES, COLORS, MANA_VALUES, NO_FILTERS, RARITIES, SUPERTYPES, TYPES, isFiltered, type ColorMode, type Filters, type SortKey } from './filters'
 import type { Pool } from './pool'
+import { SetPicker } from './SetPicker'
 
 interface FilterPanelProps {
   pool: Pool
@@ -32,14 +33,13 @@ const SORTS: { key: SortKey; label: string }[] = [
 export function FilterPanel({ pool, filters, onChange, shown }: FilterPanelProps) {
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
   const search = useRef<HTMLInputElement>(null)
-  const sets = useMemo(() => pool.sets.filter((s) => s.cards > 0), [pool])
   return (
     <div className="filters">
       <input
         ref={search}
         className="filter-search"
         type="search"
-        placeholder="Search card names…"
+        placeholder="Search card names"
         value={filters.text}
         autoFocus
         onChange={(e) => set({ text: e.target.value })}
@@ -95,10 +95,7 @@ export function FilterPanel({ pool, filters, onChange, shown }: FilterPanelProps
 
       <section>
         <h3>Set</h3>
-        <select value={filters.set} onChange={(e) => set({ set: e.target.value })}>
-          <option value="">Any set</option>
-          {sets.map((s) => <option key={s.code} value={s.code}>{s.name} ({s.code.toUpperCase()}{s.released ? `, ${s.released.slice(0, 4)}` : ''}) · {s.cards}</option>)}
-        </select>
+        <SetPicker pool={pool} value={filters.sets} onChange={(sets) => set({ sets })} />
       </section>
 
       <section>

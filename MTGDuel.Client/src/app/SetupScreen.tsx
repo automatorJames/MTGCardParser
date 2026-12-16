@@ -130,7 +130,7 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
           <label><input type="checkbox" checked={setup.mulligans} onChange={(e) => update({ mulligans: e.target.checked })} /> Mulligans</label>
           <label>Seed <input placeholder="random" value={setup.seed} onChange={(e) => update({ seed: e.target.value.replace(/[^0-9]/g, '') })} /></label>
           <label title="Logs the whole game state at each of your decisions and adds a bug report button (F8) to the duel screen"><span><input type="checkbox" checked={setup.debug ?? false} onChange={(e) => update({ debug: e.target.checked })} /> Debug mode (playtesting)</span></label>
-          <button className="primary big" disabled={starting || !ready(setup.you) || !ready(setup.bot)} onClick={start}>{starting ? 'Starting…' : 'Start'}</button>
+          <button className="primary big" disabled={starting || !ready(setup.you) || !ready(setup.bot)} onClick={start}>{starting ? 'Starting' : 'Start'}</button>
           {error ? <div className="error-text">{error}</div> : null}
           <p className="hint">{playable.length} of {decks.length} net decks are playable with the engine as it stands.</p>
           <button className="link" onClick={onReplays}>Saved games and replays</button>
@@ -190,7 +190,7 @@ function DeckPicker({ title, decks, mine, choice, onChange, onHover, onDecks }: 
           </select>
         )
       ) : source === 'paste' ? (
-        <textarea rows={10} placeholder={'4 Lightning Bolt\n20 Mountain\n…\nSideboard\n…'} value={choice.pasted} onChange={(e) => onChange({ ...choice, pasted: e.target.value })} />
+        <textarea rows={10} placeholder={'4 Lightning Bolt\n20 Mountain\n\nSideboard\n2 Pyroblast'} value={choice.pasted} onChange={(e) => onChange({ ...choice, pasted: e.target.value })} />
       ) : (
         <>
           <select value={shownFormat} onChange={(e) => setFormat(e.target.value)}>

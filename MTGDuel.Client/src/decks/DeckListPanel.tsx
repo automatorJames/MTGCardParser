@@ -1,19 +1,29 @@
 import { ManaCost } from '../duel/components/Symbols'
-import { GROUP_LABELS, GROUPS, copies, curve, groupOf, total, unknownCard, type Board, type Deck } from './deck'
+import { GROUP_LABELS, GROUPS, copies, curve, groupOf, total, unknownCard, type Board, type Deck, type LandPlan } from './deck'
 import type { Pool, PoolCard } from './pool'
 
 interface DeckListPanelProps {
   deck: Deck
   pool: Pool
-  problems: string[]
+  /** The basic lands the deck should have, or why none can be suggested. */
+  lands: LandPlan | string
+  onLands: () => void
   onAdd: (card: PoolCard, board: Board) => void
   onRemove: (name: string, board: Board) => void
   onMove: (name: string, from: Board) => void
   onHover: (card: PoolCard | null) => void
 }
 
-/** The deck as a list: grouped by type with counts, a mana curve, and what keeps it from being played. */
-export function DeckListPanel({ deck, pool, problems, onAdd, onRemove, onMove, onHover }: DeckListPanelProps) {
+function landsHint(plan: LandPlan | string) {
+  if (typeof plan === 'string') return plan
+  const basics = plan.basics.length ? plan.basics.map((x) => `${x.count} ${x.name}`).join(', ') : 'no basics'
+  return `Sets the basic lands to suit the deck: ${basics}. That's ${plan.lands} lands for ${plan.spells} spells `
+    + `(average mana value ${plan.averageManaValue.toFixed(1)}), split by the colored symbols in their costs. `
+    + 'Replaces the basics already in the main deck; other lands stay and count. Undo puts them back.'
+}
+
+/** The deck as a list: grouped by type with counts (over-limit cards in red), a mana curve, and basic lands to suit it. */
+export function DeckListPanel({ deck, pool, lands, onLands, onAdd, onRemove, onMove, onHover }: DeckListPanelProps) {
   const bins = curve(deck, pool)
   const tallest = Math.max(1, ...bins)
   const board = (which: Board) => {
@@ -46,6 +56,8 @@ export function DeckListPanel({ deck, pool, problems, onAdd, onRemove, onMove, o
       <div className="deck-totals">
         <span><b>{total(deck.main)}</b> main</span>
         <span><b>{total(deck.sideboard)}</b> sideboard</span>
+        <span className="spacer" />
+        <button className="small" onClick={onLands} disabled={typeof lands === 'string'} title={landsHint(lands)}>Add basic lands</button>
       </div>
       <div className="curve" title="Nonland cards of the main deck by mana value">
         {bins.map((n, i) => (
@@ -55,12 +67,6 @@ export function DeckListPanel({ deck, pool, problems, onAdd, onRemove, onMove, o
           </div>
         ))}
       </div>
-      {problems.length > 0 ? (
-        <div className="problems">
-          <div className="problems-title">Can't be played yet</div>
-          {problems.map((p) => <div key={p}>{p}</div>)}
-        </div>
-      ) : deck.main.length > 0 ? <div className="ok-note">Ready to play</div> : null}
       <div className="list-scroll">
         {board('main')}
         {deck.sideboard.length > 0 ? <div className="board-label">Sideboard</div> : null}
