@@ -200,7 +200,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
             if (human?.Pending is { } prompt && match.WholeView(seat) is { } view)
             {
                 if (assistant.StretchDone(view.Turn))
-                    return $"Turn {view.Turn} has begun: this stretch of play is done. Stop here. In two or three sentences say whether anything since you last stopped looked wrong (and file a report for each real bug), then end your reply; you'll be told to continue.";
+                    return PlaytestPrompt.StretchDone(view.Turn, assistant.CheckIns);
                 return PlaytestText.Board(view) + "\n" + PlaytestText.Decision(view, prompt);
             }
             if (DateTime.UtcNow > until)

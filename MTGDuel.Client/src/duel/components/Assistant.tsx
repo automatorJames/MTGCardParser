@@ -61,6 +61,9 @@ export function AssistantPane() {
               ▶ {playtest === 'paused' ? 'Resume playtest' : 'Playtest'}
             </button>}
         {playtest !== 'off' ? <button onClick={() => actions.assistantPlaytest('stop')} title="End the playtest">■ Stop</button> : null}
+        <label className="assistant-checkins" title="Off: while playtesting it stays quiet at the end of a stretch where nothing looked wrong, and speaks up only to report something. Takes effect from its next stretch.">
+          <input type="checkbox" checked={chat?.checkIns ?? false} onChange={(e) => actions.assistantCheckIns(e.target.checked)} /> Check-ins
+        </label>
         {chat?.queued ? <span className="assistant-queued">{chat.queued} message{chat.queued === 1 ? '' : 's'} waiting</span> : null}
       </div>
       <div className="assistant-entries">

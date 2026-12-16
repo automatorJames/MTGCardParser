@@ -26,6 +26,9 @@ public sealed class DuelSettings
 
     /// <summary>The model and effort the debug assistant runs on, as the Claude Code CLI's <c>--model</c> and <c>--effort</c> take them.</summary>
     public string AssistantModel { get; set; } = "opus";
+
+    /// <summary>Whether the playtesting assistant says a few words at the end of each stretch of play when it found nothing (off: it stays quiet until there's something to say).</summary>
+    public bool AssistantCheckIns { get; set; }
     public string AssistantEffort { get; set; } = "medium";
 
     /// <summary>The full path of the claude executable, when it isn't on the PATH.</summary>

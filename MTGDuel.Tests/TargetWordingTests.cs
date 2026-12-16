@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using MTGDuel.Server.Assistant;
 using MTGDuel.Server.Views;
 using MTGEngine.Agents;
 using MTGEngine.Core;
@@ -150,6 +151,19 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         var plain = ViewProjector.Project(state.WithObject(state.Object(hidden)! with { Counters = null }), P0, context).Objects.Single(x => x.Id == hidden.Value);
         Assert.Equal((2, 2), (plain.Power, plain.Toughness));
         Assert.Null(plain.Counters);
+    }
+
+    [Fact]
+    public void A_quiet_stretch_is_told_to_say_nothing_and_its_marker_is_dropped()
+    {
+        Assert.Contains(PlaytestPrompt.NothingToReport, PlaytestPrompt.GoOn(checkIns: false));
+        Assert.DoesNotContain(PlaytestPrompt.NothingToReport, PlaytestPrompt.GoOn(checkIns: true));
+        Assert.Contains(PlaytestPrompt.NothingToReport, PlaytestPrompt.StretchDone(5, checkIns: false));
+        Assert.Contains("two or three sentences", PlaytestPrompt.StretchDone(5, checkIns: true));
+        foreach (var quiet in (string[])["(nothing to report)", " (Nothing to report). ", "`(nothing to report)`", "nothing to report", "**(nothing to report)**"])
+            Assert.True(DuelAssistant.IsNothingToReport(quiet), quiet);
+        foreach (var said in (string[])["Nothing looked wrong so far.", "(nothing to report) but the bot misplayed", "", null])
+            Assert.False(DuelAssistant.IsNothingToReport(said), said);
     }
 
     [Fact]

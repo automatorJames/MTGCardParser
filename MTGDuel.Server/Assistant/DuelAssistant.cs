@@ -16,7 +16,7 @@ public sealed record AssistantEntry(string Kind, string Text, bool Streaming = f
 
 /// <summary>The chat as the pane shows it. <see cref="Unavailable"/>: why there's no assistant to talk to (no Claude Code CLI, not signed in).</summary>
 /// <remarks><see cref="Playtest"/>: off, playing (the assistant plays the seat), or paused. <see cref="Queued"/>: messages waiting for the playtester to stop.</remarks>
-public sealed record AssistantState(bool Running, IReadOnlyList<AssistantEntry> Entries, double CostUsd, string Model, string Unavailable = null, string Playtest = "off", int Queued = 0);
+public sealed record AssistantState(bool Running, IReadOnlyList<AssistantEntry> Entries, double CostUsd, string Model, string Unavailable = null, string Playtest = "off", int Queued = 0, bool CheckIns = false);
 
 /// <summary>
 /// The debug assistant: a conversation with the local Claude Code CLI about one match, from one seat. It sees the match
@@ -34,6 +34,7 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
     double _cost;
     DateTime _published;
     string _model = settings.AssistantModel;
+    bool _checkIns = settings.AssistantCheckIns;
     // Playtesting: the assistant plays the seat a stretch at a time (a round of turns), then stops for the player's
     // messages and is told to go on. Pausing makes its play tools refuse, so it stops at its next move.
     string _playtest = ModeOff;
@@ -60,7 +61,7 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
     public AssistantState State()
     {
         lock (_gate)
-            return new(_turn is not null, _entries.ToList(), _cost, _model, Playtest: _playtest, Queued: _queued.Count);
+            return new(_turn is not null, _entries.ToList(), _cost, _model, Playtest: _playtest, Queued: _queued.Count, CheckIns: _checkIns);
     }
 
     /// <summary>The model the conversation goes on with, from its next message.</summary>
@@ -74,6 +75,19 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
             if (_session is not null)
                 _session.Model = _model;
         }
+        Publish(force: true);
+    }
+
+    /// <summary>Whether the playtester checks in at the end of a stretch that found nothing (told it from the next stretch).</summary>
+    public bool CheckIns
+    {
+        get { lock (_gate) return _checkIns; }
+    }
+
+    public void SetCheckIns(bool on)
+    {
+        lock (_gate)
+            _checkIns = on;
         Publish(force: true);
     }
 
@@ -218,7 +232,7 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
                 else if (Playing && match.Status().Phase == "playing")
                 {
                     _entries.Add(new("note", _played ? "Playing on." : "Playtest started."));
-                    message = _played ? PlaytestPrompt.GoOn : PlaytestPrompt.Begin(match, seat);
+                    message = _played ? PlaytestPrompt.GoOn(_checkIns) : PlaytestPrompt.Begin(match, seat, _checkIns);
                     _played = true;
                     _stretchFrom = -1;
                 }
@@ -286,10 +300,17 @@ public sealed class DuelAssistant(Match match, int seat, LocalAgent agent, DuelS
             {
                 if (_entries is [.., { Streaming: true } last])
                     _entries[^1] = last with { Streaming = false };
+                // A quiet stretch's "(nothing to report)" isn't worth the player's reading.
+                if (_entries.FindLastIndex(x => x.Kind == "agent") is >= 0 and var said && IsNothingToReport(_entries[said].Text))
+                    _entries.RemoveAt(said);
             }
             Publish(force: true);
         }
     }
+
+    /// <summary>The marker a quiet stretch ends with, give or take brackets, a full stop or markdown.</summary>
+    public static bool IsNothingToReport(string text) =>
+        text is not null && text.Trim().Trim('(', ')', '.', '*', '`', '_', ' ').Equals(PlaytestPrompt.NothingToReport.Trim('(', ')'), StringComparison.OrdinalIgnoreCase);
 
     void Add(AssistantEntry entry)
     {

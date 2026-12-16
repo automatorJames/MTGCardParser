@@ -224,7 +224,7 @@ export interface AssistantEntry {
 
 /** The debug assistant's chat, as the server sends it whenever it changes. */
 /** `playtest`: off, playing (the assistant plays this seat), or paused. `queued`: messages waiting for it to stop. */
-export interface AssistantState { running: boolean; entries: AssistantEntry[]; costUsd: number; model: string; playtest?: 'off' | 'playing' | 'paused'; queued?: number }
+export interface AssistantState { running: boolean; entries: AssistantEntry[]; costUsd: number; model: string; playtest?: 'off' | 'playing' | 'paused'; queued?: number; checkIns?: boolean }
 
 export interface StopSettings {
   myTurn: Step[]

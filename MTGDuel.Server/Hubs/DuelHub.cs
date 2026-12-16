@@ -88,6 +88,8 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
     /// <summary>Debug: the model the assistant goes on with.</summary>
     public void AssistantModel(string matchId, int seat, string model) => assistants.For(matchId, seat).SetModel(model);
 
+    public void AssistantCheckIns(string matchId, int seat, bool on) => assistants.For(matchId, seat).SetCheckIns(on);
+
     public void Answer(string matchId, int seat, PromptAnswer answer) => Human(matchId, seat).Answer(answer);
 
     public void SetStops(string matchId, int seat, StopSettings stops) => Human(matchId, seat).Stops.Settings = stops;

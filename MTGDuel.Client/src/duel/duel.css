@@ -376,3 +376,4 @@
 .assistant-playtest button { font-size: 12px; padding: 3px 10px; }
 .assistant-queued { font-size: 11px; color: var(--muted); }
 .assistant-model { font-size: 11px; background: #0e1013; color: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; }
+.assistant-checkins { font-size: 11px; color: var(--muted, #9aa3ad); display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
