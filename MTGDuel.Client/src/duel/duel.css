@@ -62,7 +62,7 @@
 .choice-tray-fate { font-size: 12px; font-weight: 600; color: #9fd5a8; }
 .choice-tray-fate.away { color: #ffb36b; }
 .report-title { display: flex; align-items: center; gap: 8px; }
-.report-drag { flex: 1; cursor: move; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-heading { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .report-title button { font-size: 12px; padding: 2px 8px; }
 .report-past { max-height: 240px; overflow-y: auto; margin: 6px 0; border: 1px solid #ffffff22; border-radius: 6px; }
 .report-past table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -99,7 +99,6 @@
 .log-line { cursor: copy; }
 .log-line.copied { background: rgba(127, 216, 143, 0.25); }
 .log-copied { position: sticky; top: 0; float: right; z-index: 1; background: #2f6b3a; color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 4px; }
-.bug-report .modal-title { cursor: move; }
 .discard-confirm { display: flex; gap: 8px; align-items: center; justify-content: flex-end; color: #ffb36b; }
 .settings-menu input[type=range] { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 0; }
 .choice-tray-show { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 22; }
@@ -292,9 +291,11 @@
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
 .toast.error { background: #5a1414; border: 1px solid var(--bad); }
 .toast.note { background: #1d3a24; border: 1px solid var(--good); }
-.bug-report { width: 620px; }
+/* The report pane: docked down the left edge at the screen's full height, its description taking the room left over. */
+.report-dock { position: fixed; top: 0; bottom: 0; left: 0; z-index: 40; display: flex; }
+.report-dock .bug-report { width: min(560px, 42vw); max-width: none; max-height: none; height: 100%; box-sizing: border-box; border-radius: 0; border-width: 0 1px 0 0; box-shadow: 4px 0 24px #000a; }
+.bug-report .report-description { flex: 1 1 auto; min-height: 120px; resize: none; }
 /* The report dialog opens at the left, over the rail, leaving the table it's about in view. */
-.report-backdrop { justify-content: flex-start; padding-left: 24px; }
 .bug-report input, .bug-report select, .bug-report textarea { width: 100%; }
 .report-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
 .report-kind { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { useDuel, useDuelActions } from '../store'
 import { REPORT_KINDS, type ReportKind } from '../reportKinds'
 
@@ -54,17 +54,6 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   const [confirming, setConfirming] = useState(false)
   const dirty = (!opened || editing) && !!(title.trim() || description.trim())
   const cancel = () => (dirty ? setConfirming(true) : onClose())
-  // Dragged by its title to see what's under it; it opens in the middle.
-  const [offset, setOffset] = useState({ x: 0, y: 0 })
-  const drag = useRef<{ x: number; y: number; from: { x: number; y: number } } | null>(null)
-  const startDrag = (e: PointerEvent<HTMLDivElement>) => {
-    drag.current = { x: e.clientX, y: e.clientY, from: offset }
-    e.currentTarget.setPointerCapture(e.pointerId)
-  }
-  const moveDrag = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current
-    if (d) setOffset({ x: d.from.x + e.clientX - d.x, y: d.from.y + e.clientY - d.y })
-  }
   // Captured when the dialog opened: the hover and selection are what the player was looking at.
   const [context] = useState(() => ({
     hover: ui.hover,
@@ -130,8 +119,9 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   }
 
   return (
-    <div className="modal-backdrop report-backdrop">
-      <div className="modal bug-report" onClick={(e) => e.stopPropagation()} style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+    // A pane down the left edge, the whole height of the screen, the board left in view beside it.
+    <div className="report-dock">
+      <div className="modal bug-report" onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           e.stopPropagation()
           if (e.key === 'Escape') { e.preventDefault(); cancel(); return }
@@ -140,7 +130,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
           if (picked) { e.preventDefault(); setCategory(picked.key); setError(null) }
         }}>
         <div className="modal-title report-title">
-          <span className="report-drag" title="Drag to move" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={() => { drag.current = null }}>
+          <span className="report-heading">
             {opened ? opened.title || '(untitled)' : 'Report an issue'}
           </span>
           {opened ? <button className="report-new" onClick={fresh}>New report</button> : null}
@@ -185,7 +175,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
           ))}
         </div>
         <input autoFocus placeholder="In a few words" readOnly={readOnly} value={title} onChange={(e) => setTitle(e.target.value)} />
-        <textarea rows={7} readOnly={readOnly} placeholder={kind?.placeholder ?? 'What happened, and what you expected instead'} value={description} onChange={(e) => setDescription(e.target.value)}
+        <textarea rows={7} className="report-description" readOnly={readOnly} placeholder={kind?.placeholder ?? 'What happened, and what you expected instead'} value={description} onChange={(e) => setDescription(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void send() }} />
         {editing && opened ? (
           <div className="report-status-edit">
