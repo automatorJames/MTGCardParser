@@ -22,7 +22,7 @@ public sealed partial class Game
     /// </summary>
     void BattleEnters(ObjectId id, PlayerId controller)
     {
-        if (State.Object(id) is not { Zone: Zone.Battlefield } battle || !battle.Card.Types.Contains("Battle"))
+        if (State.Object(id) is not { Zone: Zone.Battlefield, FaceDown: false } battle || !battle.Card.Types.Contains("Battle"))
             return;
         if (battle.Card.Defense is > 0 and var defense)
             Emit(new CountersChanged(id, DefenseCounter, defense));

@@ -167,6 +167,10 @@ public static class Triggers
                 if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits limits && limits.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))
                     && after.Activations.GetValueOrDefault($"{source.Id}:{index}") > 0)
                     continue;
+                // "This ability triggers only once": once in the permanent's life; a new object after a zone change starts afresh (400.7).
+                if (index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits lifetime && lifetime.Timings.Any(t => t.Kind == nameof(TimingKind.Once))
+                    && source.Chosen(Game.TriggeredOnceKey(index)) is not null)
+                    continue;
                 // "Whenever you cycle another card for the first time each turn".
                 // "Whenever you gain life during your turn", "… for the first time during each of your turns".
                 if (ability.Trigger is PlayerEvent { Timing: "DuringYourTurn" or "FirstTimeDuringEachOfYourTurns" } && after.ActivePlayer != source.Controller)

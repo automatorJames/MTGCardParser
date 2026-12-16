@@ -986,6 +986,21 @@ public static class Conditions
             }
             case CompareCount compare:
             {
+                // "Unless a player has 13 or less life", "if an opponent has 10 or less life": any one of them will do; "if each
+                // player has 10 or less life": every one of them. "If a player has more life than each other player": the others
+                // are the ones other than the player asked about.
+                if (compare.Count is LifeTotal { Player: PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent or PlayerKind.EachPlayer or PlayerKind.EachOpponent } asked }
+                    && Resolver.Players(asked, ctx) is { Count: > 1 } players)
+                {
+                    bool? Holds(PlayerId player) =>
+                        Quantities.Evaluate(compare.Threshold, compare.Threshold is LifeTotal { Player: PlayerSelector { Kind: PlayerKind.EachOtherPlayer } } ? ctx with { Controller = player } : ctx) is { } than
+                            ? Filters.Compare(state.Player(player).Life, compare.Comparison, than)
+                            : null;
+                    var each = players.Select(Holds).ToList();
+                    if (each.Any(x => x is null))
+                        return null;
+                    return asked.Kind is PlayerKind.EachPlayer or PlayerKind.EachOpponent ? each.All(x => x == true) : each.Any(x => x == true);
+                }
                 var count = Quantities.Evaluate(compare.Count, ctx);
                 var threshold = Quantities.Evaluate(compare.Threshold, ctx);
                 return count is null || threshold is null ? null : Filters.Compare(count.Value, compare.Comparison, threshold.Value);

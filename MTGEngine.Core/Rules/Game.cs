@@ -848,7 +848,7 @@ public sealed partial class Game
                 return;
 
             case Step.Main1:
-                foreach (var saga in State.Battlefield.Where(x => x.Controller == active && x.Card.IsSaga).ToList())
+                foreach (var saga in State.Battlefield.Where(x => x.Controller == active && CopiableCard(x).IsSaga).ToList())
                     Emit(new CountersChanged(saga.Id, "lore", 1));
                 Priority();
                 return;
@@ -3533,7 +3533,7 @@ public sealed partial class Game
         foreach (var player in State.PlayersInGame.Where(p => !State.Player(p).CitysBlessing).ToList())
         {
             var mine = State.Battlefield.Where(x => x.Controller == player).ToList();
-            if (mine.Count >= 10 && mine.Any(x => x.Card.Keywords.Contains("Ascend")))
+            if (mine.Count >= 10 && mine.Any(x => !x.FaceDown && x.Card.Keywords.Contains("Ascend")))
             {
                 Emit(new DesignationGained(player, "CitysBlessing"));
                 changed = true;
@@ -3599,6 +3599,8 @@ public sealed partial class Game
                 if (State.Object(obj.Id)?.Zone != Zone.Battlefield)
                     continue;
                 var traits = Characteristics.Of(State, obj);
+                // 708.2: a face-down permanent is a nameless 2/2 with no subtypes or text: not an aura, equipment, saga or planeswalker, whatever card is under it.
+                var card = CopiableCard(obj);
                 if (traits.IsCreature)
                 {
                     if (traits.Toughness <= 0)
@@ -3620,7 +3622,7 @@ public sealed partial class Game
                 }
                 // A saga is sacrificed once its last chapter has triggered and left the stack: not while that chapter is on the stack, nor before its lore counters have been read for triggers.
                 // (Only a saga with chapter abilities now: one that lost them, "all lands lose all abilities except mana abilities", stays, 714.4.)
-                if (obj.Card.IsSaga && obj.Card.FinalChapter is { } final && obj.CountersOf("lore") >= final && !State.Stack.Any(x => x.Source == obj.Id && x.Kind == StackKind.Triggered)
+                if (card.IsSaga && card.FinalChapter is { } final && obj.CountersOf("lore") >= final && !State.Stack.Any(x => x.Source == obj.Id && x.Kind == StackKind.Triggered)
                     && Characteristics.AbilitiesOf(State, obj).Any(x => x is ChapterAbility)
                     && !_pending.Any(x => x.Event is CountersChanged { Kind: "lore", Delta: > 0 } lore && lore.Object == obj.Id))
                 {
@@ -3628,13 +3630,13 @@ public sealed partial class Game
                     changed = true;
                     continue;
                 }
-                if (obj.Card.IsPlaneswalker && obj.CountersOf("loyalty") <= 0 && !ExemptFromZeroLoyalty(obj))
+                if (card.IsPlaneswalker && obj.CountersOf("loyalty") <= 0 && !ExemptFromZeroLoyalty(obj))
                 {
                     MoveToZone(obj.Id, Zone.Graveyard);
                     changed = true;
                     continue;
                 }
-                if (obj.Card.IsAura && obj.AttachedToPlayer is { } cursed && State.Player(cursed).Lost)
+                if (card.IsAura && obj.AttachedToPlayer is { } cursed && State.Player(cursed).Lost)
                 {
                     MoveToZone(obj.Id, Zone.Graveyard);
                     changed = true;
@@ -3642,14 +3644,14 @@ public sealed partial class Game
                 }
                 // (An aura that enchants a card in a graveyard, Animate Dead, stays while that card is there.) One that became an aura
                 // (a licid: "becomes an aura enchantment with enchant creature") likewise, once what it enchanted is gone.
-                if ((obj.Card.IsAura || Characteristics.Of(State, obj).Subtypes.Contains("Aura")) && obj.AttachedToPlayer is null && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { } enchanted
+                if ((card.IsAura || traits.Subtypes.Contains("Aura")) && obj.AttachedToPlayer is null && (obj.AttachedTo is null || State.Object(obj.AttachedTo.Value) is not { } enchanted
                     || enchanted.Zone != Zone.Battlefield && !CouldEnchant(obj, enchanted)
                     || enchanted.Zone == Zone.Battlefield && Keywords.ProtectedFrom(State, enchanted, Characteristics.Of(State, enchanted), obj) && !ProtectionExempt(obj)))
                 {
                     MoveToZone(obj.Id, Zone.Graveyard);
                     changed = true;
                 }
-                if ((obj.Card.IsEquipment || obj.Card.IsFortification) && obj.AttachedTo is { } host && State.Object(host)?.Zone != Zone.Battlefield)
+                if ((card.IsEquipment || card.IsFortification) && obj.AttachedTo is { } host && State.Object(host)?.Zone != Zone.Battlefield)
                 {
                     Emit(new Attached(obj.Id, null));
                     changed = true;
@@ -3657,8 +3659,8 @@ public sealed partial class Game
                 // "This equipment can be attached only to a creature with toughness 4 or greater": it falls off anything else. And
                 // 704.5n: an equipment on what is no longer a creature (an animated artifact back to itself), a fortification on what
                 // is no longer a land, becomes unattached.
-                else if ((obj.Card.IsEquipment || obj.Card.IsFortification) && obj.AttachedTo is { } wearer && State.Object(wearer) is { } worn
-                    && (!MayBeAttachedTo(obj, worn) || !Characteristics.Of(State, worn).Types.Contains(obj.Card.IsEquipment ? "Creature" : "Land")))
+                else if ((card.IsEquipment || card.IsFortification) && obj.AttachedTo is { } wearer && State.Object(wearer) is { } worn
+                    && (!MayBeAttachedTo(obj, worn) || !Characteristics.Of(State, worn).Types.Contains(card.IsEquipment ? "Creature" : "Land")))
                 {
                     Emit(new Attached(obj.Id, null));
                     changed = true;
@@ -3666,7 +3668,7 @@ public sealed partial class Game
                 // "Can't be enchanted", and 704.5m: an aura on something it couldn't enchant ("enchant creature" on what stopped
                 // being a creature, "enchant creature with another aura attached to it" once the other aura has gone) is put
                 // into its owner's graveyard.
-                else if (obj.Card.IsAura && obj.AttachedTo is { } enchantedId && State.Object(obj.Id)?.Zone == Zone.Battlefield
+                else if (card.IsAura && obj.AttachedTo is { } enchantedId && State.Object(obj.Id)?.Zone == Zone.Battlefield
                     && State.Object(enchantedId) is { Zone: Zone.Battlefield } unenchantable && !CouldEnchant(obj, unenchantable))
                 {
                     MoveToZone(obj.Id, Zone.Graveyard);
@@ -4000,6 +4002,10 @@ public sealed partial class Game
                     Emit(new DelayedTriggerRemoved(fired.Id));
                 Emit(new Triggered(item));
                 any = true;
+                // "This ability triggers only once": noted on the permanent, which forgets it as it changes zones (Triggers.For).
+                if (trigger is { Delayed: null, AbilityIndex: >= 0 and var onceAt } && State.Object(trigger.Source.Id) is { } onceHolder && onceHolder.ZoneChangeCount == trigger.Source.ZoneChangeCount
+                    && Characteristics.AbilitiesOf(State, onceHolder).ElementAtOrDefault(onceAt + 1) is ActivationLimits onceOnly && onceOnly.Timings.Any(t => t.Kind == nameof(TimingKind.Once)))
+                    Emit(new ChoiceRecorded(onceHolder.Id, TriggeredOnceKey(onceAt), "1"));
                 // "Whenever a permanent entering causes a triggered ability to trigger, counter that ability unless its controller pays {2}."
                 if (fromEntering.Contains(trigger) || fromAttacking.Contains(trigger))
                     foreach (var watcher in State.Battlefield.ToList())
@@ -4137,6 +4143,9 @@ public sealed partial class Game
     /// <summary>A card being manifested or cloaked: it enters face down from any zone (an exiled one included).</summary>
     ObjectId? _enteringFaceDown;
 
+    /// <summary>The choice key noting that a permanent's ability at an index, one that "triggers only once", has triggered.</summary>
+    internal static string TriggeredOnceKey(int index) => $"TriggeredOnce:{index}";
+
     public void MoveToZone(ObjectId id, Zone zone, PlayerId? controller = null, bool tapped = false, int position = -1, ObjectId? attachTo = null, PlayerId? attachToPlayer = null)
     {
         var obj = State.Object(id);
@@ -4219,7 +4228,9 @@ public sealed partial class Game
         if (zone == Zone.Battlefield)
         {
             // Compleated: "if life was paid, this planeswalker enters with two fewer loyalty counters."
-            if (obj.Card.IsPlaneswalker && obj.Card.Loyalty is { } loyalty)
+            // 708.2: a permanent entering face down (manifested, cloaked) is a 2/2 with no loyalty or chapters: no counters for the card under it.
+            var enteredFaceDown = State.Object(id) is { FaceDown: true };
+            if (!enteredFaceDown && obj.Card.IsPlaneswalker && obj.Card.Loyalty is { } loyalty)
                 Emit(new CountersChanged(id, "loyalty", obj.WasCastWith(PhyrexianLifePaid) && obj.Card.Keywords.Contains("Compleated") ? Math.Max(0, loyalty - 2) : loyalty));
             // A battle's defense counters, and a Siege's protector (Battles).
             BattleEnters(id, to);
@@ -4235,7 +4246,7 @@ public sealed partial class Game
                         Sacrifice(to, pick.Object.Value);
                 }
             }
-            if (obj.Card.IsSaga)
+            if (!enteredFaceDown && obj.Card.IsSaga)
             {
                 // Read ahead: "choose a chapter and start with that many lore counters" (the skipped chapters don't trigger: Triggers.For).
                 var chapter = obj.Card.Keywords.Contains("ReadAhead") && obj.Card.FinalChapter is { } final && final > 1
@@ -4261,7 +4272,26 @@ public sealed partial class Game
             // A room's cast half has its door unlocked as it enters.
             if (obj.Zone == Zone.Stack)
                 UnlockEnteringDoor(id);
+            SeenAsEntered(id);
         }
+    }
+
+    /// <summary>
+    /// 614.1c, 603.6a: "this creature enters with two -1/-1 counters on it" applies as it enters, so what triggers on its
+    /// entering ("whenever another creature you control with power 2 or less enters") sees it with those counters, its
+    /// loyalty, its unlocked door: the entering event's state is given the permanent as it now is.
+    /// </summary>
+    void SeenAsEntered(ObjectId id)
+    {
+        if (State.Object(id) is not { Zone: Zone.Battlefield } now)
+            return;
+        for (var at = _pending.Count - 1; at >= 0; at--)
+            if (_pending[at] is { Event: ZoneMoved { To: Zone.Battlefield } moved } entering && moved.Object == id)
+            {
+                if (entering.After.Object(id) is { Zone: Zone.Battlefield } entered && entered.ZoneChangeCount == now.ZoneChangeCount)
+                    _pending[at] = (entering.Event, entering.Before, entering.After.WithObject(now));
+                return;
+            }
     }
 
     /// <summary>The state of "enters under the control of an opponent of your choice".</summary>
@@ -4333,6 +4363,10 @@ public sealed partial class Game
 
     bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry, bool tapped = false, bool ownOnly = false)
     {
+        // 708.2: what enters face down (manifested, cloaked, a face-down spell resolving) has no text of its own: "this land enters
+        // tapped", "enters with two -1/-1 counters" of the card under it don't apply. (Others' replacements still see a 2/2 creature.)
+        if (_enteringFaceDown == obj.Id || obj is { FaceDown: true, Zone: Zone.Stack })
+            obj = obj with { Card = FaceDownCard(obj.Card) };
         // "If that mana is spent on a creature spell, it gains haste", "… that creature enters with an additional +1/+1 counter":
         // what the mana spent on it does, once for each ability that made some of it.
         if (!ownOnly)
@@ -4667,7 +4701,7 @@ public sealed partial class Game
                 && stackSpell.Targets.Count == 1 && stackSpell.Targets[0] == target;
             Emit(new DamageDealt(source, target, amount, combat, lifelink, deathtouch, asCounters, ExcessDamage(State, victim, amount, deathtouch), singleCreatureSpell));
             // "If damage dealt to it would result in all loyalty counters on it being removed, instead all but one of those counters are removed."
-            if (victim.Card.IsPlaneswalker)
+            if (CopiableCard(victim).IsPlaneswalker)
                 Emit(new CountersChanged(victim.Id, "loyalty", victimTraits.Has("KeepsOneLoyalty") && victim.CountersOf("loyalty") is var held and > 0 && amount >= held ? -(held - 1) : -amount));
             // Damage dealt to a battle removes that many defense counters from it (310.6).
             if (victim.CountersOf("defense") > 0 && Characteristics.Of(State, victim).Types.Contains("Battle"))

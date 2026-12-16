@@ -53,7 +53,7 @@ public sealed partial class Game
     bool RoleRule()
     {
         var older = State.Battlefield
-            .Where(x => x.AttachedTo is not null && x.Card.Subtypes.Contains("Role"))
+            .Where(x => x.AttachedTo is not null && !x.FaceDown && x.Card.Subtypes.Contains("Role"))
             .GroupBy(x => (x.AttachedTo, x.Controller))
             .SelectMany(x => x.OrderByDescending(role => role.Id.Value).Skip(1))
             .Select(x => x.Id)
