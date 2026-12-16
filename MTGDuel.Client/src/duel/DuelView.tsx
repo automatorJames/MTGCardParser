@@ -240,6 +240,7 @@ function useHotkeys() {
         case 'F4': e.preventDefault(); actions.passUntil('UntilNextTurn'); break
         case 'F6': e.preventDefault(); actions.passUntil('PassTurn'); break
         case 'Enter': actions.submit(); break
+        case 'z': case 'Z': if (e.ctrlKey || e.metaKey) { e.preventDefault(); actions.undoTap() } break
         // Escape closes what's open (a card's menu, a zone); with nothing open, it backs out of the spell or ability being targeted.
         case 'Escape': if (!actions.closeOverlays()) actions.cancel(); break
       }

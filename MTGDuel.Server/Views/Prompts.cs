@@ -38,6 +38,8 @@ public static class Prompts
         ActivateAbility activate => new ActionOption(index, IsManaAbility(state, activate) ? "mana" : "activate", activate.Source.Value,
             string.IsNullOrWhiteSpace(activate.Text) ? $"Activate {Name(state, activate.Source)}" : activate.Text, AbilityIndex: activate.Index),
         TapForMana tap => new ActionOption(index, "mana", tap.Source.Value, "Add {" + (tap.Color is { } c ? ManaCost.Symbol(c) : "C") + "}"),
+        // A land tapped by hand this priority, taken back: clicking it again (or Ctrl+Z, the last one).
+        UndoManaTap undo => new ActionOption(index, "untap", undo.Source.Value, $"Untap {Name(state, undo.Source)}"),
         // A room's locked door, unlocked from the room itself (clicking the room offers it).
         UnlockDoor unlock => new ActionOption(index, "activate", unlock.Room.Value,
             state.Object(unlock.Room) is { } room && Game.LockedDoor(room) is { } door ? $"Unlock {door.Name}" : "Unlock a door"),

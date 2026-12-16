@@ -9,8 +9,9 @@ export function highlightOf(object: ObjectView, prompt: PromptView | null, ui: U
   switch (prompt.kind) {
     case 'action':
       // Tapping for mana is always there for an untapped land; only other things to do light a card up.
-      if (prompt.actions?.some((x) => x.object === object.id && x.kind !== 'pass' && x.kind !== 'mana')) return 'playable'
-      return prompt.actions?.some((x) => x.object === object.id && x.kind === 'mana') ? 'mana' : null
+      if (prompt.actions?.some((x) => x.object === object.id && x.kind !== 'pass' && x.kind !== 'mana' && x.kind !== 'untap')) return 'playable'
+      // A land tapped by hand can be clicked again to untap it.
+      return prompt.actions?.some((x) => x.object === object.id && (x.kind === 'mana' || x.kind === 'untap')) ? 'mana' : null
     case 'targets':
     case 'bottom':
       if (ui.selected.some((x) => sameTarget(x, { object: object.id }))) return 'selected'

@@ -1043,6 +1043,7 @@ public sealed partial class Game
 
             if (action is PassPriority)
             {
+                _undoableTaps.Clear();
                 Emit(new Passed(player));
                 passes++;
                 if (passes >= inGame)
@@ -1066,8 +1067,10 @@ public sealed partial class Game
             _castFellThrough = false;
             _targetingCancelled = false;
             _takingAction = true;
+            var logFrom = _log.Count;
             try { Perform(action, player, response); }
             finally { _takingAction = false; }
+            NoteUndoable(action, player, logFrom);
             // A cast or activation the player backed out of is no action at all: they keep priority, and it isn't a stall.
             if (_targetingCancelled)
             {
@@ -1463,9 +1466,13 @@ public sealed partial class Game
             actions.RemoveAll(x => x is ActivateAbility activate && AbilityBarred(player, activate, barring));
         // Tapping for mana by hand (TapsForManaByHand): each source payment could tap, once for each kind of mana it can make.
         if (TapsForManaByHand.Contains(player))
+        {
             foreach (var source in ManaPayment.Sources(state, player).Where(x => !x.Delve && !x.Convoke))
                 foreach (var color in source.Options.Distinct())
                     actions.Add(new TapForMana(source.Id, color));
+            // A land tapped by hand this priority, its mana unspent, may be untapped again.
+            actions.AddRange(UndoActions(player));
+        }
 
         return actions.ToImmutableList();
     }
@@ -2430,6 +2437,9 @@ public sealed partial class Game
                 if (source.RiderFor(tap.Color) is { } rider)
                     foreach (var step in rider)
                         Interpreter.Execute(step, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+                return;
+            case UndoManaTap undo:
+                Undo(undo, player);
                 return;
             case PlayLand land:
                 // A modal card's back-face land is played as that face.

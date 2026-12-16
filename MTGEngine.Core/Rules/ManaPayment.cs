@@ -686,7 +686,65 @@ public static class ManaPayment
             used[index] = true;
             plan.Add((sources[index], sources[index].Options[0]));
         }
+        if (cost.Snow == 0)
+            Diversify(plan, sources, pool, cost, purpose);
         return plan.ToImmutableList();
+    }
+
+    /// <summary>
+    /// Leaves the most colors available: with two Mountains and two Plains, {1}{r} taps a Mountain and a Plains, not both
+    /// Mountains. A plain source in the plan (one mana, nothing else it does) is swapped for a plain untapped one while the cost
+    /// is still paid and the untapped sources left can make more colors (or the same colors more evenly). Sources that cost life,
+    /// set something off, convoke or delve, and the permanent whose ability is being paid for, aren't swapped in.
+    /// </summary>
+    static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose)
+    {
+        static bool Plain(Source x) => x.Total == 1 && !x.Snow && !x.Delve && !x.Convoke && x.LifeCost == 0 && x.Mixed.IsDefault && x.Extra.IsDefault
+            && (x.Riders.IsDefault || x.Riders.Length == 0);
+        bool Pays(List<(Source Source, Color? Color)> candidate)
+        {
+            var made = pool;
+            foreach (var (source, color) in candidate)
+                foreach (var mana in source.Made(color))
+                    made = mana is { } c ? made.Add(c) : made.AddColorless();
+            return made.Pay(cost) is not null;
+        }
+        (int Colors, int Spread) Left(List<(Source Source, Color? Color)> candidate)
+        {
+            var tapped = candidate.Select(x => x.Source.Id).ToHashSet();
+            var left = sources.Where(x => !tapped.Contains(x.Id) && !x.Convoke && !x.Delve).ToList();
+            var counts = Colors.All.Select(c => left.Count(x => x.Options.Contains(c))).ToList();
+            // More colors first; then the counts more even (fewer of the most common).
+            return (counts.Count(x => x > 0), -counts.Sum(x => x * x));
+        }
+        if (!Pays(plan))
+            return;
+        for (var round = 0; round < 8; round++)
+        {
+            var best = Left(plan);
+            List<(Source, Color?)> better = null;
+            var tapped = plan.Select(x => x.Source.Id).ToHashSet();
+            for (var i = 0; i < plan.Count && better is null; i++)
+            {
+                if (!Plain(plan[i].Source))
+                    continue;
+                foreach (var other in sources.Where(x => !tapped.Contains(x.Id) && Plain(x) && purpose?.Activating?.Id != x.Id))
+                    foreach (var color in other.Options)
+                    {
+                        var candidate = plan.ToList();
+                        candidate[i] = (other, color);
+                        if (Left(candidate).CompareTo(best) > 0 && Pays(candidate))
+                        {
+                            better = candidate;
+                            break;
+                        }
+                    }
+            }
+            if (better is null)
+                return;
+            plan.Clear();
+            plan.AddRange(better);
+        }
     }
 
     /// <summary>

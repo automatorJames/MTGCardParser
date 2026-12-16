@@ -109,6 +109,11 @@ export function createDuelStore(transport: DuelTransport) {
 
     /** Priority: one of the listed actions. */
     choose: (option: ActionOption) => answer({ index: option.index }),
+    /** Ctrl+Z: untap the land tapped by hand most recently, its mana leaving the pool. */
+    undoTap: () => {
+      const untaps = get().prompt?.actions?.filter((x) => x.kind === 'untap') ?? []
+      if (untaps.length) actions.choose(untaps[untaps.length - 1])
+    },
     pass: () => {
       const pass = get().prompt?.actions?.find((x) => x.kind === 'pass')
       if (pass) answer({ index: pass.index })

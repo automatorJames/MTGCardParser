@@ -109,7 +109,7 @@ export interface SeatView {
 
 export interface ActionOption {
   index: number
-  kind: 'pass' | 'land' | 'cast' | 'activate' | 'mana' | 'other'
+  kind: 'pass' | 'land' | 'cast' | 'activate' | 'mana' | 'untap' | 'other'
   object: number | null
   text: string
   maxX: number

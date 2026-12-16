@@ -89,6 +89,8 @@ React + TypeScript + Vite; the built files are served by the server (dev: the Vi
 | Big preview | Holding both mouse buttons on a card shows its scan large beside the pointer; releasing does nothing else. Right-click's browser menu is off in the duel. |
 | Debug peek | In a debug match the bot's ✋ opens its hand (reveal-all while the viewer is open; the view is resent at once). |
 | Report dialog | Opens centred, drags by its title, ignores clicks outside, and asks before discarding written words (Cancel or Escape). A report can be filed after the game ends. |
+| Tapping | Paying taps the lands that leave the most colors untapped (the engine's choice, so bots benefit too). A land tapped by hand can be clicked again (or Ctrl+Z, the last one) to untap it while its mana is unspent, in the same priority, if tapping set nothing off. |
+| Two-faced casts | A cast names the half it casts (a room's door, a split card's half, an adventure, a modal back face); a room's unlock reads "Unlock <door>" and is offered on the room. |
 
 Files: `MTGDuel.Server/Cards/CardPool.cs` (`/api/pool`), `Decks/UserDecks.cs` (`/api/mydecks`), `Decks/DeckText.cs` (`/api/import`), `Logs/BugReports.cs` (`/api/reports`, hub `ReportBug`); `MTGDuel.Client/src/decks/`, `src/duel/components/BugReport.tsx`. Folders (settings `UserDecksFolder`, `ReportsFolder`): `%LocalAppData%/MTGDuel/decks` and `.../reports`. The pool's sets and mana values come from `catalog.json`; after an art sync, `python tools/sync_card_art.py <rules.jsonl> decks/vanilla.jsonl --offline` rebuilds it (and `sets.json`) from the cached bulk file without downloading.
 
