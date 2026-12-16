@@ -22,12 +22,17 @@ public static class ReplayFrames
         var frames = new List<ReplayFrame>();
         var lines = new List<LogLine>();
         var formatted = 0;
+        Step? step = null;
 
         void Catch(Game game)
         {
             for (; formatted < game.Log.Count; formatted++)
-                if (LogFormatter.Format(formatted, game.Log[formatted], game.State, viewer, reveal, formatted > 0 ? game.Log[formatted - 1] : null) is { } line)
+            {
+                if (game.Log[formatted] is StepBegan began)
+                    step = began.Step;
+                if (LogFormatter.Format(formatted, game.Log[formatted], game.State, viewer, reveal, formatted > 0 ? game.Log[formatted - 1] : null, step) is { } line)
                     lines.Add(line);
+            }
         }
 
         var game = replay.Run(catalog, (game, n, decision) =>

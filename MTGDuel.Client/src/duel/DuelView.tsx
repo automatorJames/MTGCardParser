@@ -262,7 +262,10 @@ function BigPreview() {
   return <img className="big-preview" src={scan} alt={name} style={{ left, top }} />
 }
 
-/** MTGO's keys: F2 pass, F4 pass until next turn, F6 pass the turn; Enter confirms, Escape cancels. */
+/**
+ * MTGO's keys: F2 pass, F4 pass until next turn, F6 pass the turn; Enter does the default thing asked (pass, keep the
+ * hand, yes, done, attack or block as chosen), Escape cancels.
+ */
 function useHotkeys() {
   const actions = useDuelActions()
   useEffect(() => {
@@ -274,7 +277,8 @@ function useHotkeys() {
         case 'F2': e.preventDefault(); actions.pass(); break
         case 'F4': e.preventDefault(); actions.passUntil('UntilNextTurn'); break
         case 'F6': e.preventDefault(); actions.passUntil('PassTurn'); break
-        case 'Enter': actions.submit(); break
+        // A focused button takes Enter itself.
+        case 'Enter': if (!(e.target instanceof HTMLButtonElement)) actions.submit(); break
         case 'z': case 'Z': if (e.ctrlKey || e.metaKey) { e.preventDefault(); actions.undoTap() } break
         // Escape closes what's open (a card's menu, a zone); with nothing open, it backs out of the spell or ability being targeted.
         case 'Escape': if (!actions.closeOverlays()) actions.cancel(); break

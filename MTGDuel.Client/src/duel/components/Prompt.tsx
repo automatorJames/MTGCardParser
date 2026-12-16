@@ -160,6 +160,8 @@ export function PhaseBar() {
   const passMode = useDuel((s) => s.passMode)
   const prompt = useDuel((s) => s.prompt)
   const actions = useDuelActions()
+  // The step a hovered log line happened in.
+  const logStep = useDuel((s) => s.logLine?.step)
   const active = view?.players.find((p) => p.id === view.activePlayer)
   const myTurn = view?.activePlayer === view?.viewer
   return (
@@ -167,7 +169,7 @@ export function PhaseBar() {
       <div className="phase-turn">Turn {view?.turn ?? 0}: {active?.name ?? ''}</div>
       <div className="phase-steps">
         {STEPS.map(({ step, label }) => (
-          <div key={step} className={`phase-step ${view?.step === step ? 'current' : ''} ${view?.step === step && myTurn ? 'mine' : ''}`}>
+          <div key={step} className={`phase-step ${view?.step === step ? 'current' : ''} ${view?.step === step && myTurn ? 'mine' : ''} ${logStep === step ? 'log-step' : ''}`}>
             <button className={`stop theirs ${stops?.theirTurn.includes(step) ? 'on' : ''}`} title={`Stop here on the opponent's turn`} onClick={() => actions.toggleStop(step, false)} />
             <span className="phase-label">{label}</span>
             <button className={`stop mine ${stops?.myTurn.includes(step) ? 'on' : ''}`} title={`Stop here on your turn`} onClick={() => actions.toggleStop(step, true)} />

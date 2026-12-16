@@ -39,7 +39,10 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
   const prompt = useDuel((s) => s.prompt)
   const ui = useDuel((s) => s.ui)
   const actions = useDuelActions()
-  const highlight = highlightOf(object, prompt, ui)
+  const logLine = useDuel((s) => s.logLine)
+  // A hovered log line that targets: only what targets and what's targeted stay lit.
+  const aside = !!logLine?.targets?.length && !(logLine.objects ?? []).includes(object.id) && !logLine.targets.some((t) => t.object === object.id)
+  const highlight = aside ? 'dim' : highlightOf(object, prompt, ui)
   // Declaring blockers: the damage this creature would take as the blocks stand, lethal in red.
   const taking = useBlockPreview()?.damage.get(object.id)
   const dies = taking != null && taking >= Math.max(0, (object.toughness ?? 0) - (object.damage ?? 0))

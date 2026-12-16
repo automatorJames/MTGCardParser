@@ -160,7 +160,19 @@ export interface PromptAnswer {
   cancel?: boolean
 }
 
-export interface LogLine { index: number; turn: number; kind: string; text: string; objects?: number[] | null }
+export interface LogLine {
+  index: number
+  turn: number
+  kind: string
+  text: string
+  objects?: number[] | null
+  /** The step it happened in ("Main1", "DeclareBlockers"). */
+  step?: string | null
+  /** What the spell or ability it tells of targets. */
+  targets?: TargetView[] | null
+  /** The card names in its text. */
+  cards?: string[] | null
+}
 
 export interface DeckEntry { name: string; count: number }
 

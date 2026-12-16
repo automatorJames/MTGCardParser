@@ -1,29 +1,47 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { prefetchCards } from '../cards'
-import { useDuel, useDuelActions } from '../store'
-import type { DeckEntry, ObjectView } from '../types'
+import { shown, useDuel, useDuelActions } from '../store'
+import type { DeckEntry, LogLine, ObjectView } from '../types'
 import { Card } from './Card'
 import { CardSlot } from './Board'
 import { sortingOf } from '../sorting'
+import { logParts } from '../logText'
 
-/** The game log, MTGO style: one line per thing that happened, newest at the bottom; hover a line to see its card. */
+/**
+ * The game log, MTGO style: one line per thing that happened, newest at the bottom; hover a line to see the game as it
+ * was then, its card, its step and its targets. Players, cards, zones and amounts are set apart in colour; the search box
+ * keeps the lines with what's typed (card names offered as it's typed).
+ */
 export function LogPanel() {
   const log = useDuel((s) => s.log)
   const show = useDuel((s) => s.ui.showLog)
+  const players = useDuel((s) => s.view?.players)
+  const viewer = useDuel((s) => s.view?.viewer)
   const actions = useDuelActions()
   const end = useRef<HTMLDivElement>(null)
+  const [query, setQuery] = useState('')
+  const wanted = query.trim().toLowerCase()
+  const lines = wanted ? log.filter((x) => x.text.toLowerCase().includes(wanted)) : log
+  const cardNames = useMemo(() => [...new Set(log.flatMap((x) => x.cards ?? []))].sort(), [log])
+  const opponents = (players ?? []).filter((p) => p.id !== viewer).map((p) => p.name)
   // Braces: scrollIntoView returns a promise in newer browsers, and an effect may only return a cleanup function.
-  useEffect(() => { void end.current?.scrollIntoView({ block: 'end' }) }, [log.length, show])
+  useEffect(() => { if (!wanted) void end.current?.scrollIntoView({ block: 'end' }) }, [log.length, show, wanted])
   if (!show) return null
   return (
     <div className="log-panel">
       <div className="rail-heading">Game log <button className="link" onClick={actions.toggleLog}>hide</button></div>
+      <div className="log-search">
+        <input type="search" placeholder="Search the log" value={query} list="log-card-names" onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }} aria-label="Search the game log" />
+        <datalist id="log-card-names">{cardNames.map((n) => <option key={n} value={n} />)}</datalist>
+        {wanted ? <span className="hint">{lines.length} of {log.length}</span> : null}
+      </div>
       <div className="log-lines" onMouseLeave={() => actions.snapTo(null)}>
-        {log.map((line) => (
+        {lines.map((line) => (
           <div key={line.index} className={`log-line log-${line.kind}`}
             onMouseEnter={() => { actions.snapTo(line); if (line.objects?.length) actions.hover({ object: line.objects[0] }) }}
             onMouseLeave={() => actions.hover(null)}>
-            {line.kind === 'turn' ? <b>{line.text}</b> : line.text}
+            {line.kind === 'turn' ? <b>{line.text}</b> : <LogText line={line} opponents={opponents} />}
           </div>
         ))}
         <div ref={end} />
@@ -31,6 +49,13 @@ export function LogPanel() {
     </div>
   )
 }
+
+/** A log line with its players, cards, zones and amounts set apart, each in its colour. */
+function LogText({ line, opponents }: { line: LogLine; opponents: string[] }) {
+  const parts = logParts(line.text, line.cards ?? [], opponents)
+  return <>{parts.map((p, i) => (p.kind ? <span key={i} className={`lt-${p.kind}`}>{p.text}</span> : p.text))}</>
+}
+
 
 /** A graveyard, exile or the known part of a library, opened from a player's panel. */
 export function ZoneViewer() {
@@ -184,8 +209,9 @@ function DeckColumn({ title, list, onPick }: { title: string; list: DeckEntry[];
 
 /** Lines from blockers to what they block, and from the top of the stack to its targets. */
 export function Arrows() {
-  const view = useDuel((s) => s.view)
+  const view = useDuel(shown)
   const ui = useDuel((s) => s.ui)
+  const logLine = useDuel((s) => s.logLine)
   const [lines, setLines] = useState<{ x1: number; y1: number; x2: number; y2: number; kind: string }[]>([])
   useLayoutEffect(() => {
     const center = (selector: string) => {
@@ -203,9 +229,16 @@ export function Arrows() {
     for (const o of view?.objects ?? []) for (const attacker of o.blocking ?? []) link(`[data-oid="${o.id}"]`, `[data-oid="${attacker}"]`, 'block')
     for (const b of ui.blocks) link(`[data-oid="${b.blocker}"]`, `[data-oid="${b.attacker}"]`, 'block')
     const top = view?.stack[0]
-    if (top) for (const t of top.targets) link(`[data-sid="${top.id}"]`, t.player != null ? `[data-pid="${t.player}"]` : `[data-oid="${t.object}"]`, 'target')
+    const to = (t: { player?: number | null; object?: number | null }) => (t.player != null ? `[data-pid="${t.player}"]` : `[data-oid="${t.object}"]`)
+    // A hovered log line's targets, from what targeted them: the spell on the stack, or the permanent whose ability it was.
+    const source = logLine?.objects?.[0]
+    if (logLine?.targets?.length && source != null) {
+      const item = view?.stack.find((x) => x.source === source)
+      const from = document.querySelector(`[data-oid="${source}"]`) ? `[data-oid="${source}"]` : item ? `[data-sid="${item.id}"]` : null
+      if (from) for (const t of logLine.targets) link(from, to(t), 'log')
+    } else if (top) for (const t of top.targets) link(`[data-sid="${top.id}"]`, to(t), 'target')
     setLines(next)
-  }, [view, ui.blocks])
+  }, [view, ui.blocks, logLine])
   if (lines.length === 0) return null
   return (
     <svg className="arrows">

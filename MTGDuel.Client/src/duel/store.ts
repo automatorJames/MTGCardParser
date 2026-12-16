@@ -44,6 +44,8 @@ export interface DuelState {
   views: { last: number; view: SeatView }[]
   /** The view shown instead of the live one while a log line is hovered, and that line. */
   snap: { view: SeatView; line: LogLine } | null
+  /** The log line under the pointer, whether or not the game has moved on since: its step is marked, its targets pointed at. */
+  logLine: LogLine | null
 }
 
 /** The view to draw: a hovered log line's moment, else the game as it is. */
@@ -64,7 +66,7 @@ export function createDuelStore(transport: DuelTransport) {
   const store = createStore<DuelState>(() => ({
     view: null, prompt: null, log: [], status: null, stops: null, passMode: 'None', passTurn: 0, ui: freshUi(), error: null,
     matBrightness: Number(localStorage.getItem(MAT_BRIGHTNESS)) || 100,
-    views: [], snap: null,
+    views: [], snap: null, logLine: null,
   }))
   const set = store.setState
   const get = store.getState
@@ -116,7 +118,7 @@ export function createDuelStore(transport: DuelTransport) {
     snapTo: (line: LogLine | null) => {
       const { views, view } = get()
       const at = line ? views.find((x) => x.last >= line.index) : undefined
-      set({ snap: line && at && at.view !== view ? { view: at.view, line } : null })
+      set({ snap: line && at && at.view !== view ? { view: at.view, line } : null, logLine: line })
     },
     setMatBrightness: (percent: number) => {
       set({ matBrightness: percent })
@@ -233,6 +235,17 @@ export function createDuelStore(transport: DuelTransport) {
           break
         case 'action':
           actions.pass()
+          break
+        // The highlighted answer: keep the hand, yes; a lone choice, the one there is.
+        case 'mulligan':
+        case 'yesno':
+          answer({ yes: true })
+          break
+        case 'choose':
+          if ((prompt.choices ?? []).length === 1) answer({ index: 0 })
+          break
+        case 'unknown':
+          answer({ index: 0 })
           break
       }
     },

@@ -292,6 +292,7 @@ public sealed class Match
     void ResetPublished()
     {
         _published = 0;
+        _step = null;
         _skipped.Clear();
         _stackSources.Clear();
         lock (_lines)
@@ -412,7 +413,7 @@ public sealed class Match
                 _ => false,
             };
             foreach (var human in humans)
-                if (LogFormatter.Format(i, e, state, PlayerOf(human.Index), human.RevealAll, i > 0 ? log[i - 1] : null) is { } line)
+                if (LogFormatter.Format(i, e, state, PlayerOf(human.Index), human.RevealAll, i > 0 ? log[i - 1] : null, _step) is { } line)
                     newLines[human.Index].Add(line);
         }
         _published = log.Count;
@@ -442,8 +443,13 @@ public sealed class Match
         humans.Count > 0 && (botActed || botStacked && !humans.All(h => h.Stops.Settings.NoStackPauses));
 
     /// <summary>What resolves where, so an effect the engine skips is pinned to the card it came from.</summary>
+    /// <summary>The step the events being published happened in, followed through them.</summary>
+    Step? _step;
+
     void Track(GameEvent e)
     {
+        if (e is StepBegan began)
+            _step = began.Step;
         switch (e)
         {
             case SpellCast c:

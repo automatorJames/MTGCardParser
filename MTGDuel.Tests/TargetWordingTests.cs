@@ -98,4 +98,20 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Equal(Zone.Exile.ToString(), view.Objects.Single(x => x.Id == held).Zone);
         Assert.All(view.Objects.Where(x => x.Id != aura.Value), x => Assert.Null(x.Holding));
     }
+
+    [Fact]
+    public void A_log_line_carries_its_step_its_targets_and_its_card_names()
+    {
+        var (game, _, aura, _, theirs) = ShelteredByGhosts();
+        var at = game.Log.ToList().FindIndex(e => e is Triggered);
+        var line = LogFormatter.Format(at, game.Log[at], game.State, P0, false, game.Log[at - 1], Step.Main1);
+        Assert.NotNull(line);
+        Assert.Equal("Main1", line.Step);
+        Assert.Equal(theirs.Value, Assert.Single(line.Targets!).Object);
+        Assert.Contains("Sheltered by Ghosts", line.Cards!);
+        Assert.Equal(aura.Value, line.Objects![0]);
+        // A step's own line is of that step, whatever the step before it.
+        var began = LogFormatter.Format(0, new StepBegan(Step.Draw, P0), game.State, P0, false, null, Step.Upkeep);
+        Assert.True(began is null || began.Step == "Draw");
+    }
 }

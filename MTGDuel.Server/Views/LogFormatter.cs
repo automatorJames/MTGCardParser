@@ -8,15 +8,21 @@ namespace MTGDuel.Server.Views;
 /// </summary>
 public static class LogFormatter
 {
-    public static LogLine Format(int index, GameEvent e, GameState state, PlayerId viewer, bool revealAll, GameEvent previous = null)
+    /// <param name="step">The step the event happened in (the state given may be past it, when a batch of events is formatted at once).</param>
+    public static LogLine Format(int index, GameEvent e, GameState state, PlayerId viewer, bool revealAll, GameEvent previous = null, Step? step = null)
     {
         string P(PlayerId p) => p == viewer ? "You" : state.Player(p).Name;
+        var cards = new List<string>();
         string Obj(ObjectId id, bool shown = true)
         {
             var obj = state.Object(id) ?? state.LastKnownOf(id);
             if (obj is null)
                 return "a card";
-            return shown || revealAll || ViewProjector.Visible(state, obj, viewer) ? obj.Card.Name : "a card";
+            if (!(shown || revealAll || ViewProjector.Visible(state, obj, viewer)))
+                return "a card";
+            if (!cards.Contains(obj.Card.Name))
+                cards.Add(obj.Card.Name);
+            return obj.Card.Name;
         }
         string Target(TargetRef t) => t.Player is { } p ? P(p) : t.Object is { } o ? Obj(o) : "an ability";
         string Targets(StackItem item) => item.Targets.Count == 0 ? "" : " targeting " + string.Join(", ", item.Targets.Select(Target));
@@ -69,6 +75,14 @@ public static class LogFormatter
             Note n => ("note", n.Text, null),
             _ => (null, null, null),
         };
-        return line.Text is null ? null : new LogLine(index, state.Turn, line.Kind, line.Text, line.Objects);
+        var targets = e switch
+        {
+            SpellCast c => c.Item.Targets,
+            AbilityActivated a => a.Item.Targets,
+            Triggered t => t.Item.Targets,
+            _ => null,
+        };
+        return line.Text is null ? null : new LogLine(index, state.Turn, line.Kind, line.Text, line.Objects, (e is StepBegan began ? began.Step : step ?? state.Step).ToString(),
+            targets is { Count: > 0 } ? targets.Select(ViewProjector.Target).ToList() : null, cards.Count > 0 ? cards : null);
     }
 }

@@ -128,4 +128,8 @@ public sealed record PromptAnswer(
     bool Cancel = false);
 
 /// <summary>A line of the game log, worded for the seat it's sent to; <see cref="Objects"/> are the visible objects it names (for hover).</summary>
-public sealed record LogLine(int Index, int Turn, string Kind, string Text, IReadOnlyList<int> Objects = null);
+/// <summary>
+/// A line of the game log. <see cref="Step"/>: the step it happened in. <see cref="Targets"/>: what a spell or ability it
+/// tells of targets. <see cref="Cards"/>: the card names in its text, for the client to set apart.
+/// </summary>
+public sealed record LogLine(int Index, int Turn, string Kind, string Text, IReadOnlyList<int> Objects = null, string Step = null, IReadOnlyList<TargetView> Targets = null, IReadOnlyList<string> Cards = null);
