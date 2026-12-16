@@ -405,7 +405,7 @@ public sealed partial class Game
         // Targets are chosen after the optional costs are decided (601.2b–c): "for each time this spell was kicked" counts them.
         CastingOptions = options.ToImmutable();
         ImmutableList<TargetRef> targets;
-        try { targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0, flagbearers: true); }
+        try { targets = ChooseTargetsFor(slots, player, id, x, xChosen: XCostOf(card).X > 0, flagbearers: true, cancelable: _takingAction); }
         finally { CastingOptions = null; }
         if (targets is null)
             return;

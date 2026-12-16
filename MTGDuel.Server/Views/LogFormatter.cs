@@ -55,7 +55,10 @@ public static class LogFormatter
             ZoneMoved z when Public(z.From) && z.To == Zone.Battlefield => (null, null, null),
             CountersChanged c => ("counters", $"{Obj(c.Object)} {(c.Delta > 0 ? "got" : "lost")} {Math.Abs(c.Delta)} {c.Kind} counter{(Math.Abs(c.Delta) == 1 ? "" : "s")}", Ids(c.Object)),
             ControlChanged c => ("control", $"{P(c.Controller)} gained control of {Obj(c.Object)}", Ids(c.Object)),
-            Revealed r => ("reveal", r.To is { } to && to != viewer && !revealAll ? $"{P(to)} looked at {r.Objects.Count} card{(r.Objects.Count == 1 ? "" : "s")}" : $"Revealed: {string.Join(", ", r.Objects.Select(x => Obj(x)))}", r.Objects.Select(x => x.Value).ToList()),
+            // Shown to one player is a look (manifest dread, scry, a search): the others learn only how many.
+            Revealed r => ("reveal", r.To is { } to && to != viewer && !revealAll ? $"{P(to)} looked at {r.Objects.Count} card{(r.Objects.Count == 1 ? "" : "s")}"
+                : r.To is { } looker ? $"{P(looker)} looked at: {string.Join(", ", r.Objects.Select(x => Obj(x)))}"
+                : $"Revealed: {string.Join(", ", r.Objects.Select(x => Obj(x)))}", r.Objects.Select(x => x.Value).ToList()),
             LibraryShuffled s => ("zone", $"{P(s.Player)} shuffled", null),
             Scryed s => ("zone", $"{P(s.Player)} {(s.Surveil ? "surveilled" : "scried")} {s.Top.Count + s.Bottom.Count}", null),
             ChoiceMade c => ("choice", $"{P(c.Player)} chose {c.Choice}", null),

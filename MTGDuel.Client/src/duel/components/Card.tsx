@@ -3,7 +3,7 @@ import { artOf, faceOf, useCard } from '../cards'
 import type { CardEntry, CardFace, ObjectView } from '../types'
 import { ManaCost, RulesText } from './Symbols'
 
-export type Highlight = 'playable' | 'mana' | 'candidate' | 'selected' | 'attacker' | 'blocker' | 'pending' | null
+export type Highlight = 'playable' | 'mana' | 'candidate' | 'selected' | 'attacker' | 'blocker' | 'pending' | 'dim' | null
 
 interface CardProps {
   /** A game object, or (for previews and decklists) just a card name. */
@@ -41,6 +41,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
       <div className={`${classes} frame-colorless face-down`} style={{ width, ['--w' as string]: `${width}px` }} {...events}>
         <div className="card-back-inner" />
         <Stats object={object} face={undefined} />
+        {object.sick ? <Sick /> : null}
       </div>
     )
   }
@@ -56,7 +57,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
           <span className="card-name">{face?.name ?? object?.name ?? cardName}</span>
           <ManaCost cost={face?.manaCost ?? (types.includes('Land') ? '' : object?.manaCost)} />
         </div>
-        <Art entry={entry} face={face} token={object?.token} printing={object?.printing} />
+        <Art entry={entry} face={face} token={object?.token} printing={object?.printing} sick={!!object?.sick && object.zone === 'Battlefield'} />
         <div className="card-type-bar">
           <span className="card-type">{typeLine}</span>
           {entry ? <span className={`card-rarity rarity-${entry.rarity}`}>{(object?.printing?.split(':')[0] ?? entry.set).toUpperCase()}</span> : null}
@@ -69,12 +70,31 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
   )
 })
 
-function Art({ entry, face, token, printing }: { entry: CardEntry | null | undefined; face: CardFace | undefined; token?: boolean; printing?: string | null }) {
+function Art({ entry, face, token, printing, sick }: { entry: CardEntry | null | undefined; face: CardFace | undefined; token?: boolean; printing?: string | null; sick?: boolean }) {
   const src = artOf(entry, face, printing)
   return (
     <div className="card-art">
       {src ? <img src={src} alt="" draggable={false} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} /> : <div className={`card-art-empty ${token ? 'token' : ''}`}>{token ? 'Token' : ''}</div>}
+      {sick ? <Sick /> : null}
     </div>
+  )
+}
+
+/** Summoning sickness: a spiral over the middle of the art (MTGO's mark), large enough to read at a glance. */
+function Sick() {
+  // An Archimedean spiral, three turns out from the centre.
+  const points: string[] = []
+  for (let i = 0; i <= 180; i++) {
+    const a = (i / 180) * Math.PI * 6
+    const r = 2 + (i / 180) * 44
+    points.push(`${(50 + r * Math.cos(a)).toFixed(1)},${(50 + r * Math.sin(a)).toFixed(1)}`)
+  }
+  return (
+    <svg className="card-sick" viewBox="0 0 100 100" aria-label="Summoning sick">
+      <title>Summoning sick</title>
+      <polyline className="card-sick-under" points={points.join(' ')} />
+      <polyline className="card-sick-line" points={points.join(' ')} />
+    </svg>
   )
 }
 
@@ -129,7 +149,6 @@ function Badges({ object }: { object: ObjectView }) {
       ) : null}
       {object.damage ? <div className="card-damage" title={`${object.damage} damage`}>{object.damage}</div> : null}
       {object.skipped?.length ? <div className="card-skipped" title={`The engine skipped: ${object.skipped.join(', ')}`}>!</div> : null}
-      {object.sick ? <div className="card-sick" title="Summoning sick">z</div> : null}
     </>
   )
 }

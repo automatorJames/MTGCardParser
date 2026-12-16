@@ -53,6 +53,42 @@ export function ZoneViewer() {
   )
 }
 
+/**
+ * The cards a prompt offers that the table doesn't show (the top of a library being looked at, a graveyard, exile, an
+ * opponent's revealed hand), laid out over the table to click like any other candidate. Cards on the battlefield, on the
+ * stack and in the player's own hand are chosen where they are.
+ */
+export function ChoiceTray() {
+  const prompt = useDuel((s) => s.prompt)
+  const view = useDuel((s) => s.view)
+  const [hidden, setHidden] = useState<number | null>(null)
+  if (!prompt || !view || (prompt.kind !== 'targets' && prompt.kind !== 'bottom')) return null
+  const offTable = (prompt.candidates ?? [])
+    .map((x) => (x.object != null ? view.objects.find((o) => o.id === x.object) : undefined))
+    .filter((o): o is ObjectView => !!o && o.zone !== 'Battlefield' && o.zone !== 'Stack' && !(o.zone === 'Hand' && o.owner === view.viewer))
+  if (offTable.length === 0) return null
+  if (hidden === prompt.seq) {
+    return <button className="choice-tray-show" onClick={() => setHidden(null)}>Show the cards to choose from ({offTable.length})</button>
+  }
+  const whose = (o: ObjectView) => (o.owner === view.viewer ? 'your' : `${view.players.find((p) => p.id === o.owner)?.name ?? 'their'}'s`)
+  return (
+    <div className="choice-tray">
+      <div className="choice-tray-heading">
+        <span>{prompt.text}</span>
+        <button className="link" onClick={() => setHidden(prompt.seq)} title="Hide these to see the table">hide</button>
+      </div>
+      <div className="choice-tray-cards">
+        {offTable.map((o) => (
+          <div key={o.id} className="choice-tray-card">
+            <CardSlot object={o} width={150} />
+            <div className="choice-tray-zone">{o.zone === 'Library' ? `top of ${whose(o)} library` : `${whose(o)} ${o.zone.toLowerCase()}`}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** Between games and at the end: the score, how each game ended, and sideboarding. */
 export function MatchOverlay({ seat, onExit }: { seat: number; onExit?: () => void }) {
   const status = useDuel((s) => s.status)

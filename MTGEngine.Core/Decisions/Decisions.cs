@@ -14,9 +14,11 @@ public sealed record ChooseAction(PlayerId Player, ImmutableList<LegalAction> Op
 /// Pick between <paramref name="Min"/> and <paramref name="Max"/> of the candidates (targets, cards to discard, creatures to
 /// sacrifice, …). For a spell's or ability's targets, <paramref name="Source"/> is the object whose spell or ability it is
 /// and <paramref name="Slot"/> the target's selector in its rules, so an agent can find the effect the target is for (is
-/// it dealt damage, or given +1/+1?).
+/// it dealt damage, or given +1/+1?). <paramref name="Cancelable"/>: the targets of a spell the player is casting or an
+/// ability they're activating, which they may still back out of (answer with <see cref="DecisionResponse.Cancel"/>): the
+/// spell or ability isn't cast or activated, and nothing about the game has changed.
 /// </summary>
-public sealed record ChooseTargets(PlayerId Player, string Prompt, ImmutableList<TargetRef> Candidates, int Min, int Max, ObjectId? Source = null, IrNode Slot = null) : Decision(Player, Prompt);
+public sealed record ChooseTargets(PlayerId Player, string Prompt, ImmutableList<TargetRef> Candidates, int Min, int Max, ObjectId? Source = null, IrNode Slot = null, bool Cancelable = false) : Decision(Player, Prompt);
 
 /// <summary>
 /// Which creatures attack (any subset of the candidates), and what each attacks (508.1b): the defending player, a
@@ -40,8 +42,9 @@ public sealed record ChooseOne(PlayerId Player, string Prompt, ImmutableList<str
 /// <summary>A number: X, or how much to pay.</summary>
 public sealed record ChooseNumber(PlayerId Player, string Prompt, int Min, int Max) : Decision(Player, Prompt);
 
+/// <remarks><see cref="Cancel"/>: back out of a <see cref="ChooseTargets"/> that is <see cref="ChooseTargets.Cancelable"/> (ignored for any other).</remarks>
 public sealed record DecisionResponse(int Index = 0, ImmutableList<TargetRef> Targets = null, ImmutableList<ObjectId> Objects = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, bool Yes = false, int Number = 0,
-    ImmutableList<(ObjectId Attacker, TargetRef Defender)> Attacks = null)
+    ImmutableList<(ObjectId Attacker, TargetRef Defender)> Attacks = null, bool Cancel = false)
 {
     public static readonly DecisionResponse Pass = new(0);
     public static DecisionResponse Choose(int index) => new(index);

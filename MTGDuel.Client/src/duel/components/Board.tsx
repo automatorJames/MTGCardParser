@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { sameTarget, useDuel, useDuelActions, type UiState } from '../store'
 import type { ObjectView, PromptView } from '../types'
 import { Card, type Highlight } from './Card'
@@ -14,7 +14,9 @@ export function highlightOf(object: ObjectView, prompt: PromptView | null, ui: U
     case 'targets':
     case 'bottom':
       if (ui.selected.some((x) => sameTarget(x, { object: object.id }))) return 'selected'
-      return prompt.candidates?.some((x) => x.object === object.id) ? 'candidate' : null
+      if (prompt.candidates?.some((x) => x.object === object.id)) return 'candidate'
+      // Choosing targets, everything else steps back so what can be chosen stands out; the card being cast stays lit.
+      return prompt.kind === 'targets' && object.id !== prompt.source ? 'dim' : null
     case 'attackers':
       if (ui.attackers.includes(object.id)) return 'attacker'
       return prompt.attackers?.includes(object.id) ? 'candidate' : null
@@ -120,28 +122,6 @@ function Row({ groups, attached, width }: { groups: ObjectView[][]; attached: Ma
   )
 }
 
-/**
- * Cards glide to their new places when the layout changes (a card arrives, leaves, taps or the row re-centres):
- * each slot remembers where it was drawn and animates from there.
- */
-function useGlide(box: RefObject<HTMLDivElement | null>) {
-  const last = useRef(new Map<string, DOMRect>())
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    const next = new Map<string, DOMRect>()
-    for (const slot of el.querySelectorAll<HTMLElement>('.card-slot[data-oid]')) {
-      const id = slot.dataset.oid!
-      const now = slot.getBoundingClientRect()
-      next.set(id, now)
-      const was = last.current.get(id)
-      if (!was || (Math.abs(was.left - now.left) < 1 && Math.abs(was.top - now.top) < 1)) continue
-      slot.animate([{ transform: `translate(${was.left - now.left}px, ${was.top - now.top}px)` }, { transform: 'none' }], { duration: 220, easing: 'ease-out' })
-    }
-    last.current = next
-  })
-}
-
 /** One player's half of the table, in two centred rows. The opponent's is mirrored: their lands at the far edge. */
 export function Battlefield({ player, mirrored }: { player: number; mirrored: boolean }) {
   const objects = useDuel((s) => s.view?.objects)
@@ -156,7 +136,6 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-  useGlide(box)
   const landGroups = groupsOf(lands, attached, true)
   const frontGroups = groupsOf(front, attached, false)
   // As tall as two rows allow, then narrower until the wider row fits across.
@@ -189,7 +168,6 @@ export function Hand({ player, height }: { player: number; height: number }) {
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-  useGlide(box)
   const width = Math.max(40, Math.floor((height - 20) / TALL))
   const step = cards.length > 1 ? Math.min(width + 6, (room - width) / (cards.length - 1)) : width
   return (

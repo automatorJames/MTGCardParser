@@ -82,6 +82,12 @@ export function createDuelStore(transport: DuelTransport) {
     openZone: (zone: UiState['zone']) => ui({ zone }),
     toggleLog: () => ui({ showLog: !get().ui.showLog }),
     closeMenu: () => ui({ menu: null }),
+    /** Closes a card's menu or an open zone; whether there was one. */
+    closeOverlays: () => {
+      const { menu, zone } = get().ui
+      if (menu || zone) ui({ menu: null, zone: null })
+      return !!(menu || zone)
+    },
     clearError: () => set({ error: null }),
 
     /** Priority: one of the listed actions. */
@@ -170,6 +176,11 @@ export function createDuelStore(transport: DuelTransport) {
     attackWithAll: () => {
       const prompt = get().prompt
       if (prompt?.kind === 'attackers') ui({ attackers: [...(prompt.attackers ?? [])] })
+    },
+    /** Back out of the spell or ability whose targets are being chosen (where the game allows it). */
+    cancel: () => {
+      const prompt = get().prompt
+      if (prompt?.kind === 'targets' && prompt.cancelable) answer({ cancel: true })
     },
     yes: (yes: boolean) => answer({ yes }),
     chooseIndex: (index: number) => answer({ index }),

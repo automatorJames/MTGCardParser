@@ -1,4 +1,4 @@
-import { useDuel, useDuelActions } from '../store'
+import { sameTarget, useDuel, useDuelActions } from '../store'
 import type { StackItemView } from '../types'
 import { Card } from './Card'
 import { RulesLine } from './Symbols'
@@ -15,9 +15,19 @@ function StackCard({ item, width, top }: { item: StackItemView; width: number; t
     t.player != null ? view?.players.find((p) => p.id === t.player)?.name : view?.objects.find((o) => o.id === t.object)?.name ?? 'a card'
   const hover = (on: boolean) => actions.hover(on ? (object ? { object: object.id } : item.cardName ? { cardName: item.cardName } : null) : null)
   const ability = item.kind !== 'Spell'
+  // As a target: a spell is its card, an ability its place on the stack.
+  const prompt = useDuel((s) => s.prompt)
+  const selected = useDuel((s) => s.ui.selected)
+  const self = ability ? { ability: item.id } : { object: item.source ?? undefined }
+  const targeting = prompt?.kind === 'targets'
+  const highlight = !targeting ? null
+    : selected.some((x) => sameTarget(x, self)) ? 'selected'
+    : prompt.candidates?.some((x) => sameTarget(x, self)) ? 'candidate'
+    : 'dim'
+  const onClick = highlight === 'candidate' || highlight === 'selected' ? () => actions.toggleTarget(self) : undefined
   return (
     <div className={`stack-card ${mine ? 'mine' : 'theirs'} ${top ? 'top' : ''}`} data-sid={item.id} style={{ width }}>
-      <Card object={ability ? undefined : object} cardName={ability || !object ? item.cardName ?? item.sourceName ?? undefined : undefined} width={width} onHover={hover} />
+      <Card object={ability ? undefined : object} cardName={ability || !object ? item.cardName ?? item.sourceName ?? undefined : undefined} width={width} onHover={hover} highlight={highlight} onClick={onClick} />
       {ability || item.targets.length || item.x ? (
         <div className="stack-band">
           {ability ? <div className="stack-band-kind">{item.kind === 'Triggered' ? 'Trigger' : 'Ability'}</div> : null}

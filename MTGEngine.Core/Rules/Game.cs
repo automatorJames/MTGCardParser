@@ -1064,7 +1064,16 @@ public sealed partial class Game
             passes = 0;
             var before = State;
             _castFellThrough = false;
-            Perform(action, player, response);
+            _targetingCancelled = false;
+            _takingAction = true;
+            try { Perform(action, player, response); }
+            finally { _takingAction = false; }
+            // A cast or activation the player backed out of is no action at all: they keep priority, and it isn't a stall.
+            if (_targetingCancelled)
+            {
+                _targetingCancelled = false;
+                continue;
+            }
             // An action that changed nothing (a cast that couldn't be paid after all) three times running is taken as a pass.
             // Events that change nothing leave the very same state, so the reference says whether anything happened; a cast
             // of a back face that fell through turned the card and back, a new state with nothing changed, and says so itself.
@@ -2496,7 +2505,7 @@ public sealed partial class Game
             var change = (loyalty.Change as Fixed)?.Value ?? 0;
             var (loyaltyEffect, loyaltyBindings) = ResolveModes(loyalty.Effect, player, source: source);
             var loyaltySlots = TargetSlots.Of([loyaltyEffect]).ToList();
-            var loyaltyTargets = ChooseTargetsFor(loyaltySlots, player, source, flagbearers: true);
+            var loyaltyTargets = ChooseTargetsFor(loyaltySlots, player, source, flagbearers: true, cancelable: _takingAction);
             if (loyaltyTargets is null)
                 return;
             var loyaltyCounts = _lastTargetCounts;
@@ -2548,7 +2557,7 @@ public sealed partial class Game
             x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most)).Number, 0, most) : 0;
         }
         var slots = TargetSlots.Of([effect]).ToList();
-        var targets = ChooseTargetsFor(slots, player, source, x, xChosen: xInCost, flagbearers: true);
+        var targets = ChooseTargetsFor(slots, player, source, x, xChosen: xInCost, flagbearers: true, cancelable: _takingAction);
         if (targets is null)
             return;
         var targetCounts = _lastTargetCounts;
@@ -2801,8 +2810,52 @@ public sealed partial class Game
     /// <param name="judgedBy">Whose spell or ability the targets are for, where another player chooses them ("you may choose new
     /// targets for target spell"): what is legal is judged as that player would choose (rule 115.7).</param>
     /// <param name="allowed">What may be chosen besides being legal: not the spell itself (115.5).</param>
-    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, TargetRef? about = null, int amount = 0, bool xChosen = false, PlayerId? judgedBy = null, Func<TargetRef, bool> allowed = null, bool flagbearers = false)
+    /// <summary>
+    /// Thrown where the player answers a cancelable choice of targets with <see cref="DecisionResponse.Cancel"/>, caught by
+    /// <see cref="ChooseTargetsFor"/>, which then answers as though there were no legal targets.
+    /// </summary>
+    sealed class TargetingCancelled : Exception;
+
+    /// <summary>Set when the last <see cref="ChooseTargetsFor"/> was backed out of by the player.</summary>
+    bool _targetingCancelled;
+
+    /// <summary>
+    /// Set while the player with priority takes an action (casts a spell, activates an ability): its targets may be
+    /// backed out of. Not as a spell is cast by an effect (cascade, "you may cast"), whose choice isn't the player's to undo.
+    /// </summary>
+    bool _takingAction;
+
+    /// <summary>
+    /// A spell's or ability's targets, slot by slot; null where there's no legal choice, or where the player backed out of
+    /// a <paramref name="cancelable"/> choice (a spell they're casting or an ability they're activating): nothing has
+    /// happened yet at that point (601.2c comes before any cost is paid), so the cast or activation just doesn't happen.
+    /// </summary>
+    ImmutableList<TargetRef> ChooseTargetsFor(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x = 0, TargetRef? about = null, int amount = 0, bool xChosen = false, PlayerId? judgedBy = null, Func<TargetRef, bool> allowed = null, bool flagbearers = false, bool cancelable = false)
     {
+        _targetingCancelled = false;
+        try
+        {
+            return ChooseTargetsAsked(slots, player, source, x, about, amount, xChosen, judgedBy, allowed, flagbearers, cancelable);
+        }
+        catch (TargetingCancelled)
+        {
+            _targetingCancelled = true;
+            _lastTargetCounts = [];
+            return null;
+        }
+    }
+
+    ImmutableList<TargetRef> ChooseTargetsAsked(List<TargetSlot> slots, PlayerId player, ObjectId? source, int x, TargetRef? about, int amount, bool xChosen, PlayerId? judgedBy, Func<TargetRef, bool> allowed, bool flagbearers, bool cancelable)
+    {
+        // Only the player whose spell or ability it is may back out (not an opponent choosing its targets for them).
+        DecisionResponse Ask(ChooseTargets asked)
+        {
+            var mayCancel = cancelable && asked.Player == player;
+            var response = Decide(asked with { Cancelable = mayCancel });
+            if (mayCancel && response.Cancel)
+                throw new TargetingCancelled();
+            return response;
+        }
         var judge = judgedBy ?? player;
         List<TargetRef> targets = [];
         List<int> counts = [];
@@ -2881,7 +2934,7 @@ public sealed partial class Game
                 var left = candidates.Where(c => candidates.Any(o => !o.Equals(c) && Alike(c, o))).ToImmutableList();
                 while (alike.Count < slot.Count && left.Count > 0)
                 {
-                    alike.Add(Decide(new ChooseTargets(picker, "Choose a target", left, 1, 1, source, slot.Selector)).FirstOffered(left, left[0]));
+                    alike.Add(Ask(new ChooseTargets(picker, "Choose a target", left, 1, 1, source, slot.Selector)).FirstOffered(left, left[0]));
                     left = left.Where(c => !alike.Contains(c) && alike.All(a => Alike(a, c))).ToImmutableList();
                 }
                 if (alike.Count < Math.Max(exactly, slot.UpTo ? 0 : 2))
@@ -2898,7 +2951,7 @@ public sealed partial class Game
                 var left = candidates.Where(c => c.IsObject).ToImmutableList();
                 while (apart.Count < slot.Count && left.Count > 0)
                 {
-                    var picked = Decide(new ChooseTargets(picker, "Choose a target", left, Math.Min(min, 1), 1, source, slot.Selector)).Targets?.Where(left.Contains).Take(1).ToList() ?? [];
+                    var picked = Ask(new ChooseTargets(picker, "Choose a target", left, Math.Min(min, 1), 1, source, slot.Selector)).Targets?.Where(left.Contains).Take(1).ToList() ?? [];
                     if (picked.Count == 0 && min == 0)
                         break;
                     apart.Add(picked.Count > 0 ? picked[0] : left[0]);
@@ -2925,13 +2978,13 @@ public sealed partial class Game
                         return null;
                     candidates = enough;
                 }
-                var first = Decide(new ChooseTargets(picker, "Choose a target", candidates, 1, 1, source, slot.Selector)).FirstOffered(candidates, candidates[0]);
+                var first = Ask(new ChooseTargets(picker, "Choose a target", candidates, 1, 1, source, slot.Selector)).FirstOffered(candidates, candidates[0]);
                 var whose = first.IsObject ? State.Object(first.Object.Value)?.Controller : null;
                 candidates = candidates.Where(c => c.Equals(first) || c.IsObject && State.Object(c.Object.Value)?.Controller == whose).ToImmutableList();
                 max = Math.Min(slot.Count, candidates.Count);
                 min = slot.UpTo ? 0 : exactly > 0 ? exactly : Math.Min(1, max);
             }
-            var chosen = Decide(new ChooseTargets(picker, "Choose a target", candidates, min, max, source, slot.Selector)).Targets?.Where(candidates.Contains).Distinct().Take(max).ToList() ?? [];
+            var chosen = Ask(new ChooseTargets(picker, "Choose a target", candidates, min, max, source, slot.Selector)).Targets?.Where(candidates.Contains).Distinct().Take(max).ToList() ?? [];
             if (chosen.Count < min)
                 chosen = candidates.Take(min).ToList();
             // "With total mana value 8 or less": no more than that among them.

@@ -137,6 +137,8 @@ export interface PromptView {
   defenders?: TargetView[] | null
   blocks?: BlockOption[] | null
   choices?: string[] | null
+  /** Targets for a spell being cast or an ability being activated: the player may back out. */
+  cancelable?: boolean
 }
 
 export interface PromptAnswer {
@@ -147,6 +149,8 @@ export interface PromptAnswer {
   blocks?: BlockOption[]
   yes?: boolean
   number?: number
+  /** Back out of a cancelable targets prompt. */
+  cancel?: boolean
 }
 
 export interface LogLine { index: number; turn: number; kind: string; text: string; objects?: number[] | null }

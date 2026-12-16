@@ -58,6 +58,7 @@ export function PromptBox() {
           <div className="prompt-hint">{prompt.min === prompt.max ? `Choose ${prompt.min}` : `Choose ${prompt.min} to ${prompt.max}`} ({count} chosen)</div>
           <div className="prompt-buttons">
             {prompt.min === 1 && prompt.max === 1 ? null : <button className="primary" disabled={!ok} onClick={actions.submit}>Done</button>}
+            {prompt.cancelable ? <button onClick={actions.cancel} title="Escape">Cancel</button> : null}
           </div>
         </div>
       )

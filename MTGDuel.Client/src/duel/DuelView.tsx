@@ -5,7 +5,7 @@ import { Battlefield, Hand } from './components/Board'
 import { ActionMenu, PhaseBar, PromptBox } from './components/Prompt'
 import { PlayerPanel, Preview } from './components/Rail'
 import { StackView } from './components/Stack'
-import { Arrows, LogPanel, MatchOverlay, ZoneViewer } from './components/Panels'
+import { Arrows, ChoiceTray, LogPanel, MatchOverlay, ZoneViewer } from './components/Panels'
 import { BugReportDialog } from './components/BugReport'
 import './duel.css'
 
@@ -127,6 +127,7 @@ function TableArea({ me, opponent }: { me: number; opponent: number }) {
         <Battlefield player={opponent} mirrored />
         <Battlefield player={me} mirrored={false} />
         <StackView height={fields} />
+        <ChoiceTray />
       </div>
       <PhaseBar />
       <div className="splitter" onPointerDown={drag} title="Drag to resize the hand" />
@@ -165,12 +166,15 @@ function useHotkeys() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      // Keys in a dialog (the bug report) are the dialog's.
+      if (e.target instanceof Element && e.target.closest('.modal')) return
       switch (e.key) {
         case 'F2': e.preventDefault(); actions.pass(); break
         case 'F4': e.preventDefault(); actions.passUntil('UntilNextTurn'); break
         case 'F6': e.preventDefault(); actions.passUntil('PassTurn'); break
         case 'Enter': actions.submit(); break
-        case 'Escape': actions.closeMenu(); actions.openZone(null); break
+        // Escape closes what's open (a card's menu, a zone); with nothing open, it backs out of the spell or ability being targeted.
+        case 'Escape': if (!actions.closeOverlays()) actions.cancel(); break
       }
     }
     window.addEventListener('keydown', onKey)

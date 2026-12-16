@@ -15,7 +15,7 @@ public static class Prompts
             new PromptView(seq, yes.Player.Value, "mulligan", yes.Prompt),
         YesNo yes => new PromptView(seq, yes.Player.Value, "yesno", yes.Prompt),
         ChooseTargets targets => new PromptView(seq, targets.Player.Value, targets.Prompt == Game.BottomPrompt ? "bottom" : "targets", targets.Prompt,
-            Candidates: targets.Candidates.Select(ViewProjector.Target).ToList(), Min: targets.Min, Max: targets.Max, Source: targets.Source?.Value),
+            Candidates: targets.Candidates.Select(ViewProjector.Target).ToList(), Min: targets.Min, Max: targets.Max, Source: targets.Source?.Value, Cancelable: targets.Cancelable),
         ChooseAttackers attackers => new PromptView(seq, attackers.Player.Value, "attackers", attackers.Prompt,
             Attackers: attackers.Candidates.Select(x => x.Value).ToList(), Defenders: attackers.Defenders.Select(ViewProjector.Target).ToList()),
         ChooseBlockers blockers => new PromptView(seq, blockers.Player.Value, "blockers", blockers.Prompt,
@@ -65,6 +65,8 @@ public static class Prompts
         {
             ChooseAction choose => DecisionResponse.Choose(answer.Index >= 0 && answer.Index < choose.Options.Count ? answer.Index : choose.Options.FindIndex(x => x is PassPriority)),
             YesNo => new DecisionResponse(Yes: answer.Yes),
+            // Backing out of a spell being cast or an ability being activated, where the engine allows it.
+            ChooseTargets { Cancelable: true } when answer.Cancel => new DecisionResponse(Cancel: true),
             ChooseTargets => DecisionResponse.Of((answer.Targets ?? []).Select(Ref)),
             ChooseAttackers => DecisionResponse.Of((answer.Objects ?? []).Select(x => new ObjectId(x))),
             ChooseBlockers => new DecisionResponse(Blocks: (answer.Blocks ?? []).Select(x => (new ObjectId(x.Blocker), new ObjectId(x.Attacker))).ToImmutableList()),

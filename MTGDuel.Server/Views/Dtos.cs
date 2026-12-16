@@ -90,7 +90,8 @@ public sealed record BlockOption(int Blocker, int Attacker);
 
 /// <summary>
 /// A decision put to a seat. <see cref="Kind"/>: action, targets, mulligan, bottom, attackers, blockers, yesno, choose,
-/// number. Only the fields for its kind are set. <see cref="Seq"/> must come back with the answer.
+/// number. Only the fields for its kind are set. <see cref="Seq"/> must come back with the answer. <see cref="Cancelable"/>
+/// (targets): the targets of a spell being cast or an ability being activated, which the player may back out of.
 /// </summary>
 public sealed record PromptView(
     long Seq,
@@ -105,9 +106,10 @@ public sealed record PromptView(
     IReadOnlyList<int> Attackers = null,
     IReadOnlyList<TargetView> Defenders = null,
     IReadOnlyList<BlockOption> Blocks = null,
-    IReadOnlyList<string> Choices = null);
+    IReadOnlyList<string> Choices = null,
+    bool Cancelable = false);
 
-/// <summary>A seat's answer to <see cref="PromptView"/>: the fields its kind reads.</summary>
+/// <summary>A seat's answer to <see cref="PromptView"/>: the fields its kind reads. <see cref="Cancel"/>: back out of a cancelable targets prompt.</summary>
 public sealed record PromptAnswer(
     long Seq,
     int Index = 0,
@@ -115,7 +117,8 @@ public sealed record PromptAnswer(
     IReadOnlyList<int> Objects = null,
     IReadOnlyList<BlockOption> Blocks = null,
     bool Yes = false,
-    int Number = 0);
+    int Number = 0,
+    bool Cancel = false);
 
 /// <summary>A line of the game log, worded for the seat it's sent to; <see cref="Objects"/> are the visible objects it names (for hover).</summary>
 public sealed record LogLine(int Index, int Turn, string Kind, string Text, IReadOnlyList<int> Objects = null);
