@@ -77,7 +77,8 @@ public sealed record ObjectView(
     int? AttachedToPlayer = null,
     bool PhasedOut = false,
     IReadOnlyList<string> Skipped = null,
-    string Printing = null);
+    string Printing = null,
+    IReadOnlyList<int> Holding = null);
 
 public sealed record TargetView(int? Object, int? Player, int? Ability = null);
 

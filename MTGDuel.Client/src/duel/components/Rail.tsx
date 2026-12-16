@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { faceOf, scanOf, useCard } from '../cards'
 import { sameTarget, useDuel, useDuelActions, shown } from '../store'
 import { useBlockPreview } from '../useBlockPreview'
-import type { ClockView, ObjectView, PlayerView } from '../types'
+import type { CardEntry, ClockView, ObjectView, PlayerView } from '../types'
 import { Card } from './Card'
 import { ManaSymbol } from './Symbols'
 
@@ -80,10 +80,41 @@ export function Preview() {
   if (!hover || (!object && !hover.cardName) || object?.hidden) return <div className="preview empty" />
   return (
     <div className="preview">
-      {scan && !object?.token && failed !== scan ? <img className="preview-scan" src={scan} alt={name} onError={() => setFailed(scan)} /> : <Card object={object} cardName={hover.cardName} width={250} />}
+      {scan && !object?.token && failed !== scan
+        ? (halfOf(entry, hover.face) ?? -1) >= 0
+          ? <HalfScan src={scan} half={halfOf(entry, hover.face)!} name={hover.face!} />
+          : <img className="preview-scan" src={scan} alt={name} onError={() => setFailed(scan)} />
+        : <Card object={object} cardName={hover.cardName} width={250} />}
       {object ? <LiveFacts object={object} /> : null}
       {face?.artist ? <div className="preview-credit">Illustrated by {face.artist}{entry ? ` · ${entry.setName}` : ''}</div> : null}
     </div>
+  )
+}
+
+/**
+ * Which half of a two-halved card's scan an option names (0 the first, printed at the bottom; 1 the second, at the
+ * top), for split cards and Rooms, whose halves both lie sideways on one image; undefined for anything else (an
+ * aftermath card's first half is upright already, so it shows whole).
+ */
+function halfOf(entry: CardEntry | null | undefined, face: string | undefined): number | undefined {
+  if (!entry || !face || entry.layout !== 'split' || entry.faces.length !== 2) return undefined
+  if (entry.faces.some((f) => /\bAftermath\b/.test(f.oracleText))) return undefined
+  const at = entry.faces.findIndex((f) => f.name === face)
+  return at >= 0 ? at : undefined
+}
+
+/**
+ * One half of a split card or Room, upright: the scan turned a quarter clockwise (the way the halves read) and cut to
+ * that half. Scans are 672×936; a half turned upright is 468×672.
+ */
+function HalfScan({ src, half, name }: { src: string; half: number; name: string }) {
+  return (
+    <svg className="preview-scan" viewBox="0 0 468 672" width={468} height={672} role="img" aria-label={name}>
+      <defs><clipPath id="half-clip"><rect width={468} height={672} rx={22} /></clipPath></defs>
+      <g clipPath="url(#half-clip)">
+        <image href={src} width={672} height={936} preserveAspectRatio="none" transform={`translate(${half === 0 ? 936 : 468} 0) rotate(90)`} />
+      </g>
+    </svg>
   )
 }
 

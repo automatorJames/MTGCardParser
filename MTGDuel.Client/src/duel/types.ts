@@ -75,6 +75,8 @@ export interface ObjectView {
   attachedToPlayer?: number | null
   phasedOut?: boolean
   skipped?: string[] | null
+  /** The cards this permanent exiled until it leaves the battlefield, still in exile: shown under it. */
+  holding?: number[] | null
 }
 
 export interface TargetView { object?: number | null; player?: number | null; ability?: number | null }

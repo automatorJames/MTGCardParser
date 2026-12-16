@@ -129,8 +129,9 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
         if (decision is ChooseBlockers { LegalBlocks.Count: 0 })
             return (new DecisionResponse(Blocks: []), true);
         // A choice with only one answer (the lone attacking creature a trigger must target, every card when all must be
-        // chosen) is made for the player. Not one they may back out of: that's still theirs to cancel.
-        if (decision is ChooseTargets { Cancelable: false, Candidates.Count: > 0 } forced && forced.Min >= forced.Candidates.Count)
+        // chosen) is made for the player. One they may back out of (a spell they're casting) only where the card says
+        // whose it must be ("enchant creature you control" with one creature): otherwise it's still theirs to cancel.
+        if (decision is ChooseTargets { Candidates.Count: > 0 } forced && forced.Min >= forced.Candidates.Count && (!forced.Cancelable || TargetWording.Obvious(forced)))
             return (DecisionResponse.Of(forced.Candidates), true);
 
         var prompt = Prompts.ToPrompt(Interlocked.Increment(ref _seq), state, decision);

@@ -114,7 +114,23 @@ public static class ViewProjector
             AttachedToPlayer: obj.AttachedToPlayer?.Value,
             PhasedOut: obj.PhasedOut,
             Skipped: context.Skipped.TryGetValue(obj.Id, out var skipped) ? skipped : null,
-            Printing: obj.IsToken ? null : context.PrintingOf?.Invoke(obj.Owner, cardName));
+            Printing: obj.IsToken ? null : context.PrintingOf?.Invoke(obj.Owner, cardName),
+            Holding: obj.Zone == Zone.Battlefield ? Holding(state, obj) : null);
+    }
+
+    /// <summary>
+    /// The cards a permanent has exiled until it leaves the battlefield ("exile target creature an opponent controls until
+    /// this leaves the battlefield"), still in exile: they come back when it goes, so the table shows them under it.
+    /// </summary>
+    static List<int> Holding(GameState state, GameObject obj)
+    {
+        var held = state.LinkedExileList
+            .Where(x => x.Source == obj.Id && x.SourceZoneChanges == obj.ZoneChangeCount)
+            .SelectMany(x => x.Exiled)
+            .Where(x => state.Object(x.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == x.ZoneChangeCount)
+            .Select(x => x.Card.Value)
+            .ToList();
+        return held.Count > 0 ? held : null;
     }
 
     static List<string> Order(IEnumerable<string> values) => values?.Order(StringComparer.Ordinal).ToList() ?? [];

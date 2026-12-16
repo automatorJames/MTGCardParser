@@ -62,14 +62,22 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
   )
 }
 
-/** Permanents in MTGO's two rows: lands at the back, everything else in front; attachments ride on their host. */
-function rows(objects: ObjectView[]) {
+/**
+ * Permanents in MTGO's two rows: lands at the back, everything else in front; attachments ride on their host, and so
+ * do the cards a permanent exiled until it leaves (from <paramref name="all"/>, dimmed: they're in exile).
+ */
+function rows(objects: ObjectView[], all: ObjectView[]) {
   const attached = new Map<number, ObjectView[]>()
   const loose: ObjectView[] = []
   for (const o of objects) {
     if (o.attachedTo != null && objects.some((x) => x.id === o.attachedTo)) attached.set(o.attachedTo, [...(attached.get(o.attachedTo) ?? []), o])
     else loose.push(o)
   }
+  for (const o of objects)
+    for (const id of o.holding ?? []) {
+      const held = all.find((x) => x.id === id && x.zone === 'Exile')
+      if (held) attached.set(o.id, [held, ...(attached.get(o.id) ?? [])])
+    }
   const isCreature = (o: ObjectView) => o.types?.includes('Creature') || (o.faceDown && o.hidden)
   const isLand = (o: ObjectView) => o.types?.includes('Land') && !isCreature(o)
   // Creatures first, then the other permanents, each in the order they arrived.
@@ -77,16 +85,28 @@ function rows(objects: ObjectView[]) {
   return { lands: loose.filter(isLand), front, attached }
 }
 
-/** Lands with the same name and state, nothing on them, in one pile. */
+/**
+ * Lands with the same name, nothing on them, in one pile, tapped or not: a land that taps stays in its pile, turned
+ * sideways behind the untapped ones (the tapped first, each in the order it arrived), so tapping doesn't shift the row.
+ */
 function pile(lands: ObjectView[], attached: Map<number, ObjectView[]>) {
   const groups: ObjectView[][] = []
   for (const land of lands) {
     const plain = !land.counters && !attached.has(land.id)
-    const group = plain ? groups.find((g) => g[0].cardName === land.cardName && !!g[0].tapped === !!land.tapped && !g[0].counters && !attached.has(g[0].id)) : undefined
+    const group = plain ? groups.find((g) => g[0].cardName === land.cardName && !g[0].counters && !attached.has(g[0].id)) : undefined
     if (group) group.push(land)
     else groups.push([land])
   }
-  return groups
+  return groups.map((g) => [...g.filter((x) => x.tapped), ...g.filter((x) => !x.tapped)])
+}
+
+/** A pile's own key, the same however its lands are tapped: its name and its first land to arrive. */
+const pileKey = (group: ObjectView[]) => `${group[0].cardName}-${Math.min(...group.map((x) => x.id))}`
+
+/** How far a pile reaches past its last card: a tapped land behind is wider than the untapped ones over it. */
+function overhang(group: ObjectView[], width: number) {
+  const reach = (o: ObjectView, i: number) => i * PILE_STEP + (o.tapped ? width * TALL : width)
+  return Math.max(0, Math.max(...group.map(reach)) - reach(group[group.length - 1], group.length - 1))
 }
 
 const TALL = 1.395
@@ -103,7 +123,7 @@ function rowWidth(groups: ObjectView[][], attached: Map<number, ObjectView[]>) {
   let a = Math.max(0, groups.length - 1) * GAP
   let b = 0
   for (const group of groups) {
-    b += group[0].tapped ? TALL : 1
+    b += group.some((x) => x.tapped) ? TALL : 1
     a += (group.length - 1) * PILE_STEP + (attached.get(group[0].id)?.length ?? 0) * ATTACH_STEP
   }
   return { a, b }
@@ -113,11 +133,12 @@ function Row({ groups, attached, width }: { groups: ObjectView[][]; attached: Ma
   return (
     <div className="bf-row">
       {groups.map((group) => (
-        <div key={group[0].id} className="bf-group">
+        <div key={pileKey(group)} className="bf-group" style={{ marginRight: overhang(group, width) }}>
           {group.map((o, i) => (
-            <div key={o.id} className="bf-host" style={{ marginLeft: i === 0 ? 0 : -(o.tapped ? width * TALL : width) + PILE_STEP }}>
+            // Each card starts a step to the right of the one behind it, whatever their widths.
+            <div key={o.id} className="bf-host" style={{ marginLeft: i === 0 ? 0 : -(group[i - 1].tapped ? width * TALL : width) + PILE_STEP }}>
               {(attached.get(o.id) ?? []).map((a, j) => (
-                <div key={a.id} className="bf-attachment" style={{ marginBottom: -width * 1.15, marginLeft: (j + 1) * ATTACH_STEP }}>
+                <div key={a.id} className={`bf-attachment${a.zone === 'Battlefield' ? '' : ' bf-held'}`} title={a.zone === 'Battlefield' ? undefined : `Exiled by ${o.name ?? 'this'} until it leaves the battlefield`} style={{ marginBottom: -width * 1.15, marginLeft: (j + 1) * ATTACH_STEP }}>
                   <CardSlot object={a} width={width} />
                 </div>
               ))}
@@ -135,7 +156,7 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
   const objects = useDuel((s) => shown(s)?.objects)
   const priority = useDuel((s) => { const v = shown(s); return !!v && !v.over && v.priorityPlayer === player })
   const mine = useMemo(() => (objects ?? []).filter((o) => o.zone === 'Battlefield' && o.controller === player && !o.phasedOut), [objects, player])
-  const { lands, front, attached } = rows(mine)
+  const { lands, front, attached } = rows(mine, objects ?? [])
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 1000, height: 400 })
   useEffect(() => {
