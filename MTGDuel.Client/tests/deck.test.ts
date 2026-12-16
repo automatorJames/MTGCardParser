@@ -1,7 +1,7 @@
 // The deck builder's pure logic (src/decks/deck.ts), run with `npm test` (Node's test runner, types stripped).
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { add, emptyDeck, move, pips, planLands, sameCards, setPrinting, toText, type Deck, type DeckEntry } from '../src/decks/deck.ts'
+import { add, applyBatch, emptyDeck, move, pips, planLands, sameCards, setPrinting, toText, withLandArt, type Deck, type DeckEntry, type LandPlan } from '../src/decks/deck.ts'
 import { parsePrintings, printingFor, printingLabel, printingUrl } from '../src/decks/printings.ts'
 import type { Pool, PoolCard } from '../src/decks/pool.ts'
 
@@ -124,4 +124,33 @@ test('a printing names its images, and labels as SET #number', () => {
   assert.equal(printingUrl('m10:146', 'scan'), '/api/art/m10/146/scan')
   assert.equal(printingUrl('isd:51', 'art', 1), '/api/art/isd/51/art?face=1')
   assert.equal(printingLabel('m10:146'), 'M10 #146')
+})
+
+test('land art: the basics a plan adds take the picked printing, else the art the deck had, else none; other cards are left alone', () => {
+  const before = deckOf([{ name: 'Lightning Bolt', count: 40, printing: 'm10:146' }, { name: 'Forest', count: 1, printing: 'lea:294' }])
+  const plan = planLands(deckOf([{ name: 'Lightning Bolt', count: 20 }, { name: 'Llanowar Elves', count: 20 }]), pool) as LandPlan
+  const picked = withLandArt(plan, before, (name) => (name === 'Mountain' ? 'dsk:285' : undefined))
+  const art = Object.fromEntries(picked.map((x) => [x.name, x.printing ?? null]))
+  assert.equal(art.Mountain, 'dsk:285')
+  assert.equal(art.Forest, 'lea:294')
+  assert.equal(art['Lightning Bolt'], null)
+})
+
+test('land art from the newest filtered set that printed the basic', () => {
+  const printings = parsePrintings('lea:294 m10:230 dsk:285')
+  assert.equal(printingFor(printings, ['lea', 'dsk']), 'dsk:285')
+  assert.equal(printingFor(printings, ['lea', 'mh3']), 'lea:294')
+})
+
+test('a batch from the lasso: each picked copy removed or moved, one more of each card added, in one step', () => {
+  const deck = deckOf([{ name: 'Lightning Bolt', count: 4 }, { name: 'Goblin Guide', count: 3 }])
+  const picks = [{ name: 'Lightning Bolt', board: 'main' as const }, { name: 'Lightning Bolt', board: 'main' as const }, { name: 'Goblin Guide', board: 'main' as const }]
+  const removed = applyBatch(deck, 'remove', picks, pool).deck
+  assert.deepEqual(removed.main.map((x) => [x.name, x.count]), [['Lightning Bolt', 2], ['Goblin Guide', 2]])
+  const moved = applyBatch(deck, 'move', picks, pool).deck
+  assert.deepEqual(moved.sideboard.map((x) => [x.name, x.count]).sort(), [['Goblin Guide', 1], ['Lightning Bolt', 2]])
+  const added = applyBatch(deck, 'add', picks, pool)
+  // Lightning Bolt is at its limit of four already: refused; Goblin Guide gets its fourth.
+  assert.deepEqual(added.refused, ['Lightning Bolt'])
+  assert.equal(added.deck.main.find((x) => x.name === 'Goblin Guide')?.count, 4)
 })

@@ -5,6 +5,7 @@
 //   node scripts/cdp.mjs eval "document.querySelectorAll('.card').length"
 //   node scripts/cdp.mjs click ".prompt-buttons .primary"
 //   node scripts/cdp.mjs mouse ".hand .card" "L+ R+ ? L- ? R-"   (real presses and releases; ? prints what $PROBE evaluates to)
+//   node scripts/cdp.mjs drag "100,200 400,500" [shift]   (a left-button drag in steps, from one point to the other)
 //   node scripts/cdp.mjs shot out.png [waitMs]
 //
 // Every command acts on the first page tab. Needs Node 22+ (global WebSocket).
@@ -78,6 +79,17 @@ try {
       }
       break
     }
+    case 'drag': {
+      const [[x1, y1], [x2, y2]] = arg.split(' ').map((p) => p.split(',').map(Number))
+      const modifiers = extra === 'shift' ? 8 : 0
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x1, y: y1, modifiers })
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x1, y: y1, button: 'left', buttons: 1, clickCount: 1, modifiers })
+      for (let i = 1; i <= 10; i++)
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x1 + ((x2 - x1) * i) / 10, y: y1 + ((y2 - y1) * i) / 10, button: 'left', buttons: 1, modifiers })
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x2, y: y2, button: 'left', buttons: 0, clickCount: 1, modifiers })
+      await sleep(300)
+      break
+    }
     case 'key':
       for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: arg, code: arg, windowsVirtualKeyCode: { F2: 113, F4: 115, F6: 117, Enter: 13, Escape: 27 }[arg] ?? 0 })
       await sleep(Number(extra ?? 600))
@@ -91,7 +103,7 @@ try {
       break
     }
     default:
-      console.log('commands: goto <url> [ms] | eval <js> | click <selector> [ms] | mouse <selector> <steps> | key <F2|Enter|...> [ms] | shot <file.png> [ms]')
+      console.log('commands: goto <url> [ms] | eval <js> | click <selector> [ms] | mouse <selector> <steps> | drag "x1,y1 x2,y2" [shift] | key <F2|Enter|...> [ms] | shot <file.png> [ms]')
   }
 } finally {
   ws.close()

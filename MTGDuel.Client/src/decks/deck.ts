@@ -227,3 +227,41 @@ export function planLands(deck: Deck, pool: Pool): LandPlan | string {
   const kept = deck.main.filter((x) => !PLAIN_BASICS.has(x.name))
   return { main: [...kept, ...basics], basics, lands: otherLands + wanted, spells, averageManaValue: average, pips: symbols }
 }
+
+/**
+ * The basics a land plan adds, in the art to show them in: <paramref name="pick"/>'s choice for each (the newest
+ * printing among the sets filtered for, say), else the art the deck already showed that basic in, else the default.
+ */
+export function withLandArt(plan: LandPlan, before: Deck, pick: (name: string) => string | null | undefined): DeckEntry[] {
+  const basics = new Set(plan.basics.map((x) => x.name))
+  return plan.main.map((x) => {
+    if (!basics.has(x.name)) return x
+    const printing = pick(x.name) ?? printingIn(before, x.name)
+    return printing ? { ...x, printing } : x
+  })
+}
+
+/** A batch of edits from cards picked together: one copy each taken out, moved to the other board, or added. */
+export type Batch = 'remove' | 'move' | 'add'
+export interface Pick { name: string; board: Board }
+
+/** <paramref name="kind"/> for every pick at once; the cards that couldn't be added (a deck's limit reached) named. */
+export function applyBatch(deck: Deck, kind: Batch, picks: Pick[], pool: Pool): { deck: Deck; refused: string[] } {
+  let d = deck
+  const refused: string[] = []
+  if (kind === 'add') {
+    // One more of each card picked, however many copies of it were picked.
+    const seen = new Set<string>()
+    for (const p of picks) {
+      if (seen.has(`${p.board}|${p.name}`)) continue
+      seen.add(`${p.board}|${p.name}`)
+      const card = pool.byName.get(p.name)
+      const next = card ? add(d, card, p.board) : null
+      if (next) d = next
+      else refused.push(p.name)
+    }
+  } else {
+    for (const p of picks) d = kind === 'remove' ? remove(d, p.name, p.board) : move(d, p.name, p.board)
+  }
+  return { deck: d, refused }
+}

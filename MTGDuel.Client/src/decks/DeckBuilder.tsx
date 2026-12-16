@@ -6,7 +6,7 @@ import { DeckListPanel } from './DeckListPanel'
 import { DeckPiles } from './DeckPiles'
 import { FilterPanel } from './FilterPanel'
 import { ImportDialog } from './ImportDialog'
-import { add, emptyDeck, merge, move, planLands, printingIn, problems as deckProblems, remove, sameCards, setPrinting, toText, type Board, type Deck, type DeckEntry } from './deck'
+import { add, applyBatch, emptyDeck, merge, move, planLands, printingIn, problems as deckProblems, remove, sameCards, setPrinting, toText, withLandArt, type Batch, type Board, type Deck, type DeckEntry, type Pick } from './deck'
 import { applyFilters, NO_FILTERS, upgradeFilters, type Filters } from './filters'
 import { usePool, type PoolCard } from './pool'
 import { PrintingPicker } from './PrintingPicker'
@@ -141,6 +141,17 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
   const addCard = useCallback((card: PoolCard, board: Board, printing?: string) => edit((d) => add(d, card, board, 1, printing), `${card.name}: a deck may hold ${card.limit}`), [edit])
   const removeCard = useCallback((name: string, board: Board) => edit((d) => remove(d, name, board)), [edit])
   const moveCard = useCallback((name: string, from: Board) => edit((d) => move(d, name, from)), [edit])
+  /** Cards picked together (the lasso), changed in one step: one undo takes it all back. */
+  const batchCards = useCallback((kind: Batch, picks: Pick[]) => {
+    if (!pool) return
+    let refused: string[] = []
+    edit((d) => {
+      const done = applyBatch(d, kind, picks, pool)
+      refused = done.refused
+      return done.deck
+    })
+    if (refused.length) flash(`A deck may hold no more of: ${[...new Set(refused)].join(', ')}`, true)
+  }, [edit, pool, flash])
 
   const undoOnce = useCallback(() => {
     const { undo, redo } = history.current
@@ -286,12 +297,17 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
         <div className="builder-center" ref={center} style={{ gridTemplateRows: `1fr 6px ${view.piles}px` }}>
           <CollectionGrid cards={shown} deck={deck} width={view.tile} resetKey={resetKey} printingOf={printingOf} onAdd={(c, side, printing) => addCard(c, side ? 'sideboard' : 'main', printing)} onRemove={(c) => removeCard(c.name, 'main')} onHover={setHover} />
           <div className="splitter" onPointerDown={drag} title="Drag to resize" />
-          <DeckPiles deck={deck} pool={pool} width={view.pile} onRemove={removeCard} onAddCopy={addCard} onMove={moveCard} onHover={setHover} />
+          <DeckPiles deck={deck} pool={pool} width={view.pile} onRemove={removeCard} onAddCopy={addCard} onMove={moveCard} onBatch={batchCards} onHover={setHover} />
         </div>
         <div className="builder-right">
           <Preview shown={hover} pool={pool} />
           <DeckListPanel deck={deck} pool={pool} lands={lands} problems={problems}
-            onLands={() => edit((d) => { const plan = pool && planLands(d, pool); return plan && typeof plan !== 'string' ? { ...d, main: plan.main } : null })}
+            onLands={() => edit((d) => {
+              const plan = pool && planLands(d, pool)
+              if (!plan || typeof plan === 'string') return null
+              // With sets filtered for, the basics come in the newest of those sets' art (an older one where it has none).
+              return { ...d, main: withLandArt(plan, d, (name) => (filters.sets.length > 0 ? printingFor(printings?.get(name), filters.sets) : undefined)) }
+            })}
             onPickArt={setPicking}
             onAdd={addCard} onRemove={removeCard} onMove={moveCard} onHover={setHover} />
         </div>
