@@ -89,7 +89,12 @@ if ($service -and $service.Status -ne 'Stopped') {
     }
     $stopwatch = [Diagnostics.Stopwatch]::StartNew()
     $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(60))
-    if ($servicePid) { Wait-Process -Id $servicePid -Timeout 30 -ErrorAction SilentlyContinue }
+    # Until the process has gone (it outlives Stopped by a moment, holding its files): Wait-Process can't always open a
+    # service's process, so ask until it's no longer there.
+    if ($servicePid) {
+        $gone = [Diagnostics.Stopwatch]::StartNew()
+        while ((Get-Process -Id $servicePid -ErrorAction SilentlyContinue) -and $gone.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 200 }
+    }
     Write-Host ("Stopped in {0:0.0} s." -f $stopwatch.Elapsed.TotalSeconds)
 }
 # Anything else running the published exe (by path, so a debugging session isn't touched) would lock its files.
@@ -101,8 +106,15 @@ Get-CimInstance Win32_Process -Filter "Name='MTGDuel.Server.exe'" | Where-Object
 New-Item -ItemType Directory -Force -Path $app | Out-Null
 Write-Host "Copying the build to $app..."
 # A mirror: the client's old hashed bundles go. robocopy: 0-7 is success, 8+ failure.
-robocopy $stage $app /MIR /R:5 /W:1 /NJH /NJS /NP /NFL /NDL | Out-Null
-if ($LASTEXITCODE -ge 8) { throw "Copying the build to $app failed (robocopy $LASTEXITCODE)." }
+robocopy $stage $app /MIR /R:20 /W:1 /NJH /NJS /NP /NFL /NDL | Out-Null
+if ($LASTEXITCODE -ge 8) {
+    $failed = $LASTEXITCODE
+    # Never leave the server down for a failed copy: it starts again on what's there, and the publish can be run again.
+    if ($service -and $wasRunning -and -not $NoStart) {
+        try { $service.Start() } catch { }
+    }
+    throw "Copying the build to $app failed (robocopy $failed); $serviceName was started again on what's there. Run the publish again."
+}
 $global:LASTEXITCODE = 0
 
 if (-not $service) {
