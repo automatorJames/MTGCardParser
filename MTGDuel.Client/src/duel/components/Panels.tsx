@@ -113,8 +113,15 @@ export function ChoiceTray() {
   const prompt = useDuel((s) => s.prompt)
   const view = useDuel((s) => s.view)
   const selected = useDuel((s) => s.ui.selected)
+  const cardSize = useDuel((s) => s.prefs.cardSize)
+  const fieldWidth = useDuel((s) => s.fieldCardWidth)
+  const actions = useDuelActions()
   const [hidden, setHidden] = useState<number | null>(null)
   if (!prompt || !view || (prompt.kind !== 'targets' && prompt.kind !== 'bottom')) return null
+  // The cards as large as the battlefield draws them, so the tray grows to hold them (wrapping onto more rows if need be).
+  const width = fieldWidth || cardSize
+  const count = selected.length
+  const ok = count >= prompt.min && count <= prompt.max
   const sorting = sortingOf(prompt.text)
   const offTable = (prompt.candidates ?? [])
     .map((x) => (x.object != null ? view.objects.find((o) => o.id === x.object) : undefined))
@@ -133,11 +140,16 @@ export function ChoiceTray() {
       <div className="choice-tray-cards">
         {offTable.map((o) => (
           <div key={o.id} className="choice-tray-card">
-            <CardSlot object={o} width={150} />
+            <CardSlot object={o} width={width} />
             <div className="choice-tray-zone">{o.zone === 'Library' ? `top of ${whose(o)} library` : `${whose(o)} ${o.zone.toLowerCase()}`}</div>
             {sorting ? <div className={`choice-tray-fate ${selected.some((x) => x.object === o.id) ? 'away' : ''}`}>{selected.some((x) => x.object === o.id) ? sorting.away : sorting.kept}</div> : null}
           </div>
         ))}
+      </div>
+      {/* The prompt's own buttons, here too, by the cards they're about. */}
+      <div className="choice-tray-buttons">
+        {!(prompt.min === 1 && prompt.max === 1) ? <button className="primary" disabled={!ok} onClick={actions.submit}>Done</button> : null}
+        {prompt.cancelable ? <button onClick={actions.cancel} title="Escape">Cancel</button> : null}
       </div>
     </div>
   )

@@ -109,6 +109,29 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void A_face_down_permanent_is_named_only_to_whoever_may_look_at_it()
+    {
+        var (game, _, _, _, theirs) = ShelteredByGhosts();
+        var plains = corpus.Catalog.Definition("Plains");
+        var hidden = Put(game, plains, P1, Zone.Battlefield);
+        var state = game.State.WithObject(game.State.Object(hidden)! with { FaceDown = true });
+        var counter = new CountersChanged(hidden, "+1/+1", 1);
+        string Said(PlayerId viewer, bool revealAll = false, GameState at = null) => LogFormatter.Format(1, counter, at ?? state, viewer, revealAll, null, Step.Main1)!.Text;
+        // The opponent of its controller reads of a face-down creature, not the card (the playtest's manifested Plains).
+        Assert.DoesNotContain("Plains", Said(P0));
+        Assert.Contains("a face-down creature", Said(P0));
+        Assert.DoesNotContain("Plains", LogFormatter.Format(1, counter, state, P0, false, null, Step.Main1)!.Cards ?? []);
+        // Its controller may look at it; reveal-all shows everything.
+        Assert.Contains("Plains", Said(P1));
+        Assert.Contains("Plains", Said(P0, revealAll: true));
+        // Turned face up (or gone from the battlefield, where only its last known self remains face down), it's named.
+        var gone = state.WithObject(state.Object(hidden)! with { FaceDown = false });
+        Assert.Contains("Plains", Said(P0, at: gone));
+        // A face-up creature is named as before.
+        Assert.Contains("Grizzly Bears", LogFormatter.Format(1, new CountersChanged(theirs, "+1/+1", 1), state, P0, false, null, Step.Main1)!.Text);
+    }
+
+    [Fact]
     public void A_log_line_carries_its_step_its_targets_and_its_card_names()
     {
         var (game, _, aura, _, theirs) = ShelteredByGhosts();

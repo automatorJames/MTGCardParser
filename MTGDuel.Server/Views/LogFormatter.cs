@@ -15,9 +15,14 @@ public static class LogFormatter
         var cards = new List<string>();
         string Obj(ObjectId id, bool shown = true)
         {
-            var obj = state.Object(id) ?? state.LastKnownOf(id);
+            var current = state.Object(id);
+            var obj = current ?? state.LastKnownOf(id);
             if (obj is null)
                 return "a card";
+            // Still face down (a manifest, a morph): what it is stays hidden from those who may not look, whatever the
+            // line is about. Once it has left the battlefield it was revealed (rule 708.9), so its name may be given.
+            if (!revealAll && current is { FaceDown: true } && !ViewProjector.Visible(state, current, viewer))
+                return current.Zone == Zone.Battlefield ? "a face-down creature" : "a face-down card";
             if (!(shown || revealAll || ViewProjector.Visible(state, obj, viewer)))
                 return "a card";
             if (!cards.Contains(obj.Card.Name))

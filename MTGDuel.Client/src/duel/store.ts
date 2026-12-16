@@ -53,6 +53,8 @@ export interface DuelState {
   /** Debug: the assistant's chat (null until first used), whether its pane is pulled out, and what's attached to the next question. */
   assistant: AssistantState | null
   assistantOpen: boolean
+  /** The width the player's battlefield draws its cards at (the card size setting, as far as it fits): dialogs of cards match it. */
+  fieldCardWidth: number
   asking: string[]
 }
 
@@ -76,7 +78,7 @@ export function createDuelStore(transport: DuelTransport) {
     matBrightness: Number(localStorage.getItem(MAT_BRIGHTNESS)) || 100,
     prefs: loadPrefs(), redo: [],
     views: [], snap: null, logLine: null,
-    assistant: null, assistantOpen: localStorage.getItem(ASSISTANT_OPEN) === '1', asking: [],
+    fieldCardWidth: 0, assistant: null, assistantOpen: localStorage.getItem(ASSISTANT_OPEN) === '1', asking: [],
   }))
   const set = store.setState
   const get = store.getState
@@ -330,6 +332,7 @@ export function createDuelStore(transport: DuelTransport) {
       ui({ attackers: [...(prompt.attackers ?? [])] })
       if (get().prefs.attackAllAtOnce) actions.submit()
     },
+    fieldCardWidth: (width: number) => { if (get().fieldCardWidth !== width) set({ fieldCardWidth: width }) },
     setPrefs: (patch: Partial<Prefs>) => {
       const prefs = { ...get().prefs, ...patch }
       set({ prefs })

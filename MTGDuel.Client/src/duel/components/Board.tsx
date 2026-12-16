@@ -184,6 +184,8 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
   }))
   // As large as the player asks for (the settings' card size), and never larger than fits.
   const width = Math.floor(Math.max(36, Math.min(cardSize, byHeight, byWidth)))
+  const actions = useDuelActions()
+  useEffect(() => { if (!mirrored) actions.fieldCardWidth(width) }, [actions, mirrored, width])
   const frontRow = <Row groups={frontGroups} attached={attached} width={width} split={creatures} />
   const landRow = <Row groups={landGroups} attached={attached} width={width} />
   return (
