@@ -48,6 +48,7 @@ public sealed record CardDefinition(
             .SelectMany(x => spell ? new[] { x } : AsStatics(x))))).ToImmutableList();
         abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
         abilities = abilities.Select(TokenCopyPronouns).ToImmutableList();
+        NoteAbilityTexts(rules.Lines, abilities);
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
         var keywords = abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet();
@@ -282,6 +283,58 @@ public sealed record CardDefinition(
             foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(ability).Where(x => x is Optional or UnlessPaid))
                 Interpreter.LineText.AddOrUpdate(node, said);
         return line;
+    }
+
+    /// <summary>
+    /// "{1}: This land becomes a 2/2 …": the printed line of each of the card's activated and loyalty abilities, noted on
+    /// its effect for what a player choosing an action or reading the stack is shown (Interpreter.Printed). The lines are
+    /// read before the abilities are folded and rewritten (which may rebuild an effect), so each finished ability is
+    /// matched to the line that is that one ability: by its cost and effect as written, else by its cost alone, else by
+    /// its cost and the kind of its effect; where that's still not one line, it isn't noted.
+    /// </summary>
+    static void NoteAbilityTexts(IReadOnlyList<LineRules> lines, IReadOnlyList<Ability> abilities)
+    {
+        // The engine's own nodes (a cost it rewrote a line's into) aren't the IR's to write: their kinds stand in.
+        static string Json(object x)
+        {
+            if (x is null)
+                return "";
+            try
+            {
+                return System.Text.Json.JsonSerializer.Serialize(x, x.GetType(), MTGRulesIR.Model.IrJson.Options);
+            }
+            catch (NotSupportedException)
+            {
+                return x is System.Collections.IEnumerable many and not string ? "[" + string.Join(",", many.Cast<object>().Select(y => y?.GetType().Name)) + "]" : x.GetType().Name;
+            }
+        }
+        static (string Cost, Effect Effect)? Key(Ability ability) => ability switch
+        {
+            ActivatedAbility activated => (Json(activated.Costs), activated.Effect),
+            LoyaltyAbility loyalty => ("loyalty " + Json(loyalty.Change), loyalty.Effect),
+            _ => null,
+        };
+        var printed = lines.Where(x => !string.IsNullOrWhiteSpace(x.Text) && x.Abilities is [ActivatedAbility or LoyaltyAbility])
+            .Select(x => (Key: Key(x.Abilities[0]).Value, Text: Interpreter.Recased(x.Text))).ToList();
+        if (printed.Count == 0)
+            return;
+        foreach (var ability in abilities)
+        {
+            if (Key(ability) is not { } key || key.Effect is null || Interpreter.Printed(key.Effect) is not null)
+                continue;
+            var effect = Json(key.Effect);
+            var kind = key.Effect.GetType();
+            IEnumerable<string> Matching(Func<(string Cost, Effect Effect), bool> test) => printed.Where(x => test(x.Key)).Select(x => x.Text).Distinct();
+            var text = new[]
+                {
+                    Matching(x => x.Cost == key.Cost && Json(x.Effect) == effect),
+                    Matching(x => x.Cost == key.Cost),
+                    Matching(x => x.Cost == key.Cost && x.Effect?.GetType() == kind),
+                }
+                .Select(x => x.ToList()).FirstOrDefault(x => x.Count == 1)?[0];
+            if (text is not null)
+                Interpreter.AbilityText.AddOrUpdate(key.Effect, text);
+        }
     }
 
     static LineRules FoldIntoMode(LineRules line)

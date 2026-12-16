@@ -90,6 +90,12 @@ public static class ViewProjector
                 Counters: obj.Counters is { Count: > 0 } onIt ? onIt : null);
         }
         var card = obj.Card;
+        // A card shows its back face only on the battlefield or the stack. Elsewhere it's turned only for the moment it's
+        // being cast as its back face or second half (Ice of Fire // Ice, while its targets are chosen): it's still the
+        // whole card there (rule 709.3a).
+        var midCast = obj.Transformed && obj.Zone is not (Zone.Battlefield or Zone.Stack) && obj.FrontFace is not null;
+        if (midCast)
+            card = obj.FrontFace;
         Characteristics traits = null;
         if (obj.Zone is Zone.Battlefield or Zone.Stack)
         {
@@ -113,7 +119,7 @@ public static class ViewProjector
             false,
             Name: card.Name,
             CardName: cardName,
-            BackFace: obj.Transformed,
+            BackFace: obj.Transformed && !midCast,
             FaceDown: obj.FaceDown,
             Token: obj.IsToken,
             ManaCost: card.ManaCost?.ToString(),

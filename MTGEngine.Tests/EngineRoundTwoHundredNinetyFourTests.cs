@@ -184,13 +184,13 @@ public sealed class EngineRoundTwoHundredNinetyFourTests
         game.Emit(new Attached(cudgels, bear));
 
         // 1st resolution: +1/+0 -> 3/2
-        var act1 = game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == cudgels && !x.Text.Contains("Equip", StringComparison.OrdinalIgnoreCase));
+        var act1 = game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == cudgels && x.Text.StartsWith("{2}:", StringComparison.Ordinal));
         game.Take(act1, P0);
         Settle(game);
         Assert.Equal(3, Characteristics.Of(game.State, game.State.Object(bear)).Power);
 
         // 2nd resolution: +2/+0 -> 5/2
-        var act2 = game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == cudgels && !x.Text.Contains("Equip", StringComparison.OrdinalIgnoreCase));
+        var act2 = game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == cudgels && x.Text.StartsWith("{2}:", StringComparison.Ordinal));
         game.Take(act2, P0);
         Settle(game);
         Assert.Equal(5, Characteristics.Of(game.State, game.State.Object(bear)).Power);

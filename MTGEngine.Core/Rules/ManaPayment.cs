@@ -700,7 +700,7 @@ public static class ManaPayment
     /// {2}{w} with two Plains and the Island, leaving a Plains, rather than leaving the Island for the same one color untapped. Sources that cost life,
     /// set something off, convoke or delve, and the permanent whose ability is being paid for, aren't swapped in.
     /// </summary>
-    static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose, IReadOnlyDictionary<Color, int> wanted)
+    static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose, IReadOnlyDictionary<Color, (int Most, int Total)> wanted)
     {
         static bool Plain(Source x) => x.Total == 1 && !x.Snow && !x.Delve && !x.Convoke && x.LifeCost == 0 && x.Mixed.IsDefault && x.Extra.IsDefault
             && (x.Riders.IsDefault || x.Riders.Length == 0);
@@ -712,7 +712,7 @@ public static class ManaPayment
                     made = mana is { } c ? made.Add(c) : made.AddColorless();
             return made.Pay(cost) is not null;
         }
-        (int Colors, int Spread, int Wanted, int Spent, int SpentSpread) Left(List<(Source Source, Color? Color)> candidate)
+        (int Colors, int Spread, int Wanted, int WantedAll, int Spent, int SpentSpread) Left(List<(Source Source, Color? Color)> candidate)
         {
             var tapped = candidate.Select(x => x.Source.Id).ToHashSet();
             var left = sources.Where(x => !tapped.Contains(x.Id) && !x.Convoke && !x.Delve).ToList();
@@ -720,8 +720,11 @@ public static class ManaPayment
             // Then, only between plans that leave as much: the colors spent, more of them and more evenly.
             var spent = Colors.All.Select(c => candidate.Count(x => x.Color == c)).ToList();
             // More colors first; then the counts more even (fewer of the most common).
-            var kept = wanted.Sum(w => Math.Min(w.Value, left.Count(x => x.Options.Contains(w.Key))));
-            return (counts.Count(x => x > 0), -counts.Sum(x => x * x), kept, spent.Count(x => x > 0), -spent.Sum(x => x * x));
+            var kept = wanted.Sum(w => Math.Min(w.Value.Most, left.Count(x => x.Options.Contains(w.Key))));
+            // Then for every card in hand together: two cards that each want {U} keep two blue sources (Impulse and Mana Leak
+            // with two Islands and two Mountains: a Mountain pays the generic).
+            var keptAll = wanted.Sum(w => Math.Min(w.Value.Total, left.Count(x => x.Options.Contains(w.Key))));
+            return (counts.Count(x => x > 0), -counts.Sum(x => x * x), kept, keptAll, spent.Count(x => x > 0), -spent.Sum(x => x * x));
         }
         if (!Pays(plan))
             return;
@@ -755,11 +758,11 @@ public static class ManaPayment
 
     /// <summary>
     /// The colored mana the cards in <paramref name="player"/>'s hand ask for, but the one being paid for: for each color, the
-    /// most of it one card's cost has ({1}{u}{u}: two blue), hybrid symbols counting for each of their colors.
+    /// most of it one card's cost has ({1}{u}{u}: two blue) and the total over them all, hybrid symbols counting for each of their colors.
     /// </summary>
-    static IReadOnlyDictionary<Color, int> Wanted(GameState state, PlayerId player, ObjectId? paying)
+    static IReadOnlyDictionary<Color, (int Most, int Total)> Wanted(GameState state, PlayerId player, ObjectId? paying)
     {
-        var wanted = new Dictionary<Color, int>();
+        var wanted = new Dictionary<Color, (int Most, int Total)>();
         foreach (var card in state.InZone(Zone.Hand, player).Where(x => x.Id != paying))
         {
             if (card.Card.ManaCost is not { } cost)
@@ -768,7 +771,10 @@ public static class ManaPayment
             foreach (var color in cost.Hybrid.SelectMany(h => h))
                 each[color] = each.GetValueOrDefault(color) + 1;
             foreach (var (color, count) in each)
-                wanted[color] = Math.Max(wanted.GetValueOrDefault(color), count);
+            {
+                var (most, total) = wanted.GetValueOrDefault(color);
+                wanted[color] = (Math.Max(most, count), total + count);
+            }
         }
         return wanted;
     }

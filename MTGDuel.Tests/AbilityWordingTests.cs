@@ -1,0 +1,127 @@
+using System.Collections.Immutable;
+using MTGDuel.Server.Views;
+using MTGEngine.Agents;
+using MTGEngine.Core;
+using Xunit;
+
+namespace MTGDuel.Tests;
+
+/// <summary>
+/// What a player reads for abilities and the stack (playtest reports, engine round 897): an activated ability offered by
+/// its printed line, not its effect's type name ("Sequence"); a pain land's colored mana ability offered as mana; a
+/// countered spell named in the log; and a split card cast as its second half neither "transformed" in the log nor
+/// shown as that half while it's still in the hand.
+/// </summary>
+public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
+{
+    static readonly PlayerId P0 = new(0);
+    static readonly PlayerId P1 = new(1);
+
+    static readonly ViewProjector.Context Context = new("m", 1, p => p.Value, _ => null, new Dictionary<ObjectId, List<string>>());
+
+    static ObjectId Put(Game game, CardDefinition card, PlayerId player, Zone zone)
+    {
+        var id = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(id, card, player, player, Zone.Hand)));
+        if (zone != Zone.Hand)
+            game.MoveToZone(id, zone, player);
+        game.Emit(new SummoningSicknessCleared(player));
+        return id;
+    }
+
+    Game Started()
+    {
+        var plains = corpus.Catalog.Definition("Plains");
+        var deck = new Deck("A", Enumerable.Repeat(plains, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        return game;
+    }
+
+    ActionOption Option(Game game, ObjectId source)
+    {
+        var actions = game.LegalActions(P0);
+        var prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, actions));
+        return prompt.Actions!.Where(x => x.Object == source.Value).Last();
+    }
+
+    [Fact]
+    public void An_activated_ability_is_offered_by_its_printed_line()
+    {
+        var game = Started();
+        foreach (var _ in Enumerable.Range(0, 2))
+            Put(game, corpus.Catalog.Definition("Mountain"), P0, Zone.Battlefield);
+        var factory = Put(game, corpus.Catalog.Definition("Mishra's Factory"), P0, Zone.Battlefield);
+        var animate = Option(game, factory);
+        Assert.Equal("activate", animate.Kind);
+        Assert.StartsWith("{1}: This land becomes a 2/2", animate.Text);
+        Assert.DoesNotContain("Sequence", animate.Text);
+    }
+
+    [Fact]
+    public void An_activated_ability_on_the_stack_and_in_the_log_says_what_it_does_once()
+    {
+        var game = Started();
+        Put(game, corpus.Catalog.Definition("Mountain"), P0, Zone.Battlefield);
+        foreach (var _ in Enumerable.Range(0, 2))
+            Put(game, corpus.Catalog.Definition("Plains"), P0, Zone.Graveyard);
+        var lavamancer = Put(game, corpus.Catalog.Definition("Grim Lavamancer"), P0, Zone.Battlefield);
+        var activate = game.LegalActions(P0).OfType<ActivateAbility>().Single(x => x.Source == lavamancer);
+        game.Take(activate, P0);
+        var item = Assert.Single(game.State.Stack);
+        Assert.Equal("Grim Lavamancer: This creature deals 2 damage to any target", item.Description);
+        var line = LogFormatter.Format(0, new AbilityActivated(item), game.State, P0, true);
+        Assert.NotNull(line);
+        Assert.StartsWith("You activated Grim Lavamancer: This creature deals 2 damage to any target", line.Text);
+        Assert.DoesNotContain("Grim Lavamancer: Grim Lavamancer", line.Text);
+    }
+
+    [Fact]
+    public void A_pain_lands_colored_ability_is_mana_and_its_colorless_one_too_but_a_creature_land_animating_isnt()
+    {
+        var game = Started();
+        var reef = Put(game, corpus.Catalog.Definition("Shivan Reef"), P0, Zone.Battlefield);
+        var abilities = game.LegalActions(P0).OfType<ActivateAbility>().Where(x => x.Source == reef).ToList();
+        Assert.NotEmpty(abilities);
+        Assert.All(abilities, x => Assert.True(Prompts.IsManaAbility(game.State, x)));
+        Put(game, corpus.Catalog.Definition("Mountain"), P0, Zone.Battlefield);
+        var factory = Put(game, corpus.Catalog.Definition("Mishra's Factory"), P0, Zone.Battlefield);
+        Assert.Contains(game.LegalActions(P0).OfType<ActivateAbility>().Where(x => x.Source == factory), x => !Prompts.IsManaAbility(game.State, x));
+    }
+
+    [Fact]
+    public void A_countered_spell_is_named_in_the_log()
+    {
+        var game = Started();
+        var spell = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P1, Zone.Hand);
+        game.Emit(new ManaAdded(P1, Color.Green, 2));
+        game.Take(new CastSpell(spell), P1);
+        var item = Assert.Single(game.State.Stack);
+        game.CounterSpell(spell);
+        var line = LogFormatter.Format(0, new Countered(item.Id, P0, item), game.State, P0, true);
+        Assert.Equal("Grizzly Bears was countered", line.Text);
+        Assert.Equal([spell.Value], line.Objects);
+        // An ability countered: its source's ability.
+        var ability = item with { Spell = null, Source = spell, Kind = StackKind.Activated };
+        Assert.Equal("Grizzly Bears's ability was countered", LogFormatter.Format(0, new Countered(item.Id, P0, ability), game.State, P0, true).Text);
+        // Nothing known about it: no internal number.
+        Assert.DoesNotContain("Stack item", LogFormatter.Format(0, new Countered(item.Id), game.State, P0, true).Text);
+    }
+
+    [Fact]
+    public void A_split_card_turned_to_its_second_half_to_be_cast_is_still_the_whole_card_in_hand_and_doesnt_transform_in_the_log()
+    {
+        var game = Started();
+        var fireIce = Put(game, corpus.Catalog.Definition("Fire // Ice"), P0, Zone.Hand);
+        game.Emit(new Transformed(fireIce));
+        Assert.Null(LogFormatter.Format(0, new Transformed(fireIce), game.State, P0, true));
+        var shown = ViewProjector.Project(game.State, P0, Context).Objects.Single(x => x.Id == fireIce.Value);
+        Assert.Equal("Fire // Ice", shown.Name);
+        Assert.False(shown.BackFace);
+        // A permanent that transforms is still logged.
+        var werewolf = Put(game, corpus.Catalog.Definition("Delver of Secrets"), P0, Zone.Battlefield);
+        game.Emit(new Transformed(werewolf));
+        Assert.EndsWith("transformed", LogFormatter.Format(0, new Transformed(werewolf), game.State, P0, true).Text);
+        Assert.True(ViewProjector.Project(game.State, P0, Context).Objects.Single(x => x.Id == werewolf.Value).BackFace);
+    }
+}

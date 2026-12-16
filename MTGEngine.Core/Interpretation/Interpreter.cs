@@ -4731,7 +4731,38 @@ public static class Interpreter
         return PayCompound(game, payer, picked is CompoundCost compound ? compound : new CompoundCost([picked]), ctx, null);
     }
 
-    public static string Describe(IrNode node) => node?.GetType().Name ?? "nothing";
+    public static string Describe(IrNode node) =>
+        Printed(node) is { } line ? EffectPart(line) : node?.GetType().Name ?? "nothing";
+
+    /// <summary>
+    /// The printed line of an activated or loyalty ability, noted on its effect as the card's lines are read
+    /// (CardDefinition.NoteModeTexts), cost and all: "{R}, {T}, Exile two cards from your graveyard: This creature deals 2
+    /// damage to any target." Null when it isn't known.
+    /// </summary>
+    public static string Printed(IrNode effect) => effect is not null && AbilityText.TryGetValue(effect, out var line) ? line : null;
+
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> AbilityText = new();
+
+    /// <summary>An ability's line without its cost: what comes after the first colon ("This creature deals 2 damage to any target").</summary>
+    public static string EffectPart(string line)
+    {
+        var colon = line.IndexOf(": ", StringComparison.Ordinal);
+        var effect = colon >= 0 ? line[(colon + 2)..] : line;
+        return effect.TrimEnd('.', ' ');
+    }
+
+    /// <summary>
+    /// A rules line as it's stored (lower case: "{r}, {t}: this creature deals 1 damage. it's still a land.") as a player
+    /// reads it: symbols in capitals, and a capital to start the line, each sentence, and the text after a cost's colon.
+    /// </summary>
+    public static string Recased(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return text;
+        var s = System.Text.RegularExpressions.Regex.Replace(text.Trim(), @"\{[^}]*\}", m => m.Value.ToUpperInvariant());
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"(^|[.:!?]\s+|—\s*|•\s*)([a-z])", m => m.Groups[1].Value + char.ToUpperInvariant(m.Groups[2].Value[0]));
+        return s;
+    }
 
     /// <summary>The printed line a "you may" or "unless" came from (CardDefinition.From notes it as the card's lines are read).</summary>
     public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> LineText = new();

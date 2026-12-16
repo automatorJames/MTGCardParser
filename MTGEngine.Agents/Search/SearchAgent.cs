@@ -332,7 +332,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     Plan Search(Game game, PlayerId me, ImmutableList<LegalAction> actions, List<Plan> plans, int decision)
     {
         var through = game.State.Turn + _options.Horizon;
-        // A card it could cast at instant speed later, cast in its own main phase with nothing on the stack, gives up what
+        // A card it could cast at instant speed later, cast on its own turn with nothing on the stack, gives up what
         // waiting keeps (choosing its moment, a target that's a threat by then, the opponent left guessing): rollouts
         // don't see that, so casting it now must be better by a point to be chosen. Nowhere to Run on a creature that
         // couldn't attack or block yet tied with passing and was cast.
@@ -383,9 +383,14 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         }
     }
 
-    /// <summary>Whether the action casts a card it could as well cast later at instant speed (an instant, or a card with flash), in its own main phase with nothing on the stack.</summary>
+    /// <summary>
+    /// Whether the action casts a card it could as well cast later at instant speed (an instant, or a card with flash), on
+    /// its own turn with nothing on the stack: in a main phase, and at the beginning of combat too (Dispatch tapping a
+    /// creature that couldn't block its flier anyway tied with passing and was cast). Once attackers are declared, and on
+    /// the opponent's turn, an instant is cast when it's meant to be, so there's no waiting to weigh.
+    /// </summary>
     public static bool CouldWait(GameState state, LegalAction action) =>
-        state is { StackIsEmpty: true, IsMainPhase: true } && state.Priority == state.ActivePlayer
+        state is { StackIsEmpty: true } && (state.IsMainPhase || state.Step == Step.BeginCombat) && state.Priority == state.ActivePlayer
         && action is CastSpell cast && state.Object(cast.Card) is { } card && (card.Card.IsInstant || card.Card.Keywords.Contains("Flash"));
 
     /// <summary>What holding a card it could cast at instant speed is worth, as a chance of winning (see <see cref="Search"/>).</summary>

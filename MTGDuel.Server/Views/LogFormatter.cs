@@ -35,7 +35,15 @@ public static class LogFormatter
         string Item(StackItem item) => item.Spell is { } spell ? Obj(spell) : item.Source is { } source ? Obj(source) : item.Description ?? "an ability";
         bool Public(Zone zone) => zone is Zone.Battlefield or Zone.Graveyard or Zone.Stack or Zone.Exile or Zone.Command;
         // The engine's own description of a trigger or ability, unless it only repeats the card's name ("X trigger").
-        string Said(StackItem item) => item.Description is { } d && !d.EndsWith(" trigger", StringComparison.Ordinal) && !d.EndsWith(" ability", StringComparison.Ordinal) ? $": {d}" : "";
+        // "Grim Lavamancer: This creature deals 2 damage to any target": the name's already given, so just what it does.
+        string Said(StackItem item)
+        {
+            if (item.Description is not { } d || d.EndsWith(" trigger", StringComparison.Ordinal) || d.EndsWith(" ability", StringComparison.Ordinal))
+                return "";
+            if (item.Source is { } source && (state.Object(source) ?? state.LastKnownOf(source))?.Card.Name is { } name && d.StartsWith(name + ": ", StringComparison.Ordinal))
+                d = d[(name.Length + 2)..];
+            return $": {d}";
+        }
         List<int> Ids(params ObjectId?[] ids) => ids.Where(x => x is not null).Select(x => x.Value.Value).ToList();
 
         (string Kind, string Text, List<int> Objects) line = e switch
@@ -45,7 +53,9 @@ public static class LogFormatter
             SpellCast c => ("cast", $"{P(c.Item.Controller)} cast {Item(c.Item)}{Targets(c.Item)}", Ids(c.Item.Spell ?? c.Item.Source)),
             AbilityActivated a => ("activate", $"{P(a.Item.Controller)} activated {Item(a.Item)}{Said(a.Item)}{Targets(a.Item)}", Ids(a.Item.Source)),
             Triggered t => ("trigger", $"{Item(t.Item)} triggered{Said(t.Item)}{Targets(t.Item)}", Ids(t.Item.Source)),
-            Countered c => ("counter", $"Stack item {c.StackId} was countered", null),
+            Countered { Item: { Spell: { } spell } } => ("counter", $"{Obj(spell)} was countered", Ids(spell)),
+            Countered { Item: { Source: { } source } } => ("counter", $"{Obj(source)}'s ability was countered", Ids(source)),
+            Countered => ("counter", "An ability was countered", null),
             Fizzled f => ("counter", $"Stack item {f.StackId} fizzled (its targets are gone)", null),
             AttackersDeclared a => ("combat", $"{P(a.Player)} attacked with {string.Join(", ", a.Attackers.Select(x => Obj(x)))}", a.Attackers.Select(x => x.Value).ToList()),
             BlockersDeclared b when b.Blocks.Count > 0 => ("combat", $"{P(b.Player)} blocked: {string.Join("; ", b.Blocks.Select(x => $"{Obj(x.Blocker)} blocks {Obj(x.Attacker)}"))}", b.Blocks.SelectMany(x => new[] { x.Blocker.Value, x.Attacker.Value }).ToList()),
@@ -83,6 +93,9 @@ public static class LogFormatter
             LibraryShuffled s => ("zone", $"{P(s.Player)} shuffled", null),
             Scryed s => ("zone", $"{P(s.Player)} {(s.Surveil ? "surveilled" : "scried")} {s.Top.Count + s.Bottom.Count}", null),
             ChoiceMade c => ("choice", $"{P(c.Player)} chose {c.Choice}", null),
+            // Only a permanent transforms. A card turned to its back face or second half to be cast (Ice of Fire // Ice, a
+            // disturb card), or turned back as the cast falls through, is the engine's bookkeeping.
+            Transformed t when (state.Object(t.Object) ?? state.LastKnownOf(t.Object))?.Zone is not Zone.Battlefield => (null, null, null),
             Transformed t => ("zone", $"{Obj(t.Object)} transformed", Ids(t.Object)),
             PlayerLost l => ("end", $"{P(l.Player)} lost ({l.Reason})", null),
             GameEnded g => ("end", g.Winner is { } w ? $"{P(w)} won ({g.Reason})" : $"The game was drawn ({g.Reason})", null),

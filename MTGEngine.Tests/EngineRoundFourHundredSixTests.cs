@@ -95,7 +95,7 @@ public sealed class EngineRoundFourHundredSixTests
     }
 
     static List<ActivateAbility> Firebreathing(Game game, ObjectId source) =>
-        game.LegalActions(P0).OfType<ActivateAbility>().Where(a => a.Source == source && a.Text == "Pump").ToList();
+        game.LegalActions(P0).OfType<ActivateAbility>().Where(a => a.Source == source && a.Text.Contains("+1/+0", StringComparison.Ordinal)).ToList();
 
     [Fact]
     public void BlueManaPaysTheBorrowedRedCost()

@@ -61,8 +61,8 @@ public sealed partial class Game
     /// <summary>Counters an ability on the stack: it leaves without resolving.</summary>
     public void CounterAbility(int stackId)
     {
-        if (State.Stack.Any(x => x.Id == stackId))
-            Emit(new Countered(stackId));
+        if (State.Stack.FirstOrDefault(x => x.Id == stackId) is { } item)
+            Emit(new Countered(stackId, Item: item));
     }
 
     /// <summary>Copies of an ability on the stack: the same effects and targets under <paramref name="controller"/>, with new targets chosen when asked. Returns the copies' stack ids.</summary>

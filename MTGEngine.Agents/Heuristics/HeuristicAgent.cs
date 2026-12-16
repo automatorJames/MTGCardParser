@@ -526,6 +526,12 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // Searching (a fetch land, a tutor): its own most valuable cards, and of lands, the one that adds the colours it needs.
             score = x => (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x))
                 + (x.Object is { } id && state.Object(id) is { Card.IsLand: true } card ? 0.1 * land(card.Card) : 0);
+        else if (OwnPermanentsLeaving(state, targets) is { Leaving: true, Source: var asking })
+            // "Return a permanent you control to its owner's hand" (Kor Skyfisher): a loss, its least valuable first; a
+            // tapped land it can play again this turn costs nothing, and the creature that asks is the last resort.
+            score = x => -Worth(state, x, discarding: true)
+                - (asking is { } from && x.Object == from ? 10 : 0)
+                + (x.Object is { } id && state.Object(id) is { Tapped: true, Card.IsLand: true } && state.ActivePlayer == me && state.Player(me).LandsPlayedThisTurn == 0 ? 0.5 : 0);
         else if (targets.Candidates.Count > 0 && targets.Candidates.All(x => x.Object is { } && !Mine(state, x, me)))
             // Choosing among the opponent's cards only ("look at target player's hand, choose a nonland card, that player
             // discards it", a card from their library to take): the most valuable, whether it's taken from them or for it.
@@ -537,6 +543,22 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // Searching, choosing cards, choosing for its own effect: its own things, the most valuable first.
             score = x => (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x));
         return score;
+    }
+
+    /// <summary>
+    /// When the choice is which of its own permanents the resolving spell or ability moves off the battlefield (to a hand,
+    /// library or graveyard), not a target; and the source asking.
+    /// </summary>
+    static (bool Leaving, ObjectId? Source) OwnPermanentsLeaving(GameState state, ChooseTargets targets)
+    {
+        if (targets.Prompt.StartsWith("Choose a target", StringComparison.OrdinalIgnoreCase) || targets.Prompt.StartsWith("Search", StringComparison.Ordinal)
+            || targets.Candidates.Count == 0 || state.Stack.Count == 0
+            || !targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Battlefield } obj && obj.Controller == targets.Player))
+            return (false, null);
+        var resolving = state.Stack[^1];
+        if (!resolving.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ChangeZone>().Any(x => x.To?.Zone is "Hand" or "Library" or "Graveyard"))
+            return (false, null);
+        return (true, targets.Source ?? resolving.Source);
     }
 
     static bool IsLoss(string prompt) =>

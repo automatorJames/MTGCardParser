@@ -69,7 +69,8 @@ public sealed record Triggered(StackItem Item) : GameEvent;
 public sealed record ResolutionBegan(int StackId) : GameEvent;
 public sealed record Resolved(int StackId) : GameEvent;
 /// <summary><paramref name="By"/> is the controller of the spell or ability that countered it, where one did.</summary>
-public sealed record Countered(int StackId, PlayerId? By = null) : GameEvent;
+/// <summary>A spell or ability countered; <see cref="Item"/> is what it was (so it can be named once it's gone from the stack).</summary>
+public sealed record Countered(int StackId, PlayerId? By = null, StackItem Item = null) : GameEvent;
 public sealed record Fizzled(int StackId) : GameEvent;
 /// <summary>Attackers were declared; <paramref name="Targets"/> is what each attacks (a player, a planeswalker, a battle), the defending player where it names none.</summary>
 public sealed record AttackersDeclared(PlayerId Player, ImmutableList<ObjectId> Attackers, ImmutableDictionary<ObjectId, TargetRef> Targets = null) : GameEvent;

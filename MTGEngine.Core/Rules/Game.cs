@@ -524,7 +524,7 @@ public sealed partial class Game
             if (item.Spell is { } spell && State.Object(spell) is { Zone: Zone.Stack })
                 MoveToZone(spell, Zone.Exile);
             else if (State.Stack.Any(x => x.Id == item.Id))
-                Emit(new Countered(item.Id));
+                Emit(new Countered(item.Id, Item: item));
         _turnEnding = true;
         if (_turnSteps is not null)
             _stepIndex = Math.Max(_stepIndex, _turnSteps.LastIndexOf(Step.Cleanup) - 1);
@@ -1289,7 +1289,7 @@ public sealed partial class Game
                     continue;
                 if (!CanPayCosts(obj, zoned.Ability.Costs, player, zoned.Ability.Effect) || !TargetsAvailable(TargetSlots.Of([zoned.Ability.Effect]).ToList(), player, obj.Id))
                     continue;
-                actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Describe(zoned.Ability.Effect)));
+                actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Printed(zoned.Ability.Effect)?.TrimEnd('.') ?? Interpreter.Describe(zoned.Ability.Effect)));
             }
             if (obj.Zone == Zone.Graveyard && KeywordCostFor(FlashbackCostOf(obj), player, "Flashback") is { } flashback && !Forbidden(player, obj)
                 && (obj.Card.IsInstant || obj.Card.Keywords.Contains("Flash") || sorcerySpeed)
@@ -1427,7 +1427,7 @@ public sealed partial class Game
                             continue;
                         if (!TargetsAvailableForSomeX(activated, obj, player))
                             continue;
-                        actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Describe(activated.Effect)));
+                        actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Printed(activated.Effect)?.TrimEnd('.') ?? Interpreter.Describe(activated.Effect)));
                         break;
                     case LoyaltyAbility loyalty when obj.Controller == player:
                     {
@@ -3420,7 +3420,7 @@ public sealed partial class Game
         // "If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost" (Guile).
         if (by is { } countererPlayer && ReplaceCounter(spell, countererPlayer))
             return;
-        Emit(new Countered(item.Id, by));
+        Emit(new Countered(item.Id, by, item));
         // "Put it on top of its owner's library instead of into that player's graveyard": where the countering says.
         if (to is { } elsewhere && State.Object(spell) is { } put && (elsewhere != Zone.Battlefield || put.Card.IsPermanentCard))
         {
