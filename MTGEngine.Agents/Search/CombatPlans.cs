@@ -28,8 +28,9 @@ public static class CombatPlans
             return [];
         var blockers = state.Battlefield
             .Where(x => x.Controller != me && !x.Tapped)
-            .Select(x => Characteristics.Of(state, x))
-            .Where(x => x.IsCreature && !x.Cant("Block"))
+            .Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => x.Traits.IsCreature && MayBlock(state, x.Object, x.Traits))
+            .Select(x => x.Traits)
             .ToList();
         var biggest = blockers.Count == 0 ? -1 : blockers.Max(BlockDamage);
         bool Evasive(Characteristics a) =>
@@ -102,18 +103,21 @@ public static class CombatPlans
             .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature)
             .OrderByDescending(x => x.Traits.Power).ToList();
         var blockers = state.Battlefield.Where(x => x.Controller == me && !x.Tapped)
-            .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature && !x.Traits.Cant("Block"))
+            .Select(x => (Object: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature && MayBlock(state, x.Object, x.Traits))
             .Select(x => (x.Object, x.Traits, Value: EvaluationTerms.CreatureValue(x.Object, x.Traits))).ToList();
         if (attackers.Count == 0 || blockers.Count == 0)
             return null;
         static bool CanBlock(Characteristics blocker, Characteristics attacker) =>
             !Unblockable(attacker) && (!attacker.HasKeyword("Flying") || blocker.HasKeyword("Flying") || blocker.HasKeyword("Reach"));
-        static bool Kills(Characteristics by, Characteristics victim) => by.HasKeyword("Deathtouch") && by.Power > 0 || by.Power >= victim.Toughness;
+        // A double striker deals its power twice: a 2/1 double striker blocking a 6/3 kills it (and dies), a trade.
+        static bool Kills(Characteristics by, Characteristics victim) => by.HasKeyword("Deathtouch") && by.Power > 0 || BlockDamage(by) >= victim.Toughness;
+        // In the first-strike step alone it deals its power once.
+        static bool KillsFirst(Characteristics by, Characteristics victim) => by.HasKeyword("Deathtouch") && by.Power > 0 || by.Power >= victim.Toughness;
         // First strike: a creature that strikes first and kills the other takes no damage back (a 4/3 double striker
         // blocking a 6/3 kills it unhurt; blocking was judged a trade, so a sensible player was expected not to).
         static bool First(Characteristics c) => c.HasKeyword("FirstStrike") || c.HasKeyword("DoubleStrike");
         static bool Survives(Characteristics creature, Characteristics other) =>
-            !Kills(other, creature) || First(creature) && !First(other) && Kills(creature, other);
+            !Kills(other, creature) || First(creature) && !First(other) && KillsFirst(creature, other);
 
         List<(ObjectId, ObjectId)> Assign(Func<(GameObject Object, Characteristics Traits), (GameObject Object, Characteristics Traits, double Value), bool> fits, bool cheapestFirst = true)
         {
@@ -150,7 +154,8 @@ public static class CombatPlans
     {
         var attackers = candidates.Select(id => state.Object(id)).Where(x => x is not null).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
             .Where(x => WorthAttacking(x.Traits)).ToList();
-        var blockers = state.Battlefield.Where(x => x.Controller != me && !x.Tapped).Select(x => Characteristics.Of(state, x)).Where(x => x.IsCreature && !x.Cant("Block")).ToList();
+        var blockers = state.Battlefield.Where(x => x.Controller != me && !x.Tapped).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+            .Where(x => x.Traits.IsCreature && MayBlock(state, x.Object, x.Traits)).Select(x => x.Traits).ToList();
         var life = state.OpponentsOf(me).Select(x => state.Player(x).Life).DefaultIfEmpty(0).Min();
         bool Evasive(Characteristics a) => Unblockable(a) || a.HasKeyword("Flying") && blockers.All(b => !b.HasKeyword("Flying") && !b.HasKeyword("Reach"));
         int Damage(Characteristics a) => Math.Max(0, a.Power) * (a.HasKeyword("DoubleStrike") ? 2 : 1);
@@ -161,6 +166,16 @@ public static class CombatPlans
         var biggest = blockers.Count == 0 ? -1 : blockers.Max(BlockDamage);
         return attackers.Where(x => Evasive(x.Traits) || x.Traits.Toughness > biggest).Select(x => x.Object.Id).ToImmutableHashSet();
     }
+
+    /// <summary>
+    /// Whether the creature may block in the combat being judged (its controller defending): no "can't block", and no
+    /// "can't block unless …" whose condition holds now ("unless you control more creatures than attacking player", the
+    /// attacking player being the active one). Rules that name which attackers, or read the attack itself, aren't judged.
+    /// </summary>
+    public static bool MayBlock(GameState state, GameObject creature, Characteristics traits) =>
+        !traits.Cant("Block") && !traits.Rules.Any(r => r.Cant == "Block" && r.By is null && r.Modifiers is not { Count: > 0 } && r.If is { } condition
+            && !MTGRulesIR.Lowering.NodeWalker.Nodes(condition).OfType<Happened>().Any()
+            && Conditions.Evaluate(condition, EffectContext.Snapshot(state, r.Controller, r.Source) with { Subject = TargetRef.Of(creature.Id), Last = [TargetRef.Of(creature.Id)] }) == true);
 
     /// <summary>The most damage a blocker can deal an attacker: its power, twice with double strike; with deathtouch, enough to kill anything.</summary>
     static int BlockDamage(Characteristics blocker) =>

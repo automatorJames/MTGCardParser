@@ -93,6 +93,18 @@ public static class CardRoles
         (x.Back is { } back ? x.Abilities.Concat(back.Abilities) : x.Abilities).SelectMany(NodeWalker.Nodes).OfType<ChangeZone>()
             .Any(z => z.To?.Zone == "Battlefield" && z.Objects is ObjectSelector { Filter.Zone.Zone: "Graveyard" }))).Value;
 
+    static readonly ConditionalWeakTable<CardDefinition, StrongBox<bool>> _answers = new();
+
+    /// <summary>
+    /// Whether the card is a permanent with flash whose "when this enters" trigger targets a spell or ability on the stack
+    /// ("counter target spell"): its worth is the answer, so it's cast in response to something, not on its own turn.
+    /// </summary>
+    public static bool AnswersTheStack(CardDefinition card) => _answers.GetValue(card, x => new StrongBox<bool>(
+        x.Keywords.Contains("Flash") && !x.IsInstant && !x.IsSorcery
+        && x.Abilities.OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Contains("EntersTheBattlefield")
+            && NodeWalker.Nodes(t.Effect).OfType<ObjectSelector>().Any(s => s.Quantifier == Quantifier.Target
+                && s.Filter?.Kinds is { Count: > 0 } kinds && kinds.Any(k => k.Value is "Spell" or "Ability" or "ActivatedAbility" or "TriggeredAbility"))))).Value;
+
     /// <summary>Whether the ability searches a library (a fetch land, a tutor): worth doing at once on its own turn.</summary>
     public static bool Searches(IrNode ability) => NodeWalker.Nodes(ability).Any(x => x is SearchLibrary);
 

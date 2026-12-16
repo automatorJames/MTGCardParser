@@ -32,12 +32,18 @@ public static class Mulligans
         return lands is >= 2 and <= 5 && (kept < 7 || cheap > 0);
     }
 
-    /// <summary>The cards to put on the bottom: lands while there are more than half the kept hand, then the costliest spells.</summary>
+    /// <summary>
+    /// The cards to put on the bottom: lands while there are more than half the kept hand, then the costliest spells. Of
+    /// the lands, one of a colour in surplus goes (or one making no colour the spells need), never the only source of a
+    /// colour a spell needs: the rarest needed colour's sources are kept first. Of the spells, those the kept lands can't
+    /// pay the colours of go before the costliest.
+    /// </summary>
     public static IEnumerable<TargetRef> Bottom(GameState state, ChooseTargets choice)
     {
         var cards = choice.Candidates.Where(x => x.Object is { } id && state.Object(id) is not null)
             .Select(x => (Target: x, Card: state.Object(x.Object.Value).Card)).ToList();
         var bottom = new List<TargetRef>();
+        static IEnumerable<Color> Makes(CardDefinition land) => HeuristicAgent.LandColors(land).Colors.Concat(HeuristicAgent.FetchColors(land)).Distinct();
         for (var i = 0; i < choice.Max; i++)
         {
             var left = cards.Where(x => !bottom.Contains(x.Target)).ToList();
@@ -45,9 +51,29 @@ public static class Mulligans
             var lands = left.Count(x => x.Card.IsLand);
             // Lands are kept at about three in seven of the final hand, at least two.
             var wantLands = Math.Max(2, (int)Math.Round(keptSize * 3 / 7.0));
+            // The coloured mana the spells left ask for, and how many of the lands left make each colour.
+            var need = new Dictionary<Color, int>();
+            foreach (var spell in left.Where(x => !x.Card.IsLand))
+            {
+                foreach (var (color, count) in spell.Card.ManaCost.Colored)
+                    need[color] = need.GetValueOrDefault(color) + count;
+                foreach (var hybrid in spell.Card.ManaCost.Hybrid)
+                    foreach (var color in hybrid)
+                        need[color] = need.GetValueOrDefault(color) + 1;
+            }
+            var sources = new Dictionary<Color, int>();
+            foreach (var land in left.Where(x => x.Card.IsLand))
+                foreach (var color in Makes(land.Card))
+                    sources[color] = sources.GetValueOrDefault(color) + 1;
+            // How much the hand would miss the land: the only source of a needed colour most, else each needed colour's
+            // demand over its sources (a colour asked for twice with three sources is in surplus).
+            double Missed(CardDefinition land) => Makes(land).Where(need.ContainsKey)
+                .Sum(c => sources.GetValueOrDefault(c) <= 1 ? 1000.0 : (double)need[c] / sources[c]);
+            bool Payable(CardDefinition spell) =>
+                spell.ManaCost.Colored.Keys.All(sources.ContainsKey) && spell.ManaCost.Hybrid.All(h => h.Any(sources.ContainsKey));
             var next = lands > wantLands || left.All(x => x.Card.IsLand)
-                ? left.Where(x => x.Card.IsLand).First()
-                : left.Where(x => !x.Card.IsLand).OrderByDescending(x => x.Card.ManaCost.ManaValue).First();
+                ? left.Where(x => x.Card.IsLand).OrderBy(x => Missed(x.Card)).ThenBy(x => HeuristicAgent.LandColors(x.Card).MakesMana ? 0 : 1).First()
+                : left.Where(x => !x.Card.IsLand).OrderBy(x => Payable(x.Card) ? 1 : 0).ThenByDescending(x => x.Card.ManaCost.ManaValue).First();
             bottom.Add(next.Target);
         }
         return bottom;

@@ -22,6 +22,7 @@ namespace MTGEngine.Agents.Search;
 /// <param name="HoldTricks">Combat tricks (a pump until end of turn, a spell or an ability) aren't candidates with the stack empty outside the declare-blockers step, unless the fallback would choose one itself: after blocks the same pump is never worse, and rollouts too noisy to tell a pump from passing let the search pump again and again (Psychatog discarding its hand in its main phase).</param>
 /// <param name="KeepPrior">The fallback's own choice is never halved away: it lasts to the final round, measured on as many rollouts as the best, to be weighed by <paramref name="PriorMargin"/> (which looks only at the final round), and it goes first among equal scores. Early in a game rollouts often can't tell candidates apart, and the first round's few rollouts dropped the fallback's choice on noise (a fetch land on turn one, losing to Gaea's Cradle played with no creatures).</param>
 /// <param name="HoldInstants">Instants aren't candidates in its own main phases with the stack empty: one cast then could as well be cast at the start of combat (a blocker removed), in the opponent's turn, or in answer to something, and holding it keeps the opponent guessing. Rollouts too short to see that value let the search cast removal and tricks at the first chance.</param>
+/// <param name="LandDrop">With a land to play, passing isn't a candidate (as with <paramref name="Prune"/>, which also leaves out lone mana abilities): rollouts too short to see a land's worth let the search pass with lands in hand, turn after turn.</param>
 /// <param name="PastSkips">When a rollout reaches its horizon with a "skip your next turn" still waiting (Meditate), play one more turn, so the skipped turn's cost is seen and not only the cards drawn.</param>
 public sealed record SearchOptions(
     int Rollouts = 24,
@@ -41,7 +42,8 @@ public sealed record SearchOptions(
     bool PastSkips = false,
     bool HoldTricks = false,
     bool KeepPrior = false,
-    bool HoldInstants = false);
+    bool HoldInstants = false,
+    bool LandDrop = true);
 
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
@@ -462,7 +464,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // rollouts can't see it: with a land to play, passing isn't a candidate.
         // Except a last card it has no use for (Restraint.HoldLastLand): that land stays in hand, and isn't a candidate.
         var holdLand = Heuristics.Restraint.HoldLastLand(state, state.ActivePlayer);
-        var landToPlay = _options.Prune && !holdLand && options.Any(x => x is PlayLand);
+        var landToPlay = (_options.Prune || _options.LandDrop) && !holdLand && options.Any(x => x is PlayLand);
+        // A flash creature whose enters trigger answers a spell or ability ("counter target spell") wastes it cast on its
+        // own turn with the stack empty: it waits for something to answer, or the end of the opponent's turn.
+        var holdAnswers = state.StackIsEmpty && state.Priority == state.ActivePlayer;
         for (var i = 0; i < options.Count; i++)
         {
             // Mana abilities on their own only float mana that empties: costs tap for mana as they're paid. Not those payment
@@ -479,6 +484,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 continue;
             // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).
             if (options[i] is CastSpell { } shield && state.Object(shield.Card) is { } shielding && Heuristics.Restraint.Shields(shielding.Card) && !Heuristics.Restraint.UnderThreat(state, state.Priority))
+                continue;
+            if (holdAnswers && options[i] is CastSpell { } answer && state.Object(answer.Card) is { } answering && CardRoles.AnswersTheStack(answering.Card))
                 continue;
             if (seen.Add(Key(state, options[i])))
                 distinct.Add(i);

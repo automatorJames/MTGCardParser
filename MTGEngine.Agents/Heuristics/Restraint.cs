@@ -136,6 +136,17 @@ public static class Restraint
         return lands >= MostManaWanted(state, me);
     }
 
+    /// <summary>
+    /// The mana to keep open on its own turn for a flash creature in hand that answers a spell (<see cref="CardRoles.AnswersTheStack"/>):
+    /// the costliest of those the mana it could make now pays for; 0 with none.
+    /// </summary>
+    public static int OpenFor(GameState state, PlayerId me)
+    {
+        var mana = ManaAvailable(state, me);
+        return state.Player(me).Hand.Select(state.Object).Where(x => x is not null && CardRoles.AnswersTheStack(x.Card))
+            .Select(x => x.Card.ManaCost.ManaValue).Where(x => x <= mana).DefaultIfEmpty(0).Max();
+    }
+
     /// <summary>The most mana any one thing the player's permanents can do costs: an activated ability's mana, a locked door's cost.</summary>
     static int MostManaWanted(GameState state, PlayerId me)
     {

@@ -89,7 +89,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     bool CastsOnMainPhase(GameState state, PlayerId me, CardDefinition card) =>
         !(skipEmptyReanimation && NothingToReanimate(state, me, card)) && CardRoles.Of(card) switch
         {
-            Role.Permanent => !card.IsInstant,
+            Role.Permanent => !card.IsInstant && !CardRoles.AnswersTheStack(card),
             Role.Removal => WorthRemoving(state, me, CardRoles.Reach(card)),
             Role.Sweeper => Behind(state, me),
             Role.Counter or Role.Trick => false,
@@ -270,11 +270,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         int? Best(Func<(int Index, CardDefinition Card), bool> keep) =>
             spells.Where(keep).OrderByDescending(x => x.Card.ManaCost.ManaValue).ThenBy(_ => _rng.Next()).Select(x => (int?)x.Index).FirstOrDefault();
 
-        // An opponent's spell or ability on top: a counterspell for a spell, else a shield for what it threatens (a shield is
-        // left among the spells only when something threatens).
+        // An opponent's spell or ability on top: a counterspell (or a flash creature whose entering counters it) for a
+        // spell, else a shield for what it threatens (a shield is left among the spells only when something threatens).
         if (state.Stack.Count > 0 && state.Stack[^1] is { } top && top.Controller != me)
         {
-            if (top.Kind == StackKind.Spell && Best(x => CardRoles.Of(x.Card) == Role.Counter) is { } counter)
+            if (top.Kind == StackKind.Spell && Best(x => CardRoles.Of(x.Card) == Role.Counter || CardRoles.AnswersTheStack(x.Card)) is { } counter)
                 return counter;
             if (Best(x => Restraint.Shields(x.Card)) is { } shield)
                 return shield;
@@ -283,8 +283,15 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         }
 
         if (mainPhase)
+        {
+            // Holding a flash creature that answers a spell (Restraint.OpenFor): what's cast now leaves its mana open, when
+            // something castable fits beside it.
+            if (Restraint.OpenFor(state, me) is > 0 and var open && Restraint.ManaAvailable(state, me) is var mana
+                && spells.Where(x => CastsOnMainPhase(state, me, x.Card) && x.Card.ManaCost.ManaValue <= mana - open).ToList() is { Count: > 0 } fitting)
+                return Best(x => fitting.Contains(x));
             return curve && Curve(state, me, spells.Where(x => CastsOnMainPhase(state, me, x.Card)).ToList()) is { } fill
                 ? fill : Best(x => CastsOnMainPhase(state, me, x.Card));
+        }
 
         if (!state.StackIsEmpty)
             return _rng.NextDouble() < instantChance / 4 ? Best(x => CardRoles.Of(x.Card) is not (Role.Counter or Role.Sweeper)) : null;
