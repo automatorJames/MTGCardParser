@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { createDuelStore, DuelContext, matOverlay, useDuel, useDuelActions } from './store'
+import { createDuelStore, DuelContext, matOverlay, shown, useDuel, useDuelActions } from './store'
 import { faceOf, scanOf, useCard } from './cards'
 import type { DuelTransport } from './transport'
 import { Battlefield, Hand } from './components/Board'
@@ -43,7 +43,8 @@ export function DuelView({ transport, seat, onExit }: DuelViewProps) {
 }
 
 function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
-  const view = useDuel((s) => s.view)
+  const view = useDuel(shown)
+  const snap = useDuel((s) => s.snap)
   const error = useDuel((s) => s.error)
   const showLog = useDuel((s) => s.ui.showLog)
   const actions = useDuelActions()
@@ -78,6 +79,7 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
         <RailFooter onExit={onExit} onReport={debug ? () => setReporting(true) : undefined} />
       </div>
       <TableArea me={me.id} opponent={opponent.id} />
+      {snap ? <div className="snap-banner">As it was: {snap.line.text}</div> : null}
       <LogPanel />
       <Arrows />
       <ActionMenu />

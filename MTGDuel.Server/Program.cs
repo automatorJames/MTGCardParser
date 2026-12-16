@@ -83,6 +83,29 @@ app.MapGet("/api/reports/{name}", (string name) =>
     name.IndexOfAny(['/', '\\']) < 0 && name.EndsWith(".json") && File.Exists(Path.Combine(settings.ReportsFolder, name))
         ? Results.File(Path.Combine(settings.ReportsFolder, name), "application/json")
         : Results.NotFound());
+// A player's edit of a report they filed (an addressed one opens again), and marking one addressed.
+app.MapPut("/api/reports/{name}", (string name, MTGDuel.Server.Logs.BugReportEdit edit) =>
+{
+    try
+    {
+        return MTGDuel.Server.Logs.BugReports.Edit(settings.ReportsFolder, name, edit) is { } edited ? Results.Ok(edited) : Results.NotFound();
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(ex.Message);
+    }
+});
+app.MapPost("/api/reports/{name}/status", (string name, MTGDuel.Server.ReportStatusBody body) =>
+{
+    try
+    {
+        return MTGDuel.Server.Logs.BugReports.SetStatus(settings.ReportsFolder, name, body.Status, body.Resolution) is { } set ? Results.Ok(set) : Results.NotFound();
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(ex.Message);
+    }
+});
 app.MapGet("/api/cards", (string[] name, CardCatalog cards) => cards.Lookup(name));
 app.MapGet("/api/matches", (MatchRegistry matches) => matches.All.Select(x => x.Status()).ToList());
 // A match started over HTTP (by a script, or by the larger game when a battle begins); clients then join its seats on the hub.
@@ -143,6 +166,9 @@ static IResult SaveDeck(UserDecks mine, string id, UserDeckInput input)
 namespace MTGDuel.Server
 {
     public sealed record DeckTextBody(string Text);
+
+    /// <summary>A report marked addressed (with what was done) or open again.</summary>
+    public sealed record ReportStatusBody(string Status, string Resolution);
 
     /// <summary>The engine build the server plays with, recorded in every game log.</summary>
     public sealed record EngineInfo(string Commit)

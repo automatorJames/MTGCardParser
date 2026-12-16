@@ -40,8 +40,15 @@ public static class BugReportKinds
 /// <summary>A saved report: its file name in the reports folder.</summary>
 public sealed record BugReportSaved(string File, string LogCopy);
 
-/// <summary>A report as the list shows it.</summary>
-public sealed record BugReportSummary(string File, string Title, string Category, string MatchId, int GameNumber, int Turn, DateTime CreatedUtc);
+/// <summary>
+/// A report as the list shows it. <see cref="Status"/>: "open", or "addressed" once the work it asked for is done
+/// (<see cref="Resolution"/> says what was done). Editing an addressed report opens it again.
+/// </summary>
+public sealed record BugReportSummary(string File, string Title, string Category, string MatchId, int GameNumber, int Turn, DateTime CreatedUtc,
+    string Description = null, string Status = BugReports.Open, string Resolution = null, DateTime? UpdatedUtc = null);
+
+/// <summary>A player's changes to a report they filed: its words and its kind.</summary>
+public sealed record BugReportEdit(string Title, string Description, string Category);
 
 /// <summary>
 /// Bug reports bound to the game state they're about: each is one JSON file in the reports folder holding the
@@ -52,6 +59,8 @@ public sealed record BugReportSummary(string File, string Title, string Category
 /// </summary>
 public static class BugReports
 {
+    public const string Open = "open", Addressed = "addressed";
+
     static readonly JsonSerializerOptions Json = EventJson.Options;
 
     public static BugReportSaved Write(string folder, JsonObject report, string matchId, int gameNumber, int turn, string logPath)
@@ -85,8 +94,7 @@ public static class BugReports
             try
             {
                 var node = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-                list.Add(new BugReportSummary(Path.GetFileName(path), (string)node["title"], (string)node["category"], (string)node["position"]?["matchId"],
-                    (int?)node["position"]?["gameNumber"] ?? 0, (int?)node["position"]?["turn"] ?? 0, (DateTime?)node["createdUtc"] ?? File.GetCreationTimeUtc(path)));
+                list.Add(Summary(path, node));
             }
             catch (Exception ex) when (ex is JsonException or IOException or InvalidOperationException or FormatException)
             {
@@ -94,6 +102,57 @@ public static class BugReports
             }
         }
         return list.OrderByDescending(x => x.CreatedUtc).ToList();
+    }
+
+    static BugReportSummary Summary(string path, JsonObject node) =>
+        new(Path.GetFileName(path), (string)node["title"], (string)node["category"], (string)node["position"]?["matchId"],
+            (int?)node["position"]?["gameNumber"] ?? 0, (int?)node["position"]?["turn"] ?? 0, (DateTime?)node["createdUtc"] ?? File.GetCreationTimeUtc(path),
+            (string)node["description"], (string)node["status"] ?? Open, (string)node["resolution"], (DateTime?)node["updatedUtc"]);
+
+    /// <summary>The report file named, if it's one in <paramref name="folder"/> (no paths).</summary>
+    static string PathOf(string folder, string name) =>
+        name.IndexOfAny(['/', '\\']) < 0 && name.EndsWith(".json", StringComparison.Ordinal) && File.Exists(Path.Combine(folder, name)) ? Path.Combine(folder, name) : null;
+
+    /// <summary>
+    /// The player's edit of a report: new words and kind. An addressed report is opened again (what was done no longer
+    /// answers it); its earlier resolution is kept as history. Null when there's no such report.
+    /// </summary>
+    public static BugReportSummary Edit(string folder, string name, BugReportEdit edit)
+    {
+        if (PathOf(folder, name) is not { } path)
+            return null;
+        var kind = BugReportKinds.Parse(edit.Category)
+            ?? throw new ArgumentException($"Choose what kind of report this is: {string.Join(", ", BugReportKinds.All.Select(BugReportKinds.Label))}.");
+        var node = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        node["title"] = string.IsNullOrWhiteSpace(edit.Title) ? "(untitled)" : edit.Title.Trim();
+        node["description"] = edit.Description ?? "";
+        node["category"] = kind;
+        node["updatedUtc"] = DateTime.UtcNow;
+        if ((string)node["status"] == Addressed)
+        {
+            node["status"] = Open;
+            var history = node["history"] as JsonArray ?? [];
+            history.Add(new JsonObject { ["reopenedUtc"] = DateTime.UtcNow, ["resolution"] = (string)node["resolution"] });
+            node["history"] = history;
+            node.Remove("resolution");
+        }
+        File.WriteAllText(path, node.ToJsonString(new JsonSerializerOptions(Json) { WriteIndented = true }), new UTF8Encoding(false));
+        return Summary(path, node);
+    }
+
+    /// <summary>Marks a report addressed (or open again), with what was done.</summary>
+    public static BugReportSummary SetStatus(string folder, string name, string status, string resolution)
+    {
+        if (PathOf(folder, name) is not { } path)
+            return null;
+        if (status is not (Open or Addressed))
+            throw new ArgumentException("A report is open or addressed.");
+        var node = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        node["status"] = status;
+        node["resolution"] = status == Addressed ? resolution : null;
+        node["updatedUtc"] = DateTime.UtcNow;
+        File.WriteAllText(path, node.ToJsonString(new JsonSerializerOptions(Json) { WriteIndented = true }), new UTF8Encoding(false));
+        return Summary(path, node);
     }
 
     public static JsonNode Node<T>(T value) => JsonSerializer.SerializeToNode(value, Json);

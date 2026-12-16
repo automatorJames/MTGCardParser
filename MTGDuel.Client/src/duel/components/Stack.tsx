@@ -1,4 +1,4 @@
-import { sameTarget, useDuel, useDuelActions } from '../store'
+import { sameTarget, useDuel, useDuelActions, shown } from '../store'
 import type { StackItemView } from '../types'
 import { Card } from './Card'
 import { RulesLine } from './Symbols'
@@ -7,7 +7,7 @@ const TALL = 1.395
 
 /** One spell or ability on the stack: the spell's card, or the source's card under a band saying what the ability does. */
 function StackCard({ item, width, top }: { item: StackItemView; width: number; top: boolean }) {
-  const view = useDuel((s) => s.view)
+  const view = useDuel(shown)
   const actions = useDuelActions()
   const object = item.source != null ? view?.objects.find((o) => o.id === item.source) : undefined
   const mine = item.controller === view?.viewer
@@ -45,7 +45,7 @@ function StackCard({ item, width, top }: { item: StackItemView; width: number; t
  * the two battlefields meet.
  */
 export function StackView({ height }: { height: number }) {
-  const stack = useDuel((s) => s.view?.stack)
+  const stack = useDuel((s) => shown(s)?.stack)
   if (!stack?.length) return null
   // Each card under the top shows its name bar; the top card is shown whole. Smaller as the stack grows.
   const peek = 30

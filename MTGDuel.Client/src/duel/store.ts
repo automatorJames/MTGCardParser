@@ -38,7 +38,16 @@ export interface DuelState {
   error: string | null
   /** The playmats' brightness, percent (100: as drawn); kept in this browser. */
   matBrightness: number
+  /** Views as they came, each with the last log line it followed: hovering a log line shows the game as it was then. */
+  views: { last: number; view: SeatView }[]
+  /** The view shown instead of the live one while a log line is hovered, and that line. */
+  snap: { view: SeatView; line: LogLine } | null
 }
+
+/** The view to draw: a hovered log line's moment, else the game as it is. */
+export const shown = (s: DuelState) => s.snap?.view ?? s.view
+
+const KEPT_VIEWS = 400
 
 const freshUi = (ui?: UiState): UiState => ({
   selected: [], attackers: [], blocks: [], blocker: null, menu: null,
@@ -53,6 +62,7 @@ export function createDuelStore(transport: DuelTransport) {
   const store = createStore<DuelState>(() => ({
     view: null, prompt: null, log: [], status: null, stops: null, passMode: 'None', passTurn: 0, ui: freshUi(), error: null,
     matBrightness: Number(localStorage.getItem(MAT_BRIGHTNESS)) || 100,
+    views: [], snap: null,
   }))
   const set = store.setState
   const get = store.getState
@@ -76,7 +86,11 @@ export function createDuelStore(transport: DuelTransport) {
   const actions = {
     transport,
     connect: () => transport.connect({
-      view: (view) => set((s) => ({ view, passMode: s.passMode !== 'None' && view.turn !== s.passTurn ? 'None' : s.passMode })),
+      view: (view) => set((s) => ({
+        view,
+        passMode: s.passMode !== 'None' && view.turn !== s.passTurn ? 'None' : s.passMode,
+        views: [...s.views.slice(-(KEPT_VIEWS - 1)), { last: s.log.length ? s.log[s.log.length - 1].index : -1, view }],
+      })),
       prompt: (prompt) => set({ prompt, ui: freshUi(get().ui) }),
       log: (lines) => set((s) => ({ log: mergeLog(s.log, lines) })),
       status: (status) => set({ status }),
@@ -92,6 +106,12 @@ export function createDuelStore(transport: DuelTransport) {
 
     hover: (hover: UiState['hover']) => ui({ hover }),
     showBig: (big: UiState['big']) => ui({ big }),
+    /** Hovering a log line: the first view sent after it (the game just after it happened); null shows the game as it is. */
+    snapTo: (line: LogLine | null) => {
+      const { views, view } = get()
+      const at = line ? views.find((x) => x.last >= line.index) : undefined
+      set({ snap: line && at && at.view !== view ? { view: at.view, line } : null })
+    },
     setMatBrightness: (percent: number) => {
       set({ matBrightness: percent })
       localStorage.setItem(MAT_BRIGHTNESS, String(percent))

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { faceOf, scanOf, useCard } from '../cards'
-import { sameTarget, useDuel, useDuelActions } from '../store'
+import { sameTarget, useDuel, useDuelActions, shown } from '../store'
 import type { ClockView, ObjectView, PlayerView } from '../types'
 import { Card } from './Card'
 import { ManaSymbol } from './Symbols'
@@ -25,7 +25,7 @@ function Clock({ clock }: { clock: ClockView | null }) {
 const MANA: [keyof PlayerView['pool'], string][] = [['w', '{W}'], ['u', '{U}'], ['b', '{B}'], ['r', '{R}'], ['g', '{G}'], ['c', '{C}']]
 
 export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean }) {
-  const view = useDuel((s) => s.view)
+  const view = useDuel(shown)
   const debug = useDuel((s) => s.status?.debug ?? false)
   const prompt = useDuel((s) => s.prompt)
   const selected = useDuel((s) => s.ui.selected)
@@ -66,7 +66,7 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
 /** The hovered card, large: the full scan where there is one, else our frame. */
 export function Preview() {
   const hover = useDuel((s) => s.ui.hover)
-  const object = useDuel((s) => (s.ui.hover?.object != null ? s.view?.objects.find((o) => o.id === s.ui.hover!.object) : undefined))
+  const object = useDuel((s) => (s.ui.hover?.object != null ? shown(s)?.objects.find((o) => o.id === s.ui.hover!.object) : undefined))
   const name = object && !object.hidden ? object.cardName ?? object.name : hover?.cardName
   const entry = useCard(name)
   const face = faceOf(entry, object?.name ?? hover?.cardName, object?.backFace)

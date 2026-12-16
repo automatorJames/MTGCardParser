@@ -56,6 +56,20 @@
 .choice-tray-zone { font-size: 11px; color: var(--muted); }
 .choice-tray-fate { font-size: 12px; font-weight: 600; color: #9fd5a8; }
 .choice-tray-fate.away { color: #ffb36b; }
+.report-title { display: flex; align-items: center; gap: 8px; }
+.report-drag { flex: 1; cursor: move; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-title button { font-size: 12px; padding: 2px 8px; }
+.report-past { max-height: 240px; overflow-y: auto; margin: 6px 0; border: 1px solid #ffffff22; border-radius: 6px; }
+.report-past table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.report-past th { position: sticky; top: 0; background: #20242c; text-align: left; padding: 4px 6px; }
+.report-past td { padding: 4px 6px; border-top: 1px solid #ffffff11; }
+.report-past tr:not(:first-child):hover td, .report-past tbody tr:hover td { background: #ffffff14; cursor: pointer; }
+.report-past tr.chosen td { background: #d8b24a22; }
+.report-status.open { color: #f0c060; }
+.report-status.addressed { color: #7ccf8a; }
+.report-opened .report-edit { margin-left: 8px; font-size: 12px; padding: 1px 8px; }
+.bug-report input[readonly], .bug-report textarea[readonly] { opacity: 0.8; }
+.snap-banner { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 45; padding: 4px 14px; border-radius: 6px; background: #3a2e14ee; border: 1px solid #d8b24a; color: #f3e3b5; font-size: 13px; pointer-events: none; }
 .big-preview { position: fixed; z-index: 60; pointer-events: none; height: min(80vh, 900px); border-radius: 18px; box-shadow: 0 8px 40px #000; }
 .bug-report .modal-title { cursor: move; }
 .discard-confirm { display: flex; gap: 8px; align-items: center; justify-content: flex-end; color: #ffb36b; }

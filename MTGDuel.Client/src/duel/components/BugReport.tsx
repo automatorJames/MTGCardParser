@@ -1,7 +1,14 @@
-import { useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { useDuel, useDuelActions } from '../store'
 import { REPORT_KINDS, type ReportKind } from '../reportKinds'
 
+/** A report filed earlier, as the server lists it. */
+interface PastReport {
+  file: string; title: string; category: string; description: string | null; createdUtc: string
+  status: 'open' | 'addressed'; resolution: string | null; updatedUtc: string | null
+}
+
+const when = (utc: string) => new Date(utc).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 /**
  * Filing a bug from the duel screen (debug matches). The server saves it with the game exactly as it is now — the
@@ -20,9 +27,11 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   const kind = REPORT_KINDS.find((k) => k.key === category)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [opened, setOpened] = useState<PastReport | null>(null)
+  const [editing, setEditing] = useState(false)
   // Cancel with words written asks first; clicking outside does nothing.
   const [confirming, setConfirming] = useState(false)
-  const dirty = !!(title.trim() || description.trim())
+  const dirty = (!opened || editing) && !!(title.trim() || description.trim())
   const cancel = () => (dirty ? setConfirming(true) : onClose())
   // Dragged by its title to see what's under it; it opens in the middle.
   const [offset, setOffset] = useState({ x: 0, y: 0 })
@@ -50,7 +59,40 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
     localTime: new Date().toString(),
   }))
 
+  // Reports filed before: a table under "Past reports"; one picked fills the dialog read-only, ✎ makes it editable, and
+  // saving an addressed one opens it again.
+  const [past, setPast] = useState<PastReport[] | null>(null)
+  const [showPast, setShowPast] = useState(false)
+  const readOnly = !!opened && !editing
+  useEffect(() => {
+    if (showPast && past === null) fetch('/api/reports').then((x) => x.json()).then(setPast).catch(() => setPast([]))
+  }, [showPast, past])
+  const open = (report: PastReport) => {
+    setOpened(report); setEditing(false); setShowPast(false); setError(null)
+    setTitle(report.title ?? ''); setDescription(report.description ?? '')
+    setCategory((REPORT_KINDS.find((k) => k.key === report.category)?.key ?? null) as ReportKind | null)
+  }
+  const fresh = () => { setOpened(null); setEditing(false); setTitle(''); setDescription(''); setCategory(null); setError(null) }
+  const saveEdit = async () => {
+    if (!opened || !category) return
+    setSending(true)
+    setError(null)
+    try {
+      const response = await fetch(`/api/reports/${encodeURIComponent(opened.file)}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, description, category }),
+      })
+      if (!response.ok) throw new Error(await response.text())
+      const saved = (await response.json()) as PastReport
+      setOpened(saved); setEditing(false); setPast(null)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSending(false)
+    }
+  }
+
   const send = async () => {
+    if (opened) { await saveEdit(); return }
     if (!category) {
       setError('Choose what kind of report this is.')
       return
@@ -73,22 +115,56 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
           e.stopPropagation()
           if (e.key === 'Escape') { e.preventDefault(); cancel(); return }
           // Alt+1/2/3 picks a kind from anywhere in the dialog.
-          const picked = e.altKey ? REPORT_KINDS.find((k) => k.keyHint === e.key) : undefined
+          const picked = e.altKey && !readOnly ? REPORT_KINDS.find((k) => k.keyHint === e.key) : undefined
           if (picked) { e.preventDefault(); setCategory(picked.key); setError(null) }
         }}>
-        <div className="modal-title" title="Drag to move" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={() => { drag.current = null }}>Report an issue</div>
-        <div className="hint">Saved with the game exactly as it is now{context.hoveredName ? `, and the card you were pointing at (${context.hoveredName})` : ''}.</div>
+        <div className="modal-title report-title">
+          <span className="report-drag" title="Drag to move" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={() => { drag.current = null }}>
+            {opened ? opened.title || '(untitled)' : 'Report an issue'}
+          </span>
+          {opened ? <button className="report-new" onClick={fresh}>New report</button> : null}
+          <button className={`report-past-toggle${showPast ? ' open' : ''}`} onClick={() => setShowPast(!showPast)}>Past reports ▾</button>
+        </div>
+        {showPast ? (
+          <div className="report-past">
+            {past === null ? <div className="hint">Loading…</div> : past.length === 0 ? <div className="hint">No reports yet.</div> : (
+              <table>
+                <thead><tr><th>Filed</th><th>Kind</th><th>Title</th><th>Status</th></tr></thead>
+                <tbody>
+                  {past.map((x) => (
+                    <tr key={x.file} className={opened?.file === x.file ? 'chosen' : ''} onClick={() => open(x)} title={x.resolution ?? undefined}>
+                      <td>{when(x.createdUtc)}</td>
+                      <td>{REPORT_KINDS.find((k) => k.key === x.category)?.label ?? x.category}</td>
+                      <td>{x.title}</td>
+                      <td className={`report-status ${x.status}`}>{x.status === 'addressed' ? 'Addressed' : 'Open'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        ) : null}
+        {opened ? (
+          <div className="hint report-opened">
+            Filed {when(opened.createdUtc)}{opened.updatedUtc ? `, edited ${when(opened.updatedUtc)}` : ''} · <span className={`report-status ${opened.status}`}>{opened.status === 'addressed' ? 'Addressed' : 'Open'}</span>
+            {opened.resolution ? <> — {opened.resolution}</> : null}
+            {readOnly ? <button className="report-edit" title="Edit this report" onClick={() => setEditing(true)}>✎ Edit</button> : null}
+            {editing && opened.status === 'addressed' ? <div>Saving your changes opens it again.</div> : null}
+          </div>
+        ) : (
+          <div className="hint">Saved with the game exactly as it is now{context.hoveredName ? `, and the card you were pointing at (${context.hoveredName})` : ''}.</div>
+        )}
         <div className="report-kinds" role="radiogroup" aria-label="Kind of report">
           {REPORT_KINDS.map((k) => (
-            <button key={k.key} type="button" role="radio" aria-checked={category === k.key} title={`Alt+${k.keyHint}`}
+            <button key={k.key} type="button" role="radio" aria-checked={category === k.key} title={`Alt+${k.keyHint}`} disabled={readOnly}
               className={`report-kind${category === k.key ? ' chosen' : ''}`} onClick={() => { setCategory(k.key); setError(null) }}>
               <span className="report-kind-label">{k.label}</span>
               <span className="report-kind-hint">{k.hint}</span>
             </button>
           ))}
         </div>
-        <input autoFocus placeholder="In a few words" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <textarea rows={7} placeholder={kind?.placeholder ?? 'What happened, and what you expected instead'} value={description} onChange={(e) => setDescription(e.target.value)}
+        <input autoFocus placeholder="In a few words" readOnly={readOnly} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <textarea rows={7} readOnly={readOnly} placeholder={kind?.placeholder ?? 'What happened, and what you expected instead'} value={description} onChange={(e) => setDescription(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void send() }} />
         {error ? <div className="error-text">{error}</div> : null}
         {confirming ? (
@@ -99,8 +175,12 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
           </div>
         ) : null}
         <div className="modal-buttons">
-          <button onClick={cancel}>Cancel</button>
-          <button className="primary" disabled={sending || !category || (!title.trim() && !description.trim())} onClick={() => void send()} title="Ctrl+Enter">{sending ? 'Saving' : 'Save report'}</button>
+          <button onClick={cancel}>{readOnly ? 'Close' : 'Cancel'}</button>
+          {readOnly ? null : (
+            <button className="primary" disabled={sending || !category || (!title.trim() && !description.trim())} onClick={() => void send()} title="Ctrl+Enter">
+              {sending ? 'Saving' : opened ? 'Save changes' : 'Save report'}
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -18,10 +18,10 @@ export function LogPanel() {
   return (
     <div className="log-panel">
       <div className="rail-heading">Game log <button className="link" onClick={actions.toggleLog}>hide</button></div>
-      <div className="log-lines">
+      <div className="log-lines" onMouseLeave={() => actions.snapTo(null)}>
         {log.map((line) => (
           <div key={line.index} className={`log-line log-${line.kind}`}
-            onMouseEnter={() => line.objects?.length ? actions.hover({ object: line.objects[0] }) : undefined}
+            onMouseEnter={() => { actions.snapTo(line); if (line.objects?.length) actions.hover({ object: line.objects[0] }) }}
             onMouseLeave={() => actions.hover(null)}>
             {line.kind === 'turn' ? <b>{line.text}</b> : line.text}
           </div>

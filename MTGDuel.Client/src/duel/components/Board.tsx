@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { sameTarget, useDuel, useDuelActions, type UiState } from '../store'
+import { sameTarget, useDuel, useDuelActions, type UiState, shown } from '../store'
 import type { ObjectView, PromptView } from '../types'
 import { Card, type Highlight } from './Card'
 
@@ -125,8 +125,8 @@ function Row({ groups, attached, width }: { groups: ObjectView[][]; attached: Ma
 
 /** One player's half of the table, in two centred rows. The opponent's is mirrored: their lands at the far edge. */
 export function Battlefield({ player, mirrored }: { player: number; mirrored: boolean }) {
-  const objects = useDuel((s) => s.view?.objects)
-  const priority = useDuel((s) => s.view && !s.view.over && s.view.priorityPlayer === player)
+  const objects = useDuel((s) => shown(s)?.objects)
+  const priority = useDuel((s) => { const v = shown(s); return !!v && !v.over && v.priorityPlayer === player })
   const mine = useMemo(() => (objects ?? []).filter((o) => o.zone === 'Battlefield' && o.controller === player && !o.phasedOut), [objects, player])
   const { lands, front, attached } = rows(mine)
   const box = useRef<HTMLDivElement>(null)
@@ -158,7 +158,7 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
 
 /** The hand: cards as tall as the pane (its height is the player's to drag), overlapping when there are too many to fit. */
 export function Hand({ player, height }: { player: number; height: number }) {
-  const view = useDuel((s) => s.view)
+  const view = useDuel(shown)
   const ids = view?.players.find((p) => p.id === player)?.hand ?? []
   const cards = ids.map((id) => view?.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x)
   const box = useRef<HTMLDivElement>(null)
