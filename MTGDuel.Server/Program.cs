@@ -19,6 +19,9 @@ if (args is ["audit", ..])
 var builder = WebApplication.CreateBuilder(args);
 // As the MTGDuel Windows service (Service/README.md): started and stopped by Windows, logging to the event log. A no-op otherwise.
 builder.Host.UseWindowsService(o => o.ServiceName = "MTGDuel");
+// Stopping doesn't wait out the open connections (a page's live connection kept it up for the default 30 s, holding
+// its files against a publish): matches are saved as they go and resume, so there's nothing to drain.
+builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(3));
 var settings = builder.Configuration.GetSection("Duel").Get<DuelSettings>() ?? new DuelSettings();
 settings.ResolveAgainst(builder.Environment.ContentRootPath);
 
