@@ -67,6 +67,17 @@
 .report-past tr.chosen td { background: #d8b24a22; }
 .report-status.open { color: #f0c060; }
 .report-status.addressed { color: #7ccf8a; }
+.report-status.reopened { color: #f08a5a; }
+.report-status.notabug { color: #9aa3b0; }
+.report-status-edit { display: flex; flex-direction: column; gap: 6px; margin: 4px 0; }
+.report-status-choices { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.report-status-choices > span { opacity: 0.7; margin-right: 4px; }
+.report-status-choice { font-size: 12px; padding: 2px 10px; border-radius: 12px; }
+.report-status-choice.chosen { outline: 2px solid #d8b24a; }
+.report-status-choice.reopened.chosen { outline-color: #f08a5a; }
+.report-status-choice.addressed.chosen { outline-color: #7ccf8a; }
+.report-status-choice.notabug.chosen { outline-color: #9aa3b0; }
+.report-reopen-note { font-size: 13px; }
 .report-opened .report-edit { margin-left: 8px; font-size: 12px; padding: 1px 8px; }
 .bug-report input[readonly], .bug-report textarea[readonly] { opacity: 0.8; }
 .snap-banner { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 45; padding: 4px 14px; border-radius: 6px; background: #3a2e14ee; border: 1px solid #d8b24a; color: #f3e3b5; font-size: 13px; pointer-events: none; }

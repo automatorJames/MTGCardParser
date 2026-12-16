@@ -5,8 +5,15 @@ import { REPORT_KINDS, type ReportKind } from '../reportKinds'
 /** A report filed earlier, as the server lists it. */
 interface PastReport {
   file: string; title: string; category: string; description: string | null; createdUtc: string
-  status: 'open' | 'addressed'; resolution: string | null; updatedUtc: string | null
+  status: ReportStatus; resolution: string | null; updatedUtc: string | null; reopenNote: string | null
 }
+
+type ReportStatus = 'open' | 'reopened' | 'addressed' | 'notabug'
+
+/** The statuses, as the dialog names them: open and reopened are the player's to work; addressed and not a bug are closed. */
+const STATUS_LABELS: Record<ReportStatus, string> = { open: 'Open', reopened: 'Reopened', addressed: 'Addressed', notabug: 'Not a bug' }
+const closed = (status: ReportStatus) => status === 'addressed' || status === 'notabug'
+const statusLabel = (status: string) => STATUS_LABELS[status as ReportStatus] ?? status
 
 const when = (utc: string) => new Date(utc).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
@@ -29,6 +36,18 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   const [error, setError] = useState<string | null>(null)
   const [opened, setOpened] = useState<PastReport | null>(null)
   const [editing, setEditing] = useState(false)
+  // In the edit: the status the report will have (a closed one defaults to reopened) and the note reopening may carry.
+  const [status, setStatus] = useState<ReportStatus>('open')
+  const [note, setNote] = useState('')
+  const edit = () => {
+    if (!opened) return
+    setEditing(true)
+    setStatus(closed(opened.status) ? 'reopened' : opened.status)
+    setNote(opened.status === 'reopened' ? opened.reopenNote ?? '' : '')
+  }
+  // Reopened is offered for a closed report (or one already reopened); open isn't, for those (reopened says more).
+  const statusChoices = (Object.keys(STATUS_LABELS) as ReportStatus[]).filter((x) =>
+    !opened ? false : x === 'reopened' ? closed(opened.status) || opened.status === 'reopened' : x === 'open' ? !closed(opened.status) && opened.status !== 'reopened' : true)
   // Cancel with words written asks first; clicking outside does nothing.
   const [confirming, setConfirming] = useState(false)
   const dirty = (!opened || editing) && !!(title.trim() || description.trim())
@@ -79,7 +98,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
     setError(null)
     try {
       const response = await fetch(`/api/reports/${encodeURIComponent(opened.file)}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, description, category }),
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, description, category, status, note: status === 'reopened' ? note : null }),
       })
       if (!response.ok) throw new Error(await response.text())
       const saved = (await response.json()) as PastReport
@@ -136,7 +155,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
                       <td>{when(x.createdUtc)}</td>
                       <td>{REPORT_KINDS.find((k) => k.key === x.category)?.label ?? x.category}</td>
                       <td>{x.title}</td>
-                      <td className={`report-status ${x.status}`}>{x.status === 'addressed' ? 'Addressed' : 'Open'}</td>
+                      <td className={`report-status ${x.status}`}>{statusLabel(x.status)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -146,10 +165,10 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
         ) : null}
         {opened ? (
           <div className="hint report-opened">
-            Filed {when(opened.createdUtc)}{opened.updatedUtc ? `, edited ${when(opened.updatedUtc)}` : ''} · <span className={`report-status ${opened.status}`}>{opened.status === 'addressed' ? 'Addressed' : 'Open'}</span>
+            Filed {when(opened.createdUtc)}{opened.updatedUtc ? `, edited ${when(opened.updatedUtc)}` : ''} · <span className={`report-status ${opened.status}`}>{statusLabel(opened.status)}</span>
             {opened.resolution ? <> — {opened.resolution}</> : null}
-            {readOnly ? <button className="report-edit" title="Edit this report" onClick={() => setEditing(true)}>✎ Edit</button> : null}
-            {editing && opened.status === 'addressed' ? <div>Saving your changes opens it again.</div> : null}
+            {opened.status === 'reopened' && opened.reopenNote ? <> — “{opened.reopenNote}”</> : null}
+            {readOnly ? <button className="report-edit" title="Edit this report" onClick={edit}>✎ Edit</button> : null}
           </div>
         ) : (
           <div className="hint">Saved with the game exactly as it is now{context.hoveredName ? `, and the card you were pointing at (${context.hoveredName})` : ''}.</div>
@@ -166,6 +185,21 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
         <input autoFocus placeholder="In a few words" readOnly={readOnly} value={title} onChange={(e) => setTitle(e.target.value)} />
         <textarea rows={7} readOnly={readOnly} placeholder={kind?.placeholder ?? 'What happened, and what you expected instead'} value={description} onChange={(e) => setDescription(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void send() }} />
+        {editing && opened ? (
+          <div className="report-status-edit">
+            <div className="report-status-choices" role="radiogroup" aria-label="Status">
+              <span>Status</span>
+              {statusChoices.map((x) => (
+                <button key={x} type="button" role="radio" aria-checked={status === x} className={`report-status-choice ${x}${status === x ? ' chosen' : ''}`} onClick={() => setStatus(x)}>
+                  {STATUS_LABELS[x]}
+                </button>
+              ))}
+            </div>
+            {status === 'reopened' ? (
+              <textarea rows={2} className="report-reopen-note" placeholder="Why it isn't addressed (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+            ) : null}
+          </div>
+        ) : null}
         {error ? <div className="error-text">{error}</div> : null}
         {confirming ? (
           <div className="discard-confirm">

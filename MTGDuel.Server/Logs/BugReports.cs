@@ -41,14 +41,18 @@ public static class BugReportKinds
 public sealed record BugReportSaved(string File, string LogCopy);
 
 /// <summary>
-/// A report as the list shows it. <see cref="Status"/>: "open", or "addressed" once the work it asked for is done
-/// (<see cref="Resolution"/> says what was done). Editing an addressed report opens it again.
+/// A report as the list shows it. <see cref="Status"/>: "open"; "addressed" once the work it asked for is done
+/// (<see cref="Resolution"/> says what was done); "notabug" when looked into and nothing needed changing (the resolution
+/// says why); "reopened" when the player finds an addressed one isn't, with an optional <see cref="ReopenNote"/>.
 /// </summary>
 public sealed record BugReportSummary(string File, string Title, string Category, string MatchId, int GameNumber, int Turn, DateTime CreatedUtc,
-    string Description = null, string Status = BugReports.Open, string Resolution = null, DateTime? UpdatedUtc = null);
+    string Description = null, string Status = BugReports.Open, string Resolution = null, DateTime? UpdatedUtc = null, string ReopenNote = null);
 
-/// <summary>A player's changes to a report they filed: its words and its kind.</summary>
-public sealed record BugReportEdit(string Title, string Description, string Category);
+/// <summary>
+/// A player's changes to a report they filed: its words, its kind, and optionally its status (with a note when reopening).
+/// No status: an addressed or not-a-bug report the player edits is reopened, an open one stays as it is.
+/// </summary>
+public sealed record BugReportEdit(string Title, string Description, string Category, string Status = null, string Note = null);
 
 /// <summary>
 /// Bug reports bound to the game state they're about: each is one JSON file in the reports folder holding the
@@ -59,7 +63,13 @@ public sealed record BugReportEdit(string Title, string Description, string Cate
 /// </summary>
 public static class BugReports
 {
-    public const string Open = "open", Addressed = "addressed";
+    public const string Open = "open", Addressed = "addressed", NotABug = "notabug", Reopened = "reopened";
+
+    /// <summary>Every status, in the order the dialog offers them.</summary>
+    public static readonly IReadOnlyList<string> Statuses = [Open, Reopened, Addressed, NotABug];
+
+    /// <summary>Whether a report in <paramref name="status"/> has been closed (worked, or judged not a bug).</summary>
+    public static bool Closed(string status) => status is Addressed or NotABug;
 
     static readonly JsonSerializerOptions Json = EventJson.Options;
 
@@ -107,7 +117,7 @@ public static class BugReports
     static BugReportSummary Summary(string path, JsonObject node) =>
         new(Path.GetFileName(path), (string)node["title"], (string)node["category"], (string)node["position"]?["matchId"],
             (int?)node["position"]?["gameNumber"] ?? 0, (int?)node["position"]?["turn"] ?? 0, (DateTime?)node["createdUtc"] ?? File.GetCreationTimeUtc(path),
-            (string)node["description"], (string)node["status"] ?? Open, (string)node["resolution"], (DateTime?)node["updatedUtc"]);
+            (string)node["description"], (string)node["status"] ?? Open, (string)node["resolution"], (DateTime?)node["updatedUtc"], (string)node["reopenNote"]);
 
     /// <summary>The report file named, if it's one in <paramref name="folder"/> (no paths).</summary>
     static string PathOf(string folder, string name) =>
@@ -128,28 +138,50 @@ public static class BugReports
         node["description"] = edit.Description ?? "";
         node["category"] = kind;
         node["updatedUtc"] = DateTime.UtcNow;
-        if ((string)node["status"] == Addressed)
-        {
-            node["status"] = Open;
-            var history = node["history"] as JsonArray ?? [];
-            history.Add(new JsonObject { ["reopenedUtc"] = DateTime.UtcNow, ["resolution"] = (string)node["resolution"] });
-            node["history"] = history;
-            node.Remove("resolution");
-        }
+        var was = (string)node["status"] ?? Open;
+        var status = edit.Status is null ? Closed(was) ? Reopened : was
+            : Statuses.Contains(edit.Status) ? edit.Status : throw new ArgumentException($"A report's status is one of: {string.Join(", ", Statuses)}.");
+        if (status == Reopened && !Closed(was) && was != Reopened)
+            throw new ArgumentException("Only an addressed report, or one marked not a bug, can be reopened.");
+        Move(node, was, status, note: edit.Note, resolution: null);
         File.WriteAllText(path, node.ToJsonString(new JsonSerializerOptions(Json) { WriteIndented = true }), new UTF8Encoding(false));
         return Summary(path, node);
     }
 
-    /// <summary>Marks a report addressed (or open again), with what was done.</summary>
+    /// <summary>
+    /// A report's status from <paramref name="was"/> to <paramref name="status"/>. Leaving a closed status keeps what was
+    /// said then under "history"; reopening keeps the player's note (none clears it); closing records the resolution.
+    /// </summary>
+    static void Move(JsonObject node, string was, string status, string note, string resolution)
+    {
+        if (Closed(was) && !Closed(status))
+        {
+            var history = node["history"] as JsonArray ?? [];
+            history.Add(new JsonObject { ["fromStatus"] = was, ["toStatus"] = status, ["atUtc"] = DateTime.UtcNow, ["resolution"] = (string)node["resolution"], ["note"] = status == Reopened && !string.IsNullOrWhiteSpace(note) ? note.Trim() : null });
+            node["history"] = history;
+            node.Remove("resolution");
+        }
+        if (status == Reopened)
+        {
+            if (was != Reopened || note is not null)
+                node["reopenNote"] = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        }
+        else
+            node.Remove("reopenNote");
+        if (Closed(status) && resolution is not null)
+            node["resolution"] = resolution;
+        node["status"] = status;
+    }
+
+    /// <summary>Sets a report's status (addressed or not a bug with what was done or why; reopened with a note).</summary>
     public static BugReportSummary SetStatus(string folder, string name, string status, string resolution)
     {
         if (PathOf(folder, name) is not { } path)
             return null;
-        if (status is not (Open or Addressed))
-            throw new ArgumentException("A report is open or addressed.");
+        if (!Statuses.Contains(status))
+            throw new ArgumentException($"A report's status is one of: {string.Join(", ", Statuses)}.");
         var node = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-        node["status"] = status;
-        node["resolution"] = status == Addressed ? resolution : null;
+        Move(node, (string)node["status"] ?? Open, status, note: status == Reopened ? resolution : null, resolution: Closed(status) ? resolution : null);
         node["updatedUtc"] = DateTime.UtcNow;
         File.WriteAllText(path, node.ToJsonString(new JsonSerializerOptions(Json) { WriteIndented = true }), new UTF8Encoding(false));
         return Summary(path, node);
