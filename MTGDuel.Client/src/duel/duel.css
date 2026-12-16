@@ -129,6 +129,8 @@
   font-family: Georgia, 'Times New Roman', serif; font-size: calc(6.2cqw * var(--fit)); line-height: 1.18;
 }
 .card-text p { margin: 0 0 0.35em; }
+.card-text-pip { display: flex; align-items: center; justify-content: center; }
+.card-text-pip .mana-symbol { width: 30cqw; height: 30cqw; font-size: 20cqw; }
 .card-text .reminder { color: #333; }
 .card-text .flavor { font-style: italic; color: #333; border-top: 1px solid rgba(0, 0, 0, 0.2); padding-top: 0.25em; }
 .card-pt, .card-loyalty {

@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useRef, type MouseEvent } from 'react'
 import { artOf, faceOf, useCard } from '../cards'
 import type { CardEntry, CardFace, ObjectView } from '../types'
-import { ManaCost, RulesText } from './Symbols'
+import { ManaCost, ManaSymbol, RulesText } from './Symbols'
 
 export type Highlight = 'playable' | 'mana' | 'candidate' | 'selected' | 'attacker' | 'blocker' | 'pending' | 'dim' | null
 
@@ -112,11 +112,19 @@ function TextBox({ face, object }: { face: CardFace | undefined; object?: Object
       el.style.setProperty('--fit', String(scale))
     }
   }, [text, face?.flavorText])
+  const pip = basicPip(face)
+  if (pip) return <div className="card-text card-text-pip"><ManaSymbol symbol={pip} /></div>
   return (
     <div className="card-text" ref={box}>
       <RulesText text={text} flavor={face?.flavorText} />
     </div>
   )
+}
+
+/** A basic land whose whole text is its mana ability ("({T}: Add {G}.)") shows that mana's symbol instead. */
+export function basicPip(face: Pick<CardFace, 'typeLine' | 'oracleText'> | undefined): string | null {
+  if (!face?.typeLine?.startsWith('Basic') || !face.typeLine.includes('Land')) return null
+  return /^\(?\{T\}: Add (\{[WUBRGC]\})\.\)?$/.exec(face.oracleText?.trim() ?? '')?.[1] ?? null
 }
 
 function Stats({ object, face }: { object?: ObjectView; face: CardFace | undefined }) {
