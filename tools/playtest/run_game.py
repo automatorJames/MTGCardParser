@@ -9,6 +9,8 @@ stops the playtest, and prints what it cost and which reports it filed.
     run_game.py [--games N] [--model claude-sonnet-5-5] [--effort medium] [--max-cost 8] [--duel URL] [--harness URL]
 """
 import argparse
+import concurrent.futures
+import threading
 import json
 import os
 import random
@@ -61,7 +63,7 @@ def pick_decks(duel):
     return random.choice(decks), random.choice(decks)
 
 
-def play_one(args):
+def play_one(args, say=print):
     mine, theirs = pick_decks(args.duel)
     setup = {
         "seats": [
@@ -81,7 +83,7 @@ def play_one(args):
     script = os.path.join(HERE, "duel.py").replace("\\", "/")
     with open(os.path.join(folder, "duel"), "w", encoding="utf-8", newline="\n") as f:
         f.write(f'#!/bin/sh\nexec "{python}" -I -X utf8 "{script}" "$@"\n')
-    print(f"Match {match}: {mine['name']} vs {theirs['name']} (Search); folder {folder}", flush=True)
+    say(f"Match {match}: {mine['name']} vs {theirs['name']} (Search); folder {folder}", flush=True)
 
     task = call("POST", f"{args.harness}/api/tasks", {
         "prompt": PROMPT.format(mine=mine["name"], theirs=theirs["name"]),
@@ -94,25 +96,26 @@ def play_one(args):
         "maxCostUsd": args.max_cost,
         "caller": "mtg-playtest",
     })
-    print(f"Harness task {task['id']} started.", flush=True)
+    say(f"Harness task {task['id']} started.", flush=True)
     started = time.time()
     while True:
         done = call("GET", f"{args.harness}/api/tasks/{task['id']}/wait?seconds=120", timeout=180)
         if done["status"] not in ("queued", "running"):
             break
         status = next((x for x in call("GET", f"{args.duel}/api/matches") if x.get("id") == match), {})
-        print(f"  {int(time.time() - started)}s, ${done.get('costUsd') or 0:.2f}, match {status.get('phase', 'gone')}", flush=True)
+        say(f"  {int(time.time() - started)}s, ${done.get('costUsd') or 0:.2f}, match {status.get('phase', 'gone')}", flush=True)
     call("POST", f"{args.duel}/api/matches/{match}/playtest/0?mode=stop")
-    print(f"Task {done['status']} after {int(time.time() - started)}s, ${done.get('costUsd') or 0:.2f}"
+    say(f"Task {done['status']} after {int(time.time() - started)}s, ${done.get('costUsd') or 0:.2f}"
           + (f": {done.get('error')}" if done.get("error") else ""), flush=True)
     if done.get("resultText"):
-        print(done["resultText"], flush=True)
+        say(done["resultText"], flush=True)
     return done
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--games", type=int, default=1)
+    parser.add_argument("--parallel", type=int, default=1, help="games played at once")
     parser.add_argument("--model", default="claude-sonnet-5-5")
     parser.add_argument("--effort", default="high")
     parser.add_argument("--max-cost", type=float, default=8)
@@ -122,12 +125,28 @@ def main():
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     stop = os.path.join(HERE, "STOP")
-    for game in range(args.games):
+    lock = threading.Lock()
+
+    def one(game):
+        # Each game's lines are tagged with its number, so games run side by side stay readable.
+        def say(text="", flush=True):
+            with lock:
+                for line in str(text).splitlines() or [""]:
+                    print(f"[{game + 1}] {line}" if args.parallel > 1 else line, flush=True)
         if os.path.exists(stop):
-            print("STOP file found: no more games.")
-            break
-        print(f"Game {game + 1} of {args.games}", flush=True)
-        play_one(args)
+            say("STOP file found: no more games.")
+            return
+        say(f"Game {game + 1} of {args.games}")
+        try:
+            play_one(args, say)
+        except Exception as error:
+            say(f"Game failed: {error}")
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.parallel)) as pool:
+        for game in range(args.games):
+            pool.submit(one, game)
+            # Staggered, so two games don't pick decks and start matches at the same moment.
+            time.sleep(5 if args.parallel > 1 else 0)
 
 
 if __name__ == "__main__":
