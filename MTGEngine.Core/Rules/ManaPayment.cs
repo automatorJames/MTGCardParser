@@ -822,12 +822,16 @@ public static class ManaPayment
     /// </summary>
     static ImmutableList<(Source Source, Color? Color)> WithFilters(GameState state, PlayerId player, ManaCost cost, ManaPool pool, ImmutableList<Source> sources)
     {
-        var filters = FilterSources(state, player).Where(f => sources.All(s => s.Id != f.Id)).Take(4).ToList();
+        // (Mystic Gate taps for {c} too: used as a filter, it isn't also one of the sources; each of its mixes is a filter of its own, one at a time.)
+        var filters = FilterSources(state, player).Take(6).ToList();
         if (filters.Count == 0)
             return null;
         foreach (var mask in Enumerable.Range(1, (1 << filters.Count) - 1).OrderBy(m => System.Numerics.BitOperations.PopCount((uint)m)))
         {
             var chosen = filters.Where((_, i) => (mask & (1 << i)) != 0).ToList();
+            if (chosen.Select(f => f.Id).Distinct().Count() < chosen.Count)
+                continue;
+            var others = sources.Where(s => chosen.All(f => f.Id != s.Id)).ToImmutableList();
             var made = pool;
             foreach (var mana in chosen.SelectMany(f => f.Mixed))
                 made = mana is { } c ? made.Add(c) : made.AddColorless();
@@ -858,12 +862,12 @@ public static class ManaPayment
             }
             // The filters' own costs, from the sources.
             remaining.AddRange(chosen.SelectMany(f => Requirements(f.Input)));
-            if (remaining.Count > sources.Sum(x => x.Total))
+            if (remaining.Count > others.Sum(x => x.Total))
                 continue;
-            var used = new bool[sources.Count];
+            var used = new bool[others.Count];
             var plan = new List<(Source, Color?)>();
             var ordered = remaining.OrderBy(x => x.Length).ToList();
-            if (Assign(ordered, 0, sources, used, plan, new int[ordered.Count], []))
+            if (Assign(ordered, 0, others, used, plan, new int[ordered.Count], []))
                 return [.. plan, .. chosen.Select(f => (f, (Color?)null))];
         }
         return null;
@@ -886,14 +890,23 @@ public static class ManaPayment
             {
                 if (ability.Costs.Count != 2 || ability.Costs.OfType<TapSelf>().Count() != 1 || ability.Costs.OfType<PayMana>().FirstOrDefault() is not { } pay)
                     continue;
-                if (ability.Effect is not AddMana { Options: [ManaAmount { Count: null, Symbols: var symbols }] })
+                // "Add {w}{w}, {w}{u}, or {u}{u}" (Mystic Gate): each mix.
+                if (ability.Effect is not AddMana { Options: { Count: > 0 } options } || !options.All(o => o is ManaAmount { Count: null }))
                     continue;
-                var made = symbols.Select(SymbolColor).ToList();
                 var input = ManaCost.Parse(string.Concat(pay.Symbols));
-                if (!made.All(x => x.Known) || made.Count <= input.ManaValue || input.HasAlternatives || input.Snow > 0)
+                if (input.HasAlternatives || input.Snow > 0)
                     continue;
-                yield return new Source(obj.Id, [made[0].Color], made.Count, Mixed: [.. made.Select(x => x.Color)], Input: input);
-                break;
+                var any = false;
+                foreach (var option in options.Cast<ManaAmount>())
+                {
+                    var made = option.Symbols.Select(SymbolColor).ToList();
+                    if (!made.All(x => x.Known) || made.Count <= input.ManaValue)
+                        continue;
+                    any = true;
+                    yield return new Source(obj.Id, [made[0].Color], made.Count, Mixed: [.. made.Select(x => x.Color)], Input: input);
+                }
+                if (any)
+                    break;
             }
         }
     }
