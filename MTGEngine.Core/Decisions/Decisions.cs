@@ -41,6 +41,9 @@ public sealed record YesNo(PlayerId Player, string Prompt) : Decision(Player, Pr
 
     /// <summary>Whether this asks the player to pay a ward cost for their own spell or ability (an interface may pay it for them).</summary>
     public bool Ward { get; init; }
+
+    /// <summary>The life a yes costs ("pay 4 life to keep …", "have it deal 5 damage to you"), when it costs life.</summary>
+    public int LifeCost { get; init; }
 }
 
 /// <summary>A choice among named options: modes, "choose a color".</summary>

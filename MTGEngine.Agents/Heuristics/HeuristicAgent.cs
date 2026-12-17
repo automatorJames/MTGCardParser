@@ -39,6 +39,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseBlockers blockers => new DecisionResponse(Blocks: Block(state, blockers)),
             YesNo keep when keep.Prompt.StartsWith(Game.KeepPrompt) => new DecisionResponse(Yes: !mulligan || Mulligans.Keep(state, keep, mulliganColors)),
             YesNo { Source: { } asking } when Restraint.ReflexOnlyAtOwn(state, decision.Player, asking) => new DecisionResponse(Yes: false),
+            // Life it can't spare: paying 4 life for Sylvan Library's second card at 4 life loses the game.
+            YesNo { LifeCost: > 0 } paying when paying.LifeCost >= state.Player(decision.Player).Life => new DecisionResponse(Yes: false),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
             ChooseOne name when nameCards && name.Prompt.EndsWith("CardName") && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
             ChooseOne color when color.Prompt == "Choose a Color" && ShieldColor(state, color) is { } shield => DecisionResponse.Choose(shield),

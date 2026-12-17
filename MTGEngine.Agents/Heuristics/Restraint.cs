@@ -191,6 +191,18 @@ public static class Restraint
         if (effect is Pump { Power: null, Toughness: null, Remove: false, Keywords: { Count: > 0 } keywords } && keywords.All(k => ShieldKeywords.Contains(k.Keyword))
             && !UnderThreat(state, me))
             return true;
+        // A creature land animated on its own turn when it can't attack: summoning sick (Mishra's Factory played this turn),
+        // or with attackers already declared.
+        if (state.ActivePlayer == me && NodeWalker.Nodes(effect).OfType<Animate>().Any(x => x.Objects is Self) && !Characteristics.Of(state, source).IsCreature
+            && (source.EnteredThisTurn && !NodeWalker.Nodes(effect).OfType<Pump>().Any(p => p.Keywords?.Any(k => k.Keyword == "Haste") == true) || state.Step > Step.DeclareAttackers))
+            return true;
+        // Removal aimed again where its own is already aimed (Parallax Wave activated seven times at one Treetop Village): with
+        // every creature it could take already a target of the player's spells and abilities, another does nothing.
+        if (NodeWalker.Nodes(effect).OfType<Effect>().FirstOrDefault(x => x is Exile or Destroy or ChangeZone) is { } removal
+            && removal.GetType().GetProperty("Objects")?.GetValue(removal) is ObjectSelector { Quantifier: Quantifier.Target, Filter: { } removing }
+            && state.Battlefield.Where(x => x.Controller != me && Filters.Matches(state, removing, x, me, source.Id)).ToList() is { Count: > 0 } prey
+            && prey.All(x => state.Stack.Any(item => item.Controller == me && item.Targets.Any(t => t.Object == x.Id))))
+            return true;
         // A tapper with nothing of the opponent's untapped to tap (Whipcorder at a creature already tapped).
         if (effect is Tap { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { } tapping } }
             && !state.Battlefield.Any(x => x.Controller != me && !x.Tapped && Filters.Matches(state, tapping, x, me, source.Id)))
@@ -328,12 +340,23 @@ public static class Restraint
     /// </summary>
     public static bool FindsNothing(GameState state, PlayerId me, LegalAction action)
     {
-        if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card } || !(card.IsInstant || card.IsSorcery))
+        if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card })
+            return false;
+        // An X spell with X at 0 (Death Grasp for nothing).
+        if (card.ManaCost.X > 0 && cast.MaxX <= 0 && cast.Alternative < 0 && !cast.Free)
+            return true;
+        if (!(card.IsInstant || card.IsSorcery))
             return false;
         var first = card.Abilities.OfType<SpellAbility>().FirstOrDefault()?.Effect;
         while (first is Sequence { Steps.Count: > 0 } or PlayerDoes)
             first = first is PlayerDoes does ? does.Effect : ((Sequence)first).Steps[0];
         var selector = first?.GetType().GetProperty("Objects")?.GetValue(first) as ObjectSelector ?? first?.GetType().GetProperty("Cards")?.GetValue(first) as ObjectSelector;
+        // "Each player sacrifices a creature" with no creature anywhere (Innocent Blood on an empty board).
+        if (first is Sacrifice { Player: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent or PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } } && selector?.Filter is { } sacrificed)
+        {
+            var bare = sacrificed with { Controller = null };
+            return !state.Battlefield.Any(x => Filters.Matches(state, bare, x, me, cast.Card));
+        }
         if (selector?.Filter is not { Zone: { Zone: "Graveyard" or "Hand" } zone } filter)
             return false;
         var owners = zone.Owner is PlayerSelector { Kind: PlayerKind.You } ? [me] : state.Players.Select(x => x.Id).ToList();

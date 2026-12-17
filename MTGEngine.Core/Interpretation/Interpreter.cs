@@ -3602,7 +3602,7 @@ public static class Interpreter
                         case PayLife life:
                         {
                             var amount = (Quantities.Evaluate(life.Amount, ctx) ?? 0) * times;
-                            if (state.Player(who).Life >= amount && game.Decide(new YesNo(who, Unless($"Pay {amount} life", unless, ctx))).Yes)
+                            if (state.Player(who).Life >= amount && game.Decide(new YesNo(who, Unless($"Pay {amount} life", unless, ctx)) { LifeCost = amount }).Yes)
                             {
                                 game.ChangeLife(who, -amount, "cost");
                                 paid = true;
@@ -3616,7 +3616,7 @@ public static class Interpreter
                             // "A player": each in turn may; the one whose effect it is has no reason to.
                             var askable = unless.Payment.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer } ? state.TurnOrderFrom(state.ActivePlayer).Where(x => x != ctx.Controller && !state.Player(x).Lost).ToList() : [who];
                             foreach (var taker in askable)
-                                if (game.Decide(new YesNo(taker, Unless($"Have it deal {damage} damage to you", unless, ctx))).Yes)
+                                if (game.Decide(new YesNo(taker, Unless($"Have it deal {damage} damage to you", unless, ctx)) { LifeCost = damage }).Yes)
                                 {
                                     game.DealDamage(ctx.Source, TargetRef.Of(taker), damage, combat: false);
                                     paid = true;
