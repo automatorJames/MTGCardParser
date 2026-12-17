@@ -269,6 +269,25 @@ public static class Quantities
                 return ctx.LastAmount;
             case AmountThisWay { Kind: "ExcessDamage" }:
                 return ctx.Excess;
+            // "You gain life equal to the damage dealt, but not more life than the player's life total before the damage was
+            // dealt, the planeswalker's loyalty before the damage was dealt, or the creature's toughness" (Drain Life).
+            case AmountThisWay { Kind: "DamageDealtUpToWhatItHad" }:
+            {
+                var dealt = ctx.LastAmount;
+                if (ctx.Last is not [var hit])
+                    return dealt;
+                if (hit.IsPlayer)
+                    return Math.Min(dealt, Math.Max(0, ctx.State.Player(hit.Player.Value).Life + dealt));
+                if (hit.IsObject && ctx.State.Object(hit.Object.Value) is { } recipient)
+                {
+                    var traits = Characteristics.Of(ctx.State, recipient);
+                    if (traits.IsCreature)
+                        return Math.Min(dealt, Math.Max(0, traits.Toughness));
+                    if (traits.Types.Contains("Planeswalker"))
+                        return Math.Min(dealt, recipient.CountersOf("loyalty") + dealt);
+                }
+                return dealt;
+            }
             case TotalOf total:
                 return Resolver.Objects(total.Of, ctx).Select(id => total.Of is ObjectSelector { Quantifier: Quantifier.Those } or Reference ? TotaledAsItWas(id, total.Characteristic, ctx.State) : ctx.State.Object(id)).Where(x => x is not null)
                     .Sum(x => Filters.CharacteristicValue(total.Characteristic, x, Characteristics.Of(ctx.State, x)));

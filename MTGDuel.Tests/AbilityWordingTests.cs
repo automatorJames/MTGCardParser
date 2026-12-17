@@ -154,6 +154,25 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.EndsWith("unlocked " + door, LogFormatter.Format(0, new DoorUnlocked(room, back, false, P1), game.State, P0, false).Text);
     }
 
+    // Engine round 944: the trigger of a door just unlocked is named by that door, not the room's other door.
+    [Theory]
+    [InlineData(true, false, "Ticket Booth triggered")]
+    [InlineData(false, false, "Tunnel of Hate triggered")]
+    public void A_rooms_trigger_after_a_door_is_unlocked_is_named_by_that_door(bool justUnlocked, bool back, string expected)
+    {
+        var game = Started();
+        var room = Put(game, corpus.Catalog.Definition("Ticket Booth // Tunnel of Hate"), P1, Zone.Battlefield);
+        var trigger = new Triggered(new StackItem(1, P1, room, StackKind.Triggered, [], []));
+        List<GameEvent> log = justUnlocked ? [new DoorUnlocked(room, back, false, P1), trigger] : [new PriorityGiven(P1), trigger];
+        var line = LogFormatter.Format(1, trigger, game.State, P0, false, log[0], null, log);
+        Assert.NotNull(line);
+        // Without a door just unlocked, the room as it shows (its other door, already unlocked, in this game).
+        if (justUnlocked)
+            Assert.StartsWith(expected, line.Text);
+        else
+            Assert.DoesNotContain("Ticket Booth triggered", line.Text);
+    }
+
     // Engine round 937: "pay 4 life or put the card back" (Sylvan Library) names the card, to its owner only.
     [Fact]
     public void A_card_kept_or_put_back_for_a_payment_is_named_to_its_owner()

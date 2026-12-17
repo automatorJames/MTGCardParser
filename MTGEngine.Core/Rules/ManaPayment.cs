@@ -490,7 +490,9 @@ public static class ManaPayment
                 }
                 IReadOnlyList<Effect> rider = null;
                 // (What it does to the spell the mana is spent on, "if that mana is spent on a creature spell, …", goes with it the same way.)
-                if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(x => IsPain(x) || x is ManaSpentRider))
+                // (And what it sets up for later, "an opponent gains control of this land at the beginning of the next end step"
+                // (Rainbow Vale): a cost of the mana, so it's tapped after the sources without one.)
+                if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(x => IsPain(x) || x is ManaSpentRider or Delayed))
                     (effect, rider) = (first, steps.Skip(1).ToList());
                 if (effect is not AddMana add)
                     continue;

@@ -136,6 +136,8 @@ public static class Resolver
         : binding is not null && ctx.Bindings?.TryGetValue(binding, out var named) == true ? named
         : [];
 
+    static bool IsPlayerTerm(Term term) => term.Value == nameof(ObjectKind.Player) || term.Vocabulary == "PlayerIdentity";
+
     public static ImmutableList<TargetRef> Targets(Selector selector, EffectContext ctx)
     {
         switch (selector)
@@ -169,6 +171,23 @@ public static class Resolver
                 return Chosen(targeted, targeted.Binding, ctx);
             case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } players:
                 return ctx.State.PlayersInGame.Where(p => PlayerFilterMatches(players.Filter, p, ctx)).Select(TargetRef.Of).ToImmutableList();
+            // "This aura deals 1 damage to that player or a planeswalker that player controls" (Curse of the Pierced Heart):
+            // one of the player and the permanents, not targeted; "that player controls" names the player for the player part.
+            case ObjectSelector { Quantifier: Quantifier.Count or Quantifier.Any, Filter: { Kinds: { Count: > 1 } kinds } mixed } either
+                when kinds.Any(IsPlayerTerm) && kinds.Any(k => !IsPlayerTerm(k)):
+            {
+                var who = mixed.Controller is { Player: { } named, Negated: false } ? Players(named, ctx).ToList() : ctx.State.PlayersInGame.ToList();
+                List<TargetRef> pool = [.. who.Select(TargetRef.Of)];
+                pool.AddRange(Objects(either with { Quantifier = Quantifier.All, Count = null, Binding = null, Filter = mixed with { Kinds = kinds.Where(k => !IsPlayerTerm(k)).ToList() } }, ctx).Select(TargetRef.Of));
+                var wanted = either.Quantifier == Quantifier.Any ? 1 : Quantities.Evaluate(either.Count, ctx) ?? 1;
+                var options = pool.ToImmutableList();
+                var taken = options.Count <= wanted || ctx.Game is null ? options
+                    : ctx.Game.Decide(new ChooseTargets(ctx.Controller, "Choose", options, either.UpTo ? 0 : wanted, wanted)).Targets?.Where(options.Contains).Distinct().Take(wanted).ToImmutableList() is { Count: > 0 } picked ? picked
+                    : options.Take(wanted).ToImmutableList();
+                if (either.Binding is { } bound)
+                    ctx.Binds[bound] = taken;
+                return taken;
+            }
             // "Any target chosen at random", "a creature an opponent controls chosen at random": one of what could
             // have been chosen, no one choosing (so nothing is targeted).
             case ObjectSelector { Quantifier: Quantifier.Any, Filter: { } manner } random when ctx.Game is not null && manner.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true:

@@ -111,6 +111,24 @@ public static class Restraint
     /// at a permanent of its, or an opponent's instant or sorcery (a sweeper); or a fight this combat (its creature blocking,
     /// or attacking and blocked). With none, a shield is cast for nothing.
     /// </summary>
+    static int Sign(Quantity amount) => amount is Fixed { Value: var v } ? Math.Sign(v) : amount is null ? 0 : 1;
+
+    /// <summary>
+    /// Whether none of the creatures a temporary pump could affect (itself, or those its target filter allows of the player's
+    /// own) is attacking, blocking or blocked, or aimed at by an opponent's spell or ability, so +X/+X changes no fight.
+    /// </summary>
+    static bool PumpReachesNoFight(GameState state, PlayerId me, GameObject source, Pump pump)
+    {
+        var reach = pump.Objects switch
+        {
+            Self => [source],
+            ObjectSelector { Quantifier: Quantifier.Target, Filter: var filter } => state.Battlefield
+                .Where(x => x.Controller == me && Characteristics.Of(state, x).IsCreature && (filter is null || Filters.Matches(state, filter, x, me, source.Id))).ToList(),
+            _ => null,
+        };
+        return reach is not null && !reach.Any(x => Threatened(state, me, x) || x.Attacking || x.Blocking is not null);
+    }
+
     /// <summary>Whether this one creature faces something a shield could stop: aimed at by an opponent's spell or ability, a sweeper on the stack, or in a fight in combat.</summary>
     static bool Threatened(GameState state, PlayerId me, GameObject creature) =>
         state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == creature.Id)
@@ -285,6 +303,11 @@ public static class Restraint
             if (shield.Objects is Self && (keywords.All(k => k.Keyword != "Protection" && Characteristics.Of(state, source).HasKeyword(k.Keyword)) || !Threatened(state, me, source)))
                 return true;
         }
+        // A pump for the turn with no creature it could reach in a fight (Mishra's Factory, animated and left home, tapped to
+        // give an Assembly-Worker +1/+1 while only another creature attacks): the boost does nothing, and the creature is tapped.
+        if (effect is Pump { Remove: false, Keywords: null or { Count: 0 }, Duration: not null } boost && (Sign(boost.Power) > 0 || Sign(boost.Toughness) > 0)
+            && PumpReachesNoFight(state, me, source, boost))
+            return true;
         // A card discarded to pump a creature that isn't in a fight (Wild Mongrel discarding Counterspell while only a flier it
         // can't block attacks), or to give it a keyword it has, or evasion with no untapped blocker to evade (Putrid Imp).
         if (DiscardsForNothing(state, me, source, ability))

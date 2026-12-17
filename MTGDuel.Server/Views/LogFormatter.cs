@@ -47,6 +47,21 @@ public static class LogFormatter
         string Target(TargetRef t) => t.Player is { } p ? P(p) : t.Object is { } o ? Obj(o) : "an ability";
         string Targets(StackItem item) => item.Targets.Count == 0 ? "" : " targeting " + string.Join(", ", item.Targets.Select(Target));
         string Item(StackItem item) => item.Spell is { } spell ? Obj(spell) : item.Source is { } source ? Obj(source) : item.Description ?? "an ability";
+        // "When you unlock this door, manifest dread" (Ticket Booth // Tunnel of Hate): a room's trigger just after one of its
+        // doors was unlocked is that door's, named by it, not by the room's other, already unlocked door.
+        string UnlockedDoor(StackItem item)
+        {
+            if (item.Source is not { } room || log is null)
+                return null;
+            for (var k = index - 1; k >= 0 && k >= index - 12; k--)
+            {
+                if (log[k] is PriorityGiven)
+                    return null;
+                if (log[k] is DoorUnlocked unlocked && unlocked.Room == room && (state.Object(room) ?? state.LastKnownOf(room)) is { } door)
+                    return unlocked.Back ? door.Card.Back?.Name : door.Card.Name.Split(" // ")[0];
+            }
+            return null;
+        }
         bool Public(Zone zone) => zone is Zone.Battlefield or Zone.Graveyard or Zone.Stack or Zone.Exile or Zone.Command;
         // The engine's own description of a trigger or ability, unless it only repeats the card's name ("X trigger").
         // "Grim Lavamancer: This creature deals 2 damage to any target": the name's already given, so just what it does.
@@ -82,7 +97,7 @@ public static class LogFormatter
             LandPlayed l => ("play", $"{P(l.Player)} played {Obj(l.Land)}", Ids(l.Land)),
             SpellCast c => ("cast", $"{P(c.Item.Controller)} cast {Item(c.Item)}{Targets(c.Item)}", Ids(c.Item.Spell ?? c.Item.Source)),
             AbilityActivated a => ("activate", $"{P(a.Item.Controller)} activated {Item(a.Item)}{Said(a.Item)}{Targets(a.Item)}", Ids(a.Item.Source)),
-            Triggered t => ("trigger", $"{Item(t.Item)} triggered{Said(t.Item)}{Targets(t.Item)}", Ids(t.Item.Source)),
+            Triggered t => ("trigger", $"{UnlockedDoor(t.Item) ?? Item(t.Item)} triggered{Said(t.Item)}{Targets(t.Item)}", Ids(t.Item.Source)),
             Countered { Item: { Spell: { } spell } } => ("counter", $"{Obj(spell)} was countered", Ids(spell)),
             Countered { Item: { Source: { } source } } => ("counter", $"{Obj(source)}'s ability was countered", Ids(source)),
             Countered => ("counter", "An ability was countered", null),
