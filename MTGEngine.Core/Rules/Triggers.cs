@@ -6,6 +6,9 @@ public sealed record PendingTrigger(GameObject Source, TriggeredAbility Ability,
     /// <summary>"Whenever one or more creatures you control attack, they …": all the things the one trigger is about.</summary>
     public ImmutableList<TargetRef> Group { get; init; }
 
+    /// <summary>"When you cycle this card, create an x/x … shark" (Shark Typhoon): the X paid for the cycling that set this off.</summary>
+    public int? X { get; init; }
+
     /// <summary>"Whenever you activate an ability, … copy that ability": the ability on the stack that set this off.</summary>
     public TargetRef? Activated { get; init; }
 }
@@ -225,10 +228,10 @@ public static class Triggers
         }
 
         // "When you cycle this card" works from wherever the card went.
-        if (evt is AbilityActivated { Item: { Costs: { } paidCosts, Source: { } cycledCard } } && paidCosts.Any(x => x is DiscardThis { Cycling: true }) && (after.Object(cycledCard) ?? before.Object(cycledCard)) is { } cycler)
+        if (evt is AbilityActivated { Item: { Costs: { } paidCosts, Source: { } cycledCard } cycling } && paidCosts.Any(x => x is DiscardThis { Cycling: true }) && (after.Object(cycledCard) ?? before.Object(cycledCard)) is { } cycler)
             foreach (var ability in cycler.Card.Abilities.OfType<TriggeredAbility>())
                 if (ability.Trigger is PlayerEvent { Event: "CyclesThisCard" } || ability.Trigger is EitherEvent either && either.Events.Any(x => x is PlayerEvent { Event: "CyclesThisCard" }))
-                    yield return new PendingTrigger(cycler, ability, null, cycler.Controller);
+                    yield return new PendingTrigger(cycler, ability, null, cycler.Controller) { X = cycling.X > 0 ? cycling.X : null };
 
         // "When you cast this spell": the spell's own cast triggers, from the stack (it isn't on the battlefield to be a source above).
         if (evt is SpellCast { Item: { Spell: { } ownId } ownItem } && after.Object(ownId) is { Zone: Zone.Stack } own)

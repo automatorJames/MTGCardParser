@@ -3132,8 +3132,13 @@ public sealed partial class Game
                 if (ways.OrderBy(w => Plus(w, outputs).Pay(cost) is null ? 1 : 0).FirstOrDefault() is not { } left)
                     return false;
                 Emit(new ManaPaid(player, left));
-                Emit(new Tapped(source.Id));
-                Emit(new TappedForMana(source.Id, player));
+                if (source.Untapped)
+                    Emit(new ManaAbilityActivated(source.Id, source.AbilityIndex));
+                else
+                {
+                    Emit(new Tapped(source.Id));
+                    Emit(new TappedForMana(source.Id, player));
+                }
                 foreach (var made in source.Own(color).GroupBy(x => x))
                     Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
                 Emit(new ManaAbilityResolved(source.Id, source.Own(color).Count()));
@@ -4158,7 +4163,7 @@ public sealed partial class Game
                 }
                 var slots = TargetSlots.Of([effect]).ToList();
                 // "When this creature enters, draw x cards", "tap x target creatures", "when you cast this spell, …": the x it was cast with.
-                var paidX = State.Object(trigger.Source.Id) is { Zone: Zone.Battlefield or Zone.Stack } cast && cast.ZoneChangeCount == trigger.Source.ZoneChangeCount ? cast.XPaid : 0;
+                var paidX = trigger.X ?? (State.Object(trigger.Source.Id) is { Zone: Zone.Battlefield or Zone.Stack } cast && cast.ZoneChangeCount == trigger.Source.ZoneChangeCount ? cast.XPaid : 0);
                 var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id, paidX, about: trigger.Subject, amount: trigger.Amount ?? 0, xChosen: paidX > 0);
                 if (targets is null)
                     continue;

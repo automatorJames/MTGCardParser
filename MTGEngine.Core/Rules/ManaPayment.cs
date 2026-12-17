@@ -961,16 +961,30 @@ public static class ManaPayment
     /// </summary>
     static IEnumerable<Source> FilterSources(GameState state, PlayerId player)
     {
-        foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped))
+        foreach (var obj in state.Battlefield.Where(x => x.Controller == player))
         {
             var traits = Characteristics.Of(state, obj);
-            if (traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))
+            if (traits.Cant("Activate"))
                 continue;
-            if (traits.Cant("Activate") || traits.Cant("ActivateTapCost"))
-                continue;
-            foreach (var ability in traits.Abilities.OfType<ActivatedAbility>())
+            var tappable = !obj.Tapped && !(traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))
+                && !traits.Cant("ActivateTapCost");
+            for (var index = 0; index < traits.Abilities.Count; index++)
             {
-                if (ability.Costs.Count != 2 || ability.Costs.OfType<TapSelf>().Count() != 1 || ability.Costs.OfType<PayMana>().FirstOrDefault() is not { } pay)
+                if (traits.Abilities[index] is not ActivatedAbility ability)
+                    continue;
+                // "{1}: add {g}, {u}, or {r}. activate only once each turn" (Temur Devotee): no tap, so tapped or summoning sick
+                // alike, and not a second time in a turn.
+                var untapped = ability.Costs is [PayMana];
+                if (untapped)
+                {
+                    if (index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits { Timings: var limits }
+                        && (limits.Any(t => t.Kind is not (nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.InstantSpeed)))
+                            || state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0))
+                        continue;
+                }
+                else if (!tappable || ability.Costs.Count != 2 || ability.Costs.OfType<TapSelf>().Count() != 1)
+                    continue;
+                if (ability.Costs.OfType<PayMana>().FirstOrDefault() is not { } pay)
                     continue;
                 // "Add {w}{w}, {w}{u}, or {u}{u}" (Mystic Gate): each mix.
                 if (ability.Effect is not AddMana { Options: { Count: > 0 } options } || !options.All(o => o is ManaAmount { Count: null }))
@@ -985,7 +999,7 @@ public static class ManaPayment
                     if (!made.All(x => x.Known) || made.Count < input.ManaValue)
                         continue;
                     any = true;
-                    yield return new Source(obj.Id, [made[0].Color], made.Count, Mixed: [.. made.Select(x => x.Color)], Input: input);
+                    yield return new Source(obj.Id, [made[0].Color], made.Count, Mixed: [.. made.Select(x => x.Color)], Input: input, AbilityIndex: index, Untapped: untapped);
                 }
                 if (any)
                     break;
