@@ -129,6 +129,12 @@ public static class Prompts
             // Backing out of a spell being cast or an ability being activated, where the engine allows it.
             ChooseTargets { Cancelable: true } when answer.Cancel => new DecisionResponse(Cancel: true),
             ChooseTargets => DecisionResponse.Of((answer.Targets ?? []).Select(Ref)),
+            // Each attacker at what it's paired with (AttackAt: an index into the defenders, a planeswalker or battle), else the
+            // opponent.
+            ChooseAttackers attacking when answer.AttackAt is { Count: > 0 } at => new DecisionResponse(
+                Objects: (answer.Objects ?? []).Select(x => new ObjectId(x)).ToImmutableList(),
+                Attacks: (answer.Objects ?? []).Select((x, i) => (Attacker: new ObjectId(x), At: i < at.Count ? at[i] : -1))
+                    .Where(x => x.At >= 0 && x.At < attacking.Defenders.Count).Select(x => (x.Attacker, attacking.Defenders[x.At])).ToImmutableList()),
             ChooseAttackers => DecisionResponse.Of((answer.Objects ?? []).Select(x => new ObjectId(x))),
             ChooseBlockers => new DecisionResponse(Blocks: (answer.Blocks ?? []).Select(x => (new ObjectId(x.Blocker), new ObjectId(x.Attacker))).ToImmutableList()),
             // "Name a nonland card": any card's name may be typed, the listed ones being those seen.

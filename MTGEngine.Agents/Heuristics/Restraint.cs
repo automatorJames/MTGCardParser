@@ -336,9 +336,9 @@ public static class Restraint
                 || state.ShieldList.Any(x => x.Controller == me && x.Source == source.Id)))
             return true;
         // A creature land animated on its own turn when it can't attack: summoning sick (Mishra's Factory played this turn),
-        // or with attackers already declared.
+        // or with attackers already declared (priority in the declare-attackers step comes after the declaration: Mutavault).
         if (state.ActivePlayer == me && NodeWalker.Nodes(effect).OfType<Animate>().Any(x => x.Objects is Self) && !Characteristics.Of(state, source).IsCreature
-            && (source.EnteredThisTurn && !NodeWalker.Nodes(effect).OfType<Pump>().Any(p => p.Keywords?.Any(k => k.Keyword == "Haste") == true) || state.Step > Step.DeclareAttackers
+            && (source.EnteredThisTurn && !NodeWalker.Nodes(effect).OfType<Pump>().Any(p => p.Keywords?.Any(k => k.Keyword == "Haste") == true) || state.Step >= Step.DeclareAttackers
                 // Nor before combat (Treetop Village animated in its first main phase, then held back): the beginning of
                 // combat is the time, with what the opponent left untapped known.
                 || state.Step < Step.BeginCombat))

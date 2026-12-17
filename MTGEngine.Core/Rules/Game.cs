@@ -2681,7 +2681,11 @@ public sealed partial class Game
                 case ActionCost { Action: Sacrifice sacrifice } when SacrificesOne(sacrifice):
                 {
                     var candidates = SacrificeCandidates(sacrifice, player, source, x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
-                    var chosen = candidates.Count == 1 ? candidates : Decide(new ChooseTargets(player, "Sacrifice", candidates, 1, 1)).Targets ?? candidates.Take(1).ToImmutableList();
+                    var chosen = candidates.Count == 1 ? candidates : Decide(new ChooseTargets(player, "Sacrifice", candidates, 1, 1)).Targets?.Where(candidates.Contains).ToImmutableList() ?? [];
+                    // A cost is paid in full: an answer naming none of them (an empty pick, a cancel the choice doesn't allow)
+                    // still sacrifices one (Siege-Gang Commander's ability went ahead with no goblin sacrificed).
+                    if (chosen.Count == 0)
+                        chosen = candidates.Take(1).ToImmutableList();
                     if (chosen.FirstOrDefault(x => x.IsObject) is { IsObject: true } pick)
                     {
                         Sacrifice(player, pick.Object.Value);
@@ -2700,6 +2704,9 @@ public sealed partial class Game
                     var chosen = discard.Count is Special { Kind: "All" } ? hand
                         : SharedBy(discard) is { } share ? ChooseSharing(player, discardable.Select(x => x.Id).ToList(), count, share.Aspect).Select(TargetRef.Of).ToImmutableList()
                         : Decide(new ChooseTargets(player, "Discard", hand, count, count)).Targets?.Where(hand.Contains).Distinct().ToImmutableList() ?? hand.Take(count).ToImmutableList();
+                    // (Likewise in full: too few named, the rest of the count from what's left.)
+                    if (chosen.Count < count)
+                        chosen = chosen.AddRange(hand.Except(chosen).Take(count - chosen.Count));
                     foreach (var card in chosen.Where(x => x.IsObject).Take(count).ToList())
                     {
                         Discard(player, card.Object.Value);

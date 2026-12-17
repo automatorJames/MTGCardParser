@@ -180,7 +180,8 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         [Description("Yes or no (mulligan: true keeps the hand).")] bool? yes = null,
         [Description("The number chosen (number).")] int? number = null,
         [Description("Back out of the spell or ability whose targets are being chosen.")] bool cancel = false,
-        [Description("A card name, for a choose decision that takes any card's name (\"Name a nonland card\").")] string name = null)
+        [Description("A card name, for a choose decision that takes any card's name (\"Name a nonland card\").")] string name = null,
+        [Description("Attackers only: for each pick in order, the listed defender it attacks (a planeswalker or battle); the player where left out.")] int[] at = null)
     {
         var (match, seat) = Current();
         var assistant = Playtester(match, seat);
@@ -189,7 +190,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
             return "That decision isn't pending any more (the player may have answered it).\n" + await Await(match, seat, assistant, 30);
         try
         {
-            human.Answer(PlaytestText.Answer(prompt, index, picks, yes, number, cancel, name));
+            human.Answer(PlaytestText.Answer(prompt, index, picks, yes, number, cancel, name, at));
         }
         catch (ArgumentException ex)
         {

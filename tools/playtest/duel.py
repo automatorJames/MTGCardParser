@@ -7,6 +7,7 @@ working folder, which run_game.py writes.
     duel.py next [seconds]                 the board and your next decision (waits for it)
     duel.py decide SEQ index=N             answer an action or choose decision
     duel.py decide SEQ picks=1,3           targets, attackers, blockers, bottom (pick numbers as listed; picks= for none)
+    duel.py decide SEQ picks=0,1 at=1,0    attackers: what each pick attacks, as the "at" lines list (the player by default)
     duel.py decide SEQ yes|no              yes/no, mulligan (yes keeps)
     duel.py decide SEQ number=N            a number
     duel.py decide SEQ cancel              back out of a spell's targets
@@ -130,6 +131,8 @@ def main(argv):
             arguments["index"] = int(named["index"])
         if "picks" in named:
             arguments["picks"] = [int(x) for x in named["picks"].replace(" ", "").split(",") if x]
+        if "at" in named:
+            arguments["at"] = [int(x) for x in named["at"].replace(" ", "").split(",") if x]
         if "number" in named:
             arguments["number"] = int(named["number"])
         if "name" in named:
@@ -142,7 +145,7 @@ def main(argv):
             arguments["cancel"] = True
         # An answer it doesn't understand would reach the server as no answer at all, which picks the first option:
         # say so instead of choosing for the player.
-        unknown = [k for k in named if k not in ("index", "picks", "number", "name", "yes", "cancel")] + [f for f in flags if f not in ("yes", "no", "cancel")]
+        unknown = [k for k in named if k not in ("index", "picks", "at", "number", "name", "yes", "cancel")] + [f for f in flags if f not in ("yes", "no", "cancel")]
         if unknown or len(arguments) == 1:
             sys.exit(f"decide: no answer understood{' (' + ', '.join(unknown) + ')' if unknown else ''}; use index=N, picks=1,3, yes, no, number=N, name='Card Name' or cancel.")
         tool, wait = "decide", 150

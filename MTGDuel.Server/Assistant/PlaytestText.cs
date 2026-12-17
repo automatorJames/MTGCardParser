@@ -53,7 +53,14 @@ public static class PlaytestText
             case "attackers":
                 for (var i = 0; i < (prompt.Attackers?.Count ?? 0); i++)
                     text.AppendLine($"  pick {i}: {Name(view, prompt.Attackers[i])}");
-                text.AppendLine("  Choose which attack: decide(seq, picks=[…]); picks=[] attacks with nothing.");
+                if (prompt.Defenders is { Count: > 1 } defenders)
+                {
+                    for (var i = 0; i < defenders.Count; i++)
+                        text.AppendLine($"  at {i}: {Target(view, defenders[i])}");
+                    text.AppendLine("  Choose which attack: decide(seq, picks=[…], at=[…]): at gives, for each pick in order, what it attacks (default: the player); picks=[] attacks with nothing.");
+                }
+                else
+                    text.AppendLine("  Choose which attack: decide(seq, picks=[…]); picks=[] attacks with nothing.");
                 break;
             case "blockers":
                 for (var i = 0; i < (prompt.Blocks?.Count ?? 0); i++)
@@ -79,14 +86,18 @@ public static class PlaytestText
     }
 
     /// <summary>The answer <c>decide</c>'s arguments make for this prompt.</summary>
-    public static PromptAnswer Answer(PromptView prompt, int? index, IReadOnlyList<int> picks, bool? yes, int? number, bool cancel, string name = null)
+    public static PromptAnswer Answer(PromptView prompt, int? index, IReadOnlyList<int> picks, bool? yes, int? number, bool cancel, string name = null, IReadOnlyList<int> at = null)
     {
         picks ??= [];
+        // Only a choice that can be backed out of takes a cancel: elsewhere it would be an empty answer (a sacrifice cost unpaid).
+        if (cancel && !prompt.Cancelable)
+            throw new ArgumentException("this choice can't be cancelled: pick from the listed options");
         T[] Picked<T>(IReadOnlyList<T> from) => from is null ? [] : picks.Select(i => i >= 0 && i < from.Count ? from[i] : throw new ArgumentException($"pick {i} isn't one of the {from.Count} listed")).ToArray();
         return prompt.Kind switch
         {
             "targets" or "bottom" => new PromptAnswer(prompt.Seq, Targets: Picked(prompt.Candidates), Cancel: cancel),
-            "attackers" => new PromptAnswer(prompt.Seq, Objects: Picked(prompt.Attackers)),
+            "attackers" => new PromptAnswer(prompt.Seq, Objects: Picked(prompt.Attackers),
+                AttackAt: at?.Select(i => i >= 0 && i < (prompt.Defenders?.Count ?? 0) ? i : throw new ArgumentException($"at {i} isn't one of the {prompt.Defenders?.Count ?? 0} listed")).ToArray()),
             "blockers" => new PromptAnswer(prompt.Seq, Blocks: Picked(prompt.Blocks)),
             "number" => new PromptAnswer(prompt.Seq, Number: number ?? prompt.Min),
             "choose" when prompt.AnyName is not null && !string.IsNullOrWhiteSpace(name) => new PromptAnswer(prompt.Seq, Index: index ?? 0, Text: name),

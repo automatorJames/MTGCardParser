@@ -45,6 +45,15 @@ public static class TargetIntent
         var (helps, harms) = (0, 0);
         foreach (var ability in aura.Card.Abilities)
         {
+            // "Enchanted creature gets +2/+2 as long as it's a detective you control. Otherwise, it has base power and
+            // toughness 1/1" (Burden of Proof): with no creature of that kind to enchant, the boost is the drawback.
+            if (ability is StaticAbility { While: IsKind { Negated: false, Kinds: { Count: > 0 } kinds } }
+                && !state.Battlefield.Any(x => x.Controller == decision.Player && Characteristics.Of(state, x) is { IsCreature: true } traits
+                    && kinds.Any(k => traits.Subtypes.Contains(k.Value))))
+            {
+                harms++;
+                continue;
+            }
             // What "it" can stand for: the enchanted creature as a trigger's or a line's subject names it.
             var bindings = NodeWalker.Nodes(ability).OfType<ObjectSelector>().Where(Enchanted).Select(x => x.Binding).Where(x => x is not null).ToHashSet();
             foreach (var node in NodeWalker.Nodes(ability))

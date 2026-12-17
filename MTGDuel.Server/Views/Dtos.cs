@@ -128,7 +128,8 @@ public sealed record PromptAnswer(
     bool Yes = false,
     int Number = 0,
     bool Cancel = false,
-    string Text = null);
+    string Text = null,
+    IReadOnlyList<int> AttackAt = null);
 
 /// <summary>A line of the game log, worded for the seat it's sent to; <see cref="Objects"/> are the visible objects it names (for hover).</summary>
 /// <summary>

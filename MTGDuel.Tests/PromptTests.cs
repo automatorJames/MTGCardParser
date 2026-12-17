@@ -409,4 +409,25 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Contains("index 1: {T}, Discard your hand", text);
         Assert.DoesNotContain("index 2", text);
     }
+
+    // Engine round 948: an attacker sent at a planeswalker (Jace, Mirror Mage), by the defender's index; the rest at the player.
+    [Fact]
+    public void An_attack_answer_can_aim_at_a_planeswalker()
+    {
+        var player = TargetRef.Of(new PlayerId(1));
+        var jace = TargetRef.Of(new ObjectId(40));
+        var decision = new ChooseAttackers(new PlayerId(0), [new ObjectId(10), new ObjectId(11)], [player, jace]);
+        var response = Prompts.ToResponse(decision, new PromptAnswer(3, Objects: [10, 11], AttackAt: [1, 0]));
+        Assert.Equal([new ObjectId(10), new ObjectId(11)], response.Objects);
+        Assert.Contains((new ObjectId(10), jace), response.Attacks);
+        Assert.Contains((new ObjectId(11), player), response.Attacks);
+    }
+
+    // Engine round 948: a cancel where the choice can't be backed out of (a sacrifice cost) is refused, not an empty answer.
+    [Fact]
+    public void A_cancel_on_a_choice_that_cant_be_cancelled_is_refused()
+    {
+        var prompt = new PromptView(7, 0, "targets", "Sacrifice", Candidates: [], Min: 1, Max: 1, Cancelable: false);
+        Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, null, [], null, null, cancel: true));
+    }
 }

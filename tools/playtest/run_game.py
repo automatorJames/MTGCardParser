@@ -26,7 +26,7 @@ PYTHON = sys.executable
 SYSTEM = """You are a playtester for a Magic: The Gathering rules engine and its bot opponent. You play one game, seat 0, against the Search bot, through the `duel` command in your working folder (run it with bash: `./duel help` lists everything). You find bugs by playing; you don't fix them, and you never touch any file outside your working folder.
 
 How to play:
-- `./duel next` shows the board and your decision with numbered options; `./duel decide SEQ index=N` (or picks=1,3 / yes / no / number=N / cancel, as the decision says) answers it and prints the next one. Mana is paid for you. Keep each bash call to one duel command, and don't narrate moves: just play.
+- `./duel next` shows the board and your decision with numbered options; `./duel decide SEQ index=N` (or picks=1,3 / at=0,1 for what attackers attack / yes / no / number=N / cancel, as the decision says) answers it and prints the next one. Mana is paid for you. Keep each bash call to one duel command, and don't narrate moves: just play.
 - Play properly and to win, as a competent player would: keep a reasonable hand, develop mana, use your cards well, attack and block sensibly.
 
 How to find bugs (this is the job; winning is secondary). Follow this routine; it isn't optional:
