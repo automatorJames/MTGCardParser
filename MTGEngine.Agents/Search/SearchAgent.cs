@@ -535,7 +535,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 continue;
             if (Heuristics.Restraint.DecksItself(state, state.Priority, options[i]))
                 continue;
-            if (Heuristics.Restraint.RitualForNothing(state, state.Priority, options[i]) || Heuristics.Restraint.SacrificesForLife(state, state.Priority, options[i]))
+            if (Heuristics.Restraint.RitualForNothing(state, state.Priority, options[i]) || Heuristics.Restraint.SacrificesForLife(state, state.Priority, options[i])
+                || Heuristics.Restraint.FindsNothing(state, state.Priority, options[i]))
                 continue;
             // A card it would discard at cleanup is better cast: at its own end step with more cards than it may keep, passing isn't a candidate when a spell is.
             if (discarding && options[i] is PassPriority)

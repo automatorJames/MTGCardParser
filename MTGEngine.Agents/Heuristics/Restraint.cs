@@ -186,6 +186,15 @@ public static class Restraint
         var ability = abilities[action.Index] switch { ActivatedAbility a => a, ZoneAbility z => z.Ability, _ => null };
         if (ability?.Effect is not { } effect)
             return false;
+        // A shield with nothing threatening its creatures (Mother of Runes giving protection in the opponent's upkeep): the
+        // creature tapped, and nothing stopped.
+        if (effect is Pump { Power: null, Toughness: null, Remove: false, Keywords: { Count: > 0 } keywords } && keywords.All(k => ShieldKeywords.Contains(k.Keyword))
+            && !UnderThreat(state, me))
+            return true;
+        // A tapper with nothing of the opponent's untapped to tap (Whipcorder at a creature already tapped).
+        if (effect is Tap { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { } tapping } }
+            && !state.Battlefield.Any(x => x.Controller != me && !x.Tapped && Filters.Matches(state, tapping, x, me, source.Id)))
+            return true;
         // A creature land animated with mana only it can make (Treetop Village tapped for the {g} of its own {1}{g}): the
         // creature is tapped, can't attack or block, and the mana is gone.
         // Already tapped (Treetop Village animated at the opponent's end step after it was tapped for mana): the same.
@@ -260,14 +269,17 @@ public static class Restraint
         // "{1}, {t}: add {w}{u}" (Skycloud Expanse) activated with nothing to spend it on: the mana empties, the land and the
         // mana paid for it tapped for nothing.
         else if (action is ActivateAbility activate && state.Object(activate.Source) is { } source
-            && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(activate.Index) is ActivatedAbility { Costs: var costs } ability && costs.OfType<PayMana>().Any())
+            && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(activate.Index) is ActivatedAbility { Costs: var costs } ability
+            // (Or a counter, a sacrifice: Gemstone Mine's mining counter for mana that empties.)
+            && (costs.OfType<PayMana>().Any() || costs.OfType<ActionCost>().Any()))
         {
             effects = NodeWalker.Nodes(ability.Effect).OfType<Effect>().Where(x => x is not (Sequence or Conditional or Instead)).ToList();
             cost = costs.OfType<PayMana>().Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).ManaValue);
         }
         else
             return false;
-        if (effects.Count == 0 || !effects.All(x => x is AddMana))
+        // (Gemstone Mine's "if there are no mining counters on this land, sacrifice it" goes with its mana.)
+        if (effects.Count == 0 || !effects.All(x => x is AddMana or Sacrifice { Objects: Self }) || !effects.Any(x => x is AddMana))
             return false;
         var made = effects.OfType<AddMana>().SelectMany(x => x.Options).OfType<ManaAmount>().Select(x => x.Symbols.Count).DefaultIfEmpty(1).Max();
         var have = ManaPayment.Sources(state, me).Sum(x => x.Total) + state.Player(me).Pool.Total;
@@ -309,6 +321,28 @@ public static class Restraint
     /// A spell cast for an alternative cost that sacrifices lands (Fireblast's two Mountains): the mana base given up for
     /// one spell. Worth it when it wins (SearchAgent.WinsNow looks first); otherwise not done.
     /// </summary>
+    /// <summary>
+    /// A spell whose first effect is about cards in a graveyard or a hand, with none there it could find: Shallow Grave with
+    /// no creature card in the graveyard, Krosan Reclamation flashed back at empty graveyards, Lat-Nam's Legacy with no other
+    /// card in hand. Cast, it does nothing.
+    /// </summary>
+    public static bool FindsNothing(GameState state, PlayerId me, LegalAction action)
+    {
+        if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card } || !(card.IsInstant || card.IsSorcery))
+            return false;
+        var first = card.Abilities.OfType<SpellAbility>().FirstOrDefault()?.Effect;
+        while (first is Sequence { Steps.Count: > 0 } or PlayerDoes)
+            first = first is PlayerDoes does ? does.Effect : ((Sequence)first).Steps[0];
+        var selector = first?.GetType().GetProperty("Objects")?.GetValue(first) as ObjectSelector ?? first?.GetType().GetProperty("Cards")?.GetValue(first) as ObjectSelector;
+        if (selector?.Filter is not { Zone: { Zone: "Graveyard" or "Hand" } zone } filter)
+            return false;
+        var owners = zone.Owner is PlayerSelector { Kind: PlayerKind.You } ? [me] : state.Players.Select(x => x.Id).ToList();
+        var loose = filter with { Zone = zone with { Owner = null }, Qualifiers = filter.Qualifiers?.Where(q => q.Vocabulary != "Position").ToList() };
+        return !owners.SelectMany(p => zone.Zone == "Hand" ? state.Player(p).Hand : state.Player(p).Graveyard)
+            .Where(id => id != cast.Card).Select(state.Object)
+            .Any(x => x is not null && Filters.Matches(state, loose, x, me, cast.Card));
+    }
+
     public static bool SacrificesLands(GameState state, LegalAction action)
     {
         if (action is not CastSpell { Alternative: >= 0 and < 1000 } cast || state.Object(cast.Card) is not { Card: var card })
