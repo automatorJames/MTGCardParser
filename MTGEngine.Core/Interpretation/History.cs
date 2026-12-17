@@ -210,13 +210,16 @@ public static class History
                         && (action.What is not Self || x.Source == ctx.Source)).Sum(x => x.Amount), action.Count, ctx));
                 bool Is(ObjectId id, Zone zone, bool ignoreOther = false) => action.What is not ObjectSelector selector || state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
                 var resolvingId = ctx.Game?.ResolvingItem ?? -1;
+                // A spell asking about spells cast leaves itself out ("if you've cast another spell this turn"); a permanent's
+                // ability counts the spell it was (Village Ironsmith cast last turn: a spell was cast, it doesn't transform).
+                bool ExcludesItself() => action.What is ObjectSelector { Other: true } || ctx.Source is not { } source || state.Object(source) is not { Zone: not Zone.Stack };
                 var count = action.Action switch
                 {
                     // "If you haven't cast a spell from your hand this turn": the cast's options say where it was cast from.
                     // For ThisGame ("cast another spell named {this} this game"), exclude the currently resolving stack item
                     // rather than ctx.Source's ObjectId so recasting the same physical card counts.
                     "Cast" or "DidntCast" => events.OfType<SpellCast>().Count(x => players.Contains(x.Item.Controller) && x.Item.Spell is { } spell
-                        && (happened.Span == "ThisGame" && resolvingId >= 0 ? x.Item.Id != resolvingId : spell != ctx.Source)
+                        && (happened.Span == "ThisGame" && resolvingId >= 0 ? x.Item.Id != resolvingId : spell != ctx.Source || !ExcludesItself())
                         && Is(spell, Zone.Stack, ignoreOther: happened.Span == "ThisGame" && resolvingId >= 0)
                         && (!action.FromHand || events.OfType<CastOptionsChosen>().Any(o => o.Spell == spell && o.Options.Contains("FromHand")))),
                     "Attacked" => events.OfType<AttackersDeclared>().Count(x => players.Contains(x.Player) && x.Attackers.Count > 0),

@@ -159,7 +159,10 @@ public static class LogFormatter
             Triggered t => t.Item.Targets,
             _ => null,
         };
-        return line.Text is null ? null : new LogLine(index, state.Turn, line.Kind, line.Text, line.Objects, (e is StepBegan began ? began.Step : step ?? state.Step).ToString(),
+        // The step a line happened in: a turn begins in its untap step (the state still says the last turn's cleanup until
+        // that step begins), and before the first turn it's the game's setup (shuffles, opening hands, mulligans).
+        var stepName = e is StepBegan began ? began.Step.ToString() : e is TurnBegan ? nameof(Step.Untap) : state.Turn == 0 ? "Setup" : (step ?? state.Step).ToString();
+        return line.Text is null ? null : new LogLine(index, state.Turn, line.Kind, line.Text, line.Objects, stepName,
             targets is { Count: > 0 } ? targets.Select(ViewProjector.Target).ToList() : null, cards.Count > 0 ? cards : null);
     }
 }

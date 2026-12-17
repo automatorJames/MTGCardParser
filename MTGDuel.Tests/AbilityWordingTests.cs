@@ -133,6 +133,16 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.EndsWith("hand from " + game.State.Player(P1).Name + "'s graveyard", line.Text);
     }
 
+    // A turn's first line is in its untap step, not the last turn's cleanup; before the first turn, the setup.
+    [Fact]
+    public void A_turn_begins_in_its_untap_step_and_the_game_in_its_setup()
+    {
+        var game = Started();
+        Assert.Equal("Untap", LogFormatter.Format(0, new TurnBegan(game.State.Turn + 1, P0, false), game.State, P0, false).Step);
+        Assert.Equal("Setup", LogFormatter.Format(0, new Note("x"), game.State with { Turn = 0 }, P0, false).Step);
+        Assert.Equal(game.State.Step.ToString(), LogFormatter.Format(0, new Note("x"), game.State with { Turn = 3 }, P0, false).Step);
+    }
+
     // Engine round 938: a room's door unlocked is said, by the door's name.
     [Theory]
     [InlineData(false, "Ticket Booth")]
