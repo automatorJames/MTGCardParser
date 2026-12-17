@@ -185,6 +185,10 @@ public static class Restraint
             return false;
         // A creature land animated with mana only it can make (Treetop Village tapped for the {g} of its own {1}{g}): the
         // creature is tapped, can't attack or block, and the mana is gone.
+        // Already tapped (Treetop Village animated at the opponent's end step after it was tapped for mana): the same.
+        if (source.Card.IsLand && source.Tapped && NodeWalker.Nodes(effect).OfType<Animate>().Any(x => x.Objects is Self) && !ability.Costs.OfType<TapSelf>().Any()
+            && !NodeWalker.Nodes(effect).OfType<Untap>().Any())
+            return true;
         if (source.Card.IsLand && !source.Tapped && NodeWalker.Nodes(effect).OfType<Animate>().Any(x => x.Objects is Self)
             && ability.Costs.OfType<PayMana>().FirstOrDefault() is { } pay && ManaCost.Parse(string.Concat(pay.Symbols)) is var price
             && !ManaPayment.CanPay(state.WithObject(source with { Tapped = true }), me, price, purpose: new ManaPayment.Purpose(Activating: source, Ability: effect)))

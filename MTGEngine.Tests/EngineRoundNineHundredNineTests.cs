@@ -145,4 +145,17 @@ public sealed class EngineRoundNineHundredNineTests
         Assert.Contains(chose.Choice, new[] { "Alpha", "Beta", "Gamma" });
         Assert.Single(game.State.Player(P0).Hand);
     }
+    // Round 915: an already tapped creature land isn't animated (Treetop Village at the opponent's end step).
+    [Fact]
+    public void A_tapped_treetop_village_isnt_animated()
+    {
+        var game = Started(step: Step.End);
+        var treetop = Put(game, Cards.Named("Treetop Village"), P0);
+        Put(game, Cards.Basic("Forest"), P0);
+        Put(game, Cards.Basic("Forest"), P0);
+        Assert.True(game.State.Object(treetop).Tapped);
+        var animate = game.LegalActions(P0).OfType<ActivateAbility>().Where(x => x.Source == treetop).ToList();
+        Assert.NotEmpty(animate);
+        Assert.All(animate, x => Assert.True(Restraint.Pointless(game.State, P0, x)));
+    }
 }

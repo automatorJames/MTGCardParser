@@ -94,8 +94,16 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         [Description("First event index.")] int from,
         [Description("How many at most (up to 200).")] int count = 30)
     {
-        var (match, _) = Current();
+        var (match, seat) = Current();
         var (total, events) = match.Events(from, Math.Clamp(count, 1, 200));
+        // A playtester doesn't learn the opponent's deck from the cards made at the start: a card it can't see now is unnamed.
+        if (assistants.Existing(match.Id, seat) is { Playtesting: true } && match.PlayerView(seat) is { } view)
+        {
+            var seen = view.Objects.Where(x => x.Name is not null).Select(x => x.Id).ToHashSet();
+            foreach (var e in events)
+                if (e?["object"] is JsonObject made && made["card"] is not null && made["id"]?.GetValue<int>() is { } id && !seen.Contains(id))
+                    made["card"] = "a hidden card";
+        }
         return $"{total} events in the game so far.\n" + string.Join("\n", events.Select(x => x?.ToJsonString(Json)));
     }
 
@@ -106,17 +114,23 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         [Description("Only this kind of decision: action, targets, attackers, blockers, yesno, choose, number, mulligan, bottom.")] string kind = null,
         [Description("How many plans to show for each search.")] int plans = 6)
     {
-        var (match, _) = Current();
+        var (match, seat) = Current();
         var game = match.Status().GameNumber;
+        // A playtester sees the bot's plans without the names of cards it can't see (the bot's hand).
+        var hidden = assistants.Existing(match.Id, seat) is { Playtesting: true } && match.PlayerView(seat) is { } view && match.WholeView(seat) is { } whole
+            ? whole.Objects.Where(x => x.Name is not null && view.Objects.FirstOrDefault(v => v.Id == x.Id)?.Name is null).Select(x => x.Name)
+                .Except(view.Objects.Where(x => x.Name is not null).Select(x => x.Name)).OrderByDescending(x => x.Length).ToList()
+            : [];
+        string Redact(string text) => hidden.Aggregate(text, (t, name) => t?.Replace(name, "a hidden card"));
         var shown = match.BotDecisions().Where(x => x.Game == game && (turn is null || x.Turn == turn) && (kind is null || x.Kind == kind)).TakeLast(Math.Max(1, count)).ToList();
         if (shown.Count == 0)
             return "No bot decisions recorded that match (only decisions made since the server started, in this game, are kept).";
         var text = new StringBuilder();
         foreach (var d in shown)
         {
-            text.AppendLine($"decision {d.Decision} t{d.Turn} {d.Step} seat {d.Seat} [{d.Kind}] {d.Prompt} -> {d.Chosen} ({d.Ms} ms)");
+            text.AppendLine($"decision {d.Decision} t{d.Turn} {d.Step} seat {d.Seat} [{d.Kind}] {Redact(d.Prompt)} -> {Redact(d.Chosen)} ({d.Ms} ms)");
             foreach (var p in d.Plans?.Take(Math.Max(0, plans)) ?? [])
-                text.AppendLine($"    {p.WinChance:P0} of {p.Rollouts}: {p.Plan}");
+                text.AppendLine($"    {p.WinChance:P0} of {p.Rollouts}: {Redact(p.Plan)}");
             if (d.Plans is { } all && all.Count > plans)
                 text.AppendLine($"    … {all.Count - plans} more plans");
         }
