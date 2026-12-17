@@ -111,6 +111,18 @@ def build(pool, deck_id, name, main, sideboard=(), *, tags, source, fmt=None, no
     return deck
 
 
+def colors_of(pool, entries):
+    return sorted({c for e in entries for c in (pool.cards.get(e["name"]) or {}).get("colors", [])}, key="WUBRG".index)
+
+
+def describe(pool, main, fmt, colors):
+    """A deck named by what's in it: its format, colors and two most-played spells ("Modern UR: Murktide Regent, Ragavan")."""
+    spells = [e for e in sorted(main, key=lambda e: -e["count"])
+              if (c := pool.cards.get(e["name"])) and "Land" not in c.get("types", [])]
+    top = ", ".join(e["name"].split(" // ")[0] for e in spells[:2])
+    return f"{(fmt or 'Constructed').capitalize()} {''.join(colors) or 'C'}: {top}" if fmt else f"{''.join(colors) or 'C'}: {top}"
+
+
 def save(deck, folder):
     """Writes a deck into the library under its source folder; returns its path."""
     path = os.path.join(LIBRARY, folder, deck["id"] + ".json")

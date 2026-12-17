@@ -17,7 +17,7 @@ import sys
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import Fetcher, Pool, build, save, slug  # noqa: E402
+from common import Fetcher, Pool, build, colors_of, describe, save, slug  # noqa: E402
 
 API = "https://mtg.wiki/api.php"
 PAGE = "https://mtg.wiki/page/"
@@ -48,7 +48,8 @@ def clean(name):
 
 
 def decks_in(text):
-    for m in re.finditer(r'<d\s+title\s*=\s*"([^"]*)"[^>]*>(.*?)</d>', text, re.S | re.I):
+    # (A title is one line: some pages leave its closing quote out.)
+    for m in re.finditer(r'<d\s+title\s*=\s*"([^"\n>]*)"?[^>\n]*>(.*?)</d>', text, re.S | re.I):
         title, body = m.group(1), m.group(2)
         main, side, part = [], [], "main"
         for line in body.splitlines():
@@ -64,6 +65,26 @@ def decks_in(text):
             elif not HEADINGS.match(line):
                 pass
         yield clean(title), main, side
+
+
+GENERIC = re.compile(r"^(the\s+)?((first|second|third|fourth|fifth|sixth|final|top\s*\d+|winning|finalist|winner|champion|"
+                     r"semi-?finalist|quarter-?finalist|runner-up|duplicate|booster|draft|sealed|constructed|limited|standard|extended|"
+                     r"block|team|rochester|auction|type\s*[12i]+|classic|vintage|legacy|modern|deck|decklist|list|\d+(st|nd|rd|th)?)\b[\s,.:-]*)*$", re.I)
+
+
+def archetype(title):
+    """A tournament or community deck's title without its player: "Olle Råde's Erhnamgeddon deck" is "Erhnamgeddon",
+    "Psychatog - Antoine Ruel - Pro Tour Los Angeles 2005" is "Psychatog"; None when nothing but the player and words
+    like "draft deck" or "finalist" is left (the deck is then named by its contents)."""
+    # "8-2 Reid Duke: Jund": a record and the players before the colon.
+    t = re.sub(r"^\d+(-\d+)+\s+[^:]*:\s*", "", title)
+    t = re.split(r"\s+[-–—]\s+", t)[0]
+    t = re.sub(r"^.*?['’]s?(\s+|$|(?=[A-Z]))", "", t) if re.search(r"\w['’]s?(\s|$|[A-Z])", t) else ("" if "," in t else t)
+    t = re.sub(r"\.dec$", "", t)
+    t = re.sub(r"\s+deck(list)?\s*$", "", t, flags=re.I).strip(" ,.:-")
+    if not t or GENERIC.match(t) or re.search(r"\b(19|20)\d\d\b", t):
+        return None
+    return t
 
 
 def main():
@@ -82,7 +103,11 @@ def main():
             tags = [kind, "source:mtgwiki"] + (["netdeck"] if kind != "precon" else []) + (["year:" + year] if year else [])
             if re.search(r"commander", title + deck_title, re.I) and sum(e["count"] for e in main_) >= 98:
                 tags += ["commander", "singleton"]
-            deck = build(pool, slug(f"{title}-{n}-{deck_title}")[:100], f"{deck_title} ({title})", main_, side, tags=tags,
+            # Players' names are left out of tournament and community decks' names: the archetype, or what's in the deck.
+            label = deck_title if kind == "precon" else archetype(deck_title)
+            if label is None:
+                label = describe(pool, main_, None, colors_of(pool, [{"name": pool.resolve(e["name"]) or e["name"]} for e in main_]))
+            deck = build(pool, slug(f"{title}-{n}-{label}")[:100], f"{label} ({title})", main_, side, tags=tags,
                          source={"site": "mtgwiki", "url": PAGE + urllib.parse.quote(title.replace(" ", "_")), "event": title if kind == "tournament" else None,
                                  "date": year},
                          notes=f"From the mtg.wiki page {title}.")

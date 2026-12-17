@@ -18,7 +18,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import LIBRARY, WORK, Pool, build, save, slug  # noqa: E402
+from common import LIBRARY, WORK, Pool, build, describe, save, slug  # noqa: E402
 
 FORMATS = ["premodern", "pauper", "vintage", "legacy", "modern", "pioneer", "standard", "explorer", "historic", "alchemy",
            "timeless", "oldschool", "old-school", "duel-commander", "commander", "limited", "sealed", "draft", "peasant"]
@@ -52,13 +52,6 @@ def library_cards():
         d = json.load(open(path, encoding="utf-8"))
         cards.update(e["name"] for e in d["main"] + d["sideboard"])
     return cards
-
-
-def describe(pool, main, fmt, colors):
-    spells = [e for e in sorted(main, key=lambda e: -e["count"])
-              if (c := pool.cards.get(e["name"])) and "Land" not in c.get("types", [])]
-    top = ", ".join(e["name"].split(" // ")[0] for e in spells[:2])
-    return f"{(fmt or 'Constructed').capitalize()} {''.join(colors) or 'C'}: {top}"
 
 
 def main():
