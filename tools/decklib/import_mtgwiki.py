@@ -1,0 +1,98 @@
+"""Imports the decklists on mtg.wiki (the Magic: The Gathering Wiki) into the deck library, under library/mtgwiki.
+
+Usage: python -I tools/decklib/import_mtgwiki.py
+
+The wiki writes a deck as a <d title="..."> block of "N Card name" lines under type headings, with "Sideboard" heading
+the sideboard. Its pages with one are found through the wiki's search (insource), read as raw wikitext, one request a
+second, cached. Tournament pages (championships, Pro Tours, Grand Prix, nationals, invitationals) are what the wiki has
+that no other source does: the 1990s and early 2000s events. A page about a product's decks makes them precons; anything
+else (archetype and format articles) is tagged community.
+"""
+import collections
+import html
+import json
+import os
+import re
+import sys
+import urllib.parse
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import Fetcher, Pool, build, save, slug  # noqa: E402
+
+API = "https://mtg.wiki/api.php"
+PAGE = "https://mtg.wiki/page/"
+TOURNAMENT = re.compile(r"championship|pro tour|grand prix|nationals|national championship|invitational|masters|world cup|regional|"
+                        r"open|players tour|mythic championship|arena championship|qualifier|eternal weekend|magicfest|series", re.I)
+PRECON = re.compile(r"commander|theme deck|intro pack|starter|precon|planeswalker deck|duel deck|event deck|challenger|welcome deck|"
+                    r"game night|brawl deck|clash pack|guild kit|jumpstart|deck builder", re.I)
+HEADINGS = re.compile(r"^(creatures?|instants?|sorcer(y|ies)|artifacts?|enchantments?|lands?|planeswalkers?|battles?|spells?|other|"
+                      r"commanders?|companion|tribal|kindred|maindeck|main deck|deck)\b.*$", re.I)
+
+
+def pages(fetch):
+    titles, offset = [], 0
+    while offset is not None:
+        q = urllib.parse.urlencode({"action": "query", "list": "search", "srsearch": 'insource:"<d title"', "srlimit": 50,
+                                    "sroffset": offset, "format": "json", "srwhat": "text"})
+        data = json.loads(fetch.get(f"{API}?{q}"))
+        titles += [x["title"] for x in data["query"]["search"]]
+        offset = data.get("continue", {}).get("sroffset")
+    return titles
+
+
+def clean(name):
+    name = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", name)
+    name = re.sub(r"\{\{[^}]*\}\}|<[^>]*>|''+", "", name)
+    name = re.sub(r"\s*[\(\[].*$", "", name)  # "(foil)", "[sic]"
+    return html.unescape(name).strip(" *·-")
+
+
+def decks_in(text):
+    for m in re.finditer(r'<d\s+title\s*=\s*"([^"]*)"[^>]*>(.*?)</d>', text, re.S | re.I):
+        title, body = m.group(1), m.group(2)
+        main, side, part = [], [], "main"
+        for line in body.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if re.match(r"^side\s*board", line, re.I):
+                part = "side"
+                continue
+            entry = re.match(r"^(\d+)\s*x?\s+(.+)$", line)
+            if entry:
+                (main if part == "main" else side).append({"name": clean(entry.group(2)), "count": int(entry.group(1))})
+            elif not HEADINGS.match(line):
+                pass
+        yield clean(title), main, side
+
+
+def main():
+    fetch = Fetcher("dl-mtgwiki", delay=1.0)
+    pool = Pool()
+    titles = pages(fetch)
+    print(f"{len(titles)} pages with decks")
+    kinds, unknown, written = collections.Counter(), collections.Counter(), 0
+    for title in titles:
+        text = fetch.get(f"{PAGE}{urllib.parse.quote(title.replace(' ', '_'))}?action=raw")
+        year = (re.search(r"\b(199\d|20[0-2]\d)\b", title) or re.search(r"date\s*=\s*[^\n]*?\b(199\d|20[0-2]\d)\b", text) or [None, None])[1]
+        kind = "tournament" if TOURNAMENT.search(title) else "precon" if PRECON.search(title) else "community"
+        for n, (deck_title, main_, side) in enumerate(decks_in(text)):
+            if sum(e["count"] for e in main_) < 40:
+                continue
+            tags = [kind, "source:mtgwiki"] + (["netdeck"] if kind != "precon" else []) + (["year:" + year] if year else [])
+            if re.search(r"commander", title + deck_title, re.I) and sum(e["count"] for e in main_) >= 98:
+                tags += ["commander", "singleton"]
+            deck = build(pool, slug(f"{title}-{n}-{deck_title}")[:100], f"{deck_title} ({title})", main_, side, tags=tags,
+                         source={"site": "mtgwiki", "url": PAGE + urllib.parse.quote(title.replace(" ", "_")), "event": title if kind == "tournament" else None,
+                                 "date": year},
+                         notes=f"From the mtg.wiki page {title}.")
+            save(deck, "mtgwiki")
+            written += 1
+            kinds[kind] += 1
+            unknown.update(deck["unknown"])
+    print(f"{written} decks: {dict(kinds)}")
+    print(f"{len(unknown)} names not in the pool, most common: {unknown.most_common(25)}")
+
+
+if __name__ == "__main__":
+    main()

@@ -18,6 +18,8 @@ import os
 import re
 import time
 import unicodedata
+import urllib.error
+import urllib.parse
 import urllib.request
 
 LOCAL = os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))
@@ -122,14 +124,19 @@ def save(deck, folder):
 class Fetcher:
     """Polite HTTP: one request per `delay` seconds per fetcher, raw responses cached on disk so a rerun asks nothing twice."""
 
-    def __init__(self, cache, delay=1.0):
+    def __init__(self, cache, delay=1.0, agent=USER_AGENT):
         self.cache = os.path.join(WORK, cache)
+        self.agent = agent
         self.delay = delay
         self._last = 0.0
         os.makedirs(self.cache, exist_ok=True)
 
-    def get(self, url, *, binary=False, refresh=False):
-        key = re.sub(r"[^A-Za-z0-9._-]+", "_", url)[-180:]
+    def post(self, url, form, **kw):
+        """A form POST (urllib-encoded), cached by the URL and the form."""
+        return self.get(url, data=urllib.parse.urlencode(form).encode(), **kw)
+
+    def get(self, url, *, binary=False, refresh=False, data=None):
+        key = re.sub(r"[^A-Za-z0-9._-]+", "_", url + ("?" + data.decode() if data else ""))[-180:]
         path = os.path.join(self.cache, key)
         if os.path.exists(path) and not refresh:
             data = open(path, "rb").read()
@@ -137,7 +144,7 @@ class Fetcher:
             wait = self._last + self.delay - time.time()
             if wait > 0:
                 time.sleep(wait)
-            request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            request = urllib.request.Request(url, data=data, headers={"User-Agent": self.agent})
             for attempt in range(4):
                 try:
                     with urllib.request.urlopen(request, timeout=60) as r:
