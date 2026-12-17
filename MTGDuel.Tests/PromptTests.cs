@@ -173,6 +173,15 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.True(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
     }
 
+    // Engine round 937: mana floating after acting (Ancient Tomb's {C}{C}, for Darkwater Catacombs' filter): priority stays.
+    [Fact]
+    public void With_mana_floating_after_acting_the_player_keeps_priority()
+    {
+        var (game, policy) = JustPlayedALand();
+        game.Emit(new ManaAdded(P0, null, 2));
+        Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
     [Fact]
     public void With_a_spell_to_cast_after_playing_a_land_the_player_keeps_priority()
     {

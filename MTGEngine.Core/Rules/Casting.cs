@@ -310,6 +310,22 @@ public sealed partial class Game
                 mana = mana.Plus(buyback);
                 options.Add("Buyback");
             }
+        // "Buyback—discard two cards" (Forbid): a buyback that isn't mana, paid as an additional cost is.
+        foreach (var keyword in card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords)
+            .Where(x => CardDefinition.Normalize(x.Keyword) == "Buyback" && x.Cost is not (null or MTGRulesIR.Model.PayMana)).ToList())
+        {
+            var trial = mana;
+            var planned = new List<Effect>();
+            var extra = ImmutableHashSet.CreateBuilder<string>();
+            if (!options.Contains("Buyback") && AdditionalPayable(keyword.Cost, player, id, 0) && PlanAdditional(keyword.Cost, player, id, 0, ref trial, planned, extra)
+                && ManaPayment.CanPay(State, player, CostToCast(obj, player, trial, null)) && Decide(new YesNo(player, "Pay buyback?")).Yes)
+            {
+                mana = trial;
+                actions.AddRange(planned);
+                options.UnionWith(extra);
+                options.Add("Buyback");
+            }
+        }
 
         // "You may cast this spell as though it had flash if you pay {2} more": the extra is due when it's cast at a time it couldn't be otherwise.
         if (PaidFlashExtra(card) is { } flashExtra && !SorceryTimingNow(player) && !(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)))

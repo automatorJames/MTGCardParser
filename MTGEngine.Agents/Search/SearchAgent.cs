@@ -169,6 +169,12 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // Fireblast's Mountains given up for a spell that doesn't win: not tried.
         if (plans.Any(p => !Heuristics.Restraint.SacrificesLands(state, action.Options[p.Action])))
             plans.RemoveAll(p => Heuristics.Restraint.SacrificesLands(state, action.Options[p.Action]));
+        // Its own second main phase, the last chance this turn: a permanent it can cast isn't kept in hand with the mana
+        // open (Jackal Pup, Mogg Fanatic and Cursed Scroll held turn after turn, passing scored level with casting).
+        if (state.ActivePlayer == action.Player && state.Step == Step.Main2 && state.StackIsEmpty
+            && plans.Any(p => action.Options[p.Action] is CastSpell { Card: var cast } && state.Object(cast) is { Card: { IsLand: false, IsInstant: false, IsSorcery: false } permanent }
+                && !permanent.Keywords.Contains("Flash") && !Heuristics.Restraint.FindsNothing(state, action.Player, action.Options[p.Action])))
+            plans.RemoveAll(p => action.Options[p.Action] is PassPriority);
         if (plans.Count == 1)
             return DecisionResponse.Choose(plans[0].Action);
 

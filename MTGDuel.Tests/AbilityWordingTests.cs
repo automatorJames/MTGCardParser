@@ -133,6 +133,18 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.EndsWith("hand from " + game.State.Player(P1).Name + "'s graveyard", line.Text);
     }
 
+    // Engine round 937: "pay 4 life or put the card back" (Sylvan Library) names the card, to its owner only.
+    [Fact]
+    public void A_card_kept_or_put_back_for_a_payment_is_named_to_its_owner()
+    {
+        var game = Started();
+        var library = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P0, Zone.Battlefield);
+        var card = Put(game, corpus.Catalog.Definition("Lightning Bolt"), P0, Zone.Hand);
+        var e = new UnlessPaidDecided(P0, library, false, "4 life", card);
+        Assert.EndsWith("didn't pay 4 life to keep Lightning Bolt", LogFormatter.Format(0, e, game.State, P0, false).Text);
+        Assert.EndsWith("didn't pay 4 life to keep a card", LogFormatter.Format(0, e, game.State, P1, false).Text);
+    }
+
     // Engine round 935: a face-down creature dealt damage, then died face down: the damage line, formatted after, still
     // doesn't name it; the line for its death does.
     [Fact]

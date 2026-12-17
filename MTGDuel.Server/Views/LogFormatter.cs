@@ -88,6 +88,9 @@ public static class LogFormatter
             Countered => ("counter", "An ability was countered", null),
             // "Target artifact phases out" (Vision Charm): the permanent is treated as though it doesn't exist until it phases in.
             PhaseChanged p => ("phase", $"{Obj(p.Object)} phased {(p.Out ? "out" : "in")}", Ids(p.Object)),
+            // (The card kept or put back is the payer's own, in hand: named to them alone.)
+            UnlessPaidDecided { Kept: { } kept } u => ("pay", $"{P(u.Player)} {(u.Paid ? "paid" : "didn't pay")} {u.Cost ?? "the cost"} to keep "
+                + (u.Player == viewer || revealAll ? (state.Object(kept) ?? state.LastKnownOf(kept))?.Card.Name ?? "a card" : "a card"), u.Player == viewer || revealAll ? Ids(kept) : null),
             UnlessPaidDecided { Source: { } from } u => ("pay", $"{P(u.Player)} {(u.Paid ? "paid" : "didn't pay")} {u.Cost ?? "the cost"} for {Obj(from)}", Ids(from)),
             UnlessPaidDecided u => ("pay", $"{P(u.Player)} {(u.Paid ? "paid" : "didn't pay")} {u.Cost ?? "the cost"}", null),
             Fizzled f => ("counter", $"Stack item {f.StackId} fizzled (its targets are gone)", null),

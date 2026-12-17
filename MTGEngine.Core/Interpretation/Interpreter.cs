@@ -3708,7 +3708,9 @@ public static class Interpreter
                     game.Emit(new CumulativeUpkeepPaid(aged, upkeepPayer, paid, paid && !ReferenceEquals(game.LastSpent, spentBefore) ? game.LastSpent : paid ? ManaPool.Empty : null));
                 // Else said in the log: "Search paid {1} (Daze)", so a spell that resolves and does nothing isn't seen to vanish.
                 else if (payer is { } offered && !state.Player(offered).Lost)
-                    game.Emit(new UnlessPaidDecided(offered, ctx.Source, paid, asked));
+                    // "Pay 4 life or put the card on top of your library" (Sylvan Library): the card at stake.
+                    game.Emit(new UnlessPaidDecided(offered, ctx.Source, paid, asked,
+                        unless.Effect is ChangeZone keeping && Resolver.Objects(keeping.Objects, ctx) is [var kept] ? kept : null));
                 return paid ? ctx : Execute(unless.Effect, ctx);
             }
 

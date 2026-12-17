@@ -67,8 +67,10 @@ public sealed class StopPolicy
             return newTop && _justActed ? Settings.AutoPassOwnSpells : !_justActed;
         // Having just acted (played a land, say), the player gets priority back to do more, unless there's nothing more
         // they can do: then, skipping, it's passed for them (a Plains on turn one with no one-mana white spell ends the turn).
+        // (Not with mana floating: tapping Ancient Tomb to spend its {C}{C} through Darkwater Catacombs' filter, the spells
+        // aren't offered until the filter is activated, and passing would empty the pool and skip the turn.)
         if (_justActed)
-            return Settings.SkipWhenNothingToDo && onlyPass;
+            return Settings.SkipWhenNothingToDo && onlyPass && state.Player(me).Pool.Total == 0;
         if (top is not null)
             return true;
         // Blocks are declared and a creature of theirs is in the fight: the moment to pump it, sacrifice it, or trick the

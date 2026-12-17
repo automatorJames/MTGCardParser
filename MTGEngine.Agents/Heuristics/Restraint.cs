@@ -250,6 +250,15 @@ public static class Restraint
         // can't block attacks), or to give it a keyword it has, or evasion with no untapped blocker to evade (Putrid Imp).
         if (DiscardsForNothing(state, me, source, ability))
             return true;
+        // A fetch land cracked for life it can't spare with mana enough already (Wooded Foothills at 4 life, six Mountains,
+        // against Cursed Scroll): at 6 life or less, only while a card in hand wants more lands.
+        if (ability.Costs.SelectMany(NodeWalker.Nodes).Any(c => c is PayLife) && NodeWalker.Nodes(effect).OfType<SearchLibrary>().Any() && state.Player(me).Life <= 6)
+        {
+            var lands = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand && x.Id != source.Id);
+            var wanted = state.Player(me).Hand.Select(state.Object).Where(x => x is { Card.IsLand: false }).Select(x => x.Card.ManaCost.ManaValue).DefaultIfEmpty(0).Max();
+            if (lands >= Math.Max(wanted, MostManaWanted(state, me)))
+                return true;
+        }
         // A filter, mana for mana (Skycloud Expanse's "{1}, {t}: add {w}{u}"): payment uses it when a spell needs its colors;
         // on its own, the mana empties unspent.
         if (effect is AddMana && ability.Costs.Any(c => c is PayMana))

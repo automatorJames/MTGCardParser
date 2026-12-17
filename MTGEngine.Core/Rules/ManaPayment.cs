@@ -842,8 +842,27 @@ public static class ManaPayment
         var used = new bool[sources.Count];
         var plan = new List<(Source, Color?)>();
         var ordered = remaining.OrderBy(x => x.Length).ToList();
-        if (!Assign(ordered, 0, sources, used, plan, new int[ordered.Count], []))
+        List<Color?> left = [];
+        if (!Assign(ordered, 0, sources, used, plan, new int[ordered.Count], left))
             return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;
+        // Mana left over from a source that makes more than one (Ancient Tomb's second {c}) where a source tapped before it
+        // paid what the spare could have (a Plains for a generic): that source stays untapped. Only among the sources already
+        // chosen, so nothing that hurts more is tapped.
+        if (left.Count > 0 && cost.Snow == 0)
+            foreach (var (single, _) in plan.ToList())
+            {
+                var skip = sources.IndexOf(single);
+                if (single.Total != 1 || skip < 0)
+                    continue;
+                var without = new bool[sources.Count];
+                without[skip] = true;
+                var fewer = new List<(Source, Color?)>();
+                if (Assign(ordered, 0, sources, without, fewer, new int[ordered.Count], []) && fewer.Count < plan.Count && fewer.All(x => plan.Any(p => p.Item1.Id == x.Item1.Id)))
+                {
+                    plan = fewer;
+                    break;
+                }
+            }
         for (var snow = 0; snow < cost.Snow; snow++)
         {
             var index = Enumerable.Range(0, sources.Count).FirstOrDefault(i => !used[i] && sources[i].Snow, -1);
