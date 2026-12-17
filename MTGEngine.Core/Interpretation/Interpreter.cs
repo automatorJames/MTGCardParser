@@ -1827,7 +1827,11 @@ public static class Interpreter
 
             case DoubleCounters doubled:
             {
-                var objects = doubled.On is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(doubled.On, ctx);
+                // "Distribute three +1/+1 counters among …, then double the number of +1/+1 counters on each of those creatures"
+                // (Biogenic Upgrade): those the step before put counters on.
+                IReadOnlyList<ObjectId> objects = doubled.On is Self ? (ctx.Source is { } own ? [own] : [])
+                    : doubled.On is Reference && ctx.DistributedCounts is { Count: > 0 } distributed ? distributed.Keys.ToList()
+                    : Resolver.Objects(doubled.On, ctx);
                 foreach (var obj in objects.Select(state.Object).Where(x => x is not null).ToList())
                     foreach (var (kind, count) in obj.CounterMap.Where(c => (doubled.EachKind || c.Key == doubled.Kind) && !Game.IsMarkerCounter(c.Key) && c.Value > 0).ToList())
                         game.Emit(new CountersChanged(obj.Id, kind, count));
@@ -4238,6 +4242,18 @@ public static class Interpreter
                 return ctx with { Affected = picked, Last = picked, Chosen = chosen, Rest = rest };
             }
 
+            // "Exile the top three cards of your library. Choose one. You may play that card this turn" (Chandra,
+            // Flameshaper): a bare "choose one" after a step that moved several cards is a choice among those cards, and
+            // what follows is about the one chosen.
+            case ChooseModes { Count: "One" } chooseOne when (ctx.Affected ?? ctx.Last) is { Count: > 1 } among && among.All(x => x.IsObject && state.Object(x.Object.Value) is not null):
+            {
+                var chooser = chooseOne.Chooser is null ? ctx.Controller : Resolver.Players(chooseOne.Chooser, ctx).FirstOrDefault(ctx.Controller);
+                var cards = among.ToImmutableList();
+                var picked = game.Decide(new ChooseTargets(chooser, "Choose one", cards, 1, 1, ctx.Source)).Targets?.FirstOrDefault(cards.Contains) ?? cards[0];
+                game.Emit(new Note($"{state.Player(chooser).Name} chose {state.Object(picked.Object.Value)!.Card.Name}"));
+                return ctx with { Last = [picked], Affected = [picked] };
+            }
+
             case ChooseModes:
                 return ctx;
 
@@ -4853,7 +4869,10 @@ public static class Interpreter
     }
 
     public static string Describe(IrNode node) =>
-        Printed(node) is { } line ? EffectPart(line) : node?.GetType().Name ?? "nothing";
+        Printed(node) is { } line ? EffectPart(line)
+        // "Surveil 1", "Scry 2" rather than the node's kind.
+        : node is KeywordAction { Actions: { Count: > 0 } actions } ? string.Join(", ", actions.Select(a => a.Amount is Fixed { Value: var n } ? $"{a.Keyword} {n}" : a.Keyword))
+        : node?.GetType().Name ?? "nothing";
 
     /// <summary>
     /// The printed line of an activated or loyalty ability, noted on its effect as the card's lines are read

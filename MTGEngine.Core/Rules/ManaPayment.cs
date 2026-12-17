@@ -900,7 +900,9 @@ public static class ManaPayment
     static ImmutableList<(Source Source, Color? Color)> WithFilters(GameState state, PlayerId player, ManaCost cost, ManaPool pool, ImmutableList<Source> sources)
     {
         // (Mystic Gate taps for {c} too: used as a filter, it isn't also one of the sources; each of its mixes is a filter of its own, one at a time.)
-        var filters = FilterSources(state, player).Take(6).ToList();
+        // (Those that make more than they cost, or a color the cost asks for, before converters to colors it doesn't.)
+        var wanted = Requirements(cost).SelectMany(r => r).OfType<Color>().ToHashSet();
+        var filters = FilterSources(state, player).OrderByDescending(f => f.Total > f.Input.ManaValue || f.Mixed.Any(m => m is { } c && wanted.Contains(c))).Take(6).ToList();
         if (filters.Count == 0)
             return null;
         foreach (var mask in Enumerable.Range(1, (1 << filters.Count) - 1).OrderBy(m => System.Numerics.BitOperations.PopCount((uint)m)))
@@ -952,7 +954,8 @@ public static class ManaPayment
 
     /// <summary>
     /// Untapped filters a player controls: an ability whose cost is mana and a tap, and that adds a fixed mix of mana
-    /// ("{1}, {t}: add {w}{u}"), more than it costs.
+    /// ("{1}, {t}: add {w}{u}"), at least as much as it costs: a converter ("{1}, {t}: add {u}, {b}, or {r}", Crypt of the
+    /// Eternals) turns another land's mana into a color.
     /// </summary>
     static IEnumerable<Source> FilterSources(GameState state, PlayerId player)
     {
@@ -977,7 +980,7 @@ public static class ManaPayment
                 foreach (var option in options.Cast<ManaAmount>())
                 {
                     var made = option.Symbols.Select(SymbolColor).ToList();
-                    if (!made.All(x => x.Known) || made.Count <= input.ManaValue)
+                    if (!made.All(x => x.Known) || made.Count < input.ManaValue)
                         continue;
                     any = true;
                     yield return new Source(obj.Id, [made[0].Color], made.Count, Mixed: [.. made.Select(x => x.Color)], Input: input);

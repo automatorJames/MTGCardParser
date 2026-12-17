@@ -117,6 +117,8 @@ public static class TargetIntent
             ChangeZone move => new(move.To?.Zone is "Battlefield" ? Intent.Help : Intent.Harm, Saves: move.To?.Zone is "Hand"),
             Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help),
             PutCounters counters => new(counters.Counters?.Kind is { } kind && kind.StartsWith('-') ? Intent.Harm : Intent.Help),
+            // "Distribute three +1/+1 counters among one, two, or three target creatures" (Biogenic Upgrade): as counters put.
+            DistributeCounters spread => new(spread.Counters?.Kind is { } spreadKind && spreadKind.StartsWith('-') ? Intent.Harm : Intent.Help),
             Untap or Regenerate or PreventDamage or GrantAbility or GainLife or Draw => new(Intent.Help),
             // "Target player shuffles up to three target cards from their graveyard into their library" (Gaea's Blessing):
             // cards back for a player's own library, the player's own.

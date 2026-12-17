@@ -1657,6 +1657,10 @@ public sealed partial class Game
         var slots = TargetSlots.Of([activated.Effect]).ToList();
         if (TargetsAvailable(slots, player, obj.Id))
             return true;
+        // "Sacrifice a creature you control with mana value X: return target creature card with mana value X plus 1"
+        // (Sidisi): X as the mana value of something that could be sacrificed.
+        if (Flatten(activated.Costs).OfType<ActionCost>().Select(c => c.Action).OfType<Sacrifice>().FirstOrDefault(XInFilter) is { } sacrificeX)
+            return SacrificeCandidates(XUnbound(sacrificeX), player, obj.Id).Select(o => o.ManaValue).Distinct().Any(x => TargetsAvailable(slots, player, obj.Id, x));
         if (Flatten(activated.Costs).OfType<PayMana>().FirstOrDefault(m => ManaCost.Parse(string.Concat(m.Symbols)).X > 0) is not { } xMana)
             return false;
         var most = ManaPayment.MaxX(State, player, ActivationCost(obj, xMana, activated.Effect, player), new ManaPayment.Purpose(Activating: obj, Ability: activated.Effect));
@@ -1758,7 +1762,7 @@ public sealed partial class Game
                 // "Sacrifice two other creatures", "sacrifice one or more artifacts", "sacrifice a creature and a swamp" go the
                 // general way below, which counts.
                 case ActionCost { Action: Sacrifice sacrifice } when SacrificesOne(sacrifice):
-                    if (sacrifice.Objects is Self ? source.Zone != Zone.Battlefield || CantSacrificeAsCost(player, source) : !SacrificeCandidates(sacrifice, player, source.Id).Any())
+                    if (sacrifice.Objects is Self ? source.Zone != Zone.Battlefield || CantSacrificeAsCost(player, source) : !SacrificeCandidates(XUnbound(sacrifice), player, source.Id).Any())
                         return false;
                     break;
                 // "Discard a creature card", "discard another card named {this}", "discard two nonland cards with the same name".
@@ -2433,9 +2437,19 @@ public sealed partial class Game
         return picked;
     }
 
-    IEnumerable<GameObject> SacrificeCandidates(Sacrifice sacrifice, PlayerId player, ObjectId source)
+    /// <summary>A sacrifice cost whose filter names X ("a creature you control with mana value X", Sidisi): X is announced.</summary>
+    static bool XInFilter(Sacrifice sacrifice) =>
+        sacrifice.Objects is ObjectSelector { Filter.With: { } with } && with.OfType<CharacteristicBound>().Any(b => b.Value is Variable { Name: "X" or "x" });
+
+    /// <summary>The cost with its X bound taken out: what could be sacrificed for some X.</summary>
+    static Sacrifice XUnbound(Sacrifice sacrifice) =>
+        XInFilter(sacrifice) && sacrifice.Objects is ObjectSelector { Filter: { With: { } with } filter } selector
+            ? sacrifice with { Objects = selector with { Filter = filter with { With = with.Where(w => w is not CharacteristicBound { Value: Variable { Name: "X" or "x" } }).ToList() } } }
+            : sacrifice;
+
+    IEnumerable<GameObject> SacrificeCandidates(Sacrifice sacrifice, PlayerId player, ObjectId source, int x = 0)
     {
-        var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+        var ctx = new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: x);
         if (sacrifice.Objects is ObjectSelector selector)
             return State.Battlefield.Where(x => x.Controller == player && Filters.Matches(State, selector.Filter, x, player, source, selector.Other ? source : null, ctx: ctx) && !CantSacrificeAsCost(player, x));
         return [];
@@ -2583,6 +2597,19 @@ public sealed partial class Game
                 return;
             x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", minX, most)).Number, minX, most) : 0;
         }
+        // "Sacrifice a creature you control with mana value X: return target creature card with mana value X plus 1"
+        // (Sidisi, Regent of the Mire): X is announced, one of the mana values of what could be sacrificed, before the target.
+        else if (costsPaid.OfType<ActionCost>().Select(c => c.Action).OfType<Sacrifice>().FirstOrDefault(XInFilter) is { } sacrificeX)
+        {
+            xInCost = true;
+            var xSlots = TargetSlots.Of([effect]).ToList();
+            var values = SacrificeCandidates(XUnbound(sacrificeX), player, source).Select(o => o.ManaValue).Distinct().Order()
+                .Where(v => xSlots.Count == 0 || TargetsAvailable(xSlots, player, source, v)).ToList();
+            if (values.Count == 0)
+                return;
+            var asked = values.Count == 1 ? values[0] : Decide(new ChooseNumber(player, "Choose X (the mana value of what you'll sacrifice)", values[0], values[^1])).Number;
+            x = values.OrderBy(v => Math.Abs(v - asked)).First();
+        }
         else if (costsPaid.OfType<ActionCost>().Select(c => c.Action).OfType<Discard>().FirstOrDefault(d => d.Count is Variable) is { } discardX)
         {
             xInCost = true;
@@ -2653,7 +2680,7 @@ public sealed partial class Game
                     break;
                 case ActionCost { Action: Sacrifice sacrifice } when SacrificesOne(sacrifice):
                 {
-                    var candidates = SacrificeCandidates(sacrifice, player, source).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    var candidates = SacrificeCandidates(sacrifice, player, source, x).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
                     var chosen = candidates.Count == 1 ? candidates : Decide(new ChooseTargets(player, "Sacrifice", candidates, 1, 1)).Targets ?? candidates.Take(1).ToImmutableList();
                     if (chosen.FirstOrDefault(x => x.IsObject) is { IsObject: true } pick)
                     {

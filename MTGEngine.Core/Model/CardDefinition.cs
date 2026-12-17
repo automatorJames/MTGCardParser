@@ -317,9 +317,10 @@ public sealed record CardDefinition(
             _ => null,
         };
         // (With "activate only if an opponent controls more lands than you", "activate only as an instant" on the line too: Weathered Wayfarer, Lion's Eye Diamond.)
-        // (Under an ability word, "threshold — {u}, {t}, sacrifice this land: …": Cephalid Coliseum.)
+        // (Under an ability word, "threshold — {u}, {t}, sacrifice this land: …": Cephalid Coliseum. A reminder read as an effect
+        // line after the ability, "{4}, {t}: surveil 1. (… you may put it into your graveyard.)": Sinister Hideout.)
         static Ability Unlabeled(Ability ability) => ability is LabeledAbility { Ability: var inner } ? inner : ability;
-        var printed = lines.Where(x => !string.IsNullOrWhiteSpace(x.Text) && x.Abilities.Count > 0 && Unlabeled(x.Abilities[0]) is ActivatedAbility or LoyaltyAbility && x.Abilities.Skip(1).All(l => l is ActivationLimits))
+        var printed = lines.Where(x => !string.IsNullOrWhiteSpace(x.Text) && x.Abilities.Count > 0 && Unlabeled(x.Abilities[0]) is ActivatedAbility or LoyaltyAbility && x.Abilities.Skip(1).All(l => l is ActivationLimits or EffectLine))
             .Select(x => (Key: Key(Unlabeled(x.Abilities[0])).Value, Text: Interpreter.Recased(x.Text))).ToList();
         if (printed.Count == 0)
             return;
