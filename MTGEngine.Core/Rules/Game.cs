@@ -2260,7 +2260,10 @@ public sealed partial class Game
     public static bool IsManaEffect(Effect effect) =>
         effect is AddMana or LetVariable { Effect: AddMana } or ForEachOf { Effect: AddMana } or DoubleMana or AddNotedMana
         || effect is PlayerDoes { Effect: var inner } && IsManaEffect(inner)
-        || effect is Sequence { Steps: { } steps } && steps.Any(IsManaEffect);
+        || effect is Sequence { Steps: { } steps } && steps.Any(IsManaEffect)
+        // "Add {c}. If you control an urza's mine and an urza's power-plant, add {c}{c}{c} instead" (Urza's Tower), read as
+        // a choice of the two.
+        || effect is Conditional { Then: var then, Else: var otherwise } && IsManaEffect(then) && (otherwise is null || IsManaEffect(otherwise));
 
     /// <summary>Whether the ability of <paramref name="source"/> with this effect is of the kind a qualifier names.</summary>
     bool AbilityIs(Qualifier kind, GameObject source, Effect effect)

@@ -131,9 +131,9 @@ def main(argv):
         if "index" in named:
             arguments["index"] = int(named["index"])
         if "picks" in named:
-            arguments["picks"] = [int(x) for x in named["picks"].replace(" ", "").split(",") if x]
+            arguments["picks"] = [int(x) for x in named["picks"].replace(" ", "").strip("[]()").split(",") if x]
         if "at" in named:
-            arguments["at"] = [int(x) for x in named["at"].replace(" ", "").split(",") if x]
+            arguments["at"] = [int(x) for x in named["at"].replace(" ", "").strip("[]()").split(",") if x]
         if "number" in named:
             arguments["number"] = int(named["number"])
         if "name" in named:

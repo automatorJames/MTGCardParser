@@ -2126,6 +2126,11 @@ public static class Interpreter
                     var obj = state.Object(id);
                     if (obj is null || MovedSinceTriggered(game, state, obj))
                         continue;
+                    // "Return this card from your graveyard to the battlefield" with it there already (Prized Amalgam's second
+                    // delayed trigger, the first having returned it): it isn't the card that was in the graveyard, and nothing
+                    // moves from the battlefield to the battlefield.
+                    if (zone == Zone.Battlefield && obj.Zone == Zone.Battlefield && change.Objects is Self)
+                        continue;
                     // (A sorcery that enters transformed enters as its back face: "put this card from your graveyard onto the battlefield
                     // transformed", Startled Awake.)
                     if (zone == Zone.Battlefield && !obj.Card.IsPermanentCard && !(change.States?.Contains("Transformed") == true && obj.Card.Back is { IsPermanentCard: true }))

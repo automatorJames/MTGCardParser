@@ -173,6 +173,12 @@ public static class ManaPayment
     /// A triggered mana ability (605.1b): "whenever a land is tapped for mana, …adds an additional {g}", "… one mana of any type that land
     /// produced". It triggers on a mana ability and only adds mana, so it resolves at once, not on the stack (605.4a).
     /// </summary>
+    static readonly string[] _graveyardKeywords = ["Flashback", "Escape", "Unearth", "Embalm", "Eternalize", "Retrace", "JumpStart", "Disturb", "Scavenge", "Dredge", "Encore", "Harmonize", "Aftermath", "Mayhem"];
+
+    /// <summary>Whether a card in a graveyard can be used from there: cast, activated or returned by its own text.</summary>
+    static bool WorksFromTheGraveyard(GameState state, ObjectId id) =>
+        state.Object(id) is { } card && (card.Card.Keywords.Any(k => _graveyardKeywords.Contains(k)) || card.Card.Abilities.Any(a => a is ZoneAbility { Zone: Zone.Graveyard }));
+
     public static bool IsManaTrigger(TriggeredAbility ability) =>
         ability is { Trigger: ObjectEvent { Events: var events }, Effect: var effect } && events.Any(x => x is "IsTappedForMana" or Triggers.AddsManaOfTheChosenColor or Triggers.IsTappedForColorlessMana)
         && Game.IsManaEffect(effect) && !TargetSlots.Of([effect]).Any();
@@ -481,6 +487,10 @@ public static class ManaPayment
                         continue;
                     effect = per with { Options = [each with { Symbols = [.. Enumerable.Repeat(each.Symbols, n).SelectMany(x => x)] }] };
                 }
+                // "Add {c}. If you control an urza's mine and an urza's power-plant, add {c}{c}{c} instead" (Urza's Tower): the mana
+                // the condition gives now.
+                if ((effect is Sequence { Steps: [Conditional single] } ? single : effect) is Conditional { Then: AddMana then, Else: AddMana otherwise } choice)
+                    effect = Conditions.Evaluate(choice.If, EffectContext.Snapshot(state, player, obj.Id)) == true ? then : otherwise;
                 // "Add {u}. Spend this mana only to …" written as one ability: its mana, where the restriction allows.
                 if (effect is Sequence { Steps: [AddMana restricted, ManaRestriction within] })
                 {
@@ -872,7 +882,9 @@ public static class ManaPayment
         // before its painful (Yavimaya Coast's {c} for a generic). The permanent being activated goes after even those (Faerie
         // Conclave paying for its own animation would be a tapped creature: Adarkar Wastes' 1 damage is better), and a creature
         // land not yet animated after the painless lands (a Conclave whose animation is on the stack, kept to attack).
-        sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => x.Costly).ThenBy(x => x.Animated).ThenBy(x => purpose?.Activating?.Id == x.Id)
+        // Delve exiles the graveyard before lands are tapped (Murderous Cut with a full graveyard leaves the lands up), but
+        // cards that do something from there (flashback, escape, unearth) are kept behind the lands.
+        sources = sources.OrderBy(x => x.Snow).ThenBy(x => !x.Delve ? 1 : WorksFromTheGraveyard(state, x.Id) ? 2 : 0).ThenBy(x => x.Costly).ThenBy(x => x.Animated).ThenBy(x => purpose?.Activating?.Id == x.Id)
             .ThenBy(Hurts).ThenBy(x => CreatureLand(state, x.Id)).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
             return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;
