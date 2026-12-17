@@ -399,6 +399,7 @@ public sealed class Match
     void ResetPublished()
     {
         _published = 0;
+        _republished = true;
         _step = null;
         _skipped.Clear();
         _stackSources.Clear();
@@ -618,6 +619,9 @@ public sealed class Match
                     newLines[human.Index].Add(line);
         }
         _published = log.Count;
+        // The whole log again after a rewind (Ctrl+Z): what the bot did there was seen already, so the screen doesn't hold.
+        var republished = _republished;
+        _republished = false;
         foreach (var human in humans)
         {
             var view = ViewProjector.Project(state, PlayerOf(human.Index), Context(), human.RevealAll);
@@ -632,7 +636,7 @@ public sealed class Match
                 _sink.Log(this, human.Index, newLines[human.Index]);
             _sink.View(this, human.Index, view);
         }
-        if (!final && PauseFor(botPermanent, botStacked, botActed, humans, _settings.BotActionDelayMs) is > 0 and var pause)
+        if (!final && !republished && PauseFor(botPermanent, botStacked, botActed, humans, _settings.BotActionDelayMs) is > 0 and var pause)
             Thread.Sleep(pause);
     }
 
@@ -658,6 +662,9 @@ public sealed class Match
     /// <summary>What resolves where, so an effect the engine skips is pinned to the card it came from.</summary>
     /// <summary>The step the events being published happened in, followed through them.</summary>
     Step? _step;
+
+    /// <summary>Whether the next publish sends the log from the start again (a rewound game), with nothing new to hold the screen for.</summary>
+    bool _republished;
 
     void Track(GameEvent e)
     {

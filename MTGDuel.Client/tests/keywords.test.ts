@@ -1,0 +1,24 @@
+// The keywords a card is marked as having gained (src/duel/keywords.ts), run with `npm test`.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { gainedKeywords } from '../src/duel/keywords.ts'
+
+test('a keyword the printed text lacks is gained; one it prints is not', () => {
+  // Dashing Bloodsucker given indestructible by Hardened Escort.
+  assert.deepEqual(gainedKeywords(['Flying', 'Indestructible'], 'Flying\nWhenever this creature attacks, it gets +2/+0.', 'Battlefield'), ['Indestructible'])
+  assert.deepEqual(gainedKeywords(['Flying', 'Vigilance'], 'Flying, vigilance', 'Battlefield'), [])
+})
+
+test('a keyword with a cost or a quality is printed when its line starts with it', () => {
+  assert.deepEqual(gainedKeywords(['Ward {2}', 'Kicker {R}'], 'Kicker {R} (You may pay an additional {R} as you cast this spell.)\nWard {2}', 'Battlefield'), [])
+  assert.deepEqual(gainedKeywords(['Protection from red'], 'Protection from red', 'Battlefield'), [])
+})
+
+test('reminder text and other lines that merely mention a keyword do not count as printing it', () => {
+  assert.deepEqual(gainedKeywords(['Flying'], 'Another target creature gains flying until end of turn.', 'Battlefield'), ['Flying'])
+})
+
+test('nothing is marked off the battlefield or without printed text', () => {
+  assert.deepEqual(gainedKeywords(['Haste'], 'Flying', 'Hand'), [])
+  assert.deepEqual(gainedKeywords(['Haste'], undefined, 'Battlefield'), [])
+})

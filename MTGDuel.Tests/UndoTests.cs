@@ -168,6 +168,83 @@ public sealed class UndoTests(Corpus corpus) : IClassFixture<Corpus>
         match.Close();
     }
 
+    /// <summary>Passes until the bot has played a land, plays one of its own, undoes it and times the wait for the next prompt.</summary>
+    sealed class TimedUndo : IMatchSink
+    {
+        public readonly ManualResetEventSlim Finished = new();
+        public long Waited = -1;
+        readonly System.Diagnostics.Stopwatch _watch = new();
+        volatile bool _botLand;
+        int _stage;
+
+        public void View(Match match, int seat, SeatView view) { }
+        public void Status(Match match, MatchStatus status)
+        {
+            if (status.Phase is "over" or "error")
+                Finished.Set();
+        }
+
+        public void Log(Match match, int seat, IReadOnlyList<LogLine> lines)
+        {
+            if (lines.Any(x => x.Text.StartsWith("Bot played")))
+                _botLand = true;
+        }
+
+        public void Prompt(Match match, int seat, PromptView prompt)
+        {
+            if (prompt is null)
+                return;
+            var human = match.Human(seat);
+            if (_stage == 0 && _botLand && prompt.Kind == "action" && prompt.Actions.FirstOrDefault(x => x.Kind == "land") is { } land)
+            {
+                _stage = 1;
+                human.Answer(new PromptAnswer(prompt.Seq, Index: land.Index));
+                return;
+            }
+            if (_stage == 1)
+            {
+                _stage = 2;
+                _watch.Start();
+                match.Undo(seat);
+                return;
+            }
+            if (_stage == 2)
+            {
+                Waited = _watch.ElapsedMilliseconds;
+                _stage = 3;
+                match.Concede(seat);
+                Finished.Set();
+                return;
+            }
+            human.Answer(prompt.Kind switch
+            {
+                "action" => new PromptAnswer(prompt.Seq, Index: prompt.Actions.First(x => x.Kind == "pass").Index),
+                "mulligan" or "yesno" => new PromptAnswer(prompt.Seq, Yes: true),
+                _ => new PromptAnswer(prompt.Seq),
+            });
+        }
+    }
+
+    [Fact]
+    public void Undo_doesnt_hold_the_screen_for_what_the_bot_did_before()
+    {
+        // The bot's actions in the log sent again after a rewind were seen already: no pause for them (the usual 2 s here).
+        var delay = corpus.Settings.BotActionDelayMs;
+        corpus.Settings.BotActionDelayMs = 2000;
+        try
+        {
+            var sink = new TimedUndo();
+            var match = Start(sink, debug: true);
+            Assert.True(sink.Finished.Wait(TimeSpan.FromMinutes(2)));
+            match.Close();
+            Assert.InRange(sink.Waited, 0, 1500);
+        }
+        finally
+        {
+            corpus.Settings.BotActionDelayMs = delay;
+        }
+    }
+
     Match Start(IMatchSink sink, bool debug)
     {
         var setup = new MatchSetup([new SeatSetup("Human", true, null, null, Burn), new SeatSetup("Bot", false, new BotSpec("heuristic"), null, Burn)],

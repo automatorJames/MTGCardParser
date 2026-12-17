@@ -156,6 +156,8 @@
 .counter { background: rgba(10, 10, 10, 0.85); color: #fff; font-size: 7cqw; font-weight: 700; border-radius: 2cqw; padding: 0.4cqw 2cqw; border: 1px solid #999; }
 .counter-P1P1 { border-color: var(--good); } .counter-M1M1 { border-color: var(--bad); }
 .card-damage { position: absolute; right: 2cqw; bottom: 16%; background: var(--bad); color: #fff; font-weight: 700; font-size: 8cqw; border-radius: 50%; width: 13cqw; height: 13cqw; display: flex; align-items: center; justify-content: center; }
+.card-gained { position: absolute; right: 3cqw; top: 15%; display: flex; flex-direction: column; align-items: flex-end; gap: 1cqw; pointer-events: none; }
+.gained { background: rgba(20, 60, 140, 0.9); color: #fff; font-size: 6.4cqw; font-weight: 700; border-radius: 2cqw; padding: 0.3cqw 2cqw; border: 1px solid #8fb8ff; white-space: nowrap; max-width: 88cqw; overflow: hidden; text-overflow: ellipsis; }
 .card-skipped { position: absolute; left: 2cqw; top: 14%; background: #f5c518; color: #111; font-weight: 900; font-size: 9cqw; border-radius: 50%; width: 13cqw; height: 13cqw; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 6px #f5c518; }
 .card-art { position: relative; }
 .card-sick { position: absolute; left: 50%; top: 50%; width: 62cqw; height: 62cqw; transform: translate(-50%, -50%); pointer-events: none; fill: none; stroke-linecap: round; }
@@ -187,6 +189,8 @@
 .card.hl-blocker, .card.blocking { outline-color: #a05cff; box-shadow: 0 0 12px #a05cff; }
 .card.hl-pending { outline-color: #ffd54a; box-shadow: 0 0 16px #ffd54a; }
 .card.hl-dim { filter: brightness(0.42) saturate(0.55); }
+.card.hl-source { outline: 2px dashed #f2f2f2; outline-offset: 2px; box-shadow: none; }
+.card-source-tag { position: absolute; left: 50%; top: -1px; transform: translate(-50%, -50%); background: #f2f2f2; color: #111; font-size: 7cqw; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; border-radius: 2cqw; padding: 0.3cqw 2.4cqw; pointer-events: none; }
 .battlefield.mine .card-slot:has(.attacking) { transform: translateY(-14px); }
 .battlefield.opponent .card-slot:has(.attacking) { transform: translateY(14px); }
 

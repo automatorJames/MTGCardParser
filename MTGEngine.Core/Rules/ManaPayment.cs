@@ -1051,7 +1051,7 @@ public static class ManaPayment
                     made = mana is { } c ? made.Add(c) : made.AddColorless();
             return made.Pay(cost) is not null;
         }
-        (int Colors, int Spread, int Wanted, int WantedAll, int Spent, int SpentSpread) Left(List<(Source Source, Color? Color)> candidate)
+        (int Colors, int Reach, int Spread, int Wanted, int WantedAll, int Spent, int SpentSpread) Left(List<(Source Source, Color? Color)> candidate)
         {
             var tapped = candidate.Select(x => x.Source.Id).ToHashSet();
             var left = sources.Where(x => !tapped.Contains(x.Id) && !x.Convoke && !x.Delve).ToList();
@@ -1063,7 +1063,9 @@ public static class ManaPayment
             // Then for every card in hand together: two cards that each want {U} keep two blue sources (Impulse and Mana Leak
             // with two Islands and two Mountains: a Mountain pays the generic).
             var keptAll = wanted.Sum(w => Math.Min(w.Value.Total, left.Count(x => x.Options.Contains(w.Key))));
-            return (counts.Count(x => x > 0), -counts.Sum(x => x * x), kept, keptAll, spent.Count(x => x > 0), -spent.Sum(x => x * x));
+            // A source that makes more colors kept over one that makes fewer (a Plains taps before Neglected Manor's {w} or
+            // {b}): what's left reaches the colors more often, before the counts are compared for evenness.
+            return (counts.Count(x => x > 0), counts.Sum(), -counts.Sum(x => x * x), kept, keptAll, spent.Count(x => x > 0), -spent.Sum(x => x * x));
         }
         if (!Pays(plan))
             return;

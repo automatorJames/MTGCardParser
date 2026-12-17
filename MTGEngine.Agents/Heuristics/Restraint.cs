@@ -171,7 +171,8 @@ public static class Restraint
     /// <summary>
     /// Whether to keep the land in hand rather than play it: it's the player's last card, and the mana it already has
     /// covers everything its permanents could spend mana on (their abilities, a locked door), the costliest card left in its
-    /// library and the flashback in its graveyard, with two to spare, so the land adds nothing this turn but an empty hand.
+    /// library and the flashback in its graveyard (with two to spare below six lands), so the land adds nothing this turn but
+    /// an empty hand.
     /// </summary>
     public static bool HoldLastLand(GameState state, PlayerId me)
     {
@@ -187,8 +188,10 @@ public static class Restraint
             .SelectMany(x => x.Card.Abilities.OfType<KeywordLine>().SelectMany(k => k.Keywords))
             .Where(k => k.Keyword == "Flashback" && k.Cost is PayMana).Select(k => ManaCost.Parse(string.Concat(((PayMana)k.Cost).Symbols)).ManaValue)
             .DefaultIfEmpty(0).Max();
-        // And with two lands to spare: a land more is a second spell in a turn (two Mountains and a deck of one- and two-drops).
-        return lands >= Math.Max(MostManaWanted(state, me), Math.Max(costliest, flashback)) + 2;
+        // And with two lands to spare while it has few: a land more is a second spell in a turn (two Mountains and a deck of
+        // one- and two-drops). With six or more, enough for the costliest is enough (eight lands, Shroudstomper's seven the
+        // most it could draw): the land is played when there's something to spend it on, and the opponent sees a card in hand.
+        return lands >= Math.Max(MostManaWanted(state, me), Math.Max(costliest, flashback)) + (lands >= 6 ? 0 : 2);
     }
 
     /// <summary>

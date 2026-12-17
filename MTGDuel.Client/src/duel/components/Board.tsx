@@ -20,8 +20,10 @@ export function highlightOf(object: ObjectView, prompt: PromptView | null, ui: U
     case 'bottom':
       if (ui.selected.some((x) => sameTarget(x, { object: object.id }))) return 'selected'
       if (prompt.candidates?.some((x) => x.object === object.id)) return 'candidate'
-      // Choosing targets, everything else steps back so what can be chosen stands out; the card being cast stays lit.
-      return prompt.kind === 'targets' && object.id !== prompt.source ? 'dim' : null
+      // The card the choice is for ("another target creature": it can't choose itself) is marked as such, not lit as an
+      // attacker might be; everything else steps back so what can be chosen stands out.
+      if (object.id === prompt.source) return 'source'
+      return prompt.kind === 'targets' ? 'dim' : null
     case 'attackers':
       if (ui.attacker === object.id) return 'pending'
       if (ui.attackers.includes(object.id)) return 'attacker'

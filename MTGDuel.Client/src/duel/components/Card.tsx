@@ -2,8 +2,9 @@ import { memo, useLayoutEffect, useRef, type MouseEvent } from 'react'
 import { artOf, faceOf, scanOf, useCard, useTokenArt } from '../cards'
 import type { CardEntry, CardFace, ObjectView } from '../types'
 import { ManaCost, ManaSymbol, RulesText } from './Symbols'
+import { gainedKeywords } from '../keywords'
 
-export type Highlight = 'playable' | 'mana' | 'candidate' | 'selected' | 'attacker' | 'blocker' | 'pending' | 'dim' | null
+export type Highlight = 'playable' | 'mana' | 'candidate' | 'selected' | 'attacker' | 'blocker' | 'pending' | 'source' | 'dim' | null
 
 interface CardProps {
   /** A game object, or (for previews and decklists) just a card name. */
@@ -84,6 +85,8 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
         <Stats object={object} face={face} />
       </div>
       {object ? <Badges object={object} /> : null}
+      {object && !compact ? <Gained object={object} face={face} /> : null}
+      {highlight === 'source' ? <div className="card-source-tag">this</div> : null}
     </div>
   )
 })
@@ -176,6 +179,20 @@ function Badges({ object }: { object: ObjectView }) {
       {object.damage ? <div className="card-damage" title={`${object.damage} damage`}>{object.damage}</div> : null}
       {object.skipped?.length ? <div className="card-skipped" title={`The engine skipped: ${object.skipped.join(', ')}`}>!</div> : null}
     </>
+  )
+}
+
+/**
+ * The keywords a permanent has that its printed text doesn't give it (indestructible from Hardened Escort, flying from
+ * an aura): marked on the card, as its changed power and toughness are.
+ */
+function Gained({ object, face }: { object: ObjectView; face: CardFace | undefined }) {
+  const gained = gainedKeywords(object.keywords, face?.oracleText, object.zone)
+  if (gained.length === 0) return null
+  return (
+    <div className="card-gained" title={`Has now: ${gained.join(', ')}`}>
+      {gained.map((k) => <span key={k} className="gained">{k}</span>)}
+    </div>
   )
 }
 
