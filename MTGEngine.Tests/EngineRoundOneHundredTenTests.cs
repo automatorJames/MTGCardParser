@@ -86,6 +86,8 @@ public sealed class EngineRoundOneHundredTenTests
         // "Whenever this creature attacks, defending player may pay {u}. If that player does, prevent all combat damage that would be dealt by this creature this turn."
         var game = Started();
         var lion = Put(game, Cards.Named("Mtenda Lion"), 0);
+        // (An Island to pay {u} with: a player who can't pay isn't asked, round 946.)
+        Put(game, Cards.Basic("Island"), 1);
         var from = game.Log.Count;
         game.Emit(new AttackersDeclared(P0, [lion]));
         Settle(game);

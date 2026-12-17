@@ -1053,18 +1053,29 @@ public sealed record CardDefinition(
     static ImmutableList<Ability> PredefinedAbilities(string predefined) =>
         predefined switch
         {
-            "Treasure" => [new ActivatedAbility([new TapSelf(), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new AddMana([new ManaChoice(new Fixed(1), "AnyColor")]))],
+            "Treasure" => Noted([new ActivatedAbility([new TapSelf(), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new AddMana([new ManaChoice(new Fixed(1), "AnyColor")]))],
+                "{T}, Sacrifice this token: Add one mana of any color."),
             // "{t}: add {c}. This mana can't be spent to cast a nonartifact spell."
             "Powerstone" =>
             [
                 new ActivatedAbility([new TapSelf()], new AddMana([new ManaAmount(["{c}"])])),
                 new StaticAbility(new ManaRestriction("NotFor", [new Playable("Cast", new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Spell), nameof(ObjectKind))], Qualifiers: [new Qualifier("Artifact", Negated: true, Vocabulary: "CardType")])))])),
             ],
-            "Food" => [new ActivatedAbility([new PayMana(["{2}"]), new TapSelf(), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new GainLife(new PlayerSelector(PlayerKind.You), new Fixed(3)))],
-            "Clue" => [new ActivatedAbility([new PayMana(["{2}"]), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new Draw(new PlayerSelector(PlayerKind.You), new Fixed(1)))],
+            "Food" => Noted([new ActivatedAbility([new PayMana(["{2}"]), new TapSelf(), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new GainLife(new PlayerSelector(PlayerKind.You), new Fixed(3)))],
+                "{2}, {T}, Sacrifice this token: You gain 3 life."),
+            "Clue" => Noted([new ActivatedAbility([new PayMana(["{2}"]), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new Draw(new PlayerSelector(PlayerKind.You), new Fixed(1)))],
+                "{2}, Sacrifice this token: Draw a card."),
             // Blood, map, lander, mutagen, gold, shard, heartwood, and the roles.
             _ => PredefinedTokens.Abilities(predefined),
         };
+
+    /// <summary>A predefined token's ability with its reminder text, so its option reads as the line, not as the effect's kind ("GainLife").</summary>
+    static ImmutableList<Ability> Noted(ImmutableList<Ability> abilities, string text)
+    {
+        foreach (var ability in abilities.OfType<ActivatedAbility>())
+            Interpreter.AbilityText.AddOrUpdate(ability.Effect, text);
+        return abilities;
+    }
 
     public static ImmutableHashSet<string> Split(string text) =>
         string.IsNullOrWhiteSpace(text)

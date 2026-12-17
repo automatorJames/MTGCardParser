@@ -639,6 +639,9 @@ public static class ManaPayment
     /// </summary>
     static IEnumerable<Source> CostlySources(GameState state, PlayerId player, List<Source> plain)
     {
+        // "{t}, sacrifice a food: add one mana of any color" (Gilded Goose): a permanent of the player's to sacrifice, each one
+        // counted for one source only.
+        var reserved = new HashSet<ObjectId>();
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player && plain.All(s => s.Id != x.Id)))
         {
             var traits = Characteristics.Of(state, obj);
@@ -673,7 +676,17 @@ public static class ManaPayment
                     yield return new Source(obj.Id, [.. Colors.All.Select(x => (Color?)x)], diamond, Spends: [discard, sacrifice], AbilityIndex: index, Untapped: true);
                     break;
                 }
-                if (!tappable || ability.Costs is not [TapSelf, ActionCost { Action: var spent }] || !Spendable(obj, spent))
+                if (!tappable || ability.Costs is not [TapSelf, ActionCost { Action: var spent }])
+                    continue;
+                ObjectId? fodder = null;
+                if (spent is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Any, Filter: { } wanted, Count: null or Fixed { Value: 1 } } })
+                {
+                    fodder = state.Battlefield.FirstOrDefault(x => x.Controller == player && x.Id != obj.Id && !reserved.Contains(x.Id)
+                        && Filters.Matches(state, wanted, x, player, obj.Id))?.Id;
+                    if (fodder is null)
+                        continue;
+                }
+                else if (!Spendable(obj, spent))
                     continue;
                 AddMana add = null;
                 List<Effect> rest = null;
@@ -692,6 +705,8 @@ public static class ManaPayment
                 };
                 if (made.colors is null)
                     continue;
+                if (fodder is { } kept)
+                    reserved.Add(kept);
                 yield return new Source(obj.Id, [.. made.colors], made.amount, obj.Card.Supertypes.Contains("Snow"),
                     Riders: rest is { Count: > 0 } ? [.. made.colors.Select(c => (c, rest))] : default, Spends: [spent]);
                 break;

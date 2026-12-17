@@ -129,8 +129,9 @@ public sealed class EngineRoundSixHundredEightySevenTests
     [Fact]
     public void TwoPaysOnePreventsNoneDestroys()
     {
-        // The first pays {2}; the second declines {2} and pays {1}; the third pays nothing.
-        var (game, chill, raiders) = Ready(3, new Answers(true, false, true, false, false));
+        // The first pays {2}; the second, with one Mountain left, isn't asked for {2} (round 946) and pays {1}; the third has
+        // nothing left to pay with.
+        var (game, chill, raiders) = Ready(3, new Answers(true, true, false, false, false));
 
         game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == chill), P0);
         Settle(game);

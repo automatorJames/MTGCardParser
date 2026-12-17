@@ -513,6 +513,10 @@ public static class Interpreter
                 PlayerId? taker = null;
                 foreach (var chooser in several ? askable : askable.Take(1).ToImmutableList())
                 {
+                    // "That player may pay {r}{r}" (Chain Lightning) to a player with no way to make {r}{r}: nothing to ask.
+                    if (optional.Effect is PayCost { Cost: PayMana { Symbols: { Count: > 0 } symbols } } && !symbols.Any(x => x.Contains('x', StringComparison.OrdinalIgnoreCase))
+                        && ManaPayment.Plan(state, chooser, ManaCost.Parse(string.Concat(symbols))) is null)
+                        continue;
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
                     var asked = MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null);
                     var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, asked) { Source = ctx.Source }).Yes;
