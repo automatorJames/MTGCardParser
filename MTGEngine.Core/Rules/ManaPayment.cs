@@ -111,8 +111,11 @@ public static class ManaPayment
     /// Something a payment can tap for mana: <c>Amount</c> mana of one of its <c>Options</c>, or for a source that makes
     /// different kinds at once ("add {r}{g}") exactly its <c>Mixed</c> mana.
     /// </summary>
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null)
     {
+        /// <summary>A filter ("{1}, {t}: add {w}{u}", Skycloud Expanse): mana spent to make its mana, paid from the other sources.</summary>
+        public bool Filter => Input is not null;
+
         /// <summary>What tapping it costs besides the tap ("sacrifice this artifact", "remove a mining counter"): payment uses it only when nothing else will do.</summary>
         public bool Costly => !Spends.IsDefaultOrEmpty;
 
@@ -777,12 +780,12 @@ public static class ManaPayment
         // before its painful (Yavimaya Coast's {c} for a generic).
         sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => x.Costly).ThenBy(Hurts).ThenBy(x => purpose?.Activating?.Id == x.Id).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
-            return null;
+            return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;
         var used = new bool[sources.Count];
         var plan = new List<(Source, Color?)>();
         var ordered = remaining.OrderBy(x => x.Length).ToList();
         if (!Assign(ordered, 0, sources, used, plan, new int[ordered.Count], []))
-            return null;
+            return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;
         for (var snow = 0; snow < cost.Snow; snow++)
         {
             var index = Enumerable.Range(0, sources.Count).FirstOrDefault(i => !used[i] && sources[i].Snow, -1);
@@ -794,6 +797,105 @@ public static class ManaPayment
         if (cost.Snow == 0)
             Diversify(plan, sources, pool, cost, purpose, Wanted(state, player, purpose?.Spell?.Id));
         return plan.ToImmutableList();
+    }
+
+    /// <summary>The colored, hybrid, colorless and generic requirements of a cost, one each.</summary>
+    static List<ImmutableArray<Color?>> Requirements(ManaCost cost)
+    {
+        List<ImmutableArray<Color?>> requirements = [];
+        foreach (var (color, amount) in cost.Colored)
+            for (var i = 0; i < amount; i++)
+                requirements.Add([color]);
+        foreach (var option in cost.Hybrid)
+            requirements.Add(option.Select(x => (Color?)x).ToImmutableArray());
+        for (var i = 0; i < cost.Colorless; i++)
+            requirements.Add([null]);
+        for (var i = 0; i < cost.Generic; i++)
+            requirements.Add([.. Colors.All.Select(x => (Color?)x), null]);
+        return requirements;
+    }
+
+    /// <summary>
+    /// A plan that also runs mana through filters ("{1}, {t}: add {w}{u}", Skycloud Expanse), for when the sources alone
+    /// can't pay: each filter used counts its mana as made, and its own cost joins what the other sources pay (never itself,
+    /// nor another filter's mana). Fewest filters first. The filters come last in the plan, run as it's paid (Game.Pay).
+    /// </summary>
+    static ImmutableList<(Source Source, Color? Color)> WithFilters(GameState state, PlayerId player, ManaCost cost, ManaPool pool, ImmutableList<Source> sources)
+    {
+        var filters = FilterSources(state, player).Where(f => sources.All(s => s.Id != f.Id)).Take(4).ToList();
+        if (filters.Count == 0)
+            return null;
+        foreach (var mask in Enumerable.Range(1, (1 << filters.Count) - 1).OrderBy(m => System.Numerics.BitOperations.PopCount((uint)m)))
+        {
+            var chosen = filters.Where((_, i) => (mask & (1 << i)) != 0).ToList();
+            var made = pool;
+            foreach (var mana in chosen.SelectMany(f => f.Mixed))
+                made = mana is { } c ? made.Add(c) : made.AddColorless();
+            // What the cost needs beyond the pool and the filters' mana.
+            var colored = made.Colored.ToBuilder();
+            var colorless = made.Colorless;
+            List<ImmutableArray<Color?>> remaining = [];
+            foreach (var requirement in Requirements(cost).OrderBy(x => x.Length))
+            {
+                var paid = false;
+                foreach (var option in requirement)
+                {
+                    if (option is { } color && colored.GetValueOrDefault(color) > 0)
+                    {
+                        colored[color]--;
+                        paid = true;
+                        break;
+                    }
+                    if (option is null && colorless > 0)
+                    {
+                        colorless--;
+                        paid = true;
+                        break;
+                    }
+                }
+                if (!paid)
+                    remaining.Add(requirement);
+            }
+            // The filters' own costs, from the sources.
+            remaining.AddRange(chosen.SelectMany(f => Requirements(f.Input)));
+            if (remaining.Count > sources.Sum(x => x.Total))
+                continue;
+            var used = new bool[sources.Count];
+            var plan = new List<(Source, Color?)>();
+            var ordered = remaining.OrderBy(x => x.Length).ToList();
+            if (Assign(ordered, 0, sources, used, plan, new int[ordered.Count], []))
+                return [.. plan, .. chosen.Select(f => (f, (Color?)null))];
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Untapped filters a player controls: an ability whose cost is mana and a tap, and that adds a fixed mix of mana
+    /// ("{1}, {t}: add {w}{u}"), more than it costs.
+    /// </summary>
+    static IEnumerable<Source> FilterSources(GameState state, PlayerId player)
+    {
+        foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped))
+        {
+            var traits = Characteristics.Of(state, obj);
+            if (traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))
+                continue;
+            if (traits.Cant("Activate") || traits.Cant("ActivateTapCost"))
+                continue;
+            foreach (var ability in traits.Abilities.OfType<ActivatedAbility>())
+            {
+                if (ability.Costs.Count != 2 || ability.Costs.OfType<TapSelf>().Count() != 1 || ability.Costs.OfType<PayMana>().FirstOrDefault() is not { } pay)
+                    continue;
+                if (ability.Effect is not AddMana { Options: [ManaAmount { Count: null, Symbols: var symbols }] })
+                    continue;
+                var made = symbols.Select(SymbolColor).ToList();
+                var input = ManaCost.Parse(string.Concat(pay.Symbols));
+                if (!made.All(x => x.Known) || made.Count <= input.ManaValue || input.HasAlternatives || input.Snow > 0)
+                    continue;
+                yield return new Source(obj.Id, [made[0].Color], made.Count, Mixed: [.. made.Select(x => x.Color)], Input: input);
+                break;
+            }
+        }
     }
 
     /// <summary>

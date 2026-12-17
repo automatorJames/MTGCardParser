@@ -3076,6 +3076,33 @@ public sealed partial class Game
 
         foreach (var (source, color) in plan)
         {
+            // A filter (Skycloud Expanse): its cost from the mana the sources before it made, the kind spent being one
+            // that leaves the cost payable.
+            if (source.Filter)
+            {
+                var have = State.Player(player).Pool;
+                var outputs = source.Own(color).Aggregate(ManaPool.Empty, (p, m) => m is { } c ? p.Add(c) : p.AddColorless());
+                ManaPool Plus(ManaPool a, ManaPool b) => Colors.All.Aggregate(a.AddColorless(b.Colorless), (p, c) => b.Of(c) > 0 ? p.Add(c, b.Of(c)) : p);
+                var ways = new List<ManaPool>();
+                if (source.Input is { Generic: 1, ManaValue: 1 })
+                {
+                    if (have.Colorless > 0)
+                        ways.Add(have with { Colorless = have.Colorless - 1 });
+                    foreach (var c in Colors.All.Where(c => have.Of(c) > 0))
+                        ways.Add(have with { Colored = have.Colored.SetItem(c, have.Of(c) - 1) });
+                }
+                if (have.Pay(source.Input) is { } plainly)
+                    ways.Add(plainly);
+                if (ways.OrderBy(w => Plus(w, outputs).Pay(cost) is null ? 1 : 0).FirstOrDefault() is not { } left)
+                    return false;
+                Emit(new ManaPaid(player, left));
+                Emit(new Tapped(source.Id));
+                Emit(new TappedForMana(source.Id, player));
+                foreach (var made in source.Own(color).GroupBy(x => x))
+                    Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
+                Emit(new ManaAbilityResolved(source.Id, source.Own(color).Count()));
+                continue;
+            }
             if (source.Convoke)
                 _lastConvoked.Add(source.Id);
             if (source.Delve)
