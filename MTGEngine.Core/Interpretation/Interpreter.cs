@@ -4071,6 +4071,9 @@ public static class Interpreter
                         theirs.AddRange(chosen);
                     }
                 ctx = ctx with { Affected = found.ToImmutableList(), Last = found.Count > 0 ? found.ToImmutableList() : ctx.Last };
+                // "Search your library for three cards and reveal them" (Intuition): what was found, shown to everyone.
+                if (search.Reveal && found.Count > 0)
+                    game.Emit(new Revealed(found.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList()));
                 if (foundAs.Count > 0)
                 {
                     var withFound = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
@@ -4137,6 +4140,9 @@ public static class Interpreter
                     picked = Filters.DistinctBy(picked, choose.Filter, state, x => state.Object(x.Object.Value)).ToImmutableList();
                 // "Up to two spells with total mana value 6 or less".
                 picked = Filters.WithinTotal(state, choose.Filter, picked, q => Quantities.Evaluate(q, ctx));
+                // "Target opponent chooses one of them" (Intuition): what another player picked, for everyone to see.
+                if (chooser != ctx.Controller && picked.Count > 0)
+                    game.Emit(new ChoiceMade(chooser, "Choose cards", string.Join(", ", picked.Select(x => state.Object(x.Object.Value)?.Card.Name ?? "a card"))));
                 // "You choose a card from it, then choose a card from their graveyard. Exile the chosen cards": both.
                 var chosen = ctx.Chosen is { Count: > 0 } before ? (picked.Count == 0 ? before : before.AddRange(picked.Except(before))) : picked;
                 // "Choose a creature card and/or a land card from among them … the rest on the bottom": the rest is what none of the choices took.

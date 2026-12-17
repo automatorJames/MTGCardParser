@@ -183,6 +183,12 @@ public static class Restraint
         var ability = abilities[action.Index] switch { ActivatedAbility a => a, ZoneAbility z => z.Ability, _ => null };
         if (ability?.Effect is not { } effect)
             return false;
+        // A creature land animated with mana only it can make (Treetop Village tapped for the {g} of its own {1}{g}): the
+        // creature is tapped, can't attack or block, and the mana is gone.
+        if (source.Card.IsLand && !source.Tapped && NodeWalker.Nodes(effect).OfType<Animate>().Any(x => x.Objects is Self)
+            && ability.Costs.OfType<PayMana>().FirstOrDefault() is { } pay && ManaCost.Parse(string.Concat(pay.Symbols)) is var price
+            && !ManaPayment.CanPay(state.WithObject(source with { Tapped = true }), me, price, purpose: new ManaPayment.Purpose(Activating: source, Ability: effect)))
+            return true;
         // A pain land's colored mana on its own: the mana empties unspent and the damage stays (Yavimaya Coast tapped at
         // its beginning of combat with nothing to cast). Payment taps it when there's something to pay for.
         if (abilities[action.Index] is ActivatedAbility { Costs: [TapSelf] } && effect is Sequence { Steps: [AddMana, _, ..] steps } && steps.Skip(1).All(x => x is DealDamage or LoseLife))
@@ -257,6 +263,20 @@ public static class Restraint
     /// sacrificed creature's toughness", "target player loses life …") while nothing threatens the creature and the life
     /// can't win the game (Shaman en-Kor fed to Starlit Sanctum at 17 life).
     /// </summary>
+    /// <summary>
+    /// A spell cast for an alternative cost that sacrifices lands (Fireblast's two Mountains): the mana base given up for
+    /// one spell. Worth it when it wins (SearchAgent.WinsNow looks first); otherwise not done.
+    /// </summary>
+    public static bool SacrificesLands(GameState state, LegalAction action)
+    {
+        if (action is not CastSpell { Alternative: >= 0 and < 1000 } cast || state.Object(cast.Card) is not { Card: var card })
+            return false;
+        var alternative = card.Abilities.OfType<AlternativeCost>().Where(a => a.Replaces == "ThisSpellsManaCost").ElementAtOrDefault(cast.Alternative);
+        return alternative is not null && NodeWalker.Nodes(alternative).OfType<Sacrifice>().Any(x => x.Objects is ObjectSelector { Filter: var filter }
+            && (filter?.Kinds?.Any(k => k.Vocabulary == "LandType" || k is { Vocabulary: "CardType", Value: "Land" }) == true
+                || filter?.Qualifiers?.Any(q => q is { Vocabulary: "CardType", Quality: "Land", Negated: false } || q.Vocabulary == "LandType") == true));
+    }
+
     public static bool SacrificesForLife(GameState state, PlayerId me, LegalAction action)
     {
         IEnumerable<IrNode> roots = action switch

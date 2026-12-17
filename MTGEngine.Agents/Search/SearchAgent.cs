@@ -159,6 +159,18 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var plans = Plans(game, action);
         if (plans.Count == 1)
             return DecisionResponse.Choose(plans[0].Action);
+        // An action that wins on its own (Seal of Fire at an opponent on 2): taken, whatever the rollouts would make of
+        // passing, which against a random opponent wins too, only later.
+        if (plans.FirstOrDefault(p => WinsNow(game, action, p)) is { } winning)
+        {
+            (_targetPlan, _modePlan) = (winning.Targets, winning.Mode);
+            return DecisionResponse.Choose(winning.Action);
+        }
+        // Fireblast's Mountains given up for a spell that doesn't win: not tried.
+        if (plans.Any(p => !Heuristics.Restraint.SacrificesLands(state, action.Options[p.Action])))
+            plans.RemoveAll(p => Heuristics.Restraint.SacrificesLands(state, action.Options[p.Action]));
+        if (plans.Count == 1)
+            return DecisionResponse.Choose(plans[0].Action);
 
         var clock = Stopwatch.StartNew();
         var best = Search(game, action.Player, action.Options, plans, Stats.Decisions);
@@ -268,6 +280,29 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             var rest = ranked.Where(x => !x.Target.Equals(first.Target)).Where((x, i) => i + 1 < prompt.Min || x.Score > 0).Select(x => x.Target);
             return new Plan(action, Targets: [first.Target, .. rest.Take(Math.Max(0, prompt.Max - 1))]);
         }).ToList();
+    }
+
+    /// <summary>
+    /// Whether the plan's spell or ability, with no one doing anything else, leaves every opponent lost by the end of the
+    /// turn. Looked at only when an opponent is on 10 life or less.
+    /// </summary>
+    static bool WinsNow(Game game, ChooseAction choose, Plan plan)
+    {
+        var me = choose.Player;
+        if (choose.Options[plan.Action] is not (CastSpell or ActivateAbility) || plan.Attackers is not null || plan.Blocks is not null
+            || !game.State.Players.Any(p => p.Id != me && !p.Lost && p.Life <= 10))
+            return false;
+        var agents = game.State.Players.Select(p => p.Id == me ? new Forced(plan, game.State.Turn, new PassiveAgent()) : (IDecisionMaker)new PassiveAgent()).ToList();
+        try
+        {
+            var copy = game.Copy(agents, seed: 0);
+            copy.Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn);
+            return copy.State.Players.Where(p => p.Id != me).All(p => p.Lost) && !copy.State.Player(me).Lost;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>Starts the action on a copy (with the mode, if given) and runs it to its first target or mode prompt; null if the copy failed.</summary>
