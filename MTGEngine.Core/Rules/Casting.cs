@@ -1611,6 +1611,9 @@ public sealed partial class Game
             // Up to one target of each kind: none chosen, nothing to collect.
             case ActionCost { Action: var evidence } when EvidenceOfTargets(evidence):
                 return true;
+            // "Flashback—{1}{u}, pay 3 life": the life as a cost, payable only with that much life.
+            case ActionCost { Action: PayCost { Cost: var wrapped } }:
+                return AdditionalPayable(wrapped, player, spell, x);
             case ActionCost { Action: var action }:
                 return ActionPayable(action, player, spell, x);
             default:

@@ -142,4 +142,18 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         // Without the log, it's the total now.
         Assert.EndsWith($"({start - 5})", LogFormatter.Format(from, game.Log[from], game.State, P0, true).Text);
     }
+
+    [Fact]
+    public void A_face_down_cast_is_labelled_apart_from_the_ordinary_one()
+    {
+        var game = Started();
+        foreach (var _ in Enumerable.Range(0, 6))
+            Put(game, corpus.Catalog.Definition("Plains"), P0, Zone.Battlefield);
+        var angel = Put(game, corpus.Catalog.Definition("Exalted Angel"), P0, Zone.Hand);
+        var prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, game.LegalActions(P0)));
+        var casts = prompt.Actions!.Where(x => x.Object == angel.Value && x.Kind == "cast").Select(x => x.Text).ToList();
+        Assert.Contains("Cast Exalted Angel", casts);
+        Assert.Contains("Cast Exalted Angel face down", casts);
+        Assert.Equal(casts.Count, casts.Distinct().Count());
+    }
 }

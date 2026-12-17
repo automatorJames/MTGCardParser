@@ -135,8 +135,13 @@ def main(argv):
             arguments["yes"] = True
         if "no" in flags or named.get("yes") == "false":
             arguments["yes"] = False
-        if "cancel" in flags:
+        if "cancel" in flags or named.get("cancel") == "true":
             arguments["cancel"] = True
+        # An answer it doesn't understand would reach the server as no answer at all, which picks the first option:
+        # say so instead of choosing for the player.
+        unknown = [k for k in named if k not in ("index", "picks", "number", "yes", "cancel")] + [f for f in flags if f not in ("yes", "no", "cancel")]
+        if unknown or len(arguments) == 1:
+            sys.exit(f"decide: no answer understood{' (' + ', '.join(unknown) + ')' if unknown else ''}; use index=N, picks=1,3, yes, no, number=N or cancel.")
         tool, wait = "decide", 150
     elif command in ("overview", "state"):
         tool, arguments, wait = command, {}, 60
