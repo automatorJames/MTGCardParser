@@ -101,7 +101,10 @@ def main():
         # A player's own page ("Wyatt Darby", its infobox a player's): the decks keep the page as their source, but neither
         # their names nor their ids say whose page it was.
         player = text.lstrip().startswith("{{Infobox player")
-        where = ("a player's decks" + (f", {year}" if year else "")) if player else title
+        # (Its infobox's dates are the player's, a birth date among them, not the decks'.)
+        if player:
+            year = None
+        where = "a player's decks" if player else title
         key = "player-" + hashlib.sha1(title.encode("utf-8")).hexdigest()[:8] if player else title
         for n, (deck_title, main_, side) in enumerate(decks_in(text)):
             if sum(e["count"] for e in main_) < 40:
