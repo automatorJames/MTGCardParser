@@ -111,6 +111,20 @@ public static class Restraint
     /// at a permanent of its, or an opponent's instant or sorcery (a sweeper); or a fight this combat (its creature blocking,
     /// or attacking and blocked). With none, a shield is cast for nothing.
     /// </summary>
+    /// <summary>Whether this one creature faces something a shield could stop: aimed at by an opponent's spell or ability, a sweeper on the stack, or in a fight in combat.</summary>
+    static bool Threatened(GameState state, PlayerId me, GameObject creature) =>
+        state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == creature.Id)
+            || x.Kind == StackKind.Spell && (x.Spell ?? x.Source) is { } spell && state.Object(spell) is { Card: var card } && (card.IsInstant || card.IsSorcery) && x.Targets.Count == 0))
+        || state.Step is Step.DeclareBlockers && (creature.Blocking is not null || creature.Attacking && state.Battlefield.Any(y => y.Blocks(creature.Id)));
+
+    /// <summary>
+    /// A legendary permanent cast while the player controls one of that name (a second Mox Opal): the legend rule puts one of
+    /// them in the graveyard at once, a card spent for nothing.
+    /// </summary>
+    public static bool DuplicateLegend(GameState state, PlayerId me, LegalAction action) =>
+        action is CastSpell cast && state.Object(cast.Card) is { Card: { IsInstant: false, IsSorcery: false } card } && card.Supertypes.Contains("Legendary")
+        && state.Battlefield.Any(x => x.Controller == me && x.Card.Name == card.Name && Characteristics.Of(state, x).Supertypes.Contains("Legendary"));
+
     public static bool UnderThreat(GameState state, PlayerId me)
     {
         var mine = state.Battlefield.Where(x => x.Controller == me && Characteristics.Of(state, x).IsCreature).ToList();
@@ -241,11 +255,22 @@ public static class Restraint
         var ability = abilities[action.Index] switch { ActivatedAbility a => a, ZoneAbility z => z.Ability, _ => null };
         if (ability?.Effect is not { } effect)
             return false;
+        // Life it hasn't got: a cost of 4 life at 4 or less loses the game (Adanto Vanguard's indestructibility bought at 12,
+        // 8 and 4 life).
+        if (ability.Costs.SelectMany(NodeWalker.Nodes).OfType<PayLife>().Sum(c => c.Amount is Fixed { Value: var paid } ? paid : 0) is > 0 and var life
+            && life >= state.Player(me).Life)
+            return true;
         // A shield with nothing threatening its creatures (Mother of Runes giving protection in the opponent's upkeep): the
         // creature tapped, and nothing stopped.
-        if (effect is Pump { Power: null, Toughness: null, Remove: false, Keywords: { Count: > 0 } keywords } && keywords.All(k => ShieldKeywords.Contains(k.Keyword))
-            && !UnderThreat(state, me))
-            return true;
+        if (effect is Pump { Power: null, Toughness: null, Remove: false, Keywords: { Count: > 0 } keywords } shield && keywords.All(k => ShieldKeywords.Contains(k.Keyword)))
+        {
+            if (!UnderThreat(state, me))
+                return true;
+            // On itself ("pay 4 life: this creature gains indestructible until end of turn"): only for its own danger, an attacker
+            // unblocked or a creature no one aims at needs none, nor one that has it already.
+            if (shield.Objects is Self && (keywords.All(k => k.Keyword != "Protection" && Characteristics.Of(state, source).HasKeyword(k.Keyword)) || !Threatened(state, me, source)))
+                return true;
+        }
         // A card discarded to pump a creature that isn't in a fight (Wild Mongrel discarding Counterspell while only a flier it
         // can't block attacks), or to give it a keyword it has, or evasion with no untapped blocker to evade (Putrid Imp).
         if (DiscardsForNothing(state, me, source, ability))

@@ -539,7 +539,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 continue;
             if (options[i] is ActivateAbility pointless && Heuristics.Restraint.Pointless(state, state.Priority, pointless))
                 continue;
-            if (Heuristics.Restraint.DecksItself(state, state.Priority, options[i]))
+            if (Heuristics.Restraint.DecksItself(state, state.Priority, options[i]) || Heuristics.Restraint.DuplicateLegend(state, state.Priority, options[i]))
                 continue;
             if (Heuristics.Restraint.RitualForNothing(state, state.Priority, options[i]) || Heuristics.Restraint.SacrificesForLife(state, state.Priority, options[i])
                 || Heuristics.Restraint.FindsNothing(state, state.Priority, options[i]))
