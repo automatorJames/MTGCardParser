@@ -250,6 +250,10 @@ public static class Restraint
         // can't block attacks), or to give it a keyword it has, or evasion with no untapped blocker to evade (Putrid Imp).
         if (DiscardsForNothing(state, me, source, ability))
             return true;
+        // A filter, mana for mana (Skycloud Expanse's "{1}, {t}: add {w}{u}"): payment uses it when a spell needs its colors;
+        // on its own, the mana empties unspent.
+        if (effect is AddMana && ability.Costs.Any(c => c is PayMana))
+            return true;
         // A redirection or prevention shield with nothing coming (Nomads en-Kor in response to an artifact spell), or with one of
         // its own already waiting on the stack or set up: another does nothing, and a free one would be activated forever.
         if (effect is RedirectDamage or PreventDamage
@@ -403,12 +407,19 @@ public static class Restraint
     /// no creature card in the graveyard, Krosan Reclamation flashed back at empty graveyards, Lat-Nam's Legacy with no other
     /// card in hand. Cast, it does nothing.
     /// </summary>
+    static bool RewardsOpponentForCasting(IEnumerable<Ability> abilities) =>
+        abilities.OfType<TriggeredAbility>().Any(t => t.Trigger is EffectEvent { Effect: PlayCard { Player: PlayerSelector { Kind: PlayerKind.AnyPlayer } } }
+            && NodeWalker.Nodes(t.Effect).OfType<Draw>().Any(d => d.Player is PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent }));
+
     public static bool FindsNothing(GameState state, PlayerId me, LegalAction action)
     {
         if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card })
             return false;
         // An X spell with X at 0 (Death Grasp for nothing).
         if (card.ManaCost.X > 0 && cast.MaxX <= 0 && cast.Alternative < 0 && !cast.Free)
+            return true;
+        // Its own permanent that gives the opponent cards when anyone casts a spell (Standstill): waiting is its point.
+        if (state.Battlefield.Any(x => x.Controller == me && RewardsOpponentForCasting(Characteristics.AbilitiesOf(state, x))))
             return true;
         // A creature that would sacrifice itself as it arrives (Phyrexian Dreadnought with no other 12 power to give up).
         if (card.IsCreature && ArrivesToDie(state, me, card))

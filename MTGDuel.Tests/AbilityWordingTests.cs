@@ -133,6 +133,23 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.EndsWith("hand from " + game.State.Player(P1).Name + "'s graveyard", line.Text);
     }
 
+    // Engine round 935: a face-down creature dealt damage, then died face down: the damage line, formatted after, still
+    // doesn't name it; the line for its death does.
+    [Fact]
+    public void A_face_down_creature_stays_unnamed_in_lines_before_it_left()
+    {
+        var game = Started();
+        var bears = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P1, Zone.Battlefield);
+        game.Emit(new TurnedFace(bears, true));
+        game.Emit(new DamageDealt(null, TargetRef.Of(bears), 2, true));
+        var damage = game.Log.Count - 1;
+        game.MoveToZone(bears, Zone.Graveyard);
+        var log = game.Log.ToList();
+        Assert.Contains("a face-down creature", LogFormatter.Format(damage, log[damage], game.State, P0, false, log: log).Text);
+        Assert.DoesNotContain("Grizzly Bears", LogFormatter.Format(damage, log[damage], game.State, P0, false, log: log).Text);
+        Assert.Contains("Grizzly Bears", LogFormatter.Format(damage, log[damage], game.State, P1, false, log: log).Text);
+    }
+
     // Engine round 933: a revealed card taken from a library into a hand (Goblin Ringleader) is said; one drawn isn't.
     [Fact]
     public void A_revealed_card_put_into_a_hand_from_a_library_is_logged()

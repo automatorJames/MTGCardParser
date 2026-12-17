@@ -118,6 +118,11 @@ public static class TargetIntent
             Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help),
             PutCounters counters => new(counters.Counters?.Kind is { } kind && kind.StartsWith('-') ? Intent.Harm : Intent.Help),
             Untap or Regenerate or PreventDamage or GrantAbility or GainLife or Draw => new(Intent.Help),
+            // "Target player shuffles up to three target cards from their graveyard into their library" (Gaea's Blessing):
+            // cards back for a player's own library, the player's own.
+            ShuffleInto => new(Intent.Help),
+            // "Target player …": as what that player does.
+            PlayerDoes { Effect: { } done } when Classify(done, slot) is { Intent: not Intent.Unknown } doing => doing,
             // "Becomes a Horror enchantment creature in addition to its other types": what it was, and more.
             Animate { InAddition: true } => new(Intent.Help),
             _ => TargetPurpose.Unknown,

@@ -34,6 +34,9 @@ public static class LogFormatter
             // line is about. Once it has left the battlefield it was revealed (rule 708.9), so its name may be given.
             if (!revealAll && current is { FaceDown: true } && !ViewProjector.Visible(state, current, viewer))
                 return current.Zone == Zone.Battlefield ? "a face-down creature" : "a face-down card";
+            // Face down then and gone since (Birchlore Rangers dealt combat damage, then died face down): what it was then.
+            if (!revealAll && WasFaceDown(id))
+                return "a face-down creature";
             if (!(shown || revealAll || ViewProjector.Visible(state, obj, viewer)))
                 return "a card";
             if (!cards.Contains(obj.Card.Name))
@@ -54,6 +57,22 @@ public static class LogFormatter
             if (item.Source is { } source && (state.Object(source) ?? state.LastKnownOf(source))?.Card.Name is { } name && d.StartsWith(name + ": ", StringComparison.Ordinal))
                 d = d[(name.Length + 2)..];
             return $": {d}";
+        }
+        // Whether the object was a face-down permanent, not its controller's, when this event happened: it next left the
+        // battlefield, after this, without being turned face up.
+        bool WasFaceDown(ObjectId id)
+        {
+            if (log is null || index < 0 || state.Object(id) is { Zone: Zone.Battlefield } || state.LastKnownOf(id) is not { FaceDown: true } known || known.Controller == viewer)
+                return false;
+            for (var i = index + 1; i < log.Count; i++)
+                switch (log[i])
+                {
+                    case TurnedFace { FaceDown: false } turned when turned.Object == id:
+                        return false;
+                    case ZoneMoved { From: Zone.Battlefield } left when left.Object == id:
+                        return true;
+                }
+            return false;
         }
         List<int> Ids(params ObjectId?[] ids) => ids.Where(x => x is not null).Select(x => x.Value.Value).ToList();
 
