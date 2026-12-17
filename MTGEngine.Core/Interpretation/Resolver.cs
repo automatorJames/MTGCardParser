@@ -190,7 +190,8 @@ public static class Resolver
         // "A creature card and/or a land card from among them", "a creature card and a land card from your graveyard"
         // (Sudden Reclamation): each part chosen as it would be alone.
         if (selector is Union each && (each.Conjunction == Connective.AndOr
-            || each.Conjunction == Connective.And && each.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count })))
+            // "Exile two cards from your graveyard and this creature" (Zombie Assassin): the two chosen, and itself.
+            || each.Conjunction == Connective.And && each.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count } or Self) && each.Members.Any(x => x is ObjectSelector)))
         {
             var taken = each.Members.SelectMany(x => ForEffect(x, ctx)).Distinct().ToImmutableList();
             // "The rest" is what none of the parts took, where each part left it as what it alone didn't take.
@@ -205,6 +206,16 @@ public static class Resolver
                 if (ForEffect(member, ctx) is { Count: > 0 } one)
                     return one;
             return [];
+        }
+        // "Each opponent exiles a card from their hand or a permanent they control" (Nicol Bolas, Dragon-God): one of either,
+        // each opponent picking from their own.
+        if (selector is Union { Conjunction: Connective.Or } oneOf && ctx.Game is not null
+            && oneOf.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 }, UpTo: false }))
+        {
+            var pool = oneOf.Members.Cast<ObjectSelector>().SelectMany(x => Objects(x with { Quantifier = Quantifier.All, Count = null, Binding = null }, ctx)).Distinct().ToImmutableList();
+            return pool.GroupBy(id => ctx.State.Object(id)?.Controller ?? ctx.Controller)
+                .SelectMany(g => g.Count() <= 1 ? g.ToImmutableList() : Choose(g.ToImmutableList(), 1, false, ctx with { Controller = g.Key }))
+                .ToImmutableList();
         }
         // "Put two cards from a single graveyard on the bottom of their owner's library": all from one player's, whose is
         // the controller's choice among those with enough, and which ones too.

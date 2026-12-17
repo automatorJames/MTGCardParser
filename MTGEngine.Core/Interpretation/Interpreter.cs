@@ -1347,7 +1347,8 @@ public static class Interpreter
                     return ctx with { LastAmount = 0 };
                 // "Remove a lore counter from each of any number of sagas you control": which ones is the remover's choice.
                 var objects = remove.Objects is null ? (ctx.Source is { } s ? [s] : [])
-                    : remove.Objects is ObjectSelector { Count: Special { Kind: "AnyNumber" } } ? Resolver.ForEffect(remove.Objects, ctx)
+                    // "Remove a +1/+1 counter from each of two creatures you control" (Dyadrine): which two is the remover's.
+                    : remove.Objects is ObjectSelector { Count: Special { Kind: "AnyNumber" } } or ObjectSelector { Quantifier: Quantifier.Count } ? Resolver.ForEffect(remove.Objects, ctx)
                     : Resolver.Objects(remove.Objects, ctx);
                 // "Remove a +1/+1 counter from a creature you control", "… a time counter from a permanent you control or
                 // suspended card you own": from one of them that has such a counter, the remover's choice - not from each.
@@ -2612,8 +2613,10 @@ public static class Interpreter
                 // "Attach it to another creature", "that player attaches this aura to a land of their choice", "attach all auras
                 // enchanting target permanent to another permanent with the same controller": one host, chosen as it resolves
                 // (Game.ChooseHost), among what they could be attached to.
-                var hosts = attach.To is ObjectSelector { Quantifier: Quantifier.Any } chosenHost
-                    ? game.ChooseHost(chosenHost, attachments.Select(game.State.Object).Where(x => x is not null).ToList(), ctx)
+                // "Attach it to a creature you control" (Bronzehide Lion returning as an aura): the same, counted "a".
+                var hosts = attach.To is ObjectSelector { Quantifier: Quantifier.Any } or ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: 1 }, UpTo: false }
+                    && attach.To is ObjectSelector chosenHost
+                    ? game.ChooseHost(chosenHost with { Quantifier = Quantifier.Any, Count = null }, attachments.Select(game.State.Object).Where(x => x is not null).ToList(), ctx)
                     : Resolver.Objects(attach.To, ctx);
                 // "Can be attached only to a legendary creature", an aura onto something it couldn't enchant: it stays where it is (701.3b).
                 if (hosts.Count > 0)

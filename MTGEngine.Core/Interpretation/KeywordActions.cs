@@ -356,7 +356,8 @@ public static class KeywordActions
                 // Cloak: the same, with ward {2} while it's face down.
                 case "Manifest" or "Cloak":
                 {
-                    var cards = action.Objects is { } named ? Resolver.Objects(named, ctx) : ctx.State.Player(ctx.Controller).Library.Take(amount).ToImmutableList();
+                    // "Cloak a card from your hand" (Vannifar): which one is the player's.
+                    var cards = action.Objects is { } named ? Resolver.ForEffect(named, ctx) : ctx.State.Player(ctx.Controller).Library.Take(amount).ToImmutableList();
                     List<TargetRef> manifested = [];
                     foreach (var card in cards.ToList())
                         if (game.Manifest(card, ctx.Controller, keyword.Keyword == "Cloak") is { } id)
