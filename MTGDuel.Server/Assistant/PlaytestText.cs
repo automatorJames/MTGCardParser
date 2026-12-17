@@ -26,7 +26,8 @@ public static class PlaytestText
         if (view.Stack.Count > 0)
             // The view lists the stack top first already.
             text.AppendLine("Stack (top first): " + string.Join("; ", view.Stack.Select(s =>
-                $"{s.SourceName ?? s.CardName} ({s.Kind}, {view.Players.First(p => p.Id == s.Controller).Name})" +
+                // The source's number, to tell which of two Basking Rootwallas the pump is on.
+                $"{s.SourceName ?? s.CardName}{(s.Source is { } from ? $" #{from}" : "")} ({s.Kind}, {view.Players.First(p => p.Id == s.Controller).Name})" +
                 (s.Targets is { Count: > 0 } t ? " targeting " + string.Join(", ", t.Select(x => Target(view, x))) : ""))));
         return text.ToString();
     }

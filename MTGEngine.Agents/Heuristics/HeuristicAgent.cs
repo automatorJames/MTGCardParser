@@ -544,8 +544,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         else if (targets.Prompt.StartsWith("Choose a target", StringComparison.OrdinalIgnoreCase))
             // Unknown effect: the opponents' things, the more valuable first, as most targeted effects are hostile.
             score = x => Restraint.WardUnaffordable(state, me, x, targets.Source, targets.Slot) ? -3 : Mine(state, x, me) ? -1 - Worth(state, x) : 1 + Worth(state, x);
-        else if (IsLoss(targets.Prompt))
-            // Discarding, sacrificing, tapping for a cost: its least valuable things first.
+        else if (IsLoss(targets.Prompt) || OwnHandExiled(state, targets))
+            // Discarding, sacrificing, tapping for a cost: its least valuable things first. (So too a card exiled from its
+            // own hand for an effect: Forsaken City's upkeep, which took the only land.)
             score = x => -Worth(state, x, discarding: true);
         else if (fetchLands && targets.Prompt.StartsWith("Search") && LandScorer(state, me, true, animateLands) is var land)
             // Searching (a fetch land, a tutor): its own most valuable cards, and of lands, the one that adds the colours it needs.
@@ -585,6 +586,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return (false, null);
         return (true, targets.Source ?? resolving.Source);
     }
+
+    static bool OwnHandExiled(GameState state, ChooseTargets targets) =>
+        state.Stack.Count > 0 && targets.Candidates.Count > 0
+        && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Hand } card && card.Owner == targets.Player)
+        && state.Stack[^1].Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Exile>().Any(x => x.Objects is ObjectSelector { Filter.Zone.Zone: "Hand" });
 
     static bool IsLoss(string prompt) =>
         prompt.Contains("Discard", StringComparison.OrdinalIgnoreCase) || prompt.Contains("Sacrifice", StringComparison.OrdinalIgnoreCase)

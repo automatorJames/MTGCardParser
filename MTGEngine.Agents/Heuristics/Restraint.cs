@@ -182,6 +182,38 @@ public static class Restraint
     /// sacrificing a permanent to destroy or exile "each" of some kind when none of the opponent's are among them
     /// (Powder Keg with no artifact or creature of that mana value).
     /// </summary>
+    static readonly HashSet<string> Evasion = ["Flying", "Shadow", "Horsemanship", "Fear", "Intimidate", "Menace", "Trample", "Skulk"];
+
+    static bool DiscardsForNothing(GameState state, PlayerId me, GameObject source, ActivatedAbility ability)
+    {
+        if (!ability.Costs.Any(c => c is ActionCost { Action: Discard }) || source.Zone != Zone.Battlefield)
+            return false;
+        var steps = ability.Effect is Sequence { Steps: var listed } ? listed : [ability.Effect];
+        if (!steps.Any(x => x is Pump) || !steps.All(x => x is Pump { Objects: Self } or BecomesAspect { Objects: Self }))
+            return false;
+        // (Discarding is the point with a madness card in hand.)
+        if (state.Player(me).Hand.Select(state.Object).Any(x => x is not null && x.Card.Keywords.Any(k => k.StartsWith("Madness", StringComparison.Ordinal))))
+            return false;
+        var traits = Characteristics.Of(state, source);
+        var pumps = steps.OfType<Pump>().ToList();
+        var granted = pumps.SelectMany(p => p.Keywords ?? []).Select(k => k.Keyword).ToList();
+        var statsless = pumps.All(p => p.Power is null && p.Toughness is null);
+        if (statsless && granted.Count > 0 && granted.All(traits.HasKeyword))
+            return true;
+        if (source.Attacking || source.Blocking is not null)
+            return false;
+        // Something of the opponent's on the stack aimed at it, or a spell that could hit every creature.
+        if (state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == source.Id)
+            || x.Kind == StackKind.Spell && x.Targets.Count == 0 && (x.Spell ?? x.Source) is { } spell && state.Object(spell) is { Card: var card } && (card.IsInstant || card.IsSorcery))))
+            return false;
+        // Evasion before its own attack, past an untapped creature that could otherwise block it.
+        if (statsless && state.ActivePlayer == me && state.Step < Step.DeclareAttackers && !source.Tapped && granted.Any(Evasion.Contains)
+            && state.Battlefield.Any(x => x.Controller != me && !x.Tapped && Characteristics.Of(state, x) is { IsCreature: true } blocker
+                && granted.Any(k => !blocker.HasKeyword(k) && !(k == "Flying" && blocker.HasKeyword("Reach")))))
+            return false;
+        return true;
+    }
+
     public static bool Pointless(GameState state, PlayerId me, ActivateAbility action)
     {
         if (state.Object(action.Source) is not { } source)
@@ -196,6 +228,10 @@ public static class Restraint
         // creature tapped, and nothing stopped.
         if (effect is Pump { Power: null, Toughness: null, Remove: false, Keywords: { Count: > 0 } keywords } && keywords.All(k => ShieldKeywords.Contains(k.Keyword))
             && !UnderThreat(state, me))
+            return true;
+        // A card discarded to pump a creature that isn't in a fight (Wild Mongrel discarding Counterspell while only a flier it
+        // can't block attacks), or to give it a keyword it has, or evasion with no untapped blocker to evade (Putrid Imp).
+        if (DiscardsForNothing(state, me, source, ability))
             return true;
         // A redirection or prevention shield with nothing coming (Nomads en-Kor in response to an artifact spell), or with one of
         // its own already waiting on the stack or set up: another does nothing, and a free one would be activated forever.
