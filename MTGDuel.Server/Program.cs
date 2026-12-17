@@ -52,13 +52,17 @@ builder.Services.AddSignalR(o => o.MaximumReceiveMessageSize = 1 << 20)
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 var app = builder.Build();
-// Load the rules before the first request rather than during it.
-app.Services.GetRequiredService<DeckCatalog>();
-// The matches being played when the server last stopped (a publish, a restart), taken up where they were; and as it
-// stops, their logs written out, which is what a resume replays.
+// The rules loaded, then the matches being played when the server last stopped (a publish, a restart) taken up where
+// they were, once the server has started rather than before: as a Windows service it has 30 seconds to say it started,
+// and the two together can take longer (a request meanwhile waits for the rules). As it stops, the matches' logs are
+// written out, which is what a resume replays.
 var registry = app.Services.GetRequiredService<MatchRegistry>();
-if (registry.Restore() is > 0 and var resumed)
-    Console.WriteLine($"Resumed {resumed} match{(resumed == 1 ? "" : "es")} from {settings.MatchesFolder}");
+app.Lifetime.ApplicationStarted.Register(() => Task.Run(() =>
+{
+    app.Services.GetRequiredService<DeckCatalog>();
+    if (registry.Restore() is > 0 and var resumed)
+        Console.WriteLine($"Resumed {resumed} match{(resumed == 1 ? "" : "es")} from {settings.MatchesFolder}");
+}));
 app.Lifetime.ApplicationStopping.Register(registry.FlushAll);
 
 app.UseResponseCompression();
