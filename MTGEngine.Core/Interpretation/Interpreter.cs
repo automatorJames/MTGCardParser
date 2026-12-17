@@ -470,7 +470,7 @@ public static class Interpreter
                 foreach (var chooser in several ? askable : askable.Take(1).ToImmutableList())
                 {
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
-                    var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, $"You may: {MaySentence(Said(optional, optional.Effect))}") { Source = ctx.Source }).Yes;
+                    var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null)) { Source = ctx.Source }).Yes;
                     game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no"));
                     if (yes)
                     {
@@ -2689,7 +2689,8 @@ public static class Interpreter
                 // "Defending player reveals the top card of their library": "their" is the one revealing.
                 var revealing = reveal.Player is PlayerSelector { Kind: not PlayerKind.You } && ctx.Acting is null && Resolver.Players(reveal.Player, ctx) is [var revealer] ? ctx with { Acting = revealer } : ctx;
                 // "You may reveal an angel card, a demon card, and/or a dragon card from among them", "reveal any number of creature cards from their hand": chosen part by part or any number.
-                var shown = (reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } or ObjectSelector { Count: Special { Kind: "AnyNumber" } }
+                // "Reveal an instant card you own from outside the game" (Cunning Wish): the player's pick among them.
+                var shown = (reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } or ObjectSelector { Count: Special { Kind: "AnyNumber" } } or ObjectSelector { Filter.Zone.Zone: "OutsideTheGame" }
                     ? Resolver.ForEffect(reveal.What, revealing)
                     : Resolver.Objects(reveal.What, revealing)).Select(TargetRef.Of).ToImmutableList();
                 if (shown.Count > 0)
@@ -4879,6 +4880,14 @@ public static class Interpreter
     /// The sentence of a line that offers the choice: "Counter target spell. Its controller may draw up to two cards at the
     /// beginning of the next turn's upkeep" asks about the drawing alone, not the countering done as the spell resolved.
     /// </summary>
+    /// <summary>The question a "you may" asks: the sentence itself where it says "you may", else "You may: …".</summary>
+    public static string MayPrompt(string sentence, string name = null)
+    {
+        // "Exile {this}": the card by name.
+        sentence = sentence?.Replace("{this}", name ?? "this", StringComparison.OrdinalIgnoreCase);
+        return sentence is not null && sentence.TrimStart().StartsWith("you may ", StringComparison.OrdinalIgnoreCase) ? Recased(sentence.TrimStart()) + "?" : $"You may: {sentence}";
+    }
+
     public static string MaySentence(string line)
     {
         if (line is null)

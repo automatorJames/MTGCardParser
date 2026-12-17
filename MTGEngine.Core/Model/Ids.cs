@@ -26,7 +26,8 @@ public readonly record struct TargetRef(ObjectId? Object, PlayerId? Player, int?
     public override string ToString() => Object?.ToString() ?? Player?.ToString() ?? (Ability is { } ability ? $"ability@{ability}" : "-");
 }
 
-public enum Zone { Library, Hand, Battlefield, Graveyard, Stack, Exile, Command }
+/// <remarks><see cref="Outside"/>: a card a player owns outside the game (their sideboard), which "a card you own from outside the game" fetches; not in <see cref="GameState.Objects"/> until it's brought in.</remarks>
+public enum Zone { Library, Hand, Battlefield, Graveyard, Stack, Exile, Command, Outside }
 
 public enum Step { Untap, Upkeep, Draw, Main1, BeginCombat, DeclareAttackers, DeclareBlockers, CombatDamage, EndCombat, Main2, End, Cleanup }
 

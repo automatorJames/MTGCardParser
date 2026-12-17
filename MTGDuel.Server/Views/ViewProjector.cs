@@ -42,6 +42,9 @@ public static class ViewProjector
         }
         foreach (var obj in state.Objects.Values.Where(x => x.Zone is Zone.Battlefield or Zone.Stack or Zone.Command).OrderBy(x => x.Id.Value))
             objects.Add(View(state, obj, viewer, context, revealAll));
+        // The viewer's own sideboard, outside the game: not on the board, but named where a wish offers its cards.
+        foreach (var obj in state.OutsideOf(viewer))
+            objects.Add(View(state, obj, viewer, context, revealAll));
 
         var stack = state.Stack.Reverse().Select(item => StackItem(state, item, viewer, revealAll)).ToList();
         return new SeatView(context.MatchId, context.GameNumber, viewer.Value, state.Turn, state.ActivePlayer.Value, state.Step.ToString(), state.Priority.Value,
@@ -52,7 +55,7 @@ public static class ViewProjector
         obj.Zone switch
         {
             Zone.Library => obj.IsKnownTo(viewer),
-            Zone.Hand => obj.Owner == viewer || obj.IsKnownTo(viewer),
+            Zone.Hand or Zone.Outside => obj.Owner == viewer || obj.IsKnownTo(viewer),
             _ => !obj.FaceDown || obj.Controller == viewer || obj.IsKnownTo(viewer),
         };
 

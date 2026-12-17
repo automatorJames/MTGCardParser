@@ -557,7 +557,7 @@ public static class Filters
 
     /// <summary>The zones a reference names: one, or several ("that player's graveyard or hand" is "Graveyard/Hand").</summary>
     public static IReadOnlyList<Zone> ZonesOf(ZoneRef zone) =>
-        zone?.Zone is null ? [] : zone.Zone.Split('/').Select(x => Enum.TryParse<Zone>(x, out var parsed) ? parsed : (Zone?)null).Where(x => x is not null).Select(x => x.Value).ToList();
+        zone?.Zone is null ? [] : zone.Zone.Split('/').Select(x => x == "OutsideTheGame" ? Zone.Outside : Enum.TryParse<Zone>(x, out var parsed) ? parsed : (Zone?)null).Where(x => x is not null).Select(x => x.Value).ToList();
 
     /// <summary>
     /// "A spell cast from your hand", "spells cast from graveyards", "cast from anywhere other than your hand": for a

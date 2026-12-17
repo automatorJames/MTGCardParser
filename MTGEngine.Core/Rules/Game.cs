@@ -1,7 +1,8 @@
 namespace MTGEngine.Core;
 
 /// <summary>A player's starting deck.</summary>
-public sealed record Deck(string PlayerName, ImmutableList<CardDefinition> Cards);
+/// <param name="Sideboard">The cards the player owns outside the game, which "a card you own from outside the game" fetches (a wish).</param>
+public sealed record Deck(string PlayerName, ImmutableList<CardDefinition> Cards, ImmutableList<CardDefinition> Sideboard = null);
 
 /// <summary>
 /// The rules kernel: turns, steps, priority, playing lands, casting spells, activating abilities, resolving the
@@ -170,6 +171,12 @@ public sealed partial class Game
                 var id = new ObjectId(game.State.NextObjectId);
                 game.Emit(new ObjectCreated(new GameObject(id, card, new PlayerId(p), new PlayerId(p), Zone.Library)));
             }
+
+        // Each sideboard, outside the game, its ids apart from the game's.
+        var outside = GameState.OutsideIds;
+        for (var p = 0; p < decks.Count; p++)
+            foreach (var card in decks[p].Sideboard ?? [])
+                game.Emit(new ObjectCreated(new GameObject(new ObjectId(outside++), card, new PlayerId(p), new PlayerId(p), Zone.Outside)));
 
         if (shuffle)
             foreach (var player in game.State.PlayerIds)

@@ -251,7 +251,9 @@ public static class Resolver
         if (selector is ObjectSelector { Quantifier: Quantifier.Count, Count: not (null or Special or Bound) } counted && ctx.Game is not null
             && (counted.Filter is null or { Zone: null } || counted.Filter.Zone.Zone?.Contains('/') == true
                 // "Exile two cards from your graveyard" (Psychatog): which two is the player's, unless it's "the top two".
-                || counted.Filter.Zone.Zone == nameof(Zone.Graveyard) && counted.Filter.Qualifiers?.Any(q => q.Vocabulary == "Position") != true)
+                || counted.Filter.Zone.Zone == nameof(Zone.Graveyard) && counted.Filter.Qualifiers?.Any(q => q.Vocabulary == "Position") != true
+                // "Reveal an instant card you own from outside the game" (Cunning Wish): which one is the player's.
+                || counted.Filter.Zone.Zone == "OutsideTheGame")
             && counted.Filter?.Kinds is not [{ Value: nameof(ObjectKind.Pile) }] && PoolOf(counted, ctx) is null && Quantities.Evaluate(counted.Count, ctx) is { } wanted)
         {
             var all = Objects(counted with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx);
@@ -578,9 +580,9 @@ public static class Resolver
     public static IEnumerable<GameObject> Candidates(ObjectFilter filter, EffectContext ctx)
     {
         var state = ctx.State;
-        // "A card you own from outside the game": there is no sideboard in a simulated game, so nothing is there.
+        // "A card you own from outside the game": the sideboard, where the game has one (none in a simulated game).
         if (filter?.Zone is { Zone: "OutsideTheGame" })
-            return [];
+            return state.Outside?.Values.OrderBy(x => x.Id.Value) ?? Enumerable.Empty<GameObject>();
         if (filter?.Zone is { } zone && Filters.ZonesOf(zone) is { Count: > 0 } wanted)
             return wanted.SelectMany(state.InZone);
         // "Target spell or permanent": the stack and the battlefield both, when the kinds name something besides spells.

@@ -61,7 +61,8 @@ public sealed class GameReplay
     public Game Run(DeckCatalog catalog, Action<Game, int, Decision> onDecision = null)
     {
         var decks = Header.Players.OrderBy(x => x.Player)
-            .Select(p => new Deck(p.Name, p.Cards.Select(name => catalog.Definition(name) ?? throw new InvalidDataException($"{name} can't be played by this engine")).ToImmutableList()))
+            .Select(p => new Deck(p.Name, p.Cards.Select(name => catalog.Definition(name) ?? throw new InvalidDataException($"{name} can't be played by this engine")).ToImmutableList(),
+                p.Sideboard?.Select(catalog.Definition).Where(x => x is not null).ToImmutableList()))
             .ToList();
         var feed = new Feed(this, onDecision);
         var agents = decks.Select(_ => (IDecisionMaker)feed).ToList();

@@ -276,7 +276,8 @@ public sealed class Match
             _redo.Clear();
         ResetPublished();
         var order = _seatOfPlayer.Select(i => _seats[i]).ToList();
-        var decks = order.Select(s => new Deck(s.Name, _catalog.Cards(_main[s.Index]))).ToList();
+        // The sideboard is outside the game, where a wish finds it (the cards of it the engine can run).
+        var decks = order.Select(s => new Deck(s.Name, _catalog.Cards(_main[s.Index]), _catalog.Cards(Runnable(_side[s.Index] ?? [])))).ToList();
         foreach (var seat in _seats)
         {
             (seat as BotSeat)?.NewGame();
@@ -305,7 +306,7 @@ public sealed class Match
             }
         }
         var header = new GameHeader(1, Id, _gameNumber, seed, _engineCommit, _settings.RulesPath, started, _setup.StartingLife, 7, _setup.Mulligans, _settings.MaxTurns,
-            order.Select((s, p) => new PlayerHeader(p, s.Index, s.Name, s.IsHuman ? "human" : "bot", (s as BotSeat)?.Spec, _decks[s.Index].Id, decks[p].Cards.Select(c => c.Name).ToList())).ToList(),
+            order.Select((s, p) => new PlayerHeader(p, s.Index, s.Name, s.IsHuman ? "human" : "bot", (s as BotSeat)?.Spec, _decks[s.Index].Id, decks[p].Cards.Select(c => c.Name).ToList(), decks[p].Sideboard?.Select(c => c.Name).ToList())).ToList(),
             order.Select((s, p) => (s, p)).Where(x => x.s.IsHuman).Select(x => x.p).ToList());
         lock (_writerLock)
         {

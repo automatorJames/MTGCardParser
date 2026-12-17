@@ -40,6 +40,8 @@ public static class HiddenInformation
             for (var i = 0; i < hidden.Count; i++)
                 objects[hidden[i]] = objects[hidden[i]] with { Card = cards[i].Card, OriginalCard = cards[i].OriginalCard, FrontFace = cards[i].FrontFace };
         }
-        return state with { Objects = objects.ToImmutable() };
+        // An opponent's sideboard is hidden too: the viewer doesn't know it, so it's left out.
+        var outside = state.Outside?.Where(x => x.Value.Owner == viewer).ToImmutableDictionary();
+        return state with { Objects = objects.ToImmutable(), Outside = outside };
     }
 }

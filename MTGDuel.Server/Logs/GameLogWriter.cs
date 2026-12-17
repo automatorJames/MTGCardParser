@@ -7,7 +7,8 @@ using MTGEngine.Core;
 namespace MTGDuel.Server.Logs;
 
 /// <summary>A player as the log's header records them: <see cref="Cards"/> is the deck in the order it went to <see cref="Game.Start"/>, which the shuffle starts from.</summary>
-public sealed record PlayerHeader(int Player, int Seat, string Name, string Kind, string Bot, string DeckId, IReadOnlyList<string> Cards);
+/// <param name="Sideboard">The cards outside the game (a wish fetches from them); null in logs from before they were.</param>
+public sealed record PlayerHeader(int Player, int Seat, string Name, string Kind, string Bot, string DeckId, IReadOnlyList<string> Cards, IReadOnlyList<string> Sideboard = null);
 
 /// <summary>Everything needed to play the game again: engine version, rules, seed, settings, and each player's deck.</summary>
 public sealed record GameHeader(int Version, string MatchId, int GameNumber, int Seed, string EngineCommit, string RulesPath, DateTime StartedUtc, int StartingLife, int HandSize, bool Mulligans, int MaxTurns, IReadOnlyList<PlayerHeader> Players,

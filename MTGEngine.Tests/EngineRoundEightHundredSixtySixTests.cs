@@ -193,7 +193,7 @@ public sealed class EngineRoundEightHundredSixtySixTests
         Put(game, Creature("Fallen", "{2}{B}", 2, 1), 0, Zone.Graveyard);
         var card = Hand(game, "Cauldron's Gift", "Swamp", "Swamp", "Mountain", "Mountain", "Mountain");
         Cast(game, card);
-        Assert.Contains(me.Prompts, x => x == "You may: You may choose a creature card in your graveyard. if you do, return it to the battlefield with an additional +1/+1 counter on it");
+        Assert.Contains(me.Prompts, x => x == "You may choose a creature card in your graveyard. If you do, return it to the battlefield with an additional +1/+1 counter on it?");
         Assert.DoesNotContain(me.Prompts, x => x.Contains("ChooseCards", StringComparison.Ordinal));
     }
 

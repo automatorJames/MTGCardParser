@@ -320,8 +320,15 @@ public sealed record GameState(
     ImmutableDictionary<ObjectId, GameObject> LastOnStack = null,
     ImmutableDictionary<ObjectId, ImmutableList<GameObject>> AttachedAsLeft = null,
     ImmutableList<EntryRider> EntryRiders = null,
-    ImmutableDictionary<ObjectId, Characteristics> LastKnownTraits = null)
+    ImmutableDictionary<ObjectId, Characteristics> LastKnownTraits = null,
+    ImmutableDictionary<ObjectId, GameObject> Outside = null)
 {
+    /// <summary>Where the ids of cards outside the game start: apart from the game's own, so a sideboard doesn't move them.</summary>
+    public const int OutsideIds = 1_000_000;
+
+    /// <summary>The cards <paramref name="player"/> owns outside the game (their sideboard).</summary>
+    public IEnumerable<GameObject> OutsideOf(PlayerId player) => (Outside?.Values ?? []).Where(x => x.Owner == player).OrderBy(x => x.Id.Value);
+
     /// <summary>What spells on the stack will do as they enter (<see cref="EntryRider"/>).</summary>
     public ImmutableList<EntryRider> EntryRiderList => EntryRiders ?? ImmutableList<EntryRider>.Empty;
 
@@ -405,7 +412,7 @@ public sealed record GameState(
 
     public PlayerState Player(PlayerId id) => Players[id.Value];
 
-    public GameObject Object(ObjectId id) => Objects.TryGetValue(id, out var found) ? found : null;
+    public GameObject Object(ObjectId id) => Objects.TryGetValue(id, out var found) ? found : Outside is not null && Outside.TryGetValue(id, out var outside) ? outside : null;
 
     /// <summary>The permanents on the battlefield, leaving out those phased out (treated as though they don't exist).</summary>
     public IEnumerable<GameObject> Battlefield => Objects.Values.Where(x => x.Zone == Zone.Battlefield && !x.PhasedOut).OrderBy(x => x.Id.Value);

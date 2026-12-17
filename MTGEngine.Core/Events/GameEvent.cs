@@ -381,6 +381,9 @@ public static class Reducer
             case ObjectCreated created:
             {
                 var obj = created.Object;
+                // A card outside the game (a sideboard's) is kept apart from the game's objects, its id from their own range.
+                if (obj.Zone == Zone.Outside)
+                    return state with { Outside = (state.Outside ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
                 // A permanent or emblem created where it works gets its timestamp as it's created.
                 if (obj.Zone is Zone.Battlefield or Zone.Command)
                 {
@@ -439,6 +442,9 @@ public static class Reducer
                     next = next with { LastOnStack = (next.LastOnStack ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
                 // A two-faced card keeps its face from the stack to the battlefield; anywhere else it's front face up.
                 var keepsFace = moved.To is Zone.Battlefield or Zone.Stack;
+                // A card brought in from outside the game joins the game's objects.
+                if (moved.From == Zone.Outside && next.Outside is not null)
+                    next = next with { Outside = next.Outside.Remove(obj.Id) };
                 // A permanent gets a new timestamp as it enters (613.7d).
                 if (entering)
                     next = next with { Clock = next.Clock + 1 };

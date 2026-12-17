@@ -156,4 +156,21 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Contains("Cast Exalted Angel face down", casts);
         Assert.Equal(casts.Count, casts.Distinct().Count());
     }
+
+    [Fact]
+    public void A_players_sideboard_is_shown_to_them_alone_and_never_on_the_board()
+    {
+        // Engine round 906: the cards outside the game, which a wish offers by name.
+        var island = corpus.Catalog.Definition("Island");
+        var bolt = corpus.Catalog.Definition("Lightning Bolt");
+        var game = Game.Start([new Deck("A", Enumerable.Repeat(island, 40).ToImmutableList(), [bolt]), new Deck("B", Enumerable.Repeat(island, 40).ToImmutableList())],
+            [new PassiveAgent(), new PassiveAgent()], 3);
+        var outside = game.State.OutsideOf(P0).Single();
+        var mine = ViewProjector.Project(game.State, P0, Context);
+        Assert.Contains(mine.Objects, x => x.Id == outside.Id.Value && x.Name == "Lightning Bolt" && x.Zone == "Outside");
+        Assert.DoesNotContain(mine.Players.SelectMany(p => p.Hand.Concat(p.Graveyard).Concat(p.Exile)), x => x == outside.Id.Value);
+        var theirs = ViewProjector.Project(game.State, new PlayerId(1), Context);
+        Assert.DoesNotContain(theirs.Objects, x => x.Id == outside.Id.Value);
+        Assert.False(ViewProjector.Visible(game.State, outside, new PlayerId(1)));
+    }
 }
