@@ -4115,6 +4115,14 @@ public sealed partial class Game
             if (triggered[i].Ability.Trigger is ObjectEvent { Events: [Triggers.AddsManaOfTheChosenColor or Triggers.IsTappedForColorlessMana] }
                 && !adding.Add((triggered[i].Source.Id, triggered[i].Ability, triggered[i].Bound)))
                 triggered.RemoveAt(i--);
+        // "For the first time each turn" (Emberheart Challenger's valiant, targeted by two Manifold Mouse triggers put on the
+        // stack together): the later events found the count still 0, the first trigger not yet on the stack; it triggers once.
+        HashSet<(ObjectId, int)> firstTimes = [];
+        for (var i = 0; i < triggered.Count; i++)
+            if (triggered[i] is { AbilityIndex: >= 0, Delayed: null } firstTime
+                && firstTime.Ability.Trigger is ObjectEvent { Only: "FirstTimeEachTurn" } or PlayerEvent { Timing: "FirstTimeEachTurn" or "FirstTimeDuringEachOfYourTurns" }
+                && !firstTimes.Add((firstTime.Source.Id, firstTime.AbilityIndex)))
+                triggered.RemoveAt(i--);
 
         if (triggered.Count == 0)
             return false;

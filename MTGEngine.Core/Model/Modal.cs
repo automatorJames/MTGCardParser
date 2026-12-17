@@ -174,6 +174,8 @@ public static class Modal
             ActivatedAbility activated => activated.Effect,
             LoyaltyAbility loyalty => loyalty.Effect,
             StaticAbility statics => statics.Effect,
+            // "I, II — Choose one —" (Life of Toshiro Umezawa): a chapter's modes are the bullets after it.
+            ChapterAbility chapter => chapter.Effect,
             _ => null,
         };
 
@@ -192,6 +194,7 @@ public static class Modal
             ActivatedAbility activated => activated with { Effect = Replace(activated.Effect) },
             LoyaltyAbility loyalty => loyalty with { Effect = Replace(loyalty.Effect) },
             StaticAbility statics => statics with { Effect = Replace(statics.Effect) },
+            ChapterAbility chapter => chapter with { Effect = Replace(chapter.Effect) },
             _ => ability,
         };
     }
