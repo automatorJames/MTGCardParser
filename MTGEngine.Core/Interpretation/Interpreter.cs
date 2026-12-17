@@ -16,7 +16,10 @@ public static class Interpreter
         step is Conditional { If: { } asked } && MTGRulesIR.Lowering.NodeWalker.Nodes(asked).Any(x => x is OutcomeCondition { Result: "Did" or "DidNot" or "Cannot" })
         // "Remove that many +1/+1 counters from it. When one or more counters are removed this way, …": a reflexive trigger
         // after something done without a choice asks whether that was done.
-        || step is WhenDone;
+        || step is WhenDone
+        // "Shuffle a card from your hand into your library. If you do, draw two cards at the beginning of the next turn's
+        // upkeep" (Lat-Nam's Legacy): asked as the delayed trigger is set up.
+        || step is Delayed { Effect: Conditional { If: OutcomeCondition { Result: "Did" } } };
 
     /// <summary>Whether step <paramref name="index"/> is "prevent x of that damage" right after the damage it speaks of.</summary>
     public static bool PreventsOfThatDamage(IReadOnlyList<Effect> steps, int index) =>
@@ -1278,6 +1281,10 @@ public static class Interpreter
                 }
                 if (kind is null)
                     return Skipped(game, put, "counter kind unknown", ctx);
+                // The engine's own marks (echo paid) go only on a permanent still there: an unpaid echo's creature, sacrificed,
+                // isn't marked in its graveyard.
+                if (put.Objects is Self && Game.IsMarkerCounter(kind) && ctx.Source is { } marked && state.Object(marked) is not { Zone: Zone.Battlefield })
+                    return ctx;
                 // "Put an additional counter of that kind on that permanent": of the kind chosen before, if one was.
                 if (kind == OfTheChosenKind && (kind = CounterKindOf(kind, ctx)) is null)
                     return ctx;
@@ -3936,6 +3943,14 @@ public static class Interpreter
                     return ctx;
                 var subject = bound?.FirstOrDefault() ?? acted?.FirstOrDefault() ?? ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
                 var later = delayed.Effect;
+                // "If you do, draw two cards at the beginning of the next turn's upkeep": not done, nothing is set up; done, the
+                // trigger just draws.
+                if (later is Conditional { If: OutcomeCondition { Result: "Did" }, Then: { } then, Else: null })
+                {
+                    if (!game.LastOptionalTaken)
+                        return ctx;
+                    later = then;
+                }
                 // "At the beginning of your next main phase this turn, you add an amount of {c} equal to the amount of mana that player
                 // lost this way": the amount as it is now.
                 if (MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is AmountThisWay { Kind: "ManaLost" }))

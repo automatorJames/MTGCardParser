@@ -909,6 +909,9 @@ public static class Triggers
             {
                 if (!PlayerIs(play.Player, land.Player, source) || after.Object(land.Land) is not { } landObj)
                     return null;
+                // "When a player casts a spell" (Standstill): a land played isn't one.
+                if (played.Filter?.Kinds is { Count: > 0 } asked && asked.All(x => x.Value == nameof(ObjectKind.Spell)))
+                    return null;
                 var filter = played.Filter with { Kinds = played.Filter.Kinds?.Where(x => x.Value is not (nameof(ObjectKind.Card) or nameof(ObjectKind.Spell))).ToList() is { Count: > 0 } kinds ? kinds : null };
                 // "Whenever you play a card with the same name as one of the exiled cards": judged in a context, as a cast is.
                 return new Matched(Filters.Matches(after, filter, landObj, source.Controller, source.Id, played.Other ? source.Id : null, ctx: JudgingPlayed(filter, after, source, land.Land)), TargetRef.Of(land.Land));
