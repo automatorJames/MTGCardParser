@@ -633,12 +633,23 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         // Tapping what's tapped already does nothing (Rishadan Port at a land tapped on its owner's turn).
         if (purpose.Taps && target.IsObject && state.Object(target.Object.Value) is { Tapped: true })
             return -0.5;
+        // A creature its own damage already on the stack will kill (Archangel of Wrath's second kicker trigger at the 1/1 the
+        // first is aimed at): nothing left to do there.
+        if (purpose.Damage is not null && target.IsObject && state.Object(target.Object.Value) is { } doomed && Characteristics.Of(state, doomed) is { IsCreature: true } doomedTraits
+            && PendingDamage(state, me, target) is > 0 and var pending && doomedTraits.Toughness - doomed.Damage <= pending)
+            return -0.5;
         // Damage that doesn't kill the creature is mostly wasted.
         if (purpose.Damage is { } amount && target.IsObject && state.Object(target.Object.Value) is { } obj && Characteristics.Of(state, obj) is { IsCreature: true } traits
             && traits.Toughness - obj.Damage > amount)
             return 0.2 * worth;
         return 1 + worth;
     }
+
+    /// <summary>The fixed damage <paramref name="me"/>'s spells and abilities on the stack are dealing to <paramref name="target"/>, where it's their only target.</summary>
+    static int PendingDamage(GameState state, PlayerId me, TargetRef target) =>
+        state.Stack.Where(x => x.Controller == me && x.Targets.Count == 1 && x.Targets[0] == target)
+            .SelectMany(x => x.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<DealDamage>())
+            .Sum(x => x.Portions.Sum(p => p.Amount is Fixed { Value: var n } ? n : 0));
 
     /// <summary>
     /// The card to name for "choose a card name" (Cabal Therapy, Meddling Mage), for the player the resolving spell

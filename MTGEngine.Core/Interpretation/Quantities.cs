@@ -202,8 +202,12 @@ public static class Quantities
                 when with.Any(x => x is Satisfying { Condition: Happened { Event: ObjectEvent { Subject: null, Events: ["Died"] }, Span: "ThisTurn" } }):
             {
                 var rest = died with { With = with.Where(x => x is not Satisfying { Condition: Happened { Event: ObjectEvent { Subject: null, Events: ["Died"] } } }).ToList() };
+                // "Each creature that died under your control this turn" (Callous Sell-Sword): those its controller had as they died.
+                var diedUnder = with.OfType<Satisfying>().Select(x => x.Condition).OfType<Happened>().Select(x => x.Event).OfType<ObjectEvent>()
+                    .FirstOrDefault(x => x.UnderControlOf is not null)?.UnderControlOf is { } underWhom ? Resolver.Players(underWhom, ctx).ToHashSet() : null;
                 return ctx.State.ThisTurnEventList.OfType<ZoneMoved>().Count(x => x is { From: Zone.Battlefield, To: Zone.Graveyard }
                     && (ctx.State.LastKnownOf(x.Object) ?? ctx.State.Object(x.Object)) is { } was && Characteristics.Of(ctx.State, was with { Zone = Zone.Battlefield }).IsCreature
+                    && (diedUnder is null || diedUnder.Contains(was.Controller))
                     && !(dying.Other && x.Object == ctx.Source)
                     && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
             }

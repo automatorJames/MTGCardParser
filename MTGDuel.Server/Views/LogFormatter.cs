@@ -170,6 +170,8 @@ public static class LogFormatter
             // Only a permanent transforms. A card turned to its back face or second half to be cast (Ice of Fire // Ice, a
             // disturb card), or turned back as the cast falls through, is the engine's bookkeeping.
             Transformed t when (state.Object(t.Object) ?? state.LastKnownOf(t.Object))?.Zone is not Zone.Battlefield => (null, null, null),
+            // A modal double-faced card never transforms: its back face played as a land (Lavaglide Pathway) is told by the play.
+            Transformed t when (state.Object(t.Object) ?? state.LastKnownOf(t.Object))?.Card.Layout == CardLayout.Modal => (null, null, null),
             Transformed t => ("zone", $"{Obj(t.Object)} transformed", Ids(t.Object)),
             PlayerLost l => ("end", $"{P(l.Player)} lost ({l.Reason})", null),
             GameEnded g => ("end", g.Winner is { } w ? $"{P(w)} won ({g.Reason})" : $"The game was drawn ({g.Reason})", null),

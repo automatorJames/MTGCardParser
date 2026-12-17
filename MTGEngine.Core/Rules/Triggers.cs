@@ -238,7 +238,9 @@ public static class Triggers
         {
             var ownAbilities = own.Card.Abilities;
             for (var index = 0; index < ownAbilities.Count; index++)
-                if (ownAbilities[index] is TriggeredAbility { Trigger: ObjectEvent { Subject: Self, Events: var ownEvents } } ability && ownEvents.Contains("Cast")
+                // (Or written as a cast of this spell: "when you cast this spell, you gain half x life …", Hydroid Krasis.)
+                if (ownAbilities[index] is TriggeredAbility { Trigger: ObjectEvent { Subject: Self } or SpellCastEvent { Spell: Self } } ability
+                    && (ability.Trigger is SpellCastEvent || ((ObjectEvent)ability.Trigger).Events.Contains("Cast"))
                     && Match(ability.Trigger, evt, own, after, before) is { Fires: true } matched)
                     yield return new PendingTrigger(own, ability, matched.Subject, ownItem.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount);
         }
@@ -615,6 +617,9 @@ public static class Triggers
                     _ => false,
                 };
                 if (!caster || castItem.Spell is not { } spellId || after.Object(spellId) is not { } spell)
+                    return null;
+                // "When you cast this spell": that spell only (not every spell its controller casts with it on the battlefield).
+                if (cast.Spell is Self && spellId != source.Id)
                     return null;
                 var filter = cast.Spell is ObjectSelector selector ? selector.Filter : null;
                 // "Whenever you cast a spell from anywhere other than your hand": a condition of the spell ("it") is judged

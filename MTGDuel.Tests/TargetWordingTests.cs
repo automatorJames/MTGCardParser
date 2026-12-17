@@ -243,6 +243,17 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void A_modal_land_played_as_its_back_face_isnt_said_to_transform()
+    {
+        // Lavaglide Pathway played: the play names the face; only a transforming permanent (Delver of Secrets) transforms.
+        var (game, _, _, _, _) = ShelteredByGhosts();
+        var pathway = Put(game, corpus.Catalog.Definition("Riverglide Pathway // Lavaglide Pathway"), P1, Zone.Battlefield);
+        var delver = Put(game, corpus.Catalog.Definition("Delver of Secrets // Insectile Aberration"), P1, Zone.Battlefield);
+        Assert.Null(LogFormatter.Format(1, new Transformed(pathway), game.State, P0, false, null, Step.Main1)?.Text);
+        Assert.EndsWith(" transformed", LogFormatter.Format(1, new Transformed(delver), game.State, P0, false, null, Step.Main1)!.Text);
+    }
+
+    [Fact]
     public void An_attack_with_its_defenders_is_saved_whole()
     {
         var (_, _, _, ours, theirs) = ShelteredByGhosts();

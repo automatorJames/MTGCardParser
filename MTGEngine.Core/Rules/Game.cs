@@ -1470,7 +1470,7 @@ public sealed partial class Game
                             continue;
                         if (!TargetsAvailable(TargetSlots.Of([loyalty.Effect]).ToList(), player, obj.Id))
                             continue;
-                        actions.Add(new ActivateAbility(obj.Id, index, $"[{change:+#;-#;0}] {Interpreter.Describe(loyalty.Effect)}"));
+                        actions.Add(new ActivateAbility(obj.Id, index, $"[{change:+#;-#;0}] {Interpreter.Printed(loyalty.Effect)?.TrimEnd('.') ?? Interpreter.Describe(loyalty.Effect)}"));
                         break;
                     }
                 }
