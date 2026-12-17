@@ -1473,7 +1473,7 @@ public sealed partial class Game
                             continue;
                         if (!TargetsAvailable(TargetSlots.Of([loyalty.Effect]).ToList(), player, obj.Id))
                             continue;
-                        actions.Add(new ActivateAbility(obj.Id, index, $"[{change:+#;-#;0}] {Interpreter.Printed(loyalty.Effect)?.TrimEnd('.') ?? Interpreter.Describe(loyalty.Effect)}"));
+                        actions.Add(new ActivateAbility(obj.Id, index, $"[{change:+#;-#;0}] {LoyaltyCostless(Interpreter.Printed(loyalty.Effect))?.TrimEnd('.') ?? Interpreter.Describe(loyalty.Effect)}"));
                         break;
                     }
                 }
@@ -1633,6 +1633,10 @@ public sealed partial class Game
         var steps = chosen.Select(m => modal.Modes[m].Effect).ToList();
         return (steps.Count == 1 ? steps[0] : new Sequence(steps), null);
     }
+
+    /// <summary>A loyalty ability's printed text without its own "[+1]:" (Lukka, Coppercoat Outcast's was shown "[+1] [+1]: ...").</summary>
+    internal static string LoyaltyCostless(string printed) =>
+        printed is null ? null : System.Text.RegularExpressions.Regex.Replace(printed, @"^\s*\[[+\-−]?[0-9xX]+\]\s*:\s*", "");
 
     /// <summary>Whether a modal spell has enough modes whose targets can be chosen ("choose one —" with each mode's target missing can't be cast).</summary>
     bool ModesAvailable(CardDefinition card, PlayerId player, ObjectId source) =>

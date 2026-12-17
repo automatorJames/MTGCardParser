@@ -655,6 +655,15 @@ public static class Filters
     static bool Either(CharacteristicBound bound, Func<string, bool> holds) =>
         bound.Total ? bound.Characteristics.All(holds) : bound.Characteristics.Any(holds);
 
+    /// <summary>
+    /// "Total power and toughness 5 or less" (Cut Down): the characteristics summed, then compared; otherwise as <see cref="Either"/>.
+    /// Cut Down destroyed a 5/4 Steel Leaf Champion, each of its numbers being 5 or less.
+    /// </summary>
+    static bool Bounded(CharacteristicBound bound, GameObject obj, Characteristics traits, Func<int, bool> compare) =>
+        bound.Total && bound.Characteristics.Count > 1
+            ? compare(bound.Characteristics.Sum(characteristic => CharacteristicValue(characteristic, obj, traits)))
+            : Either(bound, characteristic => compare(CharacteristicValue(characteristic, obj, traits)));
+
     static bool PredicateMatches(GameState state, Predicate predicate, GameObject obj, Characteristics traits, PlayerId you, ObjectId? source, EffectContext ctx, bool withStatics = true)
     {
         switch (predicate)
@@ -686,13 +695,13 @@ public static class Filters
             // "With mana value 4 or 5", "with power 4, 5, or 6": any one of the numbers.
             // "With power or toughness 1 or less": either will do (each bound in the corpus with two says "or").
             case CharacteristicBound { Value: AnyOf several } bound:
-                return Either(bound, characteristic => several.Values.OfType<Fixed>().Any(x => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, x.Value)));
+                return Bounded(bound, obj, traits, value => several.Values.OfType<Fixed>().Any(x => Compare(value, bound.Comparison, x.Value)));
             case CharacteristicBound bound when ctx is not null:
             {
                 var threshold = Quantities.Evaluate(bound.Value, ctx);
                 if (threshold is null)
                     return false;
-                return Either(bound, characteristic => Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, threshold.Value));
+                return Bounded(bound, obj, traits, value => Compare(value, bound.Comparison, threshold.Value));
             }
             // "With different names / powers": a property of the set, applied where the set is resolved (DistinctBy).
             case Distinct:
@@ -749,9 +758,10 @@ public static class Filters
                         => Quantities.Evaluate(bound.Value, EffectContext.Snapshot(state, state.Object(counting)?.Controller ?? you, counting)),
                     _ => null,
                 };
-                return threshold is not null && Either(bound, characteristic =>
-                    (characteristic is not ("Power" or "Toughness") || traits.Types.Contains("Creature") || obj.Card.Power is not null)
-                    && Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, threshold.Value));
+                bool Statted(string characteristic) => characteristic is not ("Power" or "Toughness") || traits.Types.Contains("Creature") || obj.Card.Power is not null;
+                return threshold is not null && (bound.Total && bound.Characteristics.Count > 1
+                    ? bound.Characteristics.All(Statted) && Bounded(bound, obj, traits, value => Compare(value, bound.Comparison, threshold.Value))
+                    : Either(bound, characteristic => Statted(characteristic) && Compare(CharacteristicValue(characteristic, obj, traits), bound.Comparison, threshold.Value)));
             }
             // "That shares at least one creature type with it", "that shares a creature type with a creature you control": as the predicate that says the same.
             case Related { Relation: Relation.SharesCreatureTypeWith or Relation.SharesColorWith or Relation.SharesNameWith } sharing:

@@ -424,7 +424,9 @@ public static class KeywordActions
                             continue;
                         var take = Math.Min(amount, hand.Count);
                         var discarded = (take >= hand.Count ? hand : game.Decide(new ChooseTargets(player, "Connive: discard", hand.Select(TargetRef.Of).ToImmutableList(), take, take))
-                            .Targets?.Where(x => x.IsObject && hand.Contains(x.Object.Value)).Select(x => x.Object.Value).Take(take) ?? hand.Take(take)).ToList();
+                            .Targets?.Where(x => x.IsObject && hand.Contains(x.Object.Value)).Select(x => x.Object.Value).Distinct().Take(take) ?? hand.Take(take)).ToList();
+                        // The discard isn't optional: an answer short of it (none picked) is made up from the hand.
+                        discarded.AddRange(hand.Where(id => !discarded.Contains(id)).Take(take - discarded.Count));
                         var nonland = discarded.Count(id => ctx.State.Object(id) is { } card && !card.Card.IsLand);
                         // ("Target creature connives": an opponent's ability causes the discard.)
                         foreach (var id in discarded)
