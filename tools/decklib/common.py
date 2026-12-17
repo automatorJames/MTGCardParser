@@ -52,11 +52,12 @@ class Pool:
         self.cards = {c["name"]: c for c in cards}
         self._exact = {}
         self._loose = {}
-        for c in cards:
-            keys = [c["name"]] + c.get("faces", [])
-            for k in keys:
-                self._exact.setdefault(k.lower(), c["name"])
-                self._loose.setdefault(loose(k), c["name"])
+        # A card's own name before any face of another's: "Regrowth" is Regrowth, not Emeritus of Abundance // Regrowth.
+        for faces in (False, True):
+            for c in cards:
+                for k in (c.get("faces", []) if faces else [c["name"]]):
+                    self._exact.setdefault(k.lower(), c["name"])
+                    self._loose.setdefault(loose(k), c["name"])
 
     def resolve(self, name):
         """A name as a list writes it ("Delver of Secrets", "Fire/Ice", "lim-dul's vault") as the pool names it, or None."""

@@ -3,7 +3,7 @@ put every card in the pool into play. Into library/playtest.
 
 Usage: python -I tools/decklib/generate_playtest.py [--decks N] [--seed S] [--copies 2] [--only-uncovered]
 
-Each deck is mono- or two-colored (colorless cards go in any): 24 lands (the colors' basics, with up to four nonbasic lands
+Each deck is mono- or two-colored by default, three- or five-colored with --colors 3,5 (colorless cards go in any): 24 lands (the colors' basics, with up to four nonbasic lands
 of its colors) and 36 spells, two copies of each by default, in the proportions of an average deck (about 16 creature
 slots, then instants, sorceries, artifacts, enchantments, a planeswalker or battle) along an ordinary mana curve. A card is
 chosen with a weight that falls with the number of library decks already holding it, uncovered cards far first, and each
@@ -27,10 +27,11 @@ TYPES = [("Creature", 16), ("Instant", 5), ("Sorcery", 5), ("Artifact", 3), ("En
 CURVE = {0: 1, 1: 4, 2: 9, 3: 9, 4: 7, 5: 4, 6: 2}  # 6 = six or more
 
 
-def usage():
+def usage(seed):
+    """How many library decks hold each card (the playtest decks of this seed, about to be made again, left out)."""
     count = collections.Counter()
     for path in glob.glob(os.path.join(LIBRARY, "**", "*.json"), recursive=True):
-        if os.sep + "playtest" + os.sep in path:
+        if os.path.basename(path).startswith(f"playtest-{seed}-"):
             continue
         d = json.load(open(path, encoding="utf-8"))
         count.update({e["name"] for e in d["main"] + d["sideboard"]})
@@ -50,11 +51,12 @@ def main():
     ap.add_argument("--decks", type=int, default=200)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--copies", type=int, default=2)
+    ap.add_argument("--colors", default="1,2", help="how many colors a deck has, in turns (\"3,5\": three-color and five-color decks)")
     ap.add_argument("--only-uncovered", action="store_true", help="only cards no library deck holds (besides lands and fillers)")
     args = ap.parse_args()
     rng = random.Random(args.seed)
     pool = Pool()
-    used = usage()
+    used = usage(args.seed)
     cards = [c for c in pool.cards.values() if c["name"] not in BASIC.values() and not c["name"].startswith("Snow-Covered ")]
     spent = collections.Counter()  # times generated decks already used a card this run
 
@@ -62,7 +64,7 @@ def main():
         n = used[c["name"]] + 10 * spent[c["name"]]
         return 1000.0 if n == 0 else 1.0 / (1 + n) ** 2
 
-    combos = [(c,) for c in "WUBRG"] + list(itertools.combinations("WUBRG", 2))
+    combos = [combo for k in map(int, args.colors.split(",")) for combo in itertools.combinations("WUBRG", k)]
     written = 0
     for i in range(args.decks):
         colors = combos[i % len(combos)]
