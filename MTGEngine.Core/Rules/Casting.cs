@@ -388,7 +388,7 @@ public sealed partial class Game
                 // Entwine: all the modes for an extra cost, if it can be paid on top of what's due.
                 var entwine = OptionalCosts(card, "Entwine").FirstOrDefault();
                 var entwinable = entwine is not null && ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(entwine), null), HasConvoke(obj, card, player), new ManaPayment.Purpose(Spell: obj)) ? entwine : null;
-                var (resolved, modeBindings) = ResolveModes(specialized, player, entwinable, id, options);
+                var (resolved, modeBindings) = ResolveModes(specialized, player, entwinable, id, options, x: x);
                 effects.Add(resolved);
                 if (modeBindings is not null)
                     bindings = (bindings ?? ImmutableDictionary<string, ImmutableList<TargetRef>>.Empty).SetItems(modeBindings);

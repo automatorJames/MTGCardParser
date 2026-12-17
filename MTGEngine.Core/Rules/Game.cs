@@ -1531,11 +1531,11 @@ public sealed partial class Game
 
     /// <summary>A modal effect with its modes chosen by <paramref name="player"/>: the chosen modes' effects in sequence; any other effect as it is.</summary>
     (Effect Effect, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings) ResolveModes(Effect effect, PlayerId player, ManaCost entwine = null, ObjectId? source = null, ImmutableHashSet<string>.Builder castOptions = null,
-        TargetRef? subject = null)
+        TargetRef? subject = null, int x = 0)
     {
         if (effect is Sequence { Steps.Count: >= 2 } seq && seq.Steps[^1] is ModalEffect or LetVariable { Effect: ModalEffect })
         {
-            var (tail, tailBindings) = ResolveModes(seq.Steps[^1], player, entwine, source, castOptions, subject);
+            var (tail, tailBindings) = ResolveModes(seq.Steps[^1], player, entwine, source, castOptions, subject, x);
             return (new Sequence([.. seq.Steps.Take(seq.Steps.Count - 1), tail]), tailBindings);
         }
         int? xLimit = null;
@@ -1606,8 +1606,9 @@ public sealed partial class Game
         for (var i = 0; i < max && !entwined; i++)
         {
             var remaining = Enumerable.Range(0, modal.Modes.Count).Where(m => !chosen.Contains(m) && !spent.Contains(m)).ToList();
-            // A mode can be chosen only if its targets can be ("counter target spell" with nothing on the stack can't).
-            var possible = remaining.Where(m => TargetsAvailable(TargetSlots.Of([modal.Modes[m].Effect]).ToList(), player, source)).ToList();
+            // A mode can be chosen only if its targets can be ("counter target spell" with nothing on the stack can't), with the X
+            // announced (Profane Command's "creature card with mana value x or less" at X 4).
+            var possible = remaining.Where(m => TargetsAvailable(TargetSlots.Of([modal.Modes[m].Effect]).ToList(), player, source, x)).ToList();
             if (possible.Count > 0 || chosen.Count >= min)
                 remaining = possible;
             if (remaining.Count == 0)

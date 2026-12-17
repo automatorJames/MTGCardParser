@@ -456,8 +456,26 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         {
             return null;
         }
-        return _evaluator.WinProbability(copy.State, me);
+        return Outcome(copy.State, game.State.Turn, me, _evaluator.WinProbability(copy.State, me));
     }
+
+    /// <summary>
+    /// A rollout's worth: a game won sooner is worth a little more, and one lost later a little less bad (with the opponent at 1
+    /// life and no blocker, attacking now and passing, winning a turn later, both scored 100%, and the tie went to passing); a
+    /// game not over by the horizon, its <paramref name="estimate"/>, short of any game won (or above any lost) within it.
+    /// </summary>
+    public static double Outcome(GameState end, int fromTurn, PlayerId me, double estimate)
+    {
+        if (end is { Over: true, Winner: { } winner })
+        {
+            var turns = Math.Min(Math.Max(0, end.Turn - fromTurn), 10);
+            return winner == me ? 1 - SoonerWorth * turns : SoonerWorth * turns;
+        }
+        return end.Over ? estimate : Math.Clamp(estimate, SoonerWorth * 11, 1 - SoonerWorth * 11);
+    }
+
+    /// <summary>What a turn's delay takes from a won game (and adds to a lost one), less than the waiting margin.</summary>
+    public const double SoonerWorth = 0.001;
 
     int Seed(int decision, int rollout) => Seeds.Combine(_options.Seed, decision, rollout);
 

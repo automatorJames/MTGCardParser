@@ -264,6 +264,9 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         var pathway = Put(game, corpus.Catalog.Definition("Riverglide Pathway // Lavaglide Pathway"), P1, Zone.Battlefield);
         var delver = Put(game, corpus.Catalog.Definition("Delver of Secrets // Insectile Aberration"), P1, Zone.Battlefield);
         Assert.Null(LogFormatter.Format(1, new Transformed(pathway), game.State, P0, false, null, Step.Main1)?.Text);
+        // As the log is read later, with the land turned to its back face (Searstep Pathway).
+        game.Emit(new Transformed(pathway));
+        Assert.Null(LogFormatter.Format(1, new Transformed(pathway), game.State, P0, false, null, Step.Main1)?.Text);
         Assert.EndsWith(" transformed", LogFormatter.Format(1, new Transformed(delver), game.State, P0, false, null, Step.Main1)!.Text);
     }
 
