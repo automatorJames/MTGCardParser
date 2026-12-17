@@ -3641,6 +3641,30 @@ public static class Interpreter
                                 }
                             break;
                         }
+                        // "Unless you sacrifice any number of creatures with total power 12 or greater" (Phyrexian Dreadnought): paid only
+                        // with that much among them, the creature the trigger would sacrifice counting too.
+                        case ActionCost { Action: Sacrifice { Objects: ObjectSelector { Filter: { With: { } with } filter } } }
+                            when with.OfType<CharacteristicBound>().FirstOrDefault(b => b.Total && b.Comparison is Comparison.GreaterOrEqual or Comparison.Greater) is { } atLeast
+                                && Quantities.Evaluate(atLeast.Value, ctx) is { } need:
+                        {
+                            var each = filter with { With = [.. with.Where(x => x != atLeast)] };
+                            int Worth(GameObject x) => atLeast.Characteristics.Sum(c => Filters.CharacteristicValue(c, x, Characteristics.Of(state, x)));
+                            bool Enough(int sum) => Filters.Compare(sum, atLeast.Comparison, need);
+                            var pool = state.Battlefield.Where(x => x.Controller == who && Filters.Matches(state, each, x, who, ctx.Source)).ToList();
+                            if (!Enough(pool.Sum(Worth)) || !game.Decide(new YesNo(who, Unless(Plain(Describe(unless.Payment.Cost), capital: true), unless, ctx))).Yes)
+                                break;
+                            var picked = game.Decide(new ChooseTargets(who, $"Choose creatures to sacrifice ({string.Join(" and ", atLeast.Characteristics).ToLowerInvariant()} {need} or more in all)",
+                                [.. pool.Select(x => TargetRef.Of(x.Id))], 1, pool.Count, ctx.Source)).Targets ?? [];
+                            var chosen = pool.Where(x => picked.Contains(TargetRef.Of(x.Id))).ToList();
+                            // Too little chosen: the biggest of the rest added until it's enough.
+                            foreach (var more in pool.Except(chosen).OrderByDescending(Worth).ToList())
+                                if (!Enough(chosen.Sum(Worth)))
+                                    chosen.Add(more);
+                            foreach (var victim in chosen)
+                                game.Sacrifice(who, victim.Id);
+                            paid = true;
+                            break;
+                        }
                         // "Cumulative upkeep—sacrifice a creature" with three age counters: three creatures, all or none, one at a time.
                         case ActionCost { Action: var action }:
                             if (times == 0)

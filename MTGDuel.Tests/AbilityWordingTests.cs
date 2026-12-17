@@ -120,6 +120,19 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.EndsWith("didn't pay the cost", LogFormatter.Format(0, new UnlessPaidDecided(P0, null, false), game.State, P0, true).Text);
     }
 
+    // Engine round 928: a card returned from a graveyard to a hand (Ill-Gotten Gains) is said, by name.
+    [Fact]
+    public void A_card_returned_from_a_graveyard_to_a_hand_is_logged()
+    {
+        var game = Started();
+        var bears = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P1, Zone.Graveyard);
+        game.MoveToZone(bears, Zone.Hand);
+        var moved = game.Log.OfType<ZoneMoved>().Last();
+        var line = LogFormatter.Format(0, moved, game.State, P0, false);
+        Assert.Contains("Grizzly Bears was returned to", line.Text);
+        Assert.EndsWith("hand from " + game.State.Player(P1).Name + "'s graveyard", line.Text);
+    }
+
     [Fact]
     public void A_split_card_turned_to_its_second_half_to_be_cast_is_still_the_whole_card_in_hand_and_doesnt_transform_in_the_log()
     {

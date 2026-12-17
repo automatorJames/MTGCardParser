@@ -88,6 +88,8 @@ public static class LogFormatter
             ZoneMoved z when z.From == Zone.Battlefield && z.To == Zone.Graveyard => ("zone", $"{Obj(z.Object)} was put into a graveyard", Ids(z.Object)),
             ZoneMoved z when z.From == Zone.Battlefield && z.To is Zone.Hand or Zone.Library => ("zone", $"{Obj(z.Object)} was returned to its owner's {z.To.ToString().ToLowerInvariant()}", Ids(z.Object)),
             ZoneMoved z when Public(z.From) && z.To == Zone.Battlefield => (null, null, null),
+            // From a graveyard (Ill-Gotten Gains, Regrowth): public until then, so named.
+            ZoneMoved z when z.From == Zone.Graveyard && z.To == Zone.Hand => ("zone", $"{Obj(z.Object)} was returned to {Owner(z.Object)} hand from {Owner(z.Object)} graveyard", Ids(z.Object)),
             // Exile is a zone move like any other (the engine has no separate event for it): from the battlefield it's
             // said plainly, from elsewhere with where it was ("exiled from Bot's graveyard", the top of a library).
             ZoneMoved z when z.To == Zone.Exile => ("zone", $"{Obj(z.Object)} was exiled" + z.From switch

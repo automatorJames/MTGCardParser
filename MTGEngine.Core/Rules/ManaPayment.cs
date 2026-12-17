@@ -111,6 +111,11 @@ public static class ManaPayment
     /// Something a payment can tap for mana: <c>Amount</c> mana of one of its <c>Options</c>, or for a source that makes
     /// different kinds at once ("add {r}{g}") exactly its <c>Mixed</c> mana.
     /// </summary>
+    /// <summary>A land with an ability that makes itself a creature (Faerie Conclave, Mishra's Factory): better left untapped to attack or block.</summary>
+    static bool CreatureLand(GameState state, ObjectId id) =>
+        state.Object(id) is { Card.IsLand: true } land
+        && Characteristics.AbilitiesOf(state, land).OfType<ActivatedAbility>().Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).OfType<Animate>().Any(x => x.Objects is Self));
+
     public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false)
     {
         // TapPain: what its own "whenever this land becomes tapped, it deals 1 damage to you" costs (City of Brass); Animated: a land that's a creature now (Faerie Conclave), better left to attack.
@@ -823,8 +828,11 @@ public static class ManaPayment
         // Snow symbols need snow sources, so the others are paid from non-snow sources where they can be. The permanent
         // whose ability is being paid for goes last: a creature land animating itself would rather stay untapped to attack.
         // Painless sources before those that hurt (Islands before City of Brass for a {u}), and a pain land's painless mana
-        // before its painful (Yavimaya Coast's {c} for a generic).
-        sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => x.Costly).ThenBy(x => x.Animated).ThenBy(Hurts).ThenBy(x => purpose?.Activating?.Id == x.Id).ToImmutableList();
+        // before its painful (Yavimaya Coast's {c} for a generic). The permanent being activated goes after even those (Faerie
+        // Conclave paying for its own animation would be a tapped creature: Adarkar Wastes' 1 damage is better), and a creature
+        // land not yet animated after the painless lands (a Conclave whose animation is on the stack, kept to attack).
+        sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => x.Costly).ThenBy(x => x.Animated).ThenBy(x => purpose?.Activating?.Id == x.Id)
+            .ThenBy(Hurts).ThenBy(x => CreatureLand(state, x.Id)).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
             return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;
         var used = new bool[sources.Count];
