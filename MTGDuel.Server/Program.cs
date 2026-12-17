@@ -36,7 +36,8 @@ builder.Services.AddSingleton(_ =>
 builder.Services.AddSingleton(new CardCatalog(settings.AssetsRoot));
 builder.Services.AddSingleton<CardPool>();
 builder.Services.AddSingleton(new Printings(settings.AssetsRoot));
-builder.Services.AddSingleton(x => new UserDecks(settings.UserDecksFolder, x.GetRequiredService<CardPool>(), x.GetRequiredService<Printings>()));
+builder.Services.AddSingleton(x => new DeckLibrary(settings.LibraryFolder, x.GetRequiredService<CardPool>()));
+builder.Services.AddSingleton(x => new UserDecks(settings.UserDecksFolder, x.GetRequiredService<CardPool>(), x.GetRequiredService<Printings>()) { Library = x.GetRequiredService<DeckLibrary>() });
 // The card pool is a few megabytes of JSON; compressed it's a fraction of that.
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 builder.Services.AddSingleton(new EngineInfo(settings.EngineCommit ?? EngineInfo.GitCommit(builder.Environment.ContentRootPath)));
@@ -91,6 +92,16 @@ app.MapGet("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Get(id) is {
 app.MapPost("/api/mydecks", (UserDeckInput input, UserDecks mine) => SaveDeck(mine, null, input));
 app.MapPut("/api/mydecks/{id}", (string id, UserDeckInput input, UserDecks mine) => SaveDeck(mine, id, input));
 app.MapDelete("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Delete(id) ? Results.NoContent() : Results.NotFound());
+// The deck library (read only), filtered by tags: ?tag=precon&tag=year:1997 (all of them), ?any=commander&any=brawl (one
+// of them), ?playable=true (only decks the engine can run every card of), ?reload=true (read the folder again).
+app.MapGet("/api/library", (HttpRequest request, DeckLibrary library) =>
+{
+    if (request.Query["reload"] == "true")
+        library.Reload();
+    return library.Find(request.Query["tag"].Where(x => x is not null).ToList()!, request.Query["any"].Where(x => x is not null).ToList()!, request.Query["playable"] == "true");
+});
+app.MapGet("/api/library/tags", (DeckLibrary library) => library.TagCounts());
+app.MapGet("/api/library/{**id}", (string id, DeckLibrary library) => library.Get(id) is { } deck ? Results.Ok(deck) : Results.NotFound());
 // The net decks saved as the player's own (once each): from then on there's one list of decks.
 app.MapPost("/api/mydecks/import-net", (UserDecks mine, DeckCatalog decks) => new { added = mine.ImportNetDecks(decks) });
 // A set's symbol (an SVG from Scryfall's icon host), kept with the other assets once fetched.

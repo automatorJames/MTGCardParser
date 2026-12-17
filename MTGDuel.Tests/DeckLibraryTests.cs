@@ -157,6 +157,51 @@ public sealed class DeckLibraryTests(Corpus corpus, ITestOutputHelper output) : 
         Assert.False(mine.Delete("../escape"));
     }
 
+    [Fact]
+    public void Saved_decks_are_tagged_custom_or_by_their_format_and_keep_tags_given()
+    {
+        var mine = Mine(out _);
+        var built = mine.Save(null, new UserDeckInput("Built", [new("Mountain", 20)], [], ""));
+        Assert.Equal(["custom"], built.Tags);
+        Assert.Equal(["netdeck", "format:pauper"], mine.Summary(built with { Tags = null, Format = "pauper" }).Tags);
+        var tagged = mine.Save(null, new UserDeckInput("Tagged", [new("Mountain", 20)], [], "", Tags: ["Playtest", " singleton ", "playtest"]));
+        Assert.Equal(["playtest", "singleton"], tagged.Tags);
+        // Saved again from the deck builder (which sends no tags), it keeps them.
+        Assert.Equal(["playtest", "singleton"], mine.Save(tagged.Id, new UserDeckInput("Tagged", [new("Mountain", 21)], [], "")).Tags);
+    }
+
+    [Fact]
+    public void Library_decks_are_found_by_tags_and_play_as_lib_ids()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "MTGDuelTests", "library-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(folder, "mtgjson"));
+        File.WriteAllText(Path.Combine(folder, "mtgjson", "burn-theme.json"), """
+            {"id": "burn-theme", "name": "Burn Theme", "main": [{"name": "Lightning Bolt", "count": 4, "printing": null}, {"name": "Mountain", "count": 36}],
+             "sideboard": [], "notes": "", "format": null, "tags": ["precon", "year:1997"], "source": {"site": "mtgjson", "date": "1997-04-01"}, "commanders": [], "unknown": []}
+            """);
+        File.WriteAllText(Path.Combine(folder, "mtgjson", "odd.json"), """
+            {"id": "odd", "name": "Odd", "main": [{"name": "Not A Real Card", "count": 1}, {"name": "Island", "count": 40}], "tags": ["precon", "commander", "singleton"], "unknown": ["Not A Real Card"]}
+            """);
+        File.WriteAllText(Path.Combine(folder, "mtgjson", "broken.json"), "{ not json");
+        var library = new DeckLibrary(folder, Pool());
+
+        Assert.Equal(["lib/mtgjson/burn-theme", "lib/mtgjson/odd"], library.Find(["precon"], [], false).Select(x => x.Id));
+        Assert.Equal(["lib/mtgjson/burn-theme"], library.Find(["precon"], [], true).Select(x => x.Id));
+        Assert.Equal(["lib/mtgjson/odd"], library.Find([], ["commander", "brawl"], false).Select(x => x.Id));
+        Assert.Empty(library.Find(["precon", "year:2001"], [], false));
+        Assert.Equal(2, library.TagCounts()["precon"]);
+        var burn = library.Find(["year:1997"], [], false).Single();
+        Assert.Equal(["R"], burn.Colors);
+        Assert.Equal("1997-04-01", burn.Date);
+
+        var list = library.AsDeckList("lib/mtgjson/burn-theme", corpus.Catalog);
+        Assert.True(list.Playable);
+        Assert.Equal(40, list.MainCount);
+        Assert.False(library.AsDeckList("lib/mtgjson/odd", corpus.Catalog).Playable);
+        Assert.Null(library.AsDeckList("lib/mtgjson/none", corpus.Catalog));
+        Assert.Null(library.Get("lib/../escape"));
+    }
+
     /// <summary>Plays as a cautious human: passes, attacks with nothing, keeps; files a bug report at a chosen prompt.</summary>
     sealed class ReportingHuman(int reportAt) : IMatchSink
     {

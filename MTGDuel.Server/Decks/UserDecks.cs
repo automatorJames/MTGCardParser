@@ -8,15 +8,18 @@ namespace MTGDuel.Server.Decks;
 public sealed record UserDeck(string Id, string Name, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, string Notes, DateTime CreatedUtc, DateTime ModifiedUtc,
     // The format it was built for ("pauper", for one imported from the net decks): a searching bot guesses its
     // opponent's deck from that format's lists. Null: none.
-    string Format = null);
+    string Format = null,
+    // What kind of deck it is (DeckTags): "custom" for one built here, "netdeck" and "format:pauper" for an imported
+    // list, and so on. Null on a deck saved before decks had tags: inferred (DeckTags.Infer).
+    IReadOnlyList<string> Tags = null);
 
 /// <summary>A saved deck in the deck list: <see cref="Problems"/> says why it can't be played yet (none when it can).</summary>
 public sealed record UserDeckSummary(string Id, string Name, int MainCount, int SideboardCount, IReadOnlyList<string> Colors, DateTime ModifiedUtc, IReadOnlyList<string> Problems,
     // The one set all its cards were printed in (CardPool.OneSet), if there is one.
-    string Set = null, string SetName = null, string Format = null);
+    string Set = null, string SetName = null, string Format = null, IReadOnlyList<string> Tags = null);
 
 /// <summary>A deck as the builder saves it.</summary>
-public sealed record UserDeckInput(string Name, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, string Notes, string Format = null);
+public sealed record UserDeckInput(string Name, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, string Notes, string Format = null, IReadOnlyList<string> Tags = null);
 
 /// <summary>
 /// The decks players build, one JSON file each in the user decks folder, named by the deck's name (made safe for a
@@ -32,6 +35,9 @@ public sealed class UserDecks(string folder, CardPool pool, Printings printings 
     readonly Lock _lock = new();
 
     public string Folder => folder;
+
+    /// <summary>The deck library, whose decks a match plays as "lib/&lt;source&gt;/&lt;id&gt;" (none: they can't be played).</summary>
+    public DeckLibrary Library { get; init; }
 
     public IReadOnlyList<UserDeckSummary> All()
     {
@@ -57,7 +63,9 @@ public sealed class UserDecks(string folder, CardPool pool, Printings printings 
             if (newId != id && File.Exists(PathOf(newId)))
                 throw new ArgumentException($"There's already a deck called {Get(newId)?.Name ?? name}.");
             var now = DateTime.UtcNow;
-            var deck = new UserDeck(newId, name, Merge(input.Main), Merge(input.Sideboard), input.Notes ?? "", previous?.CreatedUtc ?? now, now, input.Format ?? previous?.Format);
+            var format = input.Format ?? previous?.Format;
+            var tags = DeckTags.Clean(input.Tags) ?? previous?.Tags ?? DeckTags.Infer(format);
+            var deck = new UserDeck(newId, name, Merge(input.Main), Merge(input.Sideboard), input.Notes ?? "", previous?.CreatedUtc ?? now, now, format, tags);
             var temp = PathOf(newId) + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(deck, Json), new UTF8Encoding(false));
             File.Move(temp, PathOf(newId), overwrite: true);
@@ -90,13 +98,15 @@ public sealed class UserDecks(string folder, CardPool pool, Printings printings 
         return new DeckList(Prefix + deck.Id, deck.Format ?? "my", deck.Name, "your deck", deck.Main, deck.Sideboard, missing, MinimumCards: 1);
     }
 
+    public IReadOnlyList<string> TagsOf(UserDeck deck) => deck.Tags ?? DeckTags.Infer(deck.Format);
+
     public UserDeckSummary Summary(UserDeck deck)
     {
         var entries = deck.Main.Concat(deck.Sideboard).ToList();
         var set = entries.Count == 0 ? null : pool.OneSet(entries.Select(x => x.Name), entries.Select(x => x.Printing?.Split(':')[0]));
         return new(deck.Id, deck.Name, deck.Main.Sum(x => x.Count), deck.Sideboard.Sum(x => x.Count),
             deck.Main.SelectMany(x => pool.Card(x.Name)?.Colors ?? []).Distinct().OrderBy(x => "WUBRG".IndexOf(x, StringComparison.Ordinal)).ToList(),
-            deck.ModifiedUtc, pool.Problems(deck.Main, deck.Sideboard), set?.Code, set?.Name, deck.Format);
+            deck.ModifiedUtc, pool.Problems(deck.Main, deck.Sideboard), set?.Code, set?.Name, deck.Format, deck.Tags ?? DeckTags.Infer(deck.Format));
     }
 
     /// <summary>

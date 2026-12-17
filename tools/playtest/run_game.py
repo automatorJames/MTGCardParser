@@ -17,6 +17,7 @@ import random
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,19 +57,25 @@ def call(method, url, body=None, timeout=60):
         sys.exit(f"{method} {url}: {e.code} {e.read().decode('utf-8', 'replace')[:500]}")
 
 
-def pick_decks(duel):
-    decks = [d for d in call("GET", f"{duel}/api/mydecks") if not d["problems"] and d["mainCount"] >= 40]
+def pick_decks(args):
+    """Two random playable decks of 40 cards or more: the player's own, or with --library, the deck library's, filtered by
+    --tag (all of them) and --any-tag (one of them). Each as (deck id, summary)."""
+    if args.library:
+        query = "&".join([f"tag={urllib.parse.quote(t)}" for t in args.tag] + [f"any={urllib.parse.quote(t)}" for t in args.any_tag] + ["playable=true"])
+        decks = [(d["id"], d) for d in call("GET", f"{args.duel}/api/library?{query}") if d["mainCount"] >= 40]
+    else:
+        decks = [("my/" + d["id"], d) for d in call("GET", f"{args.duel}/api/mydecks") if not d["problems"] and d["mainCount"] >= 40]
     if len(decks) < 2:
         sys.exit("Fewer than two playable decks.")
     return random.choice(decks), random.choice(decks)
 
 
 def play_one(args, say=print):
-    mine, theirs = pick_decks(args.duel)
+    (mine_id, mine), (theirs_id, theirs) = pick_decks(args)
     setup = {
         "seats": [
-            {"name": "Playtester", "human": True, "bot": None, "deckId": "my/" + mine["id"]},
-            {"name": "Search", "human": False, "bot": {"kind": "search", "settings": {}}, "deckId": "my/" + theirs["id"]},
+            {"name": "Playtester", "human": True, "bot": None, "deckId": mine_id},
+            {"name": "Search", "human": False, "bot": {"kind": "search", "settings": {}}, "deckId": theirs_id},
         ],
         "bestOf": 1,
         "debug": True,
@@ -121,6 +128,9 @@ def main():
     parser.add_argument("--max-cost", type=float, default=8)
     parser.add_argument("--max-turns", type=int, default=500)
     parser.add_argument("--duel", default="http://localhost:5385")
+    parser.add_argument("--library", action="store_true", help="pick decks from the deck library instead of the player's decks")
+    parser.add_argument("--tag", action="append", default=[], help="with --library: a tag every deck must have (repeatable)")
+    parser.add_argument("--any-tag", action="append", default=[], help="with --library: tags of which a deck must have one (repeatable)")
     parser.add_argument("--harness", default="http://127.0.0.1:5199")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")

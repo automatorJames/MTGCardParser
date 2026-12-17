@@ -107,6 +107,8 @@ public sealed class Match
                 ? catalog.Parse(text, $"pasted/{Id}/{i}")
                 : s.DeckId?.StartsWith(UserDecks.Prefix, StringComparison.Ordinal) == true
                     ? userDecks?.AsDeckList(s.DeckId[UserDecks.Prefix.Length..], catalog) ?? throw new ArgumentException($"No saved deck {s.DeckId[UserDecks.Prefix.Length..]}")
+                : s.DeckId?.StartsWith(DeckLibrary.Prefix, StringComparison.Ordinal) == true
+                    ? userDecks?.Library?.AsDeckList(s.DeckId, catalog) ?? throw new ArgumentException($"No library deck {s.DeckId}")
                     : catalog.NetDecks.FirstOrDefault(x => x.Id == s.DeckId) ?? throw new ArgumentException($"No deck {s.DeckId}"))
             .ToArray();
         // A debug match plays any deck: no copy limits or minimum size, and cards the engine can't run left out (it
