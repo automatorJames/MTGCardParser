@@ -482,8 +482,9 @@ public static class Reducer
                     Choices = entering && moved.From == Zone.Stack && obj.Choices?.Where(x => x.Key is GameObject.PaidX or GameObject.Delved).ToImmutableDictionary() is { Count: > 0 } carried ? carried : null,
                     // A card that goes to a hand or library from where everyone saw it is known to everyone; one moving between
                     // hidden zones stays known to whoever knew it; anywhere else every player sees it.
+                    // (A card face down where it was, as exiled face down by Scroll Rack, was seen only by those who knew it.)
                     KnownTo = moved.To is Zone.Hand or Zone.Library
-                        ? moved.From is Zone.Hand or Zone.Library ? obj.KnownTo : [.. state.PlayerIds]
+                        ? moved.From is Zone.Hand or Zone.Library || obj.FaceDown && moved.From == Zone.Exile ? obj.KnownTo : [.. state.PlayerIds]
                         : null,
                     Timestamp = entering ? next.Clock : 0,
                     MeldedWith = entering ? obj.MeldedWith : null,

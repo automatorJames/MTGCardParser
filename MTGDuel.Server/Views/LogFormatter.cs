@@ -104,6 +104,8 @@ public static class LogFormatter
             LibraryShuffled s => ("zone", $"{P(s.Player)} shuffled", null),
             Scryed s => ("zone", $"{P(s.Player)} {(s.Surveil ? "surveilled" : "scried")} {s.Top.Count + s.Bottom.Count}", null),
             ChoiceMade c => ("choice", $"{P(c.Player)} chose {c.Choice}", null),
+            // A morph or manifested card turned face up: public, and named now (turned face down is told by the cast or the move).
+            TurnedFace { FaceDown: false } t when state.Object(t.Object) is { } upturned => ("face", $"{P(upturned.Controller)} turned {Obj(t.Object)} face up", Ids(t.Object)),
             // Only a permanent transforms. A card turned to its back face or second half to be cast (Ice of Fire // Ice, a
             // disturb card), or turned back as the cast falls through, is the engine's bookkeeping.
             Transformed t when (state.Object(t.Object) ?? state.LastKnownOf(t.Object))?.Zone is not Zone.Battlefield => (null, null, null),

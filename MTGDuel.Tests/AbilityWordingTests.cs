@@ -173,4 +173,52 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.DoesNotContain(theirs.Objects, x => x.Id == outside.Id.Value);
         Assert.False(ViewProjector.Visible(game.State, outside, new PlayerId(1)));
     }
+    [Fact]
+    public void A_morph_cast_face_down_is_nameless_to_the_opponent_on_the_stack_and_the_battlefield()
+    {
+        var game = Started();
+        foreach (var _ in Enumerable.Range(0, 3))
+            Put(game, corpus.Catalog.Definition("Plains"), P0, Zone.Battlefield);
+        var angel = Put(game, corpus.Catalog.Definition("Exalted Angel"), P0, Zone.Hand);
+        // Seen in hand first (a discard spell's reveal): that doesn't tell which card was cast face down.
+        game.Emit(new Revealed([angel]));
+        var faceDown = game.LegalActions(P0).OfType<CastSpell>().Single(x => x.Card == angel && x.Alternative != -1);
+        game.Take(faceDown, P0);
+        var onStack = ViewProjector.Project(game.State, P1, Context);
+        Assert.DoesNotContain(onStack.Objects, x => x.Name == "Exalted Angel");
+        Assert.DoesNotContain(onStack.Stack, x => x.Text.Contains("Exalted Angel"));
+        game.ResolveStack();
+        var view = ViewProjector.Project(game.State, P1, Context);
+        Assert.DoesNotContain(view.Objects, x => x.Name == "Exalted Angel");
+        Assert.Contains(ViewProjector.Project(game.State, P0, Context).Objects, x => x.Name == "Exalted Angel");
+    }
+    [Fact]
+    public void Turning_a_morph_face_up_is_logged_by_name()
+    {
+        var game = Started();
+        foreach (var _ in Enumerable.Range(0, 3))
+            Put(game, corpus.Catalog.Definition("Plains"), P0, Zone.Battlefield);
+        var angel = Put(game, corpus.Catalog.Definition("Exalted Angel"), P0, Zone.Hand);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().Single(x => x.Card == angel && x.Alternative != -1), P0);
+        game.ResolveStack();
+        var from = game.Log.Count;
+        game.Emit(new TurnedFace(angel, false));
+        var line = LogFormatter.Format(from, game.Log[from], game.State, P1, false);
+        Assert.NotNull(line);
+        Assert.Contains("turned Exalted Angel", line.Text);
+        Assert.Contains("face up", line.Text);
+    }
+
+    [Fact]
+    public void The_playtest_board_says_who_blocks_whom()
+    {
+        var game = Started();
+        var bear = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P1, Zone.Battlefield);
+        var attacker = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P0, Zone.Battlefield);
+        var state = game.State;
+        state = state.WithObject(state.Object(attacker) with { Attacking = true });
+        state = state.WithObject(state.Object(bear) with { Blocking = attacker });
+        var board = MTGDuel.Server.Assistant.PlaytestText.Board(ViewProjector.Project(state, P0, Context));
+        Assert.Contains($"blocking #{attacker.Value}", board);
+    }
 }

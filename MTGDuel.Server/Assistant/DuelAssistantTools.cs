@@ -40,12 +40,18 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         }
     }
 
+    /// <summary>
+    /// The game as the tools show it: a playtester plays the seat fairly, from what its player may see (not the
+    /// opponent's hand, a face-down creature's name, the library's order); otherwise, debugging, the whole game.
+    /// </summary>
+    MTGDuel.Server.Views.SeatView View(Match match, int seat) => assistants.Existing(match.Id, seat) is { Playtesting: true } ? match.PlayerView(seat) : match.WholeView(seat);
+
     [McpServerTool(Name = "overview", ReadOnly = true), Description("The match: its seats (who's human, which bot, which deck), the score, the game and turn, each player's life and hand size, and what the player is being asked right now.")]
     public string Overview()
     {
         var (match, seat) = Current();
         var status = match.Status();
-        var view = match.WholeView(seat);
+        var view = View(match, seat);
         var (_, prompt, _) = match.Snapshot(seat);
         var text = new StringBuilder();
         text.AppendLine($"Match {status.Id}: {status.Phase}, game {status.GameNumber} of best-of-{status.BestOf}, score {string.Join("-", status.Score)}.");
@@ -60,11 +66,11 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         return text.ToString();
     }
 
-    [McpServerTool(Name = "state", ReadOnly = true), Description("The whole game as it is now, nothing hidden, as JSON from the asking player's side: players (life, counters), every zone's cards with their object ids, the battlefield with tapped/counters/damage/attachments, the stack with targets, combat.")]
+    [McpServerTool(Name = "state", ReadOnly = true), Description("The game as it is now as JSON (while playtesting, what the player may see; otherwise the whole game, nothing hidden) from the asking player's side: players (life, counters), every zone's cards with their object ids, the battlefield with tapped/counters/damage/attachments, the stack with targets, combat.")]
     public string State()
     {
         var (match, seat) = Current();
-        return match.WholeView(seat) is { } view ? JsonSerializer.Serialize(view, Json) : "No game in progress.";
+        return View(match, seat) is { } view ? JsonSerializer.Serialize(view, Json) : "No game in progress.";
     }
 
     [McpServerTool(Name = "log", ReadOnly = true), Description("The game log as the player reads it: one line each, \"#index t<turn> <step> [kind] text\". The index is the engine event the line tells of (see `events`). By default the last 60 lines.")]
@@ -198,7 +204,8 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
             var status = match.Status();
             if (status.Phase != "playing")
                 return $"The match is {status.Phase}" + (status.Games.LastOrDefault() is { } g ? $" (game {g.GameNumber}: {(g.WinnerSeat == seat ? "you won" : g.WinnerSeat is null ? "drawn" : "you lost")}, {g.Reason})" : "") + ". Stop here and sum up what you found.";
-            if (human?.Pending is { } prompt && match.WholeView(seat) is { } view)
+            // A playtester plays from what its player may see.
+            if (human?.Pending is { } prompt && match.PlayerView(seat) is { } view)
             {
                 if (assistant.StretchDone(view.Turn))
                     return PlaytestPrompt.StretchDone(view.Turn, assistant.CheckIns);

@@ -2347,7 +2347,9 @@ public static class Interpreter
                         case ManaChoice { Choice: "AnyTypeProduced" or "AnyTypeCouldProduce" or "AnyColorCouldProduce", Producer: { } producer } produced:
                         {
                             var count = Quantities.Evaluate(produced.Count, ctx) ?? 1;
-                            var producers = Resolver.Objects(producer, ctx).Select(x => state.Object(x)).Where(x => x is not null).ToList();
+                            // "A land you control could produce" (Reflecting Pool): every one of them, not ones named before.
+                            var producerSelector = produced.Choice != "AnyTypeProduced" && producer is ObjectSelector { Quantifier: Quantifier.Those } those ? those with { Quantifier = Quantifier.All, Binding = null } : producer;
+                            var producers = Resolver.Objects(producerSelector, ctx).Select(x => state.Object(x)).Where(x => x is not null && (produced.Choice == "AnyTypeProduced" || x.Id != ctx.Source)).ToList();
                             var kinds = producers.SelectMany(x => ManaPayment.Produces(state, x)).Distinct().Where(x => produced.Choice != "AnyColorCouldProduce" || x is not null).ToList();
                             if (kinds.Count == 0)
                                 break;

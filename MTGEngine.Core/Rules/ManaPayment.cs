@@ -151,6 +151,7 @@ public static class ManaPayment
         choice switch
         {
             { Choice: AnyColorAmong, Producer: ObjectSelector among } => ColorsAmong(state, source, among),
+            { Choice: CouldProduce or ColorCouldProduce, Producer: ObjectSelector producers } => CouldProduceColors(state, source, producers),
             { Choice: ItsColors } => Characteristics.Of(state, source).Colors.OrderBy(x => x),
             { Choice: ExiledCardsColors } => state.ExileLinkList.Where(x => x.Source == source.Id && x.SourceZoneChanges == source.ZoneChangeCount)
                 .Select(x => state.Object(x.Card)).Where(x => x is { Zone: Zone.Exile })
@@ -211,7 +212,33 @@ public static class ManaPayment
 
     /// <summary>Whether the colors of a mana choice are read from the game as the mana is made (ColorsOf).</summary>
     public static bool ColorsFromTheGame(ManaChoice choice) =>
-        choice is { Choice: AnyColorAmong, Producer: ObjectSelector } or { Choice: ExiledCardsColors or CommanderColorIdentity or ItsColors };
+        choice is { Choice: AnyColorAmong or CouldProduce or ColorCouldProduce, Producer: ObjectSelector } or { Choice: ExiledCardsColors or CommanderColorIdentity or ItsColors };
+
+    /// <summary>"Add one mana of any type that a land you control could produce" (Reflecting Pool), "… any color …" (Exotic Orchard's kin).</summary>
+    public const string CouldProduce = "AnyTypeCouldProduce", ColorCouldProduce = "AnyColorCouldProduce";
+
+    /// <summary>
+    /// The colors the permanents a could-produce choice names could make, other than the source (and not through another
+    /// could-produce source, two Reflecting Pools being nothing alone).
+    /// </summary>
+    static IEnumerable<Color> CouldProduceColors(GameState state, GameObject source, ObjectSelector producers)
+    {
+        if (_producing)
+            return [];
+        _producing = true;
+        try
+        {
+            return state.Battlefield.Where(x => x.Id != source.Id && (producers.Filter is null || Filters.Matches(state, producers.Filter with { Zone = null }, x, source.Controller, source.Id)))
+                .SelectMany(x => Produces(state, x)).OfType<Color>().Distinct().OrderBy(x => x).ToList();
+        }
+        finally
+        {
+            _producing = false;
+        }
+    }
+
+    [ThreadStatic]
+    static bool _producing;
 
     /// <summary>The colors among the permanents <paramref name="among"/> names, from <paramref name="source"/>'s side.</summary>
     public static IEnumerable<Color> ColorsAmong(GameState state, GameObject source, ObjectSelector among) =>
@@ -227,7 +254,7 @@ public static class ManaPayment
             effect = restricted;
         if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(IsPain))
             effect = first;
-        return effect is AddMana add && add.Options.All(x => x is ManaAmount { Count: null } or ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" } or ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector, Count: null or Fixed { Value: 1 } } or ManaChoice { Choice: ExiledCardsColors or CommanderColorIdentity or ItsColors, Count: null or Fixed { Value: 1 } });
+        return effect is AddMana add && add.Options.All(x => x is ManaAmount { Count: null } or ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" } or ManaChoice { Choice: AnyColorAmong or CouldProduce or ColorCouldProduce, Producer: ObjectSelector, Count: null or Fixed { Value: 1 } } or ManaChoice { Choice: ExiledCardsColors or CommanderColorIdentity or ItsColors, Count: null or Fixed { Value: 1 } });
     }
 
     /// <summary>The most life a painful mana ability's harm costs, of those its riders do (1 where it isn't a fixed amount).</summary>

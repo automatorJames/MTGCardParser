@@ -793,6 +793,9 @@ public sealed class Match
     }
 
     /// <summary>The game as it is now with nothing hidden, from the seat's side; null between games.</summary>
+    /// <summary>What the seat's player may see: their hand, not the opponent's (a playtester plays from this).</summary>
+    public SeatView PlayerView(int seat) => _game?.State is { } state ? ViewProjector.Project(state, PlayerOf(seat), Context()) : null;
+
     public SeatView WholeView(int seat) => _game?.State is { } state ? ViewProjector.Project(state, PlayerOf(seat), Context(), revealAll: true) : null;
 
     /// <summary>The engine's events <paramref name="from"/> on (at most <paramref name="count"/>), as the game log records them.</summary>

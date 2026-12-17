@@ -4242,6 +4242,9 @@ public sealed partial class Game
         var obj = State.Object(id);
         if (obj is null)
             return;
+        // 702.26b: a phased-out permanent is treated as though it doesn't exist; nothing moves it (it phases in first).
+        if (obj is { Zone: Zone.Battlefield, PhasedOut: true } && zone != Zone.Battlefield)
+            return;
         // 111.8: a token that has left the battlefield can't move to another zone or come back onto the battlefield ("exile
         // target creature you control, then return that card to the battlefield" of a token: it stays in exile and ceases to
         // exist). (A copy of a card made in exile or a graveyard hasn't moved yet, and may be cast from there.)
@@ -4954,7 +4957,9 @@ public sealed partial class Game
     public bool Sacrifice(PlayerId player, ObjectId id, string cause = null)
     {
         var obj = State.Object(id);
-        if (obj is null || obj.Zone != Zone.Battlefield || obj.Controller != player || Characteristics.Of(State, obj).Cant("BeSacrificed"))
+        // (A phased-out permanent is treated as though it doesn't exist, 702.26b: Phyrexian Dreadnought phased out with its
+        // "sacrifice it unless …" on the stack isn't sacrificed.)
+        if (obj is null || obj.Zone != Zone.Battlefield || obj.PhasedOut || obj.Controller != player || Characteristics.Of(State, obj).Cant("BeSacrificed"))
             return false;
         Emit(new Sacrificed(player, id, cause));
         MoveToZone(id, Zone.Graveyard);

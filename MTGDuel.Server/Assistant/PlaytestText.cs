@@ -118,6 +118,9 @@ public static class PlaytestText
             parts.Add("summoning sick");
         if (o.Attacking)
             parts.Add("attacking");
+        // Who blocks whom, on the blocker: "blocking #99".
+        if (o.Blocking is { Count: > 0 } blocked)
+            parts.Add("blocking " + string.Join(" and ", blocked.Select(x => $"#{x}")));
         if (o.AttachedTo is { } to)
             parts.Add($"on #{to}");
         return string.Join(", ", parts);
