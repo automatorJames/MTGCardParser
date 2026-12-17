@@ -70,8 +70,17 @@ def pick_decks(args):
     return random.choice(decks), random.choice(decks)
 
 
-def play_one(args, say=print):
-    (mine_id, mine), (theirs_id, theirs) = pick_decks(args)
+def library_deck(args, deck_id):
+    deck = call("GET", f"{args.duel}/api/library/{deck_id}")
+    return deck["id"], deck
+
+
+def setup_game(args, say=print):
+    """A debug match with seat 0 played from outside: its id, working folder (duel.env and a `duel` command) and decks."""
+    if args.mine and args.theirs:
+        (mine_id, mine), (theirs_id, theirs) = library_deck(args, args.mine), library_deck(args, args.theirs)
+    else:
+        (mine_id, mine), (theirs_id, theirs) = pick_decks(args)
     setup = {
         "seats": [
             {"name": "Playtester", "human": True, "bot": None, "deckId": mine_id},
@@ -91,6 +100,11 @@ def play_one(args, say=print):
     with open(os.path.join(folder, "duel"), "w", encoding="utf-8", newline="\n") as f:
         f.write(f'#!/bin/sh\nexec "{python}" -I -X utf8 "{script}" "$@"\n')
     say(f"Match {match}: {mine['name']} vs {theirs['name']} (Search); folder {folder}", flush=True)
+    return match, folder, mine, theirs
+
+
+def play_one(args, say=print):
+    match, folder, mine, theirs = setup_game(args, say)
 
     task = call("POST", f"{args.harness}/api/tasks", {
         "prompt": PROMPT.format(mine=mine["name"], theirs=theirs["name"]),
@@ -128,12 +142,24 @@ def main():
     parser.add_argument("--max-cost", type=float, default=8)
     parser.add_argument("--max-turns", type=int, default=500)
     parser.add_argument("--duel", default="http://localhost:5385")
+    parser.add_argument("--setup-only", action="store_true", help="create the match and its folder, print them as JSON, and play nothing (a subagent plays)")
+    parser.add_argument("--stop", default=None, help="stop the external playtest of this match id and exit")
+    parser.add_argument("--mine", default=None, help="with --theirs: the library deck id seat 0 plays (lib/...)")
+    parser.add_argument("--theirs", default=None, help="with --mine: the library deck id the Search bot plays")
     parser.add_argument("--library", action="store_true", help="pick decks from the deck library instead of the player's decks")
     parser.add_argument("--tag", action="append", default=[], help="with --library: a tag every deck must have (repeatable)")
     parser.add_argument("--any-tag", action="append", default=[], help="with --library: tags of which a deck must have one (repeatable)")
     parser.add_argument("--harness", default="http://127.0.0.1:5199")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
+    if args.stop:
+        call("POST", f"{args.duel}/api/matches/{args.stop}/playtest/0?mode=stop")
+        return
+    if args.setup_only:
+        match, folder, mine, theirs = setup_game(args, say=lambda *a, **k: None)
+        print(json.dumps({"match": match, "folder": folder.replace("\\", "/"), "mine": mine["name"], "theirs": theirs["name"],
+                          "system": SYSTEM, "prompt": PROMPT.format(mine=mine["name"], theirs=theirs["name"])}, ensure_ascii=False))
+        return
     stop = os.path.join(HERE, "STOP")
     lock = threading.Lock()
 
