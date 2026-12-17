@@ -3112,7 +3112,10 @@ public sealed partial class Game
                 Emit(new ManaAdded(player, color, 1));
                 continue;
             }
-            Emit(new Tapped(source.Id));
+            if (source.Untapped)
+                Emit(new ManaAbilityActivated(source.Id, source.AbilityIndex));
+            else
+                Emit(new Tapped(source.Id));
             // "{t}, sacrifice this artifact": the rest of the ability's cost, paid with the tap.
             if (source.Costly)
                 foreach (var extra in source.Spends)
@@ -3120,7 +3123,7 @@ public sealed partial class Game
             if (source.LifeCost > 0 && !LifePaymentReplaced(player, source.LifeCost))
                 Emit(new LifeChanged(player, -source.LifeCost, "cost"));
             // A creature tapped for convoke isn't tapped for mana.
-            if (!source.Convoke)
+            if (!source.Convoke && !source.Untapped)
                 Emit(new TappedForMana(source.Id, player));
             // "Add {r}{g}": each kind it makes; otherwise as many of the color it was tapped for as it makes.
             foreach (var made in source.Own(color).GroupBy(x => x))

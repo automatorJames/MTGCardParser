@@ -111,8 +111,9 @@ public static class ManaPayment
     /// Something a payment can tap for mana: <c>Amount</c> mana of one of its <c>Options</c>, or for a source that makes
     /// different kinds at once ("add {r}{g}") exactly its <c>Mixed</c> mana.
     /// </summary>
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false)
     {
+        // Untapped: its ability doesn't tap it ("put a -0/-1 counter on this creature: add {g}", Wall of Roots); AbilityIndex is that ability's, for its once-each-turn limit.
         /// <summary>A filter ("{1}, {t}: add {w}{u}", Skycloud Expanse): mana spent to make its mana, paid from the other sources.</summary>
         public bool Filter => Input is not null;
 
@@ -465,6 +466,13 @@ public static class ManaPayment
                     continue;
                 // "Add x mana in any combination of colors, where x is …": the mana, read as one.
                 var effect = ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect;
+                // "Add {g} for each creature you control" (Gaea's Cradle): that many, as it is now; none, and it isn't a source.
+                if (effect is ForEachOf { Effect: AddMana { Options: [ManaAmount { Count: null } each] } per, Count: var times })
+                {
+                    if (Quantities.Evaluate(times, EffectContext.Snapshot(state, player, obj.Id)) is not { } n || n <= 0)
+                        continue;
+                    effect = per with { Options = [each with { Symbols = [.. Enumerable.Repeat(each.Symbols, n).SelectMany(x => x)] }] };
+                }
                 // "Add {u}. Spend this mana only to …" written as one ability: its mana, where the restriction allows.
                 if (effect is Sequence { Steps: [AddMana restricted, ManaRestriction within] })
                 {
@@ -607,16 +615,33 @@ public static class ManaPayment
     /// </summary>
     static IEnumerable<Source> CostlySources(GameState state, PlayerId player, List<Source> plain)
     {
-        foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped && plain.All(s => s.Id != x.Id)))
+        foreach (var obj in state.Battlefield.Where(x => x.Controller == player && plain.All(s => s.Id != x.Id)))
         {
             var traits = Characteristics.Of(state, obj);
-            if (traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))
+            if (traits.Cant("Activate"))
                 continue;
-            if (traits.Cant("Activate") || traits.Cant("ActivateTapCost"))
-                continue;
-            foreach (var ability in traits.Abilities.OfType<ActivatedAbility>())
+            var tappable = !obj.Tapped && !(traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste")) && !traits.Cant("ActivateTapCost");
+            for (var index = 0; index < traits.Abilities.Count; index++)
             {
-                if (ability.Costs is not [TapSelf, ActionCost { Action: var spent }] || !Spendable(obj, spent))
+                if (traits.Abilities[index] is not ActivatedAbility ability)
+                    continue;
+                // "Put a -0/-1 counter on this creature: add {g}. Activate only once each turn" (Wall of Roots): tapped or not,
+                // once a turn, and not the counter that would leave it no toughness.
+                if (ability.Costs is [ActionCost { Action: PutCounters { Objects: Self, Counters: { Kind: "-0/-1", Count: Fixed { Value: 1 } } } counter }])
+                {
+                    if (traits.Toughness is not > 1 || index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits { Timings: var once }
+                        && (once.Any(t => t.Kind is not (nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.InstantSpeed)))
+                            || state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0))
+                        continue;
+                    if (ability.Effect is AddMana { Options: [ManaAmount { Count: null, Symbols: var own }] } && own.Select(SymbolColor).ToList() is { } kinds
+                        && kinds.All(x => x.Known) && kinds.Select(x => x.Color).Distinct().Count() == 1)
+                    {
+                        yield return new Source(obj.Id, [kinds[0].Color], kinds.Count, obj.Card.Supertypes.Contains("Snow"), Spends: [counter], AbilityIndex: index, Untapped: true);
+                        break;
+                    }
+                    continue;
+                }
+                if (!tappable || ability.Costs is not [TapSelf, ActionCost { Action: var spent }] || !Spendable(obj, spent))
                     continue;
                 AddMana add = null;
                 List<Effect> rest = null;

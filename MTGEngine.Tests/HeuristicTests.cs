@@ -216,8 +216,9 @@ public sealed class HeuristicTests
     [InlineData("Gaea's Cradle", new[] { "Bear", "Bear" }, 3)]
     public void AManaSourcePaymentDoesntUseIsActivatedForASpellInHand(string source, string[] creatures, int cost)
     {
+        // Engine round 918: payment counts Gaea's Cradle's mana itself, so the spell is cast whether the agent activates it or not.
         Assert.Contains(RampGame(source, creatures, cost, ramp: true).State.Battlefield, x => x.Card.Name == "Big");
-        Assert.DoesNotContain(RampGame(source, creatures, cost, ramp: false).State.Battlefield, x => x.Card.Name == "Big");
+        Assert.Contains(RampGame(source, creatures, cost, ramp: false).State.Battlefield, x => x.Card.Name == "Big");
     }
 
     [Theory]
