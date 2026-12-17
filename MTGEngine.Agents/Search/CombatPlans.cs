@@ -35,6 +35,14 @@ public static class CombatPlans
         var biggest = blockers.Count == 0 ? -1 : blockers.Max(BlockDamage);
         bool Evasive(Characteristics a) =>
             Unblockable(a) || a.HasKeyword("Flying") && blockers.All(b => !b.HasKeyword("Flying") && !b.HasKeyword("Reach"));
+        // A creature worth more for what it taps to do than for its damage (Mother of Runes, Whipcorder) stays home when a
+        // blocker could kill it: attacking taps it, so it can't protect or tap anything, and it trades with a mana dork.
+        // Unless the attack could win: all the attackers' power reaching the opponent's life.
+        var life = state.OpponentsOf(me).Select(p => state.Player(p).Life).DefaultIfEmpty(0).Min();
+        if (attackers.Sum(x => Math.Max(0, x.Traits.Power)) < life)
+            attackers = attackers.Where(x => !(TapUtility(x.Traits) && !Evasive(x.Traits) && blockers.Any(b => BlockDamage(b) >= x.Traits.Toughness))).ToList();
+        if (attackers.Count == 0)
+            return [];
 
         List<IEnumerable<ObjectId>> plans =
         [
@@ -48,6 +56,10 @@ public static class CombatPlans
                 plans.Add(attackers.Where((_, i) => (mask & (1 << i)) != 0).Select(x => x.Object.Id));
         return Distinct(plans.Select(x => x.ToImmutableHashSet()));
     }
+
+    /// <summary>Whether the creature has an ability, not a mana ability, with {T} in its cost: what it does untapped.</summary>
+    static bool TapUtility(Characteristics traits) =>
+        traits.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).Any(n => n is AddMana));
 
     /// <summary>
     /// Whether attacking with a creature can do anything: it deals damage, or attacking itself does something (an attack
