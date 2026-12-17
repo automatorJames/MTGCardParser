@@ -742,7 +742,11 @@ public static class Filters
                     Fixed fixedValue => (int?)fixedValue.Value,
                     Special { Kind: "ChosenNumber" } when source is { } numSrc && int.TryParse(state.Object(numSrc)?.Chosen("Number"), out var chosenNum) => chosenNum,
                     // "A spell with mana value less than or equal to the number of elves and faeries you control": counted as its source sees it.
-                    CountOf when source is { } counting && withStatics => Quantities.Evaluate(bound.Value, EffectContext.Snapshot(state, you, counting)),
+                    // "Creatures with power greater than the number of cards in your hand can't attack" (Ensnaring Bridge): "your" is
+                    // the source's controller, not the creature's.
+                    // (Counting cards in a hand needs no characteristics, so it's done while statics are being applied too.)
+                    CountOf { Of: var counted } when source is { } counting && (withStatics || counted is ObjectSelector { Filter.Zone.Zone: { } zone } && zone != "Battlefield")
+                        => Quantities.Evaluate(bound.Value, EffectContext.Snapshot(state, state.Object(counting)?.Controller ?? you, counting)),
                     _ => null,
                 };
                 return threshold is not null && Either(bound, characteristic =>

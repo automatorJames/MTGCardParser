@@ -324,6 +324,10 @@ public static class Interpreter
     {
         if (effect?.GetType().GetProperty("Objects")?.GetValue(effect) is not ObjectSelector { Filter: { } filter })
             return null;
+        // "Each player sacrifices a third of the lands they control" (Pox): the effect goes through each player itself; once
+        // here as well ran it twice.
+        if (effect.GetType().GetProperty("Player")?.GetValue(effect) is PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent or PlayerKind.Players })
+            return null;
         var owner = filter.Zone?.Owner;
         var controller = filter.Controller?.Player;
         if (!(owner is not null && MentionsThatPlayer(owner) || controller is not null && MentionsThatPlayer(controller)))
