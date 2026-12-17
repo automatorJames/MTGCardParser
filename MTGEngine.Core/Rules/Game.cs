@@ -95,6 +95,9 @@ public sealed partial class Game
     /// <summary>Whether the last condition an effect checked held, for the "otherwise" after it.</summary>
     public bool LastConditionHeld { get; set; }
 
+    /// <summary>How many times the player action a "this turn" condition asked about happened, as last counted (History.Evaluate).</summary>
+    public int? LastHappenedCount { get; set; }
+
     /// <summary>Whether the last library search an effect offered happened, for "if you search your library this way".</summary>
     public bool SearchedThisWay { get; set; }
 

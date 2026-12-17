@@ -1147,15 +1147,19 @@ public static class TargetSlots
     {
         var traits = Characteristics.Of(state, obj);
         var targeter = source is { } targeting ? state.Object(targeting) : null;
-        if (targeter is not null && (Keywords.ProtectedFrom(state, obj, traits, targeter) || WardedFrom(state, obj, targeter) || traits.Restrictions.Any(x => x.StartsWith("BeTargetedBy|") && Barred(state, x, obj, targeter))))
+        // Protection, ward, shroud and hexproof are a permanent's: a card's in a graveyard don't work there (Reanimate at a
+        // Spirit of the Night, protection from black). Restrictions effects place ("cards in graveyards can't be the
+        // targets of spells") still hold.
+        var permanent = obj.Zone == Zone.Battlefield;
+        if (targeter is not null && (permanent && (Keywords.ProtectedFrom(state, obj, traits, targeter) || WardedFrom(state, obj, targeter)) || traits.Restrictions.Any(x => x.StartsWith("BeTargetedBy|") && Barred(state, x, obj, targeter))))
             return true;
         // "Can't be the target of spells" leaves abilities free to target it, and the other way round.
         var kind = targeter is null || IsSpell(targeter) ? "BeTargetedBySpells" : "BeTargetedByAbilities";
         // "Can be the target of spells and abilities you control as though it didn't have hexproof", "… shroud": for that player.
         // A hexproof from a quality is a hexproof ability, so it gives way too.
         bool Despite(string keyword) => traits.Restrictions.Contains(Characteristics.TargetableBy("TargetableDespite" + keyword, by));
-        return traits.HasKeyword("Shroud") && !Despite("Shroud") || traits.Cant("BeTargeted") || traits.Cant(kind)
-            || ((traits.Keywords.Contains("Hexproof") || HexproofFrom(state, obj, traits, targeter)) && !Despite("Hexproof") || traits.Cant("BeTargetedByOpponents") || traits.Cant(kind + "OfOpponents")) && obj.Controller != by;
+        return permanent && traits.HasKeyword("Shroud") && !Despite("Shroud") || traits.Cant("BeTargeted") || traits.Cant(kind)
+            || (permanent && (traits.Keywords.Contains("Hexproof") || HexproofFrom(state, obj, traits, targeter)) && !Despite("Hexproof") || traits.Cant("BeTargetedByOpponents") || traits.Cant(kind + "OfOpponents")) && obj.Controller != by;
     }
 
     /// <summary>

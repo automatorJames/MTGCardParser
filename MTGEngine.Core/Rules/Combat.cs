@@ -229,6 +229,12 @@ public sealed partial class Game
             }
         }
 
+        // Menace: an attacker only one creature could block can't be blocked at all, so blocking it isn't offered (a lone
+        // Shard Phoenix offered against Sawblade Skinripper, then dropped).
+        foreach (var attacker in attackers.Where(a => Characteristics.Of(State, a).HasKeyword("Menace")))
+            if (legal.Count(x => x.Attacker == attacker.Id) < 2)
+                legal.RemoveAll(x => x.Attacker == attacker.Id);
+
         if (attackers.Count == 0)
             return;
         if (legal.Count == 0)

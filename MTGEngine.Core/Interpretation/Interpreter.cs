@@ -536,6 +536,7 @@ public static class Interpreter
 
             case Conditional conditional:
             {
+                game.LastHappenedCount = null;
                 var holds = Conditions.Evaluate(conditional.If, ctx);
                 if (holds is null)
                 {
@@ -543,6 +544,10 @@ public static class Interpreter
                     return ctx;
                 }
                 game.LastConditionHeld = holds.Value;
+                // "If you sacrificed one or more permanents this turn, this creature deals that much damage" (Sawblade
+                // Skinripper): "that much" is how many.
+                if (holds.Value && conditional.If is Happened { Event: PlayerAction } && game.LastHappenedCount is { } happened)
+                    ctx = ctx with { LastAmount = happened };
                 return holds.Value ? Execute(conditional.Then, ctx) : Execute(conditional.Else, ctx);
             }
 
@@ -744,6 +749,12 @@ public static class Interpreter
                 // "Channel — {x}{g}{g}, discard this card: it deals x damage …": "it" is the card, wherever discarding put it.
                 if (sources.Count == 0 && damage.Source is Reference { Binding: null, Text: "it" or "this" } && ctx.Source is { } card && ctx.Last is not { Count: > 0 } && ctx.Affected is not { Count: > 0 })
                     sources = [card];
+                // "When you cycle this card, you may have it deal x damage to target creature" (Gempalm Incinerator): an unbound
+                // "it" read as the creature it damages is the card, not that creature dealing damage to itself.
+                if (damage.Source is Reference { Binding: null } && ctx.Source is { } itself && sources.Count > 0 && !sources.Contains(itself)
+                    && damage.Portions.Where(p => p.To is ObjectSelector { Quantifier: Quantifier.Target }).SelectMany(p => Resolver.Objects(p.To, ctx)).ToHashSet() is { Count: > 0 } aimed
+                    && sources.All(aimed.Contains))
+                    sources = [itself];
                 var total = 0;
                 var excess = 0;
                 List<TargetRef> hit = [];

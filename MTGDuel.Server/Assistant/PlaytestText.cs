@@ -112,6 +112,8 @@ public static class PlaytestText
             parts.Add(string.Join(", ", c.Select(x => $"{x.Value} {x.Key}")));
         if (o.Damage > 0)
             parts.Add($"{o.Damage} damage");
+        if (o.PhasedOut)
+            parts.Add("phased out (as though it didn't exist)");
         if (o.Tapped)
             parts.Add("tapped");
         if (o.Sick)

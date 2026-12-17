@@ -312,6 +312,8 @@ public sealed record CardDefinition(
         {
             ActivatedAbility activated => (Json(activated.Costs), activated.Effect),
             LoyaltyAbility loyalty => ("loyalty " + Json(loyalty.Change), loyalty.Effect),
+            // From a graveyard or hand ("{r}{r}{r}: return this card from your graveyard to your hand", Shard Phoenix).
+            ZoneAbility { Ability: var inner } => (Json(inner.Costs), inner.Effect),
             _ => null,
         };
         // (With "activate only if an opponent controls more lands than you", "activate only as an instant" on the line too: Weathered Wayfarer, Lion's Eye Diamond.)
@@ -333,6 +335,8 @@ public sealed record CardDefinition(
                     Matching(x => x.Cost == key.Cost && Json(x.Effect) == effect),
                     Matching(x => x.Cost == key.Cost),
                     Matching(x => x.Cost == key.Cost && x.Effect?.GetType() == kind),
+                    // (A zone ability's costs as the zone reads them: "discard this card" made DiscardThis.)
+                    ability is ZoneAbility ? Matching(x => Json(x.Effect) == effect) : [],
                 }
                 .Select(x => x.ToList()).FirstOrDefault(x => x.Count == 1)?[0];
             if (text is not null)

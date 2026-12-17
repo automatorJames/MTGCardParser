@@ -256,6 +256,8 @@ public static class History
                     _ => 0,
                 };
                 var holds = action.Count is { } wanted ? Holds(count, wanted, ctx) : count > 0;
+                if (ctx.Game is { } counting)
+                    counting.LastHappenedCount = count;
                 return action.Action == "DidntCast" ? !holds : holds;
             }
 

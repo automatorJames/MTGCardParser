@@ -133,6 +133,18 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.EndsWith("hand from " + game.State.Player(P1).Name + "'s graveyard", line.Text);
     }
 
+    // Engine round 931: a permanent phasing out (Vision Charm on Mishra's Factory) or in is said.
+    [Fact]
+    public void Phasing_is_logged()
+    {
+        var game = Started();
+        var bears = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P1, Zone.Battlefield);
+        var gone = LogFormatter.Format(0, new PhaseChanged(bears, true), game.State, P0, true);
+        Assert.EndsWith("Grizzly Bears phased out", gone.Text);
+        Assert.Equal([bears.Value], gone.Objects);
+        Assert.EndsWith("Grizzly Bears phased in", LogFormatter.Format(0, new PhaseChanged(bears, false), game.State, P0, true).Text);
+    }
+
     [Fact]
     public void A_split_card_turned_to_its_second_half_to_be_cast_is_still_the_whole_card_in_hand_and_doesnt_transform_in_the_log()
     {
