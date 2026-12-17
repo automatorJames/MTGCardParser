@@ -9,9 +9,10 @@ public enum Intent { Unknown, Harm, Help }
 
 /// <summary>
 /// What a target is chosen for: harm or help, and for damage, how much (when it's a fixed amount). <paramref name="Saves"/>:
-/// harm that rescues one's own permanent from what's aimed at it (returning it to its owner's hand).
+/// harm that rescues one's own permanent from what's aimed at it (returning it to its owner's hand). <paramref name="Taps"/>:
+/// the harm is tapping it, which does nothing to what's tapped already.
 /// </summary>
-public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false)
+public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false, bool Taps = false)
 {
     public static readonly TargetPurpose Unknown = new(Intent.Unknown);
 }
@@ -110,7 +111,8 @@ public static class TargetIntent
             Fight => new(Intent.Harm),
             // "Can't be blocked": evasion, a help; every other restriction (can't attack, can't block) harms.
             CombatRestriction { Cant: { Count: > 0 } cant } when cant.All(x => x.StartsWith("BeBlocked", StringComparison.Ordinal)) => new(Intent.Help, Evades: true),
-            Destroy or Exile or Tap or CounterSpell or Sacrifice or LoseAllAbilities or CombatRestriction or GainControl or LoseLife or Discard or Mill
+            Tap => new(Intent.Harm, Taps: true),
+            Destroy or Exile or CounterSpell or Sacrifice or LoseAllAbilities or CombatRestriction or GainControl or LoseLife or Discard or Mill
                 or DoesntUntap or RemoveFromCombat or ExchangeControl => new(Intent.Harm),
             ChangeZone move => new(move.To?.Zone is "Battlefield" ? Intent.Help : Intent.Harm, Saves: move.To?.Zone is "Hand"),
             Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help),

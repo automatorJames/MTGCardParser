@@ -357,6 +357,9 @@ public static class Restraint
         // An X spell with X at 0 (Death Grasp for nothing).
         if (card.ManaCost.X > 0 && cast.MaxX <= 0 && cast.Alternative < 0 && !cast.Free)
             return true;
+        // A creature that would sacrifice itself as it arrives (Phyrexian Dreadnought with no other 12 power to give up).
+        if (card.IsCreature && ArrivesToDie(state, me, card))
+            return true;
         if (!(card.IsInstant || card.IsSorcery))
             return false;
         var first = card.Abilities.OfType<SpellAbility>().FirstOrDefault()?.Effect;
@@ -373,9 +376,42 @@ public static class Restraint
             return false;
         var owners = zone.Owner is PlayerSelector { Kind: PlayerKind.You } ? [me] : state.Players.Select(x => x.Id).ToList();
         var loose = filter with { Zone = zone with { Owner = null }, Qualifiers = filter.Qualifiers?.Where(q => q.Vocabulary != "Position").ToList() };
-        return !owners.SelectMany(p => zone.Zone == "Hand" ? state.Player(p).Hand : state.Player(p).Graveyard)
-            .Where(id => id != cast.Card).Select(state.Object)
-            .Any(x => x is not null && Filters.Matches(state, loose, x, me, cast.Card));
+        var top = filter.Qualifiers?.Any(q => q is { Vocabulary: "Position", Quality: "Top" }) == true && zone.Zone == "Graveyard";
+        var reanimates = first is ChangeZone { To.Zone: "Battlefield" };
+        return !owners.Any(p =>
+        {
+            var found = (zone.Zone == "Hand" ? state.Player(p).Hand : top ? state.Player(p).Graveyard.Reverse() : state.Player(p).Graveyard)
+                .Where(id => id != cast.Card).Select(state.Object).Where(x => x is not null && Filters.Matches(state, loose, x, me, cast.Card)).ToList();
+            // "Return the top creature card of your graveyard": only the top one; and returned to the battlefield, not one
+            // that would sacrifice itself there (Shallow Grave on a Phyrexian Dreadnought).
+            if (top)
+                found = found.Take(1).ToList();
+            return found.Any(x => !(reanimates && ArrivesToDie(state, me, x.Card)));
+        });
+    }
+
+    /// <summary>
+    /// Whether a creature entering under <paramref name="me"/>'s control would sacrifice itself: "when this enters, sacrifice
+    /// it unless you sacrifice any number of creatures with total power 12 or greater" with less than that among the
+    /// player's other creatures.
+    /// </summary>
+    public static bool ArrivesToDie(GameState state, PlayerId me, CardDefinition card)
+    {
+        foreach (var trigger in card.Abilities.OfType<TriggeredAbility>())
+        {
+            if (trigger.Trigger is not ObjectEvent { Subject: Self, Events: var events } || !events.Any(e => e.StartsWith("Enters", StringComparison.Ordinal)))
+                continue;
+            if (trigger.Effect is not UnlessPaid { Effect: Sacrifice { Objects: Self }, Payment.Cost: ActionCost { Action: Sacrifice { Objects: ObjectSelector { Filter: { With: { } with } filter } } } })
+                continue;
+            if (with.OfType<CharacteristicBound>().FirstOrDefault(b => b.Total && b.Comparison is Comparison.GreaterOrEqual or Comparison.Greater) is not { Value: Fixed { Value: var need } } atLeast)
+                continue;
+            var each = filter with { With = [.. with.Where(x => x != atLeast)] };
+            var others = state.Battlefield.Where(x => x.Controller == me && Filters.Matches(state, each, x, me, null))
+                .Sum(x => atLeast.Characteristics.Sum(c => Filters.CharacteristicValue(c, x, Characteristics.Of(state, x))));
+            if (!Filters.Compare(others, atLeast.Comparison, need))
+                return true;
+        }
+        return false;
     }
 
     public static bool SacrificesLands(GameState state, LegalAction action)

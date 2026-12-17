@@ -2659,10 +2659,12 @@ public sealed partial class Game
                 }
                 case ActionCost { Action: Discard discard }:
                 {
-                    var count = discard.Count is Variable ? x : (discard.Count as Fixed)?.Value ?? 1;
                     var discardable = Discardable(discard, player, source);
-                    var hand =discardable.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
-                    var chosen = SharedBy(discard) is { } share ? ChooseSharing(player, discardable.Select(x => x.Id).ToList(), count, share.Aspect).Select(TargetRef.Of).ToImmutableList()
+                    // "Discard your hand" (Lion's Eye Diamond): every card, no choice.
+                    var count = discard.Count is Special { Kind: "All" } ? discardable.Count : discard.Count is Variable ? x : (discard.Count as Fixed)?.Value ?? 1;
+                    var hand = discardable.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                    var chosen = discard.Count is Special { Kind: "All" } ? hand
+                        : SharedBy(discard) is { } share ? ChooseSharing(player, discardable.Select(x => x.Id).ToList(), count, share.Aspect).Select(TargetRef.Of).ToImmutableList()
                         : Decide(new ChooseTargets(player, "Discard", hand, count, count)).Targets?.Where(hand.Contains).Distinct().ToImmutableList() ?? hand.Take(count).ToImmutableList();
                     foreach (var card in chosen.Where(x => x.IsObject).Take(count).ToList())
                     {

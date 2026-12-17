@@ -1138,7 +1138,10 @@ public static class Interpreter
                     if (exiled.Count > 0)
                         game.Emit(new LinkedExileCreated(new LinkedExile(keeper, holder.ZoneChangeCount, exiled, fromHand.Count > 0 ? fromHand : null)));
                 }
-                return ctx with { Affected = objects.Select(TargetRef.Of).ToImmutableList(), Last = objects.Select(TargetRef.Of).ToImmutableList() };
+                // "Exile any number of cards from your hand face down. Put that many cards from the top of your library into your
+                // hand" (Scroll Rack): how many were exiled.
+                return ctx with { Affected = objects.Select(TargetRef.Of).ToImmutableList(), Last = objects.Select(TargetRef.Of).ToImmutableList(),
+                    LastAmount = objects.Count(id => game.State.Object(id) is { Zone: Zone.Exile }) };
             }
 
             case Sacrifice sacrifice:
