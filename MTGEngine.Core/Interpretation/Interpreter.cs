@@ -5028,8 +5028,10 @@ public static class Interpreter
         var at = sentence.IndexOf(" unless you ", StringComparison.OrdinalIgnoreCase);
         var before = sentence[..at];
         var comma = before.LastIndexOf(", ", StringComparison.Ordinal);
-        var otherwise = (comma >= 0 ? before[(comma + 2)..] : before).Trim();
-        var pay = sentence[(at + " unless you ".Length)..].Trim().TrimEnd('.');
+        // A granted ability's quoted words (The Tabernacle at Pendrell Vale: all creatures have "… destroy this creature unless you
+        // pay {1}."): the quote marks aren't part of either half.
+        var otherwise = (comma >= 0 ? before[(comma + 2)..] : before).Trim().TrimStart('"');
+        var pay = sentence[(at + " unless you ".Length)..].Trim().TrimEnd('.', '"').TrimEnd('.');
         if (otherwise.Length == 0 || pay.Length == 0)
             return null;
         return (char.ToUpperInvariant(pay[0]) + pay[1..], otherwise);

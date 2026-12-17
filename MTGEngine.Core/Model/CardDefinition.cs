@@ -142,6 +142,10 @@ public sealed record CardDefinition(
         });
 
     /// <summary>A token's definition from the lowering's description of it.</summary>
+
+    /// <summary>A token name in title case: each word capitalised but the small ones inside it ("Voja, Friend to Elves").</summary>
+    static string TokenName(string name) =>
+        string.Join(" ", name.Split(' ').Select((w, i) => w.Length == 0 || i > 0 && w is "to" or "of" or "the" or "and" or "a" or "an" or "in" or "on" ? w : char.ToUpperInvariant(w[0]) + w[1..]));
     public static CardDefinition FromToken(TokenSpec spec)
     {
         var types = (spec.Types ?? []).Select(Normalize).ToImmutableHashSet();
@@ -149,7 +153,8 @@ public sealed record CardDefinition(
         var colors = (spec.Colors ?? []).Select(MTGEngine.Core.Colors.OfName).Where(x => x is not null).Select(x => x.Value).ToImmutableHashSet();
         if (colors.Count == 0 && spec.Predefined is not null)
             colors = PredefinedTokens.ColorsOf(spec.Predefined);
-        var name = spec.Name?.Trim() ?? (spec.Predefined is not null ? PredefinedTokens.NameOf(spec.Predefined) : string.Join(" ", subtypes.Count > 0 ? subtypes : types));
+        // A named token's name as printed ("marit lage" in the lowered text is Marit Lage).
+        var name = (spec.Name?.Trim() is { Length: > 0 } named ? TokenName(named) : null) ?? (spec.Predefined is not null ? PredefinedTokens.NameOf(spec.Predefined) : string.Join(" ", subtypes.Count > 0 ? subtypes : types));
         var abilities = (spec.Abilities ?? []).ToImmutableList();
         if (spec.Keywords is { Count: > 0 })
             abilities = abilities.Add(new KeywordLine(spec.Keywords));
@@ -323,7 +328,8 @@ public sealed record CardDefinition(
         // line after the ability, "{4}, {t}: surveil 1. (… you may put it into your graveyard.)": Sinister Hideout.)
         static Ability Unlabeled(Ability ability) => ability is LabeledAbility { Ability: var inner } ? inner : ability;
         var printed = lines.Where(x => !string.IsNullOrWhiteSpace(x.Text) && x.Abilities.Count > 0 && Unlabeled(x.Abilities[0]) is ActivatedAbility or LoyaltyAbility
-                && (x.Abilities[0] is LoyaltyAbility || x.Abilities.Skip(1).All(l => l is ActivationLimits or EffectLine)))
+                // (And "this ability costs {1} less to activate for each legendary creature you control" after it: Boseiju, Who Endures.)
+                && (x.Abilities[0] is LoyaltyAbility || x.Abilities.Skip(1).All(l => l is ActivationLimits or EffectLine or StaticAbility { Effect: CostModification { Spells: SelfAbility } })))
             .Select(x => (Key: Key(Unlabeled(x.Abilities[0])).Value, Text: Interpreter.Recased(x.Text))).ToList();
         if (printed.Count == 0)
             return;

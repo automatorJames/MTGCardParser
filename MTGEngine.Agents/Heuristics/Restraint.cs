@@ -95,6 +95,7 @@ public static class Restraint
     public static bool SpendsItself(ActivatedAbility ability) =>
         ability.Costs.Any(c => c is ActionCost { Action: Sacrifice { Objects: Self } or Exile { Objects: Self } });
 
+    static readonly string[] CombatKeywords = ["Deathtouch", "First strike", "FirstStrike", "Double strike", "DoubleStrike", "Trample"];
     static readonly string[] ShieldKeywords = ["Protection", "Hexproof", "Shroud", "Indestructible"];
 
     /// <summary>
@@ -317,6 +318,14 @@ public static class Restraint
             if (shield.Objects is Self && (keywords.All(k => k.Keyword != "Protection" && Characteristics.Of(state, source).HasKeyword(k.Keyword)) || !Threatened(state, me, source)))
                 return true;
         }
+        // A combat keyword bought for itself with no fight under way (Battlefly Swarm's "{b}: gains deathtouch until end of turn",
+        // activated twice in its controller's main phase), or one it already has: it matters only as combat damage is dealt, and
+        // the time to buy it is once blocks are known.
+        if (effect is Pump { Objects: Self, Power: null, Toughness: null, Remove: false, Keywords: { Count: > 0 } fighting }
+            && fighting.All(k => CombatKeywords.Contains(k.Keyword))
+            && (fighting.All(k => Characteristics.Of(state, source).HasKeyword(k.Keyword))
+                || state.Step is not (Step.DeclareAttackers or Step.DeclareBlockers) || !source.Attacking && source.Blocking is null))
+            return true;
         // A pump for the turn with no creature it could reach in a fight (Mishra's Factory, animated and left home, tapped to
         // give an Assembly-Worker +1/+1 while only another creature attacks): the boost does nothing, and the creature is tapped.
         if (effect is Pump { Remove: false, Keywords: null or { Count: 0 }, Duration: not null } boost && (Sign(boost.Power) > 0 || Sign(boost.Toughness) > 0)

@@ -137,7 +137,9 @@ public static class ViewProjector
             BaseToughness: card.Toughness,
             Loyalty: types.Contains("Planeswalker") && obj.Zone == Zone.Battlefield ? obj.CountersOf("Loyalty") : card.Loyalty,
             Counters: obj.Counters is { Count: > 0 } counters ? counters : null,
-            Damage: obj.Damage,
+            // Damage stays marked only on a creature (120.3, 120.6): a planeswalker's or battle's took counters off instead, and
+            // showing it as marked ("2 loyalty, 1 damage" after Niv-Mizzet's ping) misleads.
+            Damage: creature ? obj.Damage : 0,
             Tapped: obj.Tapped,
             Sick: creature && obj.Zone == Zone.Battlefield && obj.EnteredThisTurn && traits?.HasKeyword("Haste") != true,
             Attacking: obj.Attacking,

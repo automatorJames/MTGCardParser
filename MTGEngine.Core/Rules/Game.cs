@@ -1325,7 +1325,10 @@ public sealed partial class Game
             if (obj.Zone == Zone.Graveyard && KeywordCost(obj.Card, "Disturb") is { } disturb && obj.Card.Back is { } disturbed && !Forbidden(player, obj)
                 && !Characteristics.Of(state, obj).LostAbilities
                 && (disturbed.Keywords.Contains("Flash") || sorcerySpeed)
-                && AdditionalPayable(disturb, player, obj.Id, 0) && TargetsAvailable(SpellSlots(disturbed), player, obj.Id))
+                && AdditionalPayable(disturb, player, obj.Id, 0) && TargetsAvailable(SpellSlots(disturbed), player, obj.Id)
+                // As the back face costs to cast: Katilda's Rising Dawn is an aura, so Thalia's tax on noncreature spells applies.
+                && (KeywordAbilities.CostOf(disturb) is not PayMana disturbMana
+                    || ManaPayment.CanPay(state, player, CostToCast(Reducer.Apply(state, new Transformed(obj.Id)).Object(obj.Id) ?? obj, player, ManaCost.Parse(string.Concat(disturbMana.Symbols)), null), HasConvoke(obj, disturbed, player), new ManaPayment.Purpose(Spell: obj))))
                 actions.Add(new CastSpell(obj.Id, 0, Alternative: DisturbCast));
             actions.AddRange(GraveyardCastActions(obj, player, sorcerySpeed));
             actions.AddRange(GraveyardKeywordActions(obj, player, sorcerySpeed));

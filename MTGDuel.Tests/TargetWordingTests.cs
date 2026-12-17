@@ -110,6 +110,20 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void Damage_shows_as_marked_only_on_a_creature()
+    {
+        // Niv-Mizzet's ping on Teferi left "2 loyalty, 1 damage" on the board; damage to a planeswalker removes loyalty instead.
+        var (game, _, _, mine, _) = ShelteredByGhosts();
+        var walker = Put(game, corpus.Catalog.Definition("Teferi, Who Slows the Sunset"), P1, Zone.Battlefield);
+        game.DealDamage(null, TargetRef.Of(walker), 1, combat: false);
+        game.DealDamage(null, TargetRef.Of(mine), 1, combat: false);
+        var context = new ViewProjector.Context("m", 1, p => p.Value, _ => null, new Dictionary<ObjectId, List<string>>());
+        var view = ViewProjector.Project(game.State, P0, context);
+        Assert.Equal(0, view.Objects.Single(x => x.Id == walker.Value).Damage);
+        Assert.Equal(1, view.Objects.Single(x => x.Id == mine.Value).Damage);
+    }
+
+    [Fact]
     public void A_face_down_permanent_is_named_only_to_whoever_may_look_at_it()
     {
         var (game, _, _, _, theirs) = ShelteredByGhosts();

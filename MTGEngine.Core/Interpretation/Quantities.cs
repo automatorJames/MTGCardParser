@@ -1275,6 +1275,16 @@ public static class Conditions
                 var holds = objects.All(x => aspect.Aspects.All(term => Filters.KindMatches(term, x, Characteristics.Of(state, x), state)));
                 return holds != aspect.Negated;
             }
+            // "If you didn't put a card into your hand this way, draw a card" (Inscribed Tablet): whether a card went to its owner's
+            // hand from the library since this ability or spell began resolving, not whether an optional step was taken.
+            case Did { Effect: ChangeZone { To.Zone: nameof(Zone.Hand) } } when ctx.Game is { } movedInto:
+            {
+                var log = movedInto.Log;
+                for (var i = log.Count - 1; i >= 0 && log[i] is not ResolutionBegan; i--)
+                    if (log[i] is ZoneMoved { From: Zone.Library, To: Zone.Hand })
+                        return true;
+                return false;
+            }
             case Did:
                 return ctx.Game?.LastOptionalTaken;
             // "If the gift was promised", "if tribute wasn't paid", "if evidence was collected": choices made as the spell was cast or the permanent entered.
