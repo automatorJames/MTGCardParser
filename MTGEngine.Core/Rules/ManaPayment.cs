@@ -111,8 +111,11 @@ public static class ManaPayment
     /// Something a payment can tap for mana: <c>Amount</c> mana of one of its <c>Options</c>, or for a source that makes
     /// different kinds at once ("add {r}{g}") exactly its <c>Mixed</c> mana.
     /// </summary>
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default)
     {
+        /// <summary>What tapping it costs besides the tap ("sacrifice this artifact", "remove a mining counter"): payment uses it only when nothing else will do.</summary>
+        public bool Costly => !Spends.IsDefaultOrEmpty;
+
         /// <summary>The mana tapping this for <paramref name="color"/> makes, with what the triggered mana abilities it sets off add ("whenever enchanted land is tapped for mana, its controller adds an additional {g}").</summary>
         public IEnumerable<Color?> Made(Color? color) => Extra.IsDefault ? Own(color) : Own(color).Concat(Extra);
 
@@ -397,7 +400,7 @@ public static class ManaPayment
         return false;
     }
 
-    public static ImmutableList<Source> Sources(GameState state, PlayerId player, bool convoke = false, Purpose purpose = null)
+    public static ImmutableList<Source> Sources(GameState state, PlayerId player, bool convoke = false, Purpose purpose = null, bool spending = false)
     {
         List<Source> sources = [];
         var changing = AnyProductionChange(state);
@@ -532,6 +535,9 @@ public static class ManaPayment
                 sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra));
         }
 
+        if (spending)
+            sources.AddRange(CostlySources(state, player, sources));
+
         // Prefer painless mana sources over those with an additional life cost.
         if (sources.Any(s => s.LifeCost > 0))
             sources = [.. sources.OrderBy(s => s.LifeCost)];
@@ -555,6 +561,56 @@ public static class ManaPayment
         }
 
         return sources.ToImmutableList();
+    }
+
+    /// <summary>
+    /// The mana abilities that cost more than a tap, of a kind payment may spend: "{t}, sacrifice this artifact: add one
+    /// mana of any color" (Lotus Petal), "{t}, remove a mining counter from this land: add one mana of any color. if there
+    /// are no mining counters on this land, sacrifice it" (Gemstone Mine). They count for what can be cast, and payment
+    /// spends them after everything else. Costs that take other cards (discarding a hand) aren't spent for the player.
+    /// </summary>
+    static IEnumerable<Source> CostlySources(GameState state, PlayerId player, List<Source> plain)
+    {
+        foreach (var obj in state.Battlefield.Where(x => x.Controller == player && !x.Tapped && plain.All(s => s.Id != x.Id)))
+        {
+            var traits = Characteristics.Of(state, obj);
+            if (traits.IsCreature && obj.EnteredThisTurn && !traits.HasKeyword("Haste") && !traits.Cant("ActivateAsThoughHaste"))
+                continue;
+            if (traits.Cant("Activate") || traits.Cant("ActivateTapCost"))
+                continue;
+            foreach (var ability in traits.Abilities.OfType<ActivatedAbility>())
+            {
+                if (ability.Costs is not [TapSelf, ActionCost { Action: var spent }] || !Spendable(obj, spent))
+                    continue;
+                AddMana add = null;
+                List<Effect> rest = null;
+                if (ability.Effect is AddMana alone)
+                    add = alone;
+                else if (ability.Effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(x => x is Conditional or Sacrifice or DealDamage or LoseLife))
+                    (add, rest) = (first, steps.Skip(1).ToList());
+                if (add?.Options is not [var option])
+                    continue;
+                (List<Color?> colors, int amount) made = option switch
+                {
+                    ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: Fixed { Value: var n } } => (Colors.All.Select(x => (Color?)x).ToList(), n),
+                    ManaAmount { Count: null, Symbols: var symbols } when symbols.Select(SymbolColor).ToList() is { } known && known.All(x => x.Known) && known.Select(x => x.Color).Distinct().Count() == 1
+                        => ([known[0].Color], known.Count),
+                    _ => (null, 0),
+                };
+                if (made.colors is null)
+                    continue;
+                yield return new Source(obj.Id, [.. made.colors], made.amount, obj.Card.Supertypes.Contains("Snow"),
+                    Riders: rest is { Count: > 0 } ? [.. made.colors.Select(c => (c, rest))] : default, Spends: [spent]);
+                break;
+            }
+        }
+
+        static bool Spendable(GameObject obj, Effect spent) => spent switch
+        {
+            Sacrifice { Objects: Self } => true,
+            RemoveCounters { Objects: Self, Counters: { Kind: { } kind, Count: Fixed { Value: var n } } } => (obj.Counters?.GetValueOrDefault(kind) ?? 0) >= n,
+            _ => false,
+        };
     }
 
     /// <summary>Additional life cost to activate mana abilities of <paramref name="obj"/> (e.g. "mana abilities of this land cost an additional 1 life to activate").</summary>
@@ -637,7 +693,7 @@ public static class ManaPayment
         if (pool.Pay(cost) is not null)
             return [];
 
-        var sources = Sources(state, player, convoke, purpose);
+        var sources = Sources(state, player, convoke, purpose, spending: true);
         // "Spend only mana produced by creatures to cast this spell": only the sources named, tapped for their mana.
         if (OnlyFrom(purpose) is { } from)
             sources = sources.Where(x => !x.Convoke && !x.Delve && state.Object(x.Id) is { } producer && ProducedBy(state, from, producer, player, purpose)).ToImmutableList();
@@ -684,7 +740,7 @@ public static class ManaPayment
 
         // Snow symbols need snow sources, so the others are paid from non-snow sources where they can be. The permanent
         // whose ability is being paid for goes last: a creature land animating itself would rather stay untapped to attack.
-        sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => purpose?.Activating?.Id == x.Id).ToImmutableList();
+        sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => x.Costly).ThenBy(x => purpose?.Activating?.Id == x.Id).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
             return null;
         var used = new bool[sources.Count];

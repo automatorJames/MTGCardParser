@@ -194,12 +194,12 @@ public sealed class EngineRoundOneHundredNinetyThreeTests
     [Fact]
     public void GemstoneMinesManaPaysForASpellOnceMade()
     {
-        // A source with a cost besides {T} isn't tapped by payment (ManaPayment.Sources); its mana is made first, by hand.
+        // Its mana made by hand pays. (Since engine round 903 payment also spends it, last, so the spell is castable before.)
         var game = Started();
         var mine = Put(game, Cards.Named("Gemstone Mine"), 0, Zone.Hand);
         game.MoveToZone(mine, Zone.Battlefield, P0);
         var ring = Put(game, Cards.Named("Sol Ring"), 0, Zone.Hand);
-        Assert.False(CanCast(game, ring));
+        Assert.True(CanCast(game, ring));
 
         game.Take(game.LegalActions(P0).OfType<ActivateAbility>().Single(x => x.Source == mine), P0);
         Assert.Equal(1, Pool(game).Total);

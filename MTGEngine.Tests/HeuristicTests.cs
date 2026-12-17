@@ -213,12 +213,21 @@ public sealed class HeuristicTests
     }
 
     [Theory]
-    [InlineData("Lotus Petal", new string[0], 2)]
     [InlineData("Gaea's Cradle", new[] { "Bear", "Bear" }, 3)]
     public void AManaSourcePaymentDoesntUseIsActivatedForASpellInHand(string source, string[] creatures, int cost)
     {
         Assert.Contains(RampGame(source, creatures, cost, ramp: true).State.Battlefield, x => x.Card.Name == "Big");
         Assert.DoesNotContain(RampGame(source, creatures, cost, ramp: false).State.Battlefield, x => x.Card.Name == "Big");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PaymentSpendsLotusPetalWhenNothingElsePays(bool ramp)
+    {
+        // Engine round 903: "{t}, sacrifice this artifact" is a source payment uses last, so the spell is cast without
+        // the agent activating the Petal itself.
+        Assert.Contains(RampGame("Lotus Petal", [], 2, ramp).State.Battlefield, x => x.Card.Name == "Big");
     }
 
     /// <summary>Two Swamps in play and Exhume in hand, with a Giant in my graveyard or not; my turn played by the heuristic agent.</summary>

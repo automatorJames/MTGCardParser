@@ -3073,6 +3073,10 @@ public sealed partial class Game
                 continue;
             }
             Emit(new Tapped(source.Id));
+            // "{t}, sacrifice this artifact": the rest of the ability's cost, paid with the tap.
+            if (source.Costly)
+                foreach (var extra in source.Spends)
+                    Interpreter.Execute(extra, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
             if (source.LifeCost > 0 && !LifePaymentReplaced(player, source.LifeCost))
                 Emit(new LifeChanged(player, -source.LifeCost, "cost"));
             // A creature tapped for convoke isn't tapped for mana.
