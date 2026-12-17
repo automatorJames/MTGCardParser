@@ -44,14 +44,21 @@ public sealed record YesNo(PlayerId Player, string Prompt) : Decision(Player, Pr
 }
 
 /// <summary>A choice among named options: modes, "choose a color".</summary>
-public sealed record ChooseOne(PlayerId Player, string Prompt, ImmutableList<string> Options) : Decision(Player, Prompt);
+public sealed record ChooseOne(PlayerId Player, string Prompt, ImmutableList<string> Options) : Decision(Player, Prompt)
+{
+    /// <summary>
+    /// "Name a nonland card": the kind of card name any of which may be given as <see cref="DecisionResponse.Text"/>, the
+    /// <see cref="ChooseOne.Options"/> being only those the player has seen. Null for a choice among the options alone.
+    /// </summary>
+    public string AnyName { get; init; }
+}
 
 /// <summary>A number: X, or how much to pay.</summary>
 public sealed record ChooseNumber(PlayerId Player, string Prompt, int Min, int Max) : Decision(Player, Prompt);
 
 /// <remarks><see cref="Cancel"/>: back out of a <see cref="ChooseTargets"/> that is <see cref="ChooseTargets.Cancelable"/> (ignored for any other).</remarks>
 public sealed record DecisionResponse(int Index = 0, ImmutableList<TargetRef> Targets = null, ImmutableList<ObjectId> Objects = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, bool Yes = false, int Number = 0,
-    ImmutableList<(ObjectId Attacker, TargetRef Defender)> Attacks = null, bool Cancel = false)
+    ImmutableList<(ObjectId Attacker, TargetRef Defender)> Attacks = null, bool Cancel = false, string Text = null)
 {
     public static readonly DecisionResponse Pass = new(0);
     public static DecisionResponse Choose(int index) => new(index);

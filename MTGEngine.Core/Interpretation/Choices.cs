@@ -88,20 +88,47 @@ public static class Choices
                 .OrderBy(x => x.Owner == chooser ? 1 : 0).ThenBy(x => x.Id.Value)
                 // Each half of a split card, each face of a card with two, is a card name of its own, of its own types.
                 .SelectMany(x => Faces(x.FrontFace ?? x.Card))
-                .Where(face => kind switch
-                {
-                    "CardName" => true,
-                    "NonbasicLandCardName" => !face.Card.IsBasicLand,
-                    "NoncreatureNonlandCardName" => !face.Card.IsLand && !face.Card.IsCreature,
-                    "NonartifactNonlandCardName" => !face.Card.IsLand && !face.Card.IsArtifact,
-                    _ => !face.Card.IsLand,
-                })
+                .Where(face => NameKindAllows(kind, face.Card))
                 .Select(face => face.Name),
             _ => null,
         };
         if (options is null)
             return null;
         return options.Distinct().Where(x => except is null || !except.Contains(x)).ToImmutableList();
+    }
+
+    /// <summary>A card-name kind in words: "nonland card", "noncreature, nonland card".</summary>
+    public static string Describe(string kind) => kind switch
+    {
+        "CardName" => "card",
+        "NonbasicLandCardName" => "nonbasic land card",
+        "NoncreatureNonlandCardName" => "noncreature, nonland card",
+        "NonartifactNonlandCardName" => "nonartifact, nonland card",
+        "NonlandCardName" => "nonland card",
+        _ => kind,
+    };
+
+    /// <summary>Whether a card (a face of one) has a name of the kind: "a nonland card name", "a noncreature, nonland card name".</summary>
+    static bool NameKindAllows(string kind, CardDefinition face) => kind switch
+    {
+        "CardName" => true,
+        "NonbasicLandCardName" => !face.IsBasicLand,
+        "NoncreatureNonlandCardName" => !face.IsLand && !face.IsCreature,
+        "NonartifactNonlandCardName" => !face.IsLand && !face.IsArtifact,
+        _ => !face.IsLand,
+    };
+
+    /// <summary>
+    /// The card name a player typed for "name a card" of <paramref name="kind"/>, as the card spells it, when
+    /// <paramref name="lookup"/> knows a card by it (a face of a split or two-faced card names that face) and it is of the
+    /// kind; null otherwise.
+    /// </summary>
+    public static string TypedName(string kind, string typed, Func<string, CardDefinition> lookup)
+    {
+        if (string.IsNullOrWhiteSpace(typed) || lookup?.Invoke(typed.Trim()) is not { } card)
+            return null;
+        return Faces(card).Where(face => string.Equals(face.Name, typed.Trim(), StringComparison.OrdinalIgnoreCase) || Faces(card).Count() == 1)
+            .Where(face => NameKindAllows(kind, face.Card)).Select(face => face.Name).FirstOrDefault();
     }
 
     /// <summary>A card's faces by name: a split card's two halves, a double-faced card's two faces; one for any other card.</summary>

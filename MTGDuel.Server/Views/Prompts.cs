@@ -20,7 +20,7 @@ public static class Prompts
             Attackers: attackers.Candidates.Select(x => x.Value).ToList(), Defenders: attackers.Defenders.Select(ViewProjector.Target).ToList()),
         ChooseBlockers blockers => new PromptView(seq, blockers.Player.Value, "blockers", blockers.Prompt,
             Blocks: blockers.LegalBlocks.Select(x => new BlockOption(x.Blocker.Value, x.Attacker.Value)).ToList()),
-        ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Options),
+        ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Options, AnyName: one.AnyName),
         ChooseNumber number => new PromptView(seq, number.Player.Value, "number", number.Prompt, Min: number.Min, Max: number.Max),
         _ => new PromptView(seq, decision.Player.Value, "unknown", decision.Prompt),
     };
@@ -131,6 +131,8 @@ public static class Prompts
             ChooseTargets => DecisionResponse.Of((answer.Targets ?? []).Select(Ref)),
             ChooseAttackers => DecisionResponse.Of((answer.Objects ?? []).Select(x => new ObjectId(x))),
             ChooseBlockers => new DecisionResponse(Blocks: (answer.Blocks ?? []).Select(x => (new ObjectId(x.Blocker), new ObjectId(x.Attacker))).ToImmutableList()),
+            // "Name a nonland card": any card's name may be typed, the listed ones being those seen.
+            ChooseOne { AnyName: not null } when !string.IsNullOrWhiteSpace(answer.Text) => new DecisionResponse(answer.Index, Text: answer.Text.Trim()),
             ChooseOne => DecisionResponse.Choose(answer.Index),
             ChooseNumber number => new DecisionResponse(Number: Math.Clamp(answer.Number, number.Min, number.Max)),
             _ => new DecisionResponse(),

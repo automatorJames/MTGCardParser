@@ -61,7 +61,7 @@ public static class PlaytestText
             case "choose":
                 for (var i = 0; i < (prompt.Choices?.Count ?? 0); i++)
                     text.AppendLine($"  index {i}: {prompt.Choices[i]}");
-                text.AppendLine("  decide(seq, index).");
+                text.AppendLine(prompt.AnyName is null ? "  decide(seq, index)." : $"  decide(seq, index), or any {MTGEngine.Core.Choices.Describe(prompt.AnyName)}'s name: decide(seq, name=\"Card Name\"); the list is only the names you've seen.");
                 break;
             case "number":
                 text.AppendLine($"  decide(seq, number) with a number from {prompt.Min} to {prompt.Max}.");
@@ -77,7 +77,7 @@ public static class PlaytestText
     }
 
     /// <summary>The answer <c>decide</c>'s arguments make for this prompt.</summary>
-    public static PromptAnswer Answer(PromptView prompt, int? index, IReadOnlyList<int> picks, bool? yes, int? number, bool cancel)
+    public static PromptAnswer Answer(PromptView prompt, int? index, IReadOnlyList<int> picks, bool? yes, int? number, bool cancel, string name = null)
     {
         picks ??= [];
         T[] Picked<T>(IReadOnlyList<T> from) => from is null ? [] : picks.Select(i => i >= 0 && i < from.Count ? from[i] : throw new ArgumentException($"pick {i} isn't one of the {from.Count} listed")).ToArray();
@@ -87,6 +87,7 @@ public static class PlaytestText
             "attackers" => new PromptAnswer(prompt.Seq, Objects: Picked(prompt.Attackers)),
             "blockers" => new PromptAnswer(prompt.Seq, Blocks: Picked(prompt.Blocks)),
             "number" => new PromptAnswer(prompt.Seq, Number: number ?? prompt.Min),
+            "choose" when prompt.AnyName is not null && !string.IsNullOrWhiteSpace(name) => new PromptAnswer(prompt.Seq, Index: index ?? 0, Text: name),
             "action" or "choose" => new PromptAnswer(prompt.Seq, Index: index ?? throw new ArgumentException("This decision needs an index.")),
             _ => new PromptAnswer(prompt.Seq, Yes: yes ?? throw new ArgumentException("This decision needs yes=true or yes=false.")),
         };

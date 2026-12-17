@@ -156,7 +156,7 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
             return (new DecisionResponse(Yes: true), true);
         // One option is no choice: a modal spell whose other modes have nothing to target ("counter target spell" with
         // none on the stack) has its one possible mode chosen.
-        if (decision is ChooseOne { Options.Count: 1 })
+        if (decision is ChooseOne { Options.Count: 1, AnyName: null })
             return (DecisionResponse.Choose(0), true);
         if (decision is ChooseBlockers { LegalBlocks.Count: 0 })
             return (new DecisionResponse(Blocks: []), true);

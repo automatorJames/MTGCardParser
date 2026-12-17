@@ -4802,7 +4802,52 @@ public static class Interpreter
             return WardOf(unless, ctx) is { } holder
                 ? $"{offer} for {holder}'s ward? If you don't, {countered} is countered."
                 : $"{offer}? If you don't, {countered} is countered.";
+        // "When this creature enters, sacrifice it unless you sacrifice any number of creatures with total power 12 or
+        // greater": the card's own words say what paying is and what not paying does.
+        if (UnlessYou(Plain(Said(unless, unless.Effect))) is { } split)
+            return $"{split.Pay}? If you don't: {split.Otherwise}{(ctx.Source is { } source && (ctx.State.Object(source) ?? ctx.State.LastKnownOf(source)) is { } card ? $" ({card.Card.Name})" : "")}.";
         return $"{offer} to prevent: {Plain(Said(unless, unless.Effect))}?";
+    }
+
+    /// <summary>
+    /// "Name a nonland card": among the names the player has seen, or, where the host knows every card
+    /// (<see cref="Game.CardNamed"/>), any of the kind they type. Null when nothing could be named.
+    /// </summary>
+    static string NameChosen(Game game, PlayerId who, string kind, ImmutableList<string> seen)
+    {
+        var open = game.CardNamed is not null;
+        var prompt = $"Name a {Choices.Describe(kind)}";
+        // A name typed that isn't a card's (or not of the kind) is asked again, saying so, rather than taken as the first listed.
+        for (var attempt = 0; ; attempt++)
+        {
+            var answer = game.Decide(new ChooseOne(who, prompt, seen) { AnyName = open ? kind : null });
+            if (open && Choices.TypedName(kind, answer.Text, game.CardNamed) is { } typed)
+                return typed;
+            if (!open || string.IsNullOrWhiteSpace(answer.Text) || attempt == 2)
+                return seen.Count == 0 ? null : seen[Math.Clamp(answer.Index, 0, seen.Count - 1)];
+            prompt = $"\"{answer.Text.Trim()}\" isn't a {Choices.Describe(kind)}'s name. Name a {Choices.Describe(kind)}";
+        }
+    }
+
+    /// <summary>
+    /// A line "… do this unless you pay that" split into what paying is ("Sacrifice any number of creatures …") and what
+    /// happens otherwise ("sacrifice it"), or null when it doesn't read that way.
+    /// </summary>
+    public static (string Pay, string Otherwise)? UnlessYou(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+            return null;
+        var sentence = line.Split(". ").FirstOrDefault(x => x.Contains(" unless you ", StringComparison.OrdinalIgnoreCase));
+        if (sentence is null)
+            return null;
+        var at = sentence.IndexOf(" unless you ", StringComparison.OrdinalIgnoreCase);
+        var before = sentence[..at];
+        var comma = before.LastIndexOf(", ", StringComparison.Ordinal);
+        var otherwise = (comma >= 0 ? before[(comma + 2)..] : before).Trim();
+        var pay = sentence[(at + " unless you ".Length)..].Trim().TrimEnd('.');
+        if (otherwise.Length == 0 || pay.Length == 0)
+            return null;
+        return (char.ToUpperInvariant(pay[0]) + pay[1..], otherwise);
     }
 
     /// <summary>What a counter effect would counter, by name: a spell's card name, or "Shock's ability" for an ability.</summary>
@@ -5176,9 +5221,9 @@ public static class Interpreter
             {
                 foreach (var (who, recordedAs) in new[] { (firstChooser, "CardName"), (secondChooser, Choices.SecondCardName) })
                 {
-                    if (Resolver.Players(who, ctx) is not [var naming, ..] || Choices.Options(kind, naming, ctx, choose.Except) is not { Count: > 0 } names)
+                    if (Resolver.Players(who, ctx) is not [var naming, ..] || Choices.Options(kind, naming, ctx, choose.Except) is not { } names || names.Count == 0 && game.CardNamed is null)
                         continue;
-                    var named = names[Math.Clamp(game.Decide(new ChooseOne(naming, $"Choose a {kind}", names)).Index, 0, names.Count - 1)];
+                    var named = NameChosen(game, naming, kind, names);
                     game.Emit(new ChoiceMade(naming, kind, named));
                     if (ctx.Source is { } holder)
                         game.Emit(new ChoiceRecorded(holder, recordedAs, named));
@@ -5186,7 +5231,8 @@ public static class Interpreter
                 return ctx;
             }
             var options = Choices.Options(kind, chooser, ctx, choose.Except);
-            if (options is not { Count: > 0 })
+            // "Name a nonland card" with no card seen yet: any name may still be typed where the host knows the cards.
+            if (options is not { Count: > 0 } && !(options is not null && game.CardNamed is not null && Choices.Category(kind) == "CardName"))
                 return Skipped(game, choose, $"choice of {kind}", ctx);
             // "As this enchantment enters, choose two basic land types": two different ones, the first and the second.
             if (kind == Choices.TwoBasicLandTypes)
@@ -5224,7 +5270,9 @@ public static class Interpreter
                     var eachOptions = Choices.Options(kind, each, ctx, choose.Except);
                     if (eachOptions is not { Count: > 0 })
                         continue;
-                    var eachValue = eachOptions[Math.Clamp(game.Decide(new ChooseOne(each, $"Choose a {kind}", eachOptions)).Index, 0, eachOptions.Count - 1)];
+                    var eachValue = Choices.Category(kind) == "CardName" ? NameChosen(game, each, kind, eachOptions) : eachOptions[Math.Clamp(game.Decide(new ChooseOne(each, $"Choose a {kind}", eachOptions)).Index, 0, eachOptions.Count - 1)];
+                    if (eachValue is null)
+                        continue;
                     game.Emit(new ChoiceMade(each, kind, eachValue));
                     pickedValues.Add(eachValue);
                 }
@@ -5232,7 +5280,9 @@ public static class Interpreter
                     game.Emit(new ChoiceRecorded(multiSource, Choices.Category(kind), string.Join(",", pickedValues.Distinct())));
                 return ctx;
             }
-            var value = options[Math.Clamp(game.Decide(new ChooseOne(chooser, $"Choose a {kind}", options)).Index, 0, options.Count - 1)];
+            var value = Choices.Category(kind) == "CardName" ? NameChosen(game, chooser, kind, options) : options[Math.Clamp(game.Decide(new ChooseOne(chooser, $"Choose a {kind}", options)).Index, 0, options.Count - 1)];
+            if (value is null)
+                return Skipped(game, choose, $"choice of {kind}", ctx);
             game.Emit(new ChoiceMade(chooser, kind, value));
             if (ctx.Source is { } source)
                 game.Emit(new ChoiceRecorded(source, Choices.Category(kind), value));

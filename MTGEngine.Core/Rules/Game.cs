@@ -10,6 +10,12 @@ public sealed record Deck(string PlayerName, ImmutableList<CardDefinition> Cards
 /// </summary>
 public sealed partial class Game
 {
+    /// <summary>
+    /// The card a name names, for "name a card" answered with any card's name (<see cref="ChooseOne.AnyName"/>): the host
+    /// knows every card; without one, only the names the player has seen are offered.
+    /// </summary>
+    public Func<string, CardDefinition> CardNamed { get; set; }
+
     readonly IDecisionMaker[] _agents;
     readonly List<GameEvent> _log = [];
     readonly List<(GameEvent Event, GameState Before, GameState After)> _pending = [];

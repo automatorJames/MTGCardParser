@@ -10,6 +10,7 @@ working folder, which run_game.py writes.
     duel.py decide SEQ yes|no              yes/no, mulligan (yes keeps)
     duel.py decide SEQ number=N            a number
     duel.py decide SEQ cancel              back out of a spell's targets
+    duel.py decide SEQ name="Force of Will"  name any card where the choice takes any
     duel.py overview | state               the match; the whole game as JSON
     duel.py log [count] [from=N] [search=TEXT]
     duel.py events FROM [count]            raw engine events
@@ -131,6 +132,8 @@ def main(argv):
             arguments["picks"] = [int(x) for x in named["picks"].replace(" ", "").split(",") if x]
         if "number" in named:
             arguments["number"] = int(named["number"])
+        if "name" in named:
+            arguments["name"] = named["name"]
         if "yes" in flags or named.get("yes") == "true":
             arguments["yes"] = True
         if "no" in flags or named.get("yes") == "false":
@@ -139,9 +142,9 @@ def main(argv):
             arguments["cancel"] = True
         # An answer it doesn't understand would reach the server as no answer at all, which picks the first option:
         # say so instead of choosing for the player.
-        unknown = [k for k in named if k not in ("index", "picks", "number", "yes", "cancel")] + [f for f in flags if f not in ("yes", "no", "cancel")]
+        unknown = [k for k in named if k not in ("index", "picks", "number", "name", "yes", "cancel")] + [f for f in flags if f not in ("yes", "no", "cancel")]
         if unknown or len(arguments) == 1:
-            sys.exit(f"decide: no answer understood{' (' + ', '.join(unknown) + ')' if unknown else ''}; use index=N, picks=1,3, yes, no, number=N or cancel.")
+            sys.exit(f"decide: no answer understood{' (' + ', '.join(unknown) + ')' if unknown else ''}; use index=N, picks=1,3, yes, no, number=N, name='Card Name' or cancel.")
         tool, wait = "decide", 150
     elif command in ("overview", "state"):
         tool, arguments, wait = command, {}, 60

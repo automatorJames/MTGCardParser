@@ -94,6 +94,9 @@ public sealed partial class Game
         if (field.Name == nameof(_log))
             return _ => new List<GameEvent>();
         var type = field.FieldType;
+        // A function the host gave (the card a name names) holds no game state: shared.
+        if (typeof(Delegate).IsAssignableFrom(type))
+            return null;
         if (type.IsValueType || type == typeof(string) || type.Namespace == "System.Collections.Immutable" || IsRecord(type))
             return null;
         if (type.IsGenericType)

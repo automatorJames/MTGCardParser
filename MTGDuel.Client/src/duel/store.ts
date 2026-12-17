@@ -351,6 +351,7 @@ export function createDuelStore(transport: DuelTransport) {
     },
     yes: (yes: boolean) => answer({ yes }),
     chooseIndex: (index: number) => answer({ index }),
+    chooseName: (text: string) => answer({ index: 0, text }),
     chooseNumber: (number: number) => answer({ number }),
 
     toggleStop: (step: Step, mine: boolean) => {

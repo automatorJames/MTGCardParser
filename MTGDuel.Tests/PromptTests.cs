@@ -225,4 +225,30 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         policy.Settings = policy.Settings with { SkipWhenNothingToDo = false };
         Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
     }
+
+    // Engine round 905: "name a nonland card" takes any card's name, typed.
+
+    [Fact]
+    public void A_name_any_card_choice_carries_its_kind_and_the_typed_name()
+    {
+        var deck = new Deck("A", Enumerable.Repeat(corpus.Catalog.Definition("Island"), 40).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        var open = new ChooseOne(new PlayerId(0), "Name a nonland card", ["Brainstorm"]) { AnyName = "NonlandCardName" };
+        var prompt = Prompts.ToPrompt(7, game.State, open);
+        Assert.Equal("NonlandCardName", prompt.AnyName);
+
+        var typed = Prompts.ToResponse(open, new PromptAnswer(7, Text: " Doomsday "));
+        Assert.Equal("Doomsday", typed.Text);
+        // Text on a choice that takes only its options is ignored.
+        var closed = new ChooseOne(new PlayerId(0), "Choose a color", ["White", "Blue"]);
+        Assert.Null(Prompts.ToPrompt(8, game.State, closed).AnyName);
+        Assert.Null(Prompts.ToResponse(closed, new PromptAnswer(8, Index: 1, Text: "Doomsday")).Text);
+
+        // Recorded for replay with the name.
+        Assert.Equal("Doomsday", RecordedResponse.From(typed).ToResponse().Text);
+
+        // The playtest tool's name= answer, and its prompt text saying any name may be given.
+        Assert.Equal("Doomsday", MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, null, null, null, null, false, "Doomsday").Text);
+        Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(Prompts.ToPrompt(8, game.State, closed), null, null, null, null, false, "Doomsday"));
+    }
 }

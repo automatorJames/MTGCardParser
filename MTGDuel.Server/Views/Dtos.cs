@@ -115,7 +115,8 @@ public sealed record PromptView(
     IReadOnlyList<TargetView> Defenders = null,
     IReadOnlyList<BlockOption> Blocks = null,
     IReadOnlyList<string> Choices = null,
-    bool Cancelable = false);
+    bool Cancelable = false,
+    string AnyName = null);
 
 /// <summary>A seat's answer to <see cref="PromptView"/>: the fields its kind reads. <see cref="Cancel"/>: back out of a cancelable targets prompt.</summary>
 public sealed record PromptAnswer(
@@ -126,7 +127,8 @@ public sealed record PromptAnswer(
     IReadOnlyList<BlockOption> Blocks = null,
     bool Yes = false,
     int Number = 0,
-    bool Cancel = false);
+    bool Cancel = false,
+    string Text = null);
 
 /// <summary>A line of the game log, worded for the seat it's sent to; <see cref="Objects"/> are the visible objects it names (for hover).</summary>
 /// <summary>

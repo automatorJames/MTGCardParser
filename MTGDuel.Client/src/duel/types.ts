@@ -148,6 +148,8 @@ export interface PromptView {
   choices?: string[] | null
   /** Targets for a spell being cast or an ability being activated: the player may back out. */
   cancelable?: boolean
+  /** "Name a nonland card": any card's name may be typed (answer.text); the choices are only the names seen. */
+  anyName?: string | null
 }
 
 export interface PromptAnswer {
@@ -160,6 +162,8 @@ export interface PromptAnswer {
   number?: number
   /** Back out of a cancelable targets prompt. */
   cancel?: boolean
+  /** A card name typed for a prompt that takes any (anyName). */
+  text?: string
 }
 
 export interface LogLine {

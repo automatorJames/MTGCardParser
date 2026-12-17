@@ -13,6 +13,7 @@ export function PromptBox() {
   const prefs = useDuel((s) => s.prefs)
   const actions = useDuelActions()
   const [number, setNumber] = useState<number | null>(null)
+  const [typed, setTyped] = useState('')
 
   if (!prompt) {
     const waitingFor = view && !view.over ? view.players.find((p) => p.id === view.priorityPlayer) : undefined
@@ -102,6 +103,13 @@ export function PromptBox() {
           <div className="prompt-choices">
             {(prompt.choices ?? []).map((c, i) => <button key={i} onClick={() => actions.chooseIndex(i)}><RulesLine text={c} /></button>)}
           </div>
+          {prompt.anyName && (
+            <form className="prompt-name" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) { actions.chooseName(typed.trim()); setTyped('') } }}>
+              <input list="prompt-name-seen" placeholder="Or type any card name" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
+              <datalist id="prompt-name-seen">{(prompt.choices ?? []).map((c) => <option key={c} value={c} />)}</datalist>
+              <button className="primary" type="submit" disabled={!typed.trim()}>Name it</button>
+            </form>
+          )}
         </div>
       )
     case 'number': {

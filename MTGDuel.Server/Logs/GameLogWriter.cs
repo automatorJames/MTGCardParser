@@ -15,7 +15,7 @@ public sealed record GameHeader(int Version, string MatchId, int GameNumber, int
     IReadOnlyList<int> TapsForManaByHand = null);
 
 /// <summary>An engine response exactly as given, so a replay can give it again.</summary>
-public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> Targets = null, IReadOnlyList<int> Objects = null, IReadOnlyList<BlockOption> Blocks = null, bool Yes = false, int Number = 0, bool Cancel = false)
+public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> Targets = null, IReadOnlyList<int> Objects = null, IReadOnlyList<BlockOption> Blocks = null, bool Yes = false, int Number = 0, bool Cancel = false, string Text = null)
 {
     public static RecordedResponse From(DecisionResponse r) => new(
         r.Index,
@@ -24,7 +24,8 @@ public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> T
         r.Blocks?.Select(x => new BlockOption(x.Blocker.Value, x.Attacker.Value)).ToList(),
         r.Yes,
         r.Number,
-        r.Cancel);
+        r.Cancel,
+        r.Text);
 
     public DecisionResponse ToResponse() => new(
         Index,
@@ -33,7 +34,8 @@ public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> T
         Blocks?.Select(x => (new ObjectId(x.Blocker), new ObjectId(x.Attacker))).ToImmutableList(),
         Yes,
         Number,
-        Cancel: Cancel);
+        Cancel: Cancel,
+        Text: Text);
 }
 
 /// <summary>

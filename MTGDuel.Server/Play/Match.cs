@@ -326,6 +326,8 @@ public sealed class Match
                 {
                     // Start already asks for decisions (mulligans), which hand the seats the game before it's returned here.
                     _game = Game.Start(decks, order, seed, startingLife: _setup.StartingLife, mulligans: _setup.Mulligans);
+                    // "Name a nonland card": any card the server knows may be named, not only those seen.
+                    _game.CardNamed = _catalog.Definition;
                     _game.TapsForManaByHand = header.TapsForManaByHand.Select(p => new PlayerId(p)).ToImmutableHashSet();
                     _game.Run(_settings.MaxTurns);
                     break;
@@ -496,6 +498,8 @@ public sealed class Match
                 var offered = chosen is null ? null : now.Actions?.FirstOrDefault(x => x.Kind == chosen.Kind && x.Object == chosen.Object && x.Text == chosen.Text
                     && x.Alternative == chosen.Alternative && x.AbilityIndex == chosen.AbilityIndex && x.Face == chosen.Face && x.Back == chosen.Back);
                 return offered is null ? null : response with { Index = offered.Index };
+            case "choose" when response.Text is not null:
+                return now.AnyName is not null ? response : null;
             case "choose":
                 var choice = was.Choices?.ElementAtOrDefault(response.Index);
                 var at = choice is null || now.Choices is null ? -1 : now.Choices.ToList().IndexOf(choice);
@@ -835,7 +839,7 @@ public sealed class Match
             "attackers" or "bottom" => r.Objects is { Count: > 0 } objects ? string.Join(", ", objects.Select(Name)) : "none",
             "blockers" => r.Blocks is { Count: > 0 } blocks ? string.Join(", ", blocks.Select(b => $"{Name(b.Blocker)} blocks {Name(b.Attacker)}")) : "no blocks",
             "yesno" or "mulligan" => r.Yes ? "yes" : "no",
-            "choose" => prompt.Choices?.ElementAtOrDefault(r.Index) ?? $"choice {r.Index}",
+            "choose" => r.Text ?? prompt.Choices?.ElementAtOrDefault(r.Index) ?? $"choice {r.Index}",
             "number" => r.Number.ToString(),
             _ => System.Text.Json.JsonSerializer.Serialize(r, EventJson.Options),
         };

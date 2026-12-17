@@ -152,14 +152,15 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         return await Await(match, seat, assistant, Math.Clamp(waitSeconds, 1, 120));
     }
 
-    [McpServerTool(Name = "decide"), Description("Playtesting only: answers the decision with this seq, then waits for the next one and returns it (or says to stop). Give the field the decision asks for: index (action, choose), picks (targets, bottom, attackers, blockers: the pick numbers listed), yes (mulligan: true keeps; yes/no), number, or cancel (back out of a spell's targets).")]
+    [McpServerTool(Name = "decide"), Description("Playtesting only: answers the decision with this seq, then waits for the next one and returns it (or says to stop). Give the field the decision asks for: index (action, choose), picks (targets, bottom, attackers, blockers: the pick numbers listed), yes (mulligan: true keeps; yes/no), number, name (a card name, where a choose decision takes any), or cancel (back out of a spell's targets).")]
     public async Task<string> Decide(
         [Description("The decision's seq, as listed.")] long seq,
         [Description("The option's index (action, choose).")] int? index = null,
         [Description("The pick numbers chosen (targets, bottom, attackers, blockers).")] int[] picks = null,
         [Description("Yes or no (mulligan: true keeps the hand).")] bool? yes = null,
         [Description("The number chosen (number).")] int? number = null,
-        [Description("Back out of the spell or ability whose targets are being chosen.")] bool cancel = false)
+        [Description("Back out of the spell or ability whose targets are being chosen.")] bool cancel = false,
+        [Description("A card name, for a choose decision that takes any card's name (\"Name a nonland card\").")] string name = null)
     {
         var (match, seat) = Current();
         var assistant = Playtester(match, seat);
@@ -168,7 +169,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
             return "That decision isn't pending any more (the player may have answered it).\n" + await Await(match, seat, assistant, 30);
         try
         {
-            human.Answer(PlaytestText.Answer(prompt, index, picks, yes, number, cancel));
+            human.Answer(PlaytestText.Answer(prompt, index, picks, yes, number, cancel, name));
         }
         catch (ArgumentException ex)
         {
