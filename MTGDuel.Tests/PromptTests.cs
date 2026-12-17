@@ -179,6 +179,34 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
     }
 
+    /// <summary>Well of Knowledge and three Islands in play, in the player's own draw step or upkeep (engine round 920).</summary>
+    (Game Game, MTGDuel.Server.Play.StopPolicy Policy) WithWellOfKnowledge(Step step)
+    {
+        var island = corpus.Catalog.Definition("Island");
+        var deck = new Deck("A", Enumerable.Repeat(island, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        Put(game, corpus.Catalog.Definition("Well of Knowledge"), Zone.Battlefield);
+        foreach (var _ in Enumerable.Range(0, 3))
+            Put(game, island, Zone.Battlefield);
+        game.Emit(new StepBegan(step, P0));
+        return (game, new MTGDuel.Server.Play.StopPolicy());
+    }
+
+    [Fact]
+    public void Well_of_knowledge_stops_in_the_players_draw_step()
+    {
+        var (game, policy) = WithWellOfKnowledge(Step.Draw);
+        Assert.Contains(game.LegalActions(P0).OfType<ActivateAbility>(), a => a.Text.Contains("Draw a card", StringComparison.OrdinalIgnoreCase));
+        Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    [Fact]
+    public void Well_of_knowledge_doesnt_stop_in_the_upkeep()
+    {
+        var (game, policy) = WithWellOfKnowledge(Step.Upkeep);
+        Assert.True(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
     /// <summary>Psychatog attacking, blockers declared, cards in hand to discard to it.</summary>
     (Game Game, MTGDuel.Server.Play.StopPolicy Policy) AfterBlocks(bool attacking, params string[] inHand)
     {

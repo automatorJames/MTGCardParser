@@ -133,7 +133,10 @@ public static class Restraint
         if (hand.Count != 1 || state.Object(hand[0]) is not { Card.IsLand: true })
             return false;
         var lands = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand);
-        return lands >= MostManaWanted(state, me);
+        // Nor while it could still draw something it couldn't cast: a player knows their own deck (three Plains left by Pox,
+        // Eternal Dragon's seven mana still in the library).
+        var costliest = state.Player(me).Library.Select(state.Object).Where(x => x is { Card.IsLand: false }).Select(x => x.Card.ManaCost.ManaValue).DefaultIfEmpty(0).Max();
+        return lands >= MostManaWanted(state, me) && lands >= costliest;
     }
 
     /// <summary>

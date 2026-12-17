@@ -75,7 +75,20 @@ public sealed class StopPolicy
         // other side (Psychatog discarding after it's blocked), whatever the stops say, when they have something to do.
         if (state.Step == Step.DeclareBlockers && !onlyPass && state.Battlefield.Any(x => x.Controller == me && (x.Attacking || x.Blocking is not null)))
             return false;
+        // An ability that can be activated only during this step ("any player may activate this ability but only during
+        // their draw step", Well of Knowledge): a stop here whatever the stops say, or it could never be used.
+        if (decision.Options.OfType<ActivateAbility>().Any(a => OnlyDuring(state, a)))
+            return false;
         return !Settings.StopsAt(state.Step, state.ActivePlayer == me) || Settings.SkipWhenNothingToDo && onlyPass;
+    }
+
+    static bool OnlyDuring(GameState state, ActivateAbility action)
+    {
+        if (state.Object(action.Source) is not { } source || Views.Prompts.IsManaAbility(state, action))
+            return false;
+        var abilities = Characteristics.AbilitiesOf(state, source);
+        return action.Index + 1 < abilities.Count && abilities[action.Index] is MTGRulesIR.Model.ActivatedAbility
+            && abilities[action.Index + 1] is MTGRulesIR.Model.ActivationLimits { Timings: var timings } && timings.Any(t => t.Kind == "During");
     }
 
     /// <summary>After any answer to a <see cref="ChooseAction"/>: what the player saw, and whether they did something (and so want priority back).</summary>
