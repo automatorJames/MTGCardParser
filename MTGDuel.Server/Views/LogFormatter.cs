@@ -92,6 +92,11 @@ public static class LogFormatter
             ZoneMoved z when Public(z.From) && z.To == Zone.Battlefield => (null, null, null),
             // From a graveyard (Ill-Gotten Gains, Regrowth): public until then, so named.
             ZoneMoved z when z.From == Zone.Graveyard && z.To == Zone.Hand => ("zone", $"{Obj(z.Object)} was returned to {Owner(z.Object)} hand from {Owner(z.Object)} graveyard", Ids(z.Object)),
+            // A revealed card taken from a library into a hand (Goblin Ringleader, Goblin Matron): public, so named. (A card
+            // drawn or found unrevealed isn't said here.)
+            ZoneMoved z when z.From == Zone.Library && z.To == Zone.Hand && log is not null
+                && log.Take(Math.Min(index, log.Count)).Reverse().Take(40).OfType<Revealed>().Any(r => r.To is null && r.Objects.Contains(z.Object))
+                => ("zone", $"{Obj(z.Object)} was put into {Owner(z.Object)} hand from {Owner(z.Object)} library", Ids(z.Object)),
             // Exile is a zone move like any other (the engine has no separate event for it): from the battlefield it's
             // said plainly, from elsewhere with where it was ("exiled from Bot's graveyard", the top of a library).
             ZoneMoved z when z.To == Zone.Exile => ("zone", $"{Obj(z.Object)} was exiled" + z.From switch

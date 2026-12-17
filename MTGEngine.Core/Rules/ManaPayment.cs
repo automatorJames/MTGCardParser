@@ -12,7 +12,7 @@ public static class ManaPayment
     /// What a payment is for: a spell, an ability of a permanent, or a special action (<see cref="Foretell"/>,
     /// <see cref="TurnFaceUp"/> with the permanent as <c>Activating</c>, <see cref="UnlockDoor"/>).
     /// </summary>
-    public sealed record Purpose(GameObject Spell = null, GameObject Activating = null, string Special = null, Effect Ability = null);
+    public sealed record Purpose(GameObject Spell = null, GameObject Activating = null, string Special = null, Effect Ability = null, bool TapsItself = false);
 
     /// <summary>What paying a cumulative upkeep cost is recorded as, for mana that may only be spent on that.</summary>
     public const string CumulativeUpkeep = "CumulativeUpkeep";
@@ -610,6 +610,10 @@ public static class ManaPayment
                     sources.Add(new Source(card, [null], Delve: true));
         }
 
+        // "{1}, {T}: tap target land" (Rishadan Port): a permanent tapped to activate the ability can't also be tapped for
+        // its mana.
+        if (purpose is { TapsItself: true, Activating: { } tapping })
+            sources.RemoveAll(x => x.Id == tapping.Id);
         return sources.ToImmutableList();
     }
 

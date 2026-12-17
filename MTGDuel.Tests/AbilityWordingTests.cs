@@ -133,6 +133,23 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.EndsWith("hand from " + game.State.Player(P1).Name + "'s graveyard", line.Text);
     }
 
+    // Engine round 933: a revealed card taken from a library into a hand (Goblin Ringleader) is said; one drawn isn't.
+    [Fact]
+    public void A_revealed_card_put_into_a_hand_from_a_library_is_logged()
+    {
+        var game = Started();
+        var bears = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P1, Zone.Library);
+        var hidden = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P1, Zone.Library);
+        game.Emit(new Revealed([bears]));
+        game.MoveToZone(bears, Zone.Hand);
+        var log = game.Log.ToList();
+        var line = LogFormatter.Format(log.Count - 1, log[^1], game.State, P0, false, log: log);
+        Assert.Contains("Grizzly Bears was put into " + game.State.Player(P1).Name + "'s hand from", line.Text);
+        game.MoveToZone(hidden, Zone.Hand);
+        log = game.Log.ToList();
+        Assert.Null(LogFormatter.Format(log.Count - 1, log[^1], game.State, P0, false, log: log)?.Text);
+    }
+
     // Engine round 931: a permanent phasing out (Vision Charm on Mishra's Factory) or in is said.
     [Fact]
     public void Phasing_is_logged()

@@ -1726,7 +1726,7 @@ public sealed partial class Game
                         return false;
                     break;
                 case PayMana mana:
-                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect, player), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: source, Ability: effect)))
+                    if (State.Player(player).Energy < EnergyIn(mana) || !ManaPayment.CanPay(State, player, ActivationCost(source, mana, effect, player), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: source, Ability: effect, TapsItself: costs.Any(c => c is TapSelf))))
                         return false;
                     break;
                 // "Pay 1 life" as a cost, bare or as "{t}, pay 1 life:" lowers it.
@@ -2570,7 +2570,7 @@ public sealed partial class Game
         {
             xInCost = true;
             var minX = Characteristics.AbilitiesOf(State, obj).ElementAtOrDefault(index + 1) is ActivationLimits xl && xl.Timings.Any(t => t.Kind == "XCantBeZero") ? 1 : 0;
-            var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect));
+            var most = ManaPayment.MaxX(State, player, open, new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect, TapsItself: ability.Costs.Any(c => c is TapSelf)));
             // "{x}…, exile x creature cards from your graveyard": no more than there are cards to exile.
             if (costsPaid.OfType<ActionCost>().Select(c => c.Action).OfType<Exile>().FirstOrDefault(e => e.Objects is ObjectSelector { Quantifier: Quantifier.Count, Count: Variable }) is { Objects: ObjectSelector exiling })
                 most = Math.Min(most, Resolver.Objects(exiling with { Quantifier = Quantifier.All, Count = null },
@@ -2611,7 +2611,7 @@ public sealed partial class Game
                 case PayMana mana:
                     if (EnergyIn(mana) is > 0 and var energy)
                         Emit(new EnergyChanged(player, -energy));
-                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect)))
+                    if (!Pay(player, ActivationCost(obj, mana, ability.Effect, player, targets ?? []).WithX(x), convoke: convoke, purpose: new ManaPayment.Purpose(Activating: obj, Ability: ability.Effect, TapsItself: ability.Costs.Any(c => c is TapSelf))))
                         return;
                     spentColors = (spentColors ?? []).Union(_lastSpent.Colored.Where(c => c.Value > 0).Select(c => c.Key));
                     spentToActivate = spentToActivate is null ? _lastSpent : With(spentToActivate, _lastSpent);
