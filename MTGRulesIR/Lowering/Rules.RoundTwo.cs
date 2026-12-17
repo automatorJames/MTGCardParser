@@ -437,8 +437,28 @@ public sealed partial class Lowerer
             return new Lasting(Seq([.. steps.Skip(1)]), lasts);
         if (steps.Count > 1 && steps[0] is LeadIn { If: { } leading })
             return new Conditional(leading, Seq([.. steps.Skip(1)]));
+        // "Gets +1/+1 and becomes the color of your choice until end of turn": the duration said last covers the buffs
+        // before it that have none (a one-shot buff never lasts forever).
+        if (steps.Count > 1 && DurationOfBuff(steps[^1]) is { } shared)
+            for (var i = 0; i < steps.Count - 1; i++)
+                steps[i] = steps[i] switch
+                {
+                    Pump { Duration: null } pump => pump with { Duration = shared },
+                    BecomesAspect { Duration: null } becomes => becomes with { Duration = shared },
+                    Animate { Duration: null } animate => animate with { Duration = shared },
+                    var step => step,
+                };
         return steps.Count == 1 ? steps[0] : new Sequence(steps);
     }
+
+    static Duration DurationOfBuff(Effect effect) =>
+        effect switch
+        {
+            Pump { Duration: UntilPhase until } => until,
+            BecomesAspect { Duration: UntilPhase until } => until,
+            Animate { Duration: UntilPhase until } => until,
+            _ => null,
+        };
 
     /// <summary>Runs <paramref name="body"/> with <paramref name="subject"/> (a glyph, possibly null) as the clause's subject.</summary>
     IrNode WithSubject(LoweringContext ctx, object subject, Func<IrNode> body)

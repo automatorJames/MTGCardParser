@@ -58,7 +58,8 @@ public sealed class EngineRoundNineHundredTwentyTests
     public void A_last_land_stays_in_hand_with_lands_for_everything_in_the_library()
     {
         var game = Started((Cards.Basic("Plains"), 20), (Cards.Vanilla("Bear", "{1}{W}", 2, 2), 4));
-        foreach (var _ in Enumerable.Range(0, 3))
+        // (Two lands to spare beyond the two-drops: engine round 926.)
+        foreach (var _ in Enumerable.Range(0, 4))
             Put(game, Cards.Basic("Plains"));
         Put(game, Cards.Basic("Plains"), Zone.Hand);
         Assert.True(Restraint.HoldLastLand(game.State, P0));

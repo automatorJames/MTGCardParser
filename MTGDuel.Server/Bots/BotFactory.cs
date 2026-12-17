@@ -57,13 +57,15 @@ public static class BotFactory
         bool Flag(string key, bool fallback) => own.TryGetValue(key, out var v) ? v is "1" or "true" or "True" : fallback;
 
         HeuristicAgent Heuristic(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true));
+        // The bot's own decisions hold back as the search's candidates do; its rollouts stay quick.
+        HeuristicAgent Restrained(int s) => new(s, instantChance: Real("instants", 0.25), abilityChance: Real("abilities", 0.08), extraAttackerChance: Real("extra", 0.1), mulligan: Flag("mulligan", true), restrain: true);
         var decks = formatDecks is { Count: > 0 } ? new DeckModel(formatDecks) : null;
         var threads = Whole("threads", 0);
         return spec.Kind switch
         {
             "random" => new RandomAgent(seed),
-            "heuristic" => Heuristic(seed),
-            "search" => new SearchAgent(Heuristic(seed), new SearchOptions(
+            "heuristic" => Restrained(seed),
+            "search" => new SearchAgent(Restrained(seed), new SearchOptions(
                 Rollouts: Whole("rollouts", 24), Horizon: Whole("horizon", 1), Seed: seed, RolloutPolicy: Heuristic, Decks: decks,
                 Parallelism: threads > 0 ? threads : null, HoldTricks: true, HoldInstants: true)),
             "tree" => new TreeSearchAgent(Heuristic(seed), new TreeSearchOptions(

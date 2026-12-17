@@ -22,7 +22,7 @@ namespace MTGEngine.Agents.Heuristics;
 /// </list>
 /// Seeded and a little random, so rollouts from the same position differ.
 /// </summary>
-public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false) : IDecisionMaker
+public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double abilityChance = 0.08, double extraAttackerChance = 0.1, bool castByRole = true, double yesChance = 1, bool chooseLands = true, bool abilitiesByRole = true, bool mulligan = true, bool fetchLands = true, bool animateLands = true, bool ramp = true, bool skipEmptyReanimation = true, double removalWorth = 0, bool combatTricks = false, bool nameCards = true, bool discardOutlets = true, bool scalingLands = true, bool mulliganColors = false, bool curve = false, bool restrain = false) : IDecisionMaker
 {
     readonly Random _rng = new(seed);
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
@@ -31,7 +31,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     public DecisionResponse Decide(GameState state, Decision decision) =>
         decision switch
         {
-            ChooseAction action => Act(state, action),
+            ChooseAction action => restrain ? Restrained(state, action) : Act(state, action),
             ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
             ChooseTargets { Prompt: "Separate into piles: choose the cards of the first pile" } piles => DecisionResponse.Of(FirstPile(state, piles)),
             ChooseTargets targets => DecisionResponse.Of(Targets(state, targets)),
@@ -44,6 +44,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
             ChooseOne name when nameCards && name.Prompt.EndsWith("CardName") && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
             ChooseOne color when color.Prompt == "Choose a Color" && ShieldColor(state, color) is { } shield => DecisionResponse.Choose(shield),
+            ChooseOne guard when guard.Prompt == "Choose what to have protection from" => DecisionResponse.Choose(GuardAgainst(state, guard)),
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
             // first, as the engine stacked them before it asked; a random order might undo a pump before a fight.
             ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => DecisionResponse.Choose(order.Options.Count - 1),
@@ -51,6 +52,26 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseNumber number => new DecisionResponse(Number: number.Max),
             _ => new DecisionResponse(),
         };
+
+    /// <summary>
+    /// With <c>restrain</c> (a bot's own decisions, not its rollouts'): <see cref="Act"/> among the actions a sensible player
+    /// wouldn't hold back from, as the search's candidates are (Worthy Cause sacrificing an unthreatened creature in the
+    /// draw step, a free redirect shield with nothing coming).
+    /// </summary>
+    DecisionResponse Restrained(GameState state, ChooseAction action)
+    {
+        var me = action.Player;
+        var kept = Enumerable.Range(0, action.Options.Count).Where(i => action.Options[i] switch
+        {
+            PassPriority => true,
+            ActivateAbility a when Restraint.Pointless(state, me, a) => false,
+            var x => !Restraint.SacrificesForLife(state, me, x) && !Restraint.FindsNothing(state, me, x) && !Restraint.RitualForNothing(state, me, x),
+        }).ToList();
+        if (kept.Count == action.Options.Count || kept.Count == 0)
+            return Act(state, action);
+        var response = Act(state, action with { Options = [.. kept.Select(i => action.Options[i])] });
+        return response with { Index = kept[Math.Clamp(response.Index, 0, kept.Count - 1)] };
+    }
 
     DecisionResponse Act(GameState state, ChooseAction action)
     {
@@ -680,6 +701,28 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         return Enumerable.Range(0, choose.Options.Count)
             .Select(i => (Index: i, Weight: Colors.OfName(choose.Options[i]) is { } c ? weights.GetValueOrDefault(c) : 0))
             .Where(x => x.Weight > 0).OrderByDescending(x => x.Weight).Select(x => (int?)x.Index).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// What to have protection from ("protection from artifacts or from the color of your choice", Apostle's Blessing): what the
+    /// opponents' spells and abilities on the stack are, the latest first (a color of theirs, or artifacts for an artifact's);
+    /// else the first option, the colors coming likeliest wanted first.
+    /// </summary>
+    static int GuardAgainst(GameState state, ChooseOne choose)
+    {
+        foreach (var item in state.Stack.Reverse().Where(x => x.Controller != choose.Player))
+        {
+            if ((item.Spell ?? item.Source) is not { } id || state.Object(id) is not { } from)
+                continue;
+            var traits = from.Zone == Core.Zone.Battlefield ? Characteristics.Of(state, from) : null;
+            IEnumerable<Color> colors = traits is not null ? traits.Colors : from.Card.Colors;
+            for (var i = 0; i < choose.Options.Count; i++)
+                if (Colors.OfName(choose.Options[i]) is { } c && colors.Contains(c))
+                    return i;
+            if ((traits is not null ? traits.Types.Contains("Artifact") : from.Card.Types.Contains("Artifact")) && choose.Options.ToList().FindIndex(x => x.StartsWith("Artifact", StringComparison.OrdinalIgnoreCase)) is >= 0 and var artifacts)
+                return artifacts;
+        }
+        return 0;
     }
 
     /// <summary>The names a card may be named by: its own, and for a split or two-faced card each face's ("Fire", "Ice").</summary>

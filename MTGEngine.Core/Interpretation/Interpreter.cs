@@ -4114,6 +4114,13 @@ public static class Interpreter
                         var put = cards.ToImmutableList();
                         Execute(search.Placement, ctx with { Controller = searcher, Acting = searcher, Affected = put, Last = put });
                     }
+                // "Then shuffle and put that card on top": the found card goes onto the shuffled library, not into the shuffle.
+                else if (search.Placement is not null && search.Ending is Shuffle
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(search.Placement).OfType<ChangeZone>().Any(x => x.To?.Zone == nameof(Zone.Library)))
+                {
+                    ctx = Execute(search.Ending, ctx);
+                    return Execute(search.Placement, ctx);
+                }
                 else if (search.Placement is not null)
                     ctx = Execute(search.Placement, ctx);
                 else

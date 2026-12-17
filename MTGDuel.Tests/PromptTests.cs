@@ -11,6 +11,7 @@ namespace MTGDuel.Tests;
 public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
 {
     static readonly PlayerId P0 = new(0);
+    static readonly PlayerId P1 = new(1);
     static readonly ImmutableList<TargetRef> Candidates = [TargetRef.Of(new PlayerId(1)), TargetRef.Of(new ObjectId(7))];
 
     static ChooseTargets Targets(bool cancelable) => new(P0, "Choose a target", Candidates, 1, 1, new ObjectId(3), null, cancelable);
@@ -244,6 +245,64 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
     {
         var (game, policy) = AfterBlocks(true);
         Assert.True(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    // Engine round 926: attackers declared on the player's own turn, Parallax Wave ready to exile a blocker; Eternal
+    // Dragon's upkeep-only return from the graveyard.
+
+    (Game Game, MTGDuel.Server.Play.StopPolicy Policy) AfterAttacking(bool attacking, bool wave)
+    {
+        var plains = corpus.Catalog.Definition("Plains");
+        var deck = new Deck("A", Enumerable.Repeat(plains, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        var bear = Put(game, corpus.Catalog.Definition("Grizzly Bears"), Zone.Battlefield);
+        if (wave)
+        {
+            var parallax = Put(game, corpus.Catalog.Definition("Parallax Wave"), Zone.Battlefield);
+            game.Emit(new CountersChanged(parallax, "fade", 3));
+        }
+        var blocker = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(blocker, corpus.Catalog.Definition("Grizzly Bears"), P1, P1, Zone.Hand)));
+        game.MoveToZone(blocker, Zone.Battlefield, P1);
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.Emit(new StepBegan(Step.DeclareAttackers, P0));
+        if (attacking)
+            game.Emit(new AttackersDeclared(P0, [bear]));
+        return (game, new MTGDuel.Server.Play.StopPolicy());
+    }
+
+    [Fact]
+    public void After_attacking_a_player_with_something_to_do_keeps_priority_before_blocks()
+    {
+        var (game, policy) = AfterAttacking(attacking: true, wave: true);
+        Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Without_an_attack_or_anything_to_do_the_attack_step_is_passed(bool attacking, bool wave)
+    {
+        var (game, policy) = AfterAttacking(attacking, wave);
+        Assert.True(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    [Theory]
+    [InlineData(Step.Upkeep, false)]
+    [InlineData(Step.Draw, true)]
+    public void Eternal_dragon_stops_in_the_upkeep_with_the_mana_to_return_it(Step step, bool passed)
+    {
+        var plains = corpus.Catalog.Definition("Plains");
+        var deck = new Deck("A", Enumerable.Repeat(plains, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        var dragon = Put(game, corpus.Catalog.Definition("Eternal Dragon"), Zone.Graveyard);
+        Put(game, corpus.Catalog.Definition("Ancient Tomb"), Zone.Battlefield);
+        foreach (var _ in Enumerable.Range(0, 3))
+            Put(game, plains, Zone.Battlefield);
+        game.Emit(new StepBegan(step, P0));
+        var options = game.LegalActions(P0);
+        Assert.Equal(!passed, options.OfType<ActivateAbility>().Any(a => a.Source == dragon));
+        Assert.Equal(passed, new MTGDuel.Server.Play.StopPolicy().AutoPass(game.State, new ChooseAction(P0, options)));
     }
 
     [Fact]

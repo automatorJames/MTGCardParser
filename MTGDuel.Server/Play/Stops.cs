@@ -75,6 +75,10 @@ public sealed class StopPolicy
         // other side (Psychatog discarding after it's blocked), whatever the stops say, when they have something to do.
         if (state.Step == Step.DeclareBlockers && !onlyPass && state.Battlefield.Any(x => x.Controller == me && (x.Attacking || x.Blocking is not null)))
             return false;
+        // Attackers declared on the player's own turn: the moment before blocks to remove a blocker or pump an attacker
+        // (Parallax Wave exiling the creatures that could block), whatever the stops say, when they have something to do.
+        if (state.Step == Step.DeclareAttackers && state.ActivePlayer == me && !onlyPass && state.Battlefield.Any(x => x.Controller == me && x.Attacking))
+            return false;
         // An ability that can be activated only during this step ("any player may activate this ability but only during
         // their draw step", Well of Knowledge): a stop here whatever the stops say, or it could never be used.
         if (decision.Options.OfType<ActivateAbility>().Any(a => OnlyDuring(state, a)))
@@ -87,7 +91,9 @@ public sealed class StopPolicy
         if (state.Object(action.Source) is not { } source || Views.Prompts.IsManaAbility(state, action))
             return false;
         var abilities = Characteristics.AbilitiesOf(state, source);
-        return action.Index + 1 < abilities.Count && abilities[action.Index] is MTGRulesIR.Model.ActivatedAbility
+        // (A card's ability from the graveyard, Eternal Dragon's "return this card from your graveyard to your hand. activate
+        // only during your upkeep", is a ZoneAbility.)
+        return action.Index + 1 < abilities.Count && abilities[action.Index] is MTGRulesIR.Model.ActivatedAbility or ZoneAbility
             && abilities[action.Index + 1] is MTGRulesIR.Model.ActivationLimits { Timings: var timings } && timings.Any(t => t.Kind == "During");
     }
 

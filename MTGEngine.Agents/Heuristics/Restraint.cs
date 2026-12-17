@@ -124,8 +124,8 @@ public static class Restraint
 
     /// <summary>
     /// Whether to keep the land in hand rather than play it: it's the player's last card, and the mana it already has
-    /// covers everything its permanents could spend mana on (their abilities, a locked door), so the land adds nothing
-    /// this turn but an empty hand.
+    /// covers everything its permanents could spend mana on (their abilities, a locked door), the costliest card left in its
+    /// library and the flashback in its graveyard, with two to spare, so the land adds nothing this turn but an empty hand.
     /// </summary>
     public static bool HoldLastLand(GameState state, PlayerId me)
     {
@@ -136,7 +136,13 @@ public static class Restraint
         // Nor while it could still draw something it couldn't cast: a player knows their own deck (three Plains left by Pox,
         // Eternal Dragon's seven mana still in the library).
         var costliest = state.Player(me).Library.Select(state.Object).Where(x => x is { Card.IsLand: false }).Select(x => x.Card.ManaCost.ManaValue).DefaultIfEmpty(0).Max();
-        return lands >= MostManaWanted(state, me) && lands >= costliest;
+        // Nor while a card in its graveyard could be cast again for more (Reckless Charge's flashback {2}{r}).
+        var flashback = state.Player(me).Graveyard.Select(state.Object).Where(x => x is not null)
+            .SelectMany(x => x.Card.Abilities.OfType<KeywordLine>().SelectMany(k => k.Keywords))
+            .Where(k => k.Keyword == "Flashback" && k.Cost is PayMana).Select(k => ManaCost.Parse(string.Concat(((PayMana)k.Cost).Symbols)).ManaValue)
+            .DefaultIfEmpty(0).Max();
+        // And with two lands to spare: a land more is a second spell in a turn (two Mountains and a deck of one- and two-drops).
+        return lands >= Math.Max(MostManaWanted(state, me), Math.Max(costliest, flashback)) + 2;
     }
 
     /// <summary>
@@ -190,6 +196,12 @@ public static class Restraint
         // creature tapped, and nothing stopped.
         if (effect is Pump { Power: null, Toughness: null, Remove: false, Keywords: { Count: > 0 } keywords } && keywords.All(k => ShieldKeywords.Contains(k.Keyword))
             && !UnderThreat(state, me))
+            return true;
+        // A redirection or prevention shield with nothing coming (Nomads en-Kor in response to an artifact spell), or with one of
+        // its own already waiting on the stack or set up: another does nothing, and a free one would be activated forever.
+        if (effect is RedirectDamage or PreventDamage
+            && (!UnderThreat(state, me) || state.Stack.Any(x => x.Controller == me && x.Source == source.Id && x.AbilityIndex == action.Index)
+                || state.ShieldList.Any(x => x.Controller == me && x.Source == source.Id)))
             return true;
         // A creature land animated on its own turn when it can't attack: summoning sick (Mishra's Factory played this turn),
         // or with attackers already declared.
