@@ -222,6 +222,16 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void A_card_put_into_a_graveyard_from_a_hand_is_named_unless_discarded()
+    {
+        // Gifts Ungiven's pile: said; a discard is told by its own line, so the move isn't told again.
+        var (game, _, _, _, theirs) = ShelteredByGhosts();
+        var moved = new ZoneMoved(theirs, Zone.Hand, Zone.Graveyard, P1);
+        Assert.Matches("^Grizzly Bears was put into .+'s graveyard from .+'s hand$", LogFormatter.Format(1, moved, game.State, P0, false, null, Step.Main1, [new Passed(P0), moved])!.Text);
+        Assert.Null(LogFormatter.Format(1, moved, game.State, P0, false, null, Step.Main1, [new Discarded(P1, theirs), moved])?.Text);
+    }
+
+    [Fact]
     public void An_attack_with_its_defenders_is_saved_whole()
     {
         var (_, _, _, ours, theirs) = ShelteredByGhosts();

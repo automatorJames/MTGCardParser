@@ -537,6 +537,10 @@ public static class Reducer
                 var owner = next.Player(obj.Owner);
                 if (obj.Zone is Zone.Library or Zone.Hand or Zone.Graveyard or Zone.Exile)
                     next = next.WithPlayer(owner.WithZoneList(obj.Zone, owner.ZoneList(obj.Zone).Remove(obj.Id)));
+                // A copy of a spell, gone once it resolved (to a graveyard, where it ceases): what it was stays known (a storm
+                // copy of Grapeshot named in the damage it dealt).
+                if (obj.IsToken && obj.Zone != Zone.Battlefield && next.LastKnown?.ContainsKey(obj.Id) != true)
+                    next = next with { LastKnown = (next.LastKnown ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
                 return next with { Objects = next.Objects.Remove(obj.Id) };
             }
 

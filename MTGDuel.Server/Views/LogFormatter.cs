@@ -132,6 +132,10 @@ public static class LogFormatter
             ZoneMoved z when Public(z.From) && z.To == Zone.Battlefield => (null, null, null),
             // From a graveyard (Ill-Gotten Gains, Regrowth): public until then, so named.
             ZoneMoved z when z.From == Zone.Graveyard && z.To == Zone.Hand => ("zone", $"{Obj(z.Object)} was returned to {Owner(z.Object)} hand from {Owner(z.Object)} graveyard", Ids(z.Object)),
+            // From a hand into a graveyard other than by discarding (Gifts Ungiven's pile): public from then on, so named.
+            ZoneMoved z when z.From == Zone.Hand && z.To == Zone.Graveyard
+                && log is not null && !log.Take(Math.Min(index, log.Count)).Reverse().Take(20).OfType<Discarded>().Any(d => d.Card == z.Object)
+                => ("zone", $"{Obj(z.Object)} was put into {Owner(z.Object)} graveyard from {Owner(z.Object)} hand", Ids(z.Object)),
             // From a graveyard into a library (Jötun Grunt's cumulative upkeep, Gaea's Blessing): public until then, so named.
             ZoneMoved z when z.From == Zone.Graveyard && z.To == Zone.Library
                 => ("zone", $"{Obj(z.Object)} was put into {Owner(z.Object)} library from {Owner(z.Object)} graveyard", Ids(z.Object)),
