@@ -470,7 +470,7 @@ public static class Interpreter
                 foreach (var chooser in several ? askable : askable.Take(1).ToImmutableList())
                 {
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
-                    var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, $"You may: {MaySentence(Said(optional, optional.Effect))}")).Yes;
+                    var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, $"You may: {MaySentence(Said(optional, optional.Effect))}") { Source = ctx.Source }).Yes;
                     game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no"));
                     if (yes)
                     {

@@ -36,6 +36,9 @@ public sealed record ChooseBlockers(PlayerId Player, ImmutableList<(ObjectId Blo
 /// <summary>A yes-or-no choice: "you may draw a card".</summary>
 public sealed record YesNo(PlayerId Player, string Prompt) : Decision(Player, Prompt)
 {
+    /// <summary>The object whose ability asks ("you may …" of a trigger or spell), when one does.</summary>
+    public ObjectId? Source { get; init; }
+
     /// <summary>Whether this asks the player to pay a ward cost for their own spell or ability (an interface may pay it for them).</summary>
     public bool Ward { get; init; }
 }

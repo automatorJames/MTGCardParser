@@ -486,6 +486,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // A flash creature whose enters trigger answers a spell or ability ("counter target spell") wastes it cast on its
         // own turn with the stack empty: it waits for something to answer, or the end of the opponent's turn.
         var holdAnswers = state.StackIsEmpty && state.Priority == state.ActivePlayer;
+        var discarding = state.Step == Step.End && state.StackIsEmpty && state.Priority == state.ActivePlayer && state.Player(state.Priority).Hand.Count > 7
+            && options.Any(x => x is CastSpell cast && state.Object(cast.Card)?.Zone == Zone.Hand);
         for (var i = 0; i < options.Count; i++)
         {
             // Mana abilities on their own only float mana that empties: costs tap for mana as they're paid. Not those payment
@@ -497,6 +499,11 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             if (options[i] is ActivateAbility pointless && Heuristics.Restraint.Pointless(state, state.Priority, pointless))
                 continue;
             if (Heuristics.Restraint.DecksItself(state, state.Priority, options[i]))
+                continue;
+            if (Heuristics.Restraint.RitualForNothing(state, state.Priority, options[i]) || Heuristics.Restraint.SacrificesForLife(state, state.Priority, options[i]))
+                continue;
+            // A card it would discard at cleanup is better cast: at its own end step with more cards than it may keep, passing isn't a candidate when a spell is.
+            if (discarding && options[i] is PassPriority)
                 continue;
             if (holdLand && options[i] is PlayLand)
                 continue;

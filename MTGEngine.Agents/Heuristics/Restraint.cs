@@ -210,6 +210,74 @@ public static class Restraint
     /// Search and a flashed-back Deep Analysis with three cards left): it would lose the game to its own draws, now or at
     /// its next draw step.
     /// </summary>
+    /// <summary>
+    /// Whether a "you may … when you do, destroy target room" of the source would only hit the player's own permanents
+    /// (Anthropede with the bot's Defaced Gallery the only room): paying for it then is a loss, so the bot declines.
+    /// </summary>
+    public static bool ReflexOnlyAtOwn(GameState state, PlayerId me, ObjectId source)
+    {
+        if ((state.Object(source) ?? state.LastKnownOf(source)) is not { } obj)
+            return false;
+        foreach (var sequence in obj.Card.Abilities.SelectMany(NodeWalker.Nodes).OfType<Sequence>())
+            for (var i = 0; i + 1 < sequence.Steps.Count; i++)
+                if (sequence.Steps[i] is Optional && sequence.Steps[i + 1] is WhenDone done
+                    && (done.Effect switch { Destroy { Objects: ObjectSelector d } => d, Exile { Objects: ObjectSelector e } => e, _ => null }) is { Quantifier: Quantifier.Target, Filter: { } wanted })
+                {
+                    var hits = state.Battlefield.Where(x => Filters.Matches(state, wanted with { Zone = null }, x, me, source)).ToList();
+                    return hits.All(x => x.Controller == me);
+                }
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a spell or ability that only adds mana (Cabal Ritual) has nothing to spend its mana on: no other card in hand
+    /// castable now with the mana it leaves, and no ability on the board that costs mana.
+    /// </summary>
+    public static bool RitualForNothing(GameState state, PlayerId me, LegalAction action)
+    {
+        if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card } || !(card.IsInstant || card.IsSorcery))
+            return false;
+        var effects = card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Effect>().Where(x => x is not (Sequence or Conditional or Instead)).ToList();
+        if (effects.Count == 0 || !effects.All(x => x is AddMana))
+            return false;
+        var made = effects.OfType<AddMana>().SelectMany(x => x.Options).OfType<ManaAmount>().Select(x => x.Symbols.Count).DefaultIfEmpty(1).Max();
+        var have = ManaPayment.Sources(state, me).Sum(x => x.Total) + state.Player(me).Pool.Total;
+        var cost = card.ManaCost.ManaValue;
+        var after = have - cost + made;
+        var sorcerySpeed = state.IsMainPhase && state.StackIsEmpty && state.ActivePlayer == me;
+        var castable = state.Player(me).Hand.Where(x => x != cast.Card).Select(state.Object)
+            .Any(x => x is { Card: var other } && !other.IsLand && other.ManaCost.ManaValue <= after && other.ManaCost.ManaValue > have - cost
+                && (sorcerySpeed || other.IsInstant || other.Keywords.Contains("Flash")));
+        var abilities = state.Battlefield.Any(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).OfType<ActivatedAbility>().Any(a => a.Costs.Any(c => c is PayMana) && a.Effect is not AddMana));
+        return !castable && !abilities;
+    }
+
+    /// <summary>
+    /// Whether the action sacrifices a creature (other than the source) for nothing but life ("you gain life equal to the
+    /// sacrificed creature's toughness", "target player loses life …") while nothing threatens the creature and the life
+    /// can't win the game (Shaman en-Kor fed to Starlit Sanctum at 17 life).
+    /// </summary>
+    public static bool SacrificesForLife(GameState state, PlayerId me, LegalAction action)
+    {
+        IEnumerable<IrNode> roots = action switch
+        {
+            CastSpell cast when state.Object(cast.Card) is { Card: var card } => card.Abilities.Where(a => a is SpellAbility or AdditionalCost),
+            ActivateAbility activate when state.Object(activate.Source) is { } source && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(activate.Index) is ActivatedAbility ability => [ability],
+            _ => [],
+        };
+        var nodes = roots.SelectMany(NodeWalker.Nodes).ToList();
+        if (!nodes.OfType<Sacrifice>().Any(x => x.Objects is ObjectSelector))
+            return false;
+        var effects = nodes.OfType<Effect>().Where(x => x is not (Sequence or Sacrifice or Conditional or LetVariable)).ToList();
+        if (effects.Count == 0 || !effects.All(x => x is GainLife or LoseLife))
+            return false;
+        var opponent = state.Players.First(p => p.Id != me);
+        var biggest = state.Battlefield.Where(x => x.Controller == me && Characteristics.Of(state, x).IsCreature).Select(x => Characteristics.Of(state, x)).Select(x => Math.Max(x.Power, x.Toughness)).DefaultIfEmpty(0).Max();
+        if (effects.Any(x => x is LoseLife) && opponent.Life <= biggest)
+            return false;
+        return state.Player(me).Life > 5 && !UnderThreat(state, me);
+    }
+
     public static bool DecksItself(GameState state, PlayerId me, LegalAction action)
     {
         var effects = action switch
