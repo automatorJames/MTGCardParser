@@ -62,7 +62,9 @@ def pick_decks(args):
     --tag (all of them) and --any-tag (one of them). Each as (deck id, summary)."""
     if args.library:
         query = "&".join([f"tag={urllib.parse.quote(t)}" for t in args.tag] + [f"any={urllib.parse.quote(t)}" for t in args.any_tag] + ["playable=true"])
-        decks = [(d["id"], d) for d in call("GET", f"{args.duel}/api/library?{query}") if d["mainCount"] >= 40]
+        # Not Commander or Brawl decks: the engine isn't built for that format (no command zone).
+        decks = [(d["id"], d) for d in call("GET", f"{args.duel}/api/library?{query}")
+                 if d["mainCount"] >= 40 and not {"commander", "brawl"} & set(d["tags"])]
     else:
         decks = [("my/" + d["id"], d) for d in call("GET", f"{args.duel}/api/mydecks") if not d["problems"] and d["mainCount"] >= 40]
     if len(decks) < 2:
