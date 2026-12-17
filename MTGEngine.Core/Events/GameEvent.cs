@@ -214,6 +214,12 @@ public sealed record KeywordActionTaken(string Keyword, PlayerId Player, ObjectI
 /// </summary>
 public sealed record CumulativeUpkeepPaid(ObjectId Object, PlayerId Player, bool Paid, ManaPool Spent = null) : GameEvent;
 
+/// <summary>
+/// A player offered "… unless [they] pay" paid or didn't (Daze's "counter target spell unless its controller pays {1}"),
+/// for the log: <paramref name="Cost"/> is the mana asked, null for another kind of cost.
+/// </summary>
+public sealed record UnlessPaidDecided(PlayerId Player, ObjectId? Source, bool Paid, string Cost = null) : GameEvent;
+
 /// <summary>A player searched their library.</summary>
 public sealed record LibrarySearched(PlayerId Player) : GameEvent;
 

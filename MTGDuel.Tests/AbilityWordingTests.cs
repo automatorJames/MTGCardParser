@@ -108,6 +108,18 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.DoesNotContain("Stack item", LogFormatter.Format(0, new Countered(item.Id), game.State, P0, true).Text);
     }
 
+    // Engine round 927: "counter target spell unless its controller pays {1}" (Daze) says in the log whether it was paid.
+    [Fact]
+    public void An_unless_payment_is_said_in_the_log()
+    {
+        var game = Started();
+        var bears = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P1, Zone.Battlefield);
+        var paid = LogFormatter.Format(0, new UnlessPaidDecided(P0, bears, true, "{1}"), game.State, P0, true);
+        Assert.EndsWith("paid {1} for Grizzly Bears", paid.Text);
+        Assert.Equal([bears.Value], paid.Objects);
+        Assert.EndsWith("didn't pay the cost", LogFormatter.Format(0, new UnlessPaidDecided(P0, null, false), game.State, P0, true).Text);
+    }
+
     [Fact]
     public void A_split_card_turned_to_its_second_half_to_be_cast_is_still_the_whole_card_in_hand_and_doesnt_transform_in_the_log()
     {

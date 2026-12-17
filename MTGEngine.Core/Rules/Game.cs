@@ -3909,13 +3909,15 @@ public sealed partial class Game
     }
 
     /// <summary>A pending triggered ability as its controller is offered it: its source, and which of its abilities where the source has several among them.</summary>
-    string DescribeTrigger(PendingTrigger trigger, IReadOnlyList<PendingTrigger> among)
+    public string DescribeTrigger(PendingTrigger trigger, IReadOnlyList<PendingTrigger> among)
     {
         var name = trigger.Source.FaceDown ? "Face-down creature" : trigger.Source.Card.Name;
         var what = trigger.Delayed is not null ? " (delayed trigger)" : "";
         if (among.Count(x => x.Source.Card.Name == trigger.Source.Card.Name && x.AbilityIndex != trigger.AbilityIndex) > 0)
             what += $" (ability {trigger.AbilityIndex + 1})";
-        if (trigger.Subject is { } about && (about.Object is { } o ? State.Object(o)?.Card.Name : about.Player is { } p ? State.Player(p).Name : null) is { } subject && subject != trigger.Source.Card.Name)
+        // (A delayed trigger's object is named only on the battlefield: Portent's "draw a card at the beginning of the next
+        // turn's upkeep" remembers a card it moved, by then in a hand, which isn't what the trigger is for.)
+        if (trigger.Subject is { } about && (about.Object is { } o ? (trigger.Delayed is null || State.Object(o)?.Zone == Zone.Battlefield ? State.Object(o)?.Card.Name : null) : about.Player is { } p ? State.Player(p).Name : null) is { } subject && subject != trigger.Source.Card.Name)
             what += $", for {subject}";
         return name + what;
     }

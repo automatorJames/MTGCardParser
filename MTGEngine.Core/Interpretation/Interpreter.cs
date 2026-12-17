@@ -3566,6 +3566,7 @@ public static class Interpreter
                 var paid = false;
                 var cumulative = IsCumulativeUpkeep(unless);
                 var spentBefore = game.LastSpent;
+                string asked = null;
                 // A cost paid "for each" of something that isn't mana (cumulative upkeep—pay 2 life, —sacrifice a creature): that many times over.
                 var times = unless.Payment.PerEach is { } eachOf ? Math.Max(0, Quantities.Evaluate(eachOf, ctx) ?? 1) : 1;
                 // "You may pay {0} rather than pay the echo cost for permanents you control": the other cost, offered as a choice
@@ -3595,6 +3596,7 @@ public static class Interpreter
                                 cost = Enumerable.Repeat(ManaCost.Parse(string.Concat(more.Symbols)), Math.Max(0, Quantities.Evaluate(forEach, ctx) ?? 0)).Aggregate(cost, (sum, one) => sum.Plus(one));
                             // Cumulative upkeep's payment, for each age counter: what "spend this mana only to pay cumulative upkeep costs" may pay.
                             var purpose = cumulative ? new ManaPayment.Purpose(Special: ManaPayment.CumulativeUpkeep) : null;
+                            asked = cost.ToString();
                             if (ManaPayment.CanPay(state, who, cost, purpose: purpose) && game.Decide(new YesNo(who, Unless($"Pay {cost}", unless, ctx)) { Ward = WardOf(unless, ctx) is not null }).Yes)
                                 paid = game.PayMana(who, cost, purpose);
                             break;
@@ -3665,6 +3667,9 @@ public static class Interpreter
                 // still there, before it's sacrificed; with the mana the payment took, for "each {b} or {r} spent this way".
                 if (cumulative && ctx.Source is { } aged && payer is { } upkeepPayer)
                     game.Emit(new CumulativeUpkeepPaid(aged, upkeepPayer, paid, paid && !ReferenceEquals(game.LastSpent, spentBefore) ? game.LastSpent : paid ? ManaPool.Empty : null));
+                // Else said in the log: "Search paid {1} (Daze)", so a spell that resolves and does nothing isn't seen to vanish.
+                else if (payer is { } offered && !state.Player(offered).Lost)
+                    game.Emit(new UnlessPaidDecided(offered, ctx.Source, paid, asked));
                 return paid ? ctx : Execute(unless.Effect, ctx);
             }
 

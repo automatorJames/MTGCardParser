@@ -67,6 +67,8 @@ public static class LogFormatter
             Countered { Item: { Spell: { } spell } } => ("counter", $"{Obj(spell)} was countered", Ids(spell)),
             Countered { Item: { Source: { } source } } => ("counter", $"{Obj(source)}'s ability was countered", Ids(source)),
             Countered => ("counter", "An ability was countered", null),
+            UnlessPaidDecided { Source: { } from } u => ("pay", $"{P(u.Player)} {(u.Paid ? "paid" : "didn't pay")} {u.Cost ?? "the cost"} for {Obj(from)}", Ids(from)),
+            UnlessPaidDecided u => ("pay", $"{P(u.Player)} {(u.Paid ? "paid" : "didn't pay")} {u.Cost ?? "the cost"}", null),
             Fizzled f => ("counter", $"Stack item {f.StackId} fizzled (its targets are gone)", null),
             AttackersDeclared a => ("combat", $"{P(a.Player)} attacked with {string.Join(", ", a.Attackers.Select(x => Obj(x)))}", a.Attackers.Select(x => x.Value).ToList()),
             BlockersDeclared b when b.Blocks.Count > 0 => ("combat", $"{P(b.Player)} blocked: {string.Join("; ", b.Blocks.Select(x => $"{Obj(x.Blocker)} blocks {Obj(x.Attacker)}"))}", b.Blocks.SelectMany(x => new[] { x.Blocker.Value, x.Attacker.Value }).ToList()),
