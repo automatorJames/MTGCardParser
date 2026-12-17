@@ -453,8 +453,6 @@ function saveStops(stops: StopSettings) {
   localStorage.setItem(STOPS, JSON.stringify(stops))
 }
 
-const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
-
 /** New log lines after the old, by index (a reconnect resends the whole log). */
 function mergeLog(old: LogLine[], lines: LogLine[]) {
   if (lines.length === 0) return old
