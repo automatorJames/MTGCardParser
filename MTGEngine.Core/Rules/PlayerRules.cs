@@ -277,6 +277,12 @@ public sealed partial class Game
     /// <summary>True while a spell's or ability's costs are being paid, so a sacrifice chosen then is one made as a cost.</summary>
     public bool PayingCosts { get; private set; }
 
+    /// <summary>
+    /// While an effect that moves some of a group resolves, where they go ("to put into your hand", "to exile"): a choice of
+    /// "one of them" says what the pick is for (Expressive Iteration picks three times from one pile). Null otherwise.
+    /// </summary>
+    public string ChoosingFor { get; set; }
+
     /// <summary>Runs <paramref name="pay"/> as the paying of a cost.</summary>
     T AsCost<T>(Func<T> pay)
     {

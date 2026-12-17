@@ -185,7 +185,7 @@ public sealed class EngineRoundTwoHundredFiftyEightTests
 
         public DecisionResponse Decide(GameState state, Decision decision)
         {
-            if (decision is ChooseTargets { Prompt: "Choose", Min: 0 } choose)
+            if (decision is ChooseTargets { Min: 0 } choose && choose.Prompt.StartsWith("Choose", StringComparison.Ordinal))
             {
                 Asked.Add(choose);
                 return DecisionResponse.Of(choose.Candidates.Take(pick));

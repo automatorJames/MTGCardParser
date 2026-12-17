@@ -139,7 +139,8 @@ public static class LogFormatter
                 : $"Revealed: {string.Join(", ", r.Objects.Select(x => Obj(x)))}", r.Objects.Select(x => x.Value).ToList()),
             LibraryShuffled s => ("zone", $"{P(s.Player)} shuffled", null),
             Scryed s => ("zone", $"{P(s.Player)} {(s.Surveil ? "surveilled" : "scried")} {s.Top.Count + s.Bottom.Count}", null),
-            ChoiceMade c => ("choice", $"{P(c.Player)} chose {c.Choice}", null),
+            // "Search chose yes" says nothing of what to: the question asked, where there was one ("Search chose yes: You may put Quash into your hand?").
+            ChoiceMade c => ("choice", $"{P(c.Player)} chose {c.Choice}" + (string.IsNullOrWhiteSpace(c.Question) ? "" : $": {c.Question}"), null),
             // A morph or manifested card turned face up: public, and named now (turned face down is told by the cast or the move).
             TurnedFace { FaceDown: false } t when state.Object(t.Object) is { } upturned => ("face", $"{P(upturned.Controller)} turned {Obj(t.Object)} face up", Ids(t.Object)),
             // Only a permanent transforms. A card turned to its back face or second half to be cast (Ice of Fire // Ice, a

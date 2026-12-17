@@ -56,6 +56,10 @@ public class CardDataGetter : IDocumentRepository
     /// card's full "Front // Back" name): the face whose characteristics aren't the front's, with the text of its most
     /// recent printing. Cards whose faces can't be told apart that way (both faces alike, or more than two) get none.
     /// </summary>
+    static string Normalized(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim().ToLowerInvariant();
+
+    static bool SameText(string a, string b) => Normalized(a) == Normalized(b);
+
     static void AttachBackFaces(SqlConnection conn, List<Card> cards)
     {
         var twoFaced = cards.Where(x => x.Name?.Contains(" // ") == true).ToList();
@@ -71,6 +75,10 @@ public class CardDataGetter : IDocumentRepository
                 continue;
             var front = Printing.KeyOf(card.ManaCost, card.Types, card.Supertypes, card.Subtypes, card.Power, card.Toughness, card.Loyalty);
             var others = printings[card.Name].Where(x => x.Key != front).GroupBy(x => x.Key).ToList();
+            // Faces alike in every characteristic but their text (Riverglide Pathway // Lavaglide Pathway, two lands): the
+            // printings whose text isn't the front's.
+            if (others.Count == 0 && !string.IsNullOrWhiteSpace(card.Text))
+                others = printings[card.Name].Where(x => !string.IsNullOrWhiteSpace(x.Text) && !SameText(x.Text, card.Text)).GroupBy(x => Normalized(x.Text)).ToList();
             if (others.Count != 1)
                 continue;
             // The newest printing, and among imports of one printing the fuller keyword list (the later import) and the shorter text (today's wording).

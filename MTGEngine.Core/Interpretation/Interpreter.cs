@@ -246,6 +246,22 @@ public static class Interpreter
             ? new PinnedObjects(bound.Where(y => y.IsObject).Select(y => y.Object.Value).ToImmutableList())
             : x);
 
+    /// <summary>For an effect moving a counted few ("put one of them into your hand", "exile one of them"), where they go, for its choice's prompt.</summary>
+    static string MovesSome(Effect effect) => effect switch
+    {
+        ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Count }, To.Zone: var to } move => to switch
+        {
+            "Hand" => "to put into your hand",
+            "Library" => move.To.Position == "Bottom" ? "to put on the bottom of your library" : "to put into your library",
+            "Graveyard" => "to put into your graveyard",
+            "Battlefield" => "to put onto the battlefield",
+            "Exile" => "to exile",
+            _ => null,
+        },
+        Exile { Objects: ObjectSelector { Quantifier: Quantifier.Count } } => "to exile",
+        _ => null,
+    };
+
     public static EffectContext Execute(Effect effect, EffectContext ctx)
     {
         // Steps leave what they found under bindings ("the rest" after "put one of them into your hand"), so there's always somewhere to put it.
@@ -258,9 +274,12 @@ public static class Interpreter
         // Whoever carries the effect out puts the counters it puts, and the tokens one effect creates are one event.
         EffectContext result;
         var placing = ctx.Game?.CounterPlacer;
+        var choosingFor = ctx.Game?.ChoosingFor;
         if (ctx.Game is { } under)
         {
             under.CounterPlacer = ctx.Acting ?? ctx.Controller;
+            if (MovesSome(effect) is { } purpose)
+                under.ChoosingFor = purpose;
             if (effect is CreateTokens)
                 under.BeginTokenBatch();
         }
@@ -273,8 +292,24 @@ public static class Interpreter
             if (ctx.Game is { } done)
             {
                 done.CounterPlacer = placing;
+                done.ChoosingFor = choosingFor;
                 if (effect is CreateTokens)
                     done.EndTokenBatch();
+            }
+        }
+        // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them": a counted take
+        // from among "them" leaves the rest of them for the next one; any other step ends the chain.
+        if (effect is not (null or Sequence))
+        {
+            var counted = effect.GetType().GetProperty("Objects")?.GetValue(effect) is ObjectSelector { Quantifier: Quantifier.Count, Filter.With: { } takenWith }
+                && takenWith.OfType<Related>().Any(x => x is { Relation: Relation.Among, To: Reference { Text: "them" or "those cards" } });
+            if (!counted)
+                result = result with { AmongLeft = null };
+            else
+            {
+                var pile = ctx.AmongLeft ?? (ctx.Affected ?? ctx.Last ?? []);
+                var gone = (result.Affected ?? result.Last ?? []).ToHashSet();
+                result = result with { AmongLeft = pile.Where(x => !gone.Contains(x)).ToImmutableList() };
             }
         }
         // "Sacrifice a creature. … damage equal to that creature's power": what a step chose (not a target, which is
@@ -413,8 +448,9 @@ public static class Interpreter
             {
                 foreach (var player in mayPlayers)
                 {
-                    var yes = game.Decide(new YesNo(player, $"You may: {Said(eachMay, eachMay.Effect)}")).Yes;
-                    game.Emit(new ChoiceMade(player, "may", yes ? "yes" : "no"));
+                    var asked = $"You may: {Said(eachMay, eachMay.Effect)}";
+                    var yes = game.Decide(new YesNo(player, asked)).Yes;
+                    game.Emit(new ChoiceMade(player, "may", yes ? "yes" : "no", asked));
                     // "Each player may put an artifact … card from their hand onto the battlefield" (Show and Tell): the
                     // "each player" inside is the one who said yes, not every player again for each yes.
                     if (yes && eachMay.Effect is PlayerDoes { Player: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } } each)
@@ -432,8 +468,9 @@ public static class Interpreter
                 var order = state.TurnOrderFrom(state.ActivePlayer).ToList();
                 foreach (var player in Resolver.Players(eachOfThem.Chooser, ctx).OrderBy(order.IndexOf))
                 {
-                    var yes = game.Decide(new YesNo(player, $"You may: {Said(eachOfThem, eachOfThem.Effect)}")).Yes;
-                    game.Emit(new ChoiceMade(player, "may", yes ? "yes" : "no"));
+                    var asked = $"You may: {Said(eachOfThem, eachOfThem.Effect)}";
+                    var yes = game.Decide(new YesNo(player, asked)).Yes;
+                    game.Emit(new ChoiceMade(player, "may", yes ? "yes" : "no", asked));
                     if (yes)
                         Execute(eachOfThem.Effect, ctx with { Last = [TargetRef.Of(player)], Acting = player });
                 }
@@ -477,8 +514,9 @@ public static class Interpreter
                 foreach (var chooser in several ? askable : askable.Take(1).ToImmutableList())
                 {
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
-                    var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null)) { Source = ctx.Source }).Yes;
-                    game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no"));
+                    var asked = MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null);
+                    var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, asked) { Source = ctx.Source }).Yes;
+                    game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no", optional.Effect is Draw { UpTo: true } ? null : asked));
                     if (yes)
                     {
                         taker = chooser;

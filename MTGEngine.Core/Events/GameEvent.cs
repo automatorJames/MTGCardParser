@@ -115,7 +115,8 @@ public sealed record PlayerLost(PlayerId Player, string Reason) : GameEvent;
 public sealed record GameEnded(PlayerId? Winner, string Reason) : GameEvent;
 /// <summary>The game restarts (rule 727): the state begins again empty, its players at their starting life, with <paramref name="Starter"/> to take the first turn.</summary>
 public sealed record GameRestarted(PlayerId Starter) : GameEvent;
-public sealed record ChoiceMade(PlayerId Player, string Prompt, string Choice) : GameEvent;
+/// <param name="Question">For a "may" (whose Prompt is "may"), what the player was asked: "You may put Quash into your hand?".</param>
+public sealed record ChoiceMade(PlayerId Player, string Prompt, string Choice, string Question = null) : GameEvent;
 public sealed record Note(string Text) : GameEvent;
 public sealed record EffectSkipped(string Kind, string Why) : GameEvent;
 public sealed record DelayedTriggerCreated(DelayedTrigger Trigger) : GameEvent;

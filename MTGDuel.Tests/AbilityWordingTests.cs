@@ -326,6 +326,17 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Contains($"blocking #{attacker.Value}", board);
     }
 
+    [Theory]
+    [InlineData("You may shuffle this card into its owner's library?", "chose yes: You may shuffle this card into its owner's library?")]
+    [InlineData(null, "chose yes")]
+    public void A_may_answer_is_logged_with_what_was_asked(string question, string expected)
+    {
+        var game = Started();
+        var line = LogFormatter.Format(0, new ChoiceMade(P1, "may", "yes", question), game.State, P0, false);
+        Assert.NotNull(line);
+        Assert.EndsWith(expected, line.Text);
+    }
+
     [Fact]
     public void The_playtest_listing_says_whose_ability_each_option_is()
     {

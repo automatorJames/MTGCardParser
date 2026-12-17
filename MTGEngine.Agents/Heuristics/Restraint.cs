@@ -125,6 +125,20 @@ public static class Restraint
         action is CastSpell cast && state.Object(cast.Card) is { Card: { IsInstant: false, IsSorcery: false } card } && card.Supertypes.Contains("Legendary")
         && state.Battlefield.Any(x => x.Controller == me && x.Card.Name == card.Name && Characteristics.Of(state, x).Supertypes.Contains("Legendary"));
 
+    /// <summary>
+    /// A fog with no fight to stop ("prevent all combat damage that would be dealt this turn", Revealing Wind cast in its own
+    /// beginning of combat with nothing of the opponent's on the battlefield): only once an opponent's creature attacks or blocks.
+    /// </summary>
+    public static bool FogForNothing(GameState state, PlayerId me, LegalAction action)
+    {
+        if (action is not CastSpell cast || state.Object(cast.Card)?.Card is not { } card || !(card.IsInstant || card.IsSorcery))
+            return false;
+        var effects = card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Effect>().Where(x => x is not (Sequence or Optional or LookAt)).ToList();
+        if (effects.Count == 0 || !effects.All(x => x is PreventDamage { Kind: "Combat" }))
+            return false;
+        return !state.Battlefield.Any(x => x.Controller != me && (x.Attacking || x.Blocking is not null));
+    }
+
     public static bool UnderThreat(GameState state, PlayerId me)
     {
         var mine = state.Battlefield.Where(x => x.Controller == me && Characteristics.Of(state, x).IsCreature).ToList();

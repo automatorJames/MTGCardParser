@@ -20,6 +20,12 @@ public sealed record EffectContext(
     ImmutableList<TargetRef> Rest = null,
     int Excess = 0)
 {
+    /// <summary>
+    /// After "put one of them into your hand", what's left of "them" for the next "one of them" in the same chain ("put one of
+    /// them on the bottom of your library, and exile one of them", Expressive Iteration). Null outside such a chain.
+    /// </summary>
+    public ImmutableList<TargetRef> AmongLeft { get; init; }
+
     public GameState State => Frozen ?? Game.State;
 
     /// <summary>
@@ -540,6 +546,10 @@ public static class Resolver
             return (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         if (filter.With?.OfType<Related>().FirstOrDefault(x => x.Relation == Relation.Among) is { } among)
         {
+            // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them"
+            // (Expressive Iteration): after the first, "them" is what's left of them, not the one just taken.
+            if (among.To is Reference { Text: "them" or "those cards" } && ctx.AmongLeft is { Count: > 0 } left)
+                return left.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
             var named = Objects(among.To, ctx);
             // "Each of those cards that are still exiled": among them, only those still where the filter says.
             if (named.Count > 0 && filter.Zone is { Zone: { } where } && Enum.TryParse<Zone>(where, out var zone))
@@ -593,7 +603,7 @@ public static class Resolver
             return candidates.Take(count).ToImmutableList();
         var options = candidates.Select(TargetRef.Of).ToImmutableList();
         // (As a cost, "return an elf you control to its owner's hand" (Wirewood Symbiote): said so, a loss to whoever pays.)
-        var picked = ctx.Game.Decide(new ChooseTargets(ctx.Controller, ctx.Game.PayingCosts ? CostPrompt : "Choose", options, upTo ? 0 : count, count)).Targets?.Where(options.Contains).Distinct().Take(count).Select(x => x.Object.Value).ToList() ?? [];
+        var picked = ctx.Game.Decide(new ChooseTargets(ctx.Controller, ctx.Game.PayingCosts ? CostPrompt : ctx.Game.ChoosingFor is { } purpose ? (upTo ? $"Choose up to {count} {purpose}" : $"Choose {count} {purpose}") : "Choose", options, upTo ? 0 : count, count)).Targets?.Where(options.Contains).Distinct().Take(count).Select(x => x.Object.Value).ToList() ?? [];
         if (!upTo && picked.Count < count)
             picked.AddRange(candidates.Except(picked).Take(count - picked.Count));
         return picked.ToImmutableList();
