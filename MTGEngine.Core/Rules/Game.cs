@@ -1611,7 +1611,11 @@ public sealed partial class Game
                 break;
             if (chosen.Count >= min && i > 0 && !Decide(new YesNo(player, "Choose another mode?")).Yes)
                 break;
-            var pick = Decide(new ChooseOne(modeChooser, "Choose a mode", remaining.Select(m => options[m]).ToImmutableList())).Index;
+            // "Choose up to one —" (Dreamshackle Geist): none at all is a choice too, offered last.
+            var none = min == 0 && i == 0;
+            var pick = Decide(new ChooseOne(modeChooser, "Choose a mode", [.. remaining.Select(m => options[m]), .. none ? [NoMode] : Array.Empty<string>()])).Index;
+            if (none && pick == remaining.Count)
+                break;
             chosen.Add(remaining[Math.Clamp(pick, 0, remaining.Count - 1)]);
         }
 
@@ -2780,9 +2784,21 @@ public sealed partial class Game
                     break;
                 case TapCreaturesWithPower crew:
                 {
-                    // Tap the strongest first until the total is enough.
+                    // The player's choice of which to tap; by default (and to make up what the choice falls short of) those that
+                    // can't attack this turn first (summoning sick), then the strongest.
+                    var crewing = CrewCandidates(obj, player, crew.Saddle).OrderByDescending(x => x.EnteredThisTurn && !Characteristics.Of(State, x).HasKeyword("Haste"))
+                        .ThenByDescending(x => CrewPower(x, crew)).ToList();
+                    var picked = new List<GameObject>();
+                    if (crewing.Count > 1)
+                    {
+                        var options = crewing.Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+                        var named = Decide(new ChooseTargets(player, $"Tap creatures to {(crew.Saddle ? "saddle" : "crew")} (total power {crew.Power})", options, 1, options.Count, source)).Targets ?? [];
+                        picked.AddRange(crewing.Where(x => named.Contains(TargetRef.Of(x.Id))));
+                    }
+                    if (picked.Sum(x => CrewPower(x, crew)) < crew.Power)
+                        picked.AddRange(crewing.Except(picked));
                     var total = 0;
-                    foreach (var creature in CrewCandidates(obj, player, crew.Saddle).OrderByDescending(x => CrewPower(x, crew)).ToList())
+                    foreach (var creature in picked)
                     {
                         if (total >= crew.Power)
                             break;
@@ -3105,6 +3121,9 @@ public sealed partial class Game
     readonly List<ObjectId> _lastConvoked = [];
     // The cards the last payment's delve exiled (the spell knows them once it's on the stack: Casting).
     readonly List<ObjectId> _lastDelved = [];
+
+    /// <summary>The option for choosing no mode, where "up to" allows none.</summary>
+    public const string NoMode = "Choose no mode";
 
     bool Pay(PlayerId player, ManaCost cost, bool convoke = false, ManaPayment.Purpose purpose = null)
     {

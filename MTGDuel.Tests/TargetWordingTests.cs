@@ -212,6 +212,16 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void A_card_put_into_a_library_from_a_graveyard_is_named()
+    {
+        // Jötun Grunt's cumulative upkeep: public in the graveyard, so said; a card drawn back (library to hand) isn't.
+        var (game, _, _, _, theirs) = ShelteredByGhosts();
+        Assert.Matches("^Grizzly Bears was put into .+'s library from .+'s graveyard$",
+            LogFormatter.Format(1, new ZoneMoved(theirs, Zone.Graveyard, Zone.Library, P1), game.State, P0, false, null, Step.Main1)!.Text);
+        Assert.Null(LogFormatter.Format(1, new ZoneMoved(theirs, Zone.Hand, Zone.Library, P1), game.State, P0, false, null, Step.Main1)?.Text);
+    }
+
+    [Fact]
     public void An_attack_with_its_defenders_is_saved_whole()
     {
         var (_, _, _, ours, theirs) = ShelteredByGhosts();
