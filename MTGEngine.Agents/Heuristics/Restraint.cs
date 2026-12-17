@@ -245,20 +245,55 @@ public static class Restraint
     /// </summary>
     public static bool RitualForNothing(GameState state, PlayerId me, LegalAction action)
     {
-        if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card } || !(card.IsInstant || card.IsSorcery))
+        IReadOnlyList<Effect> effects;
+        int cost;
+        ObjectId? spending = null;
+        if (action is CastSpell cast && state.Object(cast.Card) is { Card: var card } && (card.IsInstant || card.IsSorcery))
+        {
+            effects = card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Effect>().Where(x => x is not (Sequence or Conditional or Instead)).ToList();
+            cost = card.ManaCost.ManaValue;
+            spending = cast.Card;
+        }
+        // "{1}, {t}: add {w}{u}" (Skycloud Expanse) activated with nothing to spend it on: the mana empties, the land and the
+        // mana paid for it tapped for nothing.
+        else if (action is ActivateAbility activate && state.Object(activate.Source) is { } source
+            && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(activate.Index) is ActivatedAbility { Costs: var costs } ability && costs.OfType<PayMana>().Any())
+        {
+            effects = NodeWalker.Nodes(ability.Effect).OfType<Effect>().Where(x => x is not (Sequence or Conditional or Instead)).ToList();
+            cost = costs.OfType<PayMana>().Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).ManaValue);
+        }
+        else
             return false;
-        var effects = card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Effect>().Where(x => x is not (Sequence or Conditional or Instead)).ToList();
         if (effects.Count == 0 || !effects.All(x => x is AddMana))
             return false;
         var made = effects.OfType<AddMana>().SelectMany(x => x.Options).OfType<ManaAmount>().Select(x => x.Symbols.Count).DefaultIfEmpty(1).Max();
         var have = ManaPayment.Sources(state, me).Sum(x => x.Total) + state.Player(me).Pool.Total;
-        var cost = card.ManaCost.ManaValue;
         var after = have - cost + made;
         var sorcerySpeed = state.IsMainPhase && state.StackIsEmpty && state.ActivePlayer == me;
-        var castable = state.Player(me).Hand.Where(x => x != cast.Card).Select(state.Object)
-            .Any(x => x is { Card: var other } && !other.IsLand && other.ManaCost.ManaValue <= after && other.ManaCost.ManaValue > have - cost
+        bool Needs(int value) => value <= after && value > have - cost;
+        var castable = state.Player(me).Hand.Where(x => x != spending).Select(state.Object)
+            .Any(x => x is { Card: var other } && !other.IsLand && Needs(other.ManaCost.ManaValue)
                 && (sorcerySpeed || other.IsInstant || other.Keywords.Contains("Flash")));
-        var abilities = state.Battlefield.Any(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).OfType<ActivatedAbility>().Any(a => a.Costs.Any(c => c is PayMana) && a.Effect is not AddMana));
+        // An ability that costs mana and does more than make mana, that the mana would let it be activated now (Cephalid
+        // Coliseum's draw-and-discard only with threshold).
+        var abilities = state.Battlefield.Where(x => x.Controller == me).Any(x =>
+        {
+            var all = Characteristics.AbilitiesOf(state, x);
+            for (var i = 0; i < all.Count; i++)
+            {
+                if (all[i] is not ActivatedAbility { Costs: var paid } other || !paid.OfType<PayMana>().Any() || NodeWalker.Nodes(other.Effect).Any(n => n is AddMana))
+                    continue;
+                if (paid.Any(c => c is TapSelf) && x.Tapped)
+                    continue;
+                if (i + 1 < all.Count && all[i + 1] is ActivationLimits { Timings: var timings }
+                    && (timings.Any(t => t.Kind == "If" && t.If is { } when && Conditions.Evaluate(when, EffectContext.Snapshot(state, me, x.Id)) != true)
+                        || timings.Any(t => t.Kind == nameof(TimingKind.SorcerySpeed)) && !sorcerySpeed))
+                    continue;
+                if (Needs(paid.OfType<PayMana>().Sum(c => ManaCost.Parse(string.Concat(c.Symbols)).ManaValue)))
+                    return true;
+            }
+            return false;
+        });
         return !castable && !abilities;
     }
 
