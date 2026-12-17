@@ -213,6 +213,8 @@ public sealed class CorpusLowering
         abilities = SecondPlayer.Restore(abilities);
         // "… has '{t}: … activate only as a sorcery.'": the limit goes with the quoted ability (QuotedLimits).
         abilities = QuotedLimits.Restore(abilities, line.SourceText.FormattedText);
+        // "Create two Devil tokens. They have '…'": the quoted ability goes on the tokens (TokenAbilities).
+        abilities = TokenAbilities.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
         // Which abilities came from reminder text (the passes above change no ability's place).
         var fromReminders = reminders.Select((reminder, at) => (reminder, at)).Where(x => x.reminder).Select(x => x.at).ToList();

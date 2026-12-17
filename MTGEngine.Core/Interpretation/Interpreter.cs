@@ -526,6 +526,10 @@ public static class Interpreter
                     if (optional.Effect is PayCost { Cost: PayMana { Symbols: { Count: > 0 } symbols } } && !symbols.Any(x => x.Contains('x', StringComparison.OrdinalIgnoreCase))
                         && ManaPayment.Plan(state, chooser, ManaCost.Parse(string.Concat(symbols))) is null)
                         continue;
+                    // "You may put a land card from your hand onto the battlefield" with none there (Growth Spiral), "you may
+                    // discard a card" with an empty hand: nothing to choose, so nothing to ask.
+                    if (NothingToChoose(optional.Effect, ctx, chooser))
+                        continue;
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
                     var asked = MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null);
                     // ("You may pay 2 life", Watery Grave: the life it costs, for the one answering to weigh.)
@@ -552,6 +556,10 @@ public static class Interpreter
                     // (not what the step before revealed).
                     if (optional.Effect is ChooseCards)
                         ctx = ctx with { Affected = [], Last = [], Chosen = [] };
+                    // "Each player may put a card from their hand onto the battlefield. Repeat until no one puts a card" (Hypergenesis):
+                    // declined, nothing was put, not what was put the time before (which repeated it forever).
+                    else if (optional.Effect is ChangeZone)
+                        ctx = ctx with { Affected = [] };
                     // "If they don't, they lose 3 life": the one who declined.
                     return optional.Chooser is null ? ctx : ctx with { Last = [TargetRef.Of(askable[0])] };
                 }
@@ -5312,6 +5320,18 @@ public static class Interpreter
             ? bound with { Value = new Fixed(value) } : predicate).ToList();
         return selector with { Filter = selector.Filter with { With = read } };
     }
+
+    /// <summary>
+    /// Whether an optional "put one of these somewhere" or "discard a card" has nothing to choose from: no land card in hand to put
+    /// onto the battlefield, an empty hand to discard from. Only an unnamed pick among one's own objects counts (a target is checked as it's chosen).
+    /// </summary>
+    static bool NothingToChoose(Effect effect, EffectContext ctx, PlayerId chooser) => effect switch
+    {
+        ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard) } pick } =>
+            Resolver.Objects(pick with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
+        Discard { Player: null or PlayerSelector { Kind: PlayerKind.You } } => ctx.State.Player(chooser).Hand.Count == 0,
+        _ => false,
+    };
 
     /// <summary>Whether an exile of a stated number of cards ("and four cards named {this} from your graveyard") finds that many: each counted part of it.</summary>
     static bool ExiledInFull(Effect effect, EffectContext ctx) =>

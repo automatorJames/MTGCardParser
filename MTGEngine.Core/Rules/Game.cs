@@ -3453,7 +3453,8 @@ public sealed partial class Game
     /// </summary>
     bool Encode(GameObject spell, PlayerId controller)
     {
-        if (!spell.Card.Keywords.Contains("Cipher"))
+        // A copy cast from an encoded card isn't a card, so it can't be exiled encoded (rule 702.99; Hidden Strings' copy asked).
+        if (!spell.Card.Keywords.Contains("Cipher") || spell.IsToken || spell.Chosen(CardCopyOf) is not null)
             return false;
         var creatures = State.Battlefield.Where(x => x.Controller == controller && Characteristics.Of(State, x).IsCreature).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
         if (creatures.Count == 0 || !Decide(new YesNo(controller, $"Cipher: exile {spell.Card.Name} encoded on a creature you control?")).Yes)

@@ -208,6 +208,10 @@ public static class History
                 if (action.Action is "WasDealtDamageAmount" or "WasDealtCombatDamageAmount")
                     return players.Any(p => Holds(events.OfType<DamageDealt>().Where(x => x.Target.IsPlayer && x.Target.Player == p && (x.Combat || action.Action == "WasDealtDamageAmount")
                         && (action.What is not Self || x.Source == ctx.Source)).Sum(x => x.Amount), action.Count, ctx));
+                // "If a player lost 4 or more life this turn" (Knight of the Ebon Legion): one player's loss, not everyone's added up.
+                if (action.Action is "LostLife" or "GainedLife" && action.Count is { } each && players.Count > 1
+                    && action.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent })
+                    return players.Any(p => Holds(events.OfType<LifeChanged>().Where(x => x.Player == p && (action.Action == "LostLife" ? x.Delta < 0 : x.Delta > 0)).Sum(x => Math.Abs(x.Delta)), each, ctx));
                 bool Is(ObjectId id, Zone zone, bool ignoreOther = false) => action.What is not ObjectSelector selector || state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
                 var resolvingId = ctx.Game?.ResolvingItem ?? -1;
                 // A spell asking about spells cast leaves itself out ("if you've cast another spell this turn"); a permanent's
