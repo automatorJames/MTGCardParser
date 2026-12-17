@@ -2689,8 +2689,9 @@ public static class Interpreter
                 // "Defending player reveals the top card of their library": "their" is the one revealing.
                 var revealing = reveal.Player is PlayerSelector { Kind: not PlayerKind.You } && ctx.Acting is null && Resolver.Players(reveal.Player, ctx) is [var revealer] ? ctx with { Acting = revealer } : ctx;
                 // "You may reveal an angel card, a demon card, and/or a dragon card from among them", "reveal any number of creature cards from their hand": chosen part by part or any number.
-                // "Reveal an instant card you own from outside the game" (Cunning Wish): the player's pick among them.
-                var shown = (reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } or ObjectSelector { Count: Special { Kind: "AnyNumber" } } or ObjectSelector { Filter.Zone.Zone: "OutsideTheGame" }
+                // "Reveal an instant card you own from outside the game" (Cunning Wish), "target player reveals three cards from
+                // their hand" (Blackmail): the pick of whose cards they are.
+                var shown = (reveal.What is Union { Conjunction: Connective.AndOr or Connective.Or } or ObjectSelector { Count: Special { Kind: "AnyNumber" } } or ObjectSelector { Filter.Zone.Zone: "OutsideTheGame" or nameof(Zone.Hand), Quantifier: Quantifier.Count }
                     ? Resolver.ForEffect(reveal.What, revealing)
                     : Resolver.Objects(reveal.What, revealing)).Select(TargetRef.Of).ToImmutableList();
                 if (shown.Count > 0)
@@ -4521,6 +4522,8 @@ public static class Interpreter
             && single.Filter?.With?.Any(x => x is Related { Relation: Relation.Among }) == true;
         var cards = play.Card is Self ? (ctx.Source is { } own ? [own] : [])
             : oneOf ? Resolver.Objects(SpellsFromZone(play.Card) is ObjectSelector all ? all with { Quantifier = Quantifier.All, Count = null } : play.Card, ctx)
+            // "You may cast a spell with mana value 4 or less from your hand" (Baral's Expertise): which one is the player's.
+            : SpellsFromZone(play.Card) is ObjectSelector { Quantifier: Quantifier.Count } counted ? Resolver.ForEffect(counted, ctx)
             : Resolver.Objects(SpellsFromZone(play.Card), ctx);
         // "You may cast that card from exile": only where it is.
         if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))

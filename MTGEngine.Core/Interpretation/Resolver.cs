@@ -187,8 +187,10 @@ public static class Resolver
     /// </summary>
     public static ImmutableList<ObjectId> ForEffect(Selector selector, EffectContext ctx)
     {
-        // "A creature card and/or a land card from among them": each part chosen as it would be alone.
-        if (selector is Union { Conjunction: Connective.AndOr } each)
+        // "A creature card and/or a land card from among them", "a creature card and a land card from your graveyard"
+        // (Sudden Reclamation): each part chosen as it would be alone.
+        if (selector is Union each && (each.Conjunction == Connective.AndOr
+            || each.Conjunction == Connective.And && each.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count })))
         {
             var taken = each.Members.SelectMany(x => ForEffect(x, ctx)).Distinct().ToImmutableList();
             // "The rest" is what none of the parts took, where each part left it as what it alone didn't take.
@@ -253,7 +255,10 @@ public static class Resolver
                 // "Exile two cards from your graveyard" (Psychatog): which two is the player's, unless it's "the top two".
                 || counted.Filter.Zone.Zone == nameof(Zone.Graveyard) && counted.Filter.Qualifiers?.Any(q => q.Vocabulary == "Position") != true
                 // "Reveal an instant card you own from outside the game" (Cunning Wish): which one is the player's.
-                || counted.Filter.Zone.Zone == "OutsideTheGame")
+                || counted.Filter.Zone.Zone == "OutsideTheGame"
+                // "Put two cards from your hand on top" (Brainstorm), "target player reveals three cards from their hand"
+                // (Blackmail), "each player exiles two cards from their hand" (Mind Swords): the hand's owner picks.
+                || counted.Filter.Zone.Zone == nameof(Zone.Hand) && counted.Filter.Qualifiers?.Any(q => q.Vocabulary == "Position") != true)
             && counted.Filter?.Kinds is not [{ Value: nameof(ObjectKind.Pile) }] && PoolOf(counted, ctx) is null && Quantities.Evaluate(counted.Count, ctx) is { } wanted)
         {
             var all = Objects(counted with { Quantifier = Quantifier.All, Count = null, UpTo = false, Binding = null }, ctx);
@@ -262,7 +267,7 @@ public static class Resolver
                 // "Choose a card at random exiled with this enchantment": no one chooses.
                 var some = counted.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true
                     ? all.OrderBy(_ => ctx.Game.Rng.Next()).Take(wanted).ToImmutableList()
-                    : Choose(all, wanted, counted.UpTo, ctx);
+                    : Choose(all, wanted, counted.UpTo, counted.Filter?.Zone?.Zone == nameof(Zone.Hand) && all.Select(x => ctx.State.Object(x)?.Owner).Distinct().ToList() is [{ } owner] ? ctx with { Controller = owner } : ctx);
                 if (counted.Binding is { } named)
                     ctx.Binds[named] = some.Select(TargetRef.Of).ToImmutableList();
                 return some;
@@ -445,6 +450,9 @@ public static class Resolver
                 if (selector2.Quantifier == Quantifier.Count && ctx.Game is not null && selector2.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) == true)
                     matches = matches.OrderBy(_ => ctx.Game.Rng.Next()).ToImmutableList();
                 var result = selector2.Quantifier == Quantifier.Count && Quantities.Evaluate(selector2.Count, ctx) is { } count && selector2.Count is not Bound ? matches.Take(count).ToImmutableList() : matches;
+                // More found than taken, and not at random: the first ones were taken without the player choosing (the choice audit counts these).
+                if (SilentPick is { } note && result.Count < matches.Count && selector2.Quantifier == Quantifier.Count && selector2.Filter?.Qualifiers?.Any(q => q is { Vocabulary: "Manner", Quality: "AtRandom" }) != true)
+                    note(selector2, matches.Count, result.Count);
                 if (selector2.Binding is { } binding)
                     ctx.Binds[binding] = result.Select(TargetRef.Of).ToImmutableList();
                 return result;
@@ -575,6 +583,13 @@ public static class Resolver
             picked.AddRange(candidates.Except(picked).Take(count - picked.Count));
         return picked.ToImmutableList();
     }
+
+    /// <summary>
+    /// A diagnostic (the choice audit): called when a counted selection took the first of more objects than it wanted
+    /// without anyone choosing, with how many matched and how many were taken. Null in play.
+    /// </summary>
+    [ThreadStatic]
+    public static Action<ObjectSelector, int, int> SilentPick;
 
     /// <summary>The objects a filter could mean: those in its zone, or on the battlefield when it names none, or cards and spells where it names those.</summary>
     public static IEnumerable<GameObject> Candidates(ObjectFilter filter, EffectContext ctx)

@@ -132,9 +132,11 @@ static class AbilityCheck
             return (game, id);
         }
 
+        ChoiceAudit.Install();
         for (var n = 0; n < cards.Count; n++)
         {
             var card = cards[n];
+            ChoiceAudit.Current = card.Name;
             if (n % 1000 == 0)
                 Console.Error.WriteLine($"{n:N0} cards, {clock.Elapsed.TotalSeconds:F0}s");
 
@@ -279,6 +281,9 @@ static class AbilityCheck
             lines.Add($"  {names.Count,4}  {kind}");
             lines.Add("        " + string.Join("; ", names.Take(12)) + (names.Count > 12 ? "; …" : ""));
         }
+        ChoiceAudit.Uninstall();
+        lines.Add("");
+        lines.AddRange(ChoiceAudit.Report());
         if (outPath is not null)
         {
             System.IO.File.WriteAllLines(outPath, lines);

@@ -118,9 +118,11 @@ static class CastCheck
         var cast = 0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         List<string> slow = [];
+        ChoiceAudit.Install();
         for (var n = 0; n < cards.Count; n++)
         {
             var card = cards[n];
+            ChoiceAudit.Current = card.Name;
             if (n % 1000 == 0)
                 Console.Error.WriteLine($"{n:N0} cards, {clock.Elapsed.TotalSeconds:F0}s");
             var started = clock.Elapsed;
@@ -226,6 +228,9 @@ static class CastCheck
         lines.Add("");
         lines.Add("Not offered:");
         lines.AddRange(notOffered.Select(x => "  " + x));
+        ChoiceAudit.Uninstall();
+        lines.Add("");
+        lines.AddRange(ChoiceAudit.Report());
         if (outPath is not null)
             File.WriteAllLines(outPath, lines);
         foreach (var line in lines.Take(3))
