@@ -258,7 +258,9 @@ public static class History
                     "AttackedWith" => events.OfType<AttackersDeclared>().Where(x => players.Contains(x.Player)).Sum(x => x.Attackers.Count(id => Is(id, Zone.Battlefield))),
                     _ => 0,
                 };
-                var holds = action.Count is { } wanted ? Holds(count, wanted, ctx) : count > 0;
+                // "If you attacked with two or more creatures this turn" (Wedding Announcement): the bound is on what was attacked with.
+                var threshold = action.Count ?? (action.Action == "AttackedWith" && action.What is ObjectSelector { Quantifier: Quantifier.Count, Count: Bound attackers } ? attackers : null);
+                var holds = threshold is { } wanted ? Holds(count, wanted, ctx) : count > 0;
                 if (ctx.Game is { } counting)
                     counting.LastHappenedCount = count;
                 return action.Action == "DidntCast" ? !holds : holds;

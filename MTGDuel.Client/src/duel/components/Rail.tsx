@@ -49,6 +49,7 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
           <span className={`life-after${preview.lifeAfter <= 0 ? ' dead' : ''}`} title="Your life after combat, as the blocks stand">→ {preview.lifeAfter}</span>
         ) : null}
         {player.poison ? <span className="poison" title="Poison counters">☠ {player.poison}</span> : null}
+        {player.energy ? <span className="energy" title="Energy counters">⚡ {player.energy}</span> : null}
       </div>
       <div className="player-name">{player.name}</div>
       <div className="player-zones">

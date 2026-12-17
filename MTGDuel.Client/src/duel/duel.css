@@ -217,6 +217,7 @@
 .player-life { display: flex; align-items: baseline; gap: 10px; }
 .life { font-size: 40px; font-weight: 700; line-height: 1.1; }
 .poison { color: #8fd18f; }
+.energy { color: #e8d36a; }
 .player-name { font-weight: 600; }
 .player-zones { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; font-size: 12px; }
 .player-zones span, .player-zones button { padding: 1px 6px; font-size: 12px; background: #15181c; border: 1px solid var(--line); border-radius: 4px; }

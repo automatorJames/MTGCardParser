@@ -54,6 +54,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
             // first, as the engine stacked them before it asked; a random order might undo a pump before a fight.
             ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => DecisionResponse.Choose(order.Options.Count - 1),
+            // "Choose a creature type" (Distant Melody, a lord, Cavern of Souls): its own most common, not one at random (Zombie
+            // named with ten Elves out, drawing nothing).
+            ChooseOne kind when kind.Prompt == "Choose a CreatureType" && kind.Options.Count > 0 => DecisionResponse.Choose(MostOwnType(state, decision.Player, kind.Options)),
             ChooseOne one => DecisionResponse.Choose(_rng.Next(one.Options.Count)),
             ChooseNumber number => new DecisionResponse(Number: number.Max),
             _ => new DecisionResponse(),
@@ -658,6 +661,16 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// hand, the costliest first, else the commonest nonland name among the cards of theirs it has seen. Else at random.
     /// Only what the player could know: the opponent's hidden cards are never read.
     /// </summary>
+    /// <summary>The option that's the creature type of most of the player's permanents, then of most cards in their hand.</summary>
+    public static int MostOwnType(GameState state, PlayerId me, IReadOnlyList<string> options)
+    {
+        var mine = state.Battlefield.Where(x => x.Controller == me).Select(x => Characteristics.Of(state, x).Subtypes).ToList();
+        var held = state.Player(me).Hand.Select(state.Object).Where(x => x is not null).Select(x => x.Card.Subtypes).ToList();
+        return Enumerable.Range(0, options.Count)
+            .OrderByDescending(i => mine.Count(x => x.Contains(options[i])) * 100 + held.Count(x => x.Contains(options[i])))
+            .ThenBy(i => i).First();
+    }
+
     int NameCard(GameState state, ChooseOne choose)
     {
         var me = choose.Player;

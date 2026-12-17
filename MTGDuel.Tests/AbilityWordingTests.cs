@@ -372,4 +372,13 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         // Passing is no one's.
         Assert.DoesNotContain("Pass (of", text);
     }
+
+    [Fact]
+    public void Energy_gained_and_paid_is_logged()
+    {
+        // Thriving Grubs' {e}{e} and Spontaneous Artist's "pay {e}" never showed in the log.
+        var game = Started();
+        Assert.Contains("got 2 energy", LogFormatter.Format(0, new EnergyChanged(P0, 2), game.State, P0, true).Text);
+        Assert.Contains("paid 1 energy", LogFormatter.Format(0, new EnergyChanged(P0, -1), game.State, P0, true).Text);
+    }
 }

@@ -114,7 +114,10 @@ public static class ManaPayment
     /// <summary>A land with an ability that makes itself a creature (Faerie Conclave, Mishra's Factory): better left untapped to attack or block.</summary>
     static bool CreatureLand(GameState state, ObjectId id) =>
         state.Object(id) is { Card.IsLand: true } land
-        && Characteristics.AbilitiesOf(state, land).OfType<ActivatedAbility>().Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).OfType<Animate>().Any(x => x.Objects is Self));
+        && Characteristics.AbilitiesOf(state, land).OfType<ActivatedAbility>().Any(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).OfType<Animate>().Any(x => x.Objects is Self)
+            // Or a land with a tap ability besides its mana (Castle Embereth's "{1}{r}{r}, {t}: creatures you control get +1/+0"):
+            // tapped for a {r} spell with six Mountains untapped, the pump was gone for the turn.
+            || a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).OfType<AddMana>().Any());
 
     public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false)
     {

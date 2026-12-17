@@ -318,6 +318,13 @@ public static class Restraint
             if (shield.Objects is Self && (keywords.All(k => k.Keyword != "Protection" && Characteristics.Of(state, source).HasKeyword(k.Keyword)) || !Threatened(state, me, source)))
                 return true;
         }
+        // Haste with no attack it could make (Spontaneous Artist's "pay {e}: target creature gains haste" in its controller's
+        // second main phase, and on the opponent's turn): only on its own turn before attacks, with a creature of its own that
+        // came under its control this turn and can't attack yet.
+        if (effect is Pump { Power: null, Toughness: null, Remove: false, Keywords: [{ Keyword: "Haste" }] }
+            && (state.ActivePlayer != me || state.Step >= Step.DeclareAttackers
+                || !state.Battlefield.Any(x => x.Controller == me && x.EnteredThisTurn && !x.Tapped && Characteristics.Of(state, x) is { IsCreature: true } fresh && !fresh.HasKeyword("Haste"))))
+            return true;
         // A combat keyword bought for itself with no fight under way (Battlefly Swarm's "{b}: gains deathtouch until end of turn",
         // activated twice in its controller's main phase), or one it already has: it matters only as combat damage is dealt, and
         // the time to buy it is once blocks are known.

@@ -446,6 +446,12 @@ public static class Interpreter
             case Optional { Chooser: PlayerSelector { Kind: PlayerKind.EachPlayer }, Effect: PlayCard { Player: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.Players }, Free: false } permission }:
                 return Execute(permission, ctx);
 
+            // "During any turn you attacked with a rogue, you may cast that card" (Robber of the Rich): a lasting permission to cast,
+            // not a choice made now (the trigger asked "You may: …" twice and granted it either way).
+            // (Nor "and you may spend mana as though it were mana of any color to cast that spell": the same permission's terms.)
+            case Optional { Effect: PlayCard { Duration: not null, Free: false } or RiddenPlay { Play: { Duration: not null, Free: false } } or SpendManaAsThough } lasting:
+                return Execute(lasting.Effect, ctx);
+
             case Optional { Chooser: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent } } eachMay when Resolver.Players(eachMay.Chooser, ctx) is { Count: > 1 } mayPlayers:
             {
                 foreach (var player in mayPlayers)
@@ -5097,7 +5103,7 @@ public static class Interpreter
         while (left.Count > 1)
         {
             var names = left.Select(id => game.State.Object(id).Card.Name).ToImmutableList();
-            var prompt = topFirst.Count == 0 ? (onTop ? "Choose the card to put on top of the library" : "Choose the highest of these cards on the bottom of the library") : "Choose the card to put under that one";
+            var prompt = topFirst.Count == 0 ? (onTop ? "Choose the card to put on top of the library" : "Choose the card to put on the bottom of the library first (it ends up highest of these)") : "Choose the card to put under that one";
             var pick = Math.Clamp(game.Decide(new ChooseOne(chooser, prompt, names)).Index, 0, left.Count - 1);
             topFirst.Add(left[pick]);
             left.RemoveAt(pick);

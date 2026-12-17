@@ -141,14 +141,14 @@ public sealed class EngineRoundNineHundredFortyThreeTests
     public void A_may_answer_carries_what_was_asked()
     {
         var game = Started();
+        // (Not Expressive Iteration's "you may play that card this turn" since round 957: a permission, not asked.)
         Put(game, Cards.Basic("Island"), P0);
-        Put(game, Cards.Basic("Mountain"), P0);
-        var iteration = Put(game, Cards.Named("Expressive Iteration"), P0, Zone.Hand);
+        var ponder = Put(game, Cards.Named("Ponder"), P0, Zone.Hand);
         var from = game.Log.Count;
-        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == iteration), P0);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == ponder), P0);
         Settle(game);
         var may = Assert.Single(game.Log.Skip(from).OfType<MTGEngine.Core.ChoiceMade>(), x => x.Prompt == "may");
         Assert.Equal("no", may.Choice);
-        Assert.Contains("play", may.Question, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("shuffle", may.Question, StringComparison.OrdinalIgnoreCase);
     }
 }

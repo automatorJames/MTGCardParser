@@ -118,6 +118,9 @@ public static class LogFormatter
             LifeChanged l when l.Delta > 0 => ("life", $"{P(l.Player)} gained {l.Delta} life ({LifeAfter(l.Player)})", null),
             LifeChanged l when l.Delta < 0 => ("life", $"{P(l.Player)} lost {-l.Delta} life ({LifeAfter(l.Player)})", null),
             PoisonChanged p => ("life", $"{P(p.Player)} got {p.Delta} poison counter{(p.Delta == 1 ? "" : "s")}", null),
+            // Energy gained and paid ({e} from Thriving Grubs, "pay {e}" for Spontaneous Artist's haste).
+            EnergyChanged energy when energy.Delta > 0 => ("life", $"{P(energy.Player)} got {energy.Delta} energy", null),
+            EnergyChanged energy when energy.Delta < 0 => ("life", $"{P(energy.Player)} paid {-energy.Delta} energy", null),
             Drew d => ("draw", d.Card is { } card && (d.Player == viewer || revealAll) ? $"{P(d.Player)} drew {Obj(card)}" : $"{P(d.Player)} drew a card", null),
             Discarded d => ("zone", $"{P(d.Player)} discarded {Obj(d.Card)}", Ids(d.Card)),
             Destroyed d => ("zone", $"{Obj(d.Object)} was destroyed", Ids(d.Object)),
