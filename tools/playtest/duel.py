@@ -102,10 +102,11 @@ class Mcp:
 
 
 def options(args):
-    """key=value arguments as a dictionary (values kept as text)."""
+    """key=value arguments as a dictionary (values kept as text). Only a single-word key makes an option: a report title
+    with "X=0" in it stays an argument."""
     found, rest = {}, []
     for arg in args:
-        if "=" in arg:
+        if "=" in arg and arg.split("=", 1)[0].isidentifier():
             key, value = arg.split("=", 1)
             found[key] = value
         else:

@@ -588,7 +588,7 @@ public static class ManaPayment
         }
 
         if (spending)
-            sources.AddRange(CostlySources(state, player, sources));
+            sources.AddRange(CostlySources(state, player, sources, purpose?.Spell?.Id));
 
         // Prefer painless mana sources over those with an additional life cost.
         if (sources.Any(s => s.LifeCost > 0))
@@ -637,8 +637,20 @@ public static class ManaPayment
     /// are no mining counters on this land, sacrifice it" (Gemstone Mine). They count for what can be cast, and payment
     /// spends them after everything else. Costs that take other cards (discarding a hand) aren't spent for the player.
     /// </summary>
-    static IEnumerable<Source> CostlySources(GameState state, PlayerId player, List<Source> plain)
+    static IEnumerable<Source> CostlySources(GameState state, PlayerId player, List<Source> plain, ObjectId? paying = null)
     {
+        // "Exile this card from your hand: add {r}" (Simian Spirit Guide): a card in hand, spent only when nothing else pays
+        // (not the card being cast).
+        foreach (var card in state.InZone(Zone.Hand, player).Where(x => x.Id != paying))
+            for (var index = 0; index < card.Card.Abilities.Count; index++)
+                if (card.Card.Abilities[index] is ZoneAbility { Zone: Zone.Hand, Ability: { Costs: [ActionCost { Action: Exile exile }],
+                        Effect: AddMana { Options: [ManaAmount { Count: null, Symbols: var symbols }] } } }
+                    && symbols.Select(SymbolColor).ToList() is { Count: > 0 } kinds && kinds.All(x => x.Known) && kinds.Select(x => x.Color).Distinct().Count() == 1)
+                {
+                    yield return new Source(card.Id, [kinds[0].Color], kinds.Count, Spends: [exile], AbilityIndex: index, Untapped: true);
+                    break;
+                }
+
         // "{t}, sacrifice a food: add one mana of any color" (Gilded Goose): a permanent of the player's to sacrifice, each one
         // counted for one source only.
         var reserved = new HashSet<ObjectId>();

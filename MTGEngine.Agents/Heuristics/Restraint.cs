@@ -295,6 +295,11 @@ public static class Restraint
         if (ability.Costs.SelectMany(NodeWalker.Nodes).OfType<PayLife>().Sum(c => c.Amount is Fixed { Value: var paid } ? paid : 0) is > 0 and var life
             && life >= state.Player(me).Life)
             return true;
+        // "You may put a creature card with mana value equal to the number of charge counters on this artifact from your hand
+        // onto the battlefield" (Aether Vial) with no such card in hand: tapped for nothing.
+        if ((effect is Optional { Effect: var maybe } ? maybe : effect) is ChangeZone { Objects: ObjectSelector { Filter: { Zone.Zone: "Hand" } fromHand } }
+            && !state.Player(me).Hand.Select(state.Object).Any(x => x is not null && Filters.Matches(state, fromHand, x, me, source.Id)))
+            return true;
         // A shield with nothing threatening its creatures (Mother of Runes giving protection in the opponent's upkeep): the
         // creature tapped, and nothing stopped.
         if (effect is Pump { Power: null, Toughness: null, Remove: false, Keywords: { Count: > 0 } keywords } shield && keywords.All(k => ShieldKeywords.Contains(k.Keyword)))

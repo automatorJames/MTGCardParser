@@ -232,6 +232,17 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void A_surveil_names_the_cards_put_into_the_graveyard()
+    {
+        // Underground Mortuary's surveil 1: the card binned is named; one kept on top, only counted (as a scry always is).
+        var (game, _, _, _, theirs) = ShelteredByGhosts();
+        string Said(Scryed s) => LogFormatter.Format(1, s, game.State, P0, false, null, Step.Main1)!.Text;
+        Assert.Matches("^.+ surveilled 1, putting Grizzly Bears into .+'s graveyard$", Said(new Scryed(P1, [], [theirs], Surveil: true)));
+        Assert.Matches("^.+ surveilled 1$", Said(new Scryed(P1, [theirs], [], Surveil: true)));
+        Assert.Matches("^.+ scried 1$", Said(new Scryed(P1, [], [theirs])));
+    }
+
+    [Fact]
     public void An_attack_with_its_defenders_is_saved_whole()
     {
         var (_, _, _, ours, theirs) = ShelteredByGhosts();

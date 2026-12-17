@@ -160,6 +160,8 @@ public static class LogFormatter
                 : r.To is { } looker ? $"{P(looker)} looked at: {string.Join(", ", r.Objects.Select(x => Obj(x)))}"
                 : $"Revealed: {string.Join(", ", r.Objects.Select(x => Obj(x)))}", r.Objects.Select(x => x.Value).ToList()),
             LibraryShuffled s => ("zone", $"{P(s.Player)} shuffled", null),
+            // Surveil's cards put into the graveyard are public from then on, so named; what stays on top isn't.
+            Scryed { Surveil: true, Bottom.Count: > 0 } s => ("zone", $"{P(s.Player)} surveilled {s.Top.Count + s.Bottom.Count}, putting {string.Join(", ", s.Bottom.Select(x => Obj(x)))} into {(s.Player == viewer ? "your" : state.Player(s.Player).Name + "'s")} graveyard", s.Bottom.Select(x => x.Value).ToList()),
             Scryed s => ("zone", $"{P(s.Player)} {(s.Surveil ? "surveilled" : "scried")} {s.Top.Count + s.Bottom.Count}", null),
             // "Search chose yes" says nothing of what to: the question asked, where there was one ("Search chose yes: You may put Quash into your hand?").
             ChoiceMade c => ("choice", $"{P(c.Player)} chose {c.Choice}" + (string.IsNullOrWhiteSpace(c.Question) ? "" : $": {c.Question}"), null),

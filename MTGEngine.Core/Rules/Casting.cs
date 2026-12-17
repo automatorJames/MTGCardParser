@@ -1595,7 +1595,8 @@ public sealed partial class Game
         var payable = choices.Where(c => AdditionalPayable(c, player, spell, x)).ToList();
         if (payable.Count == 0)
             return false;
-        var pick = payable.Count == 1 ? 0 : Decide(new ChooseOne(player, "Choose an additional cost", payable.Select(Interpreter.Describe).ToImmutableList())).Index;
+        // An action as a cost is named by its action ("Discard a card", "Sacrifice a permanent"), not its kind.
+        var pick = payable.Count == 1 ? 0 : Decide(new ChooseOne(player, "Choose an additional cost", payable.Select(c => Interpreter.Describe(c is ActionCost { Action: { } act } ? act : c)).ToImmutableList())).Index;
         return PlanAdditional(payable[Math.Clamp(pick, 0, payable.Count - 1)], player, spell, x, ref mana, actions, options);
     }
 
