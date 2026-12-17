@@ -635,7 +635,13 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (state.Objects.Values.Where(x => x.Owner == target && !x.IsToken && !x.FaceDown && !x.Card.IsLand && x.Zone is Core.Zone.Battlefield or Core.Zone.Graveyard or Core.Zone.Exile or Core.Zone.Stack)
             .GroupBy(x => x.Card.Name).OrderByDescending(g => g.Count()).Select(g => IndexOf(g.First().Card)).FirstOrDefault(i => i is not null) is { } seen)
             return seen;
-        return _rng.Next(options.Count);
+        // Nothing of theirs seen: a name that isn't only its own (Cabal Therapy naming its own Blastoderm finds nothing
+        // unless they happen to play it too).
+        var mine = state.Objects.Values.Where(x => x.Owner == me).SelectMany(x => FaceNames(x.Card)).ToHashSet();
+        var theirs = state.Objects.Values.Where(x => x.Owner == target && !x.IsToken && (x.IsKnownTo(me) || x.Zone is not (Core.Zone.Hand or Core.Zone.Library) && !x.FaceDown))
+            .SelectMany(x => FaceNames(x.Card)).ToHashSet();
+        var guesses = Enumerable.Range(0, options.Count).Where(i => theirs.Contains(options[i]) || !mine.Contains(options[i])).ToList();
+        return guesses.Count > 0 ? guesses[_rng.Next(guesses.Count)] : _rng.Next(options.Count);
     }
 
     /// <summary>

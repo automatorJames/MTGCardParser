@@ -295,8 +295,25 @@ public static class Restraint
         var biggest = state.Battlefield.Where(x => x.Controller == me && Characteristics.Of(state, x).IsCreature).Select(x => Characteristics.Of(state, x)).Select(x => Math.Max(x.Power, x.Toughness)).DefaultIfEmpty(0).Max();
         if (effects.Any(x => x is LoseLife) && opponent.Life <= biggest)
             return false;
-        return state.Player(me).Life > 5 && !UnderThreat(state, me);
+        if (state.Player(me).Life <= 5)
+            return false;
+        // What it could sacrifice: worth it only when that is about to die anyway (Ravenous Baloth blocked or targeted), not
+        // when some other creature of its is in combat (Blastoderm attacking while the Baloth sits at home).
+        var acting = action switch { ActivateAbility a => state.Object(a.Source), CastSpell c => state.Object(c.Card), _ => null };
+        var fodder = nodes.OfType<Sacrifice>().Select(x => x.Objects).OfType<ObjectSelector>()
+            .SelectMany(sel => state.Battlefield.Where(x => x.Controller == me && (sel.Filter is null || Filters.Matches(state, sel.Filter with { Zone = null }, x, me, acting?.Id))))
+            .Distinct().ToList();
+        return !fodder.Any(x => Doomed(state, me, x));
     }
+
+    /// <summary>
+    /// Whether a creature of <paramref name="me"/>'s may be about to die: targeted by an opponent's spell or ability, an
+    /// opponent's instant or sorcery on the stack (a sweeper), or in a fight after blocks.
+    /// </summary>
+    static bool Doomed(GameState state, PlayerId me, GameObject creature) =>
+        state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object == creature.Id)
+            || x.Kind == StackKind.Spell && (x.Spell ?? x.Source) is { } spell && state.Object(spell) is { Card: var card } && (card.IsInstant || card.IsSorcery)))
+        || state.Step is Step.DeclareBlockers && (creature.Blocking is not null || creature.Attacking && state.Battlefield.Any(y => y.Blocks(creature.Id)));
 
     public static bool DecksItself(GameState state, PlayerId me, LegalAction action)
     {
