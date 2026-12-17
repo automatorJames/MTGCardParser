@@ -41,6 +41,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             YesNo { Source: { } asking } when Restraint.ReflexOnlyAtOwn(state, decision.Player, asking) => new DecisionResponse(Yes: false),
             // Life it can't spare: paying 4 life for Sylvan Library's second card at 4 life loses the game.
             YesNo { LifeCost: > 0 } paying when paying.LifeCost >= state.Player(decision.Player).Life => new DecisionResponse(Yes: false),
+            // A sacrifice to copy the resolving spell when the copy would have nothing to aim at (Chain of Vapor with no
+            // nonland permanent left).
+            YesNo when Restraint.CopyFindsNothing(state, decision.Player) => new DecisionResponse(Yes: false),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
             ChooseOne name when nameCards && name.Prompt.EndsWith("CardName") && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
             ChooseOne color when color.Prompt == "Choose a Color" && ShieldColor(state, color) is { } shield => DecisionResponse.Choose(shield),
@@ -593,7 +596,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         && state.Stack[^1].Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Exile>().Any(x => x.Objects is ObjectSelector { Filter.Zone.Zone: "Hand" });
 
     static bool IsLoss(string prompt) =>
-        prompt.Contains("Discard", StringComparison.OrdinalIgnoreCase) || prompt.Contains("Sacrifice", StringComparison.OrdinalIgnoreCase)
+        prompt == Resolver.CostPrompt || prompt.Contains("Discard", StringComparison.OrdinalIgnoreCase) || prompt.Contains("Sacrifice", StringComparison.OrdinalIgnoreCase)
         || prompt.Contains("sacrifice", StringComparison.Ordinal) || prompt is "Tap" || prompt.StartsWith("Exploit") || prompt.StartsWith("Emerge");
 
     /// <summary>How good a target is for an effect that harms or helps it.</summary>

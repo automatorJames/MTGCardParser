@@ -11,6 +11,10 @@ public sealed partial class Game
     {
         var item = State.Stack.LastOrDefault(x => x.Spell == spell);
         var original = State.Object(spell);
+        // A spell that has left the stack (Brain Freeze countered before its storm trigger resolved): copied as it last was
+        // there, as it was cast (rule 707.10, 702.40a).
+        if (item is null && original is { Zone: not Zone.Stack } && Log.OfType<SpellCast>().LastOrDefault(x => x.Item.Spell == spell) is { Item: var cast })
+            item = cast;
         if (item is null || original is null)
             return [];
         // "This spell can't be copied."

@@ -3003,7 +3003,8 @@ public static class Interpreter
                     ? Resolver.Players(copy.Controller, ctx).OrderBy(state.TurnOrderFrom(state.ActivePlayer).ToList().IndexOf).ToImmutableList()
                     : [copier];
                 List<TargetRef> copies = [];
-                foreach (var spell in spells.Where(id => state.Object(id)?.Zone == Zone.Stack))
+                // ("Copy it for each spell cast before it": the spell's own trigger copies it even if it was countered.)
+                foreach (var spell in spells.Where(id => state.Object(id)?.Zone == Zone.Stack || copy.Spell is Self && state.Object(id) is { Zone: Zone.Graveyard or Zone.Exile }))
                     if (copy.ForEachTarget is { } each)
                     {
                         // "For each other creature you control that the spell could target": judged as the copier sees it.
@@ -4166,6 +4167,17 @@ public static class Interpreter
                 }
                 else if (search.Placement is not null)
                     ctx = Execute(search.Placement, ctx);
+                // "Search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your
+                // library in any order" (Doomsday): the chosen stay where they are for the spell to put them, and the rest is
+                // every other card searched.
+                else if (game.ResolvingItem is { } resolvingId && state.Stack.FirstOrDefault(x => x.Id == resolvingId) is { } resolvingItem
+                    && resolvingItem.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is Exile { Objects: ObjectSelector { Quantifier: Quantifier.Rest } })
+                    && resolvingItem.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is ChangeZone { Objects: ObjectSelector { Filter.Qualifiers: { } chosenOnes } } && chosenOnes.Any(q => q is { Quality: "Chosen", Vocabulary: "Provenance" })))
+                {
+                    var rest = searching.SelectMany(x => search.Zones.Contains("Graveyard") ? state.InZone(Zone.Library, x).Concat(state.InZone(Zone.Graveyard, x)) : state.InZone(Zone.Library, x))
+                        .Select(x => TargetRef.Of(x.Id)).Where(x => !found.Contains(x)).ToImmutableList();
+                    return ctx with { Rest = rest, Chosen = found.ToImmutableList(), Last = rest };
+                }
                 else
                     foreach (var card in found)
                         game.MoveToZone(card.Object.Value, Zone.Hand);

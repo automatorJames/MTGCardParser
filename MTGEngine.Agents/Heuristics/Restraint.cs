@@ -214,6 +214,23 @@ public static class Restraint
         return true;
     }
 
+    /// <summary>
+    /// Whether the spell resolving offers to sacrifice something to copy itself (Chain of Vapor) when its copy would find no
+    /// target: no permanent its targeted effect could take.
+    /// </summary>
+    public static bool CopyFindsNothing(GameState state, PlayerId me)
+    {
+        if (state.Stack.Count == 0 || state.Stack[^1] is not { Kind: StackKind.Spell } resolving)
+            return false;
+        var nodes = resolving.Effects.SelectMany(NodeWalker.Nodes).ToList();
+        if (!nodes.Any(x => x is CopySpell) || !nodes.Any(x => x is Optional { Effect: Sacrifice }))
+            return false;
+        var aimed = nodes.OfType<ObjectSelector>().FirstOrDefault(x => x.Quantifier == Quantifier.Target);
+        if (aimed?.Filter is not { } filter)
+            return false;
+        return !state.Battlefield.Any(x => Filters.Matches(state, filter, x, resolving.Controller, resolving.Source));
+    }
+
     public static bool Pointless(GameState state, PlayerId me, ActivateAbility action)
     {
         if (state.Object(action.Source) is not { } source)
@@ -403,10 +420,12 @@ public static class Restraint
             first = first is PlayerDoes does ? does.Effect : ((Sequence)first).Steps[0];
         var selector = first?.GetType().GetProperty("Objects")?.GetValue(first) as ObjectSelector ?? first?.GetType().GetProperty("Cards")?.GetValue(first) as ObjectSelector;
         // "Each player sacrifices a creature" with no creature anywhere (Innocent Blood on an empty board).
-        if (first is Sacrifice { Player: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent or PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } } && selector?.Filter is { } sacrificed)
+        // "Target player sacrifices a creature" (Diabolic Edict) is meant for the opponent: with no creature of theirs, it
+        // finds nothing worth having.
+        if (first is Sacrifice { Player: PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.EachOpponent or PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } edicted } && selector?.Filter is { } sacrificed)
         {
-            var bare = sacrificed with { Controller = null };
-            return !state.Battlefield.Any(x => Filters.Matches(state, bare, x, me, cast.Card));
+            var bare = sacrificed with { Controller = null, With = sacrificed.With?.Where(p => p is not ChosenBy).ToList() };
+            return !state.Battlefield.Any(x => (edicted.Kind == PlayerKind.EachPlayer || x.Controller != me) && Filters.Matches(state, bare, x, me, cast.Card));
         }
         if (selector?.Filter is not { Zone: { Zone: "Graveyard" or "Hand" } zone } filter)
             return false;

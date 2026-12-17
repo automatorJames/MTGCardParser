@@ -3124,7 +3124,17 @@ public sealed partial class Game
             // "{t}, sacrifice this artifact": the rest of the ability's cost, paid with the tap.
             if (source.Costly)
                 foreach (var extra in source.Spends)
+                {
+                    // "Discard your hand" (Lion's Eye Diamond) paying for a spell from that hand: the spell is on the stack by
+                    // then (rule 601.2a), so it's the rest of the hand that goes.
+                    if (extra is Discard { Count: Special { Kind: "All" } } && purpose?.Spell is { } casting && State.Object(casting.Id) is { Zone: Zone.Hand })
+                    {
+                        foreach (var card in State.Player(player).Hand.Where(x => x != casting.Id).ToList())
+                            Discard(player, card);
+                        continue;
+                    }
                     Interpreter.Execute(extra, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+                }
             if (source.LifeCost > 0 && !LifePaymentReplaced(player, source.LifeCost))
                 Emit(new LifeChanged(player, -source.LifeCost, "cost"));
             // A creature tapped for convoke isn't tapped for mana.

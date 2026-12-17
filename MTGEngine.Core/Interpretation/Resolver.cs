@@ -474,6 +474,9 @@ public static class Resolver
     }
 
     /// <summary>What "the rest" means: what the last choice left, from the context or from a choice the resolver made.</summary>
+    /// <summary>The prompt for choosing what a cost takes (a creature returned, a card exiled) as it's paid.</summary>
+    public const string CostPrompt = "Choose to pay the cost";
+
     static ImmutableList<ObjectId> Leftovers(EffectContext ctx) =>
         (ctx.Rest ?? (ctx.Bindings?.TryGetValue("#rest", out var rest) == true ? rest : null) ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
 
@@ -589,7 +592,8 @@ public static class Resolver
         if (ctx.Game is null || count == 0)
             return candidates.Take(count).ToImmutableList();
         var options = candidates.Select(TargetRef.Of).ToImmutableList();
-        var picked = ctx.Game.Decide(new ChooseTargets(ctx.Controller, "Choose", options, upTo ? 0 : count, count)).Targets?.Where(options.Contains).Distinct().Take(count).Select(x => x.Object.Value).ToList() ?? [];
+        // (As a cost, "return an elf you control to its owner's hand" (Wirewood Symbiote): said so, a loss to whoever pays.)
+        var picked = ctx.Game.Decide(new ChooseTargets(ctx.Controller, ctx.Game.PayingCosts ? CostPrompt : "Choose", options, upTo ? 0 : count, count)).Targets?.Where(options.Contains).Distinct().Take(count).Select(x => x.Object.Value).ToList() ?? [];
         if (!upTo && picked.Count < count)
             picked.AddRange(candidates.Except(picked).Take(count - picked.Count));
         return picked.ToImmutableList();
