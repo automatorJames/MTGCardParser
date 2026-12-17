@@ -164,9 +164,11 @@ app.MapGet("/api/matches", (MatchRegistry matches) => matches.All.Select(x => x.
 // stopped ("stop"): tools/playtest/run_game.py starts a harness session for it.
 app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, string mode, MatchRegistry matches, MTGDuel.Server.Assistant.AssistantRegistry assistants) =>
 {
+    MTGDuel.Server.Play.Match match;
     try
     {
-        if (!matches.Get(id).Debug)
+        match = matches.Get(id);
+        if (!match.Debug)
             return Results.BadRequest(new { error = "Only a debug match can be playtested." });
     }
     catch (Microsoft.AspNetCore.SignalR.HubException ex)
@@ -175,6 +177,10 @@ app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, strin
     }
     if (mode is not ("external" or "stop"))
         return Results.BadRequest(new { error = "The mode is external or stop." });
+    // A playtester answers its own spells too (Psychatog pumped in response to its own Sickening Dreams): priority isn't
+    // passed for it after it casts.
+    if (mode == "external" && match.Human(seat) is { } human)
+        human.Stops.Settings = human.Stops.Settings with { AutoPassOwnSpells = false };
     assistants.For(id, seat).Playtest(mode);
     return Results.NoContent();
 });

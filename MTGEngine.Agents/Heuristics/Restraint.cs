@@ -183,6 +183,10 @@ public static class Restraint
         var ability = abilities[action.Index] switch { ActivatedAbility a => a, ZoneAbility z => z.Ability, _ => null };
         if (ability?.Effect is not { } effect)
             return false;
+        // A pain land's colored mana on its own: the mana empties unspent and the damage stays (Yavimaya Coast tapped at
+        // its beginning of combat with nothing to cast). Payment taps it when there's something to pay for.
+        if (abilities[action.Index] is ActivatedAbility { Costs: [TapSelf] } && effect is Sequence { Steps: [AddMana, _, ..] steps } && steps.Skip(1).All(x => x is DealDamage or LoseLife))
+            return true;
         var first = effect is Sequence { Steps: [var step, ..] } ? step : effect;
         if (first is Animate { Objects: Self, Types: { } types } && types.Contains("Creature"))
         {

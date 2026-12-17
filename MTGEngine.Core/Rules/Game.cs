@@ -3439,9 +3439,38 @@ public sealed partial class Game
             StateBasedActions();
             if (State.Over)
                 return;
+            if (Madness())
+                continue;
             if (!PutTriggersOnStack())
                 return;
         }
+    }
+
+    /// <summary>Cards discarded into exile by madness since the last check: their owners' choice to cast them waits for it.</summary>
+    readonly List<(ObjectId Card, PlayerId Player, int ZoneChanges, Cost Cost)> _madness = [];
+
+    /// <summary>
+    /// Madness (702.35): each card discarded into exile is offered for its madness cost now, after what discarded it has
+    /// finished; one not cast (or that can't be) goes to its owner's graveyard. False when none was waiting.
+    /// </summary>
+    bool Madness()
+    {
+        if (_madness.Count == 0)
+            return false;
+        var waiting = _madness.ToList();
+        _madness.Clear();
+        foreach (var (id, player, changes, madness) in waiting)
+        {
+            if (State.Object(id) is not { Zone: Zone.Exile } exiled || exiled.ZoneChangeCount != changes)
+                continue;
+            // The madness cost it had as it was discarded (one given in the hand stays its cost in exile).
+            if (AdditionalPayable(madness, player, id, 0) && TargetsAvailable(SpellSlots(exiled.Card), player, id)
+                && Decide(new YesNo(player, $"Cast {exiled.Card.Name} for its madness cost?")).Yes)
+                Cast(id, player, 0, alternative: MadnessCast);
+            if (State.Object(id) is { Zone: Zone.Exile } stayed && stayed.ZoneChangeCount == changes)
+                MoveToZone(id, Zone.Graveyard);
+        }
+        return true;
     }
 
     readonly HashSet<(ObjectId, int)> _soulbondAsked = [];
@@ -5051,11 +5080,10 @@ public sealed partial class Game
             MoveToZone(id, Zone.Exile);
             if (KeywordCost(discarded.Card, "Madness") is null && madness is PayMana { Symbols: var given } && State.Object(id) is { Zone: Zone.Exile })
                 Emit(new ChoiceRecorded(id, MadnessCostChoice, string.Concat(given)));
-            if (State.Object(id) is { Zone: Zone.Exile } exiled && AdditionalPayable(madness, player, id, 0) && TargetsAvailable(SpellSlots(exiled.Card), player, id)
-                && Decide(new YesNo(player, $"Cast {exiled.Card.Name} for its madness cost?")).Yes)
-                Cast(id, player, 0, alternative: MadnessCast);
+            // 702.35a: the madness trigger goes on the stack the next time a player would receive priority, so the choice
+            // waits for what discarded it to finish (Frantic Search untaps its lands first).
             if (State.Object(id) is { Zone: Zone.Exile })
-                MoveToZone(id, Zone.Graveyard);
+                _madness.Add((id, player, State.Object(id).ZoneChangeCount, madness));
             return;
         }
         MoveToZone(id, Zone.Graveyard);

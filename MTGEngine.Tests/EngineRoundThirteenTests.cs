@@ -102,6 +102,7 @@ public sealed class EngineRoundThirteenTests
         var temper = Put(game, Cards.Named("Fiery Temper"), 0, Zone.Hand);
 
         game.Discard(new PlayerId(0), temper);
+        game.CheckStateAndTriggers();
         Assert.Equal(Zone.Stack, game.State.Object(temper).Zone);
         game.PlayTurn(new PlayerId(1));
 
