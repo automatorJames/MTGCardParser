@@ -73,6 +73,15 @@ GENERIC = re.compile(r"^(the\s+)?((first|second|third|fourth|fifth|sixth|final|t
                      r"block|team|rochester|auction|type\s*[12i]+|classic|vintage|legacy|modern|deck|decklist|list|\d+(st|nd|rd|th)?)\b[\s,.:-]*)*$", re.I)
 
 
+def unnamed(title, people):
+    """A deck title without a player's name it starts with ("Sam Black Red Goblins" on a page linking [[Sam Black]])."""
+    for person in people:
+        if title.startswith(person + " ") and len(title) > len(person) + 1:
+            # (And the possessive left after it: "Kai Budde 's Type 1 Trix", "Bob Maher Jr.'s Oath".)
+            return re.sub(r"^(Jr\.?|Sr\.?)?\s*['’]s\s+", "", title[len(person) + 1:])
+    return title
+
+
 def archetype(title):
     """A tournament or community deck's title without its player: "Olle Råde's Erhnamgeddon deck" is "Erhnamgeddon",
     "Psychatog - Antoine Ruel - Pro Tour Los Angeles 2005" is "Psychatog"; None when nothing but the player and words
@@ -106,6 +115,9 @@ def main():
             year = None
         where = "a player's decks" if player else title
         key = "player-" + hashlib.sha1(title.encode("utf-8")).hexdigest()[:8] if player else title
+        # Who the page links to by a name of two or more words that isn't a card's: the players its decks may be titled by.
+        people = sorted({m.strip() for m in re.findall(r"\[\[([^\]|#]+)", text)
+                         if len(m.split()) >= 2 and pool.resolve(m.strip()) is None}, key=len, reverse=True)
         for n, (deck_title, main_, side) in enumerate(decks_in(text)):
             if sum(e["count"] for e in main_) < 40:
                 continue
@@ -113,7 +125,7 @@ def main():
             if re.search(r"commander", title + deck_title, re.I) and sum(e["count"] for e in main_) >= 98:
                 tags += ["commander", "singleton"]
             # Players' names are left out of tournament and community decks' names: the archetype, or what's in the deck.
-            label = deck_title if kind == "precon" else archetype(deck_title)
+            label = deck_title if kind == "precon" else archetype(unnamed(deck_title, people))
             if label is None:
                 label = describe(pool, main_, None, colors_of(pool, [{"name": pool.resolve(e["name"]) or e["name"]} for e in main_]))
             deck = build(pool, slug(f"{key}-{n}-{label}")[:100], f"{label} ({where})", main_, side, tags=tags,
