@@ -679,7 +679,15 @@ public static class ManaPayment
                 if (!tappable || ability.Costs is not [TapSelf, ActionCost { Action: var spent }])
                     continue;
                 ObjectId? fodder = null;
-                if (spent is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Any, Filter: { } wanted, Count: null or Fixed { Value: 1 } } })
+                var life = 0;
+                // "{t}, pay 1 life: add one mana of any color" (Mana Confluence): the life, paid with the tap.
+                if (spent is PayCost { Cost: PayLife { Amount: Fixed { Value: > 0 and var paid } } })
+                {
+                    if (state.Player(player).Life < paid || !CanPayLife(state, player, paid))
+                        continue;
+                    life = paid;
+                }
+                else if (spent is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Any, Filter: { } wanted, Count: null or Fixed { Value: 1 } } })
                 {
                     fodder = state.Battlefield.FirstOrDefault(x => x.Controller == player && x.Id != obj.Id && !reserved.Contains(x.Id)
                         && Filters.Matches(state, wanted, x, player, obj.Id))?.Id;
@@ -708,7 +716,7 @@ public static class ManaPayment
                 if (fodder is { } kept)
                     reserved.Add(kept);
                 yield return new Source(obj.Id, [.. made.colors], made.amount, obj.Card.Supertypes.Contains("Snow"),
-                    Riders: rest is { Count: > 0 } ? [.. made.colors.Select(c => (c, rest))] : default, Spends: [spent]);
+                    Riders: rest is { Count: > 0 } ? [.. made.colors.Select(c => (c, rest))] : default, Spends: life > 0 ? default : [spent], LifeCost: life);
                 break;
             }
         }

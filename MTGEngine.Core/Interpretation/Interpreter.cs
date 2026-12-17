@@ -259,6 +259,8 @@ public static class Interpreter
             _ => null,
         },
         Exile { Objects: ObjectSelector { Quantifier: Quantifier.Count } } => "to exile",
+        // "Each player chooses a number of lands they control equal to …, then sacrifices the rest" (Balance): what's chosen stays.
+        Sequence { Steps: [ChooseEffect, var then] } when MTGRulesIR.Lowering.NodeWalker.Nodes(then).Any(x => x is ObjectSelector { Quantifier: Quantifier.Rest }) => "to keep",
         _ => null,
     };
 
@@ -501,7 +503,8 @@ public static class Interpreter
                     : optional.Chooser is Reference { Binding: null, Text: "they" } && game.LastOptionalTaken && game.LastOptionalTaker is { } previous ? [previous]
                     : [ctx.Controller];
                 // "You may exile this spell and four cards named {this} from your graveyard. If you do, …": with fewer than
-                // four there, it can't be done, nor done in part.
+                // four there, it can't be done, nor done in part. (Nor "exile a black creature card other than this card" with
+                // none there, Ichorid: not asked.)
                 if (!ExiledInFull(optional.Effect, ctx))
                 {
                     game.LastOptionalTaken = false;
@@ -519,7 +522,9 @@ public static class Interpreter
                         continue;
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
                     var asked = MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null);
-                    var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, asked) { Source = ctx.Source }).Yes;
+                    // ("You may pay 2 life", Watery Grave: the life it costs, for the one answering to weigh.)
+                    var lifeCost = optional.Effect is PayCost { Cost: PayLife { Amount: Fixed { Value: > 0 and var life } } } ? life : 0;
+                    var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, asked) { Source = ctx.Source, LifeCost = lifeCost }).Yes;
                     game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no", optional.Effect is Draw { UpTo: true } ? null : asked));
                     if (yes)
                     {
@@ -5282,7 +5287,7 @@ public static class Interpreter
     static bool ExiledInFull(Effect effect, EffectContext ctx) =>
         effect is not Exile { Objects: var objects }
         || (objects is Union { Conjunction: Connective.And } parts ? parts.Members : [objects]).All(part =>
-            part is not ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 1 } wanted, UpTo: false } counted
+            part is not ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 0 } wanted, UpTo: false } counted
             || Resolver.Objects(counted with { Quantifier = Quantifier.All, Count = null }, ctx).Count >= wanted.Value);
 
     /// <summary>The choice "choose a counter on target permanent" makes, and the kind it's recorded as on the source.</summary>
@@ -5606,7 +5611,7 @@ public static class Interpreter
             var rest = objects.Filter with { With = objects.Filter.With?.Where(x => x != among).ToList() };
             var candidates = pool.Where(id => state.Object(id) is { } obj && Resolver.PoolMatches(rest with { Zone = null }, obj, mine)).Select(TargetRef.Of).ToImmutableList();
             var count = Math.Min(objects.Quantifier == Quantifier.Count ? Quantities.Evaluate(objects.Count, mine) ?? 1 : 1, candidates.Count);
-            var picked = candidates.Count == 0 || count <= 0 ? [] : game.Decide(new ChooseTargets(chooser, "Choose", candidates, objects.UpTo ? 0 : count, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
+            var picked = candidates.Count == 0 || count <= 0 ? [] : game.Decide(new ChooseTargets(chooser, game.ChoosingFor is { } purpose ? $"Choose {count} {purpose}" : "Choose", candidates, objects.UpTo ? 0 : count, count)).Targets?.Where(candidates.Contains).Distinct().Take(count).ToImmutableList() ?? candidates.Take(count).ToImmutableList();
             if (picked.Count < count && !objects.UpTo)
                 picked = picked.AddRange(candidates.Except(picked).Take(count - picked.Count));
             // "Choose a card from it, then choose a card from their graveyard. Exile the chosen cards": a choice of something

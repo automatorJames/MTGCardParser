@@ -41,6 +41,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             YesNo { Source: { } asking } when Restraint.ReflexOnlyAtOwn(state, decision.Player, asking) => new DecisionResponse(Yes: false),
             // Life it can't spare: paying 4 life for Sylvan Library's second card at 4 life loses the game.
             YesNo { LifeCost: > 0 } paying when paying.LifeCost >= state.Player(decision.Player).Life => new DecisionResponse(Yes: false),
+            // Nor down to 2 or less for something optional: 2 life at 4 for Watery Grave to enter untapped (4 at 8 for Sylvan
+            // Library's card is still paid).
+            YesNo { LifeCost: > 0 } low when state.Player(decision.Player).Life - low.LifeCost <= 2 => new DecisionResponse(Yes: false),
             // A sacrifice to copy the resolving spell when the copy would have nothing to aim at (Chain of Vapor with no
             // nonland permanent left).
             YesNo when Restraint.CopyFindsNothing(state, decision.Player) => new DecisionResponse(Yes: false),
