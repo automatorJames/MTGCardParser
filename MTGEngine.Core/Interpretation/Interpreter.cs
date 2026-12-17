@@ -1931,7 +1931,7 @@ public static class Interpreter
                 var named = given.SelectMany(k => Keywords.NamesChosenNow(k, ctx, ctx.Controller)).Concat(animate.AllCreatureTypes ? ["Changeling"] : []).ToImmutableList();
                 var granted = GrantedNow(given);
                 foreach (var id in objects)
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, named, until == -1 ? null : until, stats, TypeChange: change, Abilities: granted), effect, ctx)));
+                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, named, until == -1 ? null : until, StatsOf(stats, animate.Objects as ObjectSelector, id, ctx), TypeChange: change, Abilities: granted), effect, ctx)));
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 
@@ -5187,6 +5187,23 @@ public static class Interpreter
             : null;
 
     /// <summary>A quantity as a fixed number now, for effects that keep it ("becomes an X/X creature").</summary>
+    /// <summary>
+    /// "Becomes an artifact creature with power and toughness each equal to its mana value" (Karn, Silver Golem): base stats
+    /// that name the object becoming a creature, worked out for each one as the effect resolves (the reference's binding is
+    /// that object), so they don't read as 0 later.
+    /// </summary>
+    static StatsMod StatsOf(StatsMod stats, ObjectSelector selected, ObjectId id, EffectContext ctx)
+    {
+        if (stats is null || stats.Power is null or Fixed && stats.Toughness is null or Fixed)
+            return stats;
+        var bindings = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
+        if (selected?.Binding is { } binding)
+            bindings[binding] = [TargetRef.Of(id)];
+        var own = ctx with { Last = [TargetRef.Of(id)], Bindings = bindings };
+        Quantity Each(Quantity q) => q is null or Fixed ? q : Quantities.Evaluate(q, own) is { } n ? new Fixed(n) : q;
+        return new StatsMod(Each(stats.Power), Each(stats.Toughness));
+    }
+
     static Quantity Evaluated(Quantity quantity, EffectContext ctx) =>
         quantity is null or Fixed ? quantity : Quantities.Evaluate(quantity, ctx) is { } value ? new Fixed(value) : quantity;
 

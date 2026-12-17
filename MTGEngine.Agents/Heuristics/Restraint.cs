@@ -300,6 +300,12 @@ public static class Restraint
         if ((effect is Optional { Effect: var maybe } ? maybe : effect) is ChangeZone { Objects: ObjectSelector { Filter: { Zone.Zone: "Hand" } fromHand } }
             && !state.Player(me).Hand.Select(state.Object).Any(x => x is not null && Filters.Matches(state, fromHand, x, me, source.Id)))
             return true;
+        // "{x}: choose a creature card exiled with valki with mana value x. valki becomes a copy of that card" with nothing
+        // exiled with it: mana paid for no choice at all.
+        if (effect is Sequence { Steps: [ChooseEffect { From: [ObjectSelector { Filter.With: { } with }] }, ..] }
+            && with.Any(x => x is Related { Relation: Relation.ExiledWith, To: Self })
+            && !state.ExileLinkList.Any(x => x.Source == source.Id && state.Object(x.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == x.CardZoneChanges))
+            return true;
         // A shield with nothing threatening its creatures (Mother of Runes giving protection in the opponent's upkeep): the
         // creature tapped, and nothing stopped.
         if (effect is Pump { Power: null, Toughness: null, Remove: false, Keywords: { Count: > 0 } keywords } shield && keywords.All(k => ShieldKeywords.Contains(k.Keyword)))

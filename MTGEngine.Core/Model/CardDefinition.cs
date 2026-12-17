@@ -489,6 +489,13 @@ public sealed record CardDefinition(
     {
         foreach (var ability in abilities)
         {
+            // "Polukranos enters with six +1/+1 counters on it. It escapes with twelve +1/+1 counters on it instead": the
+            // escape's entering, a replacement of its own that the plain one gives way to (Game.EntryEffects).
+            if (ability is EffectLine { Effect: Instead { Effect: EntersBattlefield { States: { } states } escapes } } && states.Contains("Escapes"))
+            {
+                yield return new ReplacementAbility(escapes);
+                continue;
+            }
             if (ability is EffectLine { Effect: Sequence { Steps: [Optional { Effect: LookAt { What: var exiled } }, Optional { Effect: MayPlayFrom { Among: ObjectSelector { Quantifier: Quantifier.Those } } play }] } }
                 && Game.ExiledWithThis(exiled))
             {

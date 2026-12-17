@@ -4606,6 +4606,10 @@ public sealed partial class Game
                     // "It escapes with …": only when it was cast with escape.
                     if (enters.States?.Contains("Escapes") == true && !obj.WasCastWith("Escaped"))
                         return;
+                    // "… It escapes with twelve +1/+1 counters on it instead": an escaped card enters only the escape's way.
+                    if (self && enters.States?.Contains("Escapes") != true && obj.WasCastWith("Escaped")
+                        && obj.Card.Abilities.Any(x => x is ReplacementAbility { Effect: EntersBattlefield { Objects: null or Self, States: { } escaping } } && escaping.Contains("Escapes")))
+                        return;
                     if (enters.States?.Contains("Tapped") == true)
                         tapped = true;
                     if (enters.States?.Contains("Untapped") == true)

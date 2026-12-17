@@ -1006,6 +1006,13 @@ public static class TargetSlots
         foreach (var root in roots)
             foreach (var done in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<WhenDone>())
                 later.UnionWith(MTGRulesIR.Lowering.NodeWalker.Nodes(done.Effect, x => x is not Ability));
+        // "Deals x damage divided as you choose among any number of targets" (Conflagrate): each target gets at least 1
+        // (601.2d), so no more targets than the damage.
+        var dividedAmong = new Dictionary<IrNode, Quantity>(ReferenceEqualityComparer.Instance);
+        foreach (var root in roots)
+            foreach (var divided in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<DealDamage>())
+                if (divided is { Divided: not null, Portions: [{ Amount: { } total, To: ObjectSelector { Count: Special { Kind: "AnyNumber" } } among }] })
+                    dividedAmong.TryAdd(among, total);
         // "Whenever an artifact, creature, or enchantment enters, its controller chooses target permanent another player
         // controls …": a target the ability's controller doesn't choose.
         var choosers = new Dictionary<IrNode, Selector>(ReferenceEqualityComparer.Instance);
@@ -1046,7 +1053,8 @@ public static class TargetSlots
                             objects.Count switch { Special { Kind: "AnyNumber" } => int.MaxValue, Special { Kind: "OneOrTwo" } => 2, Special { Kind: "OneTwoOrThree" } => 3, Fixed { Value: var n } => n, _ => 1 },
                             objects.Count is Variable { Name: "X" or "x" } variable ? defined.GetValueOrDefault(objects) ?? variable
                             // "Choose target creature, then another target creature for each time this spell was kicked": counted as it's cast.
-                            : objects.Count is Arithmetic or Special { Kind: "TimesKicked" } ? objects.Count : null,
+                            : objects.Count is Arithmetic or Special { Kind: "TimesKicked" } ? objects.Count
+                            : dividedAmong.GetValueOrDefault(objects),
                             // "Target creature of an opponent's choice": that player picks.
                             choosers.GetValueOrDefault(objects) ?? objects.Filter?.With?.OfType<ChosenBy>().FirstOrDefault()?.Player);
                         break;

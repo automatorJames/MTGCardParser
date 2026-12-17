@@ -1294,6 +1294,10 @@ public static class Conditions
                 return ctx.Game is null ? null : !ctx.Game.LastOptionalTaken;
             case OutcomeCondition { Result: "Did" }:
                 return ctx.Game?.LastOptionalTaken;
+            // "Each player sacrifices a creature or planeswalker of their choice. Each player who can't discards a card"
+            // (Plaguecrafter): the players who sacrificed nothing in the step before, each judged on their own.
+            case OutcomeCondition { Result: "Cannot", Player: Reference { Text: "who" } } when ctx.Subject is { IsPlayer: true, Player: { } unable } && ctx.Affected is { } done:
+                return !done.Any(x => x.IsObject && (state.Object(x.Object.Value) ?? state.LastKnownOf(x.Object.Value)) is { } gone && gone.Controller == unable);
             case OutcomeCondition { Result: "DidNot" or "Cannot" }:
                 return ctx.Game is null ? null : !ctx.Game.LastOptionalTaken;
             // "As long as this creature is paired with another creature", "unless it's paired with a creature with soulbond".

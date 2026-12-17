@@ -180,12 +180,14 @@ public static class KeywordActions
                             continue;
                         var top = library[0];
                         eaten = top;
+                        // 701.44a: the card is revealed, land or not, so both players see what was explored.
+                        game.Emit(new Revealed([top], By: explorer));
                         if (ctx.State.Object(top).Card.IsLand)
                             game.Emit(new Drew(scout.Controller, top));
                         else
                         {
                             game.Emit(new CountersChanged(explorer, "+1/+1", 1));
-                            if (game.Decide(new YesNo(scout.Controller, "Explore: put the card into your graveyard?")).Yes)
+                            if (game.Decide(new YesNo(scout.Controller, $"Explore: put {ctx.State.Object(top).Card.Name} into your graveyard?")).Yes)
                                 game.MoveToZone(top, Zone.Graveyard);
                         }
                     }
@@ -201,13 +203,15 @@ public static class KeywordActions
                         break;
                     var top = library[0];
                     eaten = top;
+                    // 701.44a: the card is revealed, land or not, so both players see what was explored.
+                    game.Emit(new Revealed([top], By: explorer));
                     if (ctx.State.Object(top).Card.IsLand)
                         game.Emit(new Drew(ctx.Controller, top));
                     else
                     {
                         if (explorer is { } id)
                             game.Emit(new CountersChanged(id, "+1/+1", 1));
-                        if (game.Decide(new YesNo(ctx.Controller, "Explore: put the card into your graveyard?")).Yes)
+                        if (game.Decide(new YesNo(ctx.Controller, $"Explore: put {ctx.State.Object(top).Card.Name} into your graveyard?")).Yes)
                             game.MoveToZone(top, Zone.Graveyard);
                     }
                     break;
