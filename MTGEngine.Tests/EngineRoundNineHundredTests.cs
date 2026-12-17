@@ -62,6 +62,8 @@ public sealed class EngineRoundNineHundredTests
     public void Animating_a_creature_land_is_pointless_once_it_is_a_creature_or_on_the_way()
     {
         var game = Started();
+        // (At the beginning of combat: before it, animating is pointless anyway, engine round 938.)
+        game.Emit(new StepBegan(Step.BeginCombat, P0));
         var factory = Put(game, Cards.Named("Mishra's Factory"), P0);
         Put(game, Cards.Basic("Island"), P0);
         Put(game, Cards.Basic("Island"), P0);

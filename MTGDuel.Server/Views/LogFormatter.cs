@@ -86,6 +86,9 @@ public static class LogFormatter
             Countered { Item: { Spell: { } spell } } => ("counter", $"{Obj(spell)} was countered", Ids(spell)),
             Countered { Item: { Source: { } source } } => ("counter", $"{Obj(source)}'s ability was countered", Ids(source)),
             Countered => ("counter", "An ability was countered", null),
+            // A room's door unlocked (Ticket Booth // Tunnel of Hate): which door, by its name.
+            DoorUnlocked d => ("door", $"{P(d.Player)} unlocked " + ((state.Object(d.Room) ?? state.LastKnownOf(d.Room)) is { } room
+                ? (d.Back ? room.Card.Back?.Name : room.Card.Name.Split(" // ")[0]) ?? Obj(d.Room) : Obj(d.Room)), Ids(d.Room)),
             // "Target artifact phases out" (Vision Charm): the permanent is treated as though it doesn't exist until it phases in.
             PhaseChanged p => ("phase", $"{Obj(p.Object)} phased {(p.Out ? "out" : "in")}", Ids(p.Object)),
             // (The card kept or put back is the payer's own, in hand: named to them alone.)

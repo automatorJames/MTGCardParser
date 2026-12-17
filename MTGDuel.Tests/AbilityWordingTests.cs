@@ -133,6 +133,17 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.EndsWith("hand from " + game.State.Player(P1).Name + "'s graveyard", line.Text);
     }
 
+    // Engine round 938: a room's door unlocked is said, by the door's name.
+    [Theory]
+    [InlineData(false, "Ticket Booth")]
+    [InlineData(true, "Tunnel of Hate")]
+    public void A_door_unlocked_is_logged_by_its_name(bool back, string door)
+    {
+        var game = Started();
+        var room = Put(game, corpus.Catalog.Definition("Ticket Booth // Tunnel of Hate"), P1, Zone.Battlefield);
+        Assert.EndsWith("unlocked " + door, LogFormatter.Format(0, new DoorUnlocked(room, back, false, P1), game.State, P0, false).Text);
+    }
+
     // Engine round 937: "pay 4 life or put the card back" (Sylvan Library) names the card, to its owner only.
     [Fact]
     public void A_card_kept_or_put_back_for_a_payment_is_named_to_its_owner()

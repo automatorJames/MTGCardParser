@@ -259,6 +259,10 @@ public static class Restraint
             if (lands >= Math.Max(wanted, MostManaWanted(state, me)))
                 return true;
         }
+        // "Untap target creature" with nothing of its own tapped to untap (Wirewood Symbiote returning an elf for nothing).
+        if (effect is Untap { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: var untapping } }
+            && !state.Battlefield.Any(x => x.Controller == me && x.Tapped && (untapping is null || Filters.Matches(state, untapping, x, me, source.Id))))
+            return true;
         // A filter, mana for mana (Skycloud Expanse's "{1}, {t}: add {w}{u}"): payment uses it when a spell needs its colors;
         // on its own, the mana empties unspent.
         if (effect is AddMana && ability.Costs.Any(c => c is PayMana))
@@ -272,7 +276,10 @@ public static class Restraint
         // A creature land animated on its own turn when it can't attack: summoning sick (Mishra's Factory played this turn),
         // or with attackers already declared.
         if (state.ActivePlayer == me && NodeWalker.Nodes(effect).OfType<Animate>().Any(x => x.Objects is Self) && !Characteristics.Of(state, source).IsCreature
-            && (source.EnteredThisTurn && !NodeWalker.Nodes(effect).OfType<Pump>().Any(p => p.Keywords?.Any(k => k.Keyword == "Haste") == true) || state.Step > Step.DeclareAttackers))
+            && (source.EnteredThisTurn && !NodeWalker.Nodes(effect).OfType<Pump>().Any(p => p.Keywords?.Any(k => k.Keyword == "Haste") == true) || state.Step > Step.DeclareAttackers
+                // Nor before combat (Treetop Village animated in its first main phase, then held back): the beginning of
+                // combat is the time, with what the opponent left untapped known.
+                || state.Step < Step.BeginCombat))
             return true;
         // Removal aimed again where its own is already aimed (Parallax Wave activated seven times at one Treetop Village): with
         // every creature it could take already a target of the player's spells and abilities, another does nothing.
@@ -429,6 +436,13 @@ public static class Restraint
             return true;
         // Its own permanent that gives the opponent cards when anyone casts a spell (Standstill): waiting is its point.
         if (state.Battlefield.Any(x => x.Controller == me && RewardsOpponentForCasting(Characteristics.AbilitiesOf(state, x))))
+            return true;
+        // A spell that only makes the opponent discard (Cabal Therapy, flashed back by sacrificing a creature) with the
+        // opponent's hand empty.
+        if ((card.IsInstant || card.IsSorcery) && card.Abilities.OfType<SpellAbility>().SelectMany(a => NodeWalker.Nodes(a.Effect)).ToList() is { } spellNodes
+            && spellNodes.OfType<Discard>().Any(d => d.Player is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent or PlayerKind.EachOpponent })
+            && !spellNodes.Any(n => n is Draw or DealDamage or Destroy or Exile or CreateTokens or LoseLife)
+            && state.OpponentsOf(me).All(p => state.Player(p).Hand.Count == 0))
             return true;
         // "Draw two cards, then discard two cards" with nothing else in hand (Faithless Looting): it can only throw away what
         // it drew.

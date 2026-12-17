@@ -782,6 +782,10 @@ public sealed partial class Game
             Emit(new StepSkipped(active, step));
             if (step == Step.BeginCombat)
                 _skippingCombat = true;
+            // Summoning sickness is control since the turn began (302.6), not the untap step: under Stasis, creatures still
+            // become able to attack.
+            if (step == Step.Untap)
+                Emit(new SummoningSicknessCleared(active));
             return;
         }
         if (_skippingCombat && step is Step.DeclareAttackers or Step.DeclareBlockers or Step.CombatDamage or Step.EndCombat)
