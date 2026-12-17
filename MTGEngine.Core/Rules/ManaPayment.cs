@@ -111,8 +111,9 @@ public static class ManaPayment
     /// Something a payment can tap for mana: <c>Amount</c> mana of one of its <c>Options</c>, or for a source that makes
     /// different kinds at once ("add {r}{g}") exactly its <c>Mixed</c> mana.
     /// </summary>
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false)
     {
+        // TapPain: what its own "whenever this land becomes tapped, it deals 1 damage to you" costs (City of Brass); Animated: a land that's a creature now (Faerie Conclave), better left to attack.
         // Untapped: its ability doesn't tap it ("put a -0/-1 counter on this creature: add {g}", Wall of Roots); AbilityIndex is that ability's, for its once-each-turn limit.
         /// <summary>A filter ("{1}, {t}: add {w}{u}", Skycloud Expanse): mana spent to make its mana, paid from the other sources.</summary>
         public bool Filter => Input is not null;
@@ -279,6 +280,8 @@ public static class ManaPayment
             LoseLife lose => lose.Player is PlayerSelector { Kind: PlayerKind.You },
             // "{t}: add {b} or {r}. This land doesn't untap during your next untap step."
             DoesntUntap { Objects: null or Self, Step.Next: true, If: null } => true,
+            // "During your next untap step, … return this land to its owner's hand" (Undiscovered Paradise).
+            Delayed { Effect: ChangeZone { Objects: Self, To.Zone: "Hand" } } => true,
             _ => false,
         };
 
@@ -558,6 +561,10 @@ public static class ManaPayment
             var extraLife = AdditionalManaAbilityLifeCost(obj, traits);
             if (extraLife > 0 && (state.Player(player).Life < extraLife || !CanPayLife(state, player, 0)))
                 continue;
+            // City of Brass at 1 life: tapping it kills, so it isn't used.
+            var tapPain = TapPainOf(traits);
+            if (tapPain > 0 && state.Player(player).Life <= tapPain)
+                continue;
             // A source that only makes mana by hurting its controller, with the hurt as much as their life (Cephalid
             // Coliseum at 1 life): it isn't used to pay, which would lose the game.
             if (riders.Length > 0 && options.Count > 0 && options.Distinct().All(o => riders.Any(r => r.Item1 == o)) && state.Player(player).Life <= Hurt(riders))
@@ -568,9 +575,9 @@ public static class ManaPayment
                 options.AddRange(Colors.All.Select(x => (Color?)x));
             var extra = manaTriggers && (options.Count > 0 || mixed is not null) ? TriggeredExtra(state, obj, player, mixed is null ? options.Distinct().ToList() : mixed.Distinct().ToList()) : default;
             if (options.Count > 0)
-                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra));
+                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature && traits.Types.Contains("Land")));
             else if (mixed is not null)
-                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra));
+                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature && traits.Types.Contains("Land")));
         }
 
         if (spending)
@@ -601,9 +608,15 @@ public static class ManaPayment
         return sources.ToImmutableList();
     }
 
+    /// <summary>The damage a permanent's "whenever this becomes tapped, it deals n damage to you" deals (City of Brass).</summary>
+    static int TapPainOf(Characteristics traits) =>
+        traits.Abilities.OfType<TriggeredAbility>()
+            .Where(t => t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Contains("BecomesTapped"))
+            .Sum(t => t.Effect is DealDamage { Portions: var portions } ? portions.Where(p => p.To is PlayerSelector { Kind: PlayerKind.You }).Sum(p => p.Amount is Fixed { Value: var v } ? v : 1) : 0);
+
     /// <summary>How much tapping a source can hurt: 0 never, 1 for some of its mana (a pain land's colors), 2 for all of it (City of Brass).</summary>
     static int Hurts(Source source) =>
-        source.LifeCost > 0 ? 2
+        source.LifeCost > 0 || source.TapPain > 0 ? 2
         : source.Riders.IsDefaultOrEmpty ? 0
         : source.Options.Any(o => source.RiderFor(o) is null) ? 1 : 2;
 
@@ -640,6 +653,14 @@ public static class ManaPayment
                         break;
                     }
                     continue;
+                }
+                // "Discard your hand, sacrifice this artifact: add three mana of any one color" (Lion's Eye Diamond): the spell
+                // paid for is on the stack by then, so it's the rest of the hand that goes; spent only when nothing else pays.
+                if (ability.Costs is [ActionCost { Action: Discard { Player: PlayerSelector { Kind: PlayerKind.You }, Count: Special { Kind: "All" } } discard }, ActionCost { Action: Sacrifice { Objects: Self } sacrifice }]
+                    && ability.Effect is AddMana { Options: [ManaChoice { Choice: "AnyOneColor" or "AnyColor", Count: Fixed { Value: var diamond } }] })
+                {
+                    yield return new Source(obj.Id, [.. Colors.All.Select(x => (Color?)x)], diamond, Spends: [discard, sacrifice], AbilityIndex: index, Untapped: true);
+                    break;
                 }
                 if (!tappable || ability.Costs is not [TapSelf, ActionCost { Action: var spent }] || !Spendable(obj, spent))
                     continue;
@@ -803,7 +824,7 @@ public static class ManaPayment
         // whose ability is being paid for goes last: a creature land animating itself would rather stay untapped to attack.
         // Painless sources before those that hurt (Islands before City of Brass for a {u}), and a pain land's painless mana
         // before its painful (Yavimaya Coast's {c} for a generic).
-        sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => x.Costly).ThenBy(Hurts).ThenBy(x => purpose?.Activating?.Id == x.Id).ToImmutableList();
+        sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => x.Costly).ThenBy(x => x.Animated).ThenBy(Hurts).ThenBy(x => purpose?.Activating?.Id == x.Id).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
             return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;
         var used = new bool[sources.Count];

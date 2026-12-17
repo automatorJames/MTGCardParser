@@ -110,12 +110,13 @@ public sealed class EngineRoundNineHundredThreeTests
     }
 
     [Fact]
-    public void Lions_eye_diamond_is_not_spent_for_the_player()
+    public void Lions_eye_diamond_is_spent_when_nothing_else_pays()
     {
-        // "Discard your hand, sacrifice": a cost that takes other cards is the player's to pay by hand.
+        // "Discard your hand, sacrifice": activated by hand it would discard the spell too, so payment spends it, while
+        // casting, with the spell on the stack (engine round 922).
         var game = EmptyHanded();
         Put(game, Cards.Named("Lion's Eye Diamond"), P0);
         var spell = Put(game, Cards.Vanilla("Spell", "{B}", 1, 1), P0, Zone.Hand);
-        Assert.False(Castable(game, spell));
+        Assert.True(Castable(game, spell));
     }
 }
