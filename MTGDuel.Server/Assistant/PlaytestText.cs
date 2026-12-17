@@ -42,7 +42,7 @@ public static class PlaytestText
                 foreach (var a in prompt.Actions ?? [])
                     // Mana payment uses doesn't need listing; a mana ability it doesn't (Lion's Eye Diamond) is the player's to activate.
                     if (!a.Disabled && (a.Kind != "mana" || !a.Text.StartsWith("Add {", StringComparison.Ordinal)))
-                        text.AppendLine($"  index {a.Index}: {a.Text}{(a.MaxX > 0 ? $" (X up to {a.MaxX}: you'll be asked)" : "")}{(a.Kind == "mana" ? " (a mana ability: payment doesn't use it)" : "")}");
+                        text.AppendLine($"  index {a.Index}: {a.Text}{From(view, a)}{(a.MaxX > 0 ? $" (X up to {a.MaxX}: you'll be asked)" : "")}{(a.Kind == "mana" ? " (a mana ability: payment doesn't use it)" : "")}");
                 text.AppendLine("  Answer with decide(seq, index). Mana is paid for you; pass is the 'pass' option.");
                 break;
             case "targets" or "bottom":
@@ -101,6 +101,15 @@ public static class PlaytestText
         t.Player is { } p ? view.Players.FirstOrDefault(x => x.Id == p)?.Name ?? $"player {p}"
         : t.Object is { } o ? Name(view, o) + (view.Objects.FirstOrDefault(x => x.Id == o) is { Zone: not "Battlefield" } obj ? $" (in {obj.Zone})" : "")
         : t.Ability is { } a ? $"stack item {a}" : "?";
+
+    /// <summary>
+    /// The permanent an ability is of, by name and number as the board shows it: with four Mishra's Factories, which one's
+    /// "{1}: becomes a 2/2 Assembly-Worker" this is.
+    /// </summary>
+    static string From(SeatView view, ActionOption action) =>
+        action.Kind is "activate" or "mana" && action.Object is { } id
+            ? view?.Objects.FirstOrDefault(x => x.Id == id) is { } source ? $" (of {source.Name ?? "a hidden card"} #{id})" : $" (of #{id})"
+            : "";
 
     static string Short(ObjectView o) => $"{(o.FaceDown ? "face-down " : "")}{o.Name ?? "a hidden card"} #{o.Id}" + (o.Power is { } p ? $" {p}/{o.Toughness}" : "");
 

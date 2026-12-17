@@ -325,4 +325,21 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         var board = MTGDuel.Server.Assistant.PlaytestText.Board(ViewProjector.Project(state, P0, Context));
         Assert.Contains($"blocking #{attacker.Value}", board);
     }
+
+    [Fact]
+    public void The_playtest_listing_says_whose_ability_each_option_is()
+    {
+        var game = Started();
+        var first = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P0, Zone.Battlefield);
+        var second = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P0, Zone.Battlefield);
+        var view = ViewProjector.Project(game.State, P0, Context);
+        // Two permanents of one name with the same ability: each option names the one it's of, as the board numbers them.
+        var prompt = new PromptView(9, 0, "action", "Play a land or cast a spell, or pass",
+            [new ActionOption(0, "pass", null, "Pass"), new ActionOption(1, "activate", first.Value, "{1}: Pump"), new ActionOption(2, "activate", second.Value, "{1}: Pump")]);
+        var text = MTGDuel.Server.Assistant.PlaytestText.Decision(view, prompt);
+        Assert.Contains($"index 1: {{1}}: Pump (of Grizzly Bears #{first.Value})", text);
+        Assert.Contains($"index 2: {{1}}: Pump (of Grizzly Bears #{second.Value})", text);
+        // Passing is no one's.
+        Assert.DoesNotContain("Pass (of", text);
+    }
 }
