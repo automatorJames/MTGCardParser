@@ -563,6 +563,12 @@ public static class ManaPayment
         return sources.ToImmutableList();
     }
 
+    /// <summary>How much tapping a source can hurt: 0 never, 1 for some of its mana (a pain land's colors), 2 for all of it (City of Brass).</summary>
+    static int Hurts(Source source) =>
+        source.LifeCost > 0 ? 2
+        : source.Riders.IsDefaultOrEmpty ? 0
+        : source.Options.Any(o => source.RiderFor(o) is null) ? 1 : 2;
+
     /// <summary>
     /// The mana abilities that cost more than a tap, of a kind payment may spend: "{t}, sacrifice this artifact: add one
     /// mana of any color" (Lotus Petal), "{t}, remove a mining counter from this land: add one mana of any color. if there
@@ -740,7 +746,9 @@ public static class ManaPayment
 
         // Snow symbols need snow sources, so the others are paid from non-snow sources where they can be. The permanent
         // whose ability is being paid for goes last: a creature land animating itself would rather stay untapped to attack.
-        sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => x.Costly).ThenBy(x => purpose?.Activating?.Id == x.Id).ToImmutableList();
+        // Painless sources before those that hurt (Islands before City of Brass for a {u}), and a pain land's painless mana
+        // before its painful (Yavimaya Coast's {c} for a generic).
+        sources = sources.OrderBy(x => x.Snow).ThenBy(x => x.Delve).ThenBy(x => x.Costly).ThenBy(Hurts).ThenBy(x => purpose?.Activating?.Id == x.Id).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
             return null;
         var used = new bool[sources.Count];

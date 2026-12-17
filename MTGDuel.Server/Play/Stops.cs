@@ -59,6 +59,10 @@ public sealed class StopPolicy
             return Settings.SkipWhenNothingToDo && onlyPass;
         if (_mode == PassMode.UntilNextTurn)
             return true;
+        // A trigger of the player's own just put on the stack (Phyrexian Dreadnought's "sacrifice it unless …"): a moment to
+        // respond to it (phase the Dreadnought out), when they have something to do.
+        if (top is not null && top.Controller == me && newTop && !_justActed && top.Kind != StackKind.Spell)
+            return Settings.SkipWhenNothingToDo && onlyPass;
         if (top is not null && top.Controller == me)
             return newTop && _justActed ? Settings.AutoPassOwnSpells : !_justActed;
         // Having just acted (played a land, say), the player gets priority back to do more, unless there's nothing more

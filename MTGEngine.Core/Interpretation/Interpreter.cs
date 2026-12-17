@@ -4806,6 +4806,22 @@ public static class Interpreter
             return WardOf(unless, ctx) is { } holder
                 ? $"{offer} for {holder}'s ward? If you don't, {countered} is countered."
                 : $"{offer}? If you don't, {countered} is countered.";
+        // "For each of those cards, pay 4 life or put the card on top of your library" (Sylvan Library): the card by name, and
+        // where it goes if the player doesn't pay.
+        if (unless.Effect is ChangeZone { To: { } to } move && Resolver.Objects(move.Objects, ctx) is { Count: > 0 } moved)
+        {
+            var names = string.Join(", ", moved.Select(id => (ctx.State.Object(id) ?? ctx.State.LastKnownOf(id))?.Card.Name ?? "a card"));
+            var where = to.Zone switch
+            {
+                nameof(Zone.Library) => to.Position switch { "Top" => "on top of your library", "Bottom" => "on the bottom of your library", _ => "into your library" },
+                nameof(Zone.Hand) => "into your hand",
+                nameof(Zone.Graveyard) => "into your graveyard",
+                nameof(Zone.Exile) => "into exile",
+                _ => null,
+            };
+            if (where is not null)
+                return $"{offer} to keep {names}? If you don't, {names} goes {where}.";
+        }
         // "When this creature enters, sacrifice it unless you sacrifice any number of creatures with total power 12 or
         // greater": the card's own words say what paying is and what not paying does.
         if (UnlessYou(Plain(Said(unless, unless.Effect))) is { } split)

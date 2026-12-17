@@ -39,8 +39,9 @@ public static class PlaytestText
         {
             case "action":
                 foreach (var a in prompt.Actions ?? [])
-                    if (!a.Disabled && a.Kind != "mana")
-                        text.AppendLine($"  index {a.Index}: {a.Text}{(a.MaxX > 0 ? $" (X up to {a.MaxX}: you'll be asked)" : "")}");
+                    // Mana payment uses doesn't need listing; a mana ability it doesn't (Lion's Eye Diamond) is the player's to activate.
+                    if (!a.Disabled && (a.Kind != "mana" || !a.Text.StartsWith("Add {", StringComparison.Ordinal)))
+                        text.AppendLine($"  index {a.Index}: {a.Text}{(a.MaxX > 0 ? $" (X up to {a.MaxX}: you'll be asked)" : "")}{(a.Kind == "mana" ? " (a mana ability: payment doesn't use it)" : "")}");
                 text.AppendLine("  Answer with decide(seq, index). Mana is paid for you; pass is the 'pass' option.");
                 break;
             case "targets" or "bottom":

@@ -314,7 +314,8 @@ public sealed record CardDefinition(
             LoyaltyAbility loyalty => ("loyalty " + Json(loyalty.Change), loyalty.Effect),
             _ => null,
         };
-        var printed = lines.Where(x => !string.IsNullOrWhiteSpace(x.Text) && x.Abilities is [ActivatedAbility or LoyaltyAbility])
+        // (With "activate only if an opponent controls more lands than you", "activate only as an instant" on the line too: Weathered Wayfarer, Lion's Eye Diamond.)
+        var printed = lines.Where(x => !string.IsNullOrWhiteSpace(x.Text) && x.Abilities.Count > 0 && x.Abilities[0] is ActivatedAbility or LoyaltyAbility && x.Abilities.Skip(1).All(l => l is ActivationLimits))
             .Select(x => (Key: Key(x.Abilities[0]).Value, Text: Interpreter.Recased(x.Text))).ToList();
         if (printed.Count == 0)
             return;

@@ -251,4 +251,47 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Equal("Doomsday", MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, null, null, null, null, false, "Doomsday").Text);
         Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(Prompts.ToPrompt(8, game.State, closed), null, null, null, null, false, "Doomsday"));
     }
+    /// <summary>Phyrexian Dreadnought just entered, its trigger on the stack, two Islands untapped, and <paramref name="inHand"/>.</summary>
+    (Game Game, MTGDuel.Server.Play.StopPolicy Policy) DreadnoughtTriggered(params string[] inHand)
+    {
+        var island = corpus.Catalog.Definition("Island");
+        var deck = new Deck("A", Enumerable.Repeat(island, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        foreach (var dealt in game.State.Player(P0).Hand.ToList())
+            game.MoveToZone(dealt, Zone.Library);
+        Put(game, island, Zone.Battlefield);
+        Put(game, island, Zone.Battlefield);
+        foreach (var name in inHand)
+            Put(game, corpus.Catalog.Definition(name), Zone.Hand);
+        Put(game, corpus.Catalog.Definition("Phyrexian Dreadnought"), Zone.Battlefield);
+        game.CheckStateAndTriggers();
+        Assert.NotEmpty(game.State.Stack);
+        return (game, new MTGDuel.Server.Play.StopPolicy());
+    }
+
+    [Fact]
+    public void A_players_own_new_trigger_gives_them_priority_when_they_can_respond()
+    {
+        var (game, policy) = DreadnoughtTriggered("Vision Charm");
+        Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    [Fact]
+    public void A_players_own_new_trigger_is_passed_when_they_have_nothing_to_do()
+    {
+        var (game, policy) = DreadnoughtTriggered();
+        Assert.True(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    [Fact]
+    public void The_playtest_listing_shows_a_mana_ability_payment_doesnt_use_and_hides_plain_mana()
+    {
+        var prompt = new PromptView(50, 0, "action", "Respond, or pass",
+            [new ActionOption(0, "pass", null, "Pass"), new ActionOption(1, "mana", 7, "{T}, Discard your hand, Sacrifice Lion's Eye Diamond: Add three mana of any one color."),
+             new ActionOption(2, "mana", 8, "Add {U}")]);
+        var text = MTGDuel.Server.Assistant.PlaytestText.Decision(null, prompt);
+        Assert.Contains("index 1: {T}, Discard your hand", text);
+        Assert.DoesNotContain("index 2", text);
+    }
 }
