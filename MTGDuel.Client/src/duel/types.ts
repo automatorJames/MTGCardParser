@@ -164,6 +164,8 @@ export interface PromptAnswer {
   cancel?: boolean
   /** A card name typed for a prompt that takes any (anyName). */
   text?: string
+  /** Attackers: for each of objects, the index in the prompt's defenders it attacks (-1: the player). */
+  attackAt?: number[]
 }
 
 export interface LogLine {

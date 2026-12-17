@@ -69,7 +69,15 @@ export function PromptBox() {
     case 'attackers':
       return (
         <div className="prompt-box">
-          <div className="prompt-text">Declare attackers: click creatures to attack with.</div>
+          <div className="prompt-text">
+            {(prompt.defenders?.length ?? 0) > 1
+              ? 'Declare attackers: click creatures to attack with; after each, click a planeswalker or battle for it to attack (or the player).'
+              : 'Declare attackers: click creatures to attack with.'}
+          </div>
+          {ui.attacker != null ? <div className="prompt-hint">{objectName(ui.attacker)} attacks…</div> : null}
+          {Object.entries(ui.attackAt).map(([id, at]) => (
+            <div key={id} className="prompt-hint">{objectName(Number(id))} attacks {objectName(at.object)}</div>
+          ))}
           <div className="prompt-buttons">
             <button className="primary" onClick={actions.submit}>{ui.attackers.length ? `Attack with ${ui.attackers.length}` : 'No attack'}</button>
             <button onClick={actions.attackWithAll} title={prefs.attackAllAtOnce ? 'Attack with every creature that can' : 'Select every creature that can attack'}>{prefs.attackAllAtOnce ? 'Attack with All' : 'Select All'}</button>

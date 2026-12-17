@@ -11,6 +11,9 @@ export interface UiState {
   selected: TargetView[]
   /** Creatures declared as attackers so far. */
   attackers: number[]
+  /** What each attacker attacks, where it isn't the player (a planeswalker, a battle); and the attacker waiting for one. */
+  attackAt: Record<number, TargetView>
+  attacker: number | null
   /** Blocks declared so far, and the blocker picked waiting for its attacker. */
   blocks: BlockOption[]
   blocker: number | null
@@ -66,7 +69,7 @@ export const shown = (s: DuelState) => s.snap?.view ?? s.view
 const KEPT_VIEWS = 400
 
 const freshUi = (ui?: UiState): UiState => ({
-  selected: [], attackers: [], blocks: [], blocker: null, menu: null, focus: null,
+  selected: [], attackers: [], attackAt: {}, attacker: null, blocks: [], blocker: null, menu: null, focus: null,
   hover: ui?.hover ?? null, zone: ui?.zone ?? null, showLog: ui?.showLog ?? true, big: ui?.big ?? null,
 })
 
@@ -265,10 +268,19 @@ export function createDuelStore(transport: DuelTransport) {
         case 'bottom':
           actions.toggleTarget({ object: object.id })
           break
-        case 'attackers':
-          if (prompt.attackers?.includes(object.id))
-            ui({ attackers: toggle(current.attackers, object.id) })
+        case 'attackers': {
+          // With a planeswalker or battle to attack, the creature just declared waits for what it attacks (the player
+          // unless one is clicked); clicked again, it's taken back.
+          const several = (prompt.defenders?.length ?? 0) > 1
+          if (prompt.attackers?.includes(object.id)) {
+            if (current.attackers.includes(object.id)) {
+              const { [object.id]: _, ...rest } = current.attackAt
+              ui({ attackers: current.attackers.filter((x) => x !== object.id), attackAt: rest, attacker: null })
+            } else ui({ attackers: [...current.attackers, object.id], attacker: several ? object.id : null })
+          } else if (current.attacker !== null && prompt.defenders?.some((x) => x.object === object.id))
+            ui({ attackAt: { ...current.attackAt, [current.attacker]: { object: object.id } }, attacker: null })
           break
+        }
         case 'blockers': {
           const legal = prompt.blocks ?? []
           if (legal.some((x) => x.blocker === object.id)) {
@@ -285,8 +297,13 @@ export function createDuelStore(transport: DuelTransport) {
     },
 
     clickPlayer: (player: PlayerView) => {
-      const prompt = get().prompt
+      const { prompt, ui: current } = get()
       if (prompt?.kind === 'targets') actions.toggleTarget({ player: player.id })
+      // The attacker waiting for what it attacks: the player, after all.
+      if (prompt?.kind === 'attackers' && current.attacker !== null) {
+        const { [current.attacker]: _, ...rest } = current.attackAt
+        ui({ attackAt: rest, attacker: null })
+      }
     },
 
     toggleTarget: (target: TargetView) => {
@@ -309,9 +326,12 @@ export function createDuelStore(transport: DuelTransport) {
         case 'bottom':
           if (current.selected.length >= prompt.min && current.selected.length <= prompt.max) answer({ targets: current.selected })
           break
-        case 'attackers':
-          answer({ objects: current.attackers })
+        case 'attackers': {
+          const defenders = prompt.defenders ?? []
+          const attackAt = current.attackers.map((id) => (current.attackAt[id] ? defenders.findIndex((d) => sameTarget(d, current.attackAt[id])) : -1))
+          answer(attackAt.some((x) => x >= 0) ? { objects: current.attackers, attackAt } : { objects: current.attackers })
           break
+        }
         case 'blockers':
           answer({ blocks: current.blocks })
           break
@@ -335,7 +355,7 @@ export function createDuelStore(transport: DuelTransport) {
     attackWithAll: () => {
       const prompt = get().prompt
       if (prompt?.kind !== 'attackers') return
-      ui({ attackers: [...(prompt.attackers ?? [])] })
+      ui({ attackers: [...(prompt.attackers ?? [])], attacker: null })
       if (get().prefs.attackAllAtOnce) actions.submit()
     },
     fieldCardWidth: (width: number) => { if (get().fieldCardWidth !== width) set({ fieldCardWidth: width }) },

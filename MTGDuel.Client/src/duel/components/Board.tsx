@@ -23,7 +23,11 @@ export function highlightOf(object: ObjectView, prompt: PromptView | null, ui: U
       // Choosing targets, everything else steps back so what can be chosen stands out; the card being cast stays lit.
       return prompt.kind === 'targets' && object.id !== prompt.source ? 'dim' : null
     case 'attackers':
+      if (ui.attacker === object.id) return 'pending'
       if (ui.attackers.includes(object.id)) return 'attacker'
+      // A planeswalker or battle the waiting attacker could attack; one already attacked stays marked.
+      if (ui.attacker !== null && prompt.defenders?.some((x) => x.object === object.id)) return 'candidate'
+      if (Object.values(ui.attackAt).some((x) => x.object === object.id)) return 'selected'
       return prompt.attackers?.includes(object.id) ? 'candidate' : null
     case 'blockers':
       if (ui.blocker === object.id) return 'pending'
