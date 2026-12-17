@@ -92,11 +92,20 @@ export function ZoneViewer() {
   const ids = zone.zone === 'Graveyard' ? player?.graveyard : zone.zone === 'Exile' ? player?.exile : zone.zone === 'Hand' ? player?.hand : player?.libraryKnown
   const cards = (ids ?? []).map((id) => view.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x)
   return (
+    <ZoneCards cards={cards} title={`${player?.name}: ${zone.zone === 'Library' ? 'known library cards' : zone.zone === 'Hand' ? 'hand (peeking)' : zone.zone.toLowerCase()} (${cards.length})`} />
+  )
+}
+
+/** The opened zone's cards, as large as the battlefield's. */
+function ZoneCards({ cards, title }: { cards: ObjectView[]; title: string }) {
+  const actions = useDuelActions()
+  const width = useDuel((s) => s.fieldCardWidth) || 140
+  return (
     <div className="modal-backdrop" onClick={() => actions.openZone(null)}>
       <div className="modal zone-viewer" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-title">{player?.name}: {zone.zone === 'Library' ? 'known library cards' : zone.zone === 'Hand' ? 'hand (peeking)' : zone.zone.toLowerCase()} ({cards.length})</div>
+        <div className="modal-title">{title}</div>
         <div className="zone-cards">
-          {cards.length === 0 ? <div className="empty">Empty</div> : [...cards].reverse().map((o) => <CardSlot key={o.id} object={o} width={140} />)}
+          {cards.length === 0 ? <div className="empty">Empty</div> : [...cards].reverse().map((o) => <CardSlot key={o.id} object={o} width={width} />)}
         </div>
         <button onClick={() => actions.openZone(null)}>Close</button>
       </div>

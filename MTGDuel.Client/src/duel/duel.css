@@ -23,6 +23,13 @@
 .battlefield.has-priority { box-shadow: inset 0 0 0 2px rgba(120, 190, 255, 0.45); }
 /* The half's middle edge leaves room for a card stepping forward to attack or block (14px), with its outline and glow. */
 .battlefield.opponent { padding-bottom: 28px; } .battlefield.mine { padding-top: 28px; }
+/* The graveyard at the left of each half: a straight stack, the last card in whole at the near edge (the far one, for the opponent). */
+.bf-graveyard { position: absolute; left: 12px; display: flex; flex-direction: column; cursor: pointer; z-index: 2; }
+.bf-graveyard.near { bottom: 8px; } .bf-graveyard.far { top: 8px; }
+.bf-graveyard-card { position: relative; }
+.bf-graveyard-card > .card { outline-offset: -1px; }
+.bf-graveyard-empty { border: 1px dashed rgba(255, 255, 255, 0.18); border-radius: 6px; color: rgba(255, 255, 255, 0.28); font-size: 11px; display: flex; align-items: center; justify-content: center; }
+.bf-graveyard-count { position: absolute; right: -6px; bottom: -6px; z-index: 1000; background: #111; color: #ddd; border: 1px solid #555; border-radius: 9px; font-size: 11px; padding: 0 6px; pointer-events: none; }
 .bf-row { display: flex; flex-wrap: nowrap; gap: 8px; align-items: flex-end; justify-content: center; min-height: 0; flex: 1 1 0; }
 /* Each half's front row hugs the middle of the table, its land row the near (or far) edge. */
 .battlefield .bf-row:first-child { align-items: flex-start; } .battlefield .bf-row:last-child { align-items: flex-end; }

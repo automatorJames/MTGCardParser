@@ -132,6 +132,8 @@ const PILE_STEP = 14
 const ATTACH_STEP = 12
 /** The space between the creatures and the other permanents in the front row. */
 const SPLIT = 40
+/** The space between the graveyard and the rows. */
+const GRAVEYARD_GAP = 16
 
 function groupsOf(objects: ObjectView[], attached: Map<number, ObjectView[]>, piles: boolean) {
   return piles ? pile(objects, attached) : objects.map((x) => [x])
@@ -171,6 +173,41 @@ function Row({ groups, attached, width, split = 0 }: { groups: ObjectView[][]; a
   )
 }
 
+/**
+ * A graveyard always in sight at the left of its player's half: a straight stack, the card put there last whole at the
+ * near edge and each one before it showing its name bar above it (closer together when there are many). A card the prompt
+ * offers is clicked as on the battlefield (a flashback, a target); a click anywhere else opens the graveyard.
+ */
+function GraveyardPile({ player, width, room, mirrored }: { player: number; width: number; room: number; mirrored: boolean }) {
+  const view = useDuel(shown)
+  const prompt = useDuel((s) => s.prompt)
+  const ui = useDuel((s) => s.ui)
+  const actions = useDuelActions()
+  const ids = view?.players.find((p) => p.id === player)?.graveyard ?? []
+  const cards = ids.map((id) => view?.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x)
+  const height = Math.round(width * TALL)
+  // A name bar's worth of each card behind, less when that wouldn't fit.
+  const bar = Math.max(12, Math.round(height * 0.11))
+  const step = cards.length > 1 ? Math.max(3, Math.min(bar, (room - height) / (cards.length - 1))) : 0
+  const open = () => actions.openZone({ player, zone: 'Graveyard' })
+  return (
+    <div className={`bf-graveyard ${mirrored ? 'far' : 'near'}`} style={{ width }} onClick={open} title={`Graveyard (${cards.length})`}>
+      {cards.length === 0 ? <div className="bf-graveyard-empty" style={{ height }}>Graveyard</div> : cards.map((o, i) => {
+        const highlight = highlightOf(o, prompt, ui)
+        const live = highlight !== null && highlight !== 'dim' && highlight !== 'source'
+        return (
+          <div key={o.id} className="bf-graveyard-card" style={{ marginTop: i === 0 ? 0 : step - height, zIndex: i }} data-oid={o.id}>
+            <Card object={o} width={width} highlight={live ? highlight : null}
+              onClick={(e) => { if (!live) return; e.stopPropagation(); actions.clickObject(o, { x: e.clientX, y: e.clientY }) }}
+              onHover={(on) => actions.hover(on ? { object: o.id } : null)} />
+          </div>
+        )
+      })}
+      {cards.length > 1 ? <div className="bf-graveyard-count">{cards.length}</div> : null}
+    </div>
+  )
+}
+
 /** One player's half of the table, in two centred rows. The opponent's is mirrored: their lands at the far edge. */
 export function Battlefield({ player, mirrored }: { player: number; mirrored: boolean }) {
   const objects = useDuel((s) => shown(s)?.objects)
@@ -191,11 +228,11 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
   }, [])
   const landGroups = groupsOf(lands, attached, true)
   const frontGroups = groupsOf(front, attached, false)
-  // As tall as two rows allow, then narrower until the wider row fits across.
+  // As tall as two rows allow, then narrower until the wider row fits across, beside the graveyard (a card's width).
   const byHeight = (size.height - 14) / 2 / TALL
   const byWidth = Math.min(...[landGroups, frontGroups].map((g) => {
     const { a, b } = rowWidth(g, attached, g === frontGroups ? creatures : 0)
-    return b > 0 ? (size.width - 8 - a) / b : Infinity
+    return b > 0 ? (size.width - 8 - GRAVEYARD_GAP - a) / (b + 1) : Infinity
   }))
   // As large as the player asks for (the settings' card size), and never larger than fits.
   const width = Math.floor(Math.max(36, Math.min(cardSize, byHeight, byWidth)))
@@ -204,7 +241,9 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
   const frontRow = <Row groups={frontGroups} attached={attached} width={width} split={creatures} />
   const landRow = <Row groups={landGroups} attached={attached} width={width} />
   return (
-    <div className={`battlefield ${mirrored ? 'opponent' : 'mine'} ${priority ? 'has-priority' : ''}`} ref={box} data-pid-zone={player}>
+    <div className={`battlefield ${mirrored ? 'opponent' : 'mine'} ${priority ? 'has-priority' : ''}`} ref={box} data-pid-zone={player}
+      style={{ paddingLeft: 12 + width + GRAVEYARD_GAP }}>
+      <GraveyardPile player={player} width={width} room={size.height - 16} mirrored={mirrored} />
       {mirrored ? <>{landRow}{frontRow}</> : <>{frontRow}{landRow}</>}
     </div>
   )

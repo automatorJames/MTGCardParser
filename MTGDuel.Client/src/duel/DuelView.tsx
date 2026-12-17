@@ -203,7 +203,8 @@ function RailFooter({ onExit, onReport }: { onExit?: () => void; onReport?: () =
 
 /**
  * MTGO's left+right click: holding both buttons on a card shows it large where it is; letting go does nothing else (no
- * cast, no selection).
+ * cast, no selection). Still holding them, moving off the card hides it, and onto another card shows that one instead
+ * (beside the pointer where it entered, then still).
  */
 function useBigPreview() {
   const actions = useDuelActions()
@@ -214,6 +215,9 @@ function useBigPreview() {
     // click of the left button, the context menu of the right) reaches the card.
     let showing = false
     let swallow = false
+    // The card shown while both buttons are held (none, between cards).
+    let shownKey: string | null = null
+    const keyOf = (card: { object?: number; cardName?: string } | null) => (card ? `${card.object ?? ''}:${card.cardName ?? ''}` : null)
     const cardAt = (target: EventTarget | null) => {
       const el = target instanceof Element ? target.closest<HTMLElement>('[data-oid], [data-sid]') : null
       const oid = el?.dataset.oid ?? el?.closest<HTMLElement>('[data-sid]')?.querySelector<HTMLElement>('[data-oid]')?.dataset.oid
@@ -225,8 +229,17 @@ function useBigPreview() {
       const card = cardAt(e.target)
       if (!card) return
       showing = swallow = true
+      shownKey = keyOf(card)
       e.preventDefault()
       actions.showBig({ ...card, x: e.clientX, y: e.clientY })
+    }
+    const move = (e: MouseEvent) => {
+      if (!showing || (e.buttons & 3) !== 3) return
+      const card = cardAt(e.target)
+      const key = keyOf(card)
+      if (key === shownKey) return
+      shownKey = key
+      actions.showBig(card ? { ...card, x: e.clientX, y: e.clientY } : null)
     }
     const up = (e: MouseEvent) => {
       if (!swallow) return
@@ -234,6 +247,7 @@ function useBigPreview() {
       if ((e.buttons & 3) !== 0) return
       if (showing) actions.showBig(null)
       showing = false
+      shownKey = null
       // The click (or context menu) that follows the last release isn't one on the card.
       window.setTimeout(() => { swallow = false }, 0)
     }
@@ -244,12 +258,14 @@ function useBigPreview() {
     }
     window.addEventListener('mousedown', down, true)
     window.addEventListener('mouseup', up, true)
+    window.addEventListener('mousemove', move, true)
     window.addEventListener('click', eat, true)
     window.addEventListener('auxclick', eat, true)
     window.addEventListener('contextmenu', eat, true)
     return () => {
       window.removeEventListener('mousedown', down, true)
       window.removeEventListener('mouseup', up, true)
+      window.removeEventListener('mousemove', move, true)
       window.removeEventListener('click', eat, true)
       window.removeEventListener('auxclick', eat, true)
       window.removeEventListener('contextmenu', eat, true)
