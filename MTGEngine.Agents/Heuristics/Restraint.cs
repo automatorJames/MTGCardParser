@@ -166,4 +166,60 @@ public static class Restraint
         }
         return most;
     }
+
+    /// <summary>
+    /// An activation that does nothing a player would want: animating a creature land that's already a creature, or
+    /// that an activation already on the stack animates (Mishra's Factory activated three times in one combat); and
+    /// sacrificing a permanent to destroy or exile "each" of some kind when none of the opponent's are among them
+    /// (Powder Keg with no artifact or creature of that mana value).
+    /// </summary>
+    public static bool Pointless(GameState state, PlayerId me, ActivateAbility action)
+    {
+        if (state.Object(action.Source) is not { } source)
+            return false;
+        var abilities = Characteristics.AbilitiesOf(state, source);
+        if (action.Index < 0 || action.Index >= abilities.Count)
+            return false;
+        var ability = abilities[action.Index] switch { ActivatedAbility a => a, ZoneAbility z => z.Ability, _ => null };
+        if (ability?.Effect is not { } effect)
+            return false;
+        var first = effect is Sequence { Steps: [var step, ..] } ? step : effect;
+        if (first is Animate { Objects: Self, Types: { } types } && types.Contains("Creature"))
+        {
+            if (source.Zone == Zone.Battlefield && Characteristics.Of(state, source).Types.Contains("Creature"))
+                return true;
+            if (state.Stack.Any(x => x.Controller == me && x.Source == source.Id && x.AbilityIndex == action.Index))
+                return true;
+        }
+        var each = first switch { Destroy { Objects: ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All } d } => d, Exile { Objects: ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All } e } => e, _ => null };
+        if (each is not null && ability.Costs.Any(c => c is ActionCost { Action: Sacrifice { Objects: Self } }))
+        {
+            var hit = Resolver.Objects(each, EffectContext.Snapshot(state, me, source.Id));
+            if (!hit.Any(id => id != source.Id && state.Object(id) is { } obj && obj.Controller != me))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// A spell or ability that would have the player draw at least as many cards as are left in its library (Frantic
+    /// Search and a flashed-back Deep Analysis with three cards left): it would lose the game to its own draws, now or at
+    /// its next draw step.
+    /// </summary>
+    public static bool DecksItself(GameState state, PlayerId me, LegalAction action)
+    {
+        var effects = action switch
+        {
+            CastSpell cast when state.Object(cast.Card) is { } card => card.Card.Abilities.OfType<SpellAbility>().Select(x => (IrNode)x.Effect).ToList(),
+            ActivateAbility activate when state.Object(activate.Source) is { } source && Characteristics.AbilitiesOf(state, source) is var abilities
+                && activate.Index >= 0 && activate.Index < abilities.Count => [abilities[activate.Index]],
+            _ => [],
+        };
+        if (effects.Count == 0)
+            return false;
+        var draws = effects.SelectMany(NodeWalker.Nodes).OfType<Draw>()
+            .Where(d => d.Player is null or PlayerSelector { Kind: PlayerKind.You } && !d.UpTo)
+            .Sum(d => d.Count is Fixed { Value: var n } ? n : 0);
+        return draws > 0 && draws >= state.Player(me).Library.Count;
+    }
 }

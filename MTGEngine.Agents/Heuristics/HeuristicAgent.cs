@@ -33,6 +33,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             ChooseAction action => Act(state, action),
             ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
+            ChooseTargets { Prompt: "Separate into piles: choose the cards of the first pile" } piles => DecisionResponse.Of(FirstPile(state, piles)),
             ChooseTargets targets => DecisionResponse.Of(Targets(state, targets)),
             ChooseAttackers attackers => AtPlaneswalkers(state, attackers, Attack(state, attackers).ToList()),
             ChooseBlockers blockers => new DecisionResponse(Blocks: Block(state, blockers)),
@@ -708,6 +709,29 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         }
         var traits = Characteristics.Of(state, obj);
         return traits.IsCreature ? EvaluationTerms.CreatureValue(obj, traits) : traits.Types.Contains("Land") ? 0.8 : 1 + 0.25 * obj.Card.ManaCost.ManaValue;
+    }
+
+    /// <summary>
+    /// Separating cards into two piles for someone else to choose between (Fact or Fiction): whoever chooses takes the
+    /// better pile, so the piles are made as even as can be, the most valuable card first and each next card onto the
+    /// lighter pile. Not five cards against none, which hands over everything.
+    /// </summary>
+    public static IEnumerable<TargetRef> FirstPile(GameState state, ChooseTargets piles)
+    {
+        double first = 0, second = 0;
+        var chosen = new List<TargetRef>();
+        foreach (var card in piles.Candidates.OrderByDescending(x => Worth(state, x)))
+        {
+            var worth = Worth(state, card);
+            if (chosen.Count == 0 || first <= second)
+            {
+                chosen.Add(card);
+                first += worth;
+            }
+            else
+                second += worth;
+        }
+        return chosen;
     }
 
     static bool Mine(GameState state, TargetRef target, PlayerId me) =>

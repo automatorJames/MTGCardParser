@@ -227,6 +227,16 @@ public static class ManaPayment
         return effect is AddMana add && add.Options.All(x => x is ManaAmount { Count: null } or ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" or "TheChosenColor" } or ManaChoice { Choice: AnyColorAmong, Producer: ObjectSelector, Count: null or Fixed { Value: 1 } } or ManaChoice { Choice: ExiledCardsColors or CommanderColorIdentity or ItsColors, Count: null or Fixed { Value: 1 } });
     }
 
+    /// <summary>The most life a painful mana ability's harm costs, of those its riders do (1 where it isn't a fixed amount).</summary>
+    static int Hurt(ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> riders) =>
+        riders.Max(r => r.Rider.Sum(e => e switch
+        {
+            DealDamage damage => damage.Portions.Sum(x => x.Amount is Fixed { Value: var v } ? v : 1),
+            LoseLife { Amount: Fixed { Value: var lost } } => lost,
+            LoseLife => 1,
+            _ => 0,
+        }));
+
     /// <summary>An effect a mana ability may have besides the mana for payment to use it: harm to its own controller alone, done as it's tapped.</summary>
     static bool IsPain(Effect effect) =>
         effect switch
@@ -506,6 +516,10 @@ public static class ManaPayment
 
             var extraLife = AdditionalManaAbilityLifeCost(obj, traits);
             if (extraLife > 0 && (state.Player(player).Life < extraLife || !CanPayLife(state, player, 0)))
+                continue;
+            // A source that only makes mana by hurting its controller, with the hurt as much as their life (Cephalid
+            // Coliseum at 1 life): it isn't used to pay, which would lose the game.
+            if (riders.Length > 0 && options.Count > 0 && options.Distinct().All(o => riders.Any(r => r.Item1 == o)) && state.Player(player).Life <= Hurt(riders))
                 continue;
 
             // "You may spend mana from snow sources as though it were mana of any color to cast those spells."
