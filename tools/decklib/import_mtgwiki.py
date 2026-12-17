@@ -9,6 +9,7 @@ that no other source does: the 1990s and early 2000s events. A page about a prod
 else (archetype and format articles) is tagged community.
 """
 import collections
+import hashlib
 import html
 import json
 import os
@@ -97,6 +98,11 @@ def main():
         text = fetch.get(f"{PAGE}{urllib.parse.quote(title.replace(' ', '_'))}?action=raw")
         year = (re.search(r"\b(199\d|20[0-2]\d)\b", title) or re.search(r"date\s*=\s*[^\n]*?\b(199\d|20[0-2]\d)\b", text) or [None, None])[1]
         kind = "tournament" if TOURNAMENT.search(title) else "precon" if PRECON.search(title) else "community"
+        # A player's own page ("Wyatt Darby", its infobox a player's): the decks keep the page as their source, but neither
+        # their names nor their ids say whose page it was.
+        player = text.lstrip().startswith("{{Infobox player")
+        where = ("a player's decks" + (f", {year}" if year else "")) if player else title
+        key = "player-" + hashlib.sha1(title.encode("utf-8")).hexdigest()[:8] if player else title
         for n, (deck_title, main_, side) in enumerate(decks_in(text)):
             if sum(e["count"] for e in main_) < 40:
                 continue
@@ -107,7 +113,7 @@ def main():
             label = deck_title if kind == "precon" else archetype(deck_title)
             if label is None:
                 label = describe(pool, main_, None, colors_of(pool, [{"name": pool.resolve(e["name"]) or e["name"]} for e in main_]))
-            deck = build(pool, slug(f"{title}-{n}-{label}")[:100], f"{label} ({title})", main_, side, tags=tags,
+            deck = build(pool, slug(f"{key}-{n}-{label}")[:100], f"{label} ({where})", main_, side, tags=tags,
                          source={"site": "mtgwiki", "url": PAGE + urllib.parse.quote(title.replace(" ", "_")), "event": title if kind == "tournament" else None,
                                  "date": year},
                          notes=f"From the mtg.wiki page {title}.")
