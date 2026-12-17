@@ -51,7 +51,7 @@ public sealed class StopPolicy
         var me = decision.Player;
         var top = state.Stack.Count > 0 ? state.Stack[^1] : null;
         var newTop = top is not null && top.Id != _lastSeenTop;
-        var onlyPass = decision.Options.All(x => x is PassPriority || x is TapForMana || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a));
+        var onlyPass = decision.Options.All(x => x is PassPriority || x is TapForMana || x is ActivateAbility a && Views.Prompts.IsManaAbility(state, a) && !ManaOnlyByHand(state, me, a));
 
         if (_mode == PassMode.PassTurn)
             return true;
@@ -85,6 +85,16 @@ public sealed class StopPolicy
             return false;
         return !Settings.StopsAt(state.Step, state.ActivePlayer == me) || Settings.SkipWhenNothingToDo && onlyPass;
     }
+
+    /// <summary>
+    /// A mana ability whose cost payment won't pay for the player, as it takes something else (Skirk Prospector's "sacrifice
+    /// a goblin: add {r}"): with a spell in hand, activating it by hand is something to do (a Goblin Lackey it pays for).
+    /// </summary>
+    static bool ManaOnlyByHand(GameState state, PlayerId me, ActivateAbility action) =>
+        state.Object(action.Source) is { } source
+        && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(action.Index) is MTGRulesIR.Model.ActivatedAbility ability
+        && ability.Costs.Any(c => c is MTGRulesIR.Model.ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: not MTGRulesIR.Model.Self } })
+        && state.Player(me).Hand.Select(state.Object).Any(x => x is { Card.IsLand: false });
 
     static bool OnlyDuring(GameState state, ActivateAbility action)
     {

@@ -54,7 +54,11 @@ public static class CombatPlans
         if (attackers.Count <= 3)
             for (var mask = 1; mask < 1 << attackers.Count; mask++)
                 plans.Add(attackers.Where((_, i) => (mask & (1 << i)) != 0).Select(x => x.Object.Id));
-        return Distinct(plans.Select(x => x.ToImmutableHashSet()));
+        // A land animated for the turn (Faerie Conclave) is no blocker on the opponent's turn: with nothing that could block
+        // and kill it, it attacks in every plan, the animation's mana not wasted.
+        var free = attackers.Where(x => x.Object.Card.IsLand && !x.Object.Card.IsCreature
+            && (Evasive(x.Traits) || blockers.All(b => BlockDamage(b) < x.Traits.Toughness))).Select(x => x.Object.Id).ToList();
+        return Distinct(plans.Select(x => x.Concat(free).ToImmutableHashSet()));
     }
 
     /// <summary>Whether the creature has an ability, not a mana ability, with {T} in its cost: what it does untapped.</summary>

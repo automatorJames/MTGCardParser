@@ -421,6 +421,11 @@ public static class Restraint
         // Its own permanent that gives the opponent cards when anyone casts a spell (Standstill): waiting is its point.
         if (state.Battlefield.Any(x => x.Controller == me && RewardsOpponentForCasting(Characteristics.AbilitiesOf(state, x))))
             return true;
+        // "Draw two cards, then discard two cards" with nothing else in hand (Faithless Looting): it can only throw away what
+        // it drew.
+        if (card.Abilities.OfType<SpellAbility>().FirstOrDefault()?.Effect is Sequence { Steps: [Draw { Player: PlayerSelector { Kind: PlayerKind.You }, Count: Fixed { Value: var drawn } }, Discard { Player: PlayerSelector { Kind: PlayerKind.You }, Count: Fixed { Value: var thrown }, AtRandom: false }] }
+            && thrown >= drawn && !state.Player(me).Hand.Any(x => x != cast.Card))
+            return true;
         // A creature that would sacrifice itself as it arrives (Phyrexian Dreadnought with no other 12 power to give up).
         if (card.IsCreature && ArrivesToDie(state, me, card))
             return true;
