@@ -104,6 +104,8 @@ public static class PlaytestText
             "attackers" => new PromptAnswer(prompt.Seq, Objects: Picked(prompt.Attackers),
                 AttackAt: at?.Select(i => i >= 0 && i < (prompt.Defenders?.Count ?? 0) ? i : throw new ArgumentException($"at {i} isn't one of the {prompt.Defenders?.Count ?? 0} listed")).ToArray()),
             "blockers" => new PromptAnswer(prompt.Seq, Blocks: Picked(prompt.Blocks)),
+            // Out of range is said, not clamped: X = 4 asked for and X = 1 cast cost two exiled cards for nothing (March of Wretched Sorrow).
+            "number" when number is { } n && (n < prompt.Min || n > prompt.Max) => throw new ArgumentException($"number {n} is outside {prompt.Min} to {prompt.Max}"),
             "number" => new PromptAnswer(prompt.Seq, Number: number ?? prompt.Min),
             "choose" when prompt.AnyName is not null && !string.IsNullOrWhiteSpace(name) => new PromptAnswer(prompt.Seq, Index: index ?? 0, Text: name),
             "action" or "choose" => new PromptAnswer(prompt.Seq, Index: index ?? throw new ArgumentException("This decision needs an index.")),

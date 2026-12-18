@@ -52,13 +52,48 @@ public sealed partial class Game
         var turned = alternative is DisturbCast or BackFaceCast && State.Object(id) is { Transformed: false, Card.Back: not null };
         if (turned)
             Emit(new Transformed(id));
-        CastFace(id, player, maxX, free, alternative, also);
+        try
+        {
+            CastFace(id, player, maxX, free, alternative, also);
+        }
+        finally
+        {
+            _exiledForCost = null;
+            _exiledForCostCards = null;
+        }
         if (turned && State.Object(id) is { Zone: not Zone.Stack, Transformed: true })
         {
             Emit(new Transformed(id));
             // Turned and turned back: the state is a new one but nothing happened, which the priority loop's stall count must see.
             _castFellThrough = true;
         }
+    }
+
+    /// <summary>
+    /// "As an additional cost to cast this spell, you may exile any number of black cards from your hand. This spell costs {2}
+    /// less to cast for each card exiled this way" (March of Wretched Sorrow): the cards are chosen as the costs are, before the
+    /// mana is paid, so the reduction counts them. Until chosen (whether it can be cast, how large an X), every card that could be.
+    /// </summary>
+    int? _exiledForCost;
+    ImmutableList<TargetRef> _exiledForCostCards;
+    const string ExiledForCostBinding = "#exiledForCost";
+
+    static bool PerExiledThisWay(CostModification modification) =>
+        modification.PerEach is CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those, Filter.Qualifiers: { } qualifiers } } && qualifiers.Any(q => q.Quality == "ExiledThisWay");
+
+    static bool ReducesPerExiled(CardDefinition card) =>
+        card is not null && card.Abilities.SelectMany(CostModifications).Any(x => x.Modification.Spells is Self && PerExiledThisWay(x.Modification));
+
+    /// <summary>The cards in hand an "exile any number of … cards from your hand" additional cost could take, not the spell itself.</summary>
+    List<ObjectId> ExilableForCost(GameObject spell, PlayerId player)
+    {
+        var selector = AdditionalCostsOf(spell.Card).Select(KeywordAbilities.CostOf)
+            .Select(c => c is ActionCost { Action: Optional { Effect: Exile { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } chosen } } } ? chosen : null)
+            .FirstOrDefault(x => x is not null);
+        if (selector is null)
+            return [];
+        var filter = (selector.Filter ?? new ObjectFilter()) with { Zone = null };
+        return State.Player(player).Hand.Where(id => id != spell.Id && State.Object(id) is { } card && Filters.Matches(State, filter, card, player, spell.Id)).ToList();
     }
 
     /// <summary>Set when a cast turned a card to its back face and fell through, turning it back: an action that changed nothing.</summary>
@@ -511,6 +546,8 @@ public sealed partial class Game
         {
             // The spell's targets are known by now ("this spell costs 3 life more to cast for each target").
             var ctx = new EffectContext(this, player, id, bySelector, x, new Dictionary<string, ImmutableList<TargetRef>>());
+            if (_exiledForCostCards is { Count: > 0 } exiling)
+                ctx.Binds[ExiledForCostBinding] = exiling;
             List<TargetRef> paid = [];
             foreach (var action in actions)
             {
@@ -1149,7 +1186,9 @@ public sealed partial class Game
             }
             if (modification.Condition is { } condition && Conditions.Evaluate(condition, ctx) != true)
                 return;
-            var times = modification.PerEach is null ? 1 : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
+            var times = modification.PerEach is null ? 1
+                : PerExiledThisWay(modification) && modification.Spells is Self ? _exiledForCost ?? ExilableForCost(spell, player).Count
+                : Quantities.Evaluate(modification.PerEach, ctx) ?? 0;
             if (times <= 0)
                 return;
             // "Costs {x} less to cast, where x is …": x as the context has it.
@@ -1555,6 +1594,40 @@ public sealed partial class Game
                 }
                 if (times > 0)
                     options.Add("AdditionalCost");
+                return true;
+            }
+            case ActionCost { Action: Optional { Effect: Exile { Objects: ObjectSelector { Count: Special { Kind: "AnyNumber" } } } } } when State.Object(spell) is { } casting && ReducesPerExiled(casting.Card):
+            {
+                var exilable = ExilableForCost(casting, player);
+                // The fewest that leave the spell payable with the X chosen, and up to all of them.
+                var need = -1;
+                for (var n = 0; n <= exilable.Count && need < 0; n++)
+                {
+                    _exiledForCost = n;
+                    if (ManaPayment.CanPay(State, player, CostToCast(casting, player, mana, null), HasConvoke(casting, casting.Card, player), new ManaPayment.Purpose(Spell: casting)))
+                        need = n;
+                }
+                if (need < 0)
+                {
+                    _exiledForCost = null;
+                    return false;
+                }
+                var chosen = ImmutableList<TargetRef>.Empty;
+                if (exilable.Count > 0)
+                {
+                    var candidates = exilable.Select(TargetRef.Of).ToImmutableList();
+                    var picked = Decide(new ChooseTargets(player, $"Exile cards from your hand to reduce the cost ({need} needed): {Interpreter.Said(cost, cost)}", candidates, need, exilable.Count, spell)).Targets ?? [];
+                    chosen = picked.Where(candidates.Contains).Distinct().Take(exilable.Count).ToImmutableList();
+                    if (chosen.Count < need)
+                        chosen = chosen.AddRange(candidates.Where(x => !chosen.Contains(x)).Take(need - chosen.Count));
+                }
+                _exiledForCost = chosen.Count;
+                _exiledForCostCards = chosen;
+                if (chosen.Count > 0)
+                {
+                    options.Add("AdditionalCost");
+                    actions.Add(new Exile(new Reference(ExiledForCostBinding, "the chosen cards")));
+                }
                 return true;
             }
             case ActionCost { Action: Optional optional }:

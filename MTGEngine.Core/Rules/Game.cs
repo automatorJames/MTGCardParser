@@ -1285,7 +1285,7 @@ public sealed partial class Game
             var spellSlots = SpellSlots(card);
             var xCost = XCostOf(card);
             var largestX = xCost.X > 0 && spellSlots.Any(slot => MTGRulesIR.Lowering.NodeWalker.Nodes(slot.Selector).Any(n => n is Variable))
-                ? PayableX(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, xCost, null))) : 0;
+                ? PayableX(obj, player, MaxXReduced(obj, player, xCost)) : 0;
             if (!TargetsAvailable(spellSlots, player, id, largestX) || !ModesAvailable(card, player, id))
                 continue;
             if (onlyFree)
@@ -1295,7 +1295,7 @@ public sealed partial class Game
                 continue;
             }
             // A card with no mana cost can't be cast by paying it (rule 202.1b): Restore Balance only by suspend (or a free cast).
-            if (!card.NoManaCost && CanAffordToCast(obj, player) && (xCost.X > 0 ? PayableXOrNone(obj, player, ManaPayment.MaxX(state, player, CostToCast(obj, player, xCost, null)))
+            if (!card.NoManaCost && CanAffordToCast(obj, player) && (xCost.X > 0 ? PayableXOrNone(obj, player, MaxXReduced(obj, player, xCost))
                     : XInAdditionalCost(card) ? AdditionalX(obj, player) : KickerX(card) is { } kickerX ? KickerXMax(obj, player, kickerX) : 0) is >= 0 and var payableX)
                 actions.Add(new CastSpell(id, payableX));
             // "You may cast spells from your hand without paying their mana costs", "you may cast dragon spells without paying their mana costs": a permanent's
@@ -1722,6 +1722,18 @@ public sealed partial class Game
 
     /// <summary>The largest X up to <paramref name="max"/> the spell's additional costs allow too ("as an additional cost, discard x cards").</summary>
     /// <summary>The largest X the spell can be cast for, within what its text allows (0 when its text fixes an X that can't be paid).</summary>
+    /// <summary>
+    /// The largest X a spell's mana cost can be paid for, X counted in the total its cost reductions come off (601.2f): March of
+    /// Wretched Sorrow's {2} less per card exiled pays for X too, not only for generic mana that isn't there before X is.
+    /// </summary>
+    int MaxXReduced(GameObject obj, PlayerId player, ManaCost xCost)
+    {
+        var x = ManaPayment.MaxX(State, player, CostToCast(obj, player, xCost, null));
+        while (x < 30 && ManaPayment.CanPay(State, player, CostToCast(obj, player, xCost.WithX(x + 1), null)))
+            x++;
+        return x;
+    }
+
     int PayableX(GameObject obj, PlayerId player, int max) => Math.Max(0, PayableXOrNone(obj, player, max));
 
     /// <summary>As <see cref="PayableX"/>, but -1 when the spell's text fixes an X that can't be paid ("x is the number of …"), so it isn't offered.</summary>

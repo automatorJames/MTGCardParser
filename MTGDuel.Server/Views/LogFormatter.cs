@@ -144,7 +144,7 @@ public static class LogFormatter
             UnlessPaidDecided { Source: { } from } u => ("pay", $"{P(u.Player)} {(u.Paid ? "paid" : "didn't pay")} {u.Cost ?? "the cost"} for {Obj(from)}", Ids(from)),
             UnlessPaidDecided u => ("pay", $"{P(u.Player)} {(u.Paid ? "paid" : "didn't pay")} {u.Cost ?? "the cost"}", null),
             Fizzled { Removed: true } => (null, null, null),
-            Fizzled f => ("counter", $"{StackItemName(f.StackId)} fizzled (its targets are gone)", null),
+            Fizzled f => ("counter", $"{StackItemName(f.StackId)} fizzled (its targets are gone or no longer legal)", null),
             AttackersDeclared a => ("combat", $"{P(a.Player)} attacked with {string.Join(", ", a.Attackers.Select(x => a.Targets is { } targets && targets.TryGetValue(x, out var t) && (t.IsObject || state.Battlefield.Any(p => Characteristics.Of(state, p).Types.Any(ty => ty is "Planeswalker" or "Battle"))) ? $"{Obj(x)} (attacking {Target(t)})" : Obj(x)))}", a.Attackers.Select(x => x.Value).ToList()),
             BlockersDeclared b when b.Blocks.Count > 0 => ("combat", $"{P(b.Player)} blocked: {string.Join("; ", b.Blocks.Select(x => $"{Obj(x.Blocker)} blocks {Obj(x.Attacker)}"))}", b.Blocks.SelectMany(x => new[] { x.Blocker.Value, x.Attacker.Value }).ToList()),
             DamageDealt d when d.Amount > 0 => ("damage", $"{(d.Source is { } s ? Obj(s) : "Something")} dealt {d.Amount} damage to {Target(d.Target)}", Ids(d.Source, d.Target.Object)),

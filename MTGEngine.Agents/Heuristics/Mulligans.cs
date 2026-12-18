@@ -24,13 +24,15 @@ public static class Mulligans
         var kept = hand.Count - taken;
         if (kept <= 5)
             return true;
-        var lands = hand.Count(x => x.Card.IsLand);
+        // A modal double-faced card with a land back face (Sea Gate Restoration // Sea Gate, Reborn) can be played as that land.
+        var landFaces = hand.Select(x => x.Card.IsLand ? x.Card : LandBack(x.Card)).Where(x => x is not null).ToList();
+        var lands = landFaces.Count;
         // Lands beyond what the kept hand can hold go to the bottom, so count them as they'll be.
         var have = new HashSet<Color>();
-        foreach (var land in hand.Where(x => x.Card.IsLand))
-            have.UnionWith(HeuristicAgent.LandColors(land.Card).Colors.Concat(HeuristicAgent.FetchColors(land.Card)));
+        foreach (var land in landFaces)
+            have.UnionWith(HeuristicAgent.LandColors(land).Colors.Concat(HeuristicAgent.FetchColors(land)));
         bool Payable(ManaCost cost) => !colors || cost.Colored.Keys.All(have.Contains) && cost.Hybrid.All(h => h.Any(have.Contains));
-        var cheap = hand.Count(x => !x.Card.IsLand && x.Card.ManaCost.ManaValue <= Math.Max(2, lands) && Payable(x.Card.ManaCost));
+        var cheap = hand.Count(x => !x.Card.IsLand && LandBack(x.Card) is null && x.Card.ManaCost.ManaValue <= Math.Max(2, lands) && Payable(x.Card.ManaCost));
         // Seven cards are seen either way (London): with a mulligan taken, an extra land can go to the bottom.
         return lands is >= 2 and <= 5 && (kept < 7 || cheap > 0);
     }
@@ -81,6 +83,9 @@ public static class Mulligans
         }
         return bottom;
     }
+
+    /// <summary>The land back face of a modal double-faced card, if it has one.</summary>
+    internal static CardDefinition LandBack(CardDefinition card) => card.Layout == CardLayout.Modal && card.Back is { IsLand: true } back ? back : null;
 
     /// <summary>Whether the hand already has Bazaar and a dredger.</summary>
     internal static bool KeepBazaarHand(GameState state, PlayerId player)

@@ -41,7 +41,9 @@ public static class CombatPlans
         // Unless the attack could win: all the attackers' power reaching the opponent's life.
         var life = state.OpponentsOf(me).Select(p => state.Player(p).Life).DefaultIfEmpty(0).Min();
         var totalPower = attackers.Sum(x => Math.Max(0, x.Traits.Power));
-        if (totalPower < life)
+        // Or all the attackers' poison reaching ten (Phyrexian Mite's toxic 1 against a player at 9 poison).
+        var totalPoison = attackers.Sum(x => PoisonDealt(x.Traits));
+        if (totalPower < life && totalPoison < PoisonLeft(state, me))
         {
             attackers = attackers.Where(x => !(TapUtility(x.Traits) && !Evasive(x.Traits) && blockers.Any(b => BlockDamage(b) >= x.Traits.Toughness))).ToList();
             // Don't feed a non-evasive creature with no dies trigger into a blocker that kills it and survives
@@ -71,6 +73,20 @@ public static class CombatPlans
             && (Evasive(x.Traits) || blockers.All(b => BlockDamage(b) < x.Traits.Toughness))).Select(x => x.Object.Id).ToList();
         return Distinct(plans.Select(x => x.Concat(free).ToImmutableHashSet()));
     }
+
+    /// <summary>The poison counters a creature's combat damage to a player gives: infect's damage, plus toxic's counters.</summary>
+    static int PoisonDealt(Characteristics traits)
+    {
+        if (traits.Power <= 0)
+            return 0;
+        var infect = traits.HasKeyword("Infect") ? traits.Power * (traits.HasKeyword("DoubleStrike") ? 2 : 1) : 0;
+        var toxic = traits.Keywords.Where(x => x.StartsWith("Toxic:", StringComparison.Ordinal)).Sum(x => int.TryParse(x[6..], out var n) ? n : 0);
+        return infect + toxic * (traits.HasKeyword("DoubleStrike") ? 2 : 1);
+    }
+
+    /// <summary>How many more poison counters the nearest opponent can take before losing.</summary>
+    static int PoisonLeft(GameState state, PlayerId me) =>
+        state.OpponentsOf(me).Select(p => Math.Max(0, 10 - state.Player(p).Poison)).DefaultIfEmpty(10).Min();
 
     /// <summary>Whether the creature has an ability, not a mana ability, with {T} in its cost: what it does untapped.</summary>
     static bool TapUtility(Characteristics traits) =>
@@ -208,6 +224,11 @@ public static class CombatPlans
         var blockable = attackers.Where(x => !Evasive(x.Traits)).Select(x => Damage(x.Traits)).OrderByDescending(x => x).ToList();
         var through = attackers.Where(x => Evasive(x.Traits)).Sum(x => Damage(x.Traits)) + blockable.Skip(blockers.Count).Sum();
         if (through >= life)
+            return attackers.Select(x => x.Object.Id).ToImmutableHashSet();
+        // Lethal in poison the same way: what's left after each blocker stops the most poisonous attacker it can.
+        var poisonThrough = attackers.Where(x => Evasive(x.Traits)).Sum(x => PoisonDealt(x.Traits))
+            + attackers.Where(x => !Evasive(x.Traits)).Select(x => PoisonDealt(x.Traits)).OrderByDescending(x => x).Skip(blockers.Count).Sum();
+        if (poisonThrough > 0 && poisonThrough >= PoisonLeft(state, me))
             return attackers.Select(x => x.Object.Id).ToImmutableHashSet();
         var biggest = blockers.Count == 0 ? -1 : blockers.Max(BlockDamage);
         return attackers.Where(x => Evasive(x.Traits) || x.Traits.Toughness > biggest).Select(x => x.Object.Id).ToImmutableHashSet();

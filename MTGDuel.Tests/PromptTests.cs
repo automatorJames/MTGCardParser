@@ -557,4 +557,13 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Null(MTGDuel.Server.Views.LogFormatter.Format(5, untapped, game.State, P0, revealAll: false, log: log));
         Assert.Null(MTGDuel.Server.Views.LogFormatter.Format(6, log[6], game.State, P0, revealAll: false, log: log));
     }
+
+    // Engine round 984: a number outside the prompt's range is refused, not clamped (March of Wretched Sorrow's X).
+    [Fact]
+    public void An_out_of_range_number_is_refused()
+    {
+        var prompt = new PromptView(5, 0, "number", "Choose X", Min: 0, Max: 1);
+        Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, null, null, null, 4, false));
+        Assert.Equal(1, MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, null, null, null, 1, false).Number);
+    }
 }

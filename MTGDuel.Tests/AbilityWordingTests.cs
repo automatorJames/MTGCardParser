@@ -99,8 +99,8 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         game.Take(new CastSpell(spell), P1);
         var item = Assert.Single(game.State.Stack);
         var log = game.Log.ToList();
-        Assert.Equal("Grizzly Bears fizzled (its targets are gone)", LogFormatter.Format(log.Count, new Fizzled(item.Id), game.State, P0, true, log: log).Text);
-        Assert.Equal("A spell or ability fizzled (its targets are gone)", LogFormatter.Format(0, new Fizzled(item.Id), game.State, P0, true).Text);
+        Assert.Equal("Grizzly Bears fizzled (its targets are gone or no longer legal)", LogFormatter.Format(log.Count, new Fizzled(item.Id), game.State, P0, true, log: log).Text);
+        Assert.Equal("A spell or ability fizzled (its targets are gone or no longer legal)", LogFormatter.Format(0, new Fizzled(item.Id), game.State, P0, true).Text);
         game.ResolveStack();
         var arrived = game.Log.OfType<ZoneMoved>().Last(x => x.Object == spell);
         Assert.Equal("Grizzly Bears resolved and entered the battlefield", LogFormatter.Format(0, arrived, game.State, P0, true).Text);
