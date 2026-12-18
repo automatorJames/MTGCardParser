@@ -686,7 +686,9 @@ public static class Resolver
                 return pickedPlayers.Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList();
             case Union union:
                 return union.Members.SelectMany(x => Players(x, ctx)).Distinct().ToImmutableList();
-            case ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } players:
+            // (Not "any number of target players": the ones targeted, Tinybones Joins Up's controller discarded beside the
+            // opponent they targeted.)
+            case ObjectSelector { Quantifier: not Quantifier.Target, Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } players:
                 return state.PlayersInGame.Where(p => PlayerFilterMatches(players.Filter, p, ctx)).ToImmutableList();
             case ObjectSelector { Quantifier: Quantifier.Target } targeted:
                 return Chosen(targeted, targeted.Binding, ctx).Where(x => x.IsPlayer).Select(x => x.Player.Value).ToImmutableList();

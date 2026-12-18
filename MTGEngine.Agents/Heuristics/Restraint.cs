@@ -483,7 +483,8 @@ public static class Restraint
         // "{1}, {t}: add {w}{u}" (Skycloud Expanse) activated with nothing to spend it on: the mana empties, the land and the
         // mana paid for it tapped for nothing.
         else if (action is ActivateAbility activate && state.Object(activate.Source) is { } source
-            && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(activate.Index) is ActivatedAbility { Costs: var costs } ability
+            // (One activated from the hand, "exile this card from your hand: add {r}", Simian Spirit Guide, as well.)
+            && (Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(activate.Index) is ZoneAbility { Ability: var fromZone } ? fromZone : Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(activate.Index)) is ActivatedAbility { Costs: var costs } ability
             // (Or a counter, a sacrifice: Gemstone Mine's mining counter for mana that empties.)
             && (costs.OfType<PayMana>().Any() || costs.OfType<ActionCost>().Any()))
         {
