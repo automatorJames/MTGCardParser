@@ -1,0 +1,70 @@
+# Playtest-driven engine rounds: how to continue
+
+This is the loop that produced engine rounds 971–976 (see HANDOFF.md line 3 for what each round fixed). Subagents play real games against the Search bot and file bug reports. You fix the reports as an "engine round", commit, publish, and start the next batch. Last state: **round 976 committed (9df7463b) and published; batch 975 fully addressed; next batch is 976, next round is 977.**
+
+## The loop
+
+1. **Start a batch** (seed = batch number, e.g. 976):
+   `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/playtest/start_batch.py 976`
+   It prints five match ids. Launch one background subagent per match (model: sonnet) with the prompt it prints, naming that match's prompt file. Five games run in parallel; each takes 3–15 minutes.
+2. **As each agent reports**, stop its match: `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/playtest/run_game.py --stop <match>`. Stop a match only after its own agent has reported.
+3. **Triage each report.** Reports are in `%LocalAppData%/MTGDuel/reports/<stamp>-<match>-g1-tN.json` (skip `*.log.jsonl`). Game logs are in `%LocalAppData%/MTGDuel/games/*-<match>-g1.jsonl`; read the `events` and `decision` rows with a short Python script to confirm what happened.
+   - Confirm against the card's lowered IR: `grep -m1 '"Name":"Card"' C:/Users/James/source/forge-study/lower-r15/rules.jsonl`.
+   - Agents' unfiled "suspicions" are worth a look too. Several real bugs came from them, and from reading the logs yourself.
+   - Leave genuine judgement calls open (close strategic choices, "maybe it wanted to re-trigger X").
+4. **Fix the reports as round N** (next: 977). Each fix gets a test in `MTGEngine.Tests/EngineRoundNineHundredSeventySevenTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredSeventySixTests.cs`.
+   - Cards a test needs must be in the fixture set: `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/add_test_cards.py C:/Users/James/source/forge-study/lower-r15/rules.jsonl "Card A" "Card B"`. It rewrites the whole `MTGEngine.Tests/Cards/cards.jsonl`; always feed it lower-r15.
+   - Prove a test catches the bug: revert the fix temporarily, watch it fail, then restore.
+   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundNineHundredSeventySeven"`.
+   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,038 / 193 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
+5. **Wait until every game in the batch has reported**, then commit and publish:
+   - Append a "; round N: …" clause to the long sentence on **line 3 of HANDOFF.md**. Write it in the same plain style: the rule as it now works, then the card in parentheses.
+   - Commit straight to master with a one-paragraph, unwrapped message: `Engine round N, from Sonnet subagent playtests: … (X tests)`. Push.
+   - Publish: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File MTGDuel.Server/Service/publish.ps1`. This restarts the service on localhost:5385 and prints the served commit. Never publish while a batch is running, since it restarts the server under the games. Its "N match(es) in progress were saved and resumed" message refers to the user's own games; leave those alone.
+   - Mark each fixed report: set only `status` = `"addressed"` and `updatedUtc` (ISO UTC, `Z`). Use Python `json.dump(..., indent=2, ensure_ascii=False)`.
+6. Start the next batch (seed + 1) and repeat.
+
+## Checkpoints (rounds ending in 0; next: 980, diff against r970)
+
+With `L=C:/Users/James/source/forge-study/lower-r15`, run these one at a time:
+```
+bash tools/verify.sh --lower > $L/verify-r980.txt
+dotnet build ConsoleUtility -c Release
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll abilitycheck $L/rules.jsonl $L/abilitycheck-r980.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-r980.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-frugal-r980.txt frugal
+```
+Compare each with its `-r970` counterpart, and look into any regressions.
+
+## Where fixes usually go
+
+- **Engine rules:** `MTGEngine.Core/Rules/Game.cs` (casting, legal actions, mode choice, steps), `Combat.cs`, `Casting.cs`, `ManaPayment.cs`, `Triggers.cs`.
+- **Effects and quantities:** `MTGEngine.Core/Interpretation/Interpreter.cs`, `Quantities.cs` (also holds conditions such as `IsKind`), `Resolver.cs`, `Filters.cs`.
+- **Card and token construction:** `MTGEngine.Core/Model/CardDefinition.cs` (`FromToken`), `KeywordAbilities.cs`.
+- **Bots:** `MTGEngine.Agents/Heuristics/HeuristicAgent.cs`, `Restraint.cs` (`Pointless`, `DeadMode`, `UntappedLandHelps`), `TargetIntent.cs`, and `MTGEngine.Agents/Search/SearchAgent.cs`. Keep the bot fair: no hidden-information peeking unless it's an explicit cheat tier.
+- **When the IR itself is wrong for one card**, prefer an override over grammar work:
+  - Add a file `MTGRulesIR/Overrides/line-overrides-661.jsonl` (next number: 661). It holds a `//` comment line, then JSON lines `{"Card","Text","Abilities"}`.
+  - Rebuild ConsoleUtility Release and check the file was copied to `bin/Release/net10.0/Overrides/`.
+  - Re-lower with `dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll lower "$L" every > "$L/lower-log.txt"`, then refresh the fixtures.
+- Comments in code explain the rule with the card that showed it (see any recent round for the style).
+
+## Rules of the road
+
+- **Never commit** `.agents/`, `.codex/`, `MTGBotWorker/Properties/`, or a stray ProbeTests.cs. Never leave anything staged.
+- **API key:** never read or print `%LOCALAPPDATA%\ClaudeHarness\appsettings.Local.json`.
+- **Leave alone:**
+  - The user's decks in `%LocalAppData%/MTGDuel/decks`; use temp folders for testing.
+  - Port 5380, which is the user's Visual Studio debug server.
+  - Any process you didn't start.
+- **Game scope:** two-player only. Skip Commander and Brawl decks (the batch script already does).
+- **Out of bounds:**
+  - Forge (`C:/Users/James/source/forge-study`) is a design reference only. Don't couple to it or translate its scripts.
+  - Don't work on the 17 pinned "intentional exception" cards (ante, dexterity, subgames, contraptions, data gaps).
+- **Python:** use `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8`. When editing C# files, open with `newline=''`, normalise CRLF, assert the old text occurs exactly once, and write back with CRLF preserved. Create new files with a file-write tool, not bash heredocs.
+- **Budget:** playtests cost real money (the user set a budget of about $100). Keep to five games per batch.
+
+## Open items carried over
+
+- **Bot reports left open as judgement calls:** Skymarch Bloodletter attacking into an untapped blocker, Drown in the Loch on Search's own Shark (re-triggers Shark Typhoon), and Pernicious Deed at X=0.
+- **Dryad Arbor / Green Sun's Zenith** (color indicators): waiting on the user's OK to add color indicators from the Scryfall bulk file. Don't do it unasked.
+- **Bug rate over batches 970–975:** about 0.8 reports per game, roughly 4–6 per batch, flat. Mostly engine one-card cases; batch 975 found a core gap (first-strike damage step).
