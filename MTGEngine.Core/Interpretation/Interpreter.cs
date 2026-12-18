@@ -3319,7 +3319,10 @@ public static class Interpreter
                 var player = asThough.Player is null ? ctx.Controller : Resolver.Players(asThough.Player, ctx).FirstOrDefault(ctx.Controller);
                 // "Mana of any type can be spent to cast spells this way": the cards it names where it names them ("the cards exiled with
                 // this"), else what the step before acted on.
-                var named = asThough.For[0].What is ObjectSelector { Quantifier: not Quantifier.Those } spells ? Resolver.Objects(spells, ctx).Select(TargetRef.Of).ToImmutableList() : null;
+                // (Or the card a step bound: "exile one of them face down … you may cast that card", Thief of Sanity.)
+                var named = asThough.For[0].What is ObjectSelector { Quantifier: not Quantifier.Those } spells ? Resolver.Objects(spells, ctx).Select(TargetRef.Of).ToImmutableList()
+                    : asThough.For[0].What is Reference { Binding: not null } bound ? Resolver.Objects(bound, ctx).Select(TargetRef.Of).ToImmutableList()
+                    : null;
                 game.AllowAnyMana((named ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value), player);
                 return ctx;
             }
@@ -4389,7 +4392,10 @@ public static class Interpreter
                     return ctx with { LastAmount = amount };
                 }
                 var paid = false;
-                switch (Stated(KeywordAbilities.CostOf(pay.Cost), ctx))
+                // "Pay {e}{e} (two energy counters). If you can't, …" read as a payment wrapped in an action (Greenbelt Rampager):
+                // the payment itself, so what it couldn't pay is known (the wrapper counted any attempt as paid).
+                var payment = pay.Cost is ActionCost { Action: PayCost { Cost: var wrapped, PerEach: null } } ? wrapped : pay.Cost;
+                switch (Stated(KeywordAbilities.CostOf(payment), ctx))
                 {
                     // "Pay an amount of {e} equal to that permanent's mana value."
                     case PayEnergy counted when Quantities.Evaluate(counted.Amount, ctx) is { } due:

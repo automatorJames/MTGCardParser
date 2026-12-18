@@ -713,7 +713,9 @@ public static class Quantities
             }
             case Devotion devotion:
             {
-                var colors = devotion.Colors.Select(Colors.OfName).Where(x => x is not null).Select(x => x.Value).ToList();
+                // "Choose a color. Add … equal to your devotion to that color" (Nykthos): the color the source's controller chose.
+                var chosenColor = ctx.Source is { } chooser ? (ctx.State.Object(chooser) ?? ctx.State.LastKnownOf(chooser))?.Chosen("Color") : null;
+                var colors = devotion.Colors.Select(x => x is "ThatColor" or "TheChosenColor" ? chosenColor : x).Select(Colors.OfName).Where(x => x is not null).Select(x => x.Value).ToList();
                 // "For each white mana symbol in its mana cost": one object's cost — the one a static ability is counting
                 // for, or the ability's own.
                 var counted = devotion.Of is null
