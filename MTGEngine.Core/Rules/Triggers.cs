@@ -239,11 +239,19 @@ public static class Triggers
             var ownAbilities = own.Card.Abilities;
             for (var index = 0; index < ownAbilities.Count; index++)
                 // (Or written as a cast of this spell: "when you cast this spell, you gain half x life …", Hydroid Krasis.)
-                if (ownAbilities[index] is TriggeredAbility { Trigger: ObjectEvent { Subject: Self } or SpellCastEvent { Spell: Self } } ability
-                    && (ability.Trigger is SpellCastEvent || ((ObjectEvent)ability.Trigger).Events.Contains("Cast"))
-                    && Match(ability.Trigger, evt, own, after, before) is { Fires: true } matched)
+                // ("When you cast this spell and whenever this creature attacks", Cityscape Leveler: the cast among either.)
+                if (ownAbilities[index] is TriggeredAbility ability && OwnCast(ability.Trigger) is { } castEvent
+                    && Match(castEvent, evt, own, after, before) is { Fires: true } matched)
                     yield return new PendingTrigger(own, ability, matched.Subject, ownItem.Controller, Bound: matched.Bound, AbilityIndex: index, Amount: matched.Amount);
         }
+
+        static Event OwnCast(Event trigger) => trigger switch
+        {
+            SpellCastEvent { Spell: Self } cast => cast,
+            ObjectEvent { Subject: Self, Events: var events } cast when events.Contains("Cast") => cast,
+            EitherEvent { Events: var either } => either.Select(OwnCast).FirstOrDefault(x => x is not null),
+            _ => null,
+        };
 
         // Haunt on a spell: "when this spell card is put into a graveyard after resolving, exile it haunting target creature."
         if (evt is KeywordActionTaken { Keyword: "Haunt", Object: { } hauntingSpell } hauntTaken && after.Object(hauntingSpell) is { Zone: Zone.Graveyard } spellCard)

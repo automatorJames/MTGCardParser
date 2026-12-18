@@ -1902,6 +1902,8 @@ public sealed partial class Game
         TapSelf => "{T}",
         UntapSelf => "{Q}",
         PayLife { Amount: Fixed { Value: var life } } => $"pay {life} life",
+        // "Cycling—pay 2 life" (Street Wraith read "Cycling paycost"): the cost the action pays.
+        ActionCost { Action: PayCost { Cost: var wrapped } } => CostText(wrapped),
         ActionCost { Action: var action } => action.GetType().Name.ToLowerInvariant(),
         var other => other.GetType().Name,
     };
@@ -4107,11 +4109,23 @@ public sealed partial class Game
         for (var i = 0; i < pending.Count; i++)
             if (pending[i].Event is ZoneMoved { To: Zone.Battlefield } entering)
                 for (var j = i + 1; j < pending.Count && pending[j].Event is not (Resolved or Triggered or ResolutionBegan or SpellCast or AbilityActivated or PriorityGiven or StepBegan); j++)
+                {
                     if (pending[j].Event is BecameCopy { UntilTurn: null } copied && copied.Object == entering.Object)
                     {
                         enteredAsCopy[i] = pending[j].After;
                         break;
                     }
+                    // "Return it to the battlefield. It's an aura enchantment with enchant forest you control …" (Old-Growth Troll):
+                    // what it is as it returns, for good, is what it entered as (Kiora drew for the Troll as a creature).
+                    if (pending[j].Event is TemporaryEffectAdded { Effect: { UntilEndOfTurn: null, TypeChange: not null } becomes } && becomes.Target == entering.Object)
+                    {
+                        var last = j;
+                        for (var k = j + 1; k < pending.Count && pending[k].Event is TemporaryEffectAdded { Effect: { UntilEndOfTurn: null } more } && more.Target == entering.Object; k++)
+                            last = k;
+                        enteredAsCopy[i] = pending[last].After;
+                        break;
+                    }
+                }
         // 603.6a: permanents entering together (Genesis Wave's five Allies) each see the others enter: an "another Ally enters"
         // ability of one of them triggers for the ones after it in the run too, judged after the last of them is on the
         // battlefield (each Kalastria Healer saw only itself and the Allies put after it).

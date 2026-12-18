@@ -321,6 +321,10 @@ public static class Restraint
         if (ability.Costs.SelectMany(NodeWalker.Nodes).OfType<PayLife>().Sum(c => c.Amount is Fixed { Value: var paid } ? paid : 0) is > 0 and var life
             && life >= state.Player(me).Life)
             return true;
+        // "Tap target artifact, creature, or land" (Icy Manipulator) in its own second main phase or end step: whatever it taps
+        // untaps before it could matter (Search tapped the opponent's Watery Grave in its main 2).
+        if (effect is Tap { Objects: ObjectSelector { Quantifier: Quantifier.Target } } && state.ActivePlayer == me && state.Step is Step.Main2 or Step.End)
+            return true;
         // "You may put a creature card with mana value equal to the number of charge counters on this artifact from your hand
         // onto the battlefield" (Aether Vial) with no such card in hand: tapped for nothing.
         if ((effect is Optional { Effect: var maybe } ? maybe : effect) is ChangeZone { Objects: ObjectSelector { Filter: { Zone.Zone: "Hand" } fromHand } }

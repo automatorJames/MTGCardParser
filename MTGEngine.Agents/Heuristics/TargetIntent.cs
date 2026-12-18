@@ -59,6 +59,18 @@ public static class TargetIntent
                 harms++;
                 continue;
             }
+            // "Whenever enchanted creature deals damage to a player, return target creature that player controls to its owner's
+            // hand" (Sigil of Sleep): a reward for what the enchanted creature does, so the aura's own creature's to do it (Search
+            // put it on the opponent's Arcbound Ravager). Not where the effect falls on that creature or its controller.
+            if (ability is TriggeredAbility { Trigger: ObjectEvent { Subject: var doer, Events: var events } } rewarded && Enchanted(doer)
+                // ("Whenever enchanted land is tapped for mana, its controller adds an additional {g}", Wolfwillow Haven: put on
+                // the opponent's Island three times.)
+                && events.Any(e => e.StartsWith("Deals", StringComparison.Ordinal) || e is "Attacks" or "IsTappedForMana")
+                && !NodeWalker.Nodes(rewarded.Effect).Any(x => Enchanted(x) || x is PlayerSelector { Kind: PlayerKind.ControllerOf } || x is Reference { Antecedent: "creature" }))
+            {
+                helps++;
+                continue;
+            }
             // What "it" can stand for: the enchanted creature as a trigger's or a line's subject names it.
             var bindings = NodeWalker.Nodes(ability).OfType<ObjectSelector>().Where(Enchanted).Select(x => x.Binding).Where(x => x is not null).ToHashSet();
             foreach (var node in NodeWalker.Nodes(ability))
