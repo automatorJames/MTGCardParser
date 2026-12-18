@@ -47,9 +47,12 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
     return (
       <div className={`${classes} room-card`} style={{ width: height, height: width, ['--w' as string]: `${width}px` }} {...events}>
         <img className="room-scan" src={roomScan} alt={name ?? ''} draggable={false} style={{ width, height }} />
-        {object.doors.map((open, i) => (open ? null : (
-          <div key={i} className={`room-locked ${i === 0 ? 'first' : 'second'}`} title="This door is locked"><span className="room-lock">🔒</span></div>
-        )))}
+        {object.doors.map((open, i) => (
+          <div key={i} className={`room-door ${i === 0 ? 'first' : 'second'}${open ? ' unlocked' : ''}`}
+            title={open ? 'This door is unlocked' : 'This door is locked'}>
+            {open ? null : <span className="room-lock">🔒</span>}
+          </div>
+        ))}
         <Badges object={object} />
       </div>
     )

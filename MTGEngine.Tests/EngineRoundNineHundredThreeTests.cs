@@ -109,14 +109,4 @@ public sealed class EngineRoundNineHundredThreeTests
         Assert.False(Castable(game, spell));
     }
 
-    [Fact]
-    public void Lions_eye_diamond_is_spent_when_nothing_else_pays()
-    {
-        // "Discard your hand, sacrifice": activated by hand it would discard the spell too, so payment spends it, while
-        // casting, with the spell on the stack (engine round 922).
-        var game = EmptyHanded();
-        Put(game, Cards.Named("Lion's Eye Diamond"), P0);
-        var spell = Put(game, Cards.Vanilla("Spell", "{B}", 1, 1), P0, Zone.Hand);
-        Assert.True(Castable(game, spell));
-    }
 }

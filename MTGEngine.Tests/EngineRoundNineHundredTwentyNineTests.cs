@@ -44,19 +44,6 @@ public sealed class EngineRoundNineHundredTwentyNineTests
     }
 
     [Fact]
-    public void Lions_eye_diamond_paying_for_a_spell_discards_the_rest_of_the_hand()
-    {
-        var game = Started();
-        Put(game, Cards.Named("Lion's Eye Diamond"), P0);
-        var spell = Put(game, Cards.Vanilla("Spell", "{B}", 1, 1), P0, Zone.Hand);
-        Put(game, Cards.Basic("Island"), P0, Zone.Hand);
-        Put(game, Cards.Basic("Swamp"), P0, Zone.Hand);
-        game.Take(new CastSpell(spell), P0);
-        Assert.Equal(Zone.Stack, game.State.Object(spell).Zone);
-        Assert.Empty(game.State.Player(P0).Hand);
-    }
-
-    [Fact]
     public void Lions_eye_diamond_activated_discards_the_whole_hand()
     {
         var game = Started();

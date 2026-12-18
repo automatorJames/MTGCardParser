@@ -376,12 +376,13 @@
 .log-ask { display: none; position: absolute; right: 2px; top: 0; font-size: 10px; padding: 0 5px; border-radius: 3px; background: #2d220c; border: 1px solid var(--accent); color: var(--accent); cursor: pointer; }
 .log-line:hover .log-ask { display: block; }
 
-/* A Room on the battlefield: its scan turned a quarter clockwise (the first door on the left), each locked door shaded with a lock. */
+/* A Room on the battlefield: its scan turned a quarter clockwise (the first door on the left), unlocked doors dimmed and locked doors marked. */
 .room-card { position: relative; overflow: hidden; border-radius: calc(var(--w) * 0.045); background: #000; }
 .room-scan { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); pointer-events: none; }
-.room-locked { position: absolute; top: 0; bottom: 0; width: 50%; display: flex; align-items: center; justify-content: center; background: rgba(8, 10, 14, 0.55); }
-.room-locked.first { left: 0; }
-.room-locked.second { right: 0; }
+.room-door { position: absolute; top: 0; bottom: 0; width: 50%; display: flex; align-items: center; justify-content: center; }
+.room-door.first { left: 0; }
+.room-door.second { right: 0; }
+.room-door.unlocked { background: rgba(8, 10, 14, 0.55); }
 .room-lock { font-size: calc(var(--w) * 0.3); filter: drop-shadow(0 1px 3px #000); }
 
 /* A report the game auditor filed rather than a player. */

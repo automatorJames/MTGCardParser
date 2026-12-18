@@ -58,21 +58,6 @@ public sealed class EngineRoundNineHundredTwentyTwoTests
     }
 
     [Fact]
-    public void Lions_eye_diamond_pays_last_discarding_the_rest_of_the_hand()
-    {
-        var game = Started();
-        Put(game, Cards.Basic("Swamp"), P0);
-        var diamond = Put(game, Cards.Named("Lion's Eye Diamond"), P0);
-        var spell = Put(game, Cards.Vanilla("Spell", "{3}{B}", 4, 4), P0, Zone.Hand);
-        var other = Put(game, Cards.Basic("Island"), P0, Zone.Hand);
-        Assert.True(Castable(game, spell));
-        game.Take(new CastSpell(spell), P0);
-        Assert.Equal(Zone.Stack, game.State.Object(spell).Zone);
-        Assert.Equal(Zone.Graveyard, game.State.Object(diamond).Zone);
-        Assert.Equal(Zone.Graveyard, game.State.Object(other).Zone);
-    }
-
-    [Fact]
     public void Lions_eye_diamond_isnt_spent_when_lands_pay()
     {
         var game = Started();

@@ -4101,6 +4101,9 @@ public static class Interpreter
                 if (named.Count > 0 && bound is null && acted is null or { Count: 0 })
                     return ctx;
                 var subject = bound?.FirstOrDefault() ?? acted?.FirstOrDefault() ?? ctx.TriggerSubject ?? ctx.Last?.FirstOrDefault();
+                // The return applies only to the same Undiscovered Paradise that made mana.
+                if (delayed is { When: PhaseEvent { At: { Phase: "UntapStep", Next: true } }, Effect: ChangeZone { Objects: Self } } && ctx.Source is { } untapSource)
+                    subject = TargetRef.Of(untapSource);
                 var later = delayed.Effect;
                 // "If you do, draw two cards at the beginning of the next turn's upkeep": not done, nothing is set up; done, the
                 // trigger just draws.

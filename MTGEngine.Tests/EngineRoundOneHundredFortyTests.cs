@@ -217,14 +217,13 @@ public sealed class EngineRoundOneHundredFortyTests
         Activate(game, paradise);
         Assert.Equal(1, game.State.Player(P0).Pool.Total);
         Assert.Equal(Zone.Battlefield, game.State.Object(paradise).Zone);
-        game.Emit(new TurnBegan(game.State.Turn + 1, P1));
-        game.Emit(new StepBegan(Step.Untap, P1));
-        Settle(game);
+        game.PlayTurn(P1);
         Assert.Equal(Zone.Battlefield, game.State.Object(paradise).Zone);
-        game.Emit(new TurnBegan(game.State.Turn + 1, P0));
-        game.Emit(new StepBegan(Step.Untap, P0));
-        Settle(game);
-        Assert.Equal(Zone.Hand, game.State.Object(paradise).Zone);
+        var since = game.Log.Count;
+        game.PlayTurn(P0);
+        var beforeUpkeep = game.Log.Skip(since).TakeWhile(e => e is not StepBegan { Step: Step.Upkeep }).ToList();
+        Assert.Contains(beforeUpkeep.OfType<ZoneMoved>(), move => move.Object == paradise && move.To == Zone.Hand);
+        Assert.DoesNotContain(game.Log.Skip(since).OfType<Triggered>(), trigger => trigger.Item.Source == paradise);
     }
 
     [Fact]

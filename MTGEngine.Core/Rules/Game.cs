@@ -842,6 +842,13 @@ public sealed partial class Game
                 }
                 if (untappedBefore - State.Battlefield.Count(x => x.Controller == active && x.Tapped) is var untapped and > 0)
                     Emit(new UntapStepUntapped(active, untapped));
+                // Undiscovered Paradise returns as permanents untap, with no stack item or window to respond.
+                foreach (var returning in State.DelayedTriggers.Where(d => d.Controller == active && Triggers.ReturnsDuringUntap(d)).ToList())
+                {
+                    Emit(new DelayedTriggerRemoved(returning.Id));
+                    if (returning.Source is { } source && State.Object(source) is { Zone: Zone.Battlefield } land)
+                        MoveToZone(source, Zone.Hand, land.Owner);
+                }
                 return;
 
             case Step.Draw:
@@ -3034,7 +3041,7 @@ public sealed partial class Game
         DecisionResponse Ask(ChooseTargets asked)
         {
             var mayCancel = cancelable && asked.Player == player;
-            var response = Decide(asked with { Cancelable = mayCancel });
+            var response = Decide(asked with { Cancelable = mayCancel, TriggerAmount = amount });
             if (mayCancel && response.Cancel)
                 throw new TargetingCancelled();
             return response;
@@ -4088,7 +4095,7 @@ public sealed partial class Game
             while (mine.Count > 1 && mine.Select(x => (x.Source.Card.Name, x.AbilityIndex, x.Delayed?.Id)).Distinct().Count() > 1)
             {
                 var options = mine.Select(x => DescribeTrigger(x, mine)).ToImmutableList();
-                var pick = Math.Clamp(Decide(new ChooseOne(controller, TriggerOrderPrompt, options)).Index, 0, mine.Count - 1);
+                var pick = Math.Clamp(Decide(new ChooseOne(controller, TriggerOrderPrompt, options) { TriggerEffects = mine.Select(x => x.Ability.Effect).ToImmutableList() }).Index, 0, mine.Count - 1);
                 resolvingFirst.Add(mine[pick]);
                 mine.RemoveAt(pick);
             }
@@ -4558,7 +4565,18 @@ public sealed partial class Game
         if (zone == Zone.Battlefield)
             tapped = EntryReplacements(obj, to, onEntry, tapped);
 
-        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft, FaceDown: zone == Zone.Battlefield && _enteringFaceDown == id));
+        // A name chosen as a permanent enters (Phyrexian Revoker) applies from the moment it enters.
+        ImmutableDictionary<string, string>.Builder entryChoices = null;
+        foreach (var naming in onEntry.OfType<ChooseEffect>().Where(c => c.Kinds is [var kind] && Choices.Category(kind) == "CardName").ToList())
+        {
+            var since = _log.Count;
+            Interpreter.Execute(naming, new EffectContext(this, to, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+            foreach (var choice in _log.Skip(since).OfType<ChoiceRecorded>().Where(c => c.Object == id))
+                (entryChoices ??= ImmutableDictionary.CreateBuilder<string, string>())[choice.Kind] = choice.Value;
+            onEntry.Remove(naming);
+        }
+
+        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft, FaceDown: zone == Zone.Battlefield && _enteringFaceDown == id, EntryChoices: entryChoices?.ToImmutable()));
         // A spell an effect takes off the stack ("exile target spell", "return target spell to its owner's hand") is gone
         // from it: it doesn't resolve.
         if (obj.Zone == Zone.Stack && zone != Zone.Stack && State.Stack.FirstOrDefault(x => x.Spell == id) is { } taken && taken.Id != _resolvingItem)

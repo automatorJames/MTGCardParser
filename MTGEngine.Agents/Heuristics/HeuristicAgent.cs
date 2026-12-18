@@ -38,6 +38,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseAttackers attackers => AtPlaneswalkers(state, attackers, Attack(state, attackers).ToList()),
             ChooseBlockers blockers => new DecisionResponse(Blocks: Block(state, blockers)),
             YesNo keep when keep.Prompt.StartsWith(Game.KeepPrompt) => new DecisionResponse(Yes: !mulligan || Mulligans.Keep(state, keep, mulliganColors)),
+            YesNo powder when powder.Prompt.StartsWith("Exile your hand with Serum Powder", StringComparison.Ordinal)
+                && Mulligans.KeepBazaarHand(state, powder.Player) => new DecisionResponse(Yes: false),
             YesNo { Source: { } asking } when Restraint.ReflexOnlyAtOwn(state, decision.Player, asking) => new DecisionResponse(Yes: false),
             // Life it can't spare: paying 4 life for Sylvan Library's second card at 4 life loses the game.
             YesNo { LifeCost: > 0 } paying when paying.LifeCost >= state.Player(decision.Player).Life => new DecisionResponse(Yes: false),
@@ -55,7 +57,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseOne guard when guard.Prompt == "Choose what to have protection from" => DecisionResponse.Choose(GuardAgainst(state, guard)),
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
             // first, as the engine stacked them before it asked; a random order might undo a pump before a fight.
-            ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => DecisionResponse.Choose(order.Options.Count - 1),
+            ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => DecisionResponse.Choose(TriggerOrder(order)),
             // "Choose a creature type" (Distant Melody, a lord, Cavern of Souls): its own most common, not one at random (Zombie
             // named with ten Elves out, drawing nothing).
             ChooseOne kind when kind.Prompt == "Choose a CreatureType" && kind.Options.Count > 0 => DecisionResponse.Choose(MostOwnType(state, decision.Player, kind.Options)),
@@ -66,6 +68,20 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseNumber number => new DecisionResponse(Number: number.Max),
             _ => new DecisionResponse(),
         };
+
+    static int TriggerOrder(ChooseOne order)
+    {
+        // Tangle Wire taps fewer permanents when fading resolves first.
+        if (order.TriggerEffects is { } effects
+            && effects.Any(x => x is ForEachOf { Effect: Tap }))
+        {
+            var fading = effects.FindIndex(x => x is Conditional { Then: RemoveCounters { Objects: Self, Counters.Kind: "fade" } }
+                or Sequence { Steps: [RemoveCounters { Objects: Self, Counters.Kind: "fade" }, ..] });
+            if (fading >= 0)
+                return fading;
+        }
+        return order.Options.Count - 1;
+    }
 
     /// <summary>
     /// With <c>restrain</c> (a bot's own decisions, not its rollouts'): <see cref="Act"/> among the actions a sensible player
@@ -659,7 +675,16 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return ours ? 1 + worth + (combat && Fighting(state, target) ? 5 : 0) : -1 - worth;
         // One's own permanent harmed: only worth it to save it from an opponent's spell or ability aimed at it (bouncing it in response).
         if (ours)
+        {
+            // Reckless Rage can hit a friendly Screaming Nemesis that survives and reflects the damage.
+            if (purpose.Damage is > 0 and var selfDamage && target.Object is { } id
+                && state.Object(id) is { } friendly && Characteristics.Of(state, friendly) is { IsCreature: true } friend
+                && friend.Toughness - friendly.Damage > selfDamage
+                && friend.Abilities.OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Subject: Self, Events: ["IsDealtDamage"] }
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(t.Effect).OfType<DealDamage>().Any()))
+                return 1 + selfDamage;
             return purpose.Saves && Restraint.Threatened(state, me, target) ? 2 + worth : -5 - worth;
+        }
         // Tapping what's tapped already does nothing (Rishadan Port at a land tapped on its owner's turn).
         if (purpose.Taps && target.IsObject && state.Object(target.Object.Value) is { Tapped: true })
             return -0.5;
@@ -671,7 +696,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         // Damage that doesn't kill the creature is mostly wasted.
         if (purpose.Damage is { } amount && target.IsObject && state.Object(target.Object.Value) is { } obj && Characteristics.Of(state, obj) is { IsCreature: true } traits
             && traits.Toughness - obj.Damage > amount)
-            return 0.2 * worth;
+            return Math.Min(0.3, 0.2 * worth);
         return 1 + worth;
     }
 
@@ -731,7 +756,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         // Nothing of theirs seen: a name that isn't only its own (Cabal Therapy naming its own Blastoderm finds nothing
         // unless they happen to play it too).
         var mine = state.Objects.Values.Where(x => x.Owner == me).SelectMany(x => FaceNames(x.Card)).ToHashSet();
-        var theirs = state.Objects.Values.Where(x => x.Owner == target && !x.IsToken && (x.IsKnownTo(me) || x.Zone is not (Core.Zone.Hand or Core.Zone.Library) && !x.FaceDown))
+        var theirs = state.Objects.Values.Where(x => x.Owner == target && !x.IsToken && (x.IsKnownTo(me) || x.Zone is not (Core.Zone.Hand or Core.Zone.Library or Core.Zone.Outside) && !x.FaceDown))
             .SelectMany(x => FaceNames(x.Card)).ToHashSet();
         var guesses = Enumerable.Range(0, options.Count).Where(i => theirs.Contains(options[i]) || !mine.Contains(options[i])).ToList();
         return guesses.Count > 0 ? guesses[_rng.Next(guesses.Count)] : _rng.Next(options.Count);

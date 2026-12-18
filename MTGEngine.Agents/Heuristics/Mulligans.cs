@@ -17,6 +17,9 @@ public static class Mulligans
     public static bool Keep(GameState state, YesNo question, bool colors = false)
     {
         var hand = state.Player(question.Player).Hand.Select(state.Object).Where(x => x is not null).ToList();
+        // A Bazaar with a dredger in hand is the engine for the next draw.
+        if (KeepBazaarHand(state, question.Player))
+            return true;
         var taken = Taken(question.Prompt);
         var kept = hand.Count - taken;
         if (kept <= 5)
@@ -77,6 +80,13 @@ public static class Mulligans
             bottom.Add(next.Target);
         }
         return bottom;
+    }
+
+    /// <summary>Whether the hand already has Bazaar and a dredger.</summary>
+    internal static bool KeepBazaarHand(GameState state, PlayerId player)
+    {
+        var hand = state.Player(player).Hand.Select(state.Object).Where(x => x is not null).ToList();
+        return hand.Any(x => x.Card.Name == "Bazaar of Baghdad") && hand.Any(x => x.Card.Keywords.Contains("Dredge"));
     }
 
     /// <summary>Mulligans taken so far, from the prompt: "… (mulligans taken: 2)", nothing when none.</summary>

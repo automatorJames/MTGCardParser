@@ -722,14 +722,6 @@ public static class ManaPayment
                     yield return new Source(obj.Id, [sacrificedKinds[0].Color], sacrificedKinds.Count, obj.Card.Supertypes.Contains("Snow"), Spends: [bare], AbilityIndex: index, Untapped: true);
                     break;
                 }
-                // "Discard your hand, sacrifice this artifact: add three mana of any one color" (Lion's Eye Diamond): the spell
-                // paid for is on the stack by then, so it's the rest of the hand that goes; spent only when nothing else pays.
-                if (ability.Costs is [ActionCost { Action: Discard { Player: PlayerSelector { Kind: PlayerKind.You }, Count: Special { Kind: "All" } } discard }, ActionCost { Action: Sacrifice { Objects: Self } sacrifice }]
-                    && ability.Effect is AddMana { Options: [ManaChoice { Choice: "AnyOneColor" or "AnyColor", Count: Fixed { Value: var diamond } }] })
-                {
-                    yield return new Source(obj.Id, [.. Colors.All.Select(x => (Color?)x)], diamond, Spends: [discard, sacrifice], AbilityIndex: index, Untapped: true);
-                    break;
-                }
                 if (!tappable || ability.Costs is not [TapSelf, ActionCost { Action: var spent }])
                     continue;
                 ObjectId? fodder = null;

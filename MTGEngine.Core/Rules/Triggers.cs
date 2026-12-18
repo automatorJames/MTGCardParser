@@ -19,10 +19,14 @@ public static class Triggers
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TriggeredAbility, object> _fromGraveyard = new();
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, object> _graveyardCards = new();
 
-    /// <summary>
-    /// Whether a triggered ability works from its card's graveyard: it speaks of "this card from your graveyard" or asks
-    /// "if this card is in your graveyard", and isn't about the card's own event ("when this creature dies").
-    /// </summary>
+    /// <summary>A return performed during untap itself, as for Undiscovered Paradise.</summary>
+    internal static bool ReturnsDuringUntap(DelayedTrigger delayed) => delayed is
+    {
+        When: PhaseEvent { At: { Phase: "UntapStep", Next: true, Whose: PlayerSelector { Kind: PlayerKind.You } } },
+        Effect: ChangeZone { Objects: Self, To.Zone: "Hand" },
+    };
+
+    /// <summary>Whether a triggered ability works from its card's graveyard.</summary>
     public static bool WorksFromGraveyard(TriggeredAbility ability) =>
         (bool)_fromGraveyard.GetValue(ability, x => !OwnEvent(x.Trigger) && MTGRulesIR.Lowering.NodeWalker.Nodes(x).Any(node =>
             node is IsInZone { Object: Self, Place.Zone: "Graveyard" }
@@ -329,6 +333,8 @@ public static class Triggers
 
         foreach (var delayed in after.DelayedTriggers)
         {
+            if (ReturnsDuringUntap(delayed))
+                continue;
             // (A token that set it up and has since ceased to exist is still what "it" means, as it last was: "create a token
             // that's a copy of it at the beginning of the next end step".)
             var source = (delayed.Source is { } id ? after.Object(id) ?? before.Object(id) ?? after.LastKnownOf(id) : null)

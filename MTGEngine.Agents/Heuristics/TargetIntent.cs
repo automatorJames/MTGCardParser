@@ -27,7 +27,7 @@ public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves
 public static class TargetIntent
 {
     public static TargetPurpose Of(GameState state, ChooseTargets decision) =>
-        EffectOf(state, decision) is { } effect ? Classify(effect, decision.Slot) : AuraPurpose(state, decision);
+        EffectOf(state, decision) is { } effect ? Classify(effect, decision.Slot, decision.TriggerAmount) : AuraPurpose(state, decision);
 
     /// <summary>
     /// An aura spell's target (the creature it will enchant): judged by what the aura's lines do to "enchanted creature"
@@ -128,11 +128,16 @@ public static class TargetIntent
 
     static bool Holds(IrNode node, IrNode slot) => node is not null && NodeWalker.Nodes(node).Any(x => ReferenceEquals(x, slot));
 
-    static TargetPurpose Classify(Effect effect, IrNode slot) =>
+    static TargetPurpose Classify(Effect effect, IrNode slot, int triggerAmount = 0) =>
         effect switch
         {
             DealDamage damage when Holds(damage.Source, slot) => new(Intent.Help),
-            DealDamage damage => new(Intent.Harm, damage.Portions.FirstOrDefault(p => Holds(p, slot))?.Amount is Fixed { Value: var amount } ? amount : null),
+            DealDamage damage => new(Intent.Harm, damage.Portions.FirstOrDefault(p => Holds(p, slot))?.Amount switch
+            {
+                Fixed { Value: var amount } => amount,
+                Special { Kind: "ThatMuch" } when triggerAmount > 0 => triggerAmount,
+                _ => null,
+            }),
             Fight fight when Holds(fight.Fighter, slot) => new(Intent.Help),
             Fight => new(Intent.Harm),
             // "Can't be blocked": evasion, a help; every other restriction (can't attack, can't block) harms.

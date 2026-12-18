@@ -18,7 +18,10 @@ public sealed record ChooseAction(PlayerId Player, ImmutableList<LegalAction> Op
 /// ability they're activating, which they may still back out of (answer with <see cref="DecisionResponse.Cancel"/>): the
 /// spell or ability isn't cast or activated, and nothing about the game has changed.
 /// </summary>
-public sealed record ChooseTargets(PlayerId Player, string Prompt, ImmutableList<TargetRef> Candidates, int Min, int Max, ObjectId? Source = null, IrNode Slot = null, bool Cancelable = false) : Decision(Player, Prompt);
+public sealed record ChooseTargets(PlayerId Player, string Prompt, ImmutableList<TargetRef> Candidates, int Min, int Max, ObjectId? Source = null, IrNode Slot = null, bool Cancelable = false) : Decision(Player, Prompt)
+{
+    public int TriggerAmount { get; init; }
+}
 
 /// <summary>
 /// Which creatures attack (any subset of the candidates), and what each attacks (508.1b): the defending player, a
@@ -54,6 +57,9 @@ public sealed record ChooseOne(PlayerId Player, string Prompt, ImmutableList<str
     /// <see cref="ChooseOne.Options"/> being only those the player has seen. Null for a choice among the options alone.
     /// </summary>
     public string AnyName { get; init; }
+
+    /// <summary>The abilities offered in a trigger ordering choice, in option order.</summary>
+    public ImmutableList<MTGRulesIR.Model.Effect> TriggerEffects { get; init; }
 
     /// <summary>"Choose a mode": what each option does, in order (none for "no mode"), and the spell or ability's source.</summary>
     public ImmutableList<MTGRulesIR.Model.Effect> Modes { get; init; }

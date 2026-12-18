@@ -14,7 +14,7 @@ public sealed record StepBegan(Step Step, PlayerId Player) : GameEvent;
 public sealed record PriorityGiven(PlayerId Player) : GameEvent;
 public sealed record Passed(PlayerId Player) : GameEvent;
 public sealed record ObjectCreated(GameObject Object, ImmutableList<ObjectId> LibraryOrder = null) : GameEvent;
-public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false) : GameEvent;
+public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false, ImmutableDictionary<string, string> EntryChoices = null) : GameEvent;
 public sealed record ObjectCeased(ObjectId Object) : GameEvent;
 public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order) : GameEvent;
 public sealed record Drew(PlayerId Player, ObjectId? Card) : GameEvent;
@@ -331,6 +331,16 @@ public static class Reducer
             .Where(x => x.Holder is null or Self && x.Kind == kind && x.Limit is Fixed)
             .Select(x => (int?)((Fixed)x.Limit).Value).Min();
 
+    static ImmutableDictionary<string, string> EntryChoices(GameObject obj, ZoneMoved moved)
+    {
+        var choices = moved.From == Zone.Stack
+            ? obj.Choices?.Where(x => x.Key is GameObject.PaidX or GameObject.Delved).ToImmutableDictionary()
+            : null;
+        if (moved.EntryChoices is { Count: > 0 } entry)
+            return (choices ?? ImmutableDictionary<string, string>.Empty).SetItems(entry);
+        return choices is { Count: > 0 } ? choices : null;
+    }
+
     static GameState ApplyCore(GameState state, GameEvent evt)
     {
         switch (evt)
@@ -486,12 +496,12 @@ public static class Reducer
                     SpentToCast = entering && moved.From == Zone.Stack ? obj.SpentToCast : null,
                     SpentFrom = entering && moved.From == Zone.Stack ? obj.SpentFrom : null,
                     // (The x a permanent spell was cast with is the x its entering reads, and the cards its delve exiled what it knows of them.)
-                    Choices = entering && moved.From == Zone.Stack && obj.Choices?.Where(x => x.Key is GameObject.PaidX or GameObject.Delved).ToImmutableDictionary() is { Count: > 0 } carried ? carried : null,
+                    Choices = entering ? EntryChoices(obj, moved) : null,
                     // A card that goes to a hand or library from where everyone saw it is known to everyone; one moving between
                     // hidden zones stays known to whoever knew it; anywhere else every player sees it.
                     // (A card face down where it was, as exiled face down by Scroll Rack, was seen only by those who knew it.)
                     KnownTo = moved.To is Zone.Hand or Zone.Library
-                        ? moved.From is Zone.Hand or Zone.Library || obj.FaceDown && moved.From == Zone.Exile ? obj.KnownTo : [.. state.PlayerIds]
+                        ? moved.From is Zone.Hand or Zone.Library or Zone.Outside || obj.FaceDown && moved.From == Zone.Exile ? obj.KnownTo : [.. state.PlayerIds]
                         : null,
                     Timestamp = entering ? next.Clock : 0,
                     MeldedWith = entering ? obj.MeldedWith : null,

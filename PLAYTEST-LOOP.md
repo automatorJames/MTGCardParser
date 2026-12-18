@@ -1,6 +1,6 @@
 # Playtest-driven engine rounds: how to continue
 
-**Round 979 is complete. Start batch 979 for engine round 980.** All five batch 978 games finished and their 11 reports were handled. Round 980 is the next checkpoint against round 970. See HANDOFF.md line 3 for the history.
+**Round 980 is complete. Start batch 980 for engine round 981.** All five batch 979 games finished and their ten reports were handled. The next checkpoint is round 990 against round 980. See HANDOFF.md line 3 for the history.
 
 ## The loop
 
@@ -12,11 +12,11 @@
    - Confirm against the card's lowered IR: `grep -m1 '"Name":"Card"' C:/Users/James/source/forge-study/lower-r15/rules.jsonl`.
    - Agents' unfiled "suspicions" are worth a look too. Several real bugs came from them, and from reading the logs yourself.
    - Leave genuine judgement calls open (close strategic choices, "maybe it wanted to re-trigger X").
-4. **Fix the reports as round N** (next: 980). Each fix gets a test in `MTGEngine.Tests/EngineRoundNineHundredEightyTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredSeventyNineTests.cs`.
+4. **Fix the reports as round N** (next: 981). Each fix gets a test in `MTGEngine.Tests/EngineRoundNineHundredEightyOneTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredEightyTests.cs`.
    - Cards a test needs must be in the fixture set: `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/add_test_cards.py C:/Users/James/source/forge-study/lower-r15/rules.jsonl "Card A" "Card B"`. It rewrites the whole `MTGEngine.Tests/Cards/cards.jsonl`; always feed it lower-r15.
    - Prove a test catches the bug: revert the fix temporarily, watch it fail, then restore.
-   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundNineHundredEighty"`.
-   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,069 / 197 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
+   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundNineHundredEightyOne"`.
+   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,076 / 197 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
 5. **Wait until every game in the batch has reported**, then commit and publish:
    - Append a "; round N: …" clause to the long sentence on **line 3 of HANDOFF.md**. Write it in the same plain style: the rule as it now works, then the card in parentheses.
    - Commit straight to master with a one-paragraph, unwrapped message: `Engine round N, from Sonnet subagent playtests: … (X tests)`. Push.
@@ -24,17 +24,17 @@
    - Mark each fixed report: set only `status` = `"addressed"` and `updatedUtc` (ISO UTC, `Z`). Use Python `json.dump(..., indent=2, ensure_ascii=False)`.
 6. Start the next batch (seed + 1) and repeat.
 
-## Checkpoints (rounds ending in 0; next: 980, diff against r970)
+## Checkpoints (rounds ending in 0; next: 990, diff against r980)
 
 With `L=C:/Users/James/source/forge-study/lower-r15`, run these one at a time:
 ```
-bash tools/verify.sh --lower > $L/verify-r980.txt
+bash tools/verify.sh --lower > $L/verify-r990.txt
 dotnet build ConsoleUtility -c Release
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll abilitycheck $L/rules.jsonl $L/abilitycheck-r980.txt
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-r980.txt
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-frugal-r980.txt frugal
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll abilitycheck $L/rules.jsonl $L/abilitycheck-r990.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-r990.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-frugal-r990.txt frugal
 ```
-Compare each with its `-r970` counterpart, and look into any regressions.
+Compare each with its `-r980` counterpart, and look into any regressions.
 
 ## Where fixes usually go
 
@@ -43,7 +43,7 @@ Compare each with its `-r970` counterpart, and look into any regressions.
 - **Card and token construction:** `MTGEngine.Core/Model/CardDefinition.cs` (`FromToken`), `KeywordAbilities.cs`.
 - **Bots:** `MTGEngine.Agents/Heuristics/HeuristicAgent.cs`, `Restraint.cs` (`Pointless`, `DeadMode`, `UntappedLandHelps`), `TargetIntent.cs`, and `MTGEngine.Agents/Search/SearchAgent.cs`. Keep the bot fair: no hidden-information peeking unless it's an explicit cheat tier.
 - **When the IR itself is wrong for one card**, prefer an override over grammar work:
-  - Add a file `MTGRulesIR/Overrides/line-overrides-661.jsonl` (next number: 661). It holds a `//` comment line, then JSON lines `{"Card","Text","Abilities"}`.
+  - Add a file `MTGRulesIR/Overrides/line-overrides-662.jsonl` (next number: 662). It holds a `//` comment line, then JSON lines `{"Card","Text","Abilities"}`.
   - Rebuild ConsoleUtility Release and check the file was copied to `bin/Release/net10.0/Overrides/`.
   - Re-lower with `dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll lower "$L" every > "$L/lower-log.txt"`, then refresh the fixtures.
 - Comments in code explain the rule with the card that showed it (see any recent round for the style).

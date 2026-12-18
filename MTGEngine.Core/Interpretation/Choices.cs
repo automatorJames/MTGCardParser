@@ -84,7 +84,7 @@ public static class Choices
             // The names offered are those of cards the chooser can see or knows (their own, and others' in public zones or
             // revealed to them): an opponent's hand and library don't show through the list.
             "CardName" or "NonlandCardName" or "NonartifactNonlandCardName" or "NoncreatureNonlandCardName" or "NonbasicLandCardName" => state.Objects.Values
-                .Where(x => !x.IsToken && (x.Owner == chooser || x.IsKnownTo(chooser) || x.Zone is not (Zone.Hand or Zone.Library) && !x.FaceDown))
+                .Where(x => !x.IsToken && (x.Owner == chooser || x.IsKnownTo(chooser) || x.Zone is not (Zone.Hand or Zone.Library or Zone.Outside) && !x.FaceDown))
                 .OrderBy(x => x.Owner == chooser ? 1 : 0).ThenBy(x => x.Id.Value)
                 // Each half of a split card, each face of a card with two, is a card name of its own, of its own types.
                 .SelectMany(x => Faces(x.FrontFace ?? x.Card))

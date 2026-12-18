@@ -124,6 +124,18 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     public DecisionResponse Decide(GameState state, Decision decision) => fallback.Decide(state, decision);
 
+    internal static int? BazaarForDredge(GameState state, ChooseAction action)
+    {
+        var player = state.Player(action.Player);
+        // Set up dredge before drawing for the turn, or at the end of the previous turn.
+        if (state.Stack.Count > 0 || (state.ActivePlayer == action.Player ? state.Step != Step.Upkeep : state.Step != Step.End)
+            || player.Graveyard.Any(id => state.Object(id)?.Card.Keywords.Contains("Dredge") == true)
+            || !player.Hand.Any(id => state.Object(id)?.Card.Keywords.Contains("Dredge") == true))
+            return null;
+        var index = action.Options.FindIndex(x => x is ActivateAbility activated && state.Object(activated.Source)?.Card.Name == "Bazaar of Baghdad");
+        return index < 0 ? null : index;
+    }
+
     public DecisionResponse Decide(Game game, Decision decision)
     {
         var state = game.State;
@@ -143,6 +155,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             case ChooseOne { Prompt: ModePrompt } modes when _modePlan is { } mode && mode < modes.Options.Count:
                 _modePlan = null;
                 return DecisionResponse.Choose(mode);
+            case ChooseAction choose when BazaarForDredge(state, choose) is { } bazaar:
+                return DecisionResponse.Choose(bazaar);
             case ChooseAction choose when game.CanCopy:
                 _targetPlan = null;
                 _modePlan = null;

@@ -113,19 +113,6 @@ public sealed class EngineRoundNineHundredThirtyFourTests
         Assert.Equal(library - 3, game.State.Player(P1).Library.Count);
     }
 
-    [Fact]
-    public void Lions_eye_diamond_doesnt_discard_the_spell_it_pays_for()
-    {
-        var game = Started();
-        Put(game, Cards.Named("Lion's Eye Diamond"), P0);
-        var spell = Put(game, Creature("Spell", "{B}", 1, 1), P0, Zone.Hand);
-        var other = Put(game, Cards.Basic("Swamp"), P0, Zone.Hand);
-        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == spell), P0);
-        Assert.DoesNotContain(game.Log.OfType<Discarded>(), x => x.Card == spell);
-        Assert.Contains(game.Log.OfType<Discarded>(), x => x.Card == other);
-        Assert.Equal(Zone.Stack, game.State.Object(spell).Zone);
-    }
-
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]
