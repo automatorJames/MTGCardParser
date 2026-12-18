@@ -3602,7 +3602,7 @@ public static class Interpreter
                     options = possible;
                 if (options.Count == 1)
                     return Execute(options[0], ctx);
-                var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose one", options.Select(Describe).ToImmutableList()));
+                var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose one", ChoiceLabels(choice, options, ctx)));
                 return Execute(options[Math.Clamp(pick.Index, 0, options.Count - 1)], ctx);
             }
 
@@ -4965,6 +4965,41 @@ public static class Interpreter
     /// (CardDefinition.NoteModeTexts), cost and all: "{R}, {T}, Exile two cards from your graveyard: This creature deals 2
     /// damage to any target." Null when it isn't known.
     /// </summary>
+    /// <summary>
+    /// The options of "… or …" as they read: Karn, the Great Creator's [−2] offered "Sequence" and "ChangeZone". Where an
+    /// option has no printed text of its own, the printed sentence of the ability holding the choice, split at its "or"s,
+    /// when that gives one part for each option.
+    /// </summary>
+    static ImmutableList<string> ChoiceLabels(ChoiceOf choice, IReadOnlyList<Effect> options, EffectContext ctx)
+    {
+        var labels = options.Select(Describe).ToImmutableList();
+        if (options.Count != choice.Options.Count || options.All(x => Printed(x) is not null) || ctx.Source is not { } source
+            || ctx.State.Object(source) is not { } obj)
+            return labels;
+        var line = obj.Card.Abilities.Select(a => a switch
+            {
+                ActivatedAbility x => x.Effect,
+                LoyaltyAbility x => x.Effect,
+                TriggeredAbility x => x.Effect,
+                SpellAbility x => x.Effect,
+                _ => null,
+            })
+            .Where(e => e is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(e).Any(n => ReferenceEquals(n, choice)))
+            .Select(Printed).FirstOrDefault(x => x is not null);
+        if (line is null)
+            return labels;
+        // The sentence of the choice: what follows its "you may" ("If that permanent or card has a time counter on it, you may
+        // remove a time counter from it or put another time counter on it", Jhoira's Timebug, after "Choose target permanent
+        // you control or suspended card you own"), the "you may" asked already.
+        var sentences = EffectPart(line).Split(". ").Select(x => x.Trim().TrimEnd('.')).ToList();
+        var mayAt = sentences.Select(x => x.LastIndexOf("you may ", StringComparison.OrdinalIgnoreCase)).ToList();
+        var parts = sentences.Select((x, i) => (May: mayAt[i] >= 0, Parts: System.Text.RegularExpressions.Regex.Split(mayAt[i] >= 0 ? x[(mayAt[i] + "you may ".Length)..] : x, @",? or ").Select(p => p.Trim()).ToList()))
+            .Where(x => x.Parts.Count == options.Count).OrderByDescending(x => x.May).Select(x => x.Parts).FirstOrDefault();
+        if (parts is null)
+            return labels;
+        return parts.Select(x => x.Length > 0 ? char.ToUpperInvariant(x[0]) + x[1..] : x).ToImmutableList();
+    }
+
     public static string Printed(IrNode effect) => effect is not null && AbilityText.TryGetValue(effect, out var line) ? line : null;
 
     public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> AbilityText = new();

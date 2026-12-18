@@ -426,6 +426,12 @@ public static class Resolver
                 // "You may reveal the top card of your library. If you do, counter that spell if …": with something else acted on since, the spell that set the trigger off.
                 if (matched.Count == 0 && those.Filter?.Kinds?.Any(k => k.Value == nameof(ObjectKind.Spell)) == true && ctx.TriggerSubject is { IsObject: true } cast && state.Object(cast.Object.Value) is { Zone: Zone.Stack })
                     matched = [cast.Object.Value];
+                // "Counter target spell unless its controller pays {1}. If you control a creature with flying, counter that spell
+                // unless its controller pays {4} instead" (Lofty Denial): the first sentence replaced, nothing was acted on, so
+                // "that spell" is the spell it targeted (it resolved, uncountered, after "didn't pay {4}").
+                if (matched.Count == 0 && those.Filter?.Kinds?.Any(k => k.Value == nameof(ObjectKind.Spell)) == true)
+                    matched = ctx.Binds.Values.SelectMany(x => x).Where(x => x.IsObject).Select(x => x.Object.Value).Distinct()
+                        .Where(id => state.Object(id) is { Zone: Zone.Stack } obj && Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)).ToImmutableList();
                 // "When this leaves the battlefield, return the exiled card": nothing earlier in the ability was exiled, so it's what this exiled before.
                 if (matched.Count == 0 && those.Filter?.With?.Any(x => x is Related { Relation: Relation.ExiledWith }) == true)
                     matched = state.Objects.Values.Where(obj => Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)).Select(x => x.Id).ToImmutableList();

@@ -1625,7 +1625,7 @@ public sealed partial class Game
             var remaining = Enumerable.Range(0, modal.Modes.Count).Where(m => !chosen.Contains(m) && !spent.Contains(m)).ToList();
             // A mode can be chosen only if its targets can be ("counter target spell" with nothing on the stack can't), with the X
             // announced (Profane Command's "creature card with mana value x or less" at X 4).
-            var possible = remaining.Where(m => TargetsAvailable(TargetSlots.Of([modal.Modes[m].Effect]).ToList(), player, source, x)).ToList();
+            var possible = remaining.Where(m => ModePossible(modal.Modes[m].Effect, player, source, x)).ToList();
             if (possible.Count > 0 || chosen.Count >= min)
                 remaining = possible;
             if (remaining.Count == 0)
@@ -1662,6 +1662,14 @@ public sealed partial class Game
     static ActionCost Escalated(ActionCost cost, int times) => cost.Action is Discard { Count: Fixed { Value: var each } } discard
         ? cost with { Action = discard with { Count = new Fixed(each * times) } } : cost;
 
+    /// <summary>
+    /// Whether a mode could be chosen: its targets there to choose, and for reconfigure's "unattach from a creature", something
+    /// it's attached to.
+    /// </summary>
+    bool ModePossible(Effect mode, PlayerId player, ObjectId? source, int x) =>
+        TargetsAvailable(TargetSlots.Of([mode]).ToList(), player, source, x)
+        && !(mode is Attach { Attachment: Self, To: null } && source is { } attached && State.Object(attached) is { AttachedTo: null });
+
     /// <summary>A loyalty ability's printed text without its own "[+1]:" (Lukka, Coppercoat Outcast's was shown "[+1] [+1]: ...").</summary>
     internal static string LoyaltyCostless(string printed) =>
         printed is null ? null : System.Text.RegularExpressions.Regex.Replace(printed, @"^\s*\[[+\-−]?[0-9xX]+\]\s*:\s*", "");
@@ -1694,6 +1702,9 @@ public sealed partial class Game
     /// </summary>
     bool TargetsAvailableForSomeX(ActivatedAbility activated, GameObject obj, PlayerId player)
     {
+        // Reconfigure unattached, with no other creature to attach to: neither mode can be done (Acquisition Octopus paid {2} to "unattach").
+        if (activated.Effect is ModalEffect { Count: "One" } oneMode && !oneMode.Modes.Any(m => ModePossible(m.Effect, player, obj.Id, 0)))
+            return false;
         var slots = TargetSlots.Of([activated.Effect]).ToList();
         if (TargetsAvailable(slots, player, obj.Id))
             return true;
@@ -1831,6 +1842,16 @@ public sealed partial class Game
                     var payable = Resolver.Objects(exileSel, exileCtx)
                         .Select(State.Object).Where(o => o is not null && ManaPayment.CanPay(State, player, o.Card.ManaCost)).Any();
                     if (!payable)
+                        return false;
+                    break;
+                }
+                // "{t}, tap an untapped artifact or creature you control: add {c}" (Moonsnare Prototype): tapping itself pays the
+                // {t}, so the other one is another (it tapped for mana alone).
+                case ActionCost { Action: Tap { Objects: ObjectSelector another } } when costs.Any(c => c is TapSelf):
+                {
+                    var tapCtx = EffectContext.Snapshot(State, player, source.Id);
+                    var wanted = another.Quantifier == Quantifier.Count ? (another.Count as Fixed)?.Value ?? 1 : 1;
+                    if (State.Battlefield.Count(o => o.Id != source.Id && !o.Tapped && Filters.Matches(State, another.Filter, o, player, source.Id, ctx: tapCtx)) < wanted)
                         return false;
                     break;
                 }
