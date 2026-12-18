@@ -41,6 +41,10 @@ public sealed record CardDefinition(
             // "Permanents enter tapped this turn" on an instant or sorcery is set up as the spell resolves too.
             .Select(x => spell && x is ReplacementAbility { Effect: EntersBattlefield { Duration: not null, Objects: ObjectSelector or Union } thisTurn } ? new SpellAbility(thisTurn) : x)
             .Select(x => spell ? SpellKeywordAction(x) : x)
+            // "Whenever a creature attacks this turn, it gains lifelink until end of turn" as a spell's first sentence (Ondu Rising):
+            // a trigger the spell sets up for the turn as it resolves, with no spell ability before it to carry it (it never triggered).
+            .Select(x => spell && x is TriggeredAbility { If: null, Trigger: ObjectEvent { Only: "ThisTurn", Subject: not Reference, Other: not Reference } whenThisTurn } lasting
+                ? new SpellAbility(new Lasting(new Delayed(whenThisTurn, lasting.Effect), new ThisTurn())) : x)
             // On an instant or sorcery, "at the beginning of your next end step, you lose the game" is a delayed trigger the spell sets up.
             // (Not "at the beginning of each player's upkeep, if this card is suspended, …", nor "… if this card is exiled with a scream
             // counter on it, …": the card's own, from exile.)

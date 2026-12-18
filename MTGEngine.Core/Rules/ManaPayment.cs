@@ -710,6 +710,16 @@ public static class ManaPayment
                         yield return new Source(obj.Id, [.. Colors.All.Select(x => (Color?)x)], 1, Spends: [remove], AbilityIndex: index, Untapped: true);
                     break;
                 }
+                // "Sacrifice this creature: add {c}" (an Eldrazi Scion or Spawn token): no tap, so summoning sick or tapped alike;
+                // spent only when nothing else pays (Windrider Patrol wasn't offered until the Scion was sacrificed by hand).
+                if (ability.Costs is [ActionCost { Action: Sacrifice { Objects: null or Self } bare }]
+                    && ability.Effect is AddMana { Options: [ManaAmount { Count: null, Symbols: var sacrificed }] }
+                    && sacrificed.Select(SymbolColor).ToList() is { Count: > 0 } sacrificedKinds && sacrificedKinds.All(x => x.Known) && sacrificedKinds.Select(x => x.Color).Distinct().Count() == 1
+                    && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
+                {
+                    yield return new Source(obj.Id, [sacrificedKinds[0].Color], sacrificedKinds.Count, obj.Card.Supertypes.Contains("Snow"), Spends: [bare], AbilityIndex: index, Untapped: true);
+                    break;
+                }
                 // "Discard your hand, sacrifice this artifact: add three mana of any one color" (Lion's Eye Diamond): the spell
                 // paid for is on the stack by then, so it's the rest of the hand that goes; spent only when nothing else pays.
                 if (ability.Costs is [ActionCost { Action: Discard { Player: PlayerSelector { Kind: PlayerKind.You }, Count: Special { Kind: "All" } } discard }, ActionCost { Action: Sacrifice { Objects: Self } sacrifice }]

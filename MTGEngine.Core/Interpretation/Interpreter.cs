@@ -3593,8 +3593,17 @@ public static class Interpreter
 
             case ChoiceOf choice:
             {
-                var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose one", choice.Options.Select(Describe).ToImmutableList()));
-                return Execute(choice.Options[Math.Clamp(pick.Index, 0, choice.Options.Count - 1)], ctx);
+                // Fabricate with the creature gone ("put three +1/+1 counters on it or create three Servos", Marionette Master
+                // killed in response): counters can't be put on it, so the tokens are made (rule 702.123b), not counters on the
+                // card in the graveyard.
+                var options = choice.Options;
+                if (options.Count > 1 && ctx.Source is { } chooser && state.Object(chooser) is not { Zone: Zone.Battlefield }
+                    && options.Where(x => x is not PutCounters { Objects: Self }).ToList() is { Count: > 0 } possible && possible.Count < options.Count)
+                    options = possible;
+                if (options.Count == 1)
+                    return Execute(options[0], ctx);
+                var pick = game.Decide(new ChooseOne(ctx.Controller, "Choose one", options.Select(Describe).ToImmutableList()));
+                return Execute(options[Math.Clamp(pick.Index, 0, options.Count - 1)], ctx);
             }
 
             case RemoveFromCombat remove:
