@@ -44,6 +44,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // Nor down to 2 or less for something optional: 2 life at 4 for Watery Grave to enter untapped (4 at 8 for Sylvan
             // Library's card is still paid).
             YesNo { LifeCost: > 0 } low when state.Player(decision.Player).Life - low.LifeCost <= 2 => new DecisionResponse(Yes: false),
+            // A shock land's 2 life for entering untapped, with nothing to spend the mana on (Search paid it at 6 and cast nothing).
+            YesNo { LifeCost: > 0 } untapped when untapped.Prompt.Contains("enters tapped", StringComparison.OrdinalIgnoreCase) => new DecisionResponse(Yes: Restraint.UntappedLandHelps(state, decision.Player)),
             // A sacrifice to copy the resolving spell when the copy would have nothing to aim at (Chain of Vapor with no
             // nonland permanent left).
             YesNo when Restraint.CopyFindsNothing(state, decision.Player) => new DecisionResponse(Yes: false),

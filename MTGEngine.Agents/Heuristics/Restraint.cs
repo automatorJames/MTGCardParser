@@ -306,6 +306,20 @@ public static class Restraint
         return !state.Battlefield.Any(x => Filters.Matches(state, filter, x, resolving.Controller, resolving.Source));
     }
 
+    /// <summary>
+    /// Whether a land entering untapped rather than tapped lets something in hand be cast now that couldn't be without it: on
+    /// its own turn any spell, on the opponent's an instant or a card with flash. By mana value, against its untapped lands.
+    /// </summary>
+    public static bool UntappedLandHelps(GameState state, PlayerId me)
+    {
+        var untapped = state.Battlefield.Count(x => x.Controller == me && !x.Tapped && Characteristics.Of(state, x).Types.Contains("Land"));
+        var mine = state.ActivePlayer == me;
+        // (Two one-drops with one land untapped want the second too.)
+        return state.Player(me).Hand.Select(state.Object).Where(x => x is not null && !x.Card.IsLand
+            && x.Card.ManaCost.ManaValue <= untapped + 1
+            && (mine || x.Card.IsInstant || x.Card.Keywords.Contains("Flash"))).Sum(x => x.Card.ManaCost.ManaValue) > untapped;
+    }
+
     public static bool Pointless(GameState state, PlayerId me, ActivateAbility action)
     {
         if (state.Object(action.Source) is not { } source)

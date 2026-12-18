@@ -4156,7 +4156,9 @@ public static class Interpreter
                 // "Search that player's library": the player who searches isn't the library's owner.
                 PlayerId? searchedBy = search.By is null ? null : Resolver.Players(search.By, ctx).FirstOrDefault(ctx.Controller);
                 var searching = searchers.Where(x => game.CanSearchLibrary(searchedBy ?? x)
-                    && !(x == ctx.Controller && search.Searcher is null or PlayerSelector { Kind: PlayerKind.You } && game.Barred(x, Game.SearchOwnLibraryByOwnEffects))).ToImmutableList();
+                    // (Ashiok, Dream Render: the controller's own search, however it's put; Field of Ruin's "each player searches"
+                    // still found its Swamp.)
+                    && !(x == ctx.Controller && searchedBy is null && game.Barred(x, Game.SearchOwnLibraryByOwnEffects))).ToImmutableList();
                 game.SearchedThisWay = searching.Count > 0;
                 foreach (var searcher in searching)
                     game.Emit(new LibrarySearched(searchedBy ?? searcher));
@@ -5153,6 +5155,11 @@ public static class Interpreter
     {
         if (line is null)
             return null;
+        // "Whenever uro enters or attacks, you gain 3 life and draw a card, then you may put a land card from your hand onto
+        // the battlefield": only what follows "then" is asked (the life and the card were had already).
+        if (System.Text.RegularExpressions.Regex.Matches(line, @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Count == 1
+            && System.Text.RegularExpressions.Regex.Match(line, @",\s*then (you may .*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } then)
+            return then.Groups[1].Value.TrimEnd('.');
         var sentences = System.Text.RegularExpressions.Regex.Split(line, @"(?<=\.)\s+(?![^(]*\))");
         var offering = Array.FindIndex(sentences, x => System.Text.RegularExpressions.Regex.IsMatch(x, @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
         if (sentences.Length < 2 || offering <= 0 || sentences.Count(x => System.Text.RegularExpressions.Regex.IsMatch(x, @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) > 1)

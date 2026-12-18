@@ -174,6 +174,8 @@ public sealed class EngineRoundNineHundredFortySevenTests
                 game.MoveToZone(id, Zone.Library);
         game.Emit(new StepBegan(Step.Main1, P0));
         game.Emit(new LifeChanged(P0, life - game.State.Player(P0).Life, "test", null));
+        // (Something to cast with it: with nothing, the 2 life isn't paid at all, round 975.)
+        Put(game, Cards.Named("Savannah Lions"), P0, Zone.Hand);
         var grave = Put(game, Cards.Named("Watery Grave"), P0, Zone.Hand);
         game.Take(game.LegalActions(P0).OfType<PlayLand>().First(x => x.Card == grave), P0);
         Settle(game);

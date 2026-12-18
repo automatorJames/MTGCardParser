@@ -164,14 +164,30 @@ public sealed record CardDefinition(
         // Resurgence): the quoted ability, given to the token itself, is its own, as printed (granted, its stats didn't count
         // and the Elemental died a 0/0).
         // (Or read as a spell's effect: Hunt for Specimens' Pest, "with \"when this token dies, you gain 1 life\"", and 22 more.)
-        var abilities = (spec.Abilities ?? []).Select(x => x switch
+        // (And "with toxic 1 and \"this token can't block\"", Stinging Hivemaster's Mite: a keyword and a quoted ability read as
+        // one static, the keyword given and the ability granted to nothing in particular; the Mite blocked.)
+        List<KeywordInstance> keywords = [.. spec.Keywords ?? []];
+        IEnumerable<Ability> Own(Ability x) => x switch
         {
-            StaticAbility { Effect: GrantAbility { Objects: null or Self, Ability: { } own, Limits: null, Alongside: null or { Count: 0 } }, While: null } => own,
-            SpellAbility { Effect: GrantAbility { Objects: null or Self, Ability: { } granted, Limits: null, Alongside: null or { Count: 0 } } } => granted,
-            _ => x,
-        }).ToImmutableList();
-        if (spec.Keywords is { Count: > 0 })
-            abilities = abilities.Add(new KeywordLine(spec.Keywords));
+            StaticAbility { Effect: GrantAbility { Objects: null or Self, Ability: { } own, Limits: null, Alongside: null or { Count: 0 } }, While: null } => [own],
+            SpellAbility { Effect: GrantAbility { Objects: null or Self, Ability: { } granted, Limits: null, Alongside: null or { Count: 0 } } } => [granted],
+            StaticAbility { Effect: Sequence { Steps: var steps }, While: null } when steps.Count > 0 && steps.All(step => step
+                is Pump { Objects: null or Self, Power: null, Toughness: null, Keywords: { Count: > 0 }, Duration: null, Remove: false }
+                or GrantAbility { Objects: null or Self, Ability: not null, Limits: null, Alongside: null or { Count: 0 } })
+                => steps.SelectMany(step =>
+                {
+                    if (step is Pump pump)
+                    {
+                        keywords.AddRange(pump.Keywords);
+                        return Array.Empty<Ability>();
+                    }
+                    return [((GrantAbility)step).Ability];
+                }).ToList(),
+            _ => [x],
+        };
+        var abilities = (spec.Abilities ?? []).SelectMany(Own).ToImmutableList();
+        if (keywords.Count > 0)
+            abilities = abilities.Add(new KeywordLine(keywords));
         abilities = KeywordAbilities.Expand(abilities, false).ToImmutableList();
         if (spec.Predefined is { } predefined && PredefinedAbilities(predefined) is { } given && abilities.Count == 0)
             abilities = given;
@@ -187,7 +203,7 @@ public sealed record CardDefinition(
             Stat(spec.Toughness),
             null,
             abilities,
-            (spec.Keywords ?? []).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet(),
+            keywords.SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet(),
             colors,
             IsToken: true);
     }
