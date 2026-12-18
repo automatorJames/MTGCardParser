@@ -4164,6 +4164,11 @@ public sealed partial class Game
                 && !firstTimes.Add((firstTime.Source.Id, firstTime.AbilityIndex)))
                 triggered.RemoveAt(i--);
 
+        // An intervening "if" that doesn't hold: it doesn't trigger (rule 603.4), so it isn't offered to be ordered either
+        // (Stormchaser's Talent's level 3 trigger was listed at level 1).
+        triggered.RemoveAll(trigger => trigger.Ability.If is { } condition
+            && Conditions.Evaluate(condition, new EffectContext(this, trigger.Controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null)) != true);
+
         if (triggered.Count == 0)
             return false;
 

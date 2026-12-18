@@ -49,7 +49,7 @@ public sealed record CardDefinition(
         abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
         abilities = abilities.Select(TokenCopyPronouns).ToImmutableList();
         NoteAbilityTexts(rules.Lines, abilities, rules.Name);
-        NoteTriggerTexts(rules.Lines, abilities);
+        NoteTriggerTexts(rules.Lines, abilities, rules.Name);
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
         var keywords = abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet();
@@ -308,9 +308,20 @@ public sealed record CardDefinition(
     /// Each line that is one triggered ability: its trigger as printed, up to the first comma ("When this creature enters"),
     /// noted on the ability's effect (Interpreter.TriggerText).
     /// </summary>
-    static void NoteTriggerTexts(IReadOnlyList<LineRules> lines, IReadOnlyList<Ability> abilities)
+    static void NoteTriggerTexts(IReadOnlyList<LineRules> lines, IReadOnlyList<Ability> abilities, string name = null)
     {
+        // The card's name as printed, not as the lowered text has it ("whenever kroxa enters").
+        var face = name?.Split(" // ")[0];
+        string Cased(string text)
+        {
+            if (string.IsNullOrEmpty(face) || text is null)
+                return text;
+            text = text.Replace(face, face, StringComparison.OrdinalIgnoreCase);
+            var shortName = face.Split(',')[0];
+            return shortName.Length < face.Length ? System.Text.RegularExpressions.Regex.Replace(text, $@"\b{System.Text.RegularExpressions.Regex.Escape(shortName)}\b", shortName, System.Text.RegularExpressions.RegexOptions.IgnoreCase) : text;
+        }
         List<string> printed = [];
+        List<(List<TriggeredAbility> Triggered, List<string> Clauses, List<string> Sentences)> read = [];
         foreach (var line in lines)
         {
             if (string.IsNullOrWhiteSpace(line.Text))
@@ -318,7 +329,7 @@ public sealed record CardDefinition(
             var triggered = line.Abilities.Select(x => x is LabeledAbility { Ability: var inner } ? inner : x).OfType<TriggeredAbility>().Where(x => x.Effect is not null).ToList();
             if (triggered.Count == 0)
                 continue;
-            var text = Interpreter.Recased(line.Text);
+            var text = Cased(Interpreter.Recased(line.Text));
             // (After an ability word's dash: "Delirium — Whenever …".)
             var dash = text.IndexOf(" — ", StringComparison.Ordinal);
             if (dash >= 0 && dash < 30)
@@ -329,10 +340,20 @@ public sealed record CardDefinition(
                 .Select(m => char.ToUpperInvariant(m.Value[0]) + m.Value[1..]).ToList();
             if (clauses.Count != triggered.Count)
                 continue;
-            for (var i = 0; i < triggered.Count; i++)
-                Interpreter.TriggerText.AddOrUpdate(triggered[i].Effect, clauses[i]);
-            printed.AddRange(clauses);
+            var sentences = System.Text.RegularExpressions.Regex.Matches(text, @"(?:^|(?<=[.!]\s))(?:When|Whenever|At)\b[^.]*", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                .Select(m => char.ToUpperInvariant(m.Value[0]) + m.Value[1..]).Select(x => x.Length > 90 ? x[..87].TrimEnd() + "…" : x).ToList();
+            read.Add((triggered, clauses, sentences.Count == clauses.Count ? sentences : clauses));
         }
+        // Two triggers printed alike ("When this creature enters, look at …" and "When this creature enters, sacrifice it unless
+        // {w} was spent …", Court Hussar): each by its sentence, so the two are told apart.
+        var alike = read.SelectMany(x => x.Clauses).GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var (triggered, clauses, sentences) in read)
+            for (var i = 0; i < triggered.Count; i++)
+            {
+                var label = alike.Contains(clauses[i]) ? sentences[i] : clauses[i];
+                Interpreter.TriggerText.AddOrUpdate(triggered[i].Effect, label);
+                printed.Add(label);
+            }
         // The card's triggers as read, effects rewritten since ("sacrifice it unless it escaped"): by their order, where as many
         // are still unnamed as the lines name.
         var unnamed = abilities.Select(x => x is LabeledAbility { Ability: var inner } ? inner : x).OfType<TriggeredAbility>()
