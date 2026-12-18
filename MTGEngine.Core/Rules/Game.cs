@@ -5071,7 +5071,7 @@ public sealed partial class Game
             return;
         var dealer = source is { } s ? State.Object(s) : null;
         // A spell deals damage with what it was given ("that spell gains deathtouch and lifelink") …
-        var traits = dealer is { Zone: Zone.Battlefield or Zone.Stack } ? Characteristics.Of(State, dealer) : null;
+        var traits = DealerTraits(dealer);
         // … and with what permanents give spells like it ("instant and sorcery spells you control have lifelink").
         var given = dealer is { Zone: Zone.Stack } ? GrantedKeywords(State, dealer, dealer.Controller).Select(x => CardDefinition.Normalize(x.Keyword)).ToList() : [];
         var lifelink = traits?.HasKeyword("Lifelink") == true || given.Contains("Lifelink");
@@ -5128,14 +5128,33 @@ public sealed partial class Game
             ChangeLife(dealer.Controller, amount, "lifelink", dealer.Id);
     }
 
+    /// <summary>
+    /// What a damage source deals damage with: as it is now on the battlefield or the stack, or, for the resolving ability of a
+    /// permanent that has since left the battlefield, as it last existed there (608.2h): Archangel of Wrath killed in response to its
+    /// kicker triggers still deals their damage with lifelink. A card that has moved again since is a new object and has no such past.
+    /// </summary>
+    Characteristics DealerTraits(GameObject dealer)
+    {
+        if (dealer is null)
+            return null;
+        if (dealer.Zone is Zone.Battlefield or Zone.Stack)
+            return Characteristics.Of(State, dealer);
+        return State.Stack.LastOrDefault(x => x.Id == _resolvingItem) is { SourceZoneChanges: >= 0 and var was } item && item.Source == dealer.Id
+            && dealer.ZoneChangeCount != was && State.LastKnownOf(dealer.Id)?.ZoneChangeCount == was
+                ? State.LastKnownTraitsOf(dealer.Id)
+                : null;
+    }
+
     /// <summary>While damage is dealt whose "excess damage is dealt to that creature's controller instead" (Interpreter.DealWithExcessInstead).</summary>
     internal bool ExcessToController { get; set; }
 
     /// <summary>Whether damage <paramref name="source"/> deals is dealt with deathtouch: its own, or given to spells like it ("instant and sorcery spells you control have deathtouch").</summary>
     public bool DealsWithDeathtouch(ObjectId? source)
     {
-        if (source is not { } s || State.Object(s) is not { Zone: Zone.Battlefield or Zone.Stack } dealer)
+        if (source is not { } s || State.Object(s) is not { } dealer)
             return false;
+        if (dealer.Zone is not (Zone.Battlefield or Zone.Stack))
+            return DealerTraits(dealer)?.HasKeyword("Deathtouch") == true;
         return Characteristics.Of(State, dealer).HasKeyword("Deathtouch")
             || dealer.Zone == Zone.Stack && GrantedKeywords(State, dealer, dealer.Controller).Any(x => CardDefinition.Normalize(x.Keyword) == "Deathtouch");
     }

@@ -63,6 +63,24 @@ public static class LogFormatter
             return null;
         }
         bool Public(Zone zone) => zone is Zone.Battlefield or Zone.Graveyard or Zone.Stack or Zone.Exile or Zone.Command;
+        // Whether this event happened as a spell or ability resolved: what it tapped or untapped is told (Hidden Strings), not
+        // the untap step's, an attack's or a cost's.
+        bool Resolving()
+        {
+            if (log is null)
+                return false;
+            for (var k = Math.Min(index, log.Count) - 1; k >= 0 && k >= index - 40; k--)
+                switch (log[k])
+                {
+                    case ResolutionBegan:
+                        return true;
+                    case Resolved or PriorityGiven or StepBegan:
+                        return false;
+                }
+            return false;
+        }
+        // A source tapped to pay for something as it resolved ("unless its controller pays {3}"): that's mana, not the effect.
+        bool PaidWithMana(ObjectId id) => log is not null && log.Skip(index + 1).Take(4).Any(x => x is TappedForMana m && m.Object == id);
         // A stack item by the card it came from, as the event that put it on the stack says ("Lightning Bolt", "Omen of the
         // Sea's trigger"): not "Stack item 7", which names nothing a player saw.
         string StackItemName(int id)
@@ -199,6 +217,10 @@ public static class LogFormatter
             GameEnded g => ("end", g.Winner is { } w ? $"{P(w)} won ({g.Reason})" : $"The game was drawn ({g.Reason})", null),
             EffectSkipped s => ("skipped", $"Engine skipped {s.Kind}: {s.Why}", null),
             Note n => ("note", n.Text, null),
+            Untapped u when Resolving() => ("zone", $"{Obj(u.Object)} untapped", Ids(u.Object)),
+            Tapped t when Resolving() && !PaidWithMana(t.Object) => ("zone", $"{Obj(t.Object)} tapped", Ids(t.Object)),
+            // Cipher: "exile this spell card encoded on a creature you control" (Hidden Strings).
+            ChoiceRecorded { Kind: "EncodedOn" } c when int.TryParse(c.Value, out var on) => ("zone", $"{Obj(c.Object)} was encoded on {Obj(new ObjectId(on))}", Ids(c.Object, new ObjectId(on))),
             _ => (null, null, null),
         };
         var targets = e switch

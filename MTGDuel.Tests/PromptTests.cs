@@ -537,4 +537,24 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         var prompt = Prompts.ToPrompt(1, game.State, new ChooseBlockers(P0, [(blocker, attacker)]));
         Assert.Contains("attacking Garruk Wildspeaker", MTGDuel.Server.Assistant.PlaytestText.Decision(view, prompt));
     }
+
+    // Engine round 983: what a resolving spell taps or untaps, and the creature a cipher card is encoded on, are logged
+    // (Hidden Strings); the untap step's untapping and a land tapped for mana are not.
+    [Fact]
+    public void Resolving_untaps_and_cipher_encoding_are_logged()
+    {
+        var island = corpus.Catalog.Definition("Island");
+        var deck = new Deck("A", Enumerable.Repeat(island, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        var land = Put(game, island, Zone.Battlefield);
+        var bear = Put(game, corpus.Catalog.Definition("Grizzly Bears"), Zone.Battlefield);
+        var strings = Put(game, corpus.Catalog.Definition("Hidden Strings"), Zone.Exile);
+        var untapped = new Untapped(land);
+        var encoded = new ChoiceRecorded(strings, "EncodedOn", bear.Value.ToString());
+        IReadOnlyList<GameEvent> log = [new ResolutionBegan(9), untapped, encoded, new Resolved(9), new StepBegan(Step.Untap, P0), untapped, new Tapped(land), new TappedForMana(land, P0)];
+        Assert.Equal("Island untapped", MTGDuel.Server.Views.LogFormatter.Format(1, untapped, game.State, P0, revealAll: false, log: log)?.Text);
+        Assert.Equal("Hidden Strings was encoded on Grizzly Bears", MTGDuel.Server.Views.LogFormatter.Format(2, encoded, game.State, P0, revealAll: false, log: log)?.Text);
+        Assert.Null(MTGDuel.Server.Views.LogFormatter.Format(5, untapped, game.State, P0, revealAll: false, log: log));
+        Assert.Null(MTGDuel.Server.Views.LogFormatter.Format(6, log[6], game.State, P0, revealAll: false, log: log));
+    }
 }

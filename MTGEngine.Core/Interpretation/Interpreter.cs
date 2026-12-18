@@ -532,18 +532,27 @@ public static class Interpreter
                         continue;
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
                     var asked = MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null);
+                    // "For each card type, you may put a card of that type from among the revealed cards into your hand" (Atraxa,
+                    // Grand Unifier): one question per type, each naming its type rather than repeating the whole sentence.
+                    if (PerTypeAmong(optional) is { } perType)
+                        asked = perType;
                     // "Look at the top card of your library. You may reveal that card" (Delver of Secrets): name the hidden
-                    // card(s) the chooser just looked at so the yes/no prompt tells them what they saw.
+                    // card(s) the chooser just looked at so the yes/no prompt tells them what they saw. The log every player
+                    // reads names only those everyone has seen (Azcanta, the Sunken Ruin: the three left unrevealed stay hidden).
+                    var logged = asked;
                     if (ctx.Last is { Count: > 0 } looked
                         && MTGRulesIR.Lowering.NodeWalker.Nodes(optional.Effect).Any(x => x is ObjectSelector { Quantifier: Quantifier.Those } or Reference)
                         && looked.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value))
-                            .Where(x => x is not null && (x.Zone == Zone.Library || x.FaceDown) && x.IsKnownTo(chooser))
-                            .Select(x => x.Card.Name).ToList() is { Count: > 0 } seenNames)
-                        asked = $"{asked} ({string.Join(", ", seenNames)})";
+                            .Where(x => x is not null && (x.Zone == Zone.Library || x.FaceDown) && x.IsKnownTo(chooser)).ToList() is { Count: > 0 } seen)
+                    {
+                        asked = $"{asked} ({string.Join(", ", seen.Select(x => x.Card.Name))})";
+                        if (seen.Where(x => state.PlayerIds.All(x.IsKnownTo)).Select(x => x.Card.Name).ToList() is { Count: > 0 } shown)
+                            logged = $"{logged} ({string.Join(", ", shown)})";
+                    }
                     // ("You may pay 2 life", Watery Grave: the life it costs, for the one answering to weigh.)
                     var lifeCost = optional.Effect is PayCost { Cost: PayLife { Amount: Fixed { Value: > 0 and var life } } } ? life : 0;
                     var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, asked) { Source = ctx.Source, LifeCost = lifeCost }).Yes;
-                    game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no", optional.Effect is Draw { UpTo: true } ? null : asked));
+                    game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no", optional.Effect is Draw { UpTo: true } ? null : logged));
                     if (yes)
                     {
                         taker = chooser;
@@ -5450,8 +5459,29 @@ public static class Interpreter
     /// Whether an optional "put one of these somewhere" or "discard a card" has nothing to choose from: no land card in hand to put
     /// onto the battlefield, an empty hand to discard from. Only an unnamed pick among one's own objects counts (a target is checked as it's chosen).
     /// </summary>
+    /// <summary>
+    /// One of a "for each card type, you may put a card of that type from among the revealed cards into your hand" line's questions
+    /// (Atraxa, Grand Unifier), put for its own type; null for any other "you may".
+    /// </summary>
+    static string PerTypeAmong(Optional optional)
+    {
+        if (optional.Effect is not ChangeZone { Objects: ObjectSelector { Filter: { Kinds: [{ Vocabulary: "CardType" } type], With: { } with } }, To: { } to }
+            || with.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.Among) is not { To: Reference { Text: { Length: > 0 } among } }
+            || Said(optional, optional.Effect) is not { } line || !line.Contains("for each card type", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var name = type.Value.ToLowerInvariant();
+        var article = "aeiou".Contains(name[0]) ? "an" : "a";
+        var into = to.Zone switch { nameof(Zone.Hand) => "into your hand", nameof(Zone.Battlefield) => "onto the battlefield", nameof(Zone.Graveyard) => "into your graveyard", _ => $"into {to.Zone.ToLowerInvariant()}" };
+        return $"You may put {article} {name} card from among {among} {into}?";
+    }
+
     static bool NothingToChoose(Effect effect, EffectContext ctx, PlayerId chooser) => effect switch
     {
+        // "You may put a card of that type from among the revealed cards into your hand" (Atraxa, Grand Unifier) with none of that
+        // type revealed: nothing to ask.
+        ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.With: { } with } pick }
+            when with.OfType<Related>().Any(r => r.Relation == Relation.Among && r.To is Reference) =>
+            Resolver.Objects(pick with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
         // (From exile too: Blight Herder's "you may put two cards your opponents own from exile into their owners' graveyards"
         // with nothing in exile.)
         ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard) or nameof(Zone.Exile) } pick } =>
