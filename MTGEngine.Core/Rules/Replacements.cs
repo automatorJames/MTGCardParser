@@ -548,6 +548,9 @@ public sealed partial class Game
     /// <summary>Where a move to <paramref name="zone"/> really goes, after the replacements that apply: one-shot ones for this object and static ones on permanents.</summary>
     Zone Redirect(GameObject obj, Zone zone, bool countered) => RedirectWith(obj, zone, countered).Zone;
 
+    /// <summary>The creatures state-based actions are destroying together, as they were (Game.CheckStateBasedActions).</summary>
+    List<GameObject> _diesTogether;
+
     Redirection RedirectWith(GameObject obj, Zone zone, bool countered)
     {
         bool Fits(string name) => name switch
@@ -578,7 +581,11 @@ public sealed partial class Game
                 return new Redirection(replacement.To, replacement.Position, Then: replacement.Then,
                     Holder: replacement.Holder is { } holder ? State.Object(holder) ?? State.LastKnownOf(holder) : null);
 
-        foreach (var source in State.Battlefield.ToList())
+        // (With those leaving with it, as they were: 704.3, the creatures state-based actions destroy die at once.)
+        var holders = State.Battlefield.ToList();
+        if (_diesTogether is { Count: > 0 } together)
+            holders.AddRange(together.Where(x => State.Object(x.Id)?.Zone != Zone.Battlefield));
+        foreach (var source in holders)
             foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<ReplacementAbility>())
                 if (ability.Effect is Replacement replacement && ZoneReplacementOf(replacement) is { } found && found.To != zone && Fits(found.Event))
                 {

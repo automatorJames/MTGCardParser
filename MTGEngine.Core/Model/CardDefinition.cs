@@ -35,7 +35,7 @@ public sealed record CardDefinition(
         var cost = ManaCost.Parse(info.ManaCost);
         var spell = rules.Types?.Contains("Instant") == true || rules.Types?.Contains("Sorcery") == true;
         // On an instant or sorcery, "if that creature would die this turn, exile it instead" is set up as the spell resolves.
-        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).Select(NoteModeTexts).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, OutcomeAfterTrigger(WithoutCastingReminders(line))))))))).Select(Unwrap))
+        var abilities = InsteadRewrite.Rewrite(Modal.Rewrite(ChosenModes(LastingUntaps(rules.Lines.Select(ReplacementRiders.Fold).Select(FoldIntoMode).Select(x => NoteModeTexts(x, rules.Name)).SelectMany(line => FoldManaRestrictions(InItsZone(line, FromTheGraveyard(line, FoldSpecialEffectLines(SameForKeywords(DelayedThisTurn(line, OutcomeAfterTrigger(WithoutCastingReminders(line))))))))).Select(Unwrap))
             .Select(x => spell ? x : FoldDelayedTrigger(x))
             .Select(x => spell && x is ReplacementAbility { Effect: Replacement replacement } ? new SpellAbility(replacement) : x)
             // "Permanents enter tapped this turn" on an instant or sorcery is set up as the spell resolves too.
@@ -279,10 +279,13 @@ public sealed record CardDefinition(
     /// bullet after its first are part of that mode, not spell abilities that happen whichever mode is chosen.
     /// </summary>
     /// <summary>"• Destroy target artifact.": the bullet's printed text, noted for what a player choosing modes is shown (Modal.LineText).</summary>
-    static LineRules NoteModeTexts(LineRules line)
+    static LineRules NoteModeTexts(LineRules line, string name = null)
     {
         if (line.Text is not { } text)
             return line;
+        // "• {this} deals 3 damage to target creature" (Abrade): as printed, the card's name, not the placeholder.
+        if (!string.IsNullOrEmpty(name))
+            text = text.Replace("{this}", name.Split(" // ")[0], StringComparison.Ordinal);
         foreach (var mode in line.Abilities.OfType<Mode>())
             Modal.LineText.AddOrUpdate(mode, text);
         // "You may draw a card", "counter target spell unless its controller pays {2}": the line a player deciding is shown.

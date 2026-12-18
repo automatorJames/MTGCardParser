@@ -90,6 +90,23 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void A_fizzled_spell_and_a_resolved_permanent_are_named_in_the_log()
+    {
+        // (Round 963: "Stack item 7 fizzled", and nothing at all for a creature spell arriving.)
+        var game = Started();
+        var spell = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P1, Zone.Hand);
+        game.Emit(new ManaAdded(P1, Color.Green, 2));
+        game.Take(new CastSpell(spell), P1);
+        var item = Assert.Single(game.State.Stack);
+        var log = game.Log.ToList();
+        Assert.Equal("Grizzly Bears fizzled (its targets are gone)", LogFormatter.Format(log.Count, new Fizzled(item.Id), game.State, P0, true, log: log).Text);
+        Assert.Equal("A spell or ability fizzled (its targets are gone)", LogFormatter.Format(0, new Fizzled(item.Id), game.State, P0, true).Text);
+        game.ResolveStack();
+        var arrived = game.Log.OfType<ZoneMoved>().Last(x => x.Object == spell);
+        Assert.Equal("Grizzly Bears resolved and entered the battlefield", LogFormatter.Format(0, arrived, game.State, P0, true).Text);
+    }
+
+    [Fact]
     public void A_countered_spell_is_named_in_the_log()
     {
         var game = Started();

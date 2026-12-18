@@ -5122,7 +5122,7 @@ public static class Interpreter
         while (left.Count > 1)
         {
             var names = left.Select(id => game.State.Object(id).Card.Name).ToImmutableList();
-            var prompt = topFirst.Count == 0 ? (onTop ? "Choose the card to put on top of the library" : "Choose the card to put on the bottom of the library first (it ends up highest of these)") : "Choose the card to put under that one";
+            var prompt = topFirst.Count == 0 ? (onTop ? "Choose the card to put on top of the library" : "Choose the card to put on the bottom of the library just above the others (they go under it, in the order you choose next)") : "Choose the card to put under that one";
             var pick = Math.Clamp(game.Decide(new ChooseOne(chooser, prompt, names)).Index, 0, left.Count - 1);
             topFirst.Add(left[pick]);
             left.RemoveAt(pick);
@@ -5338,7 +5338,9 @@ public static class Interpreter
     /// </summary>
     static bool NothingToChoose(Effect effect, EffectContext ctx, PlayerId chooser) => effect switch
     {
-        ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard) } pick } =>
+        // (From exile too: Blight Herder's "you may put two cards your opponents own from exile into their owners' graveyards"
+        // with nothing in exile.)
+        ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard) or nameof(Zone.Exile) } pick } =>
             Resolver.Objects(pick with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
         Discard { Player: null or PlayerSelector { Kind: PlayerKind.You } } => ctx.State.Player(chooser).Hand.Count == 0,
         // "As this land enters, you may reveal an Island or Mountain card from your hand" (Frostboil Snarl) with neither there.

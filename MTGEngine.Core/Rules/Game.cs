@@ -3773,6 +3773,11 @@ public sealed partial class Game
             if (BattleRules())
                 changed = true;
 
+            // The creatures dying together (704.3): a replacement one of them has still applies to the others ("if a creature
+            // dealt damage this turn by a source you controlled would die, exile it instead": Etching of Kumano traded with an
+            // Old-Growth Troll, which died and came back).
+            _diesTogether = State.Battlefield.Where(x => Characteristics.Of(State, x) is { IsCreature: true } t
+                && (t.Toughness <= 0 || x.Damage > 0 && x.Damage >= LethalThreshold(t) || x.CounterMap.ContainsKey("deathtouch-damage"))).ToList();
             foreach (var obj in State.Battlefield.ToList())
             {
                 if (State.Object(obj.Id)?.Zone != Zone.Battlefield)
@@ -3854,6 +3859,7 @@ public sealed partial class Game
                     changed = true;
                 }
             }
+            _diesTogether = null;
 
             foreach (var token in State.Objects.Values.Where(x => x.IsToken && x.Zone != Zone.Battlefield && x.Zone != Zone.Stack).ToList())
             {

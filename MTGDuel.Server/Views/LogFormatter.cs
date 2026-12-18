@@ -63,6 +63,20 @@ public static class LogFormatter
             return null;
         }
         bool Public(Zone zone) => zone is Zone.Battlefield or Zone.Graveyard or Zone.Stack or Zone.Exile or Zone.Command;
+        // A stack item by the card it came from, as the event that put it on the stack says ("Lightning Bolt", "Omen of the
+        // Sea's trigger"): not "Stack item 7", which names nothing a player saw.
+        string StackItemName(int id)
+        {
+            for (var i = Math.Min(index, (log?.Count ?? 0)) - 1; i >= 0; i--)
+            {
+                var item = log[i] switch { SpellCast c => c.Item, Triggered t => t.Item, AbilityActivated a => a.Item, _ => null };
+                if (item?.Id != id)
+                    continue;
+                var card = item.Source is { } source ? (state.Object(source) ?? state.LastKnownOf(source))?.Card.Name : null;
+                return card is null ? "A spell or ability" : item.Kind == StackKind.Spell ? card : $"{card}'s {(item.Kind == StackKind.Triggered ? "trigger" : "ability")}";
+            }
+            return "A spell or ability";
+        }
         // The engine's own description of a trigger or ability, unless it only repeats the card's name ("X trigger").
         // "Grim Lavamancer: This creature deals 2 damage to any target": the name's already given, so just what it does.
         string Said(StackItem item)
@@ -111,7 +125,7 @@ public static class LogFormatter
                 + (u.Player == viewer || revealAll ? (state.Object(kept) ?? state.LastKnownOf(kept))?.Card.Name ?? "a card" : "a card"), u.Player == viewer || revealAll ? Ids(kept) : null),
             UnlessPaidDecided { Source: { } from } u => ("pay", $"{P(u.Player)} {(u.Paid ? "paid" : "didn't pay")} {u.Cost ?? "the cost"} for {Obj(from)}", Ids(from)),
             UnlessPaidDecided u => ("pay", $"{P(u.Player)} {(u.Paid ? "paid" : "didn't pay")} {u.Cost ?? "the cost"}", null),
-            Fizzled f => ("counter", $"Stack item {f.StackId} fizzled (its targets are gone)", null),
+            Fizzled f => ("counter", $"{StackItemName(f.StackId)} fizzled (its targets are gone)", null),
             AttackersDeclared a => ("combat", $"{P(a.Player)} attacked with {string.Join(", ", a.Attackers.Select(x => Obj(x)))}", a.Attackers.Select(x => x.Value).ToList()),
             BlockersDeclared b when b.Blocks.Count > 0 => ("combat", $"{P(b.Player)} blocked: {string.Join("; ", b.Blocks.Select(x => $"{Obj(x.Blocker)} blocks {Obj(x.Attacker)}"))}", b.Blocks.SelectMany(x => new[] { x.Blocker.Value, x.Attacker.Value }).ToList()),
             DamageDealt d when d.Amount > 0 => ("damage", $"{(d.Source is { } s ? Obj(s) : "Something")} dealt {d.Amount} damage to {Target(d.Target)}", Ids(d.Source, d.Target.Object)),
@@ -132,6 +146,8 @@ public static class LogFormatter
             ZoneMoved z when z.To == Zone.Graveyard && (previous is Destroyed { Object: var d } && d == z.Object || previous is Sacrificed { Object: var s } && s == z.Object) => (null, null, null),
             ZoneMoved z when z.From == Zone.Battlefield && z.To == Zone.Graveyard => ("zone", $"{Obj(z.Object)} was put into a graveyard", Ids(z.Object)),
             ZoneMoved z when z.From == Zone.Battlefield && z.To is Zone.Hand or Zone.Library => ("zone", $"{Obj(z.Object)} was returned to its owner's {z.To.ToString().ToLowerInvariant()}", Ids(z.Object)),
+            // A permanent spell resolving: the cast line alone left players unsure it had arrived (Resplendent Griffin).
+            ZoneMoved z when z.From == Zone.Stack && z.To == Zone.Battlefield => ("zone", $"{Obj(z.Object)} resolved and entered the battlefield", Ids(z.Object)),
             ZoneMoved z when Public(z.From) && z.To == Zone.Battlefield => (null, null, null),
             // From a graveyard (Ill-Gotten Gains, Regrowth): public until then, so named.
             ZoneMoved z when z.From == Zone.Graveyard && z.To == Zone.Hand => ("zone", $"{Obj(z.Object)} was returned to {Owner(z.Object)} hand from {Owner(z.Object)} graveyard", Ids(z.Object)),
