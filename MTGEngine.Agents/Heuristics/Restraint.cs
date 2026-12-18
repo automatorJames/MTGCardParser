@@ -474,6 +474,11 @@ public static class Restraint
         // its beginning of combat with nothing to cast). Payment taps it when there's something to pay for.
         if (abilities[action.Index] is ActivatedAbility { Costs: [TapSelf] } && effect is Sequence { Steps: [AddMana, _, ..] steps } && steps.Skip(1).All(x => x is DealDamage or LoseLife))
             return true;
+        // Sacrificing a permanent for mana on its own (Eldrazi Spawn, Treasure, Lotus Petal) when auto-payment already
+        // spends it for any spell that needs the mana: activating it standalone just throws away the permanent.
+        if (effect is AddMana && ability.Costs.Any(c => c is ActionCost { Action: Sacrifice { Objects: null or Self } })
+            && ManaPayment.Sources(state, me, spending: true).Any(s => s.Id == source.Id && s.AbilityIndex == action.Index))
+            return true;
         var first = effect is Sequence { Steps: [var step, ..] } ? step : effect;
         if (first is Animate { Objects: Self, Types: { } types } && types.Contains("Creature"))
         {

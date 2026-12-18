@@ -148,7 +148,7 @@ public static class TargetIntent
             PutCounters counters => new(counters.Counters?.Kind is { } kind && kind.StartsWith('-') ? Intent.Harm : Intent.Help),
             // "Distribute three +1/+1 counters among one, two, or three target creatures" (Biogenic Upgrade): as counters put.
             DistributeCounters spread => new(spread.Counters?.Kind is { } spreadKind && spreadKind.StartsWith('-') ? Intent.Harm : Intent.Help),
-            Untap or Regenerate or PreventDamage or GrantAbility or GainLife or Draw => new(Intent.Help),
+            Untap or Regenerate or PreventDamage or GrantAbility or GainLife or Draw or CantBeTargeted => new(Intent.Help),
             // "Target player shuffles up to three target cards from their graveyard into their library" (Gaea's Blessing):
             // cards back for a player's own library, the player's own.
             ShuffleInto => new(Intent.Help),

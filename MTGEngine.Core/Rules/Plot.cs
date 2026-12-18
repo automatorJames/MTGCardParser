@@ -130,11 +130,11 @@ public sealed partial class Game
     bool HasEngines(PlayerId player) =>
         State.Battlefield.Any(x => x.Controller == player && Characteristics.Of(State, x).HasKeyword("StartYourEngines"));
 
-    /// <summary>An opponent of the active player lost life: the active player's speed rises by one, once each turn, up to 4.</summary>
+    /// <summary>An opponent of the active player lost life: the active player's speed rises by one, once each turn, up to 4, even after Nesting Bot leaves.</summary>
     void RaiseSpeed(PlayerId loser)
     {
         var active = State.ActivePlayer;
-        if (loser == active || State.Player(active) is not { Speed: > 0 and < 4 } racer || racer.SpeedRaisedOnTurn == State.Turn || !HasEngines(active))
+        if (loser == active || State.Player(active) is not { Speed: > 0 and < 4 } racer || racer.SpeedRaisedOnTurn == State.Turn)
             return;
         Emit(new SpeedChanged(active, racer.Speed + 1, State.Turn));
     }

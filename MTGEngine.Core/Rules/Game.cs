@@ -1502,10 +1502,13 @@ public sealed partial class Game
                         // "Activate only if there are twenty-five or more loyalty counters among jaces you control."
                         if (!limits.All(t => TimingAllows(t, obj, player)))
                             continue;
-                        if (!TargetsAvailable(TargetSlots.Of([loyalty.Effect]).ToList(), player, obj.Id))
+                        var isMinusX = loyalty.Change is Negated { Of: Variable };
+                        var loyaltySlots = TargetSlots.Of([loyalty.Effect]).ToList();
+                        if (isMinusX ? !Enumerable.Range(0, Math.Max(0, obj.CountersOf("loyalty")) + 1).Any(x => TargetsAvailable(loyaltySlots, player, obj.Id, x))
+                            : !TargetsAvailable(loyaltySlots, player, obj.Id))
                             continue;
                         // "[−X]": X is chosen as it's activated (offered as "[−X]", not as the "[0]" an unknown change read as).
-                        var label = loyalty.Change is Negated { Of: Variable } ? "−X" : $"{change:+#;-#;0}";
+                        var label = isMinusX ? "−X" : $"{change:+#;-#;0}";
                         actions.Add(new ActivateAbility(obj.Id, index, $"[{label}] {LoyaltyCostless(Interpreter.Printed(loyalty.Effect))?.TrimEnd('.') ?? Interpreter.Describe(loyalty.Effect)}"));
                         break;
                     }
@@ -2645,7 +2648,7 @@ public sealed partial class Game
             }
             var (loyaltyEffect, loyaltyBindings) = ResolveModes(loyalty.Effect, player, source: source);
             var loyaltySlots = TargetSlots.Of([loyaltyEffect]).ToList();
-            var loyaltyTargets = ChooseTargetsFor(loyaltySlots, player, source, flagbearers: true, cancelable: _takingAction);
+            var loyaltyTargets = ChooseTargetsFor(loyaltySlots, player, source, loyaltyX, flagbearers: true, cancelable: _takingAction);
             if (loyaltyTargets is null)
                 return;
             var loyaltyCounts = _lastTargetCounts;

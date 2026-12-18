@@ -2,7 +2,7 @@ import { Component, useEffect, useMemo, useRef, useState, type PointerEvent, typ
 import { createDuelStore, DuelContext, matOverlay, shown, useDuel, useDuelActions } from './store'
 import { faceOf, scanOf, useCard } from './cards'
 import type { DuelTransport } from './transport'
-import { Battlefield, Hand } from './components/Board'
+import { Battlefield, Graveyards, Hand } from './components/Board'
 import { ActionMenu, PhaseBar, PromptBox } from './components/Prompt'
 import { PlayerPanel, Preview } from './components/Rail'
 import { StackView } from './components/Stack'
@@ -75,7 +75,7 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
         <PlayerPanel player={opponent} me={false} />
         <div className="rail-room"><Preview /></div>
         <PromptBox />
-        <div className="rail-room" />
+        <Graveyards opponent={opponent} me={me} />
         <PlayerPanel player={me} me />
         <RailFooter onExit={onExit} onReport={debug ? () => setReporting(true) : undefined} />
       </div>

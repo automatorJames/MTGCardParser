@@ -78,8 +78,9 @@ export function ZoneViewer() {
   const zone = useDuel((s) => s.ui.zone)
   const view = useDuel((s) => s.view)
   const actions = useDuelActions()
+  const debug = useDuel((s) => s.status?.debug ?? false)
   // Peeking at a hand (debug) shows hidden cards while the viewer is open, unless they were shown already.
-  const peeking = zone?.zone === 'Hand' && zone.player !== view?.viewer
+  const peeking = zone?.zone === 'Hand' && zone.player !== view?.viewer && debug && actions.transport.interactive
   const alreadyRevealed = useDuel((s) => s.view?.revealAll ?? false)
   const [wasRevealed] = useState(alreadyRevealed)
   useEffect(() => {
@@ -90,9 +91,9 @@ export function ZoneViewer() {
   if (!zone || !view) return null
   const player = view.players.find((p) => p.id === zone.player)
   const ids = zone.zone === 'Graveyard' ? player?.graveyard : zone.zone === 'Exile' ? player?.exile : zone.zone === 'Hand' ? player?.hand : player?.libraryKnown
-  const cards = (ids ?? []).map((id) => view.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x)
+  const cards = (ids ?? []).map((id) => view.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x && (zone.zone !== 'Hand' || zone.player === view.viewer || peeking || !x.hidden))
   return (
-    <ZoneCards cards={cards} title={`${player?.name}: ${zone.zone === 'Library' ? 'known library cards' : zone.zone === 'Hand' ? 'hand (peeking)' : zone.zone.toLowerCase()} (${cards.length})`} />
+    <ZoneCards cards={cards} title={`${player?.name}: ${zone.zone === 'Library' ? 'known library cards' : zone.zone === 'Hand' ? (peeking ? 'hand (peeking)' : 'revealed hand') : zone.zone.toLowerCase()} (${cards.length})`} />
   )
 }
 
@@ -136,8 +137,19 @@ export function ChoiceTray() {
     .map((x) => (x.object != null ? view.objects.find((o) => o.id === x.object) : undefined))
     .filter((o): o is ObjectView => !!o && o.zone !== 'Battlefield' && o.zone !== 'Stack' && !(o.zone === 'Hand' && o.owner === view.viewer))
   if (offTable.length === 0) return null
+  // When choosing from an opponent's revealed hand (Cracked Skull, Thoughtseize, Duress), show the rest of their
+  // revealed hand too (such as lands that aren't legal discard targets) so the player sees everything revealed.
+  const shownOffTable = [...offTable]
+  for (const owner of new Set(offTable.filter((o) => o.zone === 'Hand' && o.owner !== view.viewer).map((o) => o.owner))) {
+    const handIds = view.players.find((p) => p.id === owner)?.hand ?? []
+    for (const id of handIds) {
+      if (shownOffTable.some((o) => o.id === id)) continue
+      const card = view.objects.find((o) => o.id === id && !o.hidden)
+      if (card) shownOffTable.push(card)
+    }
+  }
   if (hidden === prompt.seq) {
-    return <button className="choice-tray-show" onClick={() => setHidden(null)}>Show the cards to choose from ({offTable.length})</button>
+    return <button className="choice-tray-show" onClick={() => setHidden(null)}>Show the cards to choose from ({shownOffTable.length})</button>
   }
   const whose = (o: ObjectView) => (o.owner === view.viewer ? 'your' : `${view.players.find((p) => p.id === o.owner)?.name ?? 'their'}'s`)
   return (
@@ -147,7 +159,7 @@ export function ChoiceTray() {
         <button className="link" onClick={() => setHidden(prompt.seq)} title="Hide these to see the table">hide</button>
       </div>
       <div className="choice-tray-cards">
-        {offTable.map((o) => (
+        {shownOffTable.map((o) => (
           <div key={o.id} className="choice-tray-card">
             <CardSlot object={o} width={width} />
             <div className="choice-tray-zone">{o.zone === 'Library' ? `top of ${whose(o)} library` : `${whose(o)} ${o.zone.toLowerCase()}`}</div>

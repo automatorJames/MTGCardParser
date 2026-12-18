@@ -497,6 +497,8 @@ public static class ManaPayment
                 }
                 // "Add {c}. If you control an urza's mine and an urza's power-plant, add {c}{c}{c} instead" (Urza's Tower): the mana
                 // the condition gives now.
+                if (effect is Sequence { Steps: [AddMana baseMana, Conditional { Then: Instead { Effect: AddMana insteadMana } } cond] })
+                    effect = Conditions.Evaluate(cond.If, EffectContext.Snapshot(state, player, obj.Id)) == true ? insteadMana : baseMana;
                 if ((effect is Sequence { Steps: [Conditional single] } ? single : effect) is Conditional { Then: AddMana then, Else: AddMana otherwise } choice)
                     effect = Conditions.Evaluate(choice.If, EffectContext.Snapshot(state, player, obj.Id)) == true ? then : otherwise;
                 // "Add {u}. Spend this mana only to …" written as one ability: its mana, where the restriction allows.
@@ -914,8 +916,9 @@ public static class ManaPayment
         // land not yet animated after the painless lands (a Conclave whose animation is on the stack, kept to attack).
         // Delve exiles the graveyard before lands are tapped (Murderous Cut with a full graveyard leaves the lands up), but
         // cards that do something from there (flashback, escape, unearth) are kept behind the lands.
+        // Mana creatures (Creeping Peeper, Llanowar Elves) go after painless lands so they stay untapped to attack or block.
         sources = sources.OrderBy(x => x.Snow).ThenBy(x => !x.Delve ? 1 : WorksFromTheGraveyard(state, x.Id) ? 2 : 0).ThenBy(x => x.Costly).ThenBy(x => x.Animated).ThenBy(x => purpose?.Activating?.Id == x.Id)
-            .ThenBy(Hurts).ThenBy(x => CreatureLand(state, x.Id)).ToImmutableList();
+            .ThenBy(Hurts).ThenBy(x => state.Object(x.Id) is { } obj && Characteristics.Of(state, obj).IsCreature).ThenBy(x => CreatureLand(state, x.Id)).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
             return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;
         var used = new bool[sources.Count];
@@ -980,7 +983,9 @@ public static class ManaPayment
     {
         // (Mystic Gate taps for {c} too: used as a filter, it isn't also one of the sources; each of its mixes is a filter of its own, one at a time.)
         // (Those that make more than they cost, or a color the cost asks for, before converters to colors it doesn't.)
-        var wanted = Requirements(cost).SelectMany(r => r).OfType<Color>().ToHashSet();
+        // Generic symbols accept every color. Counting those as wanted fills the six options with Grotto's
+        // five colors and Prism's white, leaving no way to filter through Prism for Moment's Peace ({2}{G}).
+        var wanted = cost.Colored.Keys.Concat(cost.Hybrid.SelectMany(x => x)).ToHashSet();
         var filters = FilterSources(state, player).OrderByDescending(f => f.Total > f.Input.ManaValue || f.Mixed.Any(m => m is { } c && wanted.Contains(c))).Take(6).ToList();
         if (filters.Count == 0)
             return null;
@@ -1075,6 +1080,19 @@ public static class ManaPayment
                     continue;
                 if (ability.Costs.OfType<PayMana>().FirstOrDefault() is not { } pay)
                     continue;
+                // "{1}, {t}: add one mana of any color" (Prophetic Prism, Shimmering Grotto): filters colorless/off-color
+                // mana into any single color.
+                if (ability.Effect is AddMana { Options: [ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: null or Fixed { Value: 1 } }] })
+                {
+                    var anyInput = ManaCost.Parse(string.Concat(pay.Symbols));
+                    if (!anyInput.HasAlternatives && anyInput.Snow == 0 && anyInput.ManaValue <= 1)
+                    {
+                        foreach (var color in Colors.All)
+                            yield return new Source(obj.Id, [color], 1, Mixed: [color], Input: anyInput, AbilityIndex: index, Untapped: untapped);
+                        break;
+                    }
+                    continue;
+                }
                 // "Add {w}{w}, {w}{u}, or {u}{u}" (Mystic Gate): each mix.
                 if (ability.Effect is not AddMana { Options: { Count: > 0 } options } || !options.All(o => o is ManaAmount { Count: null }))
                     continue;

@@ -77,6 +77,19 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
     }
 
     [Fact]
+    public void The_only_legal_discard_from_a_revealed_hand_still_prompts()
+    {
+        var (game, _, _, _, _) = ShelteredByGhosts();
+        var creature = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P1, Zone.Hand);
+        var land = Put(game, corpus.Catalog.Definition("Plains"), P1, Zone.Hand);
+        game.Emit(new Revealed([creature, land], P0));
+        var discard = new ChooseTargets(P0, "Choose cards", [TargetRef.Of(creature)], 1, 1);
+        Assert.False(TargetWording.AutoPick(game.State, discard));
+        Assert.True(ViewProjector.Visible(game.State, game.State.Object(land), P0));
+        Assert.True(TargetWording.AutoPick(game.State, discard with { Player = P1 }));
+    }
+
+    [Fact]
     public void Any_target_is_worded_as_the_card_says()
     {
         // Shock's "any target" read "Choose an any to deal damage to".

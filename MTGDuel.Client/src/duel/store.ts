@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import { createStore, useStore, type StoreApi } from 'zustand'
+import { sortingOf } from './sorting.ts'
 import type { DuelTransport } from './transport'
 import type {
   ActionOption, AssistantState, BlockOption, LogLine, MatchStatus, ObjectView, PassMode, PlayerView, PromptView, SeatView, StopSettings, Step, TargetView,
@@ -312,8 +313,10 @@ export function createDuelStore(transport: DuelTransport) {
       const selected = current.selected.some((x) => sameTarget(x, target))
         ? current.selected.filter((x) => !sameTarget(x, target))
         : [...current.selected, target]
-      // A single target is answered as soon as it's picked.
-      if (prompt.max === 1 && prompt.min === 1 && selected.length === 1) answer({ targets: selected })
+      // Submit as soon as the selection reaches the maximum (including "up to" prompts), except for sorting prompts
+      // (scry/surveil) where putting all cards away is still confirmed with Done.
+      const auto = prompt.kind === 'targets' ? !sortingOf(prompt.text) : prompt.max === 1 && prompt.min === 1
+      if (auto && prompt.max > 0 && selected.length === prompt.max) answer({ targets: selected })
       else if (selected.length <= prompt.max) ui({ selected })
     },
 

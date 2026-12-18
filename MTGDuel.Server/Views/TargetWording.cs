@@ -26,6 +26,11 @@ public static class TargetWording
         return $"Choose {count}{what}{(purpose is null ? "" : " to " + purpose)}";
     }
 
+    /// <summary>Even a single legal discard from the opponent's hand (Cracked Skull) must let the player see the hand.</summary>
+    public static bool AutoPick(GameState state, ChooseTargets targets) =>
+        targets.Candidates.Count > 0 && targets.Min >= targets.Candidates.Count && (!targets.Cancelable || Obvious(targets))
+        && !targets.Candidates.Any(c => c.Object is { } id && state.Object(id) is { Zone: MTGEngine.Core.Zone.Hand } card && card.Owner != targets.Player);
+
     /// <summary>
     /// Whether the one legal target is the one the player meant: there's exactly one, it must be chosen, and the card
     /// says whose it is ("enchant creature you control", "target permanent an opponent controls"), so no other was ever

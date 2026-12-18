@@ -1,22 +1,22 @@
 # Playtest-driven engine rounds: how to continue
 
-This is the loop that produced engine rounds 971–976 (see HANDOFF.md line 3 for what each round fixed). Subagents play real games against the Search bot and file bug reports. You fix the reports as an "engine round", commit, publish, and start the next batch. Last state: **round 976 committed (9df7463b) and published; batch 975 fully addressed; next batch is 976, next round is 977.**
+**Round 978 is complete. Start batch 978 for engine round 979.** All five batch 977 games finished. Their nine reports and five user reports were handled in round 978. No batch 978 games have started. Round 980 is the next checkpoint against round 970. See HANDOFF.md line 3 for the history.
 
 ## The loop
 
-1. **Start a batch** (seed = batch number, e.g. 976):
-   `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/playtest/start_batch.py 976`
+1. **Start a batch** (seed = batch number, e.g. 978):
+   `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/playtest/start_batch.py 978`
    It prints five match ids. Launch one background subagent per match (model: sonnet) with the prompt it prints, naming that match's prompt file. Five games run in parallel; each takes 3–15 minutes.
 2. **As each agent reports**, stop its match: `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/playtest/run_game.py --stop <match>`. Stop a match only after its own agent has reported.
 3. **Triage each report.** Reports are in `%LocalAppData%/MTGDuel/reports/<stamp>-<match>-g1-tN.json` (skip `*.log.jsonl`). Game logs are in `%LocalAppData%/MTGDuel/games/*-<match>-g1.jsonl`; read the `events` and `decision` rows with a short Python script to confirm what happened.
    - Confirm against the card's lowered IR: `grep -m1 '"Name":"Card"' C:/Users/James/source/forge-study/lower-r15/rules.jsonl`.
    - Agents' unfiled "suspicions" are worth a look too. Several real bugs came from them, and from reading the logs yourself.
    - Leave genuine judgement calls open (close strategic choices, "maybe it wanted to re-trigger X").
-4. **Fix the reports as round N** (next: 977). Each fix gets a test in `MTGEngine.Tests/EngineRoundNineHundredSeventySevenTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredSeventySixTests.cs`.
+4. **Fix the reports as round N** (next: 979). Each fix gets a test in `MTGEngine.Tests/EngineRoundNineHundredSeventyNineTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredSeventyEightTests.cs`.
    - Cards a test needs must be in the fixture set: `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/add_test_cards.py C:/Users/James/source/forge-study/lower-r15/rules.jsonl "Card A" "Card B"`. It rewrites the whole `MTGEngine.Tests/Cards/cards.jsonl`; always feed it lower-r15.
    - Prove a test catches the bug: revert the fix temporarily, watch it fail, then restore.
-   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundNineHundredSeventySeven"`.
-   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,038 / 193 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
+   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundNineHundredSeventyNine"`.
+   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,053 / 195 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
 5. **Wait until every game in the batch has reported**, then commit and publish:
    - Append a "; round N: …" clause to the long sentence on **line 3 of HANDOFF.md**. Write it in the same plain style: the rule as it now works, then the card in parentheses.
    - Commit straight to master with a one-paragraph, unwrapped message: `Engine round N, from Sonnet subagent playtests: … (X tests)`. Push.
@@ -64,6 +64,9 @@ Compare each with its `-r970` counterpart, and look into any regressions.
 - **Budget:** playtests cost real money (the user set a budget of about $100). Keep to five games per batch.
 
 ## Open items carried over
+
+- **User interface request still open** (`20261218-145231-7cb3d3e383-g1-t12.json`). The user wants graphical ordering for simultaneous triggers, with a default order and a way to rewind and change it. Round 978 leaves this request open.
+- **Unfiled observations from batch 977** worth checking against match `113ffbb0e9` include the Glowspore Shaman prompt quoting mill reminder text (#348) and the Eldrazi Spawn token label reading "Spawn Eldrazi" (#467).
 
 - **Bot reports left open as judgement calls:** Skymarch Bloodletter attacking into an untapped blocker, Drown in the Loch on Search's own Shark (re-triggers Shark Typhoon), and Pernicious Deed at X=0.
 - **Dryad Arbor / Green Sun's Zenith** (color indicators): waiting on the user's OK to add color indicators from the Scryfall bulk file. Don't do it unasked.

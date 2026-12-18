@@ -54,9 +54,9 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
       <div className="player-name">{player.name}</div>
       <div className="player-zones">
         <span title="Library">📚 {player.libraryCount}</span>
-        {/* Debug: the bot's hand can be looked at, to see what it was holding when it decided. */}
-        {debug && !me && actions.transport.interactive
-          ? <button title="Debug: peek at this hand" onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Hand' }) }}>✋ {player.hand.length}</button>
+        {/* Opponent's hand can be opened whenever cards in it are revealed (or in debug mode to peek). */}
+        {!me && ((debug && actions.transport.interactive) || player.hand.some((id) => view?.objects.some((o) => o.id === id && !o.hidden)))
+          ? <button title={debug && actions.transport.interactive ? 'Debug: peek at this hand' : 'View revealed cards in hand'} onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Hand' }) }}>✋ {player.hand.length}</button>
           : <span title="Hand">✋ {player.hand.length}</span>}
         <button title="Graveyard" onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Graveyard' }) }}>🪦 {player.graveyard.length}</button>
         <button title="Exile" onClick={(e) => { e.stopPropagation(); actions.openZone({ player: player.id, zone: 'Exile' }) }}>⛔ {player.exile.length}</button>

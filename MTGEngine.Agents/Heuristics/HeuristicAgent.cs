@@ -50,7 +50,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // nonland permanent left).
             YesNo when Restraint.CopyFindsNothing(state, decision.Player) => new DecisionResponse(Yes: false),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
-            ChooseOne name when nameCards && name.Prompt.EndsWith("CardName") && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
+            ChooseOne name when nameCards && (name.Prompt.EndsWith("CardName") || name.AnyName is not null) && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
             ChooseOne color when color.Prompt == "Choose a Color" && ShieldColor(state, color) is { } shield => DecisionResponse.Choose(shield),
             ChooseOne guard when guard.Prompt == "Choose what to have protection from" => DecisionResponse.Choose(GuardAgainst(state, guard)),
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
@@ -466,20 +466,31 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                     needed.UnionWith(hybrid);
             }
         var have = new HashSet<Color>();
+        var urzaOnBoard = new HashSet<string>();
+        static string TronPiece(CardDefinition land) => land.Subtypes.Contains(UrzaType)
+            ? land.Subtypes.FirstOrDefault(s => s is "Mine" or "PowerPlant" or "Tower") : null;
         foreach (var obj in state.Battlefield)
             if (obj.Controller == me && obj.Card.IsLand)
+            {
                 have.UnionWith(ColorsOf(obj.Card));
+                if (TronPiece(obj.Card) is { } part)
+                    urzaOnBoard.Add(part);
+            }
         return land =>
         {
             if (scaling && ScalesWith(land) is { } types
                 && state.Battlefield.Count(x => x.Controller == me && Characteristics.Of(state, x).Types.Any(types.Contains)) < 2)
                 return 0;
             var colors = ColorsOf(land).Distinct().ToList();
+            // Crop Rotation and Expedition Map should find a missing Urza's land before a third Shimmering Grotto.
+            var tronBonus = TronPiece(land) is { } piece && !urzaOnBoard.Contains(piece)
+                ? (urzaOnBoard.Count > 0 ? 6 : 2) : 0;
             return 4 * colors.Count(x => needed.Contains(x) && !have.Contains(x)) + colors.Count(needed.Contains) + (LandColors(land).MakesMana ? 0.5 : 0)
-                + (plenty && land.Abilities.Any(a => CardRoles.Animation(a) is not null) ? 1 : 0);
+                + (plenty && land.Abilities.Any(a => CardRoles.Animation(a) is not null) ? 1 : 0) + tronBonus;
         };
     }
 
+    static readonly string UrzaType = CardDefinition.Normalize("Urza's");
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, Tuple<Color[], bool>> _landColors = new();
 
     /// <summary>The colours a land's mana abilities make (its basic land types' too), and whether it makes any mana at all.</summary>
@@ -489,22 +500,29 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             var colors = new HashSet<Color>(c.Subtypes.Select(Colors.OfBasicLandType).OfType<Color>());
             var makesMana = colors.Count > 0;
-            foreach (var add in c.Abilities.SelectMany(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a)).OfType<AddMana>())
+            // Filter abilities ("{1}, {t}: add one mana of any color", Shimmering Grotto) don't add a color source on
+            // their own, so don't score them as a 5-color land ahead of real duals or Tron pieces.
+            foreach (var ability in c.Abilities)
             {
-                makesMana = true;
-                foreach (var option in add.Options)
-                    switch (option)
-                    {
-                        case ManaAmount amount:
-                            colors.UnionWith(amount.Symbols.Select(s => Colors.OfSymbol(s.Trim('{', '}'))).OfType<Color>());
-                            break;
-                        case ManaChoice { Choice: "AnyColor" }:
-                            colors.UnionWith(Colors.All);
-                            break;
-                        case ManaChoice { Among: { } among }:
-                            colors.UnionWith(among.Select(s => Colors.OfSymbol(s.Trim('{', '}')) ?? Colors.OfName(s)).OfType<Color>());
-                            break;
-                    }
+                if (ability is ActivatedAbility activated && activated.Costs.Any(cost => cost is PayMana))
+                    continue;
+                foreach (var add in MTGRulesIR.Lowering.NodeWalker.Nodes(ability).OfType<AddMana>())
+                {
+                    makesMana = true;
+                    foreach (var option in add.Options)
+                        switch (option)
+                        {
+                            case ManaAmount amount:
+                                colors.UnionWith(amount.Symbols.Select(s => Colors.OfSymbol(s.Trim('{', '}'))).OfType<Color>());
+                                break;
+                            case ManaChoice { Choice: "AnyColor" }:
+                                colors.UnionWith(Colors.All);
+                                break;
+                            case ManaChoice { Among: { } among }:
+                                colors.UnionWith(among.Select(s => Colors.OfSymbol(s.Trim('{', '}')) ?? Colors.OfName(s)).OfType<Color>());
+                                break;
+                        }
+                }
             }
             return Tuple.Create(colors.ToArray(), makesMana);
         });
@@ -703,6 +721,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (state.Player(target).Hand.Select(state.Object).Where(x => x is not null && !x.Card.IsLand && x.IsKnownTo(me))
             .OrderByDescending(x => x.Card.ManaCost.ManaValue).Select(x => IndexOf(x.Card)).FirstOrDefault(i => i is not null) is { } known)
             return known;
+        // Prefer an opponent's live creature on the battlefield (Runed Halo naming Benalish Marshal over a card in the graveyard or its own deck).
+        if (state.Battlefield.Where(x => x.Controller == target && !x.IsToken && !x.FaceDown && Characteristics.Of(state, x).IsCreature)
+            .OrderByDescending(x => Characteristics.Of(state, x).Power).Select(x => IndexOf(x.Card)).FirstOrDefault(i => i is not null) is { } threat)
+            return threat;
         if (state.Objects.Values.Where(x => x.Owner == target && !x.IsToken && !x.FaceDown && !x.Card.IsLand && x.Zone is Core.Zone.Battlefield or Core.Zone.Graveyard or Core.Zone.Exile or Core.Zone.Stack)
             .GroupBy(x => x.Card.Name).OrderByDescending(g => g.Count()).Select(g => IndexOf(g.First().Card)).FirstOrDefault(i => i is not null) is { } seen)
             return seen;

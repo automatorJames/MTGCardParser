@@ -2303,11 +2303,15 @@ public static class Interpreter
             case Discard discard:
             {
                 var players = Resolver.Players(discard.Player, ctx);
+                // Each player discards (Liliana [+2]): choose in turn order, active player first, before any
+                // of the chosen cards are visible in a graveyard.
+                if (players.Count > 1)
+                    players = state.TurnOrderFrom(state.ActivePlayer).Where(players.Contains).ToImmutableList();
                 var all = discard.Count is Special { Kind: "All" };
                 // "Discard up to two cards", "discards any number of cards": as many as the player likes.
                 var upTo = discard.UpTo || discard.Count is Special { Kind: "AnyNumber" };
                 var count = all || discard.Count is Special { Kind: "AnyNumber" } ? int.MaxValue : Quantities.Evaluate(discard.Count, ctx) ?? 1;
-                List<TargetRef> affected = [];
+                List<(PlayerId Player, List<ObjectId> Cards)> pending = [];
                 foreach (var player in players)
                 {
                     // "Draw three cards, then discard one of them": of those the step before drew.
@@ -2331,12 +2335,15 @@ public static class Interpreter
                         chosen = hand.OrderBy(_ => game.Rng.Next()).Take(take);
                     else
                         chosen = game.Decide(new ChooseTargets(player, "Discard", hand.Select(TargetRef.Of).ToImmutableList(), take, take)).Targets?.Where(x => x.IsObject).Select(x => x.Object.Value).Take(take) ?? hand.Take(take);
-                    foreach (var id in chosen.ToList())
+                    pending.Add((player, chosen.ToList()));
+                }
+                List<TargetRef> affected = [];
+                foreach (var (player, cards) in pending)
+                    foreach (var id in cards)
                     {
                         game.Discard(player, id, ctx.Controller);
                         affected.Add(TargetRef.Of(id));
                     }
-                }
                 return ctx with { Affected = affected.ToImmutableList(), LastAmount = affected.Count };
             }
 
