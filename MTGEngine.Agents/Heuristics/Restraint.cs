@@ -320,6 +320,33 @@ public static class Restraint
             && (mine || x.Card.IsInstant || x.Card.Keywords.Contains("Flash"))).Sum(x => x.Card.ManaCost.ManaValue) > untapped;
     }
 
+    /// <summary>
+    /// A mode that can be chosen but would do nothing for the player: "target player sacrifices an enchantment" with no
+    /// opponent controlling one, "target creature you control fights target creature you don't control" with no creature of
+    /// its own able to kill one of theirs (Search's Dromoka's Command fought its 2/2 into a 6/6 beside the sacrifice of an
+    /// enchantment the opponent didn't have).
+    /// </summary>
+    public static bool DeadMode(GameState state, PlayerId me, Effect mode, ObjectId? source)
+    {
+        var opponents = state.OpponentsOf(me).ToHashSet();
+        switch (mode)
+        {
+            case Sacrifice { Player: PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent or PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.EachPlayer }, Objects: ObjectSelector { Filter: { } filter } }:
+            {
+                var plain = filter with { With = filter.With?.Where(x => x is not ChosenBy).ToList() };
+                return !state.Battlefield.Any(x => opponents.Contains(x.Controller) && Filters.Matches(state, plain, x, x.Controller, source));
+            }
+            case Fight { Fighter: ObjectSelector { Quantifier: Quantifier.Target }, Opponent: ObjectSelector { Quantifier: Quantifier.Target } }:
+            {
+                var theirs = state.Battlefield.Where(x => opponents.Contains(x.Controller)).Select(x => Characteristics.Of(state, x)).Where(x => x.IsCreature).ToList();
+                var mine = state.Battlefield.Where(x => x.Controller == me).Select(x => Characteristics.Of(state, x)).Where(x => x.IsCreature).ToList();
+                return theirs.Count > 0 && !mine.Any(m => theirs.Any(t => m.Power >= t.Toughness));
+            }
+            default:
+                return false;
+        }
+    }
+
     public static bool Pointless(GameState state, PlayerId me, ActivateAbility action)
     {
         if (state.Object(action.Source) is not { } source)
@@ -338,6 +365,12 @@ public static class Restraint
         // "Tap target artifact, creature, or land" (Icy Manipulator) in its own second main phase or end step: whatever it taps
         // untaps before it could matter (Search tapped the opponent's Watery Grave in its main 2).
         if (effect is Tap { Objects: ObjectSelector { Quantifier: Quantifier.Target } } && state.ActivePlayer == me && state.Step is Step.Main2 or Step.End)
+            return true;
+        // "Sacrifice a food: return this card from your graveyard to the battlefield" (Cauldron Familiar) with that already on
+        // the stack: the second finds the card gone (Search sacrificed two Foods for one return).
+        if (source.Zone != Zone.Battlefield && effect is ChangeZone { Objects: var moved }
+            && (moved is Self || moved is ObjectSelector { Filter.With: { } self } && self.Any(x => x is Related { Relation: Relation.Is, To: Self }))
+            && state.Stack.Any(x => x.Source == source.Id && x.Kind == StackKind.Activated))
             return true;
         // "You may put a creature card with mana value equal to the number of charge counters on this artifact from your hand
         // onto the battlefield" (Aether Vial) with no such card in hand: tapped for nothing.

@@ -1511,6 +1511,15 @@ public static class Interpreter
                 if (create.Token is TokenCopy copy)
                 {
                     var originals = copy.Of is Self ? (ctx.Source is { } own ? [own] : []) : Resolver.Objects(copy.Of, ctx);
+                    // "A token that's a copy of a nonlegendary enchantment you control" (Calix, Guided by Fate): one of them, the
+                    // controller's choice (all three were copied).
+                    if (copy.Of is ObjectSelector { Quantifier: Quantifier.Any, Count: null or Fixed { Value: 1 } } && originals.Count > 1
+                        && originals.All(x => state.Object(x) is { Zone: Zone.Battlefield }))
+                    {
+                        var copyable = originals.Select(TargetRef.Of).ToImmutableList();
+                        var chosen = game.Decide(new ChooseTargets(ctx.Controller, "Choose what the token copies", copyable, 1, 1, ctx.Source)).Targets?.FirstOrDefault(copyable.Contains) is { IsObject: true } pick ? pick : copyable[0];
+                        originals = [chosen.Object.Value];
+                    }
                     List<TargetRef> copies = [];
                     foreach (var creator in creators)
                     // "Create a token that's a copy of it" of a token that has died and ceased to exist: of it as it last existed.

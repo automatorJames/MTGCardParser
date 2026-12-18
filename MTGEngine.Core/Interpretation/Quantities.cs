@@ -92,6 +92,10 @@ public static class Quantities
             case Variable { Name: "X" or "x" }:
                 return ctx.X;
             // "For each creature it devoured": counted as it entered (Game.EnterBattlefield).
+            // "The amount of mana spent to cast this creature" read as a count of mana spent (Mockingbird's copy was limited to
+            // mana value 0, and no creature was offered).
+            case CountOf { Of: ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.ManaSpent) }], With: null or { Count: 0 }, Qualifiers: null or { Count: 0 }, Controller: null } } }:
+                return Evaluate(new AmountOfManaSpent(new Self()), ctx);
             case CountOf { Of: ObjectSelector { Filter.With: { } eaten } eatenOf } when eaten.OfType<Related>().Any(r => r.Relation == Relation.DevouredBy):
             {
                 if (ctx.Source is not { } devourer || ctx.State.Object(devourer) is not { } eater)
@@ -1075,7 +1079,10 @@ public static class Conditions
                     return kind.Object is ObjectSelector { Quantifier: Quantifier.Those or Quantifier.Attached or Quantifier.Count } or ObjectSelector { Filter.Zone: not null } or Reference ? kind.Negated : null;
                 var holds = objects.All(obj =>
                 {
-                    var traits = Characteristics.Of(state, obj);
+                    // "Reveal target face-down permanent. If it's a creature card, …" (Hauntwoods Shrieker): the card it is, not the
+                    // 2/2 it's shown as (a manifested Go for the Throat was turned face up).
+                    var traits = obj is { FaceDown: true, Zone: Zone.Battlefield } && kind.Kinds.Any(k => k.Vocabulary == "CardType")
+                        ? Characteristics.Of(state, obj with { FaceDown = false }) : Characteristics.Of(state, obj);
                     // "If that card has the chosen name" of a card in a hand or library: what else is asked is asked of a card (or of a spell on the stack).
                     var asked = kind.Qualified is { Kinds: null } && obj.Zone != Zone.Battlefield
                         ? kind.Qualified with { Kinds = [new Term(obj.Zone == Zone.Stack ? nameof(ObjectKind.Spell) : nameof(ObjectKind.Card), nameof(ObjectKind))] }

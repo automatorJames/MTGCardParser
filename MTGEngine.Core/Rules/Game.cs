@@ -542,6 +542,9 @@ public sealed partial class Game
     /// <summary>The steps of the turn being played, in order; additional phases are inserted as effects add them.</summary>
     List<Step> _turnSteps;
     int _stepIndex;
+
+    /// <summary>The first-strike combat damage step is over: the next combat damage step deals the regular damage.</summary>
+    bool _regularDamageNext;
     bool _turnEnding;
 
     /// <summary>"End the turn": what's on the stack is exiled, and the turn jumps to its cleanup step.</summary>
@@ -630,6 +633,7 @@ public sealed partial class Game
 
         _turnSteps = [.. Enum.GetValues<Step>()];
         _turnEnding = false;
+        _regularDamageNext = false;
         PlaySteps(0);
     }
 
@@ -870,7 +874,17 @@ public sealed partial class Game
                 return;
 
             case Step.CombatDamage:
-                CombatDamage();
+                if (_regularDamageNext)
+                {
+                    _regularDamageNext = false;
+                    CombatDamage(regular: true);
+                }
+                else if (CombatDamage(separate: _turnSteps is not null))
+                {
+                    // The second combat damage step, for the regular damage.
+                    _regularDamageNext = true;
+                    _turnSteps.Insert(_stepIndex + 1, Step.CombatDamage);
+                }
                 Priority();
                 return;
 
@@ -1464,7 +1478,10 @@ public sealed partial class Game
                             continue;
                         if (!TargetsAvailableForSomeX(activated, obj, player))
                             continue;
-                        actions.Add(new ActivateAbility(obj.Id, index, Interpreter.Printed(activated.Effect)?.TrimEnd('.') ?? Interpreter.Describe(activated.Effect)));
+                        // Crew N by its keyword: Voyager Glidecar's crew 1 read "Animate" beside its own animating ability, and was taken for that.
+                        actions.Add(new ActivateAbility(obj.Id, index, activated.Costs is [TapCreaturesWithPower { Power: var crew, Saddle: var saddle }] && Interpreter.Printed(activated.Effect) is null
+                            ? $"{(saddle ? "Saddle" : "Crew")} {crew}"
+                            : Interpreter.Printed(activated.Effect)?.TrimEnd('.') ?? Interpreter.Describe(activated.Effect)));
                         break;
                     case LoyaltyAbility loyalty when obj.Controller == player:
                     {
@@ -1637,7 +1654,8 @@ public sealed partial class Game
                 break;
             // "Choose up to one —" (Dreamshackle Geist): none at all is a choice too, offered last.
             var none = min == 0 && i == 0;
-            var pick = Decide(new ChooseOne(modeChooser, "Choose a mode", [.. remaining.Select(m => options[m]), .. none ? [NoMode] : Array.Empty<string>()])).Index;
+            var pick = Decide(new ChooseOne(modeChooser, "Choose a mode", [.. remaining.Select(m => options[m]), .. none ? [NoMode] : Array.Empty<string>()])
+            { Modes = [.. remaining.Select(m => modal.Modes[m].Effect)], ModeSource = source }).Index;
             if (none && pick == remaining.Count)
                 break;
             chosen.Add(remaining[Math.Clamp(pick, 0, remaining.Count - 1)]);

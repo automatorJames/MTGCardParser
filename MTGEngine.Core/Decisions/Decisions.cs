@@ -54,6 +54,11 @@ public sealed record ChooseOne(PlayerId Player, string Prompt, ImmutableList<str
     /// <see cref="ChooseOne.Options"/> being only those the player has seen. Null for a choice among the options alone.
     /// </summary>
     public string AnyName { get; init; }
+
+    /// <summary>"Choose a mode": what each option does, in order (none for "no mode"), and the spell or ability's source.</summary>
+    public ImmutableList<MTGRulesIR.Model.Effect> Modes { get; init; }
+
+    public ObjectId? ModeSource { get; init; }
 }
 
 /// <summary>A number: X, or how much to pay.</summary>

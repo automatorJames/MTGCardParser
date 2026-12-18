@@ -681,26 +681,37 @@ public sealed partial class Game
         return true;
     }
 
-    void CombatDamage()
+    /// <summary>
+    /// The combat damage step's damage. With first strike about, the first of two combat damage steps (510.4) deals only
+    /// first-strike damage and answers true: the regular damage gets a step of its own, after players have had priority
+    /// (Kokusho's trigger, from dying to Glissa Sunslayer's first strike, resolved only after the rest of the damage).
+    /// <paramref name="regular"/>: that second step. <paramref name="separate"/>: false where there's no turn to add a step
+    /// to, and both are dealt here.
+    /// </summary>
+    bool CombatDamage(bool regular = false, bool separate = false)
     {
         // A face-down creature that would assign combat damage or be dealt it is turned face up first (Unmask): its real power assigns.
         Unmask(State.Battlefield.Where(x => x.FaceDown && (x.Attacking || x.Blocking is not null)).Select(x => (ObjectId?)x.Id));
         var attackers = State.Battlefield.Where(x => x.Attacking).ToList();
-        if (attackers.Count == 0)
-            return;
+        if (attackers.Count == 0 && !regular)
+            return false;
 
         bool HasFirstStrike(GameObject obj) => Characteristics.Of(State, obj).HasKeyword("FirstStrike") || Characteristics.Of(State, obj).HasKeyword("DoubleStrike");
         var anyFirstStrike = State.Battlefield.Any(x => (x.Attacking || x.Blocking is not null) && HasFirstStrike(x));
 
-        if (anyFirstStrike)
+        if (anyFirstStrike && !regular)
         {
             DealCombatDamage(first: true);
+            if (separate)
+                return true;
             CheckStateAndTriggers();
             if (State.Over)
-                return;
+                return false;
         }
 
-        DealCombatDamage(first: false);
+        if (attackers.Count > 0 || State.Battlefield.Any(x => x.Attacking))
+            DealCombatDamage(first: false);
+        return false;
     }
 
     /// <summary>

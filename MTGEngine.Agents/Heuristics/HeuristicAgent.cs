@@ -59,6 +59,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // "Choose a creature type" (Distant Melody, a lord, Cavern of Souls): its own most common, not one at random (Zombie
             // named with ten Elves out, drawing nothing).
             ChooseOne kind when kind.Prompt == "Choose a CreatureType" && kind.Options.Count > 0 => DecisionResponse.Choose(MostOwnType(state, decision.Player, kind.Options)),
+            // A mode that does nothing isn't picked while another would do something.
+            ChooseOne { Modes: { Count: > 0 } modes } moded when Enumerable.Range(0, modes.Count).Where(m => !Restraint.DeadMode(state, decision.Player, modes[m], moded.ModeSource)).ToList() is { Count: > 0 } live
+                && live.Count < moded.Options.Count => DecisionResponse.Choose(live[_rng.Next(live.Count)]),
             ChooseOne one => DecisionResponse.Choose(_rng.Next(one.Options.Count)),
             ChooseNumber number => new DecisionResponse(Number: number.Max),
             _ => new DecisionResponse(),

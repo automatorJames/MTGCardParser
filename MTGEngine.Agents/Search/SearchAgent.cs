@@ -258,11 +258,17 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         if (probe is null)
             return [new Plan(action)];
         if (probe.Modes is { Options.Count: > 1 } modes)
-            return modes.Options.Take(4).SelectMany((text, mode) => Run(game, choose, action, mode) is { } moded
-                ? WithTargets(action, moded).Select(x => x with { Mode = mode, ModeText = text })
-                : [new Plan(action, Mode: mode, ModeText: text)]).ToList();
+            return modes.Options.Select((text, mode) => (text, mode)).Where(x => LiveMode(probe, modes, x.mode)).Take(4).SelectMany(x => Run(game, choose, action, x.mode) is { } moded
+                ? WithTargets(action, moded).Select(p => p with { Mode = x.mode, ModeText = x.text })
+                : [new Plan(action, Mode: x.mode, ModeText: x.text)]).ToList();
         return WithTargets(action, probe);
     }
+
+    /// <summary>A mode worth trying: one that would do something, or any while none would.</summary>
+    static bool LiveMode(Probe probe, ChooseOne modes, int mode) =>
+        modes.Modes is not { Count: > 0 } effects || mode >= effects.Count
+        || !Heuristics.Restraint.DeadMode(probe.State, modes.Player, effects[mode], modes.ModeSource)
+        || effects.All(x => Heuristics.Restraint.DeadMode(probe.State, modes.Player, x, modes.ModeSource));
 
     /// <summary>One candidate for each of the likeliest targets the probe found, or the action alone when it found no choice of target.</summary>
     List<Plan> WithTargets(int action, Probe probe)
