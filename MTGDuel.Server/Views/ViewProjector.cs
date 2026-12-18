@@ -35,7 +35,8 @@ public static class ViewProjector
                 Mana(player.Pool),
                 player.LandsPlayedThisTurn,
                 player.Lost,
-                context.ClockOf(player.Id)));
+                context.ClockOf(player.Id),
+                player.Speed));
             foreach (var id in player.Hand.Concat(player.Graveyard).Concat(player.Exile).Concat(knownLibrary))
                 if (state.Object(id) is { } obj)
                     objects.Add(View(state, obj, viewer, context, revealAll));
@@ -150,7 +151,8 @@ public static class ViewProjector
             Skipped: context.Skipped.TryGetValue(obj.Id, out var skipped) ? skipped : null,
             Printing: obj.IsToken ? null : context.PrintingOf?.Invoke(obj.Owner, cardName),
             Holding: obj.Zone == Zone.Battlefield ? Holding(state, obj) : null,
-            Doors: obj.Zone == Zone.Battlefield ? Doors(obj) : null);
+            Doors: obj.Zone == Zone.Battlefield ? Doors(obj) : null,
+            AttackTarget: obj.Attacking && Game.AttackTargetOf(state, obj) is { } at ? Target(at) : null);
     }
 
     /// <summary>

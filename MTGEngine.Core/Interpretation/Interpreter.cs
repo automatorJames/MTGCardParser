@@ -4989,7 +4989,7 @@ public static class Interpreter
             return false;
         if (ask is not null && !game.Decide(new YesNo(payer, ask)).Yes)
             return false;
-        var picked = options.Count == 1 ? options[0] : options[Math.Clamp(game.Decide(new ChooseOne(payer, "Choose a cost to pay", options.Select(x => Describe(KeywordAbilities.CostOf(x))).ToImmutableList())).Index, 0, options.Count - 1)];
+        var picked = options.Count == 1 ? options[0] : options[Math.Clamp(game.Decide(new ChooseOne(payer, "Choose a cost to pay", options.Select(Game.CostText).ToImmutableList())).Index, 0, options.Count - 1)];
         return PayCompound(game, payer, picked is CompoundCost compound ? compound : new CompoundCost([picked]), ctx, null);
     }
 
@@ -4997,7 +4997,25 @@ public static class Interpreter
         Printed(node) is { } line ? EffectPart(line)
         // "Surveil 1", "Scry 2" rather than the node's kind.
         : node is KeywordAction { Actions: { Count: > 0 } actions } ? string.Join(", ", actions.Select(a => a.Amount is Fixed { Value: var n } ? $"{a.Keyword} {n}" : a.Keyword))
+        // Granted pump abilities (Draconic Destiny's "{1}: this creature gets +1/+0 until end of turn") have no printed line of their own.
+        : node is Pump pump ? DescribePump(pump)
         : node?.GetType().Name ?? "nothing";
+
+    static string DescribePump(Pump pump)
+    {
+        var parts = new List<string>();
+        if (pump.Power is Fixed { Value: var p } && pump.Toughness is Fixed { Value: var t })
+        {
+            if (pump.Remove) (p, t) = (-p, -t);
+            parts.Add($"{(p >= 0 ? "+" : "")}{p}/{(t >= 0 ? "+" : "")}{t}");
+        }
+        if (pump.Keywords is { Count: > 0 } kws)
+            parts.Add((pump.Remove ? "loses " : "gains ") + string.Join(", ", kws.Select(k => k.Keyword.ToLowerInvariant())));
+        if (parts.Count == 0)
+            return "Pump";
+        var suffix = pump.Duration is UntilPhase { Phase.Phase: "EndOfTurn" } ? " until end of turn" : "";
+        return string.Join(" and ", parts) + suffix;
+    }
 
     /// <summary>
     /// The printed line of an activated or loyalty ability, noted on its effect as the card's lines are read

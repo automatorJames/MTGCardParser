@@ -34,7 +34,8 @@ public sealed record PlayerView(
     ManaView Pool,
     int LandsPlayedThisTurn,
     bool Lost,
-    ClockView Clock);
+    ClockView Clock,
+    int Speed = 0);
 
 public sealed record ManaView(int W, int U, int B, int R, int G, int C);
 
@@ -79,7 +80,8 @@ public sealed record ObjectView(
     IReadOnlyList<string> Skipped = null,
     string Printing = null,
     IReadOnlyList<int> Holding = null,
-    IReadOnlyList<bool> Doors = null);
+    IReadOnlyList<bool> Doors = null,
+    TargetView AttackTarget = null);
 
 public sealed record TargetView(int? Object, int? Player, int? Ability = null);
 

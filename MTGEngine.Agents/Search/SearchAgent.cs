@@ -143,7 +143,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         {
             case ChooseAttackers attackers when _attackPlan is { } plan && plan.Turn == state.Turn:
                 _attackPlan = null;
-                return DecisionResponse.Of(attackers.Candidates.Where(plan.Attackers.Contains));
+                return HeuristicAgent.AtPlaneswalkers(state, attackers, attackers.Candidates.Where(plan.Attackers.Contains).ToList());
             case ChooseBlockers blockers when _blockPlan is { } plan && plan.Turn == state.Turn:
                 _blockPlan = null;
                 return new DecisionResponse(Blocks: Legal(plan.Blocks, blockers));
@@ -532,7 +532,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             if (plan.Attackers is { } attack && !_attacked && decision is ChooseAttackers attackers && state.Turn == turn)
             {
                 _attacked = true;
-                return DecisionResponse.Of(attackers.Candidates.Where(attack.Contains));
+                return HeuristicAgent.AtPlaneswalkers(state, attackers, attackers.Candidates.Where(attack.Contains).ToList());
             }
             if (plan.Blocks is { } blocks && !_blocked && decision is ChooseBlockers blockers && state.Turn == turn)
             {
@@ -579,7 +579,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             if (options[i] is ActivateAbility pointless && Heuristics.Restraint.Pointless(state, state.Priority, pointless))
                 continue;
             if (Heuristics.Restraint.DecksItself(state, state.Priority, options[i]) || Heuristics.Restraint.DuplicateLegend(state, state.Priority, options[i])
-                || Heuristics.Restraint.FogForNothing(state, state.Priority, options[i]) || Heuristics.Restraint.HelpsOnlyThem(state, state.Priority, options[i]) || Heuristics.Restraint.CountersNothing(state, state.Priority, options[i]))
+                || Heuristics.Restraint.FogForNothing(state, state.Priority, options[i]) || Heuristics.Restraint.HelpsOnlyThem(state, state.Priority, options[i]) || Heuristics.Restraint.CountersNothing(state, state.Priority, options[i])
+                || Heuristics.Restraint.CounteredOnCast(state, state.Priority, options[i]))
                 continue;
             if (Heuristics.Restraint.RitualForNothing(state, state.Priority, options[i]) || Heuristics.Restraint.SacrificesForLife(state, state.Priority, options[i])
                 || Heuristics.Restraint.FindsNothing(state, state.Priority, options[i]))
@@ -591,7 +592,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 continue;
             if (holdTricks && i != _preferred && IsTrick(state, options[i]))
                 continue;
-            if (holdInstants && options[i] is CastSpell { } instant && state.Object(instant.Card) is { Card.IsInstant: true })
+            if (holdInstants && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true })
                 continue;
             // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).
             if (options[i] is CastSpell { } shield && state.Object(shield.Card) is { } shielding && Heuristics.Restraint.Shields(shielding.Card) && !Heuristics.Restraint.UnderThreat(state, state.Priority))
@@ -633,11 +634,15 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         return false;
     }
 
+    static CardDefinition CastFace(GameState state, CastSpell cast) =>
+        state.Object(cast.Card) is not { } obj ? null
+        : cast.Alternative == Game.BackFaceCast && obj.Card.Back is not null ? obj.Card.Back : obj.Card;
+
     /// <summary>Whether the action is a combat trick: a spell or an activated ability whose role is <see cref="Role.Trick"/>.</summary>
     static bool IsTrick(GameState state, LegalAction action) =>
         action switch
         {
-            CastSpell cast => state.Object(cast.Card) is { } card && CardRoles.Of(card.Card) == Role.Trick,
+            CastSpell cast => CastFace(state, cast) is { } face && CardRoles.Of(face) == Role.Trick,
             ActivateAbility a => state.Object(a.Source) is { } source && Characteristics.AbilitiesOf(state, source) is var abilities
                 && a.Index >= 0 && a.Index < abilities.Count && CardRoles.OfAbility(abilities[a.Index]) == Role.Trick,
             _ => false,

@@ -914,14 +914,17 @@ public static class Conditions
             }
             case WasAffectedThisWay affected:
             {
-                var pool = (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
+                var targets = ctx.Affected ?? ctx.Last ?? [];
+                var pool = targets.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
                 return affected.Object switch
                 {
+                    // "If a player is dealt damage this way, scry 1" (Play with Fire): match players in the affected targets.
+                    PlayerSelector players => Resolver.Players(players, ctx).Any(p => targets.Any(x => x.IsPlayer && x.Player == p)),
                     // "If a permanent's ability is countered this way, destroy that permanent", "if an ability of an artifact,
                     // creature, or planeswalker is countered this way, that permanent loses all abilities": the abilities
                     // the step before countered, by their sources, and "that permanent" is the source.
                     ObjectSelector { Filter: { Kinds: [{ Value: nameof(ObjectKind.Ability) }], With: [Related { Relation: Relation.AbilityOf, To: ObjectSelector source }] } } =>
-                        Bound(source, (ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsAbility).Select(x => AbilitySource(ctx, x.Ability.Value)).Where(x => x is not null).Distinct()
+                        Bound(source, targets.Where(x => x.IsAbility).Select(x => AbilitySource(ctx, x.Ability.Value)).Where(x => x is not null).Distinct()
                             .Where(x => Filters.Matches(state, source.Filter ?? new ObjectFilter(), x, ctx.Controller, ctx.Source, ctx: ctx)).ToList(), ctx).Count > 0,
                     // "If two nonland cards that share a color were milled this way": that many of them with one color (or type) in common.
                     ObjectSelector { Filter: { With: { } with } sharing, Count: var wanted } when with.OfType<ShareAspect>().FirstOrDefault() is { } share =>

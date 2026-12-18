@@ -622,6 +622,11 @@ public static class KeywordActions
                         ctx = ctx with { Last = suspects.Select(TargetRef.Of).ToImmutableList(), Affected = suspects.Select(TargetRef.Of).ToImmutableList() };
                     break;
                 }
+                // Start your engines! (702.179d): inherent triggered ability increases the active player's speed by 1.
+                case "IncreaseSpeed":
+                    if (game.State.Player(ctx.Controller) is { Speed: > 0 and < 4 } racer && racer.SpeedRaisedOnTurn != game.State.Turn)
+                        game.Emit(new SpeedChanged(ctx.Controller, racer.Speed + 1, game.State.Turn));
+                    break;
                 default:
                     handled = false;
                     game.Skip(keyword, $"keyword action {keyword.Keyword}");

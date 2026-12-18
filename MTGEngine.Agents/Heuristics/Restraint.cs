@@ -176,6 +176,36 @@ public static class Restraint
         return false;
     }
 
+    /// <summary>
+    /// A spell cast straight into an active on-board counter trigger (Chalice of the Void with charge counters equal
+    /// to the spell's mana value): unless the spell can't be countered, it's thrown away for nothing.
+    /// </summary>
+    public static bool CounteredOnCast(GameState state, PlayerId me, LegalAction action)
+    {
+        if (action is not CastSpell cast || state.Object(cast.Card) is not { } spellObj)
+            return false;
+        var face = cast.Alternative == Game.BackFaceCast && spellObj.Card.Back is not null ? spellObj.Card.Back : spellObj.Card;
+        if (Game.PlainlyUncounterable(state, spellObj) || face.ManaCost.X > 0)
+            return false;
+        var mv = face.ManaCost.ManaValue;
+        foreach (var permanent in state.Battlefield)
+        {
+            var traits = Characteristics.Of(state, permanent);
+            if (traits.LostAbilities)
+                continue;
+            foreach (var trigger in traits.Abilities.OfType<TriggeredAbility>())
+            {
+                if (trigger.Effect is not CounterSpell
+                    || trigger.Trigger is not SpellCastEvent { Spell: ObjectSelector { Filter.With: { Count: > 0 } with } })
+                    continue;
+                if (with.OfType<CharacteristicBound>().FirstOrDefault(b => b.Characteristics is ["ManaValue"] && b.Comparison == Comparison.Equal) is { } bound
+                    && Quantities.Evaluate(bound.Value, EffectContext.Snapshot(state, permanent.Controller, permanent.Id)) == mv)
+                    return true;
+            }
+        }
+        return false;
+    }
+
     public static bool HelpsOnlyThem(GameState state, PlayerId me, LegalAction action) =>
         action is CastSpell cast && state.Object(cast.Card) is { Card.IsAura: true } aura
         && aura.Card.Abilities.OfType<EnchantAbility>().Any(e => e.Target is ObjectSelector { Filter.Kinds: { } kinds } && kinds.Any(k => k.Value == "Creature"))

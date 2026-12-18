@@ -127,11 +127,12 @@ public static class LogFormatter
             UnlessPaidDecided u => ("pay", $"{P(u.Player)} {(u.Paid ? "paid" : "didn't pay")} {u.Cost ?? "the cost"}", null),
             Fizzled { Removed: true } => (null, null, null),
             Fizzled f => ("counter", $"{StackItemName(f.StackId)} fizzled (its targets are gone)", null),
-            AttackersDeclared a => ("combat", $"{P(a.Player)} attacked with {string.Join(", ", a.Attackers.Select(x => Obj(x)))}", a.Attackers.Select(x => x.Value).ToList()),
+            AttackersDeclared a => ("combat", $"{P(a.Player)} attacked with {string.Join(", ", a.Attackers.Select(x => a.Targets is { } targets && targets.TryGetValue(x, out var t) && (t.IsObject || state.Battlefield.Any(p => Characteristics.Of(state, p).Types.Any(ty => ty is "Planeswalker" or "Battle"))) ? $"{Obj(x)} (attacking {Target(t)})" : Obj(x)))}", a.Attackers.Select(x => x.Value).ToList()),
             BlockersDeclared b when b.Blocks.Count > 0 => ("combat", $"{P(b.Player)} blocked: {string.Join("; ", b.Blocks.Select(x => $"{Obj(x.Blocker)} blocks {Obj(x.Attacker)}"))}", b.Blocks.SelectMany(x => new[] { x.Blocker.Value, x.Attacker.Value }).ToList()),
             DamageDealt d when d.Amount > 0 => ("damage", $"{(d.Source is { } s ? Obj(s) : "Something")} dealt {d.Amount} damage to {Target(d.Target)}", Ids(d.Source, d.Target.Object)),
             LifeChanged l when l.Delta > 0 => ("life", $"{P(l.Player)} gained {l.Delta} life ({LifeAfter(l.Player)})", null),
             LifeChanged l when l.Delta < 0 => ("life", $"{P(l.Player)} lost {-l.Delta} life ({LifeAfter(l.Player)})", null),
+            SpeedChanged s => ("speed", $"{P(s.Player)}'s speed became {s.Speed}{(s.Speed >= 4 ? " (Max speed)" : "")}", null),
             PoisonChanged p => ("life", $"{P(p.Player)} got {p.Delta} poison counter{(p.Delta == 1 ? "" : "s")}", null),
             // Energy gained and paid ({e} from Thriving Grubs, "pay {e}" for Spontaneous Artist's haste).
             EnergyChanged energy when energy.Delta > 0 => ("life", $"{P(energy.Player)} got {energy.Delta} energy", null),

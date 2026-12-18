@@ -117,6 +117,8 @@ public sealed class EngineRoundNineHundredSeventyEightTests
         game.Emit(new StepBegan(Step.Main1, P0));
         game.Emit(new LifeChanged(P1, -1, "damage"));
         game.Emit(new LifeChanged(P1, -1, "damage"));
+        game.CheckStateAndTriggers();
+        game.ResolveStack();
         Assert.Equal(2, game.State.Player(P0).Speed);
     }
 

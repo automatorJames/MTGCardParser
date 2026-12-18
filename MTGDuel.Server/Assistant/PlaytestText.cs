@@ -17,11 +17,11 @@ public static class PlaytestText
         foreach (var p in view.Players)
         {
             var you = p.Id == view.Viewer;
-            text.AppendLine($"{p.Name}{(you ? " (you)" : "")}: {p.Life} life{(p.Poison > 0 ? $", {p.Poison} poison" : "")}{(p.Energy > 0 ? $", {p.Energy} energy" : "")}, library {p.LibraryCount}, " +
+            text.AppendLine($"{p.Name}{(you ? " (you)" : "")}: {p.Life} life{(p.Poison > 0 ? $", {p.Poison} poison" : "")}{(p.Energy > 0 ? $", {p.Energy} energy" : "")}{(p.Speed > 0 ? $", speed {p.Speed}{(p.Speed >= 4 ? " (max)" : "")}" : "")}, library {p.LibraryCount}, " +
                 (you ? $"hand: {string.Join("; ", p.Hand.Select(Name))}" : $"{p.Hand.Count} cards in hand") +
                 (p.Graveyard.Count > 0 ? $"; graveyard: {string.Join(", ", p.Graveyard.Select(id => view.Objects.FirstOrDefault(x => x.Id == id)?.Name ?? "?"))}" : ""));
             var permanents = view.Objects.Where(x => x.Zone == "Battlefield" && x.Controller == p.Id).ToList();
-            text.AppendLine($"  battlefield: {(permanents.Count == 0 ? "nothing" : string.Join("; ", permanents.Select(Permanent)))}");
+            text.AppendLine($"  battlefield: {(permanents.Count == 0 ? "nothing" : string.Join("; ", permanents.Select(o => Permanent(view, o))))}");
         }
         if (view.Stack.Count > 0)
             // The view lists the stack top first already.
@@ -63,8 +63,13 @@ public static class PlaytestText
                     text.AppendLine("  Choose which attack: decide(seq, picks=[…]); picks=[] attacks with nothing.");
                 break;
             case "blockers":
+                var showAttackTarget = view?.Objects.Any(x => x.Zone == "Battlefield" && x.Types?.Any(t => t is "Planeswalker" or "Battle") == true) == true;
                 for (var i = 0; i < (prompt.Blocks?.Count ?? 0); i++)
-                    text.AppendLine($"  pick {i}: {Name(view, prompt.Blocks[i].Blocker)} blocks {Name(view, prompt.Blocks[i].Attacker)}");
+                {
+                    var attacker = view?.Objects.FirstOrDefault(x => x.Id == prompt.Blocks[i].Attacker);
+                    var atSuffix = attacker?.AttackTarget is { } at && (at.Object is not null || showAttackTarget) ? $" (attacking {Target(view, at)})" : "";
+                    text.AppendLine($"  pick {i}: {Name(view, prompt.Blocks[i].Blocker)} blocks {Name(view, prompt.Blocks[i].Attacker)}{atSuffix}");
+                }
                 text.AppendLine("  Choose the blocks: decide(seq, picks=[…]); picks=[] blocks nothing.");
                 break;
             case "choose":
@@ -124,7 +129,7 @@ public static class PlaytestText
 
     static string Short(ObjectView o) => $"{(o.FaceDown ? "face-down " : "")}{o.Name ?? "a hidden card"} #{o.Id}" + (o.Power is { } p ? $" {p}/{o.Toughness}" : "");
 
-    static string Permanent(ObjectView o)
+    static string Permanent(SeatView view, ObjectView o)
     {
         var parts = new List<string> { Short(o) };
         if (o.Keywords is { Count: > 0 } k)
@@ -140,7 +145,10 @@ public static class PlaytestText
         if (o.Sick)
             parts.Add("summoning sick");
         if (o.Attacking)
-            parts.Add("attacking");
+        {
+            var hasWalkers = view.Objects.Any(x => x.Zone == "Battlefield" && x.Types?.Any(t => t is "Planeswalker" or "Battle") == true);
+            parts.Add(o.AttackTarget is { } at && (at.Object is not null || hasWalkers) ? $"attacking {Target(view, at)}" : "attacking");
+        }
         // Who blocks whom, on the blocker: "blocking #99".
         if (o.Blocking is { Count: > 0 } blocked)
             parts.Add("blocking " + string.Join(" and ", blocked.Select(x => $"#{x}")));

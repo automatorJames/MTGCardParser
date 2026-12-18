@@ -1500,7 +1500,8 @@ public sealed partial class Game
                             ? $"{(saddle ? "Saddle" : "Crew")} {crew}"
                             : Interpreter.Printed(activated.Effect)?.TrimEnd('.') ?? (activated is
                                 { Costs: [TapSelf], Effect: DealDamage { Source: Self, Portions: [{ Amount: Fixed { Value: var damage }, To: ObjectSelector { Quantifier: Quantifier.Target, Filter.Kinds: [{ Value: "Any" }], Count: null, Other: false } }] } }
-                                ? $"{{T}}: Deal {damage} damage to any target" : Interpreter.Describe(activated.Effect))));
+                                ? $"{{T}}: Deal {damage} damage to any target"
+                                : activated.Costs.Count > 0 ? $"{string.Join(", ", activated.Costs.Select(CostText))}: {Interpreter.Describe(activated.Effect)}" : Interpreter.Describe(activated.Effect))));
                         break;
                     case LoyaltyAbility loyalty when obj.Controller == player:
                     {
@@ -1948,6 +1949,11 @@ public sealed partial class Game
         PayLife { Amount: Fixed { Value: var life } } => $"pay {life} life",
         // "Cycling—pay 2 life" (Street Wraith read "Cycling paycost"): the cost the action pays.
         ActionCost { Action: PayCost { Cost: var wrapped } } => CostText(wrapped),
+        ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: ObjectSelector { Filter: var filter } } } =>
+            filter?.Qualifiers?.Any(q => q.Quality == "Land" && q.Negated) == true ? "Sacrifice a nonland permanent"
+            : filter?.Kinds is [{ Value: var kind }] ? $"Sacrifice a {kind.ToLowerInvariant()}" : "Sacrifice a permanent",
+        ActionCost { Action: MTGRulesIR.Model.Discard { Count: Fixed { Value: var n } } } => n == 1 ? "Discard a card" : $"Discard {n} cards",
+        ActionCost { Action: MTGRulesIR.Model.Discard } => "Discard a card",
         ActionCost { Action: var action } => action.GetType().Name.ToLowerInvariant(),
         var other => other.GetType().Name,
     };
@@ -4289,12 +4295,22 @@ public sealed partial class Game
         triggered.RemoveAll(trigger => trigger.Ability.If is { } condition
             && Conditions.Evaluate(condition, new EffectContext(this, trigger.Controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null)) != true);
 
+        var any = false;
+        // 702.179d: Start your engines! speed increase is an inherent triggered ability that uses the stack.
+        if (_speedTriggerPending is { } racerId)
+        {
+            _speedTriggerPending = null;
+            var speedItem = new StackItem(State.NextStackId, racerId, null, StackKind.Triggered,
+                [new KeywordAction([new KeywordInstance("IncreaseSpeed")])], ImmutableList<TargetRef>.Empty,
+                Description: "Start your engines! (increase speed)");
+            Emit(new Triggered(speedItem));
+            any = true;
+        }
         if (triggered.Count == 0)
-            return false;
+            return any;
 
         triggered = InChosenOrder(triggered);
 
-        var any = false;
         foreach (var controller in State.TurnOrderFrom(State.ActivePlayer))
             foreach (var trigger in triggered.Where(x => x.Controller == controller))
             {
@@ -4576,9 +4592,10 @@ public sealed partial class Game
         if (zone == Zone.Battlefield)
             tapped = EntryReplacements(obj, to, onEntry, tapped);
 
-        // A name chosen as a permanent enters (Phyrexian Revoker) applies from the moment it enters.
+        // Choices made "as this enters" (Phyrexian Revoker's card name, Utopia Sprawl's color, Cavern of Souls's creature type)
+        // happen before the permanent enters the battlefield (614.1c, 614.12).
         ImmutableDictionary<string, string>.Builder entryChoices = null;
-        foreach (var naming in onEntry.OfType<ChooseEffect>().Where(c => c.Kinds is [var kind] && Choices.Category(kind) == "CardName").ToList())
+        foreach (var naming in onEntry.OfType<ChooseEffect>().Where(c => c.Kinds is [var kind] && Choices.Category(kind) is "CardName" or "Color" or "CreatureType").ToList())
         {
             var since = _log.Count;
             Interpreter.Execute(naming, new EffectContext(this, to, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));

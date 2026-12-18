@@ -51,10 +51,13 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // A sacrifice to copy the resolving spell when the copy would have nothing to aim at (Chain of Vapor with no
             // nonland permanent left).
             YesNo when Restraint.CopyFindsNothing(state, decision.Player) => new DecisionResponse(Yes: false),
+            // Torment of Scarabs: at comfortable life with no redundant land to discard, take 3 life rather than sacrifice a creature.
+            YesNo pay when pay.Prompt.StartsWith("Pay ", StringComparison.OrdinalIgnoreCase) && PreferLifeOverTorment(state, decision.Player) => new DecisionResponse(Yes: false),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
             ChooseOne name when nameCards && (name.Prompt.EndsWith("CardName") || name.AnyName is not null) && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
             ChooseOne color when color.Prompt == "Choose a Color" => DecisionResponse.Choose(ShieldColor(state, color) ?? DeckColor(state, color)),
             ChooseOne guard when guard.Prompt == "Choose what to have protection from" => DecisionResponse.Choose(GuardAgainst(state, guard)),
+            ChooseOne cost when cost.Prompt == "Choose a cost to pay" && cost.Options.Count > 1 => DecisionResponse.Choose(CheapestCost(state, cost)),
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
             // first, as the engine stacked them before it asked; a random order might undo a pump before a fight.
             ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => DecisionResponse.Choose(TriggerOrder(order)),
@@ -95,7 +98,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             PassPriority => true,
             ActivateAbility a when Restraint.Pointless(state, me, a) => false,
-            var x => !Restraint.SacrificesForLife(state, me, x) && !Restraint.DuplicateLegend(state, me, x) && !Restraint.FogForNothing(state, me, x) && !Restraint.FindsNothing(state, me, x) && !Restraint.RitualForNothing(state, me, x) && !Restraint.HelpsOnlyThem(state, me, x) && !Restraint.CountersNothing(state, me, x),
+            var x => !Restraint.SacrificesForLife(state, me, x) && !Restraint.DuplicateLegend(state, me, x) && !Restraint.FogForNothing(state, me, x) && !Restraint.FindsNothing(state, me, x) && !Restraint.RitualForNothing(state, me, x) && !Restraint.HelpsOnlyThem(state, me, x) && !Restraint.CountersNothing(state, me, x) && !Restraint.CounteredOnCast(state, me, x),
         }).ToList();
         if (kept.Count == action.Options.Count || kept.Count == 0)
             return Act(state, action);
@@ -772,6 +775,38 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// The color to choose when naming a color for a mana producer or similar card (Utopia Sprawl): the color with the
     /// most mana symbols across the player's own cards (hand weighted higher than library/battlefield), never an off-color.
     /// </summary>
+    /// <summary>
+    /// Choosing among costs in "Choose a cost to pay" (Torment of Scarabs: sacrifice a nonland permanent vs discard a card):
+    /// prefer discarding when holding a redundant land or when sacrificing would take the player's last creature.
+    /// </summary>
+    static int CheapestCost(GameState state, ChooseOne cost)
+    {
+        var me = cost.Player;
+        var discard = cost.Options.ToList().FindIndex(o => o.StartsWith("Discard", StringComparison.OrdinalIgnoreCase));
+        var sacrifice = cost.Options.ToList().FindIndex(o => o.StartsWith("Sacrifice", StringComparison.OrdinalIgnoreCase));
+        if (discard >= 0 && sacrifice >= 0)
+        {
+            var lands = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand);
+            var hasSpareLand = lands >= 5 && state.Player(me).Hand.Select(state.Object).Any(x => x is { Card.IsLand: true });
+            var creatures = state.Battlefield.Count(x => x.Controller == me && Characteristics.Of(state, x).IsCreature);
+            if (hasSpareLand || creatures <= 1)
+                return discard;
+        }
+        return 0;
+    }
+
+    static bool PreferLifeOverTorment(GameState state, PlayerId me)
+    {
+        if (state.Stack.Count == 0 || state.Player(me).Life < 10)
+            return false;
+        if (!state.Stack[^1].Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<UnlessPaid>()
+            .Any(u => u.Effect is LoseLife { Amount: Fixed { Value: <= 3 } } && u.Payment?.Cost is CostChoice))
+            return false;
+        var lands = state.Battlefield.Count(x => x.Controller == me && x.Card.IsLand);
+        var hasSpareLand = lands >= 5 && state.Player(me).Hand.Select(state.Object).Any(x => x is { Card.IsLand: true });
+        return !hasSpareLand;
+    }
+
     static int DeckColor(GameState state, ChooseOne choose)
     {
         var me = choose.Player;
@@ -953,7 +988,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// defeat is attacked the same way, the one with the fewest defense counters first: a Siege of one's own, defeated,
     /// is cast transformed for free.
     /// </summary>
-    static DecisionResponse AtPlaneswalkers(GameState state, ChooseAttackers attackers, List<ObjectId> chosen)
+    public static DecisionResponse AtPlaneswalkers(GameState state, ChooseAttackers attackers, List<ObjectId> chosen)
     {
         var defender = attackers.Defenders.FirstOrDefault(x => x.IsPlayer);
         GameObject[] Attackable(string type) => attackers.Defenders.Where(x => x.IsObject && state.Object(x.Object.Value) is { } permanent && Characteristics.Of(state, permanent).Types.Contains(type))
@@ -983,6 +1018,18 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                 continue;
             attacks.AddRange(team.Select(id => (id, TargetRef.Of(walker.Id))));
             free.RemoveAll(team.Contains);
+        }
+        // Even if no subset can finish off a planeswalker in one combat, chip loyalty off the highest-loyalty planeswalker
+        // when the opponent is at comfortable life (e.g., knocking Garruk off ultimate loyalty).
+        if (attacks.Count == 0 && free.Count > 0 && state.Player(defender.Player.Value).Life > 10
+            && Attackable("Planeswalker").OrderByDescending(x => x.CountersOf("loyalty")).FirstOrDefault() is { } topWalker)
+        {
+            var chippers = free.Where(id => legal.Contains((id, TargetRef.Of(topWalker.Id)))).ToList();
+            if (chippers.Count > 0)
+            {
+                attacks.AddRange(chippers.Select(id => (id, TargetRef.Of(topWalker.Id))));
+                free.RemoveAll(chippers.Contains);
+            }
         }
         return attacks.Count == 0 ? DecisionResponse.Of(chosen) : new DecisionResponse(Objects: free.ToImmutableList(), Attacks: attacks.ToImmutableList());
     }

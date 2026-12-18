@@ -498,4 +498,43 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Null(MTGDuel.Server.Views.LogFormatter.Format(0, new Fizzled(1, Removed: true), game.State, P0, revealAll: false));
         Assert.NotNull(MTGDuel.Server.Views.LogFormatter.Format(0, new Fizzled(1, Removed: false), game.State, P0, revealAll: false));
     }
+
+    // Engine round 982: player speed appears in both the board display and game log.
+    [Fact]
+    public void Speed_is_shown_in_board_display_and_log()
+    {
+        var mountain = corpus.Catalog.Definition("Mountain");
+        var deck = new Deck("A", Enumerable.Repeat(mountain, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        game.Emit(new SpeedChanged(P0, 4, 1));
+        var view = ViewProjector.Project(game.State, P0, new ViewProjector.Context("m", 1, id => id.Value, _ => new ClockView(0, false), new Dictionary<ObjectId, List<string>>()));
+        Assert.Contains("speed 4 (max)", MTGDuel.Server.Assistant.PlaytestText.Board(view));
+        var line = MTGDuel.Server.Views.LogFormatter.Format(0, new SpeedChanged(P0, 4, 1), game.State, P0, revealAll: false);
+        Assert.NotNull(line);
+        Assert.Contains("speed became 4 (Max speed)", line.Text);
+    }
+
+    // Engine round 982: attacking a planeswalker is shown in board display, blockers prompt, and attack log.
+    [Fact]
+    public void Attack_target_is_shown_when_planeswalkers_are_on_the_battlefield()
+    {
+        var forest = corpus.Catalog.Definition("Forest");
+        var deck = new Deck("A", Enumerable.Repeat(forest, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        var garruk = Put(game, corpus.Catalog.Definition("Garruk Wildspeaker"), Zone.Battlefield);
+        var blocker = Put(game, corpus.Catalog.Definition("Grizzly Bears"), Zone.Battlefield);
+        var attacker = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(attacker, corpus.Catalog.Definition("Grizzly Bears"), P1, P1, Zone.Battlefield)));
+        var declared = new AttackersDeclared(P1, [attacker], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(attacker, TargetRef.Of(garruk)));
+        game.Emit(declared);
+
+        var log = MTGDuel.Server.Views.LogFormatter.Format(0, declared, game.State, P0, revealAll: false);
+        Assert.NotNull(log);
+        Assert.Contains("attacking Garruk Wildspeaker", log.Text);
+
+        var view = ViewProjector.Project(game.State, P0, new ViewProjector.Context("m", 1, id => id.Value, _ => new ClockView(0, false), new Dictionary<ObjectId, List<string>>()));
+        Assert.Contains("attacking Garruk Wildspeaker", MTGDuel.Server.Assistant.PlaytestText.Board(view));
+        var prompt = Prompts.ToPrompt(1, game.State, new ChooseBlockers(P0, [(blocker, attacker)]));
+        Assert.Contains("attacking Garruk Wildspeaker", MTGDuel.Server.Assistant.PlaytestText.Decision(view, prompt));
+    }
 }
