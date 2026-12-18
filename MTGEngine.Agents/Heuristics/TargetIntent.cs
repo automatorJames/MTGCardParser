@@ -128,6 +128,9 @@ public static class TargetIntent
             Tap => new(Intent.Harm, Taps: true),
             Destroy or Exile or CounterSpell or Sacrifice or LoseAllAbilities or CombatRestriction or GainControl or LoseLife or Discard or Mill
                 or DoesntUntap or RemoveFromCombat or ExchangeControl => new(Intent.Harm),
+            // "Return up to two target creature cards from your graveyard to your hand" (Soul Salvage) is a return, not a bounce:
+            // the bot cast it choosing none of its own creature cards.
+            ChangeZone { Objects: ObjectSelector { Filter.Zone.Zone: "Graveyard" or "Exile" }, To.Zone: "Hand" } => new(Intent.Help),
             ChangeZone move => new(move.To?.Zone is "Battlefield" ? Intent.Help : Intent.Harm, Saves: move.To?.Zone is "Hand"),
             Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help),
             PutCounters counters => new(counters.Counters?.Kind is { } kind && kind.StartsWith('-') ? Intent.Harm : Intent.Help),

@@ -48,7 +48,7 @@ public sealed record CardDefinition(
             .SelectMany(x => spell ? new[] { x } : AsStatics(x))))).ToImmutableList();
         abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
         abilities = abilities.Select(TokenCopyPronouns).ToImmutableList();
-        NoteAbilityTexts(rules.Lines, abilities);
+        NoteAbilityTexts(rules.Lines, abilities, rules.Name);
         NoteTriggerTexts(rules.Lines, abilities);
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
@@ -347,8 +347,10 @@ public sealed record CardDefinition(
                 Interpreter.TriggerText.AddOrUpdate(unnamed[i].Effect, left[i]);
     }
 
-    static void NoteAbilityTexts(IReadOnlyList<LineRules> lines, IReadOnlyList<Ability> abilities)
+    static void NoteAbilityTexts(IReadOnlyList<LineRules> lines, IReadOnlyList<Ability> abilities, string name = null)
     {
+        // "{3}: remove an ice counter from {this}" offered as the card names itself (Dark Depths showed "{THIS}").
+        string Named(string text) => name is null || text is null ? text : text.Replace("{this}", name.Split(" // ")[0], StringComparison.OrdinalIgnoreCase);
         // The engine's own nodes (a cost it rewrote a line's into) aren't the IR's to write: their kinds stand in.
         static string Json(object x)
         {
@@ -402,7 +404,7 @@ public sealed record CardDefinition(
                 }
                 .Select(x => x.ToList()).FirstOrDefault(x => x.Count == 1)?[0];
             if (text is not null)
-                Interpreter.AbilityText.AddOrUpdate(key.Effect, text);
+                Interpreter.AbilityText.AddOrUpdate(key.Effect, Named(text));
         }
         // Still unnamed where the card's activated abilities and its printed lines for them are as many: by their order
         // (Acidic Dagger's ability was offered as "Sequence", its effect rewritten past matching its line).
@@ -410,7 +412,7 @@ public sealed record CardDefinition(
         if (keyed.Count == printed.Count)
             for (var i = 0; i < keyed.Count; i++)
                 if (Key(keyed[i]) is { } key && Interpreter.Printed(key.Effect) is null)
-                    Interpreter.AbilityText.AddOrUpdate(key.Effect, printed[i].Text);
+                    Interpreter.AbilityText.AddOrUpdate(key.Effect, Named(printed[i].Text));
     }
 
     static LineRules FoldIntoMode(LineRules line)

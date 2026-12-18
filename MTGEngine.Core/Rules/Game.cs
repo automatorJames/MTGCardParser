@@ -1484,7 +1484,9 @@ public sealed partial class Game
                             continue;
                         if (!TargetsAvailable(TargetSlots.Of([loyalty.Effect]).ToList(), player, obj.Id))
                             continue;
-                        actions.Add(new ActivateAbility(obj.Id, index, $"[{change:+#;-#;0}] {LoyaltyCostless(Interpreter.Printed(loyalty.Effect))?.TrimEnd('.') ?? Interpreter.Describe(loyalty.Effect)}"));
+                        // "[−X]": X is chosen as it's activated (offered as "[−X]", not as the "[0]" an unknown change read as).
+                        var label = loyalty.Change is Negated { Of: Variable } ? "−X" : $"{change:+#;-#;0}";
+                        actions.Add(new ActivateAbility(obj.Id, index, $"[{label}] {LoyaltyCostless(Interpreter.Printed(loyalty.Effect))?.TrimEnd('.') ?? Interpreter.Describe(loyalty.Effect)}"));
                         break;
                     }
                 }
@@ -2576,6 +2578,15 @@ public sealed partial class Game
         if (found is LoyaltyAbility loyalty)
         {
             var change = (loyalty.Change as Fixed)?.Value ?? 0;
+            // "[−X]: exile each permanent with mana value x or less …" (Ugin): X chosen now, up to the loyalty it has; it was
+            // activated for X = 0, removing nothing and exiling nothing.
+            var loyaltyX = 0;
+            if (loyalty.Change is Negated { Of: Variable })
+            {
+                var most = Math.Max(0, obj.CountersOf("loyalty"));
+                loyaltyX = Math.Clamp(Decide(new ChooseNumber(player, "Choose X (loyalty to remove)", 0, most)).Number, 0, most);
+                change = -loyaltyX;
+            }
             var (loyaltyEffect, loyaltyBindings) = ResolveModes(loyalty.Effect, player, source: source);
             var loyaltySlots = TargetSlots.Of([loyaltyEffect]).ToList();
             var loyaltyTargets = ChooseTargetsFor(loyaltySlots, player, source, flagbearers: true, cancelable: _takingAction);
@@ -2587,7 +2598,7 @@ public sealed partial class Game
             // The loyalty cost is paid as a cost, not put by an effect ("if an effect would put one or more counters …" doesn't see it).
             if (change != 0)
                 AsCost(() => { Emit(new CountersChanged(source, "loyalty", change)); return true; });
-            var loyaltyItem = new StackItem(State.NextStackId, player, source, StackKind.Activated, [loyaltyEffect], loyaltyTargets, 0, Description: $"{obj.Card.Name} [{change:+#;-#;0}]", AbilityIndex: index, Bindings: loyaltyBindings, TargetCounts: loyaltyCounts);
+            var loyaltyItem = new StackItem(State.NextStackId, player, source, StackKind.Activated, [loyaltyEffect], loyaltyTargets, loyaltyX, Description: $"{obj.Card.Name} [{change:+#;-#;0}]", AbilityIndex: index, Bindings: loyaltyBindings, TargetCounts: loyaltyCounts);
             Emit(new AbilityActivated(loyaltyItem));
             return;
         }
@@ -3187,6 +3198,10 @@ public sealed partial class Game
                     Emit(new Tapped(source.Id));
                     Emit(new TappedForMana(source.Id, player));
                 }
+                // (A filter that sacrifices itself, Chromatic Sphere: the sacrifice with the tap, and what else it does with the mana.)
+                if (!source.Spends.IsDefaultOrEmpty)
+                    foreach (var extra in source.Spends)
+                        Interpreter.Execute(extra, new EffectContext(this, player, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
                 foreach (var made in source.Own(color).GroupBy(x => x))
                     Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
                 Emit(new ManaAbilityResolved(source.Id, source.Own(color).Count()));

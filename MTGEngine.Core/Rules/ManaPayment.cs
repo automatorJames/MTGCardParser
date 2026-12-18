@@ -1049,6 +1049,18 @@ public static class ManaPayment
                             || state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0))
                         continue;
                 }
+                // "{1}, {t}, sacrifice this artifact: add one mana of any color. Draw a card." (Chromatic Sphere): a filter to any
+                // one color that goes with its use, the rest of what it does done with it (spells needing that color were
+                // never castable with it).
+                else if (tappable && ability.Costs is [PayMana { } sphereCost, TapSelf, ActionCost { Action: Sacrifice { Objects: null or Self } sacrifice }]
+                    && (ability.Effect is Sequence { Steps: { Count: > 0 } steps } && steps[0] is AddMana first ? (first, steps.Skip(1).ToList()) : (ability.Effect as AddMana, new List<Effect>())) is ({ Options: [ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: null or Fixed { Value: 1 } }] }, var after)
+                    && after.All(x => x is Draw or GainLife)
+                    && ManaCost.Parse(string.Concat(sphereCost.Symbols)) is { HasAlternatives: false, Snow: 0, ManaValue: <= 1 } sphereInput)
+                {
+                    foreach (var color in Colors.All)
+                        yield return new Source(obj.Id, [color], 1, Mixed: [color], Input: sphereInput, AbilityIndex: index, Spends: [sacrifice, .. after]);
+                    break;
+                }
                 else if (!tappable || ability.Costs.Count != 2 || ability.Costs.OfType<TapSelf>().Count() != 1)
                     continue;
                 if (ability.Costs.OfType<PayMana>().FirstOrDefault() is not { } pay)
