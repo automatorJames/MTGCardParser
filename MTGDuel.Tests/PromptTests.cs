@@ -314,6 +314,21 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Equal(passed, new MTGDuel.Server.Play.StopPolicy().AutoPass(game.State, new ChooseAction(P0, options)));
     }
 
+    [Theory]
+    [InlineData(Step.BeginCombat, false)]
+    [InlineData(Step.Upkeep, true)]
+    public void Crew_before_declaring_attackers(Step step, bool passed)
+    {
+        var deck = new Deck("A", Enumerable.Repeat(corpus.Catalog.Definition("Plains"), 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        Put(game, corpus.Catalog.Definition("Greasefang, Okiba Boss"), Zone.Battlefield);
+        var vehicle = Put(game, corpus.Catalog.Definition("Parhelion II"), Zone.Battlefield);
+        game.Emit(new StepBegan(step, P0));
+        var options = game.LegalActions(P0);
+        Assert.Contains(options.OfType<ActivateAbility>(), a => a.Source == vehicle && a.Text == "Crew 4");
+        Assert.Equal(passed, new MTGDuel.Server.Play.StopPolicy().AutoPass(game.State, new ChooseAction(P0, options)));
+    }
+
     // Engine round 936: Skirk Prospector's "sacrifice a goblin: add {r}" isn't spent by payment, so with Goblin Lackey in
     // hand it's something to do: the main phase stops.
     [Theory]

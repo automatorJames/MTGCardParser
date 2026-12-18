@@ -1481,7 +1481,9 @@ public sealed partial class Game
                         // Crew N by its keyword: Voyager Glidecar's crew 1 read "Animate" beside its own animating ability, and was taken for that.
                         actions.Add(new ActivateAbility(obj.Id, index, activated.Costs is [TapCreaturesWithPower { Power: var crew, Saddle: var saddle }] && Interpreter.Printed(activated.Effect) is null
                             ? $"{(saddle ? "Saddle" : "Crew")} {crew}"
-                            : Interpreter.Printed(activated.Effect)?.TrimEnd('.') ?? Interpreter.Describe(activated.Effect)));
+                            : Interpreter.Printed(activated.Effect)?.TrimEnd('.') ?? (activated is
+                                { Costs: [TapSelf], Effect: DealDamage { Source: Self, Portions: [{ Amount: Fixed { Value: var damage }, To: ObjectSelector { Quantifier: Quantifier.Target, Filter.Kinds: [{ Value: "Any" }], Count: null, Other: false } }] } }
+                                ? $"{{T}}: Deal {damage} damage to any target" : Interpreter.Describe(activated.Effect))));
                         break;
                     case LoyaltyAbility loyalty when obj.Controller == player:
                     {
@@ -1757,6 +1759,10 @@ public sealed partial class Game
                 return true;
             var slot = slots[index];
             var candidates = TargetSlots.Candidates(slot, this, player, source, x, chosen);
+            if (!slot.UpTo && slot.Count > 1 && slot.Selector is ObjectSelector { Filter.With: { } predicates }
+                && predicates.Any(p => p is ShareAspect { Aspect: "Owner" })
+                && !candidates.Where(c => c.IsObject).GroupBy(c => State.Object(c.Object.Value).Owner).Any(g => g.Count() >= slot.Count))
+                return false;
             // "Return two target creature cards from your graveyard to your hand": two different ones, or it can't be cast (601.2c).
             // (Only a spell's one slot of a fixed number: where there are several, one may be a kicked "instead" the cast needn't use.)
             if (slots.Count == 1 && !slot.UpTo && slot.Sized is null && slot.Selector is ObjectSelector { UpTo: false, Count: Fixed { Value: > 1 and var needed } } && candidates.Count < needed)
@@ -3062,11 +3068,11 @@ public sealed partial class Game
                 }
                 slot = slot with { Count = size };
             }
-            // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can.
+            // An object can't be chosen twice among a spell's targets here (the lowering doesn't always say "another"); a player can unless the spell says "any other target" (Arc Trail).
             var mode = ModeOf(each);
             var otherModes = chosenSoFar.Where(c => modeOf.GetValueOrDefault(c.Key, "") != mode).SelectMany(c => c.Value).ToHashSet();
             var taken = targets.Where(t => !otherModes.Contains(t)).ToHashSet();
-            var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount).Where(c => (c.IsPlayer || !taken.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
+            var candidates = TargetSlots.Candidates(slot, this, judge, source, x, chosenSoFar, about, amount).Where(c => (c.IsPlayer && slot.Selector is not ObjectSelector { Other: true } || !taken.Contains(c)) && (allowed is null || allowed(c))).ToImmutableList();
             // Flagbearer rule: while an opponent is choosing targets for a spell or ability they control, they must choose at least one Flagbearer if able.
             if (flagbearers && !targets.Any(t => t.IsObject && State.Object(t.Object.Value) is { } chosenFlag && chosenFlag.Controller != judge && Characteristics.Of(State, chosenFlag).Cant("MustBeTargetedByOpponentsIfAble")))
             {
@@ -3108,10 +3114,16 @@ public sealed partial class Game
             {
                 bool Alike(TargetRef a, TargetRef b) => a.IsObject && b.IsObject && State.Object(a.Object.Value) is { } one && State.Object(b.Object.Value) is { } two && Filters.SharesAspect(State, one, two, aspect);
                 List<TargetRef> alike = [];
-                var left = candidates.Where(c => candidates.Any(o => !o.Equals(c) && Alike(c, o))).ToImmutableList();
+                // A single graveyard must supply the whole number (Pestilent Cauldron). "Up to" may stop at any pick.
+                var left = aspect == "Owner"
+                    ? candidates.Where(c => c.IsObject).GroupBy(c => State.Object(c.Object.Value).Owner).Where(g => g.Count() >= min).SelectMany(g => g).ToImmutableList()
+                    : candidates.Where(c => candidates.Any(o => !o.Equals(c) && Alike(c, o))).ToImmutableList();
                 while (alike.Count < slot.Count && left.Count > 0)
                 {
-                    alike.Add(Ask(new ChooseTargets(picker, "Choose a target", left, 1, 1, source, slot.Selector)).FirstOffered(left, left[0]));
+                    var choice = Ask(new ChooseTargets(picker, "Choose a target", left, slot.UpTo ? 0 : 1, 1, source, slot.Selector));
+                    if (slot.UpTo && choice.Targets is not { Count: > 0 })
+                        break;
+                    alike.Add(choice.FirstOffered(left, left[0]));
                     left = left.Where(c => !alike.Contains(c) && alike.All(a => Alike(a, c))).ToImmutableList();
                 }
                 if (alike.Count < Math.Max(exactly, slot.UpTo ? 0 : 2))

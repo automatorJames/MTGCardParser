@@ -1895,6 +1895,13 @@ public static class Interpreter
                         var amount = Math.Min(have, count - moved);
                         if (amount <= 0 || to[0] == holder.Id)
                             continue;
+                        // "Any number" includes leaving counters on the source (Scrounging Bandar).
+                        if (move.Counters.Count is Special { Kind: "AnyNumber" })
+                        {
+                            amount = Math.Clamp(game.Decide(new ChooseNumber(ctx.Controller, $"Move how many {kind} counters?", 0, amount)).Number, 0, amount);
+                            if (amount == 0)
+                                continue;
+                        }
                         if (live)
                             game.Emit(new CountersChanged(holder.Id, kind, -amount));
                         game.Emit(new CountersChanged(to[0], kind, amount));
@@ -5179,6 +5186,8 @@ public static class Interpreter
     {
         if (line is null)
             return null;
+        // A trailing reminder (Glowspore Shaman explains mill) is separate from the choice.
+        line = System.Text.RegularExpressions.Regex.Replace(line, @"(?<=\.)\s+\([^()]*\)\s*$", "");
         // "Whenever uro enters or attacks, you gain 3 life and draw a card, then you may put a land card from your hand onto
         // the battlefield": only what follows "then" is asked (the life and the card were had already).
         if (System.Text.RegularExpressions.Regex.Matches(line, @"\bmay\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Count == 1

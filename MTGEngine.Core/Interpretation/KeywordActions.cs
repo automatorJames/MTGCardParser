@@ -183,7 +183,7 @@ public static class KeywordActions
                         // 701.44a: the card is revealed, land or not, so both players see what was explored.
                         game.Emit(new Revealed([top], By: explorer));
                         if (ctx.State.Object(top).Card.IsLand)
-                            game.Emit(new Drew(scout.Controller, top));
+                            game.MoveToZone(top, Zone.Hand, scout.Controller);
                         else
                         {
                             game.Emit(new CountersChanged(explorer, "+1/+1", 1));
@@ -206,7 +206,7 @@ public static class KeywordActions
                     // 701.44a: the card is revealed, land or not, so both players see what was explored.
                     game.Emit(new Revealed([top], By: explorer));
                     if (ctx.State.Object(top).Card.IsLand)
-                        game.Emit(new Drew(ctx.Controller, top));
+                        game.MoveToZone(top, Zone.Hand, ctx.Controller);
                     else
                     {
                         if (explorer is { } id)

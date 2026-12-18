@@ -73,6 +73,12 @@ public sealed class StopPolicy
             return Settings.SkipWhenNothingToDo && onlyPass && state.Player(me).Pool.Total == 0;
         if (top is not null)
             return true;
+        // Greasefang can return a Vehicle after the main phase. Give its controller a chance to crew before attackers.
+        if (state.Step == Step.BeginCombat && state.ActivePlayer == me && decision.Options.OfType<ActivateAbility>().Any(a =>
+            state.Object(a.Source) is { Tapped: false } vehicle && !Characteristics.Of(state, vehicle).IsCreature
+            && Characteristics.AbilitiesOf(state, vehicle).ElementAtOrDefault(a.Index) is MTGRulesIR.Model.ActivatedAbility
+                { Costs: [TapCreaturesWithPower { Saddle: false }] }))
+            return false;
         // Blocks are declared and a creature of theirs is in the fight: the moment to pump it, sacrifice it, or trick the
         // other side (Psychatog discarding after it's blocked), whatever the stops say, when they have something to do.
         if (state.Step == Step.DeclareBlockers && !onlyPass && state.Battlefield.Any(x => x.Controller == me && (x.Attacking || x.Blocking is not null)))

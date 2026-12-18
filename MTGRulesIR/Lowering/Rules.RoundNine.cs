@@ -116,6 +116,9 @@ public sealed partial class Lowerer
             }).Select(QuantityOf).ToList();
             var most = counts.OfType<Fixed>().Select(x => x.Value).DefaultIfEmpty(0).Max();
             var targets = LowerAs<Selector>(g.Targets, ctx);
+            // "One or two targets" requires at least one (Forked Bolt).
+            if (targets is ObjectSelector choice && counts.OfType<Fixed>().Select(x => x.Value).ToArray() is [1, 2] or [1, 2, 3])
+                return choice with { Count = new Special(most == 2 ? "OneOrTwo" : "OneTwoOrThree") };
             return targets is ObjectSelector objects && most > 0 ? objects with { Count = new Fixed(most), UpTo = counts.Count > 1 } : targets;
         });
         Rule<G.AttachedPermanents>((g, ctx) =>

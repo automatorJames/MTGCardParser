@@ -132,7 +132,7 @@ public static class CombatPlans
                 continue;
             var damage = Math.Max(0, traits.Power) * (traits.HasKeyword("DoubleStrike") ? 2 : 1);
             var blockers = blocks.Where(b => b.Attacker == attacker.Id).Select(b => state.Object(b.Blocker)).Where(b => b is not null).ToList();
-            if (blockers.Count == 0)
+            if (blockers.Count == 0 || blockers.Count == 1 && traits.HasKeyword("Menace"))
                 total += damage;
             else if (traits.HasKeyword("Trample"))
                 total += Math.Max(0, damage - blockers.Sum(b => Math.Max(0, Characteristics.Of(state, b).Toughness - b.Damage)));
@@ -160,9 +160,13 @@ public static class CombatPlans
             List<(ObjectId, ObjectId)> blocks = [];
             foreach (var attacker in attackers)
             {
-                var pick = blockers.Where(b => !used.Contains(b.Object.Id) && CanBlock(b.Traits, attacker.Traits) && fits(attacker, b))
-                    .OrderBy(b => cheapestFirst ? b.Value : -b.Value).Select(b => b.Object.Id).Cast<ObjectId?>().FirstOrDefault();
-                if (pick is { } blocker)
+                // A lone block on menace is discarded at declaration (Sweatworks Brawler).
+                var need = attacker.Traits.HasKeyword("Menace") ? 2 : 1;
+                var picks = blockers.Where(b => !used.Contains(b.Object.Id) && CanBlock(b.Traits, attacker.Traits) && fits(attacker, b))
+                    .OrderBy(b => cheapestFirst ? b.Value : -b.Value).Select(b => b.Object.Id).Take(need).ToList();
+                if (picks.Count < need)
+                    continue;
+                foreach (var blocker in picks)
                 {
                     used.Add(blocker);
                     blocks.Add((blocker, attacker.Object.Id));

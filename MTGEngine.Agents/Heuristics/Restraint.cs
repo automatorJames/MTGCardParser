@@ -166,8 +166,13 @@ public static class Restraint
     public static bool HelpsOnlyThem(GameState state, PlayerId me, LegalAction action) =>
         action is CastSpell cast && state.Object(cast.Card) is { Card.IsAura: true } aura
         && aura.Card.Abilities.OfType<EnchantAbility>().Any(e => e.Target is ObjectSelector { Filter.Kinds: { } kinds } && kinds.Any(k => k.Value == "Creature"))
-        && TargetIntent.AuraPurpose(state, aura, me).Intent == Intent.Help
-        && !state.Battlefield.Any(x => x.Controller == me && Characteristics.Of(state, x).IsCreature);
+        && (TargetIntent.AuraPurpose(state, aura, me).Intent switch
+        {
+            Intent.Help => !state.Battlefield.Any(x => x.Controller == me && Characteristics.Of(state, x).IsCreature),
+            // Dead Weight with only our own creatures to enchant.
+            Intent.Harm => !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x).IsCreature),
+            _ => false,
+        });
 
     /// <summary>
     /// A fog with no fight to stop ("prevent all combat damage that would be dealt this turn", Revealing Wind cast in its own

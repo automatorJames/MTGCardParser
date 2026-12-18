@@ -905,8 +905,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     IEnumerable<ObjectId> Attack(GameState state, ChooseAttackers attackers)
     {
         var plan = CombatPlans.SensibleAttack(state, attackers.Player, attackers.Candidates);
+        // Random extra attackers must still pass the search's combat checks (Innkeeper into Greasefang).
+        List<ImmutableHashSet<ObjectId>> extras = null;
         return attackers.Candidates.Where(id => plan.Contains(id)
-            || _rng.NextDouble() < extraAttackerChance && state.Object(id) is { } obj && CombatPlans.WorthAttacking(Characteristics.Of(state, obj))).ToList();
+            || _rng.NextDouble() < extraAttackerChance && (extras ??= CombatPlans.Attacks(state, attackers.Player)).Any(p => p.Contains(id))).ToList();
     }
 
     static ImmutableList<(ObjectId, ObjectId)> Block(GameState state, ChooseBlockers blockers)

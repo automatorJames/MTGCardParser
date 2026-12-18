@@ -159,7 +159,7 @@ public sealed record CardDefinition(
         if (colors.Count == 0 && spec.Predefined is not null)
             colors = PredefinedTokens.ColorsOf(spec.Predefined);
         // A named token's name as printed ("marit lage" in the lowered text is Marit Lage).
-        var name = (spec.Name?.Trim() is { Length: > 0 } named ? TokenName(named) : null) ?? (spec.Predefined is not null ? PredefinedTokens.NameOf(spec.Predefined) : string.Join(" ", subtypes.Count > 0 ? subtypes : types));
+        var name = (spec.Name?.Trim() is { Length: > 0 } named ? TokenName(named) : null) ?? (spec.Predefined is not null ? PredefinedTokens.NameOf(spec.Predefined) : string.Join(" ", subtypes.Count > 0 ? spec.Subtypes : (spec.Types ?? []).Select(Normalize)));
         // A token "with 'this token's power and toughness are each equal to the number of creatures you control'" (Voice of
         // Resurgence): the quoted ability, given to the token itself, is its own, as printed (granted, its stats didn't count
         // and the Elemental died a 0/0).

@@ -61,7 +61,10 @@ public sealed partial class Lowerer
 
         Rule<G.TargetCardInZone>((g, ctx) =>
         {
-            var selector = new ObjectSelector(Quantifier.Target, CardFilter(g.Card, ctx, g.Qualifiers));
+            var filter = CardFilter(g.Card, ctx, g.Qualifiers);
+            if (ctx.TextOf(g.Card)?.Contains("a single graveyard", StringComparison.OrdinalIgnoreCase) == true)
+                filter = filter with { With = [.. filter.With ?? [], new ShareAspect("Owner")] };
+            var selector = new ObjectSelector(Quantifier.Target, filter);
 
             return g.UpTo?.GetResolvedValue() switch
             {
