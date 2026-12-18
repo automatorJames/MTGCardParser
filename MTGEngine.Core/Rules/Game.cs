@@ -4076,11 +4076,31 @@ public sealed partial class Game
                         enteredAsCopy[i] = pending[j].After;
                         break;
                     }
+        // 603.6a: permanents entering together (Genesis Wave's five Allies) each see the others enter: an "another Ally enters"
+        // ability of one of them triggers for the ones after it in the run too, judged after the last of them is on the
+        // battlefield (each Kalastria Healer saw only itself and the Allies put after it).
+        Dictionary<int, GameState> enteredTogether = [];
+        for (var i = 0; i < pending.Count; i++)
+        {
+            if (pending[i].Event is not ZoneMoved { To: Zone.Battlefield })
+                continue;
+            var last = i;
+            for (var j = i + 1; j < pending.Count && pending[j].Event is ZoneMoved { To: Zone.Battlefield } or CountersChanged or BecameCopy; j++)
+                if (pending[j].Event is ZoneMoved { To: Zone.Battlefield })
+                    last = j;
+            if (last > i)
+                for (var k = i; k < last; k++)
+                    if (pending[k].Event is ZoneMoved { To: Zone.Battlefield } && !enteredAsCopy.ContainsKey(k))
+                        enteredTogether[k] = pending[last].After;
+            i = last;
+        }
         for (var at = 0; at < pending.Count; at++)
         {
             var (evt, before, after) = pending[at];
             if (enteredAsCopy.TryGetValue(at, out var asCopy))
                 after = asCopy;
+            else if (enteredTogether.TryGetValue(at, out var together))
+                after = together;
             if (evt is ResolutionBegan or Resolved or Triggered or SpellCast or AbilityActivated or PriorityGiven or StepBegan or TurnBegan or CombatEnded)
                 leftTogether.Clear();
             var lookBack = evt is ZoneMoved { From: Zone.Battlefield } ? leftTogether.ToList() : null;

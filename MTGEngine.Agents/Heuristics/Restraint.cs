@@ -148,6 +148,21 @@ public static class Restraint
     /// An aura that helps the creature it enchants ("gets +1/+1 and has first strike"), cast with no creature of its own to put it
     /// on: it can only go on an opponent's creature (Ethereal Armor and Hyena Umbra made a Zombie token a 9/9 first striker).
     /// </summary>
+    /// <summary>
+    /// A counterspell with nothing to counter: every spell of an opponent's on the stack can't be countered (Force of Will
+    /// pitched at Thrun, the Last Troll).
+    /// </summary>
+    public static bool CountersNothing(GameState state, PlayerId me, LegalAction action)
+    {
+        if (action is not CastSpell cast || state.Object(cast.Card)?.Card is not { } card)
+            return false;
+        var effects = card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Effect>().Where(x => x is not (Sequence or Optional)).ToList();
+        if (effects.Count == 0 || effects[0] is not CounterSpell)
+            return false;
+        var theirs = state.Stack.Where(x => x.Controller != me && x.Spell is { } id && state.Object(id) is not null).Select(x => state.Object(x.Spell.Value)).ToList();
+        return theirs.Count > 0 && theirs.All(x => Game.PlainlyUncounterable(state, x));
+    }
+
     public static bool HelpsOnlyThem(GameState state, PlayerId me, LegalAction action) =>
         action is CastSpell cast && state.Object(cast.Card) is { Card.IsAura: true } aura
         && aura.Card.Abilities.OfType<EnchantAbility>().Any(e => e.Target is ObjectSelector { Filter.Kinds: { } kinds } && kinds.Any(k => k.Value == "Creature"))

@@ -656,6 +656,32 @@ public sealed partial class Game
     bool CounteredByBarred(string restriction, GameObject spell, GameObject counterer) =>
         counterer is not null && restriction.StartsWith(CounteredBy + "|", StringComparison.Ordinal) && TargetSlots.Barred(State, restriction, spell, counterer);
 
+    /// <summary>
+    /// Whether a spell plainly can't be countered, as anyone can see from its text and the permanents' ("this spell can't be
+    /// countered", Thrun; "creature spells you control can't be countered"): for the bots, who see the state but not the game.
+    /// </summary>
+    public static bool PlainlyUncounterable(GameState state, GameObject spell)
+    {
+        static IReadOnlyList<string> OwnRule(Ability ability) =>
+            CardDefinition.Unwrap(ability) switch
+            {
+                SpellAbility { Effect: CantBeTargeted { Objects: Self } rule } => rule.By,
+                StaticAbility { Effect: CantBeTargeted { Objects: Self } rule } => rule.By,
+                EffectLine { Effect: CantBeTargeted { Objects: Self } rule } => rule.By,
+                _ => null,
+            };
+        if (spell.Card.Abilities.Any(a => OwnRule(a)?.Contains("Countered") == true))
+            return true;
+        if (Characteristics.Of(state, spell).Cant("BeCountered"))
+            return true;
+        foreach (var source in state.Battlefield)
+            foreach (var ability in Characteristics.AbilitiesOf(state, source).OfType<StaticAbility>())
+                if (ability.Effect is CantBeTargeted { Objects: ObjectSelector selector, By: var by } && by?.Contains("Countered") == true
+                    && Filters.Matches(state, selector.Filter, spell, source.Controller, source.Id))
+                    return true;
+        return false;
+    }
+
     bool CantBeCountered(GameObject spell, GameObject counterer = null)
     {
         static IReadOnlyList<string> OwnRule(Ability ability) =>
