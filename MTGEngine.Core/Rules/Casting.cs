@@ -372,6 +372,7 @@ public sealed partial class Game
         List<Effect> effects = [];
         ImmutableDictionary<string, ImmutableList<TargetRef>> bindings = null;
         _modeCost = ManaCost.Free;
+        _modeActions = [];
         var spellEffects = options.Contains("Fused") ? card.SpellEffects.Concat(card.Back.SpellEffects.Select(e => Rebound(e, "fuse")))
             : options.Contains("Cleaved") ? card.Cleaved.SpellEffects
             : card.SpellEffects;
@@ -395,6 +396,7 @@ public sealed partial class Game
             }
 
         mana = mana.Plus(_modeCost);
+        actions.AddRange(_modeActions);
         // Splice onto Arcane: as an Arcane spell is cast, cards with splice in the hand may be revealed and their splice
         // costs paid to add their effects to it (they stay in the hand). A splice cost that isn't mana ("splice onto arcane—exile
         // four cards from your graveyard", "—an opponent gains 5 life") is done as the spell is cast, like an additional cost.

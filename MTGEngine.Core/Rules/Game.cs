@@ -24,6 +24,8 @@ public sealed partial class Game
 
     /// <summary>The extra mana the modes just chosen cost ("+ {1} — …"), added to the spell being cast.</summary>
     ManaCost _modeCost = ManaCost.Free;
+    /// <summary>Escalate that isn't mana ("escalate—discard a card"): its action once for each mode chosen beyond the first, paid with the spell.</summary>
+    List<Effect> _modeActions = [];
     bool _skippingCombat;
     bool _attackersThisCombat;
 
@@ -1615,6 +1617,7 @@ public sealed partial class Game
             return (worth.Count == 1 ? worth[0] : new Sequence(worth), null);
         }
         var entwined = entwine is not null && Decide(new YesNo(player, $"Pay entwine {entwine}?")).Yes;
+        var actionEscalate = source is { } escalator && State.Object(escalator) is { } escalatorCard && KeywordCost(escalatorCard.Card, "Escalate") is ActionCost escalateAction ? escalateAction : null;
         if (entwined)
             chosen.AddRange(Enumerable.Range(0, modal.Modes.Count));
         for (var i = 0; i < max && !entwined; i++)
@@ -1626,6 +1629,9 @@ public sealed partial class Game
             if (possible.Count > 0 || chosen.Count >= min)
                 remaining = possible;
             if (remaining.Count == 0)
+                break;
+            // Collective Brutality's "escalate—discard a card": another mode only if one more discard can be paid.
+            if (chosen.Count >= min && i > 0 && actionEscalate is { } more && !AdditionalPayable(Escalated(more, chosen.Count), player, source ?? default, x))
                 break;
             if (chosen.Count >= min && i > 0 && !Decide(new YesNo(player, "Choose another mode?")).Yes)
                 break;
@@ -1644,9 +1650,17 @@ public sealed partial class Game
         if (source is { } escalating && State.Object(escalating) is { } spellCard && KeywordCost(spellCard.Card, "Escalate") is PayMana escalate)
             for (var extra = 1; extra < chosen.Count; extra++)
                 _modeCost = _modeCost.Plus(ManaCost.Parse(string.Concat(escalate.Symbols)));
+        _modeActions = actionEscalate is { Action: var escalated } && chosen.Count > 1 ? [.. Enumerable.Repeat(escalated, chosen.Count - 1)] : [];
         var steps = chosen.Select(m => modal.Modes[m].Effect).ToList();
         return (steps.Count == 1 ? steps[0] : new Sequence(steps), null);
     }
+
+    /// <summary>
+    /// An escalate cost that isn't mana, due <paramref name="times"/> times over: "discard a card" for three modes is
+    /// two discards; other actions are judged one at a time.
+    /// </summary>
+    static ActionCost Escalated(ActionCost cost, int times) => cost.Action is Discard { Count: Fixed { Value: var each } } discard
+        ? cost with { Action = discard with { Count = new Fixed(each * times) } } : cost;
 
     /// <summary>A loyalty ability's printed text without its own "[+1]:" (Lukka, Coppercoat Outcast's was shown "[+1] [+1]: ...").</summary>
     internal static string LoyaltyCostless(string printed) =>
