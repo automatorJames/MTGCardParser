@@ -31,6 +31,10 @@ public sealed partial class Game
 
         // Each creature with each thing it may attack: "creatures can't attack you" leaves it the planeswalkers.
         var legal = candidates.SelectMany(id => defenders.Where(at => !AttackForbidden(Characteristics.Of(State, State.Object(id)), id, at: at)).Select(at => (id, at))).ToImmutableList();
+        // A creature that must attack a planeswalker or a player if able ("attacks Gideon during its controller's next turn if
+        // able"), attacking, attacks that one: nothing else is offered for it (the player was offered, and silently overruled).
+        var told = legal;
+        legal = legal.Where(x => MustAttack(x.id, told) is not { } named || named == default || named == x.at).ToImmutableList();
         var response = Decide(new ChooseAttackers(State.BlockChoices?.LastOrDefault(x => x.Turn == State.Turn && x.Attackers)?.Chooser ?? active, candidates, defenders, legal));
         // A creature named with what it attacks attacks that, where it may; a pairing it may not is refused, and it stays home.
         var targets = new Dictionary<ObjectId, TargetRef>();

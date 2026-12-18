@@ -157,6 +157,11 @@ internal class Program
                 CastCheck.Run(args[1], args.ElementAtOrDefault(2), args.ElementAtOrDefault(3));
                 break;
 
+            // sweep rules.jsonl [out.txt]: each executable card on castcheck's board; the text it shows linted, its modes offered, and empty answers to mandatory picks (Sweep).
+            case "sweep":
+                Sweep.Run(args[1], args.ElementAtOrDefault(2));
+                break;
+
             // dump out-path [definition.json|-] [every]: every corpus line as the grammar tokenizes it, capture by capture, for diffing engines.
             case "dump":
                 Dump.Run(_cardDataGetter, args[1], args.ElementAtOrDefault(2), int.TryParse(args.ElementAtOrDefault(3), out var dumpEvery) ? dumpEvery : 1);

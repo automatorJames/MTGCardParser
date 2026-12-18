@@ -1068,8 +1068,9 @@ public static class ManaPayment
     /// </summary>
     static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose, IReadOnlyDictionary<Color, (int Most, int Total)> wanted)
     {
+        // (Not one that costs a card or a permanent: Simian Spirit Guide was exiled to keep a Steam Vents untapped for its colors.)
         static bool Plain(Source x) => x.Total == 1 && !x.Snow && !x.Delve && !x.Convoke && x.LifeCost == 0 && x.Mixed.IsDefault && x.Extra.IsDefault
-            && (x.Riders.IsDefault || x.Riders.Length == 0);
+            && (x.Riders.IsDefault || x.Riders.Length == 0) && !x.Costly;
         bool Pays(List<(Source Source, Color? Color)> candidate)
         {
             var made = pool;

@@ -667,8 +667,10 @@ public static class Triggers
                 // One event for each card: "whenever you discard one or more cards, create that many" makes one for each.
                 return new Matched(PlayerIs(discards.Player, discarded.Player, source) && (discards.Event == "DiscardsACard" || discarded.Card != source.Id), TargetRef.Of(discarded.Player), Bound: discarded.Card, Amount: 1);
 
-            case PlayerEvent { Event: "CyclesACard" or "CyclesOrDiscardsACard" } cycles when evt is AbilityActivated { Item.Costs: { } costs } cycled && costs.Any(x => x is DiscardThis { Cycling: true }):
-                return new Matched(PlayerIs(cycles.Player, cycled.Item.Controller, source) && (cycles.Event == "CyclesACard" || cycled.Item.Source != source.Id), TargetRef.Of(cycled.Item.Controller));
+            // ("Cycle or discard": cycling discards the card, and that discard is the one event; Horror of the Broken Lands
+            // triggered twice for each card cycled.)
+            case PlayerEvent { Event: "CyclesACard" } cycles when evt is AbilityActivated { Item.Costs: { } costs } cycled && costs.Any(x => x is DiscardThis { Cycling: true }):
+                return new Matched(PlayerIs(cycles.Player, cycled.Item.Controller, source), TargetRef.Of(cycled.Item.Controller));
 
             // "Whenever you activate an exhaust ability".
             case PlayerEvent { Event: "ActivatesExhaustAbility" } exhausts when evt is AbilityActivated { Item: { Kind: StackKind.Activated, Source: { } exhausted, AbilityIndex: >= 0 and var exhaustedAt } exhaustItem }

@@ -222,6 +222,9 @@ public sealed partial class Game
             var subjects = zone.Subject switch
             {
                 Self => ctx.Source is { } self ? [self] : [],
+                // "If a creature dealt damage this way would die this turn, exile it instead" (Anger of the Gods): every creature
+                // that fits, not one picked (one was exiled, after a "Choose", and the other died).
+                ObjectSelector { Quantifier: Quantifier.Any, Count: null } any => Resolver.Objects(any with { Quantifier = Quantifier.All }, ctx),
                 _ => Resolver.Objects(zone.Subject, ctx),
             };
             var held = subjects.Select(State.Object).Where(x => x is not null).Select(x => (x.Id, x.ZoneChangeCount)).ToImmutableList();

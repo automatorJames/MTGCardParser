@@ -4253,7 +4253,12 @@ public static class Interpreter
                 else
                     foreach (var card in found)
                         game.MoveToZone(card.Object.Value, Zone.Hand);
-                if (search.Ending is not null)
+                // "That player may search their library …, then shuffle" (Boseiju, Who Endures): a plain "shuffle" is the searchers'
+                // libraries, not the controller's.
+                if (search.Ending is Shuffle { Player: null })
+                    foreach (var searcher in searchers)
+                        game.Shuffle(searcher);
+                else if (search.Ending is not null)
                     ctx = Execute(search.Ending, ctx);
                 else
                     foreach (var searcher in searchers)

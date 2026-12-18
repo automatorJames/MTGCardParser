@@ -411,6 +411,8 @@ public sealed class EngineRoundTwoHundredSeventyThreeTests
 
         Assert.Equal(TargetRef.Of(gideon), Declared(game)[bear]);
         Assert.Equal(TargetRef.Of(gideon), Declared(game)[other]);
+        // (Round 962: the player isn't offered as what they attack, only to be overruled.)
+        Assert.All(them.Asked.SelectMany(x => x.LegalAttacks), x => Assert.Equal(TargetRef.Of(gideon), x.Defender));
         Assert.Equal(4, Loyalty(game, gideon));
         Assert.Equal(20, game.P0().Life);
     }

@@ -35,10 +35,15 @@ public static class TargetIntent
     /// attack or block", "doesn't untap", "you control enchanted creature", "when enchanted creature is dealt damage,
     /// destroy it" harm. Unknown when the lines don't say, or say as much of each.
     /// </summary>
-    static TargetPurpose AuraPurpose(GameState state, ChooseTargets decision)
+    static TargetPurpose AuraPurpose(GameState state, ChooseTargets decision) =>
+        decision.Source is { } source && (state.Object(source) ?? state.LastKnownOf(source)) is { Card.IsAura: true, Zone: not MTGEngine.Core.Zone.Battlefield } aura
+            ? AuraPurpose(state, aura, decision.Player)
+            : TargetPurpose.Unknown;
+
+    /// <summary>What an aura card does to what it enchants, for <paramref name="player"/> casting it: help, harm, or unknown.</summary>
+    public static TargetPurpose AuraPurpose(GameState state, GameObject aura, PlayerId player)
     {
-        if (decision.Source is not { } source || (state.Object(source) ?? state.LastKnownOf(source)) is not { Card.IsAura: true, Zone: not MTGEngine.Core.Zone.Battlefield } aura
-            || !aura.Card.Abilities.OfType<EnchantAbility>().Any())
+        if (!aura.Card.IsAura || !aura.Card.Abilities.OfType<EnchantAbility>().Any())
             return TargetPurpose.Unknown;
         static bool Enchanted(IrNode node) => node is ObjectSelector { Quantifier: Quantifier.Attached, Filter.Qualifiers: { } qualities }
             && qualities.Any(q => q.Quality == "Enchanted" && !q.Negated);
@@ -48,7 +53,7 @@ public static class TargetIntent
             // "Enchanted creature gets +2/+2 as long as it's a detective you control. Otherwise, it has base power and
             // toughness 1/1" (Burden of Proof): with no creature of that kind to enchant, the boost is the drawback.
             if (ability is StaticAbility { While: IsKind { Negated: false, Kinds: { Count: > 0 } kinds } }
-                && !state.Battlefield.Any(x => x.Controller == decision.Player && Characteristics.Of(state, x) is { IsCreature: true } traits
+                && !state.Battlefield.Any(x => x.Controller == player && Characteristics.Of(state, x) is { IsCreature: true } traits
                     && kinds.Any(k => traits.Subtypes.Contains(k.Value))))
             {
                 harms++;

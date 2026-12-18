@@ -155,7 +155,10 @@ public sealed record CardDefinition(
             colors = PredefinedTokens.ColorsOf(spec.Predefined);
         // A named token's name as printed ("marit lage" in the lowered text is Marit Lage).
         var name = (spec.Name?.Trim() is { Length: > 0 } named ? TokenName(named) : null) ?? (spec.Predefined is not null ? PredefinedTokens.NameOf(spec.Predefined) : string.Join(" ", subtypes.Count > 0 ? subtypes : types));
-        var abilities = (spec.Abilities ?? []).ToImmutableList();
+        // A token "with 'this token's power and toughness are each equal to the number of creatures you control'" (Voice of
+        // Resurgence): the quoted ability, given to the token itself, is its own, as printed (granted, its stats didn't count
+        // and the Elemental died a 0/0).
+        var abilities = (spec.Abilities ?? []).Select(x => x is StaticAbility { Effect: GrantAbility { Objects: null or Self, Ability: { } own, Limits: null, Alongside: null or { Count: 0 } }, While: null } ? own : x).ToImmutableList();
         if (spec.Keywords is { Count: > 0 })
             abilities = abilities.Add(new KeywordLine(spec.Keywords));
         abilities = KeywordAbilities.Expand(abilities, false).ToImmutableList();

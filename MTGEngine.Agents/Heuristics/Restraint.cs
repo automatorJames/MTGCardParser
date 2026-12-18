@@ -145,6 +145,16 @@ public static class Restraint
         && state.Battlefield.Any(x => x.Controller == me && x.Card.Name == card.Name && Characteristics.Of(state, x).Supertypes.Contains("Legendary"));
 
     /// <summary>
+    /// An aura that helps the creature it enchants ("gets +1/+1 and has first strike"), cast with no creature of its own to put it
+    /// on: it can only go on an opponent's creature (Ethereal Armor and Hyena Umbra made a Zombie token a 9/9 first striker).
+    /// </summary>
+    public static bool HelpsOnlyThem(GameState state, PlayerId me, LegalAction action) =>
+        action is CastSpell cast && state.Object(cast.Card) is { Card.IsAura: true } aura
+        && aura.Card.Abilities.OfType<EnchantAbility>().Any(e => e.Target is ObjectSelector { Filter.Kinds: { } kinds } && kinds.Any(k => k.Value == "Creature"))
+        && TargetIntent.AuraPurpose(state, aura, me).Intent == Intent.Help
+        && !state.Battlefield.Any(x => x.Controller == me && Characteristics.Of(state, x).IsCreature);
+
+    /// <summary>
     /// A fog with no fight to stop ("prevent all combat damage that would be dealt this turn", Revealing Wind cast in its own
     /// beginning of combat with nothing of the opponent's on the battlefield): only once an opponent's creature attacks or blocks.
     /// </summary>
