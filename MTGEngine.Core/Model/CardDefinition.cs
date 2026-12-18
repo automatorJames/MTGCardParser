@@ -49,6 +49,7 @@ public sealed record CardDefinition(
         abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
         abilities = abilities.Select(TokenCopyPronouns).ToImmutableList();
         NoteAbilityTexts(rules.Lines, abilities);
+        NoteTriggerTexts(rules.Lines);
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
         var keywords = abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet();
@@ -300,6 +301,30 @@ public sealed record CardDefinition(
     /// matched to the line that is that one ability: by its cost and effect as written, else by its cost alone, else by
     /// its cost and the kind of its effect; where that's still not one line, it isn't noted.
     /// </summary>
+    /// <summary>
+    /// Each line that is one triggered ability: its trigger as printed, up to the first comma ("When this creature enters"),
+    /// noted on the ability's effect (Interpreter.TriggerText).
+    /// </summary>
+    static void NoteTriggerTexts(IReadOnlyList<LineRules> lines)
+    {
+        foreach (var line in lines)
+        {
+            if (string.IsNullOrWhiteSpace(line.Text) || line.Abilities.Count != 1)
+                continue;
+            var ability = line.Abilities[0] is LabeledAbility { Ability: var inner } ? inner : line.Abilities[0];
+            if (ability is not TriggeredAbility { Effect: { } effect })
+                continue;
+            var text = Interpreter.Recased(line.Text);
+            // (After an ability word's dash: "Delirium — Whenever …".)
+            var dash = text.IndexOf(" — ", StringComparison.Ordinal);
+            if (dash >= 0 && dash < 30)
+                text = text[(dash + 3)..];
+            var comma = text.IndexOf(',');
+            if (comma > 0 && text.StartsWith("When", StringComparison.OrdinalIgnoreCase) || comma > 0 && text.StartsWith("At ", StringComparison.OrdinalIgnoreCase))
+                Interpreter.TriggerText.AddOrUpdate(effect, char.ToUpperInvariant(text[0]) + text[1..comma]);
+        }
+    }
+
     static void NoteAbilityTexts(IReadOnlyList<LineRules> lines, IReadOnlyList<Ability> abilities)
     {
         // The engine's own nodes (a cost it rewrote a line's into) aren't the IR's to write: their kinds stand in.

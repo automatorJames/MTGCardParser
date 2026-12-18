@@ -4954,6 +4954,12 @@ public static class Interpreter
 
     public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> AbilityText = new();
 
+    /// <summary>
+    /// A triggered ability's trigger as printed, on its effect: "When this creature enters", "When this creature dies". What
+    /// names one of a card's triggers among its others when the player orders them (Game.DescribeTrigger).
+    /// </summary>
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> TriggerText = new();
+
     /// <summary>An ability's line without its cost: what comes after the first colon ("This creature deals 2 damage to any target").</summary>
     public static string EffectPart(string line)
     {
@@ -5335,6 +5341,9 @@ public static class Interpreter
         ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard) } pick } =>
             Resolver.Objects(pick with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
         Discard { Player: null or PlayerSelector { Kind: PlayerKind.You } } => ctx.State.Player(chooser).Hand.Count == 0,
+        // "As this land enters, you may reveal an Island or Mountain card from your hand" (Frostboil Snarl) with neither there.
+        Reveal { What: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) } shown } =>
+            Resolver.Objects(shown with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
         _ => false,
     };
 

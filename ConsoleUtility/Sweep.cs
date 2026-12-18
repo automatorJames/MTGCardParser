@@ -136,9 +136,11 @@ static class Sweep
                 if (full is null)
                     continue;
                 LintDecisions(card.Name, fullRecorder.Seen);
+                // (Only modes that target nothing are owed on any board: one that counters a spell or returns a card from a
+                // graveyard has nothing to target here.)
                 if (ModalCount(card) is { } modes && fullRecorder.Seen.OfType<ChooseOne>().Where(x => x.Prompt.StartsWith("Choose a mode", StringComparison.Ordinal)).Select(x => x.Options.Count(o => o != "None")).DefaultIfEmpty(0).Max() is var offered
-                    && offered > 0 && offered < modes)
-                    modesMissing.Add($"{card.Name}: {offered} of {modes} modes offered");
+                    && offered > 0 && offered < modes.Untargeted)
+                    modesMissing.Add($"{card.Name}: {offered} of {modes.All} modes offered, {modes.Untargeted} targeting nothing");
 
                 var (scant, scantRecorder) = Cast(card, shortAnswers: true);
                 if (scant is not null && scantRecorder.ShortAnswered > 0)
@@ -209,9 +211,10 @@ static class Sweep
     static int Count(Game game, string kind) => game.Log.Count(x => x.GetType().Name == kind);
 
     /// <summary>How many modes a modal spell has, where it has one modal effect.</summary>
-    static int? ModalCount(CardDefinition card)
+    static (int All, int Untargeted)? ModalCount(CardDefinition card)
     {
         var modals = card.SpellEffects.OfType<ModalEffect>().ToList();
-        return modals is [var modal] ? modal.Modes.Count : null;
+        static bool Targets(IrNode mode) => MTGRulesIR.Lowering.NodeWalker.Nodes(mode).Any(x => x is ObjectSelector { Quantifier: Quantifier.Target } or PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent });
+        return modals is [var modal] ? (modal.Modes.Count, modal.Modes.Count(m => !Targets(m))) : null;
     }
 }

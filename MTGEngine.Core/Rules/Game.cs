@@ -460,6 +460,15 @@ public sealed partial class Game
         }
         var agent = _agents[decider.Value];
         var response = (agent is IGameDecisionMaker withGame ? withGame.Decide(this, decision) : agent.Decide(State, decision)) ?? new DecisionResponse();
+        // A pick that needs at least so many, answered with fewer ("as an additional cost to cast this spell, sacrifice a
+        // creature" answered with none): the rest are taken from what's offered, in order, as the rules require them chosen
+        // (Altar's Reap was cast and drew two with nothing sacrificed). Backing out is the way not to choose.
+        if (decision is ChooseTargets { Min: > 0 } needed && !response.Cancel && response.Objects is null && response.Targets is { } answered)
+        {
+            var chosen = answered.Where(needed.Candidates.Contains).Distinct().ToList();
+            if (chosen.Count < needed.Min)
+                response = response with { Targets = [.. chosen, .. needed.Candidates.Where(x => !chosen.Contains(x)).Take(needed.Min - chosen.Count)] };
+        }
         return response;
     }
 
@@ -4004,8 +4013,10 @@ public sealed partial class Game
     {
         var name = trigger.Source.FaceDown ? "Face-down creature" : trigger.Source.Card.Name;
         var what = trigger.Delayed is not null ? " (delayed trigger)" : "";
+        // One of the card's triggers among its others: by its trigger as printed ("Aethersnipe: When this creature enters"),
+        // else by its place on the card.
         if (among.Count(x => x.Source.Card.Name == trigger.Source.Card.Name && x.AbilityIndex != trigger.AbilityIndex) > 0)
-            what += $" (ability {trigger.AbilityIndex + 1})";
+            what += trigger.Ability.Effect is { } effect && Interpreter.TriggerText.TryGetValue(effect, out var printed) ? $" ({printed})" : $" (ability {trigger.AbilityIndex + 1})";
         // (A delayed trigger's object is named only on the battlefield: Portent's "draw a card at the beginning of the next
         // turn's upkeep" remembers a card it moved, by then in a hand, which isn't what the trigger is for.)
         if (trigger.Subject is { } about && (about.Object is { } o ? (trigger.Delayed is null || State.Object(o)?.Zone == Zone.Battlefield ? State.Object(o)?.Card.Name : null) : about.Player is { } p ? State.Player(p).Name : null) is { } subject && subject != trigger.Source.Card.Name)

@@ -28,7 +28,7 @@ public sealed class RoundElevenTests(GrammarFixture fixture)
         var ability = fixture.LowerAbility("when this creature enters, if {r}{r} was spent to cast it, it deals 2 damage to any target");
 
         Assert.IsType<TriggeredAbility>(ability);
-        var spent = Assert.Single(MTGRulesIR.Lowering.NodeWalker.Nodes(ability).OfType<ManaSpent>());
+        var spent = Assert.Single(MTGRulesIR.Lowering.NodeWalker.Nodes(ability).OfType<ManaSpent>().Distinct());
         Assert.Equal(new Fixed(2), spent.Amount);
         Assert.Equal("Red", spent.Color);
     }

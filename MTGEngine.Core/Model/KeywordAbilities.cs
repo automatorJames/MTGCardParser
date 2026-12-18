@@ -156,6 +156,9 @@ public static class KeywordAbilities
                     var activated = expanded switch { ActivatedAbility a => a, ZoneAbility z => z.Ability, _ => null };
                     if (activated?.Effect is { } done && Interpreter.Printed(done) is null && keyword.Cost is { } cost)
                         Interpreter.AbilityText.AddOrUpdate(done, $"{Label(keyword)} {Game.CostText(cost)}");
+                    // A trigger a keyword stands for (evoke's "when this enters, if it was evoked, sacrifice it") is named by the keyword.
+                    if (expanded is TriggeredAbility { Effect: { } triggered })
+                        Interpreter.TriggerText.AddOrUpdate(triggered, Label(keyword));
                     yield return expanded;
                 }
         }

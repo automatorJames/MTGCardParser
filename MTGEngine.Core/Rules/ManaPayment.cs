@@ -693,6 +693,16 @@ public static class ManaPayment
                     }
                     continue;
                 }
+                // "Remove a charge counter from this artifact: add one mana of any color" (Pentad Prism): no tap, so once for each
+                // counter on it (Through the Breach wasn't offered until the Prism was activated by hand).
+                if (ability.Costs is [ActionCost { Action: RemoveCounters { Objects: Self, Counters: { Kind: { } kind, Count: Fixed { Value: 1 } } } remove }]
+                    && ability.Effect is AddMana { Options: [ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: Fixed { Value: 1 } }] }
+                    && (obj.Counters?.GetValueOrDefault(kind) ?? 0) is var held and > 0 && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
+                {
+                    for (var i = 0; i < Math.Min(held, 5); i++)
+                        yield return new Source(obj.Id, [.. Colors.All.Select(x => (Color?)x)], 1, Spends: [remove], AbilityIndex: index, Untapped: true);
+                    break;
+                }
                 // "Discard your hand, sacrifice this artifact: add three mana of any one color" (Lion's Eye Diamond): the spell
                 // paid for is on the stack by then, so it's the rest of the hand that goes; spent only when nothing else pays.
                 if (ability.Costs is [ActionCost { Action: Discard { Player: PlayerSelector { Kind: PlayerKind.You }, Count: Special { Kind: "All" } } discard }, ActionCost { Action: Sacrifice { Objects: Self } sacrifice }]

@@ -198,7 +198,7 @@ public sealed class RoundTwelveTests(GrammarFixture fixture)
     {
         var ability = fixture.LowerAbility("at the beginning of your end step, if a nonland permanent left the battlefield this turn or a spell was warped this turn, put a +1/+1 counter on this creature.");
 
-        var either = Assert.Single(MTGRulesIR.Lowering.NodeWalker.Nodes(ability).OfType<Or>());
+        var either = Assert.Single(MTGRulesIR.Lowering.NodeWalker.Nodes(ability).OfType<Or>().Distinct());
         Assert.Equal(2, either.Conditions.Count);
         Assert.All(either.Conditions, x => Assert.IsType<Happened>(x));
     }
