@@ -122,7 +122,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             if (timely.Count > 0)
                 return Activate(state, options, timely[_rng.Next(timely.Count)]);
         }
-        if (abilities.Count > 0 && _rng.NextDouble() < abilityChance)
+        // Unclassified (Role.Other) abilities — like Memorial to Glory creating tokens — aren't fired at random during
+        // upkeep or draw step before seeing the turn's draw; wait for a main phase, combat after blockers, or the
+        // opponent's end step.
+        if (abilities.Count > 0 && (!abilitiesByRole || mainPhase || !myTurn && state.Step == Step.End && state.StackIsEmpty || state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Battlefield.Any(x => x.Attacking))
+            && _rng.NextDouble() < abilityChance)
             return Activate(state, options, abilities[_rng.Next(abilities.Count)]);
         return DecisionResponse.Pass;
     }

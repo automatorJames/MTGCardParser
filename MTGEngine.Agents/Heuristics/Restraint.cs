@@ -489,6 +489,39 @@ public static class Restraint
             if (!hit.Any(id => id != source.Id && state.Object(id) is { } obj && obj.Controller != me))
                 return true;
         }
+        // Redirecting a target to this permanent (Spellskite) does nothing unless some spell or ability on the stack
+        // has a target that isn't already this permanent and can legally be changed to it (not Scheming Symmetry,
+        // which targets players, nor untargeted triggers like Mesmeric Orb).
+        if (effect is ChangeTargets { To: Self } && !state.Stack.Any(item => CanRedirectTo(state, item, source)))
+            return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="item"/> has a target that isn't already <paramref name="self"/> and can legally be changed
+    /// to <paramref name="self"/> (Spellskite's "{u/p}: change a target of target spell or ability to this creature").
+    /// </summary>
+    public static bool CanRedirectTo(GameState state, StackItem item, GameObject self)
+    {
+        if (item.Targets.Count == 0 || item.Targets[0].Equals(TargetRef.Of(self.Id)))
+            return false;
+        var traits = Characteristics.Of(state, self);
+        if (traits.HasKeyword("Shroud") || item.Controller != self.Controller && traits.HasKeyword("Hexproof"))
+            return false;
+        static bool Matches(GameState state, Selector selector, GameObject self, StackItem item) => selector switch
+        {
+            ObjectSelector { Filter: var filter } => filter is null || Filters.Matches(state, filter, self, item.Controller, item.Source),
+            Union union => union.Members.Any(m => Matches(state, m, self, item)),
+            _ => false,
+        };
+        var slots = TargetSlots.Of(item.Effects).ToList();
+        if (slots.Count > 0)
+            return Matches(state, slots[0].Selector, self, item);
+        if (item.Spell is { } spellId && state.Object(spellId) is { Card.IsAura: true } aura)
+        {
+            var enchant = aura.Card.Abilities.OfType<EnchantAbility>().FirstOrDefault()?.Target;
+            return enchant is not null && Matches(state, enchant, self, item);
+        }
         return false;
     }
 

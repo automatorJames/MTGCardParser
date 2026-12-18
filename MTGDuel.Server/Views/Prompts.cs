@@ -10,7 +10,7 @@ public static class Prompts
     public static PromptView ToPrompt(long seq, GameState state, Decision decision) => decision switch
     {
         ChooseAction choose => new PromptView(seq, choose.Player.Value, "action", PriorityText(state, choose.Player),
-            Actions: WithBothHalves(state, choose.Player, choose.Options.Select((option, i) => Action(state, option, i)).ToList())),
+            Actions: WithBothHalves(state, choose.Player, Actions(state, choose))),
         YesNo yes when yes.Prompt.StartsWith(Game.KeepPrompt, StringComparison.Ordinal) =>
             new PromptView(seq, yes.Player.Value, "mulligan", yes.Prompt),
         YesNo yes => new PromptView(seq, yes.Player.Value, "yesno", yes.Prompt),
@@ -29,6 +29,27 @@ public static class Prompts
         state.Stack.Count > 0 ? "Respond, or pass to let the top of the stack resolve"
         : state.ActivePlayer == player && state.IsMainPhase ? "Play a land or cast a spell, or pass"
         : $"{state.Step}: you have priority";
+
+    /// <summary>
+    /// Options for a priority decision, marking mana abilities that auto-payment will spend as a last resort (Treasure,
+    /// Gemstone Mine) so the text client doesn't claim payment never uses them.
+    /// </summary>
+    static List<ActionOption> Actions(GameState state, ChooseAction choose)
+    {
+        ImmutableList<ManaPayment.Source> autoSources = null;
+        return choose.Options.Select((option, i) =>
+        {
+            if (option is ActivateAbility activate && IsManaAbility(state, activate))
+            {
+                autoSources ??= ManaPayment.Sources(state, choose.Player, spending: true);
+                var autoPay = autoSources.Any(s => s.Id == activate.Source && (s.AbilityIndex == activate.Index || s.AbilityIndex < 0));
+                return new ActionOption(i, "mana", activate.Source.Value,
+                    string.IsNullOrWhiteSpace(activate.Text) ? $"Activate {Name(state, activate.Source)}" : activate.Text,
+                    AbilityIndex: activate.Index, AutoPay: autoPay);
+            }
+            return Action(state, option, i);
+        }).ToList();
+    }
 
     static ActionOption Action(GameState state, LegalAction action, int index) => action switch
     {

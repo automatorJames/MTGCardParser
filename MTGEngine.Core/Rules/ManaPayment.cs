@@ -768,7 +768,7 @@ public static class ManaPayment
                 if (fodder is { } kept)
                     reserved.Add(kept);
                 yield return new Source(obj.Id, [.. made.colors], made.amount, obj.Card.Supertypes.Contains("Snow"),
-                    Riders: rest is { Count: > 0 } ? [.. made.colors.Select(c => (c, rest))] : default, Spends: life > 0 ? default : [spent], LifeCost: life);
+                    Riders: rest is { Count: > 0 } ? [.. made.colors.Select(c => (c, rest))] : default, Spends: life > 0 ? default : [spent], LifeCost: life, AbilityIndex: index);
                 break;
             }
         }

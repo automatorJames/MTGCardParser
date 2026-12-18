@@ -430,4 +430,26 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         var prompt = new PromptView(7, 0, "targets", "Sacrifice", Candidates: [], Min: 1, Max: 1, Cancelable: false);
         Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, null, [], null, null, cancel: true));
     }
+
+    // Engine round 977: Treasure's mana ability is spent by auto-payment when needed, whereas Gaea's Cradle's isn't.
+    [Fact]
+    public void Treasure_mana_ability_says_payment_uses_it_if_needed_while_Gaeas_Cradle_says_payment_doesnt_use_it()
+    {
+        var forest = corpus.Catalog.Definition("Forest");
+        var deck = new Deck("A", Enumerable.Repeat(forest, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        var treasure = game.CreateToken(new MTGRulesIR.Model.TokenSpec(Predefined: "Treasure"), P0);
+        var cradle = Put(game, corpus.Catalog.Definition("Gaea's Cradle"), Zone.Battlefield);
+
+        var prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, game.LegalActions(P0)));
+        var treasureOpt = Assert.Single(prompt.Actions, a => a.Object == treasure.Value && a.Kind == "mana");
+        var cradleOpt = Assert.Single(prompt.Actions, a => a.Object == cradle.Value && a.Kind == "mana");
+        Assert.True(treasureOpt.AutoPay);
+        Assert.False(cradleOpt.AutoPay);
+
+        var text = MTGDuel.Server.Assistant.PlaytestText.Decision(null, prompt);
+        Assert.Contains("payment uses it if needed", text);
+        Assert.Contains("payment doesn't use it", text);
+    }
 }

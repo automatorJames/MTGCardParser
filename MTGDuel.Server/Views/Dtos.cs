@@ -92,7 +92,7 @@ public sealed record StackItemView(int Id, int Controller, string Kind, int? Sou
 /// that can't be cast now, listed so the card always shows both (its <see cref="Index"/> is -1; it can't be chosen).
 /// </remarks>
 public sealed record ActionOption(int Index, string Kind, int? Object, string Text, int MaxX = 0, bool Free = false, int Alternative = -1, bool Back = false, int AbilityIndex = -1,
-    string Face = null, string Cost = null, bool Disabled = false);
+    string Face = null, string Cost = null, bool Disabled = false, bool AutoPay = false);
 
 public sealed record BlockOption(int Blocker, int Attacker);
 

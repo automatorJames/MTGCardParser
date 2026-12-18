@@ -532,6 +532,14 @@ public static class Interpreter
                         continue;
                     // "May draw up to two cards": how many, from none, is the choice; asking first whether to is asking twice.
                     var asked = MayPrompt(MaySentence(Said(optional, optional.Effect)), ctx.Source is { } asker ? (state.Object(asker) ?? state.LastKnownOf(asker))?.Card.Name : null);
+                    // "Look at the top card of your library. You may reveal that card" (Delver of Secrets): name the hidden
+                    // card(s) the chooser just looked at so the yes/no prompt tells them what they saw.
+                    if (ctx.Last is { Count: > 0 } looked
+                        && MTGRulesIR.Lowering.NodeWalker.Nodes(optional.Effect).Any(x => x is ObjectSelector { Quantifier: Quantifier.Those } or Reference)
+                        && looked.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value))
+                            .Where(x => x is not null && (x.Zone == Zone.Library || x.FaceDown) && x.IsKnownTo(chooser))
+                            .Select(x => x.Card.Name).ToList() is { Count: > 0 } seenNames)
+                        asked = $"{asked} ({string.Join(", ", seenNames)})";
                     // ("You may pay 2 life", Watery Grave: the life it costs, for the one answering to weigh.)
                     var lifeCost = optional.Effect is PayCost { Cost: PayLife { Amount: Fixed { Value: > 0 and var life } } } ? life : 0;
                     var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, asked) { Source = ctx.Source, LifeCost = lifeCost }).Yes;
