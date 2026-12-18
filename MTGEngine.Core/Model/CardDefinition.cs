@@ -49,7 +49,7 @@ public sealed record CardDefinition(
         abilities = Levels.Rewrite(KeywordAbilities.Expand(abilities, spell), stationCreature: info.Power is not null).ToImmutableList();
         abilities = abilities.Select(TokenCopyPronouns).ToImmutableList();
         NoteAbilityTexts(rules.Lines, abilities);
-        NoteTriggerTexts(rules.Lines);
+        NoteTriggerTexts(rules.Lines, abilities);
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
         var keywords = abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet();
@@ -308,24 +308,43 @@ public sealed record CardDefinition(
     /// Each line that is one triggered ability: its trigger as printed, up to the first comma ("When this creature enters"),
     /// noted on the ability's effect (Interpreter.TriggerText).
     /// </summary>
-    static void NoteTriggerTexts(IReadOnlyList<LineRules> lines)
+    static void NoteTriggerTexts(IReadOnlyList<LineRules> lines, IReadOnlyList<Ability> abilities)
     {
+        List<string> printed = [];
         foreach (var line in lines)
         {
-            if (string.IsNullOrWhiteSpace(line.Text) || line.Abilities.Count != 1)
+            if (string.IsNullOrWhiteSpace(line.Text))
                 continue;
-            var ability = line.Abilities[0] is LabeledAbility { Ability: var inner } ? inner : line.Abilities[0];
-            if (ability is not TriggeredAbility { Effect: { } effect })
+            var triggered = line.Abilities.Select(x => x is LabeledAbility { Ability: var inner } ? inner : x).OfType<TriggeredAbility>().Where(x => x.Effect is not null).ToList();
+            if (triggered.Count == 0)
                 continue;
             var text = Interpreter.Recased(line.Text);
             // (After an ability word's dash: "Delirium — Whenever …".)
             var dash = text.IndexOf(" — ", StringComparison.Ordinal);
             if (dash >= 0 && dash < 30)
                 text = text[(dash + 3)..];
-            var comma = text.IndexOf(',');
-            if (comma > 0 && text.StartsWith("When", StringComparison.OrdinalIgnoreCase) || comma > 0 && text.StartsWith("At ", StringComparison.OrdinalIgnoreCase))
-                Interpreter.TriggerText.AddOrUpdate(effect, char.ToUpperInvariant(text[0]) + text[1..comma]);
+            // Each sentence that's a trigger, "When …," up to its comma: one for each triggered ability on the line, in order
+            // ("When Kroxa enters, sacrifice it unless it escaped. Whenever Kroxa enters or attacks, …").
+            var clauses = System.Text.RegularExpressions.Regex.Matches(text, @"(?:^|(?<=[.!]\s))(?:When|Whenever|At)\b[^,.]*(?=,)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                .Select(m => char.ToUpperInvariant(m.Value[0]) + m.Value[1..]).ToList();
+            if (clauses.Count != triggered.Count)
+                continue;
+            for (var i = 0; i < triggered.Count; i++)
+                Interpreter.TriggerText.AddOrUpdate(triggered[i].Effect, clauses[i]);
+            printed.AddRange(clauses);
         }
+        // The card's triggers as read, effects rewritten since ("sacrifice it unless it escaped"): by their order, where as many
+        // are still unnamed as the lines name.
+        var unnamed = abilities.Select(x => x is LabeledAbility { Ability: var inner } ? inner : x).OfType<TriggeredAbility>()
+            .Where(x => x.Effect is not null && !Interpreter.TriggerText.TryGetValue(x.Effect, out _)).ToList();
+        var named = abilities.Select(x => x is LabeledAbility { Ability: var inner } ? inner : x).OfType<TriggeredAbility>()
+            .Where(x => x.Effect is not null && Interpreter.TriggerText.TryGetValue(x.Effect, out var t) && printed.Contains(t)).Select(x => { Interpreter.TriggerText.TryGetValue(x.Effect, out var t); return t; }).ToList();
+        var left = printed.ToList();
+        foreach (var done in named)
+            left.Remove(done);
+        if (unnamed.Count > 0 && unnamed.Count == left.Count)
+            for (var i = 0; i < unnamed.Count; i++)
+                Interpreter.TriggerText.AddOrUpdate(unnamed[i].Effect, left[i]);
     }
 
     static void NoteAbilityTexts(IReadOnlyList<LineRules> lines, IReadOnlyList<Ability> abilities)
@@ -360,7 +379,9 @@ public sealed record CardDefinition(
         static Ability Unlabeled(Ability ability) => ability is LabeledAbility { Ability: var inner } ? inner : ability;
         var printed = lines.Where(x => !string.IsNullOrWhiteSpace(x.Text) && x.Abilities.Count > 0 && Unlabeled(x.Abilities[0]) is ActivatedAbility or LoyaltyAbility
                 // (And "this ability costs {1} less to activate for each legendary creature you control" after it: Boseiju, Who Endures.)
-                && (x.Abilities[0] is LoyaltyAbility || x.Abilities.Skip(1).All(l => l is ActivationLimits or EffectLine or StaticAbility { Effect: CostModification { Spells: SelfAbility } })))
+                // (And the lasting triggers it sets up, split off as lines of their own: Acidic Dagger's "{4}, {t}: whenever target
+                // creature deals combat damage … this turn, …".)
+                && (x.Abilities[0] is LoyaltyAbility || x.Abilities.Skip(1).All(l => l is ActivationLimits or EffectLine or TriggeredAbility or StaticAbility { Effect: CostModification { Spells: SelfAbility } })))
             .Select(x => (Key: Key(Unlabeled(x.Abilities[0])).Value, Text: Interpreter.Recased(x.Text))).ToList();
         if (printed.Count == 0)
             return;
@@ -383,6 +404,13 @@ public sealed record CardDefinition(
             if (text is not null)
                 Interpreter.AbilityText.AddOrUpdate(key.Effect, text);
         }
+        // Still unnamed where the card's activated abilities and its printed lines for them are as many: by their order
+        // (Acidic Dagger's ability was offered as "Sequence", its effect rewritten past matching its line).
+        var keyed = abilities.Where(x => Key(x) is { Effect: not null }).ToList();
+        if (keyed.Count == printed.Count)
+            for (var i = 0; i < keyed.Count; i++)
+                if (Key(keyed[i]) is { } key && Interpreter.Printed(key.Effect) is null)
+                    Interpreter.AbilityText.AddOrUpdate(key.Effect, printed[i].Text);
     }
 
     static LineRules FoldIntoMode(LineRules line)

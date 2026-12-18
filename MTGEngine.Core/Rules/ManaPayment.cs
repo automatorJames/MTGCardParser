@@ -479,7 +479,12 @@ public static class ManaPayment
             {
                 if (traits.Abilities[index] is not ActivatedAbility ability)
                     continue;
-                if (!ability.Costs.All(x => x is TapSelf))
+                // "{t}, pay 1 life: add {b}" beside "{t}: add {c}" (Ifnir Deadlands): the life is paid with the tap, as a pain
+                // land's damage is dealt (the land was a plain {c} source only, and Fatal Push was never castable with it).
+                var lifePaid = ability.Costs is [TapSelf, ActionCost { Action: PayCost { Cost: PayLife { Amount: Fixed { Value: > 0 and var paidLife } } } }] ? paidLife : 0;
+                if (!ability.Costs.All(x => x is TapSelf) && lifePaid == 0)
+                    continue;
+                if (lifePaid > 0 && (state.Player(player).Life < lifePaid || !CanPayLife(state, player, lifePaid)))
                     continue;
                 // "Add x mana in any combination of colors, where x is …": the mana, read as one.
                 var effect = ability.Effect is LetVariable { Effect: AddMana inner } ? inner : ability.Effect;
@@ -509,6 +514,8 @@ public static class ManaPayment
                     (effect, rider) = (first, steps.Skip(1).ToList());
                 if (effect is not AddMana add)
                     continue;
+                if (lifePaid > 0)
+                    rider = [.. rider ?? Array.Empty<Effect>(), new LoseLife(new PlayerSelector(PlayerKind.You), new Fixed(lifePaid))];
                 List<Color?> made = rider is null ? options : [];
                 // "Spend this mana only to …" follows the mana ability it restricts.
                 if (index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is StaticAbility { Effect: ManaRestriction restriction } && !Allows(restriction, purpose, state, obj))
