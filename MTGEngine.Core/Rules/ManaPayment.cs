@@ -519,11 +519,16 @@ public static class ManaPayment
                 if (lifePaid > 0)
                     rider = [.. rider ?? Array.Empty<Effect>(), new LoseLife(new PlayerSelector(PlayerKind.You), new Fixed(lifePaid))];
                 List<Color?> made = rider is null ? options : [];
-                // "Spend this mana only to …" follows the mana ability it restricts.
-                if (index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is StaticAbility { Effect: ManaRestriction restriction } && !Allows(restriction, purpose, state, obj))
-                    continue;
-                // "Activate only if this creature has another activated ability": a mana ability's own condition.
-                if (index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits { Timings: var manaTimings }
+                // "Spend this mana only to …" follows the mana ability it restricts; "activate only if …" (Shrine of the
+                // Forsaken Gods) may follow that restriction too.
+                var after = index + 1;
+                if (after < traits.Abilities.Count && traits.Abilities[after] is StaticAbility { Effect: ManaRestriction restriction })
+                {
+                    if (!Allows(restriction, purpose, state, obj))
+                        continue;
+                    after++;
+                }
+                if (after < traits.Abilities.Count && traits.Abilities[after] is ActivationLimits { Timings: var manaTimings }
                     && manaTimings.Any(t => t.Kind == "If" && t.If is { } manaIf && Conditions.Evaluate(manaIf, EffectContext.Snapshot(state, obj.Controller, obj.Id)) != true))
                     continue;
                 foreach (var option in add.Options)

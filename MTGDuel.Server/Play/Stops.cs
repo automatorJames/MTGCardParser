@@ -79,9 +79,9 @@ public sealed class StopPolicy
             && Characteristics.AbilitiesOf(state, vehicle).ElementAtOrDefault(a.Index) is MTGRulesIR.Model.ActivatedAbility
                 { Costs: [TapCreaturesWithPower { Saddle: false }] }))
             return false;
-        // Blocks are declared and a creature of theirs is in the fight: the moment to pump it, sacrifice it, or trick the
-        // other side (Psychatog discarding after it's blocked), whatever the stops say, when they have something to do.
-        if (state.Step == Step.DeclareBlockers && !onlyPass && state.Battlefield.Any(x => x.Controller == me && (x.Attacking || x.Blocking is not null)))
+        // Blocks are declared and attackers are in combat: the moment to pump, sacrifice, or remove an attacker (Atog after
+        // its pumps resolve, Psychatog after it's blocked), whatever the stops say, when they have something to do.
+        if (state.Step == Step.DeclareBlockers && !onlyPass && state.Battlefield.Any(x => x.Attacking))
             return false;
         // Attackers declared on the player's own turn: the moment before blocks to remove a blocker or pump an attacker
         // (Parallax Wave exiling the creatures that could block), whatever the stops say, when they have something to do.

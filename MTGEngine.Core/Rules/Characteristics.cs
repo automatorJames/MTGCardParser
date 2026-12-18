@@ -274,6 +274,15 @@ public sealed record Characteristics(
                 return;
             if (change.Types is { Count: > 0 })
                 types = change.InAddition ? types.Union(change.Types) : change.Types.ToImmutableHashSet();
+            // "Loses all creature types" / "becomes a Human" (Wishful Merfolk): clear old creature types before adding new ones.
+            if (change.RemovesCreatureTypes)
+            {
+                subtypes = subtypes.Where(x => IsLandType(x) || TypeChange.OtherSubtypes.Contains(x)).ToImmutableHashSet();
+                loseCreatureTypes = true;
+            }
+            // "Loses all land types" (Alpine Moon).
+            if (change.RemovesLandTypes)
+                subtypes = subtypes.Where(x => !IsLandType(x)).ToImmutableHashSet();
             if (change.Subtypes is { Count: > 0 })
             {
                 if (change.InAddition)
@@ -298,15 +307,6 @@ public sealed record Characteristics(
                 subtypes = subtypes.Except(removedSubtypes);
             if (change.RemovesSupertypes is { Count: > 0 } removedSupertypes)
                 supertypes = supertypes.Except(removedSupertypes);
-            // "Loses all creature types": the subtypes that are creature types, and being every one of them (changeling).
-            if (change.RemovesCreatureTypes)
-            {
-                subtypes = subtypes.Where(x => IsLandType(x) || TypeChange.OtherSubtypes.Contains(x)).ToImmutableHashSet();
-                loseCreatureTypes = true;
-            }
-            // "Loses all land types" (Alpine Moon).
-            if (change.RemovesLandTypes)
-                subtypes = subtypes.Where(x => !IsLandType(x)).ToImmutableHashSet();
         }
         List<(int Stamp, int Order, TypeChange Change)> typeChanges = [];
         foreach (var (effect, _, source) in statics.Concat(plain))
@@ -1568,10 +1568,14 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
                 default:
                     return null;
             }
-        // Adding a creature type to a creature is always "in addition"; a type word alone ("is an artifact") adds to what it is.
+        // "Becomes a Human" without "in addition" (Wishful Merfolk, CR 205.1a): replaces existing creature types while
+        // keeping its card types and non-creature subtypes. A type word alone ("is an artifact") adds to what it is.
         // A color alone ("becomes the color of your choice", "becomes red") is the object's color instead of its others.
-        return new TypeChange(types.ToImmutable(), subtypes.ToImmutable(), colors?.ToImmutable(), inAddition || types.Count > 0 && subtypes.Count == 0 || subtypes.Count > 0 && subtypes.All(x => !Characteristics.IsLandType(x)) && types.Count == 0 || types.Count == 0 && subtypes.Count == 0 && colors is null,
-            Supertypes: supertypes.Count > 0 ? supertypes.ToImmutable() : null);
+        var replacesCreatureTypes = !inAddition && types.Count == 0 && subtypes.Count > 0 && subtypes.All(x => !Characteristics.IsLandType(x) && !OtherSubtypes.Contains(x));
+        return new TypeChange(types.ToImmutable(), subtypes.ToImmutable(), colors?.ToImmutable(),
+            inAddition || types.Count > 0 && subtypes.Count == 0 || subtypes.Count > 0 && subtypes.All(x => !Characteristics.IsLandType(x)) && types.Count == 0 || types.Count == 0 && subtypes.Count == 0 && colors is null,
+            Supertypes: supertypes.Count > 0 ? supertypes.ToImmutable() : null,
+            RemovesCreatureTypes: replacesCreatureTypes);
     }
 
     /// <summary>The type change of "becomes a 3/3 red elemental creature [that's still a land]".</summary>

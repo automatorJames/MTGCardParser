@@ -68,7 +68,7 @@ public sealed record ChooseOne(PlayerId Player, string Prompt, ImmutableList<str
 }
 
 /// <summary>A number: X, or how much to pay.</summary>
-public sealed record ChooseNumber(PlayerId Player, string Prompt, int Min, int Max) : Decision(Player, Prompt);
+public sealed record ChooseNumber(PlayerId Player, string Prompt, int Min, int Max, ObjectId? Source = null) : Decision(Player, Prompt);
 
 /// <remarks><see cref="Cancel"/>: back out of a <see cref="ChooseTargets"/> that is <see cref="ChooseTargets.Cancelable"/> (ignored for any other).</remarks>
 public sealed record DecisionResponse(int Index = 0, ImmutableList<TargetRef> Targets = null, ImmutableList<ObjectId> Objects = null, ImmutableList<(ObjectId Blocker, ObjectId Attacker)> Blocks = null, bool Yes = false, int Number = 0,

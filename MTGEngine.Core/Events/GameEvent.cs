@@ -14,7 +14,7 @@ public sealed record StepBegan(Step Step, PlayerId Player) : GameEvent;
 public sealed record PriorityGiven(PlayerId Player) : GameEvent;
 public sealed record Passed(PlayerId Player) : GameEvent;
 public sealed record ObjectCreated(GameObject Object, ImmutableList<ObjectId> LibraryOrder = null) : GameEvent;
-public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false, ImmutableDictionary<string, string> EntryChoices = null) : GameEvent;
+public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false, ImmutableDictionary<string, string> EntryChoices = null, bool Transformed = false) : GameEvent;
 public sealed record ObjectCeased(ObjectId Object) : GameEvent;
 public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order) : GameEvent;
 public sealed record Drew(PlayerId Player, ObjectId? Card) : GameEvent;
@@ -71,7 +71,7 @@ public sealed record Resolved(int StackId) : GameEvent;
 /// <summary><paramref name="By"/> is the controller of the spell or ability that countered it, where one did.</summary>
 /// <summary>A spell or ability countered; <see cref="Item"/> is what it was (so it can be named once it's gone from the stack).</summary>
 public sealed record Countered(int StackId, PlayerId? By = null, StackItem Item = null) : GameEvent;
-public sealed record Fizzled(int StackId) : GameEvent;
+public sealed record Fizzled(int StackId, bool Removed = false) : GameEvent;
 /// <summary>Attackers were declared; <paramref name="Targets"/> is what each attacks (a player, a planeswalker, a battle), the defending player where it names none.</summary>
 public sealed record AttackersDeclared(PlayerId Player, ImmutableList<ObjectId> Attackers, ImmutableDictionary<ObjectId, TargetRef> Targets = null) : GameEvent;
 /// <summary>The creatures that could have been declared as attackers as attackers were declared, for "except for creatures that couldn't attack".</summary>
@@ -458,7 +458,9 @@ public static class Reducer
                 if (moved.From == Zone.Stack)
                     next = next with { LastOnStack = (next.LastOnStack ?? ImmutableDictionary<ObjectId, GameObject>.Empty).SetItem(obj.Id, obj) };
                 // A two-faced card keeps its face from the stack to the battlefield; anywhere else it's front face up.
+                // A daybound permanent entering at night enters already with its back face up (702.145e), without transforming.
                 var keepsFace = moved.To is Zone.Battlefield or Zone.Stack;
+                var entersTransformed = entering && moved.Transformed && !obj.Transformed && obj.Card.Back is not null;
                 // A card brought in from outside the game joins the game's objects.
                 if (moved.From == Zone.Outside && next.Outside is not null)
                     next = next with { Outside = next.Outside.Remove(obj.Id) };
@@ -468,10 +470,10 @@ public static class Reducer
                 next = next.WithObject(obj with
                 {
                     // A copy is a copy only while it stays where it became one.
-                    Card = obj.OriginalCard ?? (keepsFace ? obj.Card : obj.FrontFace ?? obj.Card),
+                    Card = entersTransformed ? obj.Card.Back : obj.OriginalCard ?? (keepsFace ? obj.Card : obj.FrontFace ?? obj.Card),
                     OriginalCard = null,
-                    Transformed = keepsFace && obj.Transformed,
-                    FrontFace = keepsFace ? obj.FrontFace : null,
+                    Transformed = entersTransformed || keepsFace && obj.Transformed,
+                    FrontFace = entersTransformed ? obj.Card : keepsFace ? obj.FrontFace : null,
                     CopyUntilTurn = null,
                     CopyLayers = null,
                     Zone = moved.To,

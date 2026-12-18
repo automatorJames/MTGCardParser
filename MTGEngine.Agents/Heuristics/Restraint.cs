@@ -157,10 +157,23 @@ public static class Restraint
         if (action is not CastSpell cast || state.Object(cast.Card)?.Card is not { } card)
             return false;
         var effects = card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Effect>().Where(x => x is not (Sequence or Optional)).ToList();
-        if (effects.Count == 0 || effects[0] is not CounterSpell)
+        if (effects.Count == 0)
             return false;
-        var theirs = state.Stack.Where(x => x.Controller != me && x.Spell is { } id && state.Object(id) is not null).Select(x => state.Object(x.Spell.Value)).ToList();
-        return theirs.Count > 0 && theirs.All(x => Game.PlainlyUncounterable(state, x));
+        var theirs = state.Stack.Where(x => x.Controller != me && x.Spell is { } id && state.Object(id) is not null).Select(x => (Item: x, Spell: state.Object(x.Spell.Value))).ToList();
+        if (theirs.Count == 0)
+            return false;
+        if (effects[0] is CounterSpell)
+            return theirs.All(x => Game.PlainlyUncounterable(state, x.Spell));
+        // Soft counterspell ("counter target spell unless its controller pays {1}", Daze): wasted when every opponent's
+        // spell on the stack is uncounterable or its controller has enough open mana to pay the tax.
+        if (effects[0] is UnlessPaid { Effect: CounterSpell, Payment.Cost: PayMana { Symbols: var symbols } }
+            && !symbols.Any(s => s.Contains('X', StringComparison.OrdinalIgnoreCase)))
+        {
+            var tax = ManaCost.Parse(string.Concat(symbols)).ManaValue;
+            if (tax > 0)
+                return theirs.All(x => Game.PlainlyUncounterable(state, x.Spell) || ManaAvailable(state, x.Item.Controller) >= tax);
+        }
+        return false;
     }
 
     public static bool HelpsOnlyThem(GameState state, PlayerId me, LegalAction action) =>

@@ -467,4 +467,35 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Contains("payment uses it if needed", text);
         Assert.Contains("payment doesn't use it", text);
     }
+
+    // Engine round 981: empty-stack priority in DeclareBlockers stops for a defender with castable instants even with no blockers declared.
+    [Fact]
+    public void DeclareBlockers_does_not_auto_pass_with_castable_instant_when_no_blockers_declared()
+    {
+        var mountain = corpus.Catalog.Definition("Mountain");
+        var deck = new Deck("A", Enumerable.Repeat(mountain, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        foreach (var dealt in game.State.Player(P0).Hand.ToList())
+            game.MoveToZone(dealt, Zone.Library);
+        Put(game, mountain, Zone.Battlefield);
+        Put(game, corpus.Catalog.Definition("Lightning Bolt"), Zone.Hand);
+        var attacker = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(attacker, corpus.Catalog.Definition("Grizzly Bears"), P1, P1, Zone.Battlefield)));
+        game.Emit(new StepBegan(Step.DeclareBlockers, P1));
+        game.Emit(new AttackersDeclared(P1, [attacker]));
+
+        var policy = new MTGDuel.Server.Play.StopPolicy();
+        Assert.False(policy.AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    // Engine round 981: a spell exiled from the stack (Spell Queller) is not logged as fizzled.
+    [Fact]
+    public void Spell_removed_from_stack_is_not_logged_as_fizzled()
+    {
+        var island = corpus.Catalog.Definition("Island");
+        var deck = new Deck("A", Enumerable.Repeat(island, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        Assert.Null(MTGDuel.Server.Views.LogFormatter.Format(0, new Fizzled(1, Removed: true), game.State, P0, revealAll: false));
+        Assert.NotNull(MTGDuel.Server.Views.LogFormatter.Format(0, new Fizzled(1, Removed: false), game.State, P0, revealAll: false));
+    }
 }

@@ -1627,7 +1627,9 @@ public static class Interpreter
 
             case Pump pump:
             {
-                var objects = pump.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(pump.Objects, ctx);
+                // 400.7: a pre-blink trigger referring to "this creature" (Mausoleum Wanderer after Essence Flux) must not buff the new object.
+                var objects = pump.Objects is null or Self && !ctx.SelfStillPresent ? []
+                    : pump.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(pump.Objects, ctx);
                 // "Gains haste until end of turn" changes no stats (an absent quantity elsewhere means one).
                 var power = pump.Power is null ? 0 : Quantities.Evaluate(pump.Power, ctx) ?? 0;
                 var toughness = pump.Toughness is null ? 0 : Quantities.Evaluate(pump.Toughness, ctx) ?? 0;
@@ -2069,7 +2071,8 @@ public static class Interpreter
                     game.Emit(new ChoiceRecorded(source.Id, "Color", became.Value));
                 if (TypeChange.OfAspects(aspects, aspect.InAddition, source) is not { } change)
                     return Skipped(game, aspect, "aspect", ctx);
-                var objects = aspect.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(aspect.Objects, ctx);
+                var objects = aspect.Objects is null or Self && !ctx.SelfStillPresent ? []
+                    : aspect.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(aspect.Objects, ctx);
                 var perControllerUntap = aspect.Duration is UntilPhase { Phase: { Phase: "UntapStep" or "Untap", Next: true, Whose: PlayerSelector { Kind: PlayerKind.ControllerOf } } };
                 foreach (var id in objects)
                 {
@@ -5208,7 +5211,7 @@ public static class Interpreter
     /// Cards going onto the top (or the bottom) of a library "in any order": the player picks which ends up on top, then
     /// the next, and so on; they're returned in the order to move them one at a time to <paramref name="onTop"/> top or bottom.
     /// </summary>
-    static ImmutableList<ObjectId> InChosenLibraryOrder(Game game, PlayerId chooser, ImmutableList<ObjectId> cards, bool onTop)
+    internal static ImmutableList<ObjectId> InChosenLibraryOrder(Game game, PlayerId chooser, ImmutableList<ObjectId> cards, bool onTop)
     {
         var left = cards.Where(id => game.State.Object(id) is not null).ToList();
         var topFirst = new List<ObjectId>();

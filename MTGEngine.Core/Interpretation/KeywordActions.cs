@@ -647,9 +647,20 @@ public static class KeywordActions
         var top = library.Take(count).ToImmutableList();
         if (top.Count == 0)
             return ([], []);
-        var away = game.Decide(new ChooseTargets(chooser ?? player, toGraveyard ? "Surveil: cards to put into your graveyard" : "Scry: cards to put on the bottom", top.Select(TargetRef.Of).ToImmutableList(), 0, top.Count))
+        var who = chooser ?? player;
+        var away = game.Decide(new ChooseTargets(who, toGraveyard ? "Surveil: cards to put into your graveyard" : "Scry: cards to put on the bottom", top.Select(TargetRef.Of).ToImmutableList(), 0, top.Count))
             .Targets?.Where(x => x.IsObject).Select(x => x.Object.Value).Where(top.Contains).Distinct().ToImmutableList() ?? [];
         var kept = top.Where(x => !away.Contains(x)).ToImmutableList();
+        // 701.18a: put the cards kept on top (and for scry, those put on the bottom) in any order.
+        if (kept.Count > 1)
+        {
+            var toMoveTop = Interpreter.InChosenLibraryOrder(game, who, kept, onTop: true);
+            foreach (var id in toMoveTop)
+                game.MoveToZone(id, Zone.Library, position: 0);
+            kept = [.. toMoveTop.Reverse()];
+        }
+        if (!toGraveyard && away.Count > 1)
+            away = Interpreter.InChosenLibraryOrder(game, who, away, onTop: false);
         game.Emit(new Scryed(player, kept, away, toGraveyard));
         foreach (var id in away)
             game.MoveToZone(id, toGraveyard ? Zone.Graveyard : Zone.Library, position: int.MaxValue);

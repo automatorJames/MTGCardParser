@@ -77,6 +77,12 @@ public sealed record EffectContext(
     /// <summary>What the trigger is about and its zone-change count as it triggered (null where unknown); see <see cref="AsItWas"/>.</summary>
     public (ObjectId Object, int ZoneChanges)? SubjectAsTriggered { get; init; }
 
+    /// <summary>True when <see cref="Source"/> already changed zones before this ability began resolving (rule 400.7: a pre-blink trigger must not affect the new object).</summary>
+    public bool SourceLeftBeforeResolution { get; init; }
+
+    /// <summary>Whether <see cref="Source"/> is still the same object it was when the resolving ability went on the stack.</summary>
+    public bool SelfStillPresent => !SourceLeftBeforeResolution;
+
     /// <summary>
     /// "That spell's mana value", "with lesser mana value" about the spell a trigger is about: the object as it is, while it's
     /// still where it was as it triggered; once it has moved on (a spell resolved into a permanent or was countered), as it
@@ -122,8 +128,9 @@ public sealed record EffectContext(
         // A trigger's "that much" / "that many": the amount of the event that set it off.
         var delayedSubjects = bindings.TryGetValue(DelayedSubjects, out var several) ? several : null;
         var eventObjects = bindings.TryGetValue(EventObjects, out var eventAbout) ? eventAbout : null;
+        var sourceLeft = item.Source is { } srcId && item.SourceZoneChanges >= 0 && game.State.Object(srcId)?.ZoneChangeCount != item.SourceZoneChanges;
         return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject,
-            Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : eventObjects is { Count: > 0 } ? eventObjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null } with { SpentColors = item.SpentColors };
+            Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : eventObjects is { Count: > 0 } ? eventObjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null, SourceLeftBeforeResolution = sourceLeft } with { SpentColors = item.SpentColors };
     }
 }
 

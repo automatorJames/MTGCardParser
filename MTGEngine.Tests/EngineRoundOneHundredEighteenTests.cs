@@ -288,6 +288,8 @@ public sealed class EngineRoundOneHundredEighteenTests
         // "{1}: choose one that hasn't been chosen this turn — • +1/+1 until end of turn. • Target creature becomes a
         // coward until end of turn. • Target warrior gains trample until end of turn."
         var game = Started();
+        // A second creature takes the Coward mode so Kargan stays a Warrior (205.1a: "becomes a Coward" replaces creature types).
+        var bystander = Put(game, Bear, 1);
         var kargan = Put(game, Cards.Named("Kargan Intimidator"), 0);
         for (var i = 0; i < 4; i++)
             Put(game, Cards.Basic("Mountain"), 0);
@@ -295,7 +297,7 @@ public sealed class EngineRoundOneHundredEighteenTests
             Activate(game, kargan);
         var traits = Characteristics.Of(game.State, game.State.Object(kargan));
         Assert.Equal((4, 2), (traits.Power, traits.Toughness));
-        Assert.Contains("Coward", traits.Subtypes);
+        Assert.Contains("Coward", Characteristics.Of(game.State, game.State.Object(bystander)).Subtypes);
         Assert.True(traits.HasKeyword("Trample"));
         Assert.Equal([0, 1, 2], game.Log.OfType<ModesChosen>().SelectMany(x => x.Modes));
         // The next turn they may all be chosen again.

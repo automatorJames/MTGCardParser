@@ -53,7 +53,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             YesNo when Restraint.CopyFindsNothing(state, decision.Player) => new DecisionResponse(Yes: false),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
             ChooseOne name when nameCards && (name.Prompt.EndsWith("CardName") || name.AnyName is not null) && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
-            ChooseOne color when color.Prompt == "Choose a Color" && ShieldColor(state, color) is { } shield => DecisionResponse.Choose(shield),
+            ChooseOne color when color.Prompt == "Choose a Color" => DecisionResponse.Choose(ShieldColor(state, color) ?? DeckColor(state, color)),
             ChooseOne guard when guard.Prompt == "Choose what to have protection from" => DecisionResponse.Choose(GuardAgainst(state, guard)),
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
             // first, as the engine stacked them before it asked; a random order might undo a pump before a fight.
@@ -65,7 +65,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseOne { Modes: { Count: > 0 } modes } moded when Enumerable.Range(0, modes.Count).Where(m => !Restraint.DeadMode(state, decision.Player, modes[m], moded.ModeSource)).ToList() is { Count: > 0 } live
                 && live.Count < moded.Options.Count => DecisionResponse.Choose(live[_rng.Next(live.Count)]),
             ChooseOne one => DecisionResponse.Choose(_rng.Next(one.Options.Count)),
-            ChooseNumber number => new DecisionResponse(Number: number.Max),
+            ChooseNumber number => new DecisionResponse(Number: ChooseX(state, number)),
             _ => new DecisionResponse(),
         };
 
@@ -768,6 +768,53 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     /// combat, their other permanents (creatures counting double), and their cards seen in graveyards and exile. Null when
     /// the resolving spell or ability gives no such protection, or none of their colors is offered.
     /// </summary>
+    /// <summary>
+    /// The color to choose when naming a color for a mana producer or similar card (Utopia Sprawl): the color with the
+    /// most mana symbols across the player's own cards (hand weighted higher than library/battlefield), never an off-color.
+    /// </summary>
+    static int DeckColor(GameState state, ChooseOne choose)
+    {
+        var me = choose.Player;
+        var counts = new Dictionary<Color, int>();
+        void Tally(CardDefinition card, int weight)
+        {
+            foreach (var (color, n) in card.ManaCost.Colored)
+                counts[color] = counts.GetValueOrDefault(color) + n * weight;
+        }
+        var player = state.Player(me);
+        foreach (var id in player.Hand)
+            if (state.Object(id) is { } card) Tally(card.Card, 3);
+        foreach (var obj in state.Battlefield.Where(x => x.Controller == me && !x.Card.IsLand))
+            Tally(obj.Card, 1);
+        foreach (var id in player.Library)
+            if (state.Object(id) is { } card) Tally(card.Card, 1);
+        return Enumerable.Range(0, choose.Options.Count)
+            .OrderByDescending(i => Colors.OfName(choose.Options[i]) is { } c ? counts.GetValueOrDefault(c) : -1)
+            .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Choose X for a [-X] loyalty sweeper (Ugin, the Spirit Dragon): pick the highest mana value among opposing
+    /// matching permanents rather than always maxing X and killing the planeswalker unnecessarily.
+    /// </summary>
+    static int ChooseX(GameState state, ChooseNumber number)
+    {
+        if (number.Source is { } sourceId && state.Object(sourceId) is { } walker
+            && walker.Card.Abilities.OfType<LoyaltyAbility>().FirstOrDefault(a => a.Change is Negated { Of: Variable })
+                is { Effect: Exile { Objects: ObjectSelector { Quantifier: Quantifier.Each, Filter: { } filter } } })
+        {
+            var withoutMv = filter with { With = filter.With?.Where(w => w is not CharacteristicBound { Characteristics: ["ManaValue"] }).ToList() };
+            var maxOpposingMv = state.Battlefield
+                .Where(x => x.Controller != number.Player && Filters.Matches(state, withoutMv, x, number.Player, sourceId))
+                .Select(x => x.Card.ManaCost.ManaValue)
+                .Where(mv => mv <= number.Max)
+                .DefaultIfEmpty(number.Min)
+                .Max();
+            return Math.Clamp(maxOpposingMv, number.Min, number.Max);
+        }
+        return number.Max;
+    }
+
     static int? ShieldColor(GameState state, ChooseOne choose)
     {
         var me = choose.Player;
@@ -855,7 +902,20 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return discarding && cost > lands + 2 ? 0.3 : 1 + 0.1 * cost;
         }
         var traits = Characteristics.Of(state, obj);
-        return traits.IsCreature ? EvaluationTerms.CreatureValue(obj, traits) : traits.Types.Contains("Land") ? 0.8 : 1 + 0.25 * obj.Card.ManaCost.ManaValue;
+        if (traits.IsCreature)
+            return EvaluationTerms.CreatureValue(obj, traits);
+        if (traits.Types.Contains("Land"))
+        {
+            var lands = state.Battlefield.Count(x => x.Controller == obj.Controller && x.Card.IsLand);
+            return discarding && lands <= 5 ? 1.6 : 0.8;
+        }
+        var value = 1 + 0.25 * obj.Card.ManaCost.ManaValue;
+        // Permanents that draw when put into a graveyard (Chromatic Star, Ichor Wellspring) are preferred sacrifice fodder.
+        if (discarding && Characteristics.AbilitiesOf(state, obj).OfType<TriggeredAbility>().Any(t =>
+            t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Any(e => e is "Dies" or "PutIntoGraveyardFromBattlefield" or "LeavesTheBattlefield")
+            && MTGRulesIR.Lowering.NodeWalker.Nodes(t.Effect).Any(n => n is Draw)))
+            value -= 0.6;
+        return value;
     }
 
     /// <summary>

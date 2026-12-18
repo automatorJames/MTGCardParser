@@ -551,9 +551,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
     /// <summary>With <see cref="SearchOptions.HoldTricks"/>, the fallback's own choice at this decision, kept as a candidate even if it's a trick.</summary>
     int? _preferred;
 
-    List<int> Candidates(GameState state, ImmutableList<LegalAction> options)
+    public List<int> Candidates(GameState state, ImmutableList<LegalAction> options)
     {
-        var holdTricks = _options.HoldTricks && state.StackIsEmpty && state.Step != Step.DeclareBlockers;
+        var holdTricks = _options.HoldTricks && state.Step != Step.DeclareBlockers && !Heuristics.Restraint.UnderThreat(state, state.Priority);
         var holdInstants = _options.HoldInstants && state.StackIsEmpty && state.IsMainPhase && state.Priority == state.ActivePlayer;
         var seen = new HashSet<string>();
         var distinct = new List<int>();
@@ -567,13 +567,14 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var holdAnswers = state.StackIsEmpty && state.Priority == state.ActivePlayer;
         var discarding = state.Step == Step.End && state.StackIsEmpty && state.Priority == state.ActivePlayer && state.Player(state.Priority).Hand.Count > 7
             && options.Any(x => x is CastSpell cast && state.Object(cast.Card)?.Zone == Zone.Hand);
+        var lethalCombatPump = state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Priority == state.ActivePlayer && HasLethalCombatPump(state, state.Priority, options);
         for (var i = 0; i < options.Count; i++)
         {
             // Mana abilities on their own only float mana that empties: costs tap for mana as they're paid. Not those payment
             // doesn't use (sacrifice this, {1}: add, mana by a count), whose mana is had only by activating them.
             if (_options.Prune && options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
                 continue;
-            if (landToPlay && options[i] is PassPriority)
+            if ((landToPlay || lethalCombatPump) && options[i] is PassPriority)
                 continue;
             if (options[i] is ActivateAbility pointless && Heuristics.Restraint.Pointless(state, state.Priority, pointless))
                 continue;
@@ -608,6 +609,28 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             .Take(_options.MaxCandidates)
             .OrderBy(i => i)
             .ToList();
+    }
+
+    /// <summary>Whether an unblocked attacker can activate a pump ability (Atog) to make combat damage lethal right now.</summary>
+    static bool HasLethalCombatPump(GameState state, PlayerId me, ImmutableList<LegalAction> options)
+    {
+        var opponent = state.OpponentsOf(me).FirstOrDefault();
+        var life = state.Player(opponent).Life;
+        var unblocked = state.Battlefield.Where(x => x.Controller == me && x.Attacking && !state.Battlefield.Any(b => b.Blocks(x.Id))).ToList();
+        var damage = unblocked.Sum(x => Math.Max(0, Characteristics.Of(state, x).Power));
+        if (damage >= life)
+            return false;
+        foreach (var action in options.OfType<ActivateAbility>())
+        {
+            if (state.Object(action.Source) is not { } source || !unblocked.Contains(source))
+                continue;
+            var abilities = Characteristics.AbilitiesOf(state, source);
+            if (action.Index < 0 || action.Index >= abilities.Count || abilities[action.Index] is not MTGRulesIR.Model.ActivatedAbility { Effect: MTGRulesIR.Model.Pump { Objects: MTGRulesIR.Model.Self, Remove: false, Power: MTGRulesIR.Model.Fixed { Value: > 0 and var boost } } })
+                continue;
+            if (damage + boost >= life)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>Whether the action is a combat trick: a spell or an activated ability whose role is <see cref="Role.Trick"/>.</summary>

@@ -620,6 +620,8 @@ public sealed partial class Game
     /// <summary>The counters an ability's cost or step removed, recorded on its source for "for each counter removed this way".</summary>
     public const string CountersRemoved = "CountersRemoved";
 
+    int _spellsLastTurn = -1;
+
     public void PlayTurn(PlayerId player, bool extra = false)
     {
         if (TurnSkipped(player))
@@ -627,8 +629,7 @@ public sealed partial class Game
         var spellsLastTurn = State.Turn == 0 ? -1 : State.ThisTurnEventList.OfType<SpellCast>().Count(x => x.Item.Controller == State.ActivePlayer);
         Emit(new TurnBegan(State.Turn + 1, player, extra));
         Emit(new TurnBeganWith([.. State.Battlefield.Select(x => new PermanentAtTurnStart(x.Id, x.Controller, x.Tapped, x.ZoneChangeCount))]));
-        if (spellsLastTurn >= 0)
-            DayNightAtTurnStart(spellsLastTurn);
+        _spellsLastTurn = spellsLastTurn;
         _attackersThisCombat = false;
 
         _turnSteps = [.. Enum.GetValues<Step>()];
@@ -817,6 +818,12 @@ public sealed partial class Game
         switch (step)
         {
             case Step.Untap:
+                // 502.1, 730.2: day/night checks and resulting transforms happen as the untap step begins.
+                if (_spellsLastTurn >= 0)
+                {
+                    DayNightAtTurnStart(_spellsLastTurn);
+                    _spellsLastTurn = -1;
+                }
                 PhaseAtUntap(active);
                 Emit(new SummoningSicknessCleared(active));
                 var untappedBefore = State.Battlefield.Count(x => x.Controller == active && x.Tapped);
@@ -1429,8 +1436,11 @@ public sealed partial class Game
                 // "This creature loses this ability and becomes an aura …; you may pay {w} to end this effect."
                 if (LostWhileRunning(obj, ability))
                     continue;
-                // "Activate only as a sorcery" follows the ability it limits.
-                var limits = index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits following ? following.Timings.ToList() : [];
+                // "Activate only as a sorcery" follows the ability it limits (after any sibling ManaRestriction).
+                var afterAbility = index + 1;
+                if (afterAbility < abilities.Count && abilities[afterAbility] is StaticAbility { Effect: ManaRestriction })
+                    afterAbility++;
+                var limits = afterAbility < abilities.Count && abilities[afterAbility] is ActivationLimits following ? following.Timings.ToList() : [];
                 // An ability only a spell has is activated only while it is one; a permanent's only while it's on the battlefield.
                 if (limits.Any(t => t.Kind == OnlyWhileOnStack) != (obj.Zone == Zone.Stack))
                     continue;
@@ -2656,7 +2666,7 @@ public sealed partial class Game
             if (loyalty.Change is Negated { Of: Variable })
             {
                 var most = Math.Max(0, obj.CountersOf("loyalty"));
-                loyaltyX = Math.Clamp(Decide(new ChooseNumber(player, "Choose X (loyalty to remove)", 0, most)).Number, 0, most);
+                loyaltyX = Math.Clamp(Decide(new ChooseNumber(player, "Choose X (loyalty to remove)", 0, most, source)).Number, 0, most);
                 change = -loyaltyX;
             }
             var (loyaltyEffect, loyaltyBindings) = ResolveModes(loyalty.Effect, player, source: source);
@@ -4365,7 +4375,8 @@ public sealed partial class Game
                 var targetCounts = _lastTargetCounts;
                 var item = new StackItem(State.NextStackId, controller, trigger.Source.Zone == Zone.Command && trigger.Source.Chosen(ParadigmCard) is null ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, paidX,
                     Description: $"{trigger.Source.Card.Name} trigger", Subject: trigger.Subject, Bindings: bindings, DelayedId: trigger.Delayed?.Id, AbilityIndex: trigger.AbilityIndex, TargetCounts: targetCounts, Amount: trigger.Amount,
-                    SubjectZoneChanges: trigger.Subject is { IsObject: true } about && State.Object(about.Object.Value) is { } subject ? subject.ZoneChangeCount : -1);
+                    SubjectZoneChanges: trigger.Subject is { IsObject: true } about && State.Object(about.Object.Value) is { } subject ? subject.ZoneChangeCount : -1,
+                    SourceZoneChanges: trigger.Source.ZoneChangeCount);
                 RememberLinked(item, trigger.Source);
                 if (trigger.Delayed is { Repeats: false } fired)
                     Emit(new DelayedTriggerRemoved(fired.Id));
@@ -4576,11 +4587,15 @@ public sealed partial class Game
             onEntry.Remove(naming);
         }
 
-        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft, FaceDown: zone == Zone.Battlefield && _enteringFaceDown == id, EntryChoices: entryChoices?.ToImmutable()));
+        // 702.145e: a daybound permanent entering while it's night enters with its back face up (without transforming).
+        var entersTransformed = zone == Zone.Battlefield && obj.Zone != Zone.Battlefield
+            && obj.Card.Keywords.Contains("Daybound") && State.DayNight == "Night" && !obj.Transformed && obj.Card.Back is not null;
+
+        Emit(new ZoneMoved(id, obj.Zone, zone, to, tapped, position, attachTo is not null || attachToPlayer is not null, attachTo, obj.Zone == Zone.Battlefield ? obj.Controller : null, attachToPlayer, WhileCrafting: _activatingCraft, FaceDown: zone == Zone.Battlefield && _enteringFaceDown == id, EntryChoices: entryChoices?.ToImmutable(), Transformed: entersTransformed));
         // A spell an effect takes off the stack ("exile target spell", "return target spell to its owner's hand") is gone
         // from it: it doesn't resolve.
         if (obj.Zone == Zone.Stack && zone != Zone.Stack && State.Stack.FirstOrDefault(x => x.Spell == id) is { } taken && taken.Id != _resolvingItem)
-            Emit(new Fizzled(taken.Id));
+            Emit(new Fizzled(taken.Id, Removed: true));
 
         // What a zone replacement adds: "shuffle it into its owner's library", "reveal it", "create a 2/2 zombie", "you gain 2 life".
         if (redirect.Shuffle)
@@ -4640,14 +4655,9 @@ public sealed partial class Game
             // Impending N: cast for its impending cost, it enters with N time counters (and isn't a creature while it has any: Characteristics).
             if (obj.WasCastWith("Impending") && KeywordAmount(obj.Card, "Impending") is { } impending && impending > 0)
                 Emit(new CountersChanged(id, "time", impending));
-            // A daybound permanent entering starts the day if it's neither day nor night; if it's night, it enters transformed.
-            if (obj.Card.Keywords.Contains("Daybound") && !State.Object(id).Transformed)
-            {
-                if (State.DayNight is null)
-                    SetDayNight("Day");
-                else if (State.DayNight == "Night")
-                    Transform(id, toBack: true);
-            }
+            // A daybound permanent entering starts the day if it's neither day nor night (entering at night already put it back face up).
+            if (obj.Card.Keywords.Contains("Daybound") && State.DayNight is null)
+                SetDayNight("Day");
             // "This creature enters with x +1/+1 counters on it": the x the spell was cast with, and any cost bindings ("discarded card's mana value").
             var entryBindings = obj.Zone == Zone.Stack && State.Stack.FirstOrDefault(x => x.Id == _resolvingItem && x.Spell == id)?.Bindings is { Count: > 0 } stackBindings
                 ? new Dictionary<string, ImmutableList<TargetRef>>(stackBindings) : null;

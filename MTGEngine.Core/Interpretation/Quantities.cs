@@ -882,7 +882,9 @@ public static class Conditions
                     return false;
                 var pool = objects[0].SpentToCast;
                 // "If {s} of any of that spell's colors was spent to cast it": how many of its colors snow mana was.
+                // "If at least three mana of the same color was spent to cast it" (Clockwork Servant): the most spent of any one color.
                 var amount = spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : colorName == "Snow" ? pool.Snow
+                    : colorName == "SameColor" ? Colors.All.Max(pool.Of)
                     : colorName == "SnowOfItsColors" ? (pool.SnowColors ?? []).Count(Characteristics.Of(state, objects[0]).Colors.Contains) : 0 : pool.Total;
                 return spent.Amount switch
                 {
