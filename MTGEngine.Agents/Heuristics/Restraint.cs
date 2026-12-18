@@ -606,6 +606,10 @@ public static class Restraint
     /// Whether a spell or ability that only adds mana (Cabal Ritual) has nothing to spend its mana on: no other card in hand
     /// castable now with the mana it leaves, and no ability on the board that costs mana.
     /// </summary>
+    static bool ManaFilter(CardDefinition card) =>
+        card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Effect>().Where(x => x is not (Sequence or Conditional or Instead or ForEachOf or LetVariable)).ToList() is { Count: > 0 } effects
+        && effects.Any(x => x is AddMana) && effects.All(x => x is AddMana or Draw);
+
     public static bool RitualForNothing(GameState state, PlayerId me, LegalAction action)
     {
         IReadOnlyList<Effect> effects;
@@ -613,7 +617,7 @@ public static class Restraint
         ObjectId? spending = null;
         if (action is CastSpell cast && state.Object(cast.Card) is { Card: var card } && (card.IsInstant || card.IsSorcery))
         {
-            effects = card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Effect>().Where(x => x is not (Sequence or Conditional or Instead)).ToList();
+            effects = card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Effect>().Where(x => x is not (Sequence or Conditional or Instead or ForEachOf or LetVariable)).ToList();
             cost = card.ManaCost.ManaValue;
             spending = cast.Card;
         }
@@ -625,7 +629,7 @@ public static class Restraint
             // (Or a counter, a sacrifice: Gemstone Mine's mining counter for mana that empties.)
             && (costs.OfType<PayMana>().Any() || costs.OfType<ActionCost>().Any()))
         {
-            effects = NodeWalker.Nodes(ability.Effect).OfType<Effect>().Where(x => x is not (Sequence or Conditional or Instead)).ToList();
+            effects = NodeWalker.Nodes(ability.Effect).OfType<Effect>().Where(x => x is not (Sequence or Conditional or Instead or ForEachOf or LetVariable)).ToList();
             cost = costs.OfType<PayMana>().Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).ManaValue);
         }
         else
@@ -634,12 +638,19 @@ public static class Restraint
         if (effects.Count == 0 || !effects.All(x => x is AddMana or Sacrifice { Objects: Self }) || !effects.Any(x => x is AddMana))
             return false;
         var made = effects.OfType<AddMana>().SelectMany(x => x.Options).OfType<ManaAmount>().Select(x => x.Symbols.Count).DefaultIfEmpty(1).Max();
+        // "Add {r} for each Goblin on the battlefield" (Brightstone Ritual): as many as there are.
+        var maker = spending ?? (action as ActivateAbility)?.Source;
+        var each = (action is CastSpell { Card: var spell } ? state.Object(spell)?.Card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes) : [])
+            .OfType<ForEachOf>().FirstOrDefault(x => x.Effect is AddMana);
+        if (each is not null && maker is { } by && Quantities.Evaluate(each.Count, EffectContext.Snapshot(state, me, by)) is { } count)
+            made *= Math.Max(0, count);
         var have = ManaPayment.Sources(state, me).Sum(x => x.Total) + state.Player(me).Pool.Total;
         var after = have - cost + made;
         var sorcerySpeed = state.IsMainPhase && state.StackIsEmpty && state.ActivePlayer == me;
         bool Needs(int value) => value <= after && value > have - cost;
         var castable = state.Player(me).Hand.Where(x => x != spending).Select(state.Object)
-            .Any(x => x is { Card: var other } && !other.IsLand && Needs(other.ManaCost.ManaValue)
+            // (Not one that only turns mana into other mana and a card, Manamorphose: the ritual's mana still goes unused.)
+            .Any(x => x is { Card: var other } && !other.IsLand && !ManaFilter(other) && Needs(other.ManaCost.ManaValue)
                 && (sorcerySpeed || other.IsInstant || other.Keywords.Contains("Flash")));
         // An ability that costs mana and does more than make mana, that the mana would let it be activated now (Cephalid
         // Coliseum's draw-and-discard only with threshold).

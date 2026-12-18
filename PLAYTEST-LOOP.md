@@ -1,6 +1,6 @@
 # Playtest-driven engine rounds: how to continue
 
-**Round 984 is complete. Start batch 984 for engine round 985.** All five batch 983 games finished and their two reports were handled, along with two bugs found in the logs (a bot mulligan and a fizzle wording). The next checkpoint is round 990 against round 980. See HANDOFF.md line 3 for the history.
+**Round 985 is complete. Start batch 985 for engine round 986.** All five batch 984 games finished and their two reports were handled, along with one bot bug found in the logs (Brightstone Ritual cast for nothing). The next checkpoint is round 990 against round 980. See HANDOFF.md line 3 for the history.
 
 ## The loop
 
@@ -12,11 +12,11 @@
    - Confirm against the card's lowered IR: `grep -m1 '"Name":"Card"' C:/Users/James/source/forge-study/lower-r15/rules.jsonl`.
    - Agents' unfiled "suspicions" are worth a look too. Several real bugs came from them, and from reading the logs yourself.
    - Leave genuine judgement calls open (close strategic choices, "maybe it wanted to re-trigger X").
-4. **Fix the reports as round N** (next: 985). Each fix gets a test in `MTGEngine.Tests/EngineRoundNineHundredEightyFiveTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredEightyFourTests.cs`.
+4. **Fix the reports as round N** (next: 986). Each fix gets a test in `MTGEngine.Tests/EngineRoundNineHundredEightySixTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredEightyFiveTests.cs`.
    - Cards a test needs must be in the fixture set: `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/add_test_cards.py C:/Users/James/source/forge-study/lower-r15/rules.jsonl "Card A" "Card B"`. It rewrites the whole `MTGEngine.Tests/Cards/cards.jsonl`; always feed it lower-r15.
    - Prove a test catches the bug: revert the fix temporarily, watch it fail, then restore.
-   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundNineHundredEightyFive"`.
-   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,103 / 203 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
+   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundNineHundredEightySix"`.
+   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,106 / 203 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
 5. **Wait until every game in the batch has reported**, then commit and publish:
    - Append a "; round N: …" clause to the long sentence on **line 3 of HANDOFF.md**. Write it in the same plain style: the rule as it now works, then the card in parentheses.
    - Commit straight to master with a one-paragraph, unwrapped message: `Engine round N, from Sonnet subagent playtests: … (X tests)`. Push.

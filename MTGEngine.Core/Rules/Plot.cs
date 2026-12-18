@@ -105,14 +105,16 @@ public sealed partial class Game
         // With what a permanent gives it where it is ("red creature cards in your hand have warp {2}{r}").
         var granted = WithGranted(obj);
         foreach (var (keyword, index, _) in _keywordCasts)
-            if (KeywordCostFor(KeywordCost(granted, keyword), player, keyword) is { } cost && (index == EmergeCast ? EmergeFodder(obj, player, cost).Count > 0 : AdditionalPayable(cost, player, obj.Id, 0) && KeywordCastPayable(obj, player, cost))
+            if (KeywordCostFor(KeywordCost(granted, keyword), player, keyword) is { } cost && (index == EmergeCast ? EmergeFodder(obj, player, cost).Count > 0 : (cost is PayMana || AdditionalPayable(cost, player, obj.Id, 0)) && KeywordCastPayable(obj, player, cost))
                 && (index != BestowCast || TargetsAvailable([_bestowSlot], player, obj.Id)) && (index != MutateCast || TargetsAvailable([_mutateSlot], player, obj.Id))
                 && (index != WebSlingingCast || AdditionalPayable(_webSlingingReturn, player, obj.Id, 0)) && KeywordCastAllowed(index, player, obj.Card))
                 yield return new CastSpell(obj.Id, 0, Alternative: index);
     }
 
+    // With the cost reductions that apply to it as they do to any cost paid to cast it (601.2f): Mulldrifter evoked for {u} under two
+    // Sunscape Familiars.
     bool KeywordCastPayable(GameObject obj, PlayerId player, Cost cost) =>
-        (cost is not PayMana mana || ManaPayment.CanPay(State, player, ManaCost.Parse(string.Concat(mana.Symbols)).Plus(RequiredAdditionalMana(obj.Card)), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj)))
+        (cost is not PayMana mana || ManaPayment.CanPay(State, player, CostToCast(obj, player, ManaCost.Parse(string.Concat(mana.Symbols)).Plus(RequiredAdditionalMana(obj.Card)), null), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj)))
         && AdditionalCostsOf(obj.Card).All(c => AdditionalPayable(c, player, obj.Id, 0));
 
     /// <summary>The keyword cost and option for a keyword alternative index; null for other indices.</summary>

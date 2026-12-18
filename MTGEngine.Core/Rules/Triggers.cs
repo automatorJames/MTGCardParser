@@ -1261,6 +1261,9 @@ public static class Triggers
                 // "Whenever this vehicle becomes crewed": once for each crew ability, however many creatures crewed it.
                 "BecomesCrewed" when evt is BecameCrewed { Saddle: false } crewedVehicle => Subject(trigger, crewedVehicle.Vehicle, source, after, before),
                 "BecomesTapped" when evt is Tapped tapped => Subject(trigger, tapped.Object, source, after, before),
+                // Attacking taps a creature without vigilance (508.1f): it becomes tapped (Armored Scrapgorger).
+                "BecomesTapped" when evt is AttackersDeclared tappedToAttack =>
+                    AnySubject(trigger, tappedToAttack.Attackers.Where(id => before.Object(id) is { Tapped: false } && after.Object(id) is { Tapped: true }), source, after),
                 "BecomesUntapped" when evt is Untapped untapped => Subject(trigger, untapped.Object, source, after, before),
                 "IsTurnedFaceDown" when evt is TurnedFace { FaceDown: true } turnedDown => Subject(trigger, turnedDown.Object, source, after, before),
                 "DealsCombatDamageToAPlayer" or "DealsCombatDamageToAPlayerOrPlaneswalker" or "DealsCombatDamageToAPlayerOrBattle" or "DealsCombatDamageToAnOpponent" or "DealsCombatDamageToOneOfYourOpponents" or "DealsCombatDamageToYou"
