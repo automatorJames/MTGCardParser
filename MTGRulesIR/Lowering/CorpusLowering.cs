@@ -220,6 +220,8 @@ public sealed class CorpusLowering
         abilities = DamageSourceIt.Restore(abilities, line.SourceText.FormattedText);
         // "That player reveals …, then draws a card": the player, not you (SharedSubject).
         abilities = SharedSubject.Restore(abilities, line.SourceText.FormattedText);
+        // "If it was a creature": as it last was (PastTenseKind).
+        abilities = PastTenseKind.Restore(abilities, line.SourceText.FormattedText);
         abilities = TokenAbilities.Restore(abilities, line.SourceText.FormattedText);
         // "A token with '… . If you can't, …'": the quote's later sentences go on the token's ability (TokenAbilities.RestoreTail).
         abilities = TokenAbilities.RestoreTail(abilities, line.SourceText.FormattedText);

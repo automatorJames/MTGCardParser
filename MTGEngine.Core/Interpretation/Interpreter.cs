@@ -4173,7 +4173,10 @@ public static class Interpreter
                 // "Exile the top x cards … at the beginning of your next end step, … for each of those cards that are still exiled": a
                 // binding of several is all of them, not the first.
                 var all = bound is { Count: > 1 } && named.Count > 0 ? bound
-                    : bound is null && acted is { Count: > 1 } && MTGRulesIR.Lowering.NodeWalker.Nodes(later).OfType<ObjectSelector>().Any(x => x.Quantifier == Quantifier.Those) ? acted
+                    : bound is null && acted is { Count: > 1 } && MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is ObjectSelector { Quantifier: Quantifier.Those }
+                        // "Create two 3/1 red elemental creature tokens with haste. Exile them at the beginning of the next end step"
+                        // (Chandra, Flamecaller): "them" is both, not the first.
+                        or Reference { Binding: null, Text: "them" or "they" or "those tokens" or "those creatures" or "those cards" or "those permanents" }) ? acted
                     : ctx.Chosen is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(later).Any(x => x is ObjectSelector { Quantifier: Quantifier.Those } or Qualifier { Vocabulary: "Provenance", Quality: "Chosen" }) ? ctx.Chosen
                     : null;
                 // "There's an additional combat phase …. At the beginning of that combat": the combat this effect added, not merely the next.
@@ -4328,7 +4331,10 @@ public static class Interpreter
                         .Select(x => TargetRef.Of(x.Id)).Where(x => !found.Contains(x)).ToImmutableList();
                     return ctx with { Rest = rest, Chosen = found.ToImmutableList(), Last = rest };
                 }
-                else
+                // "Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them"
+                // (Unmoored Ego): the ending moves them from where they were found. Put into the hand first, a card found in the
+                // library was "exiled from their hand this way", and its owner drew for it.
+                else if (search.Ending is not (Exile or ChangeZone))
                     foreach (var card in found)
                         game.MoveToZone(card.Object.Value, Zone.Hand);
                 // "That player may search their library …, then shuffle" (Boseiju, Who Endures): a plain "shuffle" is the searchers'

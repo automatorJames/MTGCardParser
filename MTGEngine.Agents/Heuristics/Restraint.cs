@@ -563,6 +563,11 @@ public static class Restraint
             && ManaPayment.Sources(state, me, spending: true).Any(s => s.Id == source.Id && (s.AbilityIndex == action.Index || s.AbilityIndex < 0)))
             return true;
         var first = effect is Sequence { Steps: [var step, ..] } ? step : effect;
+        // Damage that comes to nothing now: Hobgoblin Bandit Lord's "damage equal to the number of goblins that entered the
+        // battlefield under your control this turn" with none, tapped and paid for each turn.
+        if (effect is DealDamage { Portions: { Count: > 0 } zeroed }
+            && zeroed.All(p => p.Amount is not null && Quantities.Evaluate(p.Amount, EffectContext.Snapshot(state, me, source.Id)) == 0))
+            return true;
         if (first is Animate { Objects: Self, Types: { } types } && types.Contains("Creature"))
         {
             if (source.Zone == Zone.Battlefield && Characteristics.Of(state, source).Types.Contains("Creature"))
@@ -805,6 +810,20 @@ public static class Restraint
         {
             if (trigger.Trigger is not ObjectEvent { Subject: Self, Events: var events } || !events.Any(e => e.StartsWith("Enters", StringComparison.Ordinal)))
                 continue;
+            // "Sacrifice it unless you return an untapped island you control to its owner's hand" (Coral Atoll), "… unless you
+            // discard a card" (Balduvian Horde), "… unless you sacrifice two creatures" (Jokulmorder's five lands), tap or
+            // exile: arriving to die when there isn't the fodder.
+            if (trigger.Effect is UnlessPaid { Effect: Sacrifice { Objects: Self }, Payment.Cost: ActionCost { Action: var paying } } && Fodder(paying) is var (fodder, wanted, fromHand, untapped)
+                && fodder.With?.OfType<CharacteristicBound>().Any(b => b.Total) != true)
+            {
+                var have = fromHand
+                    ? state.Player(me).Hand.Select(state.Object).Count(x => x is not null && Filters.Matches(state, fodder with { Zone = null }, x, me, null))
+                        - (state.Player(me).Hand.Select(state.Object).Any(x => x?.Card == card) ? 1 : 0)
+                    : state.Battlefield.Count(x => x.Controller == me && (!untapped || !x.Tapped) && Filters.Matches(state, fodder with { Zone = null }, x, me, null));
+                if (have < wanted)
+                    return true;
+                continue;
+            }
             if (trigger.Effect is not UnlessPaid { Effect: Sacrifice { Objects: Self }, Payment.Cost: ActionCost { Action: Sacrifice { Objects: ObjectSelector { Filter: { With: { } with } filter } } } })
                 continue;
             if (with.OfType<CharacteristicBound>().FirstOrDefault(b => b.Total && b.Comparison is Comparison.GreaterOrEqual or Comparison.Greater) is not { Value: Fixed { Value: var need } } atLeast)
@@ -816,6 +835,21 @@ public static class Restraint
                 return true;
         }
         return false;
+    }
+
+    /// <summary>What an "unless you …" payment takes: its filter, how many, whether from the hand, and whether they must be untapped (a tap).</summary>
+    static (ObjectFilter Filter, int Need, bool FromHand, bool Untapped)? Fodder(Effect paying)
+    {
+        static int Count(ObjectSelector x) => x.Count is Fixed { Value: var n } ? n : 1;
+        return paying switch
+        {
+            Sacrifice { Objects: ObjectSelector { Filter: { } f } x } => (f, Count(x), false, false),
+            ChangeZone { Objects: ObjectSelector { Filter: { } f } x } => (f, Count(x), false, false),
+            Exile { Objects: ObjectSelector { Filter: { } f } x } when f.Zone?.Zone is null or "Battlefield" => (f, Count(x), false, false),
+            Tap { Objects: ObjectSelector { Filter: { } f } x } => (f, Count(x), false, true),
+            Discard { Count: Fixed { Value: var n }, Filter: var f } => (f ?? new ObjectFilter(), n, true, false),
+            _ => null,
+        };
     }
 
     public static bool SacrificesLands(GameState state, LegalAction action)

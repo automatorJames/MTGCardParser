@@ -608,6 +608,14 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // Discarding, sacrificing, tapping for a cost: its least valuable things first. (So too a card exiled from its
             // own hand for an effect: Forsaken City's upkeep, which took the only land.)
             score = x => -Worth(state, x, discarding: true);
+        else if (targets.Candidates.Count > 0 && targets.Candidates.All(x => x.Object is { } && !Mine(state, x, me)))
+            // Choosing among the opponent's cards only ("look at target player's hand, choose a nonland card, that player
+            // discards it", a card from their library to take, a search of their graveyard, hand and library for up to four cards
+            // with the name it chose, Unmoored Ego, which took none): the most valuable, whether it's taken from them or for it.
+            score = x => state.Object(x.Object.Value) is { Zone: not Core.Zone.Battlefield } card
+                // A card in hand or library: a spell by what it costs (the costlier, the bigger the threat), a land least.
+                ? card.Card.IsLand ? 0.5 : 1 + 0.1 * card.Card.ManaCost.ManaValue
+                : 1 + Worth(state, x);
         else if (fetchLands && targets.Prompt.StartsWith("Search") && LandScorer(state, me, true, animateLands) is var land)
             // Searching (a fetch land, a tutor): its own most valuable cards, and of lands, the one that adds the colours it needs.
             score = x => (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x))
@@ -618,13 +626,6 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             score = x => -Worth(state, x, discarding: true)
                 - (asking is { } from && x.Object == from ? 10 : 0)
                 + (x.Object is { } id && state.Object(id) is { Tapped: true, Card.IsLand: true } && state.ActivePlayer == me && state.Player(me).LandsPlayedThisTurn == 0 ? 0.5 : 0);
-        else if (targets.Candidates.Count > 0 && targets.Candidates.All(x => x.Object is { } && !Mine(state, x, me)))
-            // Choosing among the opponent's cards only ("look at target player's hand, choose a nonland card, that player
-            // discards it", a card from their library to take): the most valuable, whether it's taken from them or for it.
-            score = x => state.Object(x.Object.Value) is { Zone: not Core.Zone.Battlefield } card
-                // A card in hand or library: a spell by what it costs (the costlier, the bigger the threat), a land least.
-                ? card.Card.IsLand ? 0.5 : 1 + 0.1 * card.Card.ManaCost.ManaValue
-                : 1 + Worth(state, x);
         else
             // Searching, choosing cards, choosing for its own effect: its own things, the most valuable first.
             score = x => (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x));

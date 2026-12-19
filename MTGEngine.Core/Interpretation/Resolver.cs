@@ -571,6 +571,14 @@ public static class Resolver
             // "All other cards revealed this way": the revealed cards except what the step before took from among them.
             if (filter.Qualifiers.Any(q => q is { Vocabulary: "Distinction", Quality: nameof(Distinction.Other) }) && ctx.Affected is not null && ctx.Last is not null && !ReferenceEquals(ctx.Affected, ctx.Last))
                 affected = affected.Except(ctx.Last.Where(x => x.IsObject).Select(x => x.Object.Value));
+            // "For each card exiled from their hand this way" (Unmoored Ego, Lost Legacy): of those affected, the ones that came
+            // from the zone named, where they've since left it.
+            if (filter.Zone is { Zone: { } fromName } && Enum.TryParse<Zone>(fromName, out var fromZone))
+            {
+                var moves = ctx.State.ThisTurnEventList.OfType<ZoneMoved>().ToList();
+                affected = affected.Where(id => ctx.State.Object(id) is not { } now || now.Zone == fromZone
+                    || moves.LastOrDefault(m => m.Object == id && m.To == now.Zone) is not { } moved || moved.From == fromZone).ToList();
+            }
             return affected.ToImmutableList();
         }
         // "Return all nonland permanents not chosen this way": all objects in zone except those in ctx.Affected/Last. ("All creature cards

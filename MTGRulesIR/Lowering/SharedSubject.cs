@@ -37,9 +37,12 @@ public static class SharedSubject
         for (var i = 0; i < steps.Count; i++)
         {
             var player = PlayerOf(steps[i]);
-            if (player is PlayerSelector { Kind: PlayerKind.You } && subject is not null && said.Contains(steps[i].GetType()))
+            // "That player shuffles, then draws a card for each card exiled from their hand this way" (Unmoored Ego): a verb
+            // done once per something is still the subject's.
+            var acting = steps[i] is ForEachOf { Effect: var each } ? each : steps[i];
+            if (PlayerOf(acting) is PlayerSelector { Kind: PlayerKind.You } && subject is not null && said.Contains(acting.GetType()))
             {
-                steps[i] = WithPlayer(steps[i], subject);
+                steps[i] = steps[i] is ForEachOf eachOf ? eachOf with { Effect = WithPlayer(acting, subject) } : WithPlayer(acting, subject);
                 changed = true;
                 continue;
             }
@@ -63,6 +66,7 @@ public static class SharedSubject
         GainLife x => x.Player,
         Reveal x => x.Player,
         Sacrifice x => x.Player,
+        Shuffle x => x.Player,
         _ => null,
     };
 

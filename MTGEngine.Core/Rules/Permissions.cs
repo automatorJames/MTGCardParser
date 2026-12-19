@@ -682,6 +682,18 @@ public sealed partial class Game
         return false;
     }
 
+    /// <summary>Whether the static ability at <paramref name="index"/> follows a mana ability on its line (after any mana restriction): its rider.</summary>
+    static bool RidesManaAbility(IReadOnlyList<Ability> abilities, int index)
+    {
+        for (var j = index - 1; j >= 0; j--)
+        {
+            if (abilities[j] is StaticAbility { Effect: ManaRestriction })
+                continue;
+            return CardDefinition.Unwrap(abilities[j]) is ActivatedAbility { Effect: var effect } && IsManaEffect(effect);
+        }
+        return false;
+    }
+
     bool CantBeCountered(GameObject spell, GameObject counterer = null)
     {
         static IReadOnlyList<string> OwnRule(Ability ability) =>
@@ -701,10 +713,17 @@ public sealed partial class Game
         if (Characteristics.Of(State, spell).Restrictions.Any(x => CounteredByBarred(x, spell, counterer)))
             return true;
         foreach (var source in State.Battlefield)
-            foreach (var ability in Characteristics.AbilitiesOf(State, source).OfType<StaticAbility>())
-                if (ability.Effect is CantBeTargeted { Objects: ObjectSelector selector, By: var by } && by?.Contains("Countered") == true
+        {
+            var abilities = Characteristics.AbilitiesOf(State, source);
+            for (var i = 0; i < abilities.Count; i++)
+                if (abilities[i] is StaticAbility { Effect: CantBeTargeted { Objects: ObjectSelector selector, By: var by } } && by?.Contains("Countered") == true
+                    // Not a mana ability's rider (Cavern of Souls' "spend this mana only to cast a creature spell of the chosen type,
+                    // and that spell can't be countered"): that's for the spell its mana paid for (SpentFrom), not every such
+                    // spell (an Oblivion Sower cast with Eldrazi Temples was uncounterable).
+                    && !RidesManaAbility(abilities, i)
                     && Filters.Matches(State, selector.Filter, spell, source.Controller, source.Id))
                     return true;
+        }
         return false;
     }
 

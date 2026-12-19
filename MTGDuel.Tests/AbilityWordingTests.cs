@@ -89,6 +89,25 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Contains(game.LegalActions(P0).OfType<ActivateAbility>().Where(x => x.Source == factory), x => !Prompts.IsManaAbility(game.State, x));
     }
 
+    // Round 998 (batch 997): Deathrite Shaman's "exile target land card from a graveyard. Add one mana of any color." was
+    // listed as a mana ability, though a target puts it on the stack (rule 605.1a).
+    [Theory]
+    [InlineData("Deathrite Shaman", false)]
+    [InlineData("Llanowar Elves", true)]
+    public void An_ability_with_a_target_isnt_listed_as_a_mana_ability(string name, bool mana)
+    {
+        var game = Started();
+        var creature = Put(game, corpus.Catalog.Definition(name), P0, Zone.Battlefield);
+        game.Emit(new SummoningSicknessCleared(P0));
+        Put(game, corpus.Catalog.Definition("Mountain"), P1, Zone.Graveyard);
+        var abilities = Characteristics.AbilitiesOf(game.State, game.State.Object(creature));
+        var producing = Enumerable.Range(0, abilities.Count).Where(i => abilities[i] is MTGRulesIR.Model.ActivatedAbility { Effect: var e } && Game.IsManaEffect(e))
+            .Select(i => new ActivateAbility(creature, i, "")).ToList();
+        Assert.NotEmpty(producing);
+        // Negative case: Llanowar Elves' is a mana ability.
+        Assert.All(producing, x => Assert.Equal(mana, Prompts.IsManaAbility(game.State, x)));
+    }
+
     [Fact]
     public void A_fizzled_spell_and_a_resolved_permanent_are_named_in_the_log()
     {

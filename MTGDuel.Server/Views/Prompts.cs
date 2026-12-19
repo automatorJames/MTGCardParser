@@ -142,9 +142,12 @@ public static class Prompts
     }
 
     /// <summary>A mana ability (the engine's test, Game.IsManaEffect): it adds mana and doesn't use the stack, a pain land's "add {U} or {R}, then 1 damage to you" too.</summary>
+    // (Not one with a target, which uses the stack (rule 605.1a): Deathrite Shaman's "exile target land card from a graveyard.
+    // Add one mana of any color.")
     public static bool IsManaAbility(GameState state, ActivateAbility activate) =>
         state.Object(activate.Source) is { } obj
-        && Characteristics.AbilitiesOf(state, obj).ElementAtOrDefault(activate.Index) is ActivatedAbility { Effect: var effect } && Game.IsManaEffect(effect);
+        && Characteristics.AbilitiesOf(state, obj).ElementAtOrDefault(activate.Index) is ActivatedAbility { Effect: var effect } && Game.IsManaEffect(effect)
+        && !TargetSlots.Of([effect]).Any();
 
     /// <summary>The client's answer as the engine's response; anything that doesn't fit the decision falls back to its safe default (pass, nothing chosen).</summary>
     public static DecisionResponse ToResponse(Decision decision, PromptAnswer answer)

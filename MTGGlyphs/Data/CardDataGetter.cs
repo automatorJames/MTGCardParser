@@ -47,6 +47,7 @@ public class CardDataGetter : IDocumentRepository
         using var conn = new SqlConnection(_sqlConnString);
         var result = (await conn.QueryAsync<Card>("select * from Card" + Where(volumeCondition), parameters)).ToList();
         AttachBackFaces(conn, result);
+        AttachColorIndicators(conn, result);
 
         return result.Cast<IDocument>().ToList();
     }
@@ -59,6 +60,22 @@ public class CardDataGetter : IDocumentRepository
     static string Normalized(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim().ToLowerInvariant();
 
     static bool SameText(string a, string b) => Normalized(a) == Normalized(b);
+
+    /// <summary>
+    /// A card with no mana cost whose color comes from its color indicator (Dryad Arbor, Ancestral Vision, Living End): the
+    /// card table has no colors, so they're read from the printings table, as a back face's are.
+    /// </summary>
+    static void AttachColorIndicators(SqlConnection conn, List<Card> cards)
+    {
+        var costless = cards.Where(x => string.IsNullOrEmpty(x.ManaCost) && string.IsNullOrEmpty(x.Colors) && x.Name?.Contains(" // ") == false).ToList();
+        if (costless.Count == 0)
+            return;
+        var colors = conn.Query<(string Name, string Colors)>("select distinct Name, Colors from CardAll where ManaCost is null and Colors is not null and Colors <> '' and Name not like '% // %'")
+            .GroupBy(x => x.Name).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First().Colors);
+        foreach (var card in costless)
+            if (colors.TryGetValue(card.Name, out var indicated))
+                card.Colors = indicated;
+    }
 
     static void AttachBackFaces(SqlConnection conn, List<Card> cards)
     {

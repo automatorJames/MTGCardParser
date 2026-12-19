@@ -101,7 +101,11 @@ public static class Filters
                 return ordinal.Negated;
             // "The second spell cast this turn": counted among every player's.
             var anyone = filter.Qualifiers.Any(q => q is { Vocabulary: "SpellTurnScope", Quality: "ThisTurnByAnyone" });
-            var before = state.ThisTurnEventList.OfType<SpellCast>().TakeWhile(x => x.Item.Spell != obj.Id)
+            // Before its latest casting: a card cast twice this turn (Cut, countered, then Ribbons from the graveyard by aftermath)
+            // was its controller's first spell only the first time.
+            var casts = state.ThisTurnEventList.OfType<SpellCast>().ToList();
+            var latest = casts.FindLastIndex(x => x.Item.Spell == obj.Id);
+            var before = casts.Take(latest < 0 ? casts.Count : latest)
                 .Count(x => (anyone || x.Item.Controller == obj.Controller) && x.Item.Spell is { } earlier && state.Object(earlier) is { } spell
                     // Of a permanent that was a spell, every spell before it counts; of a spell, those the rest of the filter fits.
                     && (obj.Zone != Zone.Stack || Matches(state, rest with { Zone = null }, spell with { Zone = Zone.Stack }, you, source, null, withStatics, ctx)));

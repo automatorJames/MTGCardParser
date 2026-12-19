@@ -75,7 +75,8 @@ public static class Choices
                 .Select(g => g.Key)
                 .Concat(_commonPlaneswalkerTypes),
             "CreatureType" => state.Objects.Values.Where(x => x.Card.IsCreature || x.Card.Types.Contains("Kindred"))
-                .SelectMany(x => x.Card.Subtypes.Select(t => (Type: t, Mine: x.Owner == chooser)))
+                // Not a land creature's land type (Dryad Arbor's Forest).
+                .SelectMany(x => x.Card.Subtypes.Where(t => !Characteristics.IsLandType(t)).Select(t => (Type: t, Mine: x.Owner == chooser)))
                 .GroupBy(x => x.Type)
                 .OrderByDescending(g => g.Count(x => x.Mine)).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
                 .Select(g => g.Key)

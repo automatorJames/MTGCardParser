@@ -45,6 +45,9 @@ public sealed record CardDefinition(
             // a trigger the spell sets up for the turn as it resolves, with no spell ability before it to carry it (it never triggered).
             .Select(x => spell && x is TriggeredAbility { If: null, Trigger: ObjectEvent { Only: "ThisTurn", Subject: not Reference, Other: not Reference } whenThisTurn } lasting
                 ? new SpellAbility(new Lasting(new Delayed(whenThisTurn, lasting.Effect), new ThisTurn())) : x)
+            // "Whenever you cast a creature spell this turn, draw a card" (Glimpse of Nature): the same, for a cast.
+            .Select(x => spell && x is TriggeredAbility { If: null, Trigger: EffectEvent { Effect: PlayCard { Duration: ThisTurn, Card: not Reference } play } castThisTurn } castLasting
+                ? new SpellAbility(new Lasting(new Delayed(castThisTurn with { Effect = play with { Duration = null } }, castLasting.Effect), new ThisTurn())) : x)
             // On an instant or sorcery, "at the beginning of your next end step, you lose the game" is a delayed trigger the spell sets up.
             // (Not "at the beginning of each player's upkeep, if this card is suspended, …", nor "… if this card is exiled with a scream
             // counter on it, …": the card's own, from exile.)
