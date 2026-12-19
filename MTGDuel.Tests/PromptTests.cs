@@ -519,6 +519,22 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.NotNull(MTGDuel.Server.Views.LogFormatter.Format(0, new Fizzled(1, Removed: false), game.State, P0, revealAll: false));
     }
 
+    // Engine round 1005 (batch 1004): a cleanup discard formatted in the same batch as the next turn's start read "t15" on turn 14.
+    [Fact]
+    public void A_log_line_carries_the_turn_it_happened_in()
+    {
+        var island = corpus.Catalog.Definition("Island");
+        var deck = new Deck("A", Enumerable.Repeat(island, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        var discard = new Note("You discarded a card");
+        var next = new TurnBegan(game.State.Turn + 1, P0);
+        IReadOnlyList<GameEvent> log = [new TurnBegan(game.State.Turn, P0), discard, next];
+        game.Emit(next);
+        Assert.Equal(game.State.Turn - 1, MTGDuel.Server.Views.LogFormatter.Format(1, discard, game.State, P0, revealAll: false, step: Step.Cleanup, log: log).Turn);
+        // Negative case: the next turn's start is that turn's.
+        Assert.Equal(game.State.Turn, MTGDuel.Server.Views.LogFormatter.Format(2, next, game.State, P0, revealAll: false, log: log).Turn);
+    }
+
     // Engine round 982: player speed appears in both the board display and game log.
     [Fact]
     public void Speed_is_shown_in_board_display_and_log()

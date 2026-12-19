@@ -121,7 +121,7 @@ public static class ManaPayment
 
     public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false)
     {
-        // TapPain: what its own "whenever this land becomes tapped, it deals 1 damage to you" costs (City of Brass); Animated: a land that's a creature now (Faerie Conclave), better left to attack.
+        // TapPain: what its own "whenever this land becomes tapped, it deals 1 damage to you" costs (City of Brass); Animated: a creature, a land that's one now (Faerie Conclave) or one given a mana ability (a 3/3 under Enduring Vitality, tapped ahead of two untapped lands): better left to attack or block.
         // Untapped: its ability doesn't tap it ("put a -0/-1 counter on this creature: add {g}", Wall of Roots); AbilityIndex is that ability's, for its once-each-turn limit.
         /// <summary>A filter ("{1}, {t}: add {w}{u}", Skycloud Expanse): mana spent to make its mana, paid from the other sources.</summary>
         public bool Filter => Input is not null;
@@ -624,9 +624,9 @@ public static class ManaPayment
                 options.AddRange(Colors.All.Select(x => (Color?)x));
             var extra = manaTriggers && (options.Count > 0 || mixed is not null) ? TriggeredExtra(state, obj, player, mixed is null ? options.Distinct().ToList() : mixed.Distinct().ToList()) : default;
             if (options.Count > 0)
-                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature && traits.Types.Contains("Land")));
+                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature));
             else if (mixed is not null)
-                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature && traits.Types.Contains("Land")));
+                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature));
         }
 
         if (spending)

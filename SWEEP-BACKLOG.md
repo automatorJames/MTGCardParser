@@ -25,7 +25,7 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~7~~ | ~~r970/975~~ | ~~Token quoted abilities wrapped in a SpellAbility, or under a sorcery-speed grant, keep a spell ability on the token~~ | done r999 (`Own()` makes a granted spell ability a static and unwraps a spell-read keyword-and-grant sequence) |
 | 7 | ovr 647/651 | "It"/"its" in a trigger bound to Self after "choose target card", "turn face up", and characteristic reads (Augury Adept, Djinn of Wishes, Night Nurse, Salvager of Ruin, Summoner's Egg) | `SelfReferenceRepair.cs` |
 | 6 | ovr 648 | A sentence after an ability on an instant or sorcery becomes its own SpellAbility (Geistblast, Visionary's Dance, Seize the Soul, Show of Confidence, Photon Blast Barrage, Lumaret's Favor) | `Lowerer.cs:269` / the `CorpusLowering` merge also joins SpellAbility |
-| 6 | r904 | Reflexive "when you do" damage or tap at a creature isn't checked for an own-only target | `Restraint.ReflexOnlyAtOwn` |
+| ~~6~~ | ~~r904~~ | ~~Reflexive "when you do" damage or tap at a creature isn't checked for an own-only target~~ | done r1005 (General Traag, Savai Thundermane, Thousand Moons Crackshot, Hypothesizzle) |
 | ~~6~~ | ~~r925~~ | ~~Life-payment prompts in `LifeForMana.cs:70` and `CombatTaxes.cs:154` don't set `LifeCost`~~ | done r997 |
 | ~~6~~ | ~~r988~~ | ~~"If it was a …" lowered tenseless (Weatherseed Totem, Old-Growth Troll, Avacyn's Collar, Slayer's Plate, Overgrowth Elemental, Taborax)~~ | done r998 (`PastTenseKind`, 15 cards) |
 | 4 | ovr 661 | "Target A, B, or nonbasic C" lowered as C filtered by "A or B or nonbasic" (Befoul, Ray of Ruin, Radiant Strike, Satsuki; old override 148 too) | `Rules.Selectors.cs` `ManyOf<G.TargetQualifier>` |
@@ -37,7 +37,7 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~25 | r1002 probe | (r1004: riders "you gain life" and "put a counter on this", and mana "equal to" a count, now pay; "any color a land an opponent controls could produce" was the probe's own empty opponent board; left: Leafkin Avenger's "for each") Tap-for-mana sources `Plan` can't pay with (a 2026-12-19 probe put each corpus mana ability on a stocked board and paid {6}): mana by a count ("equal to this creature's power", devotion: Viridian Joiner, Karametra's Acolyte, Leafkin Avenger), mana with a rider (Pristine Talisman, The Great Henge, depletion counters on Land Cap and Lava Tubes, Twitching Doll's nest counter), "any color a land an opponent controls could produce" (Exotic Orchard, Fellwar Stone) | `ManaPayment.Sources`, with the ~35 row above |
 | ~~33~~ | ~~b1001~~ | ~~The bot casts Stonecloaker over and over, returning itself to hand~~ | done r1003 (`Restraint.ReturnsOnlyItself`) |
 | 2 | ovr 655/657/658 | "Whenever … this turn" not lowered as a trigger lasting the turn (The Clone Saga III, Zombie Boa; Glimpse of Nature's cast trigger done in the engine r998) | a lowering rule, retiring 16 overridden lines |
-| 2 | r948 | Bot targeting compares card types only against subtypes (Nyx Infusion, Armament of Nyx) | `TargetIntent` |
+| ~~2~~ | ~~r948~~ | ~~Bot targeting compares card types only against subtypes (Nyx Infusion, Armament of Nyx)~~ | done r1005 |
 | 2 | r926 | Buffs with no duration (Blue Dragon, Aurelia) | `DurationOfBuff` |
 | ~~2~~ | ~~r898~~ | ~~"May discard up to" asks yes/no, then how many~~ | done r997 |
 | 3 | r998 | Emblems aren't shown on the board nor their creation logged, and an emblem's trigger has empty stack text (Jace, Unraveler of Secrets) | the duel view's command zone and `NoteTriggerTexts` for emblem abilities |
@@ -46,6 +46,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1005: a "permanent … put into a graveyard" trigger needs the battlefield (Aetherworks Marvel, Patron of the Nezumi, Prince of Thralls); a target its own condition spares is neither aimed at nor cast at (Fatal Push and 27 more: Burnout, Ghastly Demise, Hydroblast, Pyroblast, Prohibit…); a self-sacrifice for a shrink that kills nothing is held (Bloodtithe Harvester); a reflexive "choose up to that many" offers its modes (Tranquil Frillback, Hawkeye, Cemetery Desecrator, Hylda of the Icy Crown); payment taps any creature after the lands (Enduring Vitality's grant); log lines carry their own turn; plus the r904 and r948 rows above.
 
 - r1004: mana sources with a harmless rider or a counted amount pay (Pristine Talisman, Land Cap, Viridian Joiner); equip targets another creature, and an equipment that's become a creature unattaches (Ghostfire Blade with Ensoul Artifact).
 

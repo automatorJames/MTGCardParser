@@ -10,6 +10,24 @@ public static class LogFormatter
 {
     /// <param name="step">The step the event happened in (the state given may be past it, when a batch of events is formatted at once).</param>
     /// <param name="log">The game's log, when the state given may be past the event: a life total is then the one the event left.</param>
+    /// <summary>
+    /// The turn a line happened in: the last turn begun at or before it. (The state is the one after the whole batch: a
+    /// cleanup discard formatted with the next turn's start read "t15" on turn 14.)
+    /// </summary>
+    static int TurnOf(int index, GameEvent e, GameState state, IReadOnlyList<GameEvent> log)
+    {
+        if (e is TurnBegan began)
+            return began.Turn;
+        if (log is not null && index < log.Count && ReferenceEquals(log[index], e))
+        {
+            for (var i = index - 1; i >= 0; i--)
+                if (log[i] is TurnBegan last)
+                    return last.Turn;
+            return 0;
+        }
+        return state.Turn;
+    }
+
     public static LogLine Format(int index, GameEvent e, GameState state, PlayerId viewer, bool revealAll, GameEvent previous = null, Step? step = null, IReadOnlyList<GameEvent> log = null)
     {
         // Three pings formatted at once read 12, 10, 8, not 8 each: the total now, less what changed after this event.
@@ -233,7 +251,7 @@ public static class LogFormatter
         // The step a line happened in: a turn begins in its untap step (the state still says the last turn's cleanup until
         // that step begins), and before the first turn it's the game's setup (shuffles, opening hands, mulligans).
         var stepName = e is StepBegan began ? began.Step.ToString() : e is TurnBegan ? nameof(Step.Untap) : step?.ToString() ?? (state.Turn == 0 ? "Setup" : state.Step.ToString());
-        return line.Text is null ? null : new LogLine(index, state.Turn, line.Kind, line.Text, line.Objects, stepName,
+        return line.Text is null ? null : new LogLine(index, TurnOf(index, e, state, log), line.Kind, line.Text, line.Objects, stepName,
             targets is { Count: > 0 } ? targets.Select(ViewProjector.Target).ToList() : null, cards.Count > 0 ? cards : null);
     }
 }

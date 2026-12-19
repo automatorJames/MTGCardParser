@@ -1592,11 +1592,11 @@ public sealed partial class Game
 
     /// <summary>A modal effect with its modes chosen by <paramref name="player"/>: the chosen modes' effects in sequence; any other effect as it is.</summary>
     (Effect Effect, ImmutableDictionary<string, ImmutableList<TargetRef>> Bindings) ResolveModes(Effect effect, PlayerId player, ManaCost entwine = null, ObjectId? source = null, ImmutableHashSet<string>.Builder castOptions = null,
-        TargetRef? subject = null, int x = 0)
+        TargetRef? subject = null, int x = 0, int? thatMany = null)
     {
         if (effect is Sequence { Steps.Count: >= 2 } seq && seq.Steps[^1] is ModalEffect or LetVariable { Effect: ModalEffect })
         {
-            var (tail, tailBindings) = ResolveModes(seq.Steps[^1], player, entwine, source, castOptions, subject, x);
+            var (tail, tailBindings) = ResolveModes(seq.Steps[^1], player, entwine, source, castOptions, subject, x, thatMany);
             return (new Sequence([.. seq.Steps.Take(seq.Steps.Count - 1), tail]), tailBindings);
         }
         int? xLimit = null;
@@ -1624,7 +1624,9 @@ public sealed partial class Game
             "OneOrBoth" or "UpToTwo" => (count == "OneOrBoth" ? 1 : 0, 2),
             "OneOrMore" => (1, modal.Modes.Count),
             "UpToX" => (0, xLimit ?? modal.Modes.Count),
-            "AnyNumber" or "UpToFour" or "UpToThatMany" => (0, modal.Modes.Count),
+            // "When you pay this cost one or more times, choose up to that many" (Tranquil Frillback): the times paid.
+            "UpToThatMany" => (0, thatMany ?? modal.Modes.Count),
+            "AnyNumber" or "UpToFour" => (0, modal.Modes.Count),
             _ => (1, 1),
         };
         max = Math.Min(max, modal.Modes.Count);
@@ -3237,6 +3239,21 @@ public sealed partial class Game
     /// targets its effect names (none of them chosen with the ability that holds it, TargetSlots.Of), chosen now; null
     /// where one it needs has no legal choice, so it does nothing.
     /// </summary>
+    /// <summary>
+    /// A reflexive trigger's modes, chosen as it's put on the stack, after what was done ("you may pay {g} up to three times.
+    /// When you pay this cost one or more times, choose up to that many —", Tranquil Frillback: paid three times, no mode asked).
+    /// </summary>
+    public (Effect Effect, EffectContext Ctx) ChooseReflexiveModes(ModalEffect modal, EffectContext ctx)
+    {
+        var (chosen, bindings) = ResolveModes(modal, ctx.Controller, source: ctx.Source, subject: ctx.TriggerSubject, x: ctx.X, thatMany: Math.Max(0, ctx.LastAmount));
+        if (bindings is not { Count: > 0 })
+            return (chosen, ctx);
+        var merged = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []);
+        foreach (var (name, refs) in bindings)
+            merged[name] = refs;
+        return (chosen, ctx with { Bindings = merged });
+    }
+
     public EffectContext ChooseReflexiveTargets(Effect effect, EffectContext ctx)
     {
         // (A target named again by a binding chosen before is that one, not another to choose.)

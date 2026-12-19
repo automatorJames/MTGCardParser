@@ -54,7 +54,8 @@ public static class TargetIntent
             // toughness 1/1" (Burden of Proof): with no creature of that kind to enchant, the boost is the drawback.
             if (ability is StaticAbility { While: IsKind { Negated: false, Kinds: { Count: > 0 } kinds } }
                 && !state.Battlefield.Any(x => x.Controller == player && Characteristics.Of(state, x) is { IsCreature: true } traits
-                    && kinds.Any(k => traits.Subtypes.Contains(k.Value))))
+                    // (A card type too: Nyx Infusion's "as long as it's an enchantment", Armament of Nyx.)
+                    && kinds.Any(k => traits.Subtypes.Contains(k.Value) || traits.Types.Contains(k.Value))))
             {
                 harms++;
                 continue;

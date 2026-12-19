@@ -611,7 +611,15 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var purpose = targets.Prompt == "Choose a target" ? TargetIntent.Of(state, targets) : TargetPurpose.Unknown;
         Func<TargetRef, double> score;
         if (purpose.Intent != Intent.Unknown)
+        {
             score = x => Aim(state, me, x, purpose, combat, targets.Source, targets.Slot);
+            // A target its own condition leaves untouched (Fatal Push at a mana value 5 creature) only when one is required.
+            if (targets.Slot is ObjectSelector slot && targets.Source is { } from && state.Object(from) is { } source)
+            {
+                var aim = score;
+                score = x => x.Object is { } id && source.Card.Abilities.Any(a => Restraint.ConditionFails(state, me, from, a, slot, id)) ? -2 : aim(x);
+            }
+        }
         else if (targets.Prompt.StartsWith("Choose a target", StringComparison.OrdinalIgnoreCase))
             // Unknown effect: the opponents' things, the more valuable first, as most targeted effects are hostile.
             score = x => Restraint.WardUnaffordable(state, me, x, targets.Source, targets.Slot) ? -3 : Mine(state, x, me) ? -1 - Worth(state, x) : 1 + Worth(state, x);

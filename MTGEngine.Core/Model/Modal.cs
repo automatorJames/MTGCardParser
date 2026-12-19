@@ -162,6 +162,8 @@ public static class Modal
             ChooseModes choose => choose,
             LetVariable { Effect: ChooseModes choose } => choose,
             Sequence { Steps: [.., ChooseModes choose] } => choose,
+            // "When you pay this cost one or more times, choose up to that many —" (Tranquil Frillback): a reflexive trigger's modes.
+            Sequence { Steps: [.., WhenDone { Effect: ChooseModes choose }] } => choose,
             _ => null,
         };
 
@@ -183,6 +185,7 @@ public static class Modal
     {
         Effect Replace(Effect effect) =>
             effect is Sequence { Steps: [.., ChooseModes] } sequence ? new Sequence([.. sequence.Steps.Take(sequence.Steps.Count - 1), modal])
+            : effect is Sequence { Steps: [.., WhenDone { Effect: ChooseModes } done] } reflexive ? new Sequence([.. reflexive.Steps.Take(reflexive.Steps.Count - 1), done with { Effect = modal }])
             : effect is LetVariable { Effect: ChooseModes } let ? let with { Effect = modal }
             : modal;
 

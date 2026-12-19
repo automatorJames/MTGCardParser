@@ -1156,6 +1156,10 @@ public static class Triggers
                     Subject(trigger, fromHand.Object, source, after, before: null, under: trigger.UnderControlOf),
                 "Dies" or "Die" or "IsPutIntoAGraveyardFromTheBattlefield" when evt is ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } died =>
                     Subject(trigger, died.Object, source, after, before),
+                // "Whenever a permanent you control is put into a graveyard" (Aetherworks Marvel, Patron of the Nezumi, Prince of
+                // Thralls): only a permanent, so from the battlefield; a milled Marvel gave energy for itself.
+                "IsPutIntoAGraveyard" when evt is ZoneMoved { To: Zone.Graveyard, From: not Zone.Battlefield }
+                    && trigger.Subject is ObjectSelector { Filter.Kinds: { } kinds } && kinds.Any(k => k.Value == "Permanent") => null,
                 "IsPutIntoAGraveyardFromAnywhere" or "IsPutIntoAGraveyard" when evt is ZoneMoved { To: Zone.Graveyard } toGraveyard =>
                     Subject(trigger, toGraveyard.Object, source, after, before),
                 // "Whenever a time counter is removed from this card while it's exiled" (suspend).

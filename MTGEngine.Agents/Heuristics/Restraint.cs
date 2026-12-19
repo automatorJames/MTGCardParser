@@ -79,11 +79,67 @@ public static class Restraint
                 if (purpose.Intent == Intent.Unknown || !TargetIntent.Alone(state, asked))
                     continue;
                 bool Worth(GameObject x) =>
-                    purpose.Intent == Intent.Help ? x.Controller == me
+                    !ConditionFails(state, me, source, root, slot, x.Id) && (purpose.Intent == Intent.Help ? x.Controller == me
                     : x.Controller != me ? Characteristics.Of(state, x) is var traits && !traits.HasKeyword("Hexproof") && !traits.HasKeyword("Shroud")
-                    : purpose.Saves && Threatened(state, me, TargetRef.Of(x.Id));
+                    : purpose.Saves && Threatened(state, me, TargetRef.Of(x.Id)));
                 if (!state.Battlefield.Any(x => !(spendsItself && x.Id == source) && Filters.Matches(state, slot.Filter, x, me, source) && Worth(x)))
                     return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>A -X/-X on a target creature: its target slot and how much toughness it takes, X from its "where X is".</summary>
+    static (ObjectSelector Slot, int By) Shrink(GameState state, PlayerId me, ObjectId source, Effect effect)
+    {
+        var (pump, name, definition) = effect switch
+        {
+            LetVariable { Effect: Pump p, Name: var n, Definition: var q } => (p, n, q),
+            Pump p => (p, null, null),
+            _ => (null, null, null),
+        };
+        if (pump is not { Objects: ObjectSelector { Quantifier: Quantifier.Target } slot, Remove: false })
+            return (null, 0);
+        var ctx = EffectContext.Snapshot(state, me, source);
+        try
+        {
+            var by = pump.Toughness switch
+            {
+                Fixed { Value: < 0 and var v } => -v,
+                Negated { Of: Variable { Name: var used } } when used == name && definition is not null => Quantities.Evaluate(definition, ctx) ?? 0,
+                Negated { Of: not Variable and var amount } => Quantities.Evaluate(amount, ctx) ?? 0,
+                _ => 0,
+            };
+            return (slot, by);
+        }
+        catch (Exception)
+        {
+            return (null, 0);
+        }
+    }
+
+    /// <summary>
+    /// Whether the effect does nothing to this target: a condition on the target itself guards it and fails ("destroy target
+    /// creature if it has mana value 2 or less", Fatal Push: Search cast it at a mana value 5 Ishkanah without revolt).
+    /// </summary>
+    public static bool ConditionFails(GameState state, PlayerId me, ObjectId? source, IrNode root, ObjectSelector slot, ObjectId target)
+    {
+        if (slot.Binding is not { } binding)
+            return false;
+        foreach (var guarded in NodeWalker.Nodes(root).OfType<Conditional>().Where(c => c is { Else: null, Then: not null }
+            && NodeWalker.Nodes(c.Then).Contains(slot, ReferenceEqualityComparer.Instance)
+            && NodeWalker.Nodes(c.If).OfType<Reference>().Any(r => r.Binding == binding)))
+        {
+            var ctx = EffectContext.Snapshot(state, me, source) with { Bindings = new() { [binding] = [TargetRef.Of(target)] } };
+            ctx.TargetsBySelector[slot] = [TargetRef.Of(target)];
+            try
+            {
+                if (Conditions.Evaluate(guarded.If, ctx) == false)
+                    return true;
+            }
+            catch (Exception)
+            {
+                // A condition the snapshot can't read is no reason to skip the target.
             }
         }
         return false;
@@ -479,6 +535,12 @@ public static class Restraint
         if (ability.Costs.SelectMany(NodeWalker.Nodes).OfType<PayLife>().Sum(c => c.Amount is Fixed { Value: var paid } ? paid : 0) is > 0 and var life
             && life >= state.Player(me).Life)
             return true;
+        // A permanent sacrificed to shrink a creature that survives it (Bloodtithe Harvester's -2/-2 on a 3/3 with one Blood token):
+        // only for a kill of the opponent's.
+        if (SpendsItself(ability) && Shrink(state, me, source.Id, effect) is ({ } shrunk, > 0 and var by)
+            && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } traits
+                && traits.Toughness - x.Damage <= by && Filters.Matches(state, shrunk.Filter, x, me, source.Id)))
+            return true;
         // "Tap target artifact, creature, or land" (Icy Manipulator) in its own second main phase or end step: whatever it taps
         // untaps before it could matter (Search tapped the opponent's Watery Grave in its main 2).
         if (effect is Tap { Objects: ObjectSelector { Quantifier: Quantifier.Target } } && state.ActivePlayer == me && state.Step is Step.Main2 or Step.End)
@@ -677,8 +739,17 @@ public static class Restraint
             return false;
         foreach (var sequence in obj.Card.Abilities.SelectMany(NodeWalker.Nodes).OfType<Sequence>())
             for (var i = 0; i + 1 < sequence.Steps.Count; i++)
+                // (Or damage, or a tap: General Traag's "sacrifice another artifact. When you do, … 4 damage to target creature",
+                // Savai Thundermane, Thousand Moons Crackshot, Hypothesizzle.)
                 if (sequence.Steps[i] is Optional && sequence.Steps[i + 1] is WhenDone done
-                    && (done.Effect switch { Destroy { Objects: ObjectSelector d } => d, Exile { Objects: ObjectSelector e } => e, _ => null }) is { Quantifier: Quantifier.Target, Filter: { } wanted })
+                    && NodeWalker.Nodes(done.Effect).Select(n => n switch
+                    {
+                        Destroy { Objects: ObjectSelector d } => d,
+                        Exile { Objects: ObjectSelector e } => e,
+                        DealDamage hurt => hurt.Portions.Select(p => p.To).OfType<ObjectSelector>().FirstOrDefault(),
+                        Tap { Objects: ObjectSelector t } => t,
+                        _ => null,
+                    }).FirstOrDefault(x => x is { Quantifier: Quantifier.Target }) is { Filter: { } wanted })
                 {
                     var hits = state.Battlefield.Where(x => Filters.Matches(state, wanted with { Zone = null }, x, me, source)).ToList();
                     return hits.All(x => x.Controller == me);

@@ -820,8 +820,11 @@ public static class Interpreter
             {
                 if (!game.LastOptionalTaken)
                     return ctx;
+                var reflex = done.Effect;
+                if (reflex is ModalEffect modes)
+                    (reflex, ctx) = game.ChooseReflexiveModes(modes, ctx);
                 // Its targets are chosen now, after what was done ("up to that many target …"), not with the ability that holds it.
-                return game.ChooseReflexiveTargets(done.Effect, ctx) is { } reflexive ? Execute(done.Effect, reflexive) : ctx;
+                return game.ChooseReflexiveTargets(reflex, ctx) is { } reflexive ? Execute(reflex, reflexive) : ctx;
             }
 
             case DealDamage damage:
