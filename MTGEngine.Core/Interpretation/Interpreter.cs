@@ -1240,7 +1240,7 @@ public static class Interpreter
                 // "Exile it face down": a card only the one who exiled it knows.
                 if (exile.Manner == "FaceDown")
                     foreach (var id in objects.Where(id => game.State.Object(id) is { Zone: Zone.Exile }))
-                        game.Emit(new TurnedFace(id, true, ctx.Controller));
+                        game.Emit(Unlooked.TryGetValue(exile, out _) ? new TurnedFace(id, true, Unseen: true) : new TurnedFace(id, true, ctx.Controller));
                 // "Exile this with three time counters on it."
                 if (exile.WithCounters is { } timed && (Quantities.Evaluate(timed.Count, ctx) ?? 1) is > 0 and var counters)
                     foreach (var id in objects.Where(id => game.State.Object(id) is { Zone: Zone.Exile }))
@@ -5261,6 +5261,9 @@ public static class Interpreter
 
     /// <summary>The printed line a "you may" or "unless" came from (CardDefinition.From notes it as the card's lines are read).</summary>
     public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> LineText = new();
+
+    /// <summary>Face-down exiles whose card says "(you can't look at it.)": the card is known to no one (CardDefinition.NoteModeTexts).</summary>
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> Unlooked = new();
 
     /// <summary>What a player deciding is shown: the card's printed line where it's known, else <paramref name="instead"/>'s kind.</summary>
     /// <summary>

@@ -63,13 +63,19 @@ public static class TargetWording
 
     static string Object(ObjectFilter filter, bool other)
     {
+        // "Target enchantment, tapped artifact, or tapped creature" (Nahiri, the Harbinger): each kind it may be, worded as it
+        // is ("an enchantment tapped permanent" read the three as one).
+        if (filter is not null && Filters.Alternatives(filter) is { Count: > 1 } alternatives)
+            return (other ? "other " : "") + List(alternatives.Select(x => Object(x, false)).ToList(), "or");
         var words = new List<string>();
         if (other)
             words.Add("other");
         foreach (var q in filter?.Qualifiers ?? [])
             words.Add((q.Negated ? "non" : "") + Lower(q.Quality));
         // "Any target": the kind "any" (a creature, player, planeswalker or battle).
-        var kinds = filter?.Kinds is { Count: > 0 } named ? List(named.Select(k => k is { Value: "Any", Vocabulary: "ObjectKind" } ? "any target" : Lower(k.Value)).ToList(), "or") : filter?.Zone is null ? "permanent" : "card";
+        // (A card type held as a qualifier, "enchantment" among "enchantment, tapped artifact, or tapped creature", is the noun.)
+        var typed = filter?.Kinds is not { Count: > 0 } && filter?.Zone is null && filter?.Qualifiers?.Any(q => q is { Vocabulary: "CardType", Negated: false }) == true;
+        var kinds = filter?.Kinds is { Count: > 0 } named ? List(named.Select(k => k is { Value: "Any", Vocabulary: "ObjectKind" } ? "any target" : Lower(k.Value)).ToList(), "or") : typed ? "" : filter?.Zone is null ? "permanent" : "card";
         // ("A card in your graveyard", not "a card card": Wildest Dreams.)
         words.Add(filter?.Zone is { Zone: not "Battlefield" } && filter.Kinds is { Count: > 0 } && !kinds.EndsWith("card") ? kinds + " card" : kinds);
         if (filter?.Zone is { Zone: not "Battlefield" } zone)

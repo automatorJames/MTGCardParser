@@ -450,4 +450,33 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         // Negative case: a mill is logged by its "milled" line alone.
         Assert.Equal(said, LogFormatter.Format(log.Count - 1, moved, game.State, P0, true, log: log)?.Text);
     }
+
+    // Batch 1013: Bomat Courier's "exile the top card of your library face down. (You can't look at it.)" was named in its
+    // controller's log each time. No one knows the card, its controller included.
+    [Theory]
+    [InlineData("Bomat Courier", false)]
+    [InlineData("Necropotence", true)]
+    public void A_card_exiled_face_down_unlooked_isnt_named(string exiler, bool known)
+    {
+        var game = Started();
+        var source = Put(game, corpus.Catalog.Definition(exiler), P0, Zone.Battlefield);
+        var top = Put(game, corpus.Catalog.Definition("Grizzly Bears"), P0, Zone.Hand);
+        game.MoveToZone(top, Zone.Library, P0, position: 0);
+        // (Shuffled to the top: a card no one has seen.)
+        game.Emit(new LibraryShuffled(P0, [top, .. game.State.Player(P0).Library.Where(x => x != top)]));
+        var exile = game.State.Object(source).Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MTGRulesIR.Model.Exile>().First(x => x.Manner == "FaceDown");
+        var exiled = exile with { Objects = new MTGRulesIR.Model.ObjectSelector(MTGRulesIR.Model.Quantifier.Count, new MTGRulesIR.Model.ObjectFilter(Kinds: [new MTGRulesIR.Model.Term("Card", "ObjectKind")],
+            Qualifiers: [new MTGRulesIR.Model.Qualifier("Top", false, "Position")], Zone: new MTGRulesIR.Model.ZoneRef("Library", new MTGRulesIR.Model.PlayerSelector(MTGRulesIR.Model.PlayerKind.You))), Count: new MTGRulesIR.Model.Fixed(1)) };
+        // The card's own exile is noted unlooked as it's read.
+        Assert.Equal(!known, Interpreter.Unlooked.TryGetValue(exile, out _));
+        if (!known)
+            Interpreter.Unlooked.AddOrUpdate(exiled, "(you can't look at it.)");
+        var from = game.Log.Count;
+        Interpreter.Execute(exiled, new EffectContext(game, P0, source, new Dictionary<MTGRulesIR.Model.IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+        Assert.Equal(Zone.Exile, game.State.Object(top).Zone);
+        var log = game.Log.ToList();
+        var lines = Enumerable.Range(from, log.Count - from).Select(i => LogFormatter.Format(i, log[i], game.State, P0, false, log: log)?.Text).Where(x => x is not null).ToList();
+        // Negative case: a face-down card its exiler may look at (Necropotence's) is named to that player.
+        Assert.Equal(known, lines.Any(x => x.Contains("Grizzly Bears")));
+    }
 }

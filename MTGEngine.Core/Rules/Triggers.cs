@@ -1374,7 +1374,8 @@ public static class Triggers
                 "BecomesAttached" when evt is ZoneMoved { To: Zone.Battlefield, AttachTo: { } enteringHost } enteringAttached && (trigger.Other is not Self || enteringHost == source.Id) && AttachedHostFits(trigger, enteringHost, source, after) =>
                     Subject(trigger, enteringAttached.Object, source, after, before) is { Fires: true } m6 ? m6 with { Bound = enteringHost, Subject = trigger.Subject is Self ? TargetRef.Of(enteringHost) : m6.Subject } : null,
                 // "Whenever this equipment becomes unattached from a permanent, destroy that permanent": what it was attached to is bound, and what it's about.
-                "BecomesUnattached" when evt is Attached { To: null } detached && before.Object(detached.Attachment)?.AttachedTo is { } wasOn =>
+                // (Moved to another permanent too: Captain's Hook re-equipped left its Saproling alive.)
+                "BecomesUnattached" when evt is Attached detached && before.Object(detached.Attachment)?.AttachedTo is { } wasOn && detached.To != wasOn =>
                     Subject(trigger, detached.Attachment, source, after, before) is { Fires: true } m7 ? m7 with { Bound = wasOn, Subject = trigger.Subject is Self ? TargetRef.Of(wasOn) : m7.Subject } : null,
                 // A permanent transforms; a card turned over as it's put onto the battlefield transformed enters transformed instead.
                 "Transforms" or "EntersOrTransforms" or "TransformsInto" when evt is Transformed transformed && before.Object(transformed.Object)?.Zone is Zone.Battlefield or Zone.Stack =>

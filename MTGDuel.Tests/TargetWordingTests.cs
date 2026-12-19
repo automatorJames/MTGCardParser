@@ -333,4 +333,17 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         var creature = card with { Filter = card.Filter with { Kinds = [new MTGRulesIR.Model.Term("Creature", "CardType")] } };
         Assert.Equal("a creature card in your graveyard", TargetWording.Noun(creature));
     }
+
+    // Batch 1011: Nahiri, the Harbinger's -2 ("exile target enchantment, tapped artifact, or tapped creature") asked for "an
+    // enchantment tapped permanent", the three kinds read as one.
+    [Fact]
+    public void A_target_of_several_kinds_names_each()
+    {
+        var nahiri = corpus.Catalog.Definition("Nahiri, the Harbinger");
+        var slot = nahiri.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MTGRulesIR.Model.ObjectSelector>().First(x => x.Quantifier == MTGRulesIR.Model.Quantifier.Target);
+        Assert.Equal("an enchantment, tapped artifact, or tapped creature", TargetWording.Noun(slot));
+        // Negative case: a target of one kind reads as before.
+        Assert.Equal("a tapped creature", TargetWording.Noun(new MTGRulesIR.Model.ObjectSelector(MTGRulesIR.Model.Quantifier.Target,
+            new MTGRulesIR.Model.ObjectFilter(Kinds: [new MTGRulesIR.Model.Term("Creature", "CardType")], Qualifiers: [new MTGRulesIR.Model.Qualifier("Tapped", false, "TapState")]))));
+    }
 }

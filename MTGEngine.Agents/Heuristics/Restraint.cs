@@ -151,7 +151,36 @@ public static class Restraint
     /// </summary>
     public static bool SpellWasted(GameState state, PlayerId me, LegalAction action) =>
         action is CastSpell cast && state.Object(cast.Card) is { Card: var card } && !Shields(card)
-        && Wasted(state, me, cast.Card, cast.Alternative == Game.CleaveCast && card.Cleaved is { } cleaved ? cleaved.Abilities.OfType<SpellAbility>() : card.Abilities.OfType<SpellAbility>());
+        && (Wasted(state, me, cast.Card, cast.Alternative == Game.CleaveCast && card.Cleaved is { } cleaved ? cleaved.Abilities.OfType<SpellAbility>() : card.Abilities.OfType<SpellAbility>())
+            || EdictForNothing(state, me, card));
+
+    /// <summary>
+    /// An instant or sorcery whose every effect is an opponent sacrificing permanents of a kind none of them controls
+    /// (Search cast Vona's Hunger at a player with no creatures: nothing happened, for three lands and a card).
+    /// </summary>
+    static bool EdictForNothing(GameState state, PlayerId me, CardDefinition card)
+    {
+        if (!(card.IsInstant || card.IsSorcery))
+            return false;
+        var effects = card.Abilities.OfType<SpellAbility>().Select(x => x.Effect).ToList();
+        // Each branch an edict: "if you have the city's blessing, instead …" read as either.
+        static List<Sacrifice> Edicts(Effect effect) => effect switch
+        {
+            Sacrifice { Player: PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.TargetOpponent } } sacrifice => [sacrifice],
+            Instead { Effect: var instead } => Edicts(instead),
+            Conditional { Then: var then, Else: var otherwise } => Edicts(then) is { } t && (otherwise is null ? [] : Edicts(otherwise)) is { } e ? [.. t, .. e] : null,
+            Sequence { Steps: var steps } => steps.Select(Edicts).ToList() is var each && each.All(x => x is not null) ? each.SelectMany(x => x).ToList() : null,
+            _ => null,
+        };
+        var found = effects.Select(Edicts).ToList();
+        if (effects.Count == 0 || found.Any(x => x is null))
+            return false;
+        var edicts = found.SelectMany(x => x).ToList();
+        if (edicts.Count == 0)
+            return false;
+        return edicts.All(edict => edict.Objects is ObjectSelector { Filter: { Kinds: { Count: > 0 } kinds } } && kinds.All(k => k.Vocabulary == "CardType")
+            && !state.Battlefield.Any(x => x.Controller != me && kinds.Any(k => Characteristics.Of(state, x).Types.Contains(k.Value))));
+    }
 
     /// <summary>Whether a target filter picks permanents by card type ("target nonbasic land", "target creature an opponent controls"), not cards elsewhere, spells or players.</summary>
     static bool OnBattlefield(ObjectFilter filter) =>

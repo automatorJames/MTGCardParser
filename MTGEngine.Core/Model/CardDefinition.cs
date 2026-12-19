@@ -328,6 +328,12 @@ public sealed record CardDefinition(
         foreach (var ability in line.Abilities)
             foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(ability).Where(x => x is Optional or UnlessPaid))
                 Interpreter.LineText.AddOrUpdate(node, said);
+        // "Exile the top card of your library face down. (You can't look at it.)" (Bomat Courier, Connecting the Dots): a card
+        // no one knows, its exiler included.
+        if (text.Contains("can't look at it", StringComparison.OrdinalIgnoreCase))
+            foreach (var ability in line.Abilities)
+                foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(ability).OfType<Exile>().Where(x => x.Manner == "FaceDown"))
+                    Interpreter.Unlooked.AddOrUpdate(node, text);
         return line;
     }
 

@@ -145,7 +145,8 @@ public sealed record BecameCopy(ObjectId Object, CardDefinition Copy, int? Until
 /// <summary>A copy effect that lasted "for as long as …" or "until this leaves the battlefield" ending: the object is what the copies under it make it.</summary>
 public sealed record CopyEnded(ObjectId Object, CopyLayer Layer) : GameEvent;
 /// <param name="KnownBy">"Exile it face down": the one player who knows the card (the one who exiled it).</param>
-public sealed record TurnedFace(ObjectId Object, bool FaceDown, PlayerId? KnownBy = null) : GameEvent;
+// Unseen: "exile it face down. (You can't look at it.)" (Bomat Courier): known to no one, its controller included.
+public sealed record TurnedFace(ObjectId Object, bool FaceDown, PlayerId? KnownBy = null, bool Unseen = false) : GameEvent;
 /// <summary>A two-faced object turned to its other face: a transforming card's back face, a flip card's flipped half, or back to the front.</summary>
 public sealed record Transformed(ObjectId Object) : GameEvent;
 /// <summary>Meld: two exiled cards of a meld pair became one object, <paramref name="Object"/> showing the melded face <paramref name="Face"/> and holding <paramref name="Partner"/> (Game.MeldPair).</summary>
@@ -870,7 +871,7 @@ public static class Reducer
             }
 
             case TurnedFace turned:
-                return state.Object(turned.Object) is { } turning ? state.WithObject(turning with { FaceDown = turned.FaceDown, KnownTo = turned.KnownBy is { } knower ? [knower] : turning.KnownTo }) : state;
+                return state.Object(turned.Object) is { } turning ? state.WithObject(turning with { FaceDown = turned.FaceDown, KnownTo = turned.Unseen ? [] : turned.KnownBy is { } knower ? [knower] : turning.KnownTo }) : state;
 
             // Meld: the partner card stops being an object of its own; the melded object holds it until it leaves the battlefield (ZoneMoved).
             case Melded melded:

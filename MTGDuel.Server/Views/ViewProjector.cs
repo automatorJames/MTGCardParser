@@ -57,7 +57,8 @@ public static class ViewProjector
         {
             Zone.Library => obj.IsKnownTo(viewer),
             Zone.Hand or Zone.Outside => obj.Owner == viewer || obj.IsKnownTo(viewer),
-            _ => !obj.FaceDown || obj.Controller == viewer || obj.IsKnownTo(viewer),
+            // (Exiled face down unseen, Bomat Courier's: not even by its controller.)
+            _ => !obj.FaceDown || obj.Controller == viewer && !(obj.Zone == Zone.Exile && obj.KnownTo is { Count: 0 }) || obj.IsKnownTo(viewer),
         };
 
     /// <summary>A Room's doors, the first half's then the second's: whether each is unlocked. Null for anything else.</summary>

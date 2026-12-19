@@ -194,7 +194,7 @@ public static class Filters
     /// or gate card" is [basic land] with (gate); "creatures and nonbasic lands" is creature with (nonbasic land), and "spell or
     /// nonland permanent" is spell/permanent with (nonland permanent), the kind an alternative narrows dropped from the rest.
     /// </summary>
-    static List<ObjectFilter> Alternatives(ObjectFilter filter)
+    public static List<ObjectFilter> Alternatives(ObjectFilter filter)
     {
         if (filter.With is not { Count: > 0 } with || !with.Any(x => x is QualifiedKind))
             return null;
