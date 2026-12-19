@@ -13,7 +13,8 @@ and umbrella sets such as Secret Lair and The List only when there's no other), 
 Rows outside the corpus are refreshed on each run; their CardIds don't change.
 
 --corpus then puts into the corpus (InCorpus = 1) every card outside it with a printing in a set a constructed game
-plays: not only joke sets, digital-only Alchemy cards, minigame inserts, memorabilia, tokens or Vanguard; and not the
+plays: not only joke sets, digital-only Alchemy cards (and Arena's Jumpstart: Historic Horizons), minigame inserts,
+memorabilia, tokens, Vanguard or Mystery Booster 2's playtest cards; and not the
 "Name // Name" reversible printings, which are a corpus card again, nor planes, phenomena, schemes or conspiracies. The grammar and the lowering take them up on their
 next run. For a two-faced card (CardAll names both faces "Front // Back" and keeps no side), the front face
 is the one whose mana cost and type match Scryfall's first face in the art sync's bulk file; without a match, the face
@@ -48,6 +49,11 @@ LATE_KINDS = {"promo", "box", "memorabilia", "token", "masterpiece", "vanguard",
 LATE_SETS = {"PLST"}
 # Sets whose cards a constructed game doesn't play: --corpus leaves out a card printed only in these.
 OUTSIDE_KINDS = {"funny", "alchemy", "minigame", "memorabilia", "token", "vanguard"}
+# Sets of a kind a constructed game plays whose own cards it doesn't: Arena's Jumpstart: Historic Horizons (digital
+# mechanics such as seek and intensity) and Mystery Booster 2's playtest cards. Their reprints have other printings.
+OUTSIDE_SETS = ["J21", "MB2"]
+# A promotional joke ("this card is banned").
+OUTSIDE_NAMES = ["Gleemox"]
 # Cards that aren't put in a deck (Planechase's planes and phenomena, Archenemy's schemes) or only matter while drafting.
 OUTSIDE_TYPES = ["Plane", "Phenomenon", "Scheme", "Conspiracy"]
 
@@ -146,13 +152,16 @@ def main():
     conn.commit()
     if args.corpus:
         kinds = ", ".join("'" + k + "'" for k in sorted(OUTSIDE_KINDS))
+        played = (f"exists (select 1 from CardAll a join [Set] s on s.code = a.SetCode where a.CardId = c.CardId and s.type not in ({kinds}) "
+                  "and a.SetCode not in (" + ", ".join("'" + x + "'" for x in OUTSIDE_SETS) + "))")
         cur.execute("update c set InCorpus = 1 from Card c where InCorpus = 0 "
                     "and case when charindex(' // ', Name) = 0 then 0 "
                     "when left(Name, charindex(' // ', Name) - 1) = substring(Name, charindex(' // ', Name) + 4, 400) then 1 else 0 end = 0 "
-                    f"and exists (select 1 from CardAll a join [Set] s on s.code = a.SetCode where a.CardId = c.CardId and s.type not in ({kinds}))")
+                    "and " + played)
         print(f"{cur.rowcount:,} cards put into the corpus")
-        cur.execute("update Card set InCorpus = 0 where InCorpus = 1 and (" + " or ".join("',' + Types + ',' like '%," + t + ",%'" for t in OUTSIDE_TYPES) + ")")
-        print(f"{cur.rowcount:,} of them taken out again: {', '.join(OUTSIDE_TYPES)} cards")
+        cur.execute("update c set InCorpus = 0 from Card c where InCorpus = 1 and (not " + played + " or Name in (" + ", ".join("'" + x + "'" for x in OUTSIDE_NAMES) + ") or "
+                    + " or ".join("',' + Types + ',' like '%," + t + ",%'" for t in OUTSIDE_TYPES) + ")")
+        print(f"{cur.rowcount:,} taken out: printed only outside constructed sets, {', '.join(OUTSIDE_NAMES)}, or {', '.join(OUTSIDE_TYPES)} cards")
         conn.commit()
     total, corpus = cur.execute("select count(*), sum(cast(InCorpus as int)) from Card").fetchone()
     unlinked = cur.execute("select count(*) from CardAll where CardId is null").fetchone()[0]
