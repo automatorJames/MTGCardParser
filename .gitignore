@@ -373,3 +373,9 @@ DocumentAnalysisInterface/CorpusProjects.props
 MTGDuel.Server/wwwroot/
 # Source, not log output (the [Ll]ogs/ rule above would hide it).
 !MTGDuel.Server/Logs/
+
+# Agent working files, harness config and local launch settings: never committed.
+.agents/
+.codex/
+scratch/
+MTGBotWorker/Properties/
