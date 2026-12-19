@@ -1,191 +1,20 @@
-// Batch 664: new-corpus lines with no effect in a two-player game: Commander's partner, background, companion and "can be your commander" lines, and draft-only lines.
-{"Card": "Abby, Merciless Soldier", "Text": "partner—survivors (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Abdel Adrian, Gorion's Ward", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Ace, Fearless Rebel", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Adric, Mathematical Genius", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
+// Batch 664: draft-only lines of the Conspiracy cards, which do nothing outside a draft. (Its Commander lines moved to the grammar: CommanderPairing, PartnerWithReminder, CommanderEligibility.)
 {"Card": "Agent of Acquisitions", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "Akiri, Line-Slinger", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Alena, Kessig Trapper", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Alharu, Solemn Ritualist", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Alora, Merry Thief", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Amber Gristle O'Maul", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Aminatou, the Fateshifter", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Amy Pond", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Anara, Wolvid Familiar", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
 {"Card": "Animus of Predation", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "April O'Neil, Live on the Scene", "Text": "partner—character select", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
 {"Card": "Archdemon of Paliano", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "Ardenn, Intrepid Archaeologist", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Armix, Filigree Thrasher", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Arzakon", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Ashaya's Enduring Bond", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Atreus, Impulsive Son", "Text": "partner—father & son (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Baeloth Barrityl, Entertainer", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Barbara Wright", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Bill Potts", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Bjorna, Nightfall Alchemist", "Text": "partner—friends forever (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Breeches, Brazen Plunderer", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Brinelin, the Moon Kraken", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Bruse Tarl, Boorish Herder", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Burakos, Party Leader", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
 {"Card": "Canal Dredger", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "Cecily, Haunted Mage", "Text": "partner—friends forever (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Chief Jim Hopper", "Text": "friends forever (you can have two commanders if both have friends forever.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Clara Oswald", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
 {"Card": "Cogwork Grinder", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
 {"Card": "Cogwork Librarian", "Text": "as you draft a card, you may draft an additional card from that booster pack. if you do, put this card into that booster pack.", "Abilities": [], "Note": "Only matters during a draft."}
 {"Card": "Cogwork Librarian", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "Commodore Guff", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Dan Lewis", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Daretti, Scrap Savant", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Dargo, the Shipwrecker", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
 {"Card": "Deal Broker", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "Dihada, Binder of Wills", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Donatello, the Brains", "Text": "partner—character select (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Donna Noble", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Durnan of the Yawning Portal", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Dustin, Gadget Genius", "Text": "friends forever (you can have two commanders if both have friends forever.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Dyfed, the Guiding Hand", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Eleven, the Mage", "Text": "friends forever (you can have two commanders if both have friends forever.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Eligeth, Crossroads Augur", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Ellie, Brick Master", "Text": "partner—survivors (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Ellie, Vengeful Hunter", "Text": "partner—survivors (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Ellyn Harbreeze, Busybody", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Elmar, Ulvenwald Informant", "Text": "partner—friends forever (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Elminster", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Erinis, Gloom Stalker", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Esior, Wardwing Familiar", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Estrid, the Masked", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Faceless One", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Falthis, Shadowcat Familiar", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Feroz, Ulgrotha's Warden", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Francisco, Fowl Marauder", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Freyalise, Llanowar's Fury", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Gale, Waterdeep Prodigy", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Ganax, Astral Hunter", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Ghost of Ramirez DePietro", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Gilanra, Caller of Wirewood", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Glacian, Powerstone Engineer", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Graham O'Brien", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Greensleeves", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Gut, True Soul Zealot", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Halana, Kessig Ranger", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Halsin, Emerald Archdruid", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Hargilde, Kindly Runechanter", "Text": "partner—friends forever (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Ian Chesterton", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Ich-Tekik, Salvage Splicer", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Ikra Shidiqi, the Usurper", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
 {"Card": "Illusionary Informant", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
 {"Card": "Illusionary Informant", "Text": "during the draft, you may turn this card face down. if you do, look at the next card drafted by a player of your choice.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "Imoen, Mystic Trickster", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Ishai, Ojutai Dragonspeaker", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Jace, Multiverse Architect", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Jaheira, Friend of the Forest", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Jamie McCrimmon", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Jared Carthalion", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Jeska, Thrice Reborn", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Jo Grant", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Joel, Resolute Survivor", "Text": "partner—survivors (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "K-9, Mark I", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Kamahl, Heart of Krosa", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Karlach, Fury of Avernus", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Kediss, Emberclaw Familiar", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Keleth, Sunmane Familiar", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Keskit, the Flesh Sculptor", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Kodama of the East Tree", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Krark, the Thumbless", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Kratos, Stoic Father", "Text": "partner—father & son (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Kraum, Ludevic's Opus", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Kydele, Chosen of Kruphix", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Lae'zel, Vlaakith's Champion", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Leela, Sevateem Warrior", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Leonardo, the Balance", "Text": "partner—character select (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
 {"Card": "Leovold's Operative", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "Livaan, Cultist of Tiamat", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Livio, Oathsworn Sentinel", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Lord Windgrace", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Lucas, the Sharpshooter", "Text": "friends forever (you can have two commanders if both have friends forever.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Ludevic, Necro-Alchemist", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Lulu, Loyal Hollyphant", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Malcolm, Keen-Eyed Navigator", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Martha Jones", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Max, the Daredevil", "Text": "friends forever (you can have two commanders if both have friends forever.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Miara, Thorn of the Glade", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Michelangelo, the Heart", "Text": "partner—character select (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Mike, the Dungeon Master", "Text": "friends forever (you can have two commanders if both have friends forever.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Minsc & Boo, Timeless Heroes", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Nadier, Agent of the Duskenel", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Nahiri, the Lithomancer", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Nardole, Resourceful Cyborg", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
 {"Card": "Noble Banneret", "Text": "as you draft a creature card, you may reveal it, note its name, then turn this card face down.", "Abilities": [], "Note": "Only matters during a draft."}
 {"Card": "Noble Banneret", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "Numa, Joraga Chieftain", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Nyssa of Traken", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Ob Nixilis of the Black Oath", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Othelm, Sigardian Outcast", "Text": "partner—friends forever (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
 {"Card": "Paliano Vanguard", "Text": "as you draft a creature card, you may reveal it, note its creature types, then turn this card face down.", "Abilities": [], "Note": "Only matters during a draft."}
 {"Card": "Paliano Vanguard", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "Peri Brown", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Prava of the Steel Legion", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Quintorius, History Chaser", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Radiant, Serra Archangel", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Raphael, the Muscle", "Text": "partner—character select (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Rasaad yn Bashir", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Ravos, Soultender", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Rebbec, Architect of Ascension", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Renari, Merchant of Marvels", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Reyhan, Last of the Abzan", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Rograkh, Son of Rohgahh", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Romana II", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Rose Noble", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Rose Tyler", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Rowan Kenrith", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Ryan Sinclair", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Safana, Calimport Cutthroat", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Saheeli, the Gifted", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Sakashima of a Thousand Faces", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Sarah Jane Smith", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Sarevok, Deathbringer", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Sengir, the Dark Baron", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Shadowheart, Dark Justiciar", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Siani, Eye of the Storm", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Sidar Kondo of Jamuraa", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Sifa Grent", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Silas Renn, Seeker Adept", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Sivitri, Dragon Master", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Sivriss, Nightmare Speaker", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Skanos Dragonheart", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Slurrk, All-Ingesting", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
 {"Card": "Smuggler Captain", "Text": "as you draft a card, you may reveal it, note its name, then turn this card face down.", "Abilities": [], "Note": "Only matters during a draft."}
 {"Card": "Smuggler Captain", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "Sophina, Spearsage Deserter", "Text": "partner—friends forever (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Splinter, the Mentor", "Text": "partner—character select (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Susan Foreman", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Tana, the Bloodsower", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Tasha, the Witch Queen", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Teferi, Temporal Archmage", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Tegan Jovanka", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Tevesh Szat, Doom of Fools", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "The Prismatic Piper", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "The Unluckiest Planeswalker", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Thomil, the Destroyer", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Thrasios, Triton Hero", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Toggo, Goblin Weaponsmith", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Tormod, the Desecrator", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Tymna the Weaver", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Venser, Visionary Traveler", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Vhal, Candlekeep Researcher", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Vial Smasher the Fierce", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Viconia, Drow Apostate", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Vislor Turlough", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Wernog, Rider's Chaplain", "Text": "partner—friends forever (you can have two commanders if both have this ability.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
 {"Card": "Whispergear Sneak", "Text": "draft this card face up.", "Abilities": [], "Note": "Only matters during a draft."}
 {"Card": "Whispergear Sneak", "Text": "during the draft, you may turn this card face down. if you do, look at any unopened booster pack in the draft or any booster pack not being looked at by another player.", "Abilities": [], "Note": "Only matters during a draft."}
-{"Card": "Will Kenrith", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Will the Wise", "Text": "friends forever (you can have two commanders if both have friends forever.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Wilson, Refined Grizzly", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Worzel, the Protector", "Text": "{this} can be your commander.", "Abilities": [], "Note": "Only matters in Commander deck building."}
-{"Card": "Wyll, Blade of Frontiers", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
-{"Card": "Yasmin Khan", "Text": "doctor's companion (you can have two commanders if the other is the doctor.)", "Abilities": [], "Note": "Only matters in Commander (two commanders)."}
-{"Card": "Yoshimaru, Ever Faithful", "Text": "partner (you can have two commanders if both have partner.)", "Abilities": [], "Note": "Partner only matters in Commander (two commanders); nothing in a two-player game."}
-{"Card": "Zellix, Sanity Flayer", "Text": "choose a background (you can have a background as a second commander.)", "Abilities": [], "Note": "Only matters in Commander (a background as a second commander)."}
