@@ -3689,9 +3689,10 @@ public sealed partial class Game
         Emit(new PlayRestricted(new PlayRestriction(item.Controller, "Cast", null, null, item.Controller, null)));
         var again = item.Effects.Count == 1 ? item.Effects[0] : new Sequence(item.Effects.ToList());
         var id = new ObjectId(State.NextObjectId);
-        var card = new CardDefinition(name, ManaCost.Free, [], ["Emblem"], [], null, null, null,
+        var card = new CardDefinition($"{name} emblem", ManaCost.Free, [], ["Emblem"], [], null, null, null,
             [new TriggeredAbility(new PhaseEvent(new PhaseRef("Upkeep", "Beginning", new PlayerSelector(PlayerKind.You))), again)], [], [], IsToken: false);
-        Emit(new ObjectCreated(new GameObject(id, card, item.Controller, item.Controller, Zone.Command)));
+        var text = ImmutableDictionary<string, string>.Empty.Add(Interpreter.EmblemTextKey, "You can't cast spells. At the beginning of each of your upkeeps, copy this spell except for its epic ability.");
+        Emit(new ObjectCreated(new GameObject(id, card, item.Controller, item.Controller, Zone.Command, Choices: text)));
     }
 
     /// <summary>Rebound: cast from the hand, the spell is exiled as it resolves, and may be cast free at its owner's next upkeep. False for any other spell.</summary>

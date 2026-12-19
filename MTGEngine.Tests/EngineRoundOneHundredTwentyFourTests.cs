@@ -126,8 +126,7 @@ public sealed class EngineRoundOneHundredTwentyFourTests
         var game = Started();
         var gold = Token(game, "Gold");
         var cub = Put(game, Cards.Vanilla("Cub", "{1}", 1, 1), 0, Zone.Hand);
-        Assert.DoesNotContain(game.LegalActions(P0).OfType<CastSpell>(), x => x.Card == cub);
-        Activate(game, gold);
+        Assert.Contains(game.LegalActions(P0).OfType<CastSpell>(), x => x.Card == cub);
         game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == cub), P0);
         game.ResolveStack();
         Assert.False(OnBattlefield(game, gold));

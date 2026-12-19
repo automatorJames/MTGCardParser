@@ -57,7 +57,7 @@ public static class Filters
     public const string ManaType = "ManaType";
 
     /// <summary>Whether <paramref name="obj"/> satisfies <paramref name="filter"/>, read from the point of view of <paramref name="you"/> (the controller of the ability) and <paramref name="source"/> (the object it's on).</summary>
-    public static bool Matches(GameState state, ObjectFilter filter, GameObject obj, PlayerId you, ObjectId? source, ObjectId? other = null, bool withStatics = true, EffectContext ctx = null)
+    public static bool Matches(GameState state, ObjectFilter filter, GameObject obj, PlayerId you, ObjectId? source, ObjectId? other = null, bool withStatics = true, EffectContext ctx = null, Characteristics known = null)
     {
         if (other is { } excluded && obj.Id == excluded)
             return false;
@@ -69,12 +69,12 @@ public static class Filters
         if (Alternatives(filter) is { } alternatives)
         {
             foreach (var alternative in alternatives)
-                if (Matches(state, alternative, obj, you, source, other, withStatics, ctx))
+                if (Matches(state, alternative, obj, you, source, other, withStatics, ctx, known))
                     return true;
             return false;
         }
 
-        var traits = Characteristics.Of(state, obj, withStatics);
+        var traits = known ?? Characteristics.Of(state, obj, withStatics);
 
         // "Enchant creature card in a graveyard", "a copy of any land card in a graveyard": a card, and of one of those types (not
         // either); other lists are alternatives ("target spell or permanent").
@@ -380,8 +380,9 @@ public static class Filters
     {
         var holds = qualifier.Vocabulary switch
         {
-            // "Permanent card": an artifact, battle, creature, enchantment, land or planeswalker card.
-            "CardType" when qualifier.Quality == nameof(ObjectKind.Permanent) => obj.Zone == Zone.Battlefield || traits.Types.Overlaps(_permanentTypes),
+            // "Permanent card": an artifact, battle, creature, enchantment, land or planeswalker card (not a sorcery or instant,
+            // even when a library search checks the card as though on the battlefield: Search for Glory).
+            "CardType" when qualifier.Quality == nameof(ObjectKind.Permanent) => traits.Types.Overlaps(_permanentTypes),
             "CardType" => traits.Types.Contains(qualifier.Quality),
             "CreatureType" => traits.Subtypes.Contains(qualifier.Quality) || traits.HasKeyword("Changeling"),
             "LandType" or "PermanentSubtype" or "PlaneswalkerType" or "ArtifactType" or "EnchantmentType" or "SpellSubtype" => traits.Subtypes.Contains(qualifier.Quality),

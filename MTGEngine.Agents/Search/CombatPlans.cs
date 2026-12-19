@@ -31,11 +31,11 @@ public static class CombatPlans
             .Where(x => x.Controller != me && !x.Tapped)
             .Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
             .Where(x => x.Traits.IsCreature && MayBlock(state, x.Object, x.Traits))
-            .Select(x => x.Traits)
             .ToList();
-        var biggest = blockers.Count == 0 ? -1 : blockers.Max(BlockDamage);
-        bool Evasive(Characteristics a) =>
-            Unblockable(a) || a.HasKeyword("Flying") && blockers.All(b => !b.HasKeyword("Flying") && !b.HasKeyword("Reach"));
+        var biggest = blockers.Count == 0 ? -1 : blockers.Max(b => BlockDamage(b.Traits));
+        bool Evasive((GameObject Object, Characteristics Traits) a) =>
+            Unblockable(a.Traits)
+            || blockers.All(b => !CanBlock(state, b, a));
         // A creature worth more for what it taps to do than for its damage (Mother of Runes, Whipcorder) stays home when a
         // blocker could kill it: attacking taps it, so it can't protect or tap anything, and it trades with a mana dork.
         // Unless the attack could win: all the attackers' power reaching the opponent's life.
@@ -45,14 +45,15 @@ public static class CombatPlans
         var totalPoison = attackers.Sum(x => PoisonDealt(x.Traits));
         if (totalPower < life && totalPoison < PoisonLeft(state, me))
         {
-            attackers = attackers.Where(x => !(TapUtility(x.Traits) && !Evasive(x.Traits) && blockers.Any(b => BlockDamage(b) >= x.Traits.Toughness))).ToList();
+            attackers = attackers.Where(x => !(TapUtility(x.Traits) && !Evasive(x) && blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x)))).ToList();
             // Don't feed a non-evasive creature with no dies trigger into a blocker that kills it and survives
-            // (Creeping Peeper 2/1 and Appendage Amalgam 3/2 into Erratic Apparition 1/3 and Clammy Prowler 2/5), unless
-            // we have an instant-speed trick/removal in hand or the attack is lethal.
+            // (Creeping Peeper 2/1 and Appendage Amalgam 3/2 into Erratic Apparition 1/3 and Clammy Prowler 2/5, or
+            // Raffine's Informant 3/2 into an Etched Champion 2/2 with protection from all colors), unless we have an
+            // instant-speed trick/removal in hand or the attack is lethal.
             var hasTrick = state.Player(me).Hand.Select(state.Object).Any(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash")));
             if (!hasTrick && blockers.Count > 0)
-                attackers = attackers.Where(x => Evasive(x.Traits) || HasDiesTrigger(x.Traits) || AttacksForEffect(x.Traits, riskingCreature: true) || x.Traits.HasKeyword("Indestructible")
-                    || !blockers.Any(b => CanBlock(b, x.Traits) && Kills(b, x.Traits) && Survives(b, x.Traits))).ToList();
+                attackers = attackers.Where(x => Evasive(x) || HasDiesTrigger(x.Traits) || AttacksForEffect(x.Traits, riskingCreature: true) || x.Traits.HasKeyword("Indestructible")
+                    || !blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x) && Survives(state, b, x))).ToList();
         }
         if (attackers.Count == 0)
             return [];
@@ -61,8 +62,8 @@ public static class CombatPlans
         [
             [],
             attackers.Select(x => x.Object.Id),
-            attackers.Where(x => Evasive(x.Traits) || x.Traits.Toughness > biggest).Select(x => x.Object.Id),
-            attackers.Where(x => Evasive(x.Traits)).Select(x => x.Object.Id),
+            attackers.Where(x => Evasive(x) || x.Traits.Toughness > biggest).Select(x => x.Object.Id),
+            attackers.Where(x => Evasive(x)).Select(x => x.Object.Id),
         ];
         if (attackers.Count <= 3)
             for (var mask = 1; mask < 1 << attackers.Count; mask++)
@@ -70,7 +71,7 @@ public static class CombatPlans
         // A land animated for the turn (Faerie Conclave) is no blocker on the opponent's turn: with nothing that could block
         // and kill it, it attacks in every plan, the animation's mana not wasted.
         var free = attackers.Where(x => x.Object.Card.IsLand && !x.Object.Card.IsCreature
-            && (Evasive(x.Traits) || blockers.All(b => BlockDamage(b) < x.Traits.Toughness))).Select(x => x.Object.Id).ToList();
+            && (Evasive(x) || blockers.All(b => !CanBlock(state, b, x) || !Kills(state, b, x)))).Select(x => x.Object.Id).ToList();
         return Distinct(plans.Select(x => x.Concat(free).ToImmutableHashSet()));
     }
 
@@ -92,17 +93,24 @@ public static class CombatPlans
     static bool TapUtility(Characteristics traits) =>
         traits.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).Any(n => n is AddMana));
 
-    static bool CanBlock(Characteristics blocker, Characteristics attacker) =>
-        !Unblockable(attacker) && (!attacker.HasKeyword("Flying") || blocker.HasKeyword("Flying") || blocker.HasKeyword("Reach"));
+    static bool CanBlock(GameState state, (GameObject Object, Characteristics Traits) blocker, (GameObject Object, Characteristics Traits) attacker) =>
+        !Unblockable(attacker.Traits)
+        && (!attacker.Traits.HasKeyword("Flying") || blocker.Traits.HasKeyword("Flying") || blocker.Traits.HasKeyword("Reach"))
+        && !Keywords.ProtectedFrom(state, attacker.Object, attacker.Traits, blocker.Object);
     // A double striker deals its power twice: a 2/1 double striker blocking a 6/3 kills it (and dies), a trade.
-    static bool Kills(Characteristics by, Characteristics victim) => by.HasKeyword("Deathtouch") && by.Power > 0 || BlockDamage(by) >= victim.Toughness;
+    // Protection prevents the damage, and indestructible survives lethal damage (Etched Champion blocking Raffine's Informant).
+    static bool Kills(GameState state, (GameObject Object, Characteristics Traits) by, (GameObject Object, Characteristics Traits) victim) =>
+        !victim.Traits.HasKeyword("Indestructible") && !Keywords.ProtectedFrom(state, victim.Object, victim.Traits, by.Object)
+        && (by.Traits.HasKeyword("Deathtouch") && by.Traits.Power > 0 || BlockDamage(by.Traits) >= victim.Traits.Toughness);
     // In the first-strike step alone it deals its power once.
-    static bool KillsFirst(Characteristics by, Characteristics victim) => by.HasKeyword("Deathtouch") && by.Power > 0 || by.Power >= victim.Toughness;
+    static bool KillsFirst(GameState state, (GameObject Object, Characteristics Traits) by, (GameObject Object, Characteristics Traits) victim) =>
+        !victim.Traits.HasKeyword("Indestructible") && !Keywords.ProtectedFrom(state, victim.Object, victim.Traits, by.Object)
+        && (by.Traits.HasKeyword("Deathtouch") && by.Traits.Power > 0 || by.Traits.Power >= victim.Traits.Toughness);
     // First strike: a creature that strikes first and kills the other takes no damage back (a 4/3 double striker
     // blocking a 6/3 kills it unhurt; blocking was judged a trade, so a sensible player was expected not to).
     static bool First(Characteristics c) => c.HasKeyword("FirstStrike") || c.HasKeyword("DoubleStrike");
-    static bool Survives(Characteristics creature, Characteristics other) =>
-        !Kills(other, creature) || First(creature) && !First(other) && KillsFirst(creature, other);
+    static bool Survives(GameState state, (GameObject Object, Characteristics Traits) creature, (GameObject Object, Characteristics Traits) other) =>
+        !Kills(state, other, creature) || First(creature.Traits) && !First(other.Traits) && KillsFirst(state, creature, other);
 
     static bool HasDiesTrigger(Characteristics traits) =>
         traits.Abilities.OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Contains("Dies"));
@@ -179,7 +187,7 @@ public static class CombatPlans
                 // A lone block on menace is discarded at declaration (Sweatworks Brawler); so are fewer than three on "can't be
                 // blocked except by three or more creatures".
                 var need = Game.FewestBlockers(state, attacker.Object);
-                var picks = blockers.Where(b => !used.Contains(b.Object.Id) && CanBlock(b.Traits, attacker.Traits) && fits(attacker, b))
+                var picks = blockers.Where(b => !used.Contains(b.Object.Id) && CanBlock(state, (b.Object, b.Traits), attacker) && fits(attacker, b))
                     .OrderBy(b => cheapestFirst ? b.Value : -b.Value).Select(b => b.Object.Id).Take(need).ToList();
                 if (picks.Count < need)
                     continue;
@@ -194,9 +202,9 @@ public static class CombatPlans
 
         var attackerValue = attackers.ToDictionary(x => x.Object.Id, x => EvaluationTerms.CreatureValue(x.Object, x.Traits));
         // Survives the block, or kills an attacker worth at least as much.
-        var good = Assign((a, b) => Survives(b.Traits, a.Traits) || Kills(b.Traits, a.Traits) && b.Value <= attackerValue[a.Object.Id]).ToImmutableList();
+        var good = Assign((a, b) => Survives(state, (b.Object, b.Traits), a) || Kills(state, (b.Object, b.Traits), a) && b.Value <= attackerValue[a.Object.Id]).ToImmutableList();
         // Kills the attacker, whatever happens to the blocker.
-        var kill = Assign((a, b) => Kills(b.Traits, a.Traits)).ToImmutableList();
+        var kill = Assign((a, b) => Kills(state, (b.Object, b.Traits), a)).ToImmutableList();
         var incoming = attackers.Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
         var chump = incoming >= state.Player(me).Life ? Assign((_, _) => true).ToImmutableList() : null;
         return (good, kill, chump);

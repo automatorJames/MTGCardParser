@@ -5092,6 +5092,17 @@ public static class Interpreter
         // Granted mana abilities (Goldspan Dragon's Treasures, an Eldrazi Scion's "sacrifice this creature: add {c}") read
         // "Add two mana of any one color", not "AddMana".
         : node is AddMana { Options: { Count: > 0 } options } ? "Add " + string.Join(" or ", options.Select(DescribeMana))
+        // Granted simple effects (Compulsory Rest's "{2}, sacrifice this creature: you gain 2 life") read in words, not IR node names.
+        : node is GainLife { Amount: Fixed { Value: var gained } } ? $"Gain {gained} life"
+        : node is LoseLife { Amount: Fixed { Value: var lost } } ? $"Lose {lost} life"
+        : node is Draw { Count: Fixed { Value: var drawn } } ? (drawn == 1 ? "Draw a card" : $"Draw {drawn} cards")
+        : node is DealDamage { Portions: [{ Amount: Fixed { Value: var dmg } }] } ? $"Deal {dmg} damage"
+        : node is PutCounters { Counters: { Kind: { } counterKind, Count: Fixed { Value: var put } } } ? $"Put {(put == 1 ? "a" : put.ToString())} {counterKind} counter{(put == 1 ? "" : "s")}"
+        : node is Untap ? "Untap"
+        : node is Tap ? "Tap"
+        : node is Destroy ? "Destroy"
+        : node is Exile ? "Exile"
+        : node is Sacrifice ? "Sacrifice"
         : node?.GetType().Name ?? "nothing";
 
     /// <summary>

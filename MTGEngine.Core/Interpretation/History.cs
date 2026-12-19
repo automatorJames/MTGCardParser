@@ -363,7 +363,10 @@ public static class History
                     "Blocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "AttackedOrBlocked" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield))) + events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "DidntAttack" => events.OfType<AttackersDeclared>().Any(x => x.Attackers.Any(id => about(id, Zone.Battlefield))) ? 0 : 1,
-                    "WasDealtDamage" => events.OfType<DamageDealt>().Count(x => x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)),
+                    // "Any target that was dealt damage this turn" (Needle Drop): a player subject checks damage dealt to that player.
+                    "WasDealtDamage" => objectEvent.Subject is null && ctx.Subject is { IsPlayer: true, Player: { } damagedPlayer }
+                        ? events.OfType<DamageDealt>().Count(x => x.Target.IsPlayer && x.Target.Player == damagedPlayer)
+                        : events.OfType<DamageDealt>().Count(x => x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)),
                     // "If a creature or planeswalker an opponent controlled was dealt excess damage this turn" (rule 120.4a): as it
                     // was then, where it has since left the battlefield.
                     "WasDealtExcessDamage" => events.OfType<DamageDealt>().Count(x => x.Excess > 0 && x.Target.IsObject
@@ -372,7 +375,9 @@ public static class History
                                 ? Filters.Matches(state, then.Filter with { Zone = null }, was with { Zone = Zone.Battlefield }, you, ctx.Source, then.Other ? ctx.Source : null, ctx: ctx)
                                 : about(x.Target.Object.Value, Zone.Battlefield))),
                     // "If it was dealt noncombat damage this turn."
-                    "WasDealtNoncombatDamage" => events.OfType<DamageDealt>().Count(x => !x.Combat && x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)),
+                    "WasDealtNoncombatDamage" => objectEvent.Subject is null && ctx.Subject is { IsPlayer: true, Player: { } noncombatPlayer }
+                        ? events.OfType<DamageDealt>().Count(x => !x.Combat && x.Target.IsPlayer && x.Target.Player == noncombatPlayer)
+                        : events.OfType<DamageDealt>().Count(x => !x.Combat && x.Target.IsObject && about(x.Target.Object.Value, Zone.Battlefield)),
                     // "Each creature that dealt damage to it this turn": to one of the others, where they're named.
                     // "If a giant, wizard, or spell you controlled dealt damage to it this turn": an instant or sorcery dealt it as a spell.
                     "DealtDamage" => events.OfType<DamageDealt>().Count(x => x.Source is { } dealer && about(dealer, state.Object(dealer)?.Card.IsPermanentCard == false ? Zone.Stack : Zone.Battlefield)

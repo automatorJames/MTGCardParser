@@ -132,7 +132,7 @@ public sealed class EngineRoundEightHundredNinetySevenTests
 
     [Fact]
     public void Describe_without_a_printed_line_is_still_the_effects_kind() =>
-        Assert.Equal("Draw", Interpreter.Describe(new Draw(new PlayerSelector(PlayerKind.You), new Fixed(1))));
+        Assert.Equal("Shuffle", Interpreter.Describe(new Shuffle()));
 
     // 3. Bouncing its own permanent.
 

@@ -9,7 +9,9 @@ public sealed partial class Lowerer
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
     /// <summary>"For a basic land card or a desert card": cards wanted as alternatives, one of them found, not one of each.</summary>
-    static readonly System.Text.RegularExpressions.Regex _wantedOr = new(@"\bcards?\b[^,]*?\bor (an? |one |up to )", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+    // "a snow permanent card, a legendary card, or a saga card" (Search for Glory), "a card named halvar, god of battle or an equipment card" (Forging the Tyrite Sword):
+    // comma-separated "or" lists lower as one union, but "and/or" stays separate wanted cards.
+    static readonly System.Text.RegularExpressions.Regex _wantedOr = new(@"\bcards?\b.*?(?<!and/)\bor (an? |one |up to )", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
     /// <summary>
     /// What a search is for: each wanted card in turn, or where the wording joins them with "or" ("search your library for a basic

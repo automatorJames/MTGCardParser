@@ -737,8 +737,9 @@ public static class ManaPayment
         var reserved = new HashSet<ObjectId>();
         // (Energy a "{t}, pay {e}" source spends, counted down so two of them don't count on the same energy.)
         var energyLeft = state.Player(player).Energy;
-        foreach (var obj in state.Battlefield.Where(x => x.Controller == player && plain.All(s => s.Id != x.Id)))
+        foreach (var obj in state.Battlefield.Where(x => x.Controller == player))
         {
+            var isPlain = plain.Any(s => s.Id == obj.Id);
             var traits = Characteristics.Of(state, obj);
             if (traits.Cant("Activate"))
                 continue;
@@ -747,72 +748,78 @@ public static class ManaPayment
             {
                 if (traits.Abilities[index] is not ActivatedAbility ability)
                     continue;
-                // "Put a -0/-1 counter on this creature: add {g}. Activate only once each turn" (Wall of Roots): tapped or not,
-                // once a turn, and not the counter that would leave it no toughness.
-                if (ability.Costs is [ActionCost { Action: PutCounters { Objects: Self, Counters: { Kind: "-0/-1", Count: Fixed { Value: 1 } } } counter }])
+                if (!isPlain)
                 {
-                    if (traits.Toughness is not > 1 || index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits { Timings: var once }
-                        && (once.Any(t => t.Kind is not (nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.InstantSpeed)))
-                            || state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0))
-                        continue;
-                    if (ability.Effect is AddMana { Options: [ManaAmount { Count: null, Symbols: var own }] } && own.Select(SymbolColor).ToList() is { } kinds
-                        && kinds.All(x => x.Known) && kinds.Select(x => x.Color).Distinct().Count() == 1)
+                    // "Put a -0/-1 counter on this creature: add {g}. Activate only once each turn" (Wall of Roots): tapped or not,
+                    // once a turn, and not the counter that would leave it no toughness.
+                    if (ability.Costs is [ActionCost { Action: PutCounters { Objects: Self, Counters: { Kind: "-0/-1", Count: Fixed { Value: 1 } } } counter }])
                     {
-                        yield return new Source(obj.Id, [kinds[0].Color], kinds.Count, obj.Card.Supertypes.Contains("Snow"), Spends: [counter], AbilityIndex: index, Untapped: true);
+                        if (traits.Toughness is not > 1 || index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits { Timings: var once }
+                            && (once.Any(t => t.Kind is not (nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.InstantSpeed)))
+                                || state.Activations.GetValueOrDefault($"{obj.Id}:{index}") > 0))
+                            continue;
+                        if (ability.Effect is AddMana { Options: [ManaAmount { Count: null, Symbols: var own }] } && own.Select(SymbolColor).ToList() is { } kinds
+                            && kinds.All(x => x.Known) && kinds.Select(x => x.Color).Distinct().Count() == 1)
+                        {
+                            yield return new Source(obj.Id, [kinds[0].Color], kinds.Count, obj.Card.Supertypes.Contains("Snow"), Spends: [counter], AbilityIndex: index, Untapped: true);
+                            break;
+                        }
+                        continue;
+                    }
+                    // "Remove a charge counter from this artifact: add one mana of any color" (Pentad Prism), "remove an ice counter
+                    // from this enchantment: add {c}" (Iceberg, Workhorse, Rasputin Dreamweaver): no tap, once per counter held.
+                    if (ability.Costs is [ActionCost { Action: RemoveCounters { Objects: Self, Counters: { Kind: { } kind, Count: Fixed { Value: > 0 and var countersNeeded } } } remove }]
+                        && ability.Effect is AddMana { Options: [var removeOption] }
+                        && StaticMana(removeOption) is { Colors: not null } removedMade
+                        && (obj.Counters?.GetValueOrDefault(kind) ?? 0) is var held && held >= countersNeeded
+                        && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
+                    {
+                        for (var i = 0; i < Math.Min(held / countersNeeded, 5); i++)
+                            yield return new Source(obj.Id, [.. removedMade.Colors], removedMade.Amount, obj.Card.Supertypes.Contains("Snow"), Mixed: removedMade.Mixed, Spends: [remove], AbilityIndex: index, Untapped: true);
                         break;
                     }
-                    continue;
-                }
-                // "Remove a charge counter from this artifact: add one mana of any color" (Pentad Prism): no tap, so once for each
-                // counter on it (Through the Breach wasn't offered until the Prism was activated by hand).
-                if (ability.Costs is [ActionCost { Action: RemoveCounters { Objects: Self, Counters: { Kind: { } kind, Count: Fixed { Value: 1 } } } remove }]
-                    && ability.Effect is AddMana { Options: [ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: Fixed { Value: 1 } }] }
-                    && (obj.Counters?.GetValueOrDefault(kind) ?? 0) is var held and > 0 && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
-                {
-                    for (var i = 0; i < Math.Min(held, 5); i++)
-                        yield return new Source(obj.Id, [.. Colors.All.Select(x => (Color?)x)], 1, Spends: [remove], AbilityIndex: index, Untapped: true);
-                    break;
-                }
-                // "Sacrifice this creature: add {c}" (an Eldrazi Scion or Spawn token): no tap, so summoning sick or tapped alike;
-                // spent only when nothing else pays (Windrider Patrol wasn't offered until the Scion was sacrificed by hand).
-                if (ability.Costs is [ActionCost { Action: Sacrifice { Objects: null or Self } bare }]
-                    && ability.Effect is AddMana { Options: [ManaAmount { Count: null, Symbols: var sacrificed }] }
-                    && sacrificed.Select(SymbolColor).ToList() is { Count: > 0 } sacrificedKinds && sacrificedKinds.All(x => x.Known) && sacrificedKinds.Select(x => x.Color).Distinct().Count() == 1
-                    && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
-                {
-                    yield return new Source(obj.Id, [sacrificedKinds[0].Color], sacrificedKinds.Count, obj.Card.Supertypes.Contains("Snow"), Spends: [bare], AbilityIndex: index, Untapped: true);
-                    break;
-                }
-                // "Tap two untapped elves you control: add one mana of any color" (Birchlore Rangers), "tap three untapped elves you
-                // control: add {g}{g}{g}" (Heritage Druid), "tap an untapped druid you control: add {g}" (Seton): no tap of its own,
-                // so summoning sick creatures (itself among them) count; as often as there are creatures for it.
-                if (ability.Costs is [ActionCost { Action: Tap { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter: { } crew, Count: null or Fixed { Value: > 0 } } group } }]
-                    && ability.Effect is AddMana { Options: [var crewOption] }
-                    && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
-                {
-                    var needed = group.Count is Fixed { Value: var n } ? n : 1;
-                    (List<Color?> colors, int amount) crewMade = crewOption switch
+                    // "Sacrifice this creature: add {c}" (Eldrazi Scion), "sacrifice this creature: add one mana of any color" (Wild
+                    // Cantor, Gold tokens): no tap, so summoning sick or tapped alike; spent only when nothing else pays.
+                    if (ability.Costs is [ActionCost { Action: Sacrifice { Objects: null or Self } bare }]
+                        && ability.Effect is AddMana { Options: [var sacOption] }
+                        && StaticMana(sacOption) is { Colors: not null } sacMade
+                        && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
                     {
-                        ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: Fixed { Value: var k } } => (Colors.All.Select(x => (Color?)x).ToList(), k),
-                        ManaAmount { Count: null, Symbols: var crewSymbols } when crewSymbols.Select(SymbolColor).ToList() is { } known && known.All(x => x.Known) && known.Select(x => x.Color).Distinct().Count() == 1
-                            => ([known[0].Color], known.Count),
-                        _ => (null, 0),
-                    };
-                    if (crewMade.colors is null)
-                        continue;
-                    for (var times = 0; times < 3; times++)
-                    {
-                        // (Not a creature tapped for its own mana in the same payment: summoning sick elves, Heritage Druid's point.)
-                        var crewed = state.Battlefield.Where(x => x.Controller == player && !x.Tapped && !reserved.Contains(x.Id) && plain.All(s => s.Id != x.Id)
-                            && Filters.Matches(state, crew, x, player, obj.Id)).Take(needed).Select(x => x.Id).ToList();
-                        if (crewed.Count < needed)
-                            break;
-                        reserved.UnionWith(crewed);
-                        yield return new Source(obj.Id, [.. crewMade.colors], crewMade.amount, obj.Card.Supertypes.Contains("Snow"), AbilityIndex: index, Untapped: true, Tapping: [.. crewed]);
+                        yield return new Source(obj.Id, [.. sacMade.Colors], sacMade.Amount, obj.Card.Supertypes.Contains("Snow"), Mixed: sacMade.Mixed, Spends: [bare], AbilityIndex: index, Untapped: true);
+                        break;
                     }
-                    break;
+                    // "Tap two untapped elves you control: add one mana of any color" (Birchlore Rangers), "tap three untapped elves you
+                    // control: add {g}{g}{g}" (Heritage Druid), "tap an untapped druid you control: add {g}" (Seton): no tap of its own,
+                    // so summoning sick creatures (itself among them) count; as often as there are creatures for it.
+                    if (ability.Costs is [ActionCost { Action: Tap { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter: { } crew, Count: null or Fixed { Value: > 0 } } group } }]
+                        && ability.Effect is AddMana { Options: [var crewOption] }
+                        && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
+                    {
+                        var needed = group.Count is Fixed { Value: var n } ? n : 1;
+                        var crewMade = StaticMana(crewOption);
+                        if (crewMade.Colors is null || !crewMade.Mixed.IsDefault)
+                            continue;
+                        for (var times = 0; times < 3; times++)
+                        {
+                            // (Not a creature tapped for its own mana in the same payment: summoning sick elves, Heritage Druid's point.)
+                            var crewed = state.Battlefield.Where(x => x.Controller == player && !x.Tapped && !reserved.Contains(x.Id) && plain.All(s => s.Id != x.Id)
+                                && Filters.Matches(state, crew, x, player, obj.Id)).Take(needed).Select(x => x.Id).ToList();
+                            if (crewed.Count < needed)
+                                break;
+                            reserved.UnionWith(crewed);
+                            yield return new Source(obj.Id, [.. crewMade.Colors], crewMade.Amount, obj.Card.Supertypes.Contains("Snow"), AbilityIndex: index, Untapped: true, Tapping: [.. crewed]);
+                        }
+                        break;
+                    }
                 }
                 if (!tappable || ability.Costs is not [TapSelf, ActionCost { Action: var spent }])
+                    continue;
+                if (index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits)
+                    continue;
+                // A permanent that already has a free tap-for-mana ability (Vivid Crag, Crystal Vein, Sulfur Vent) also offers its
+                // own-counter or self-sacrifice mana ability, used only when plain sources aren't enough; never a sacrifice of another
+                // permanent (Phyrexian Tower, Lake of the Dead).
+                if (isPlain && !Spendable(obj, spent))
                     continue;
                 ObjectId? fodder = null;
                 ObjectId? tapped = null;
@@ -859,22 +866,26 @@ public static class ManaPayment
                     (add, rest) = (first, steps.Skip(1).ToList());
                 if (add?.Options is not [var option])
                     continue;
-                (List<Color?> colors, int amount) made = option switch
-                {
-                    ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: Fixed { Value: var n } } => (Colors.All.Select(x => (Color?)x).ToList(), n),
-                    ManaAmount { Count: null, Symbols: var symbols } when symbols.Select(SymbolColor).ToList() is { } known && known.All(x => x.Known) && known.Select(x => x.Color).Distinct().Count() == 1
-                        => ([known[0].Color], known.Count),
-                    _ => (null, 0),
-                };
-                if (made.colors is null)
+                var made = StaticMana(option);
+                if (made.Colors is null)
                     continue;
                 if (fodder is { } kept)
                     reserved.Add(kept);
-                yield return new Source(obj.Id, [.. made.colors], made.amount, obj.Card.Supertypes.Contains("Snow"),
-                    Riders: rest is { Count: > 0 } ? [.. made.colors.Select(c => (c, rest))] : default, Spends: life > 0 || tapped is not null ? default : [spent], LifeCost: life, AbilityIndex: index, Tapping: tapped is { } one ? [one] : default);
+                yield return new Source(obj.Id, [.. made.Colors], made.Amount, obj.Card.Supertypes.Contains("Snow"),
+                    Riders: rest is { Count: > 0 } ? [.. made.Colors.Select(c => (c, rest))] : default, Mixed: made.Mixed, Spends: life > 0 || tapped is not null ? default : [spent], LifeCost: life, AbilityIndex: index, Tapping: tapped is { } one ? [one] : default);
                 break;
             }
         }
+
+        static (List<Color?> Colors, int Amount, ImmutableArray<Color?> Mixed) StaticMana(ManaOption option) => option switch
+        {
+            ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: Fixed { Value: > 0 and var n } } => (Colors.All.Select(x => (Color?)x).ToList(), n, default),
+            ManaAmount { Count: null, Symbols: { Count: > 0 } symbols } when symbols.Select(SymbolColor).ToList() is var known && known.All(x => x.Known)
+                => known.Select(x => x.Color).Distinct().Count() == 1
+                    ? ([known[0].Color], known.Count, default)
+                    : (known.Select(x => x.Color).Distinct().ToList(), known.Count, [.. known.Select(x => x.Color)]),
+            _ => (null, 0, default),
+        };
 
         static bool Spendable(GameObject obj, Effect spent) => spent switch
         {
@@ -1033,20 +1044,21 @@ public static class ManaPayment
         // paid what the spare could have (a Plains for a generic): that source stays untapped. Only among the sources already
         // chosen, so nothing that hurts more is tapped.
         if (left.Count > 0 && cost.Snow == 0)
+        {
+            var dropped = new bool[sources.Count];
             foreach (var (single, _) in plan.ToList())
             {
                 var skip = sources.IndexOf(single);
                 if (single.Total != 1 || skip < 0)
                     continue;
-                var without = new bool[sources.Count];
-                without[skip] = true;
+                dropped[skip] = true;
                 var fewer = new List<(Source, Color?)>();
-                if (Assign(ordered, 0, sources, without, fewer, new int[ordered.Count], []) && fewer.Count < plan.Count && fewer.All(x => plan.Any(p => p.Item1.Id == x.Item1.Id)))
-                {
+                if (Assign(ordered, 0, sources, (bool[])dropped.Clone(), fewer, new int[ordered.Count], []) && fewer.Count < plan.Count && fewer.All(x => plan.Any(p => p.Item1.Id == x.Item1.Id)))
                     plan = fewer;
-                    break;
-                }
+                else
+                    dropped[skip] = false;
             }
+        }
         for (var snow = 0; snow < cost.Snow; snow++)
         {
             var index = Enumerable.Range(0, sources.Count).FirstOrDefault(i => !used[i] && sources[i].Snow, -1);

@@ -1204,9 +1204,9 @@ public static class TargetSlots
                 var playersToo = anyTarget || filter?.Kinds?.Any(IsPlayerKind) == true;
                 var opponentsOnly = filter?.Qualifiers?.Any(q => q.Quality == "Opponent") == true || filter?.Kinds?.Any(x => x.Vocabulary == "PlayerIdentity" && x.Value == "Opponent") == true;
 
-                // "Target opponent who has more life than you do", "who controls more creatures than you do": only such players.
-                // "Any number of target players other than that player": not that one.
-                var measured = filter?.With?.Where(x => x is Compared or Related { Relation: Relation.OtherThan, To: PlayerSelector }).ToList() is { Count: > 0 } comparisons ? new ObjectFilter(With: [.. comparisons]) : null;
+                // "Target opponent who has more life than you do", "who controls more creatures than you do", "any target that was dealt
+                // damage this turn" (Needle Drop): only such players. "Any number of target players other than that player": not that one.
+                var measured = filter?.With?.Where(x => x is Compared or Satisfying or Related { Relation: Relation.OtherThan, To: PlayerSelector }).ToList() is { Count: > 0 } comparisons ? new ObjectFilter(With: [.. comparisons]) : null;
                 // "That player chooses target player who controls more creatures than they do and is their opponent": an opponent of the player the ability is about, who chooses.
                 var chooser = filter?.Qualifiers?.Any(q => q is { Vocabulary: "TargetPlayerProviso", Quality: "IsTheirOpponent" }) == true && about is { IsPlayer: true } theirs ? theirs.Player.Value : controller;
                 if (playersToo)
@@ -1214,7 +1214,8 @@ public static class TargetSlots
 
                 var objectKinds = filter?.Kinds?.Where(x => !IsPlayerKind(x)).ToList();
                 var objectFilter = anyTarget
-                    ? new ObjectFilter(Kinds: [new Term("Creature", "CardType"), new Term("Planeswalker", "CardType"), new Term("Battle", "CardType")])
+                    // Keep the filter's own predicates ("any target that was dealt damage this turn", Needle Drop).
+                    ? filter with { Kinds = [new Term("Creature", "CardType"), new Term("Planeswalker", "CardType"), new Term("Battle", "CardType")] }
                     : playersToo ? filter with { Kinds = objectKinds } : filter;
 
                 if (!playersToo || anyTarget || objectKinds is { Count: > 0 })

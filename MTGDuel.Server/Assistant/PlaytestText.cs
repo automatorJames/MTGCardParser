@@ -26,8 +26,9 @@ public static class PlaytestText
         if (view.Stack.Count > 0)
             // The view lists the stack top first already.
             text.AppendLine("Stack (top first): " + string.Join("; ", view.Stack.Select(s =>
-                // The source's number, to tell which of two Basking Rootwallas the pump is on.
-                $"{s.SourceName ?? s.CardName}{(s.Source is { } from ? $" #{from}" : "")} ({s.Kind}, {view.Players.First(p => p.Id == s.Controller).Name})" +
+                // The source's number, to tell which of two Basking Rootwallas the pump is on; sourceless triggers
+                // (emblems, epic) fall back to their description instead of leaving the name blank.
+                $"{s.SourceName ?? s.CardName ?? s.Text}{(s.Source is { } from ? $" #{from}" : "")} ({s.Kind}, {view.Players.First(p => p.Id == s.Controller).Name})" +
                 (s.Targets is { Count: > 0 } t ? " targeting " + string.Join(", ", t.Select(x => Target(view, x))) : ""))));
         return text.ToString();
     }
@@ -124,7 +125,7 @@ public static class PlaytestText
         : t.Object is { } gone && t.Gone is { } had && view.Objects.All(x => x.Id != gone) ? $"{had} #{gone} (gone)"
         : t.Object is { } o ? Name(view, o) + (view.Objects.FirstOrDefault(x => x.Id == o) is { Zone: not "Battlefield" } obj ? $" (in {obj.Zone})" : "")
         // A spell or ability on the stack by what it is (Stifle's choice read "stack item 20").
-        : t.Ability is { } a ? view.Stack?.FirstOrDefault(x => x.Id == a) is { } item ? $"{item.SourceName ?? item.CardName}: {item.Text} (stack item {a})" : $"stack item {a}" : "?";
+        : t.Ability is { } a ? view.Stack?.FirstOrDefault(x => x.Id == a) is { } item ? $"{item.SourceName ?? item.CardName ?? item.Text}: {item.Text} (stack item {a})" : $"stack item {a}" : "?";
 
     /// <summary>
     /// The permanent an ability is of, by name and number as the board shows it: with four Mishra's Factories, which one's

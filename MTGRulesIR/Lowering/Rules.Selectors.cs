@@ -62,8 +62,6 @@ public sealed partial class Lowerer
         Rule<G.TargetCardInZone>((g, ctx) =>
         {
             var filter = CardFilter(g.Card, ctx, g.Qualifiers);
-            if (ctx.TextOf(g.Card)?.Contains("a single graveyard", StringComparison.OrdinalIgnoreCase) == true)
-                filter = filter with { With = [.. filter.With ?? [], new ShareAspect("Owner")] };
             var selector = new ObjectSelector(Quantifier.Target, filter);
 
             return g.UpTo?.GetResolvedValue() switch
@@ -174,6 +172,9 @@ public sealed partial class Lowerer
         // "Exiles all cards from it": the zone an earlier phrase named.
         object zone = card.Zone.GetResolvedValue() is It it ? ZoneOfReference(it, ctx) ?? (object)card.Zone : card.Zone;
         var filter = FilterOf(ctx, qualifiers: qualifiers, controller: card.Owner, zone: zone, narrowing: [card.Bound, card.Narrowed]);
+        // "From a single graveyard" (Night Soil as well as targeted exile): every card picked must share an owner.
+        if (ctx.TextOf(card)?.Contains("a single graveyard", StringComparison.OrdinalIgnoreCase) == true)
+            filter = filter with { With = [.. filter.With ?? [], new ShareAspect("Owner")] };
         return filter with { Kinds = [Kind("card")], Qualifiers = card.AtRandom == true ? [.. filter.Qualifiers ?? [], Q(Manner.AtRandom)] : filter.Qualifiers };
     }
 }

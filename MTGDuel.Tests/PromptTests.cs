@@ -654,4 +654,45 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Contains(said, board);
         Assert.Equal(gone, board.Contains("(gone)"));
     }
+
+    // Batch 1018: Nykthos, Shrine to Nyx's devotion ability was marked AutoPay because its "{t}: add {c}" put Nykthos in
+    // ManaPayment.Sources with AbilityIndex = -1.
+    [Fact]
+    public void Nykthos_devotion_ability_is_not_marked_auto_pay()
+    {
+        var plains = corpus.Catalog.Definition("Plains");
+        var deck = new Deck("A", Enumerable.Repeat(plains, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        Put(game, plains, Zone.Battlefield);
+        Put(game, plains, Zone.Battlefield);
+        var nykthos = Put(game, corpus.Catalog.Definition("Nykthos, Shrine to Nyx"), Zone.Battlefield);
+        var prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, game.LegalActions(P0)));
+        var petal = Put(game, corpus.Catalog.Definition("Lotus Petal"), Zone.Battlefield);
+        prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, game.LegalActions(P0)));
+        Assert.False(Assert.Single(prompt.Actions, a => a.Kind == "mana" && a.Object == nykthos.Value && a.AbilityIndex == 1).AutoPay);
+        Assert.True(Assert.Single(prompt.Actions, a => a.Kind == "mana" && a.Object == petal.Value).AutoPay);
+    }
+
+    // Batch 1018: Enduring Ideal's epic emblem logged "You got a Enduring Ideal" and its sourceless upkeep trigger rendered
+    // with a blank name on the stack.
+    [Fact]
+    public void Epic_emblem_logs_grammatically_and_names_its_stack_trigger()
+    {
+        var plains = corpus.Catalog.Definition("Plains");
+        var deck = new Deck("A", Enumerable.Repeat(plains, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        var emblemCard = new CardDefinition("Enduring Ideal emblem", ManaCost.Free, [], ["Emblem"], [], null, null, null, [], [], [], IsToken: false);
+        var emblem = new GameObject(new ObjectId(game.State.NextObjectId), emblemCard, P0, P0, Zone.Command,
+            Choices: ImmutableDictionary<string, string>.Empty.Add(Interpreter.EmblemTextKey, "You can't cast spells."));
+        var created = new ObjectCreated(emblem);
+        game.Emit(created);
+        var logLine = MTGDuel.Server.Views.LogFormatter.Format(1, created, game.State, P0, revealAll: false)?.Text;
+        Assert.Contains("got an Enduring Ideal emblem", logLine);
+
+        game.Emit(new Triggered(new StackItem(game.State.NextStackId, P0, null, StackKind.Triggered, [], [], Description: "Enduring Ideal emblem trigger")));
+        var view = ViewProjector.Project(game.State, P0, new ViewProjector.Context("m", 1, id => id.Value, _ => new ClockView(0, false), new Dictionary<ObjectId, List<string>>()));
+        var board = MTGDuel.Server.Assistant.PlaytestText.Board(view);
+        Assert.Contains("Enduring Ideal emblem trigger (Triggered,", board);
+    }
 }
