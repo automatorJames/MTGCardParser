@@ -8,8 +8,9 @@ One of the workstreams in this repository (see `AGENTS.md` for the others). Agen
 - **Next:** start batch 1024, which feeds engine round 1024. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyFourTests.cs`.
 - **Numbering:** batch N's reports become round N. (Through round 1017 a batch took the number of the round just committed, so round N came from batch N−1; batch number 1017 was skipped to switch.)
 - **Next checkpoint:** round 1030, compared against round 1020 (see Checkpoints).
+- **Corpus grew (2026-12-19):** lower-r15 now holds 31,937 cards, 29,498 executable. The card table was completed from the printings table and 5,709 cards from commander products, Modern Horizons, Lord of the Rings and the like joined the corpus (`tools/carddb/complete_cards.py --corpus`); 3,287 of them run. So the pool, the library's playable decks and the checkpoint counts all grow: compare the 1030 checkpoint's old cards against r1020 and treat the new cards as new. The pre-growth files are `lower-r15/*-before-new-cards.*`. The new cards' blocked lines are worked by override batches (from 664) in `forge-study/lower-r16`; Commander and multiplayer-only lines (your commander, monarch, initiative, goad, voting, …) are deliberately left blocked: the game is two-player traditional Magic.
 - **Outstanding bugs:** "Open items" at the end of this file, and the open rows of `SWEEP-BACKLOG.md`.
-- **Suite sizes:** about 6,412 engine, 233 duel and 134 lowering tests.
+- **Suite sizes:** about 6,413 engine, 233 duel and 134 lowering tests.
 
 Keep this section current: rewrite it at the end of each round.
 

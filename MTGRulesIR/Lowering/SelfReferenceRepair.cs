@@ -856,7 +856,7 @@ public static class SelfReferenceRepair
             object replaced = value switch
             {
                 IrNode child => Rewrite(child, fix) is var rewritten && !ReferenceEquals(rewritten, child) ? rewritten : null,
-                IEnumerable list and not string when property.PropertyType.IsGenericType && typeof(IrNode).IsAssignableFrom(property.PropertyType.GetGenericArguments()[0]) => RewriteList(list, property.PropertyType.GetGenericArguments()[0], fix),
+                IEnumerable list and not string when property.PropertyType.IsGenericType && typeof(IrNode).IsAssignableFrom(property.PropertyType.GetGenericArguments()[0]) => RewriteList(list, property.PropertyType, fix),
                 _ => null,
             };
             if (replaced is null)
@@ -867,8 +867,11 @@ public static class SelfReferenceRepair
         return fix(copy ?? node);
     }
 
-    static object RewriteList(IEnumerable list, Type element, Func<IrNode, IrNode> fix)
+    /// <summary>A list of nodes rewritten, as the type the property holds (a <c>List</c>, or an <c>ImmutableList</c> such as
+    /// the engine's <c>ModalEffect.Modes</c>: Cabaretti Confluence's token-copy mode), or null when nothing changed.</summary>
+    static object RewriteList(IEnumerable list, Type listType, Func<IrNode, IrNode> fix)
     {
+        var element = listType.GetGenericArguments()[0];
         var items = list.Cast<object>().ToList();
         var rewritten = items.Select(x => x is IrNode child ? Rewrite(child, fix) : x).ToList();
         if (rewritten.Zip(items).All(x => ReferenceEquals(x.First, x.Second)))
@@ -876,6 +879,10 @@ public static class SelfReferenceRepair
         var typed = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(element))!;
         foreach (var item in rewritten)
             typed.Add(item);
-        return typed;
+        if (listType.IsAssignableFrom(typed.GetType()))
+            return typed;
+        return typeof(System.Collections.Immutable.ImmutableList).GetMethods()
+            .Single(x => x.Name == nameof(System.Collections.Immutable.ImmutableList.CreateRange) && x.GetParameters().Length == 1)
+            .MakeGenericMethod(element).Invoke(null, [typed]);
     }
 }
