@@ -2,7 +2,7 @@ import { Component, useEffect, useMemo, useRef, useState, type PointerEvent, typ
 import { createDuelStore, DuelContext, matOverlay, shown, useDuel, useDuelActions } from './store'
 import { faceOf, scanOf, useCard } from './cards'
 import type { DuelTransport } from './transport'
-import { Battlefield, Hand, ZonePiles } from './components/Board'
+import { BlockAlignment, Battlefield, Hand, ZonePiles } from './components/Board'
 import { ActionMenu, PhaseBar, PromptBox, RememberedChoices } from './components/Prompt'
 import { PlayerPanel, Preview } from './components/Rail'
 import { StackView } from './components/Stack'
@@ -139,6 +139,7 @@ function TableArea({ me, opponent }: { me: number; opponent: number }) {
         <Battlefield player={me} mirrored={false} />
         <StackView height={fields} />
         <ChoiceTray />
+        <BlockAlignment />
       </div>
       <PhaseBar />
       <div className="splitter" onPointerDown={drag} title="Drag to resize the hand" />

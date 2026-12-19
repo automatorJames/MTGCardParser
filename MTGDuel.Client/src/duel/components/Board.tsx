@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { sameTarget, useDuel, useDuelActions, type UiState, shown } from '../store'
 import type { MayPlayView, ObjectView, PlayerView, PromptView } from '../types'
 import { Card, type Highlight } from './Card'
@@ -304,6 +304,57 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
       ) : null}
     </div>
   )
+}
+
+/**
+ * Blockers stand opposite what they block: each blocking creature (declared, or picked while declaring) is moved sideways
+ * until it's centred on its attacker, several blockers of one attacker side by side around it; the arrows stay. Measured
+ * from where the rows put the cards, again whenever the board or the window changes.
+ */
+export function BlockAlignment() {
+  const view = useDuel(shown)
+  const pending = useDuel((s) => s.ui.blocks)
+  const [size, setSize] = useState(0)
+  useEffect(() => {
+    const onResize = () => setSize((x) => x + 1)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  useLayoutEffect(() => {
+    const hosts = (id: number) => document.querySelector<HTMLElement>(`.battlefield [data-oid="${id}"]`)?.closest<HTMLElement>('.bf-host') ?? null
+    for (const el of document.querySelectorAll<HTMLElement>('.bf-host[data-aligned]')) {
+      el.style.transform = ''
+      delete el.dataset.aligned
+    }
+    // Each attacker with its blockers, in the order they were declared.
+    const byAttacker = new Map<number, number[]>()
+    const add = (blocker: number, attacker: number) => {
+      if ([...byAttacker.values()].some((x) => x.includes(blocker))) return
+      byAttacker.set(attacker, [...(byAttacker.get(attacker) ?? []), blocker])
+    }
+    for (const o of view?.objects ?? []) if (o.zone === 'Battlefield') for (const attacker of o.blocking ?? []) add(o.id, attacker)
+    for (const b of pending) add(b.blocker, b.attacker)
+    const moves: [HTMLElement, number][] = []
+    for (const [attacker, blockers] of byAttacker) {
+      const target = document.querySelector(`.battlefield [data-oid="${attacker}"]`)?.getBoundingClientRect()
+      if (!target) continue
+      const els = blockers.map(hosts).filter((x): x is HTMLElement => !!x)
+      const widths = els.map((x) => x.getBoundingClientRect().width)
+      const total = widths.reduce((a, b) => a + b, 0) + GAP * Math.max(0, els.length - 1)
+      let left = target.left + target.width / 2 - total / 2
+      els.forEach((el, i) => {
+        const at = el.getBoundingClientRect()
+        moves.push([el, left - at.left])
+        left += widths[i] + GAP
+      })
+    }
+    for (const [el, dx] of moves) {
+      if (Math.abs(dx) < 1) continue
+      el.style.transform = `translateX(${Math.round(dx)}px)`
+      el.dataset.aligned = '1'
+    }
+  }, [view, pending, size])
+  return null
 }
 
 /** The hand: cards as tall as the pane (its height is the player's to drag), overlapping when there are too many to fit. */

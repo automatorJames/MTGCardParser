@@ -39,6 +39,8 @@
 .battlefield .bf-row:first-child { align-items: flex-start; } .battlefield .bf-row:last-child { align-items: flex-end; }
 .bf-group { display: flex; align-items: flex-end; }
 .bf-host { display: flex; flex-direction: column; align-items: flex-start; }
+/* A blocker moved opposite its attacker stands over its neighbours. */
+.bf-host[data-aligned] { position: relative; z-index: 3; }
 /* A card exiled until its exiler leaves: under the exiler, dimmed. */
 .bf-held .card { filter: brightness(0.5) saturate(0.5); }
 /* Cards in exile that may be played: in the corner of their player's half, or under the permanent that exiled them. */
