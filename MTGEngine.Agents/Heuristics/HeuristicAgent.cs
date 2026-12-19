@@ -28,11 +28,22 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     readonly Dictionary<(int Turn, ObjectId Source, int Index), int> _activated = [];
     const int RepeatsPerTurn = 4;
 
+    static int PayingWith(GameState state, ChooseAction paying)
+    {
+        bool Sacrifices(LegalAction x) => x is ActivateAbility a && state.Object(a.Source) is { } source
+            && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(a.Index) is ActivatedAbility { Costs: var costs }
+            && costs.Any(c => c is ActionCost { Action: Sacrifice } or PayLife);
+        var mana = Enumerable.Range(0, paying.Options.Count).Where(i => paying.Options[i] is ActivateAbility).OrderBy(i => Sacrifices(paying.Options[i]) ? 1 : 0).ToList();
+        return mana.Count > 0 ? mana[0] : paying.Options.FindIndex(x => x is PassPriority);
+    }
+
     public DecisionResponse Decide(GameState state, Decision decision) =>
         decision switch
         {
-            // A payment's mana window (Game.ManaAbilitiesToPay): passed, as before it was offered.
-            ChooseAction { Paying: not null } paying => DecisionResponse.Choose(paying.Options.FindIndex(x => x is PassPriority)),
+            // A payment's mana window (Game.ManaAbilitiesToPay), opened only where automatic payment falls short of a cost already
+            // agreed to: a mana ability activated, the ones sacrificing nothing first (Search passed with Heritage Druid's "tap three
+            // untapped Elves" offered for Summoner's Pact's {2}{G}{G}, and lost the game). The window closes once the cost can be paid.
+            ChooseAction { Paying: not null } paying => DecisionResponse.Choose(PayingWith(state, paying)),
             ChooseAction action => restrain ? Restrained(state, action) : Act(state, action),
             ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
             ChooseTargets { Prompt: "Separate into piles: choose the cards of the first pile" } piles => DecisionResponse.Of(FirstPile(state, piles)),
@@ -103,7 +114,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             PassPriority => true,
             ActivateAbility a when Restraint.Pointless(state, me, a) => false,
-            var x => !Restraint.SacrificesForLife(state, me, x) && !Restraint.DuplicateLegend(state, me, x) && !Restraint.FogForNothing(state, me, x) && !Restraint.ExpiresUnused(state, me, x) && !Restraint.FindsNothing(state, me, x) && !Restraint.RitualForNothing(state, me, x) && !Restraint.HelpsOnlyThem(state, me, x) && !Restraint.CountersNothing(state, me, x) && !Restraint.CounteredOnCast(state, me, x),
+            var x => !Restraint.SacrificesForLife(state, me, x) && !Restraint.DuplicateLegend(state, me, x) && !Restraint.FogForNothing(state, me, x) && !Restraint.ExpiresUnused(state, me, x) && !Restraint.FindsNothing(state, me, x) && !Restraint.ReturnsOnlyItself(state, me, x) && !Restraint.RitualForNothing(state, me, x) && !Restraint.HelpsOnlyThem(state, me, x) && !Restraint.CountersNothing(state, me, x) && !Restraint.CounteredOnCast(state, me, x),
         }).ToList();
         if (kept.Count == action.Options.Count || kept.Count == 0)
             return Act(state, action);

@@ -108,6 +108,10 @@ public static class TargetIntent
         IEnumerable<IrNode> roots = obj.Card.Abilities;
         if (obj.Card.Back is { } back)
             roots = roots.Concat(back.Abilities);
+        // (And the text it's cast with cleaved, without its bracketed words: Parasitic Grasp's "target creature" had no intent,
+        // so Search aimed its 3 damage at its own Fearsome Werewolf.)
+        if (obj.Card.Cleaved is { } cleaved)
+            roots = roots.Concat(cleaved.Abilities);
         if (obj.Zone == MTGEngine.Core.Zone.Battlefield)
             roots = roots.Concat(Characteristics.AbilitiesOf(state, obj));
         foreach (var root in roots)
@@ -154,6 +158,8 @@ public static class TargetIntent
             // "Distribute three +1/+1 counters among one, two, or three target creatures" (Biogenic Upgrade): as counters put.
             DistributeCounters spread => new(spread.Counters?.Kind is { } spreadKind && spreadKind.StartsWith('-') ? Intent.Harm : Intent.Help),
             Untap or Regenerate or PreventDamage or GrantAbility or GainLife or Draw or CantBeTargeted => new(Intent.Help),
+            // "Target player creates a Treasure token" (Prismari Command, whose Treasure Search gave its opponent), "investigates".
+            CreateTokens => new(Intent.Help),
             // "Target player shuffles up to three target cards from their graveyard into their library" (Gaea's Blessing):
             // cards back for a player's own library, the player's own.
             ShuffleInto => new(Intent.Help),

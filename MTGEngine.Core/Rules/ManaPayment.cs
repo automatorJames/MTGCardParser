@@ -686,6 +686,8 @@ public static class ManaPayment
         // "{t}, sacrifice a food: add one mana of any color" (Gilded Goose): a permanent of the player's to sacrifice, each one
         // counted for one source only.
         var reserved = new HashSet<ObjectId>();
+        // (Energy a "{t}, pay {e}" source spends, counted down so two of them don't count on the same energy.)
+        var energyLeft = state.Player(player).Energy;
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player && plain.All(s => s.Id != x.Id)))
         {
             var traits = Characteristics.Of(state, obj);
@@ -749,6 +751,13 @@ public static class ManaPayment
                         && Filters.Matches(state, wanted, x, player, obj.Id))?.Id;
                     if (fodder is null)
                         continue;
+                }
+                // "{t}, pay {e}: add one mana of any color" (Servant of the Conduit, whose mana castability never counted).
+                else if (spent is PayCost { Cost: PayMana { Symbols: { Count: > 0 } energy } } && energy.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (energyLeft < energy.Count)
+                        continue;
+                    energyLeft -= energy.Count;
                 }
                 else if (!Spendable(obj, spent))
                     continue;

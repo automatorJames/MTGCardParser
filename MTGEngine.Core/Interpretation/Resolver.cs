@@ -230,7 +230,9 @@ public static class Resolver
         // (Sudden Reclamation): each part chosen as it would be alone.
         if (selector is Union each && (each.Conjunction == Connective.AndOr
             // "Exile two cards from your graveyard and this creature" (Zombie Assassin): the two chosen, and itself.
-            || each.Conjunction == Connective.And && each.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count } or Self) && each.Members.Any(x => x is ObjectSelector)))
+            // "Choose a land of each basic land type, then destroy those lands" (Sundering Titan, which destroyed every land
+            // of each type): one of each.
+            || each.Conjunction == Connective.And && each.Members.All(x => x is ObjectSelector { Quantifier: Quantifier.Count or Quantifier.Any } or Self) && each.Members.Any(x => x is ObjectSelector)))
         {
             var taken = each.Members.SelectMany(x => ForEffect(x, ctx)).Distinct().ToImmutableList();
             // "The rest" is what none of the parts took, where each part left it as what it alone didn't take.

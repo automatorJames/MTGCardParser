@@ -68,7 +68,9 @@ public static class Restraint
     {
         foreach (var root in roots)
         {
-            if (NodeWalker.Nodes(root).Any(x => x is ChooseModes or ChooseOption))
+            // (A modal spell as the engine reads it too: Boros Charm's "4 damage to target player or planeswalker" mode, judged
+            // alone, found no planeswalker and kept the search from casting it.)
+            if (NodeWalker.Nodes(root).Any(x => x is ChooseModes or ChooseOption or ModalEffect))
                 continue;
             foreach (var slot in NodeWalker.Nodes(root).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target, UpTo: false } && OnBattlefield(x.Filter)))
             {
@@ -86,6 +88,14 @@ public static class Restraint
         }
         return false;
     }
+
+    /// <summary>
+    /// <see cref="Wasted"/> for a spell cast as this action: its text as cast (cleaved, Parasitic Grasp without "Human": Search
+    /// dealt 3 to its own Fearsome Werewolf for 3 life at 19, with no creature of the opponent's to target).
+    /// </summary>
+    public static bool SpellWasted(GameState state, PlayerId me, LegalAction action) =>
+        action is CastSpell cast && state.Object(cast.Card) is { Card: var card } && !Shields(card)
+        && Wasted(state, me, cast.Card, cast.Alternative == Game.CleaveCast && card.Cleaved is { } cleaved ? cleaved.Abilities.OfType<SpellAbility>() : card.Abilities.OfType<SpellAbility>());
 
     /// <summary>Whether a target filter picks permanents by card type ("target nonbasic land", "target creature an opponent controls"), not cards elsewhere, spells or players.</summary>
     static bool OnBattlefield(ObjectFilter filter) =>
@@ -766,6 +776,27 @@ public static class Restraint
     static bool RewardsOpponentForCasting(IEnumerable<Ability> abilities) =>
         abilities.OfType<TriggeredAbility>().Any(t => t.Trigger is EffectEvent { Effect: PlayCard { Player: PlayerSelector { Kind: PlayerKind.AnyPlayer } } }
             && NodeWalker.Nodes(t.Effect).OfType<Draw>().Any(d => d.Player is PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent }));
+
+    /// <summary>
+    /// Whether a creature spell's "when this creature enters, return a creature you control to its owner's hand" would find
+    /// nothing to return but itself: cast, it comes back to hand, its mana spent for its other enters abilities at most
+    /// (Search cast Stonecloaker over and over to exile a card from a graveyard; Whitemane Lion, Shrieking Drake, Shivan Wurm).
+    /// </summary>
+    public static bool ReturnsOnlyItself(GameState state, PlayerId me, LegalAction action)
+    {
+        if (action is not CastSpell cast || state.Object(cast.Card) is not { } spell || !spell.Card.IsCreature)
+            return false;
+        foreach (var ability in spell.Card.Abilities.OfType<TriggeredAbility>())
+        {
+            if (ability.Trigger is not ObjectEvent { Subject: Self, Events: var events } || !events.Contains("EntersTheBattlefield"))
+                continue;
+            foreach (var bounce in NodeWalker.Nodes(ability.Effect).OfType<ChangeZone>())
+                if (bounce is { To.Zone: "Hand", Objects: ObjectSelector { Quantifier: Quantifier.Any, Other: false, Filter: { } filter } }
+                    && !state.Battlefield.Any(x => x.Controller == me && Filters.Matches(state, filter, x, me, spell.Id)))
+                    return true;
+        }
+        return false;
+    }
 
     public static bool FindsNothing(GameState state, PlayerId me, LegalAction action)
     {
