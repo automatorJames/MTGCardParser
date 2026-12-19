@@ -896,7 +896,9 @@ public static class Restraint
             _ => [],
         };
         var nodes = roots.SelectMany(NodeWalker.Nodes).ToList();
-        if (!nodes.OfType<Sacrifice>().Any(x => x.Objects is ObjectSelector))
+        // (Or itself: "sacrifice this permanent: you gain 3 life", Darkheart Sliver's, which Search used at 12 life on its own
+        // flying Slivers; Bottle Gnomes and the like.)
+        if (!nodes.OfType<Sacrifice>().Any(x => x.Objects is ObjectSelector or Self))
             return false;
         var effects = nodes.OfType<Effect>().Where(x => x is not (Sequence or Sacrifice or Conditional or LetVariable)).ToList();
         if (effects.Count == 0 || !effects.All(x => x is GainLife or LoseLife))
@@ -913,6 +915,8 @@ public static class Restraint
         var fodder = nodes.OfType<Sacrifice>().Select(x => x.Objects).OfType<ObjectSelector>()
             .SelectMany(sel => state.Battlefield.Where(x => x.Controller == me && (sel.Filter is null || Filters.Matches(state, sel.Filter with { Zone = null }, x, me, acting?.Id))))
             .Distinct().ToList();
+        if (acting is not null && nodes.OfType<Sacrifice>().Any(x => x.Objects is Self))
+            fodder.Add(acting);
         return !fodder.Any(x => Doomed(state, me, x));
     }
 

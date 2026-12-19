@@ -547,10 +547,12 @@ public static class Interpreter
                     if (ctx.Last is { Count: > 0 } looked
                         && MTGRulesIR.Lowering.NodeWalker.Nodes(optional.Effect).Any(x => x is ObjectSelector { Quantifier: Quantifier.Those } or Reference)
                         && looked.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value))
-                            .Where(x => x is not null && (x.Zone == Zone.Library || x.FaceDown) && x.IsKnownTo(chooser)).ToList() is { Count: > 0 } seen)
+                            // (And a card just exiled: Chandra, Torch of Defiance's "exile the top card of your library. You may cast
+                            // that card" asked without naming it.)
+                            .Where(x => x is not null && ((x.Zone == Zone.Library || x.FaceDown) && x.IsKnownTo(chooser) || x is { Zone: Zone.Exile, FaceDown: false })).ToList() is { Count: > 0 } seen)
                     {
                         asked = $"{asked} ({string.Join(", ", seen.Select(x => x.Card.Name))})";
-                        if (seen.Where(x => state.PlayerIds.All(x.IsKnownTo)).Select(x => x.Card.Name).ToList() is { Count: > 0 } shown)
+                        if (seen.Where(x => x is { Zone: Zone.Exile, FaceDown: false } || state.PlayerIds.All(x.IsKnownTo)).Select(x => x.Card.Name).ToList() is { Count: > 0 } shown)
                             logged = $"{logged} ({string.Join(", ", shown)})";
                     }
                     // ("You may pay 2 life", Watery Grave: the life it costs, for the one answering to weigh.)

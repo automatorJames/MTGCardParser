@@ -42,6 +42,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 
 ## Done
 
+- r1000: `SacrificesForLife` covers "sacrifice this" (Darkheart Sliver); the optional prompt names a face-up exiled card. Checkpoint clean against r990.
+
 - r999: `Game.FewestBlockers` (menace, "except by N or more", "unless all … block it") for `CombatPlans` and the blockers prompt; token spell-ability grants unwrapped in `Own()`; ChangeZone sets "that many"; AnyCombination mana counted in payment; converge-aware `Diversify`; `Restraint.ExpiresUnused`.
 
 - r998: `ArrivesToDie` reads sacrifice, return, exile, tap and discard fodder (Coral Atoll, 22); `PastTenseKind` (15 cards); `SharedSubject` takes a shuffling subject and a "for each" draw (Unmoored Ego, Lost Legacy, Deadly Cover-Up, The Stone Brain, The End, Test of Talents); "exiled from their hand this way" by origin zone; mana riders' "can't be countered" (Cavern of Souls) no longer a blanket rule; color indicators for costless cards (11).

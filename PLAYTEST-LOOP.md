@@ -1,6 +1,6 @@
 # Playtest-driven engine rounds: how to continue
 
-**Round 999 is complete. Start batch 999 for engine round 1000 (the checkpoint: full verify.sh, abilitycheck and castcheck against round 990).** All five batch 998 games finished and their reports were handled (Valakut Awakening, Shaman of Forgotten Ways, Declaration in Stone, Bring to Light's converge, Sudden Spoiling in the end step; Runeforge Champion's double shuffle is in SWEEP-BACKLOG.md). Open: the emblem display and emblem trigger text, Eldrazi Scion's label (both in SWEEP-BACKLOG.md), Crimestopper Sprite collecting evidence to stun its own creature (84a0d178c4), Search never activating Nissa, Who Shakes the World's +1 (6ade113454-t22), and the Warping Wail auto-pay report (fef712dacd); unfiled from batch 997, Galvanic Iteration cast with nothing to copy. Between batches, keep working SWEEP-BACKLOG.md, biggest gaps first. The next checkpoint is round 1000 against round 990. See HANDOFF.md line 3 for the history.
+**Round 1000 is complete (checkpoint clean against round 990). Start batch 1000 for engine round 1001.** All five batch 999 games finished and their two reports were handled (Darkheart Sliver, Chandra's cast prompt). Five idle matches from an accidental second batch 998 start (73796466a4, f1d53ece5d, 2ee27bc413, 74e2cdef16, 6b3bb2ceca) sit in the service's saved matches awaiting the user's decision. Open: the emblem display and emblem trigger text, Eldrazi Scion's label (both in SWEEP-BACKLOG.md), Crimestopper Sprite collecting evidence to stun its own creature (84a0d178c4), Search never activating Nissa, Who Shakes the World's +1 (6ade113454-t22), and the Warping Wail auto-pay report (fef712dacd); unfiled from batch 997, Galvanic Iteration cast with nothing to copy. Between batches, keep working SWEEP-BACKLOG.md, biggest gaps first. The next checkpoint is round 1010 against round 1000. See HANDOFF.md line 3 for the history.
 
 ## The loop
 
@@ -12,12 +12,12 @@
    - Confirm against the card's lowered IR: `grep -m1 '"Name":"Card"' C:/Users/James/source/forge-study/lower-r15/rules.jsonl`.
    - Agents' unfiled "suspicions" are worth a look too. Several real bugs came from them, and from reading the logs yourself.
    - Leave genuine judgement calls open (close strategic choices, "maybe it wanted to re-trigger X").
-4. **Fix the reports as round N** (next: 1000). Each fix gets a test in `MTGEngine.Tests/EngineRoundOneThousandTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredNinetyNineTests.cs`.
+4. **Fix the reports as round N** (next: 1001). Each fix gets a test in `MTGEngine.Tests/EngineRoundOneThousandOneTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundOneThousandTests.cs`.
    - Cards a test needs must be in the fixture set: `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/add_test_cards.py C:/Users/James/source/forge-study/lower-r15/rules.jsonl "Card A" "Card B"`. It rewrites the whole `MTGEngine.Tests/Cards/cards.jsonl`; always feed it lower-r15.
    - Prove a test catches the bug: revert the fix temporarily, watch it fail, then restore.
    - **Sibling sweep (every fix).** Fix the pattern, not the card. Query `lower-r15/rules.jsonl` with a short Python script for other cards with the same IR shape or wording (the same node and fields, the same phrase in `Text`), and check that the fix covers them; add one sibling to the test when it's cheap. Fix the root cause where it breaks (the lowering, the resolver), not a fallback where it's consumed. An IR bug with more than a couple of siblings gets a lowering fix, not an override; a bot rule should read the effect's shape, not one card's situation. Say in the commit message how many siblings the fix covers, and list any left unfixed under "Open items carried over".
-   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundOneThousand"`.
-   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,195 / 210 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
+   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundOneThousandOne"`.
+   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,198 / 210 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
 5. **Wait until every game in the batch has reported**, then commit and publish:
    - Append a "; round N: …" clause to the long sentence on **line 3 of HANDOFF.md**. Write it in the same plain style: the rule as it now works, then the card in parentheses.
    - Commit straight to master with a one-paragraph, unwrapped message: `Engine round N, from Sonnet subagent playtests: … (X tests)`. Push.
@@ -25,17 +25,17 @@
    - Mark each fixed report: set only `status` = `"addressed"` and `updatedUtc` (ISO UTC, `Z`). Use Python `json.dump(..., indent=2, ensure_ascii=False)`.
 6. Start the next batch (seed + 1) and repeat.
 
-## Checkpoints (rounds ending in 0; next: 1000, diff against r990)
+## Checkpoints (rounds ending in 0; next: 1010, diff against r1000)
 
 With `L=C:/Users/James/source/forge-study/lower-r15`, run these one at a time:
 ```
-bash tools/verify.sh --lower > $L/verify-r1000.txt
+bash tools/verify.sh --lower > $L/verify-r1010.txt
 dotnet build ConsoleUtility -c Release
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll abilitycheck $L/rules.jsonl $L/abilitycheck-r1000.txt
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-r1000.txt
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-frugal-r1000.txt frugal
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll abilitycheck $L/rules.jsonl $L/abilitycheck-r1010.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-r1010.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-frugal-r1010.txt frugal
 ```
-Compare each with its `-r990` counterpart, and look into any regressions.
+Compare each with its `-r1000` counterpart, and look into any regressions.
 
 ## Where fixes usually go
 
