@@ -35,7 +35,8 @@ public sealed record PlayerView(
     int LandsPlayedThisTurn,
     bool Lost,
     ClockView Clock,
-    int Speed = 0);
+    int Speed = 0,
+    bool CitysBlessing = false);
 
 public sealed record ManaView(int W, int U, int B, int R, int G, int C);
 

@@ -617,7 +617,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         Func<TargetRef, double> score;
         if (purpose.Intent != Intent.Unknown)
         {
-            score = x => Aim(state, me, x, purpose, combat, targets.Source, targets.Slot);
+            var redundant = TargetIntent.RedundantRemoval(state, targets);
+            // A second Disenchant can take Rest in Peace while the one on the stack handles Leyline of Sanctity.
+            score = x => x == redundant ? -10 : Aim(state, me, x, purpose, combat, targets.Source, targets.Slot);
             // A target its own condition leaves untouched (Fatal Push at a mana value 5 creature) only when one is required.
             if (targets.Slot is ObjectSelector slot && targets.Source is { } from && state.Object(from) is { } source)
             {

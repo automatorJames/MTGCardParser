@@ -52,6 +52,7 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
         {player.energy ? <span className="energy" title="Energy counters">⚡ {player.energy}</span> : null}
       </div>
       <div className="player-name">{player.name}</div>
+      {player.citysBlessing ? <div className="player-emblems"><span className="emblem">City's blessing</span></div> : null}
       {/* Emblems the player has: in the command zone, with no card to show, so named with their text on hover. */}
       {view?.objects.some((o) => o.zone === 'Command' && o.controller === player.id) ? (
         <div className="player-emblems">

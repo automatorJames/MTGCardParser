@@ -103,6 +103,32 @@ public static class TargetIntent
         EffectOf(state, decision) is { } effect
         && NodeWalker.Nodes(effect).Count(x => x is ObjectSelector { Quantifier: Quantifier.Target } || x is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent }) <= 1;
 
+    /// <summary>The permanent already facing our targeted removal at the top of the stack, if another removal would be redundant.</summary>
+    internal static TargetRef? RedundantRemoval(GameState state, ChooseTargets decision)
+    {
+        if (state.Stack.LastOrDefault() is not { Controller: var controller, Effects: [var effect], Targets: [var target] } pending
+            || controller != decision.Player || target.Object is not { } id || state.Object(id) is not { Zone: MTGEngine.Core.Zone.Battlefield } permanent
+            || pending.TargetZoneChanges is [{ } changes] && changes >= 0 && changes != permanent.ZoneChangeCount
+            || EffectOf(state, decision) is not (Destroy or Exile { Until: null, WithCounters: null }))
+            return null;
+
+        var slot = effect switch
+        {
+            Destroy { Objects: ObjectSelector { Quantifier: Quantifier.Target } destroy } => destroy,
+            Exile { Objects: ObjectSelector { Quantifier: Quantifier.Target } exile, Until: null, WithCounters: null } => exile,
+            _ => null,
+        };
+        if (slot is null || !Filters.Matches(state, slot.Filter, permanent, controller, pending.Source))
+            return null;
+        var traits = Characteristics.Of(state, permanent);
+        if (pending.Source is { } from && state.Object(from) is { } source && Keywords.ProtectedFrom(state, permanent, traits, source))
+            return null;
+        if (effect is Destroy && (traits.HasKeyword("Indestructible") || permanent.CountersOf(Game.ShieldCounter) > 0
+            || permanent.CountersOf(Game.DamageRemovalShield) > 0 || permanent.CountersOf("regeneration-shield") > 0))
+            return null;
+        return target;
+    }
+
     /// <summary>The innermost effect, in the rules of the prompt's source, holding the target's selector; null if not found.</summary>
     static Effect EffectOf(GameState state, ChooseTargets decision)
     {

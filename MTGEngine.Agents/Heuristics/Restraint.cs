@@ -106,11 +106,14 @@ public static class Restraint
             var by = pump.Toughness switch
             {
                 Fixed { Value: < 0 and var v } => -v,
-                Negated { Of: Variable { Name: var used } } when used == name && definition is not null => Quantities.Evaluate(definition, ctx) ?? 0,
-                Negated { Of: not Variable and var amount } => Quantities.Evaluate(amount, ctx) ?? 0,
-                _ => 0,
+                Negated { Of: Variable { Name: var used } } when used == name && definition is not null => Quantities.Evaluate(definition, ctx),
+                Negated { Of: not Variable and var amount } => Quantities.Evaluate(amount, ctx),
+                _ => null,
             };
-            return (slot, by);
+            // At zero toughness change, only recognize a pure stat change that also leaves power alone.
+            var zeroChange = (pump.Power is null or Fixed { Value: 0 } || pump.Power == pump.Toughness)
+                && pump is { Keywords: null or { Count: 0 }, ChoiceOf: null or { Count: 0 }, BaseStats: null };
+            return by is > 0 || by == 0 && zeroChange ? (slot, by.Value) : (null, 0);
         }
         catch (Exception)
         {
@@ -605,10 +608,10 @@ public static class Restraint
             && life >= state.Player(me).Life)
             return true;
         // A permanent sacrificed to shrink a creature that survives it (Bloodtithe Harvester's -2/-2 on a 3/3 with one Blood token):
-        // only for a kill of the opponent's.
-        if (SpendsItself(ability) && Shrink(state, me, source.Id, effect) is ({ } shrunk, > 0 and var by)
-            && !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } traits
-                && traits.Toughness - x.Damage <= by && Filters.Matches(state, shrunk.Filter, x, me, source.Id)))
+        // only for a kill of the opponent's. At X = 0 with no Blood, sacrificing it does nothing at all.
+        if (SpendsItself(ability) && Shrink(state, me, source.Id, effect) is ({ } shrunk, var by)
+            && (by == 0 || !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } traits
+                && traits.Toughness - x.Damage <= by && Filters.Matches(state, shrunk.Filter, x, me, source.Id))))
             return true;
         // "Tap target artifact, creature, or land" (Icy Manipulator) in its own second main phase or end step: whatever it taps
         // untaps before it could matter (Search tapped the opponent's Watery Grave in its main 2).

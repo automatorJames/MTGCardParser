@@ -382,7 +382,10 @@ public static class Triggers
                     continue;
             }
             // "when that creature dies" names what the effect bound; the subject matched is the one the trigger was set up for.
-            if (when is ObjectEvent { Subject: ObjectSelector { Quantifier: Quantifier.Target } or Reference } objectEvent && delayed.Subject is { IsObject: true } bound)
+            if (when is ObjectEvent { Subject: Reference { Text: "that token", Binding: null }, Events: ["LeavesTheBattlefield"] } tokenLeaves
+                && delayed.Subjects is { Count: > 0 } tokens && delayed.Subject is null)
+                when = tokenLeaves with { Subject = new PinnedTargets(tokens) };
+            else if (when is ObjectEvent { Subject: ObjectSelector { Quantifier: Quantifier.Target } or Reference } objectEvent && delayed.Subject is { IsObject: true } bound)
                 when = objectEvent with { Subject = new Self() };
             // "Whenever that creature is dealt damage by an attacking creature this turn": the other party named is it.
             else if (when is ObjectEvent { Other: ObjectSelector { Quantifier: Quantifier.Target } or Reference } otherEvent && delayed.Subject is { IsObject: true })
@@ -1547,6 +1550,9 @@ public static class Triggers
                     fits = (before ?? after).Object(source.Id)?.AttachedTo == id || after.Object(source.Id)?.AttachedTo == id;
                 break;
             }
+            case PinnedTargets pinned:
+                fits = pinned.Refs.Contains(TargetRef.Of(id));
+                break;
             case Union union:
                 fits = union.Members.Any(member => Subject(trigger with { Subject = member }, id, source, after, before, under, judgedIn)?.Fires == true);
                 break;

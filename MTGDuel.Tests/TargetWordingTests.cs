@@ -361,4 +361,23 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         // Batch 1016: Crater Hellion read "1 echo-paid" once its echo was paid.
         Assert.Empty(ViewProjector.Shown(new Dictionary<string, int> { ["echo-paid"] = 1 }));
     }
+
+    [Fact]
+    public void Citys_blessing_is_logged_and_visible_to_both_players()
+    {
+        var (game, _, _, _, _) = ShelteredByGhosts();
+        var context = new ViewProjector.Context("test", 1, p => p.Value, _ => null, new Dictionary<ObjectId, List<string>>());
+        Assert.All(ViewProjector.Project(game.State, P0, context).Players, p => Assert.False(p.CitysBlessing));
+
+        var blessed = new DesignationGained(P0, "CitysBlessing");
+        game.Emit(blessed);
+
+        foreach (var viewer in new[] { P0, P1 })
+        {
+            var view = ViewProjector.Project(game.State, viewer, context);
+            Assert.True(view.Players.Single(p => p.Id == P0.Value).CitysBlessing);
+            Assert.False(view.Players.Single(p => p.Id == P1.Value).CitysBlessing);
+            Assert.EndsWith(" got the city's blessing", LogFormatter.Format(0, blessed, game.State, viewer, false)?.Text);
+        }
+    }
 }

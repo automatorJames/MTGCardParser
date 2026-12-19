@@ -123,7 +123,32 @@ public static class Continuations
     /// </summary>
     public static Ability Later(Ability before, Ability later, string text, Func<Ability, Effect, Ability> then)
     {
-        if (EffectOf(before) is null || later is not TriggeredAbility { Trigger: PhaseEvent { At.Next: true } when, If: null, Effect: { } effect })
+        if (EffectOf(before) is not { } earlier)
+            return null;
+        // A token's departure is watched by the ability that made it (Ugin, the Ineffable's +1).
+        if (LastStep(earlier) is CreateTokens && later is TriggeredAbility
+            {
+                Trigger: ObjectEvent { Subject: ObjectSelector { Quantifier: Quantifier.Those, Filter.Kinds: [{ Value: "Token" }] }, Events: ["LeavesTheBattlefield"] } tokenLeaves,
+                If: null, Effect: { } onLeaving,
+            })
+        {
+            var whenTokenLeaves = tokenLeaves with { Subject = new Reference(null, "that token") };
+            if (earlier is Sequence sequence && onLeaving is ChangeZone
+                {
+                    Objects: ObjectSelector { Quantifier: Quantifier.Those, Filter: { } returningFilter } returning,
+                } move && returningFilter.With?.Any(x => x is Related { Relation: Relation.ExiledWith, To: Self }) == true
+                && sequence.Steps.OfType<Exile>().LastOrDefault() is { Objects: ObjectSelector { Quantifier: not Quantifier.Target } exiled } exile)
+            {
+                var binding = exiled.Binding ?? "#exiled-for-token";
+                var capture = exile with { Objects = exiled with { Binding = binding } };
+                var capturedCard = new Related(Relation.Is, new Reference(binding, "the exiled card"));
+                onLeaving = move with { Objects = returning with
+                    { Quantifier = Quantifier.All, Filter = returningFilter with { Zone = new ZoneRef("Exile"), With = [.. returningFilter.With, capturedCard] } } };
+                before = WithEffect(before, sequence with { Steps = sequence.Steps.Select(x => ReferenceEquals(x, exile) ? capture : x).ToList() });
+            }
+            return then(before, new Delayed(whenTokenLeaves, onLeaving));
+        }
+        if (later is not TriggeredAbility { Trigger: PhaseEvent { At.Next: true } when, If: null, Effect: { } effect })
             return null;
         if (text is null || text.TrimStart().StartsWith("until ", StringComparison.OrdinalIgnoreCase))
             return null;

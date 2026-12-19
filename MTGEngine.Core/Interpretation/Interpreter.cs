@@ -4168,6 +4168,23 @@ public static class Interpreter
 
             case Delayed delayed:
             {
+                // "When that token leaves the battlefield": watch the tokens this ability just made. If a
+                // replacement made more than one, the first to leave uses up the trigger (Ugin, the Ineffable).
+                if (delayed.When is ObjectEvent { Subject: Reference { Text: "that token", Binding: null }
+                        or ObjectSelector { Quantifier: Quantifier.Those, Filter.Kinds: null or [{ Value: "Token" }] }, Events: ["LeavesTheBattlefield"] } tokenLeaves)
+                {
+                    var tokens = (ctx.Affected ?? ctx.Last ?? []).Where(t => t.Object is { } id && state.Object(id) is { IsToken: true, Zone: Zone.Battlefield }).ToImmutableList();
+                    if (tokens.Count > 0)
+                    {
+                        var bindings = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.Effect).OfType<Reference>()
+                            .Select(x => x.Binding).Where(b => b is not null && ctx.Binds.ContainsKey(b)).Distinct()
+                            .ToImmutableDictionary(b => b, b => ctx.Binds[b]);
+                        var watch = tokenLeaves with { Subject = new Reference(null, "that token") };
+                        game.Emit(new DelayedTriggerCreated(new DelayedTrigger(state.NextDelayedId, watch, delayed.Effect, ctx.Controller,
+                            ctx.Source, null, null, Subjects: tokens, Bindings: bindings)));
+                    }
+                    return ctx;
+                }
                 // "When you next cast an instant or sorcery spell this turn": gone with the turn if none is cast.
                 // "When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn": likewise.
                 var expires = delayed.When is ObjectEvent { Only: "ThisTurn" or "ThisCombat" } || delayed.When is PhaseEvent { At.Next: false } || delayed.When is SpellCastEvent { NextThisTurn: true }

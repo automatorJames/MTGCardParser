@@ -144,6 +144,7 @@ public static class LogFormatter
         (string Kind, string Text, List<int> Objects) line = e switch
         {
             TurnBegan t => ("turn", $"Turn {t.Turn}: {state.Player(t.Player).Name}", null),
+            DesignationGained { Designation: "CitysBlessing" } blessing => ("designation", $"{P(blessing.Player)} got the city's blessing", null),
             LandPlayed l => ("play", $"{P(l.Player)} played {Obj(l.Land)}", Ids(l.Land)),
             // "You get an emblem with …" (Jace, Unraveler of Secrets): its getting was never logged.
             ObjectCreated { Object: { Zone: Zone.Command } emblem } => ("zone", $"{P(emblem.Controller)} got {(emblem.Card.Name == "Emblem" ? "an emblem" : ("AEIOUaeiou".Contains(emblem.Card.Name[0]) ? "an " : "a ") + emblem.Card.Name)}{(emblem.Chosen(Interpreter.EmblemTextKey) is { } said ? $": \"{said}\"" : "")}", Ids(emblem.Id)),

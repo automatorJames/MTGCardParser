@@ -30,6 +30,7 @@ export interface PlayerView {
   life: number
   poison: number
   energy: number
+  citysBlessing?: boolean
   libraryCount: number
   hand: number[]
   graveyard: number[]

@@ -4,12 +4,12 @@ One of the workstreams in this repository (see `AGENTS.md` for the others). Agen
 
 ## Current state
 
-- **Last round:** 1020 (checkpoint clean against r1010), committed and published. Nothing is running.
-- **Next:** start batch 1021, which feeds engine round 1021. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyOneTests.cs`.
+- **Last round:** 1021, committed and published. Nothing is running.
+- **Next:** start batch 1022, which feeds engine round 1022. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyTwoTests.cs`.
 - **Numbering:** batch N's reports become round N. (Through round 1017 a batch took the number of the round just committed, so round N came from batch N−1; batch number 1017 was skipped to switch.)
 - **Next checkpoint:** round 1030, compared against round 1020 (see Checkpoints).
 - **Outstanding bugs:** "Open items" at the end of this file, and the open rows of `SWEEP-BACKLOG.md`.
-- **Suite sizes:** about 6,370 engine, 232 duel and 134 lowering tests.
+- **Suite sizes:** about 6,383 engine, 233 duel and 134 lowering tests.
 
 Keep this section current: rewrite it at the end of each round.
 
@@ -46,17 +46,17 @@ Keep this section current: rewrite it at the end of each round.
    - Mark the batch's reports addressed: for each match of the batch, every `%LocalAppData%/MTGDuel/reports/*<match>*.json` gets `status` = `"addressed"` and `updatedUtc` (ISO UTC, `Z`), nothing else changed. Use Python `json.dump(..., indent=2, ensure_ascii=False)`.
 6. Start the next batch (N + 1) and repeat.
 
-## Checkpoints (rounds ending in 0; next: 1020, diff against r1010)
+## Checkpoints (rounds ending in 0; next: 1030, diff against r1020)
 
 With `L=C:/Users/James/source/forge-study/lower-r15`, run these one at a time:
 ```
-bash tools/verify.sh --lower > $L/verify-r1020.txt
+bash tools/verify.sh --lower > $L/verify-r1030.txt
 dotnet build ConsoleUtility -c Release
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll abilitycheck $L/rules.jsonl $L/abilitycheck-r1020.txt
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-r1020.txt
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-frugal-r1020.txt frugal
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll abilitycheck $L/rules.jsonl $L/abilitycheck-r1030.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-r1030.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-frugal-r1030.txt frugal
 ```
-Compare each with its `-r1010` counterpart, and look into any regressions. On other rounds, the round's own test class and the three suites are enough.
+Compare each with its `-r1020` counterpart, and look into any regressions. On other rounds, the round's own test class and the three suites are enough.
 
 ## Where fixes usually go
 
@@ -83,7 +83,8 @@ Compare each with its `-r1010` counterpart, and look into any regressions. On ot
 ## Open items
 
 - **Engine and bot reports still open:** None.
-- **Seen but unfiled:** a Lotus Field paying 5 for Supreme Verdict's 4, the spare floating (6846ba3fc7).
+- **Seen but unfiled:** mixed Zoraline attack triggers can be hard to distinguish in the ordering prompt (6426ff5dfd).
+- **Sibling sweep:** Dance of Many's separate printed leave triggers still need to bind to the Illusion it created and the specific enchantment that made it.
 - **Bot reports left open as judgement calls:** Skymarch Bloodletter attacking into an untapped blocker, Drown in the Loch on Search's own Shark (re-triggers Shark Typhoon), Pernicious Deed at X=0, Search casting Karn, the Great Creator without using an ability.
 - **User interface request** (`20261218-145231-7cb3d3e383-g1-t12.json`): graphical ordering for simultaneous triggers, with a default order and a way to rewind and change it.
 - **Waiting on the user's OK** (don't do these unasked): color indicators from the Scryfall bulk file (Dryad Arbor, Green Sun's Zenith), and battles' defense from the same file (the card database has no defense column, so Sieges enter with no counters).
