@@ -8,7 +8,7 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 
 | Cards | From | Gap | Root fix |
 |---|---|---|---|
-| ~938 (verify) | r981 | A trigger not about itself that acts on "this" (+1/+1 counters, untap, animate, grant) still affects a new object after the source blinked (rule 400.7); the guard is read only by Pump and BecomesAspect | `Resolver.Objects` `case Self` returns nothing once the source has left; activated abilities record the source's zone-change count |
+| ~~~938~~ | ~~r981~~ | ~~A trigger not about itself that acts on "this" (+1/+1 counters, untap, animate, grant) still affects a new object after the source blinked (rule 400.7); the guard is read only by Pump and BecomesAspect | `Resolver.Objects` `case Self` returns nothing once the source has left; activated abilities record the source's zone-change count~~ | done r991 (triggers; activated abilities still don't record the count) |
 | ~~184~~ | ~~r926~~ | ~~The bot keeps its last land for a graveyard card only for plain-mana flashback; unearth, disturb, escape, embalm, retrace, scavenge and jump-start are missed~~ | done r990 |
 | 65 | r946 | Token ability text: only Treasure, Food and Clue are noted; Blood, Lander, Mutagen, Gold and Shard show effect kinds | `PredefinedTokens.Abilities` registers reminder text |
 | 59 | r920 | An activated ability under a flavor word gets no printed text | `CardDefinition.cs` ~428: use the recursive `Unlabeled` |
@@ -39,5 +39,6 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 
 ## Done
 
+- r991: `Resolver.Objects` `Self` is empty for a source that blinked before its trigger resolved (confirmed with Skyknight Squire); damage it deals still comes from it.
 - r990: `HoldLastLand` reads every graveyard keyword's cost (and retrace-style casts at the card's own cost, and graveyard abilities' mana); `Pointless` stops standalone pay-life mana (Mana Confluence and the like).
 - r989: "search for an X card or a Y card" lowered as one union (8 cards; override 663's Armadillo line retired).

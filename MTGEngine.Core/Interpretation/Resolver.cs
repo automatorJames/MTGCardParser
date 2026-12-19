@@ -80,6 +80,13 @@ public sealed record EffectContext(
     /// <summary>True when <see cref="Source"/> already changed zones before this ability began resolving (rule 400.7: a pre-blink trigger must not affect the new object).</summary>
     public bool SourceLeftBeforeResolution { get; init; }
 
+    /// <summary>
+    /// The source when it left the battlefield and came back before the ability began resolving (blinked): a new object the
+    /// ability's "this" doesn't name (rule 400.7), so no counters, untapping or granting reach it. Kept by id, so a context
+    /// whose source is changed to another object (a token's own effects) isn't affected.
+    /// </summary>
+    public ObjectId? BlinkedSource { get; init; }
+
     /// <summary>Whether <see cref="Source"/> is still the same object it was when the resolving ability went on the stack.</summary>
     public bool SelfStillPresent => !SourceLeftBeforeResolution;
 
@@ -130,7 +137,7 @@ public sealed record EffectContext(
         var eventObjects = bindings.TryGetValue(EventObjects, out var eventAbout) ? eventAbout : null;
         var sourceLeft = item.Source is { } srcId && item.SourceZoneChanges >= 0 && game.State.Object(srcId)?.ZoneChangeCount != item.SourceZoneChanges;
         return new EffectContext(game, item.Controller, item.Source, bySelector, item.X, bindings, TriggerSubject: triggerSubject,
-            Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : eventObjects is { Count: > 0 } ? eventObjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null, SourceLeftBeforeResolution = sourceLeft } with { SpentColors = item.SpentColors };
+            Last: delayedSubjects is { Count: > 0 } ? delayedSubjects : eventObjects is { Count: > 0 } ? eventObjects : triggerSubject is { } subject ? [subject] : null, LastAmount: item.Amount ?? 0, Excess: item.Amount ?? 0) { Chosen = delayedSubjects, SubjectAsTriggered = triggerSubject is { IsObject: true } about && item.SubjectZoneChanges >= 0 ? (about.Object.Value, item.SubjectZoneChanges) : null, NamedPlayer = triggerSubject is { IsPlayer: false } ? NamedPlayerOf(item.Effects) : null, SourceLeftBeforeResolution = sourceLeft, BlinkedSource = sourceLeft && game.State.Object(item.Source.Value) is { Zone: Zone.Battlefield } ? item.Source : null } with { SpentColors = item.SpentColors };
     }
 }
 
@@ -360,7 +367,7 @@ public static class Resolver
             case null:
                 return [];
             case Self:
-                return ctx.Source is { } self && state.Object(self) is not null ? [self] : [];
+                return ctx.Source is { } self && state.Object(self) is not null && self != ctx.BlinkedSource ? [self] : [];
             // The card's name in an ability a token was created with: what made the token (noted on it as it was created).
             case Creator:
                 return ctx.Source is { } made && state.Object(made)?.Chosen("CreatedWith") is { } madeBy && int.TryParse(madeBy, out var maker) && state.Object(new ObjectId(maker)) is not null ? [new ObjectId(maker)] : [];

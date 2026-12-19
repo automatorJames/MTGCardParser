@@ -823,7 +823,8 @@ public static class Interpreter
                 // (Only this damage's excess goes elsewhere, not that of damage dealt while it is.)
                 var redirecting = game.ExcessToController;
                 game.ExcessToController = false;
-                var sources =damage.Source is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(damage.Source, ctx);
+                // (A source that blinked still deals the damage, as it last existed.)
+                var sources = damage.Source is null or Self ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(damage.Source, ctx);
                 // "Channel — {x}{g}{g}, discard this card: it deals x damage …": "it" is the card, wherever discarding put it.
                 if (sources.Count == 0 && damage.Source is Reference { Binding: null, Text: "it" or "this" } && ctx.Source is { } card && ctx.Last is not { Count: > 0 } && ctx.Affected is not { Count: > 0 })
                     sources = [card];

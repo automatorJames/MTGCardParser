@@ -3537,6 +3537,9 @@ public sealed partial class Game
             // An aura enters attached to its target: a permanent, or for a curse a player.
             var host = spell.Card.IsAura || bestowed ? item.Targets.FirstOrDefault(x => (x.IsObject || x.IsPlayer) && TargetStillLegal(x)) : default;
             MoveToZone(spellId, Zone.Battlefield, item.Controller, attachTo: host.Object, attachToPlayer: host.Player);
+            // A permanent's promised gift is given as it enters ("if you do, when it enters, they draw a card": Scrapshooter).
+            if (State.Object(spellId) is { Zone: Zone.Battlefield } entered && entered.WasCastWith("GiftPromised"))
+                GiveGift(entered);
             Emit(new Resolved(item.Id));
             return;
         }

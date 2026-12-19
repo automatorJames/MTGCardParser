@@ -84,4 +84,58 @@ public static class TokenAbilities
                 return null;
         }
     }
+
+    static readonly Regex _quotedTail = new(@"\btokens?\b[^""]*\b(with|and|has|have)\s*""(?<quote>[^""]+)""\.?\)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// "Create a 6/6 Demon token with '… sacrifice another creature. If you can't, this token deals 6 damage to you.'" (Rite of
+    /// Belzenlok, Rekindling Phoenix): the quoted ability's later sentences lower as steps after the token's creation. Where the
+    /// line ends with the quote and as many steps follow the creation as the quote has sentences after its first, they go on
+    /// the end of the token's own ability, a leading "it" meaning what that ability last acted on, not the token.
+    /// </summary>
+    public static List<Ability> RestoreTail(List<Ability> abilities, string text)
+    {
+        if (string.IsNullOrEmpty(text) || _quotedTail.Match(text.Trim()) is not { Success: true } match)
+            return abilities;
+        var sentences = Regex.Split(match.Groups["quote"].Value.Trim(), @"(?<=\.)\s+(?=\S)").Where(x => x.Length > 0).ToList();
+        if (sentences.Count < 2)
+            return abilities;
+        var tail = sentences.Skip(1).ToList();
+        return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node =>
+        {
+            if (node is not Sequence { Steps: var steps } || steps.Count != tail.Count + 1 || steps[0] is not CreateTokens { Token: TokenSpec { Abilities: [var own] } spec } create)
+                return node;
+            var moved = steps.Skip(1).Select((step, at) => tail[at].StartsWith("it ", StringComparison.OrdinalIgnoreCase) && step is Pump { Objects: Self } pump
+                ? pump with { Objects = new Reference(null, "it") } : step).ToList();
+            return Append(own, moved) is { } extended ? create with { Token = spec with { Abilities = [extended] } } : node;
+        })).ToList();
+    }
+
+    /// <summary>The ability with <paramref name="steps"/> after its effect: a triggered or activated ability's, or one a static grants.</summary>
+    static Ability Append(Ability ability, List<Effect> steps)
+    {
+        static Effect Then(Effect effect, List<Effect> more) => new Sequence([.. effect is Sequence { Steps: var own } ? own : [effect], .. more]);
+        switch (ability)
+        {
+            case TriggeredAbility triggered:
+                return triggered with { Effect = Then(triggered.Effect, steps) };
+            case ActivatedAbility activated:
+                return activated with { Effect = Then(activated.Effect, steps) };
+            case StaticAbility { Effect: GrantAbility grant } granting when Append(grant.Ability, steps) is { } inner:
+                return granting with { Effect = grant with { Ability = inner } };
+            // "With flying, trample, and '…'": the keywords' pump beside the grant.
+            case StaticAbility { Effect: Sequence { Steps: var parts } } several when parts.Count(x => x is GrantAbility) == 1:
+            {
+                var at = parts.ToList().FindIndex(x => x is GrantAbility);
+                var grant = (GrantAbility)parts[at];
+                if (Append(grant.Ability, steps) is not { } inner)
+                    return null;
+                var list = parts.ToList();
+                list[at] = grant with { Ability = inner };
+                return several with { Effect = new Sequence(list) };
+            }
+            default:
+                return null;
+        }
+    }
 }

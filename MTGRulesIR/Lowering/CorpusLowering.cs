@@ -215,6 +215,8 @@ public sealed class CorpusLowering
         abilities = QuotedLimits.Restore(abilities, line.SourceText.FormattedText);
         // "Create two Devil tokens. They have '…'": the quoted ability goes on the tokens (TokenAbilities).
         abilities = TokenAbilities.Restore(abilities, line.SourceText.FormattedText);
+        // "A token with '… . If you can't, …'": the quote's later sentences go on the token's ability (TokenAbilities.RestoreTail).
+        abilities = TokenAbilities.RestoreTail(abilities, line.SourceText.FormattedText);
         // "Whenever …, if …": the condition is the trigger's, not the effect's (InterveningIf).
         abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
         // A line written by hand replaces whatever the grammar's literal gave; it is checked for closure like any other.
