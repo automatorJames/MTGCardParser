@@ -591,6 +591,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
 
     IEnumerable<TargetRef> Targets(GameState state, ChooseTargets targets)
     {
+        // Delve: the payment's own picks, offered first (cards that work from the graveyard kept).
+        if (targets.Prompt == Game.DelvePrompt)
+            return targets.Candidates.Take(targets.Max).ToList();
         var score = Scorer(state, targets, fetchLands, animateLands, combatTricks);
         var ranked = targets.Candidates.Select(x => (Target: x, Score: score(x))).OrderByDescending(x => x.Score).ThenBy(_ => _rng.Next()).ToList();
         // Up to the most allowed, but past the least required only those worth choosing.
@@ -883,6 +886,16 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                 .DefaultIfEmpty(number.Min)
                 .Max();
             return Math.Clamp(maxOpposingMv, number.Min, number.Max);
+        }
+        // A creature land's own X (Lair of the Hydra's "{x}{g}: becomes an x/x"): the most paid without tapping the land itself,
+        // which would leave a tapped creature that can't attack or block (Search animated a tapped 2/2 twice).
+        if (number.Prompt == "Choose X" && number.Source is { } landId && state.Object(landId) is { Zone: Core.Zone.Battlefield, Tapped: false } land && land.Card.IsLand
+            && land.Card.Abilities.OfType<ActivatedAbility>().FirstOrDefault(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).OfType<Animate>().Any(x => x.Objects is Self)
+                && a.Costs.OfType<PayMana>().Any(m => ManaCost.Parse(string.Concat(m.Symbols)).X > 0)) is { } animating)
+        {
+            var price = ManaCost.Parse(string.Concat(animating.Costs.OfType<PayMana>().First().Symbols));
+            var without = ManaPayment.MaxX(state.WithObject(land with { Tapped = true }), number.Player, price, new ManaPayment.Purpose(Activating: land, Ability: animating.Effect));
+            return Math.Clamp(without, number.Min, number.Max);
         }
         // An X spell's X: the largest whose mana value a Chalice of the Void wouldn't counter as it's cast.
         if (number.Prompt == "Choose X" && number.Source is { } spellId && state.Object(spellId)?.Card.ManaCost is { X: > 0 } cost)

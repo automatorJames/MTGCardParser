@@ -96,9 +96,15 @@ public static class Triggers
         // "When a spell or ability an opponent controls causes you to discard this card": the card itself, now in the graveyard.
         if (evt is Discarded { Card: var thrown } && after.Object(thrown) is { } discardedCard && !sources.Any(x => x.Id == thrown))
             sources.Add(discardedCard);
-        // "When this card is put into your graveyard from your library": likewise.
-        if (evt is ZoneMoved { From: Zone.Library, To: Zone.Graveyard, Object: var milled } && after.Object(milled) is { } milledCard && !sources.Any(x => x.Id == milled))
+        // "When this card is put into your graveyard from your library": likewise; and "when Emrakul is put into a graveyard from
+        // anywhere", from a hand too (discarded by Nahiri's +2, its graveyard wasn't shuffled away) or the stack.
+        GameObject justBuried = null;
+        if (evt is ZoneMoved { From: not Zone.Battlefield, To: Zone.Graveyard, Object: var milled, From: var buriedFrom } && after.Object(milled) is { } milledCard && !sources.Any(x => x.Id == milled))
+        {
             sources.Add(milledCard);
+            if (buriedFrom != Zone.Library)
+                justBuried = milledCard;
+        }
 
         // "When this card is put into your hand from your graveyard": the card itself, now in hand.
         GameObject raisedUp = null;
@@ -159,6 +165,9 @@ public static class Triggers
                     continue;
                 // A card just returned to its owner's hand: only its "when this card is put into your hand from your graveyard".
                 if (ReferenceEquals(source, raisedUp) && ability.Trigger is not ObjectEvent { Events: ["PutIntoYourHandFromYourGraveyard"] })
+                    continue;
+                // A card just put into a graveyard from a hand or the stack: only its own "when this is put into a graveyard".
+                if (ReferenceEquals(source, justBuried) && ability.Trigger is not ObjectEvent { Subject: Self })
                     continue;
                 // An ability about "this card in your graveyard" works there and nowhere else.
                 if (WorksFromGraveyard(ability) != inGraveyards.Contains(source.Id) && (inGraveyards.Contains(source.Id) || source.Zone == Zone.Battlefield)

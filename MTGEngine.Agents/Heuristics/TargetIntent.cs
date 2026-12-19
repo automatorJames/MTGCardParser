@@ -154,7 +154,9 @@ public static class TargetIntent
             // the bot cast it choosing none of its own creature cards.
             ChangeZone { Objects: ObjectSelector { Filter.Zone.Zone: "Graveyard" or "Exile" }, To.Zone: "Hand" } => new(Intent.Help),
             ChangeZone move => new(move.To?.Zone is "Battlefield" ? Intent.Help : Intent.Harm, Saves: move.To?.Zone is "Hand"),
-            Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help),
+            // "+3/-3" (Spatial Contortion, Nameless Inversion and 14 more): toughness lost can kill, whatever power comes with it
+            // (Search killed its own Eldrazi Scion with it).
+            Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 || Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help),
             // "When this equipment enters, attach it to target creature you control" (Embercleave): its own creature, the best one.
             Attach { Attachment: Self, To: ObjectSelector { Filter.Controller.Player: PlayerSelector { Kind: PlayerKind.You } } } => new(Intent.Help),
             PutCounters counters => new(counters.Counters?.Kind is { } kind && kind.StartsWith('-') ? Intent.Harm : Intent.Help),

@@ -2739,7 +2739,7 @@ public sealed partial class Game
                     new EffectContext(this, player, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))).Count);
             if (most < minX)
                 return;
-            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", minX, most)).Number, minX, most) : 0;
+            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", minX, most, obj.Id)).Number, minX, most) : 0;
         }
         // "Sacrifice a creature you control with mana value X: return target creature card with mana value X plus 1"
         // (Sidisi, Regent of the Mire): X is announced, one of the mana values of what could be sacrificed, before the target.
@@ -2758,7 +2758,7 @@ public sealed partial class Game
         {
             xInCost = true;
             var most = Discardable(discardX, player, source).Count;
-            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most)).Number, 0, most) : 0;
+            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most, obj.Id)).Number, 0, most) : 0;
         }
         var slots = TargetSlots.Of([effect]).ToList();
         var targets = ChooseTargetsFor(slots, player, source, x, xChosen: xInCost, flagbearers: true, cancelable: _takingAction);
@@ -3293,6 +3293,30 @@ public sealed partial class Game
     /// <summary>The option for choosing no mode, where "up to" allows none.</summary>
     public const string NoMode = "Choose no mode";
 
+    /// <summary>The delve prompt: which cards in the graveyard are exiled, the payment's own picks offered first.</summary>
+    public const string DelvePrompt = "Delve: exile cards from your graveyard";
+
+    /// <summary>
+    /// Delve (702.66): the player chooses which cards in their graveyard to exile, as many as the payment exiles (Temporal
+    /// Trespass's were picked for its player). The payment's own picks come first among those offered.
+    /// </summary>
+    ImmutableList<(ManaPayment.Source Source, Color? Color)> ChooseDelved(PlayerId player, ImmutableList<(ManaPayment.Source Source, Color? Color)> plan, ManaPayment.Purpose purpose)
+    {
+        var delved = plan.Where(x => x.Source.Delve).Select(x => x.Source.Id).ToList();
+        if (delved.Count == 0)
+            return plan;
+        var pile = State.Player(player).Graveyard.Where(x => x != purpose?.Spell?.Id).ToList();
+        if (pile.Count <= delved.Count)
+            return plan;
+        var offered = delved.Concat(pile.Except(delved)).Select(TargetRef.Of).ToImmutableList();
+        var picked = Decide(new ChooseTargets(player, DelvePrompt, offered, delved.Count, delved.Count, purpose?.Spell?.Id)).Targets?
+            .Where(offered.Contains).Distinct().Select(x => x.Object.Value).ToList();
+        if (picked is null || picked.Count != delved.Count)
+            return plan;
+        var next = new Queue<ObjectId>(picked);
+        return plan.Select(x => x.Source.Delve ? (x.Source with { Id = next.Dequeue() }, x.Color) : x).ToImmutableList();
+    }
+
     bool Pay(PlayerId player, ManaCost cost, bool convoke = false, ManaPayment.Purpose purpose = null)
     {
         _lastConvoked.Clear();
@@ -3301,6 +3325,7 @@ public sealed partial class Game
         var plan = ManaPayment.Plan(State, player, cost, convoke, purpose);
         if (plan is null)
             return false;
+        plan = ChooseDelved(player, plan, purpose);
         // "Double the amount of each type of unspent mana you have": the mana in the pool before tapping is kept if the mana tapped pays.
         var kept = ManaPayment.PaysFromSources(purpose) ? ManaPayment.Usable(State, player, purpose) : null;
 

@@ -647,7 +647,10 @@ public static class Restraint
             return true;
         if (source.Card.IsLand && !source.Tapped && NodeWalker.Nodes(effect).OfType<Animate>().Any(x => x.Objects is Self)
             && ability.Costs.OfType<PayMana>().FirstOrDefault() is { } pay && ManaCost.Parse(string.Concat(pay.Symbols)) is var price
-            && !ManaPayment.CanPay(state.WithObject(source with { Tapped = true }), me, price, purpose: new ManaPayment.Purpose(Activating: source, Ability: effect)))
+            && (price.X > 0
+                // "{x}{g}: … becomes an x/x Hydra creature … x can't be 0" (Lair of the Hydra): at least 1 without itself.
+                ? ManaPayment.MaxX(state.WithObject(source with { Tapped = true }), me, price, new ManaPayment.Purpose(Activating: source, Ability: effect)) < 1
+                : !ManaPayment.CanPay(state.WithObject(source with { Tapped = true }), me, price, purpose: new ManaPayment.Purpose(Activating: source, Ability: effect))))
             return true;
         // A pain land's colored mana on its own: the mana empties unspent and the damage stays (Yavimaya Coast tapped at
         // its beginning of combat with nothing to cast). Payment taps it when there's something to pay for.

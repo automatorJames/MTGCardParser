@@ -419,7 +419,7 @@ public static class Interpreter
             }
 
             case Sequence sequence:
-                return ExecuteSteps(sequence.Steps, ctx);
+                return ExecuteSteps(FoldBareSearch(sequence.Steps), ctx);
 
             // "Repeat this process" (once more, when the condition it sits in held), "repeat this process six more times": asks the outermost run for more passes.
             // "You may repeat this process any number of times" is one more each time it's taken up; "repeat this process once" is one, said the first time through.
@@ -1107,6 +1107,8 @@ public static class Interpreter
                     game.Skip(gain.Amount, "amount not evaluable");
                     return ctx;
                 }
+                // 107.1b: a negative amount ("life equal to its power" of a -1/1) is 0, neither gained nor lost.
+                amount = Math.Max(0, amount.Value);
                 foreach (var player in Resolver.Players(gain.Player, ctx))
                     game.ChangeLife(player, amount.Value, "gain", ctx.Source);
                 return ctx with { LastAmount = amount.Value };
@@ -1120,6 +1122,8 @@ public static class Interpreter
                     game.Skip(lose.Amount, "amount not evaluable");
                     return ctx;
                 }
+                // 107.1b: Marionette Master at -1/1 made its target gain 1 life rather than lose none.
+                amount = Math.Max(0, amount.Value);
                 var lost = 0;
                 var losers = Resolver.Players(lose.Player, ctx);
                 // "Each player tied for fewest loses half their life": each one's own life read for them.
@@ -1128,7 +1132,7 @@ public static class Interpreter
                 {
                     var before = game.State.Player(player).Life;
                     if (theirs && Quantities.Evaluate(lose.Amount, ctx with { Acting = player }) is { } own)
-                        amount = own;
+                        amount = Math.Max(0, own);
                     game.ChangeLife(player, -amount.Value, "lose");
                     lost += Math.Max(0, before - game.State.Player(player).Life);
                 }
@@ -3565,6 +3569,22 @@ public static class Interpreter
                 return ctx with { Affected = all, Last = all, Chosen = all, Rest = left.Where(x => !all.Contains(x)).ToImmutableList() };
             }
 
+            // "For each player, choose a creature or planeswalker card in that player's graveyard. Put those cards onto the battlefield"
+            // (Breach the Multiverse; Sepulchral Primordial): a pass per player, "that player" each one in turn, and "those" every
+            // card chosen (one card from its caster's graveyard was all it took, counted once per player).
+            case ForEachOf { Count: CountOf { Of: ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } perPlayer } } eachPlayer
+                when MTGRulesIR.Lowering.NodeWalker.Nodes(eachPlayer.Effect).Any(x => x is PlayerSelector { Kind: PlayerKind.ThatPlayer })
+                    && !MTGRulesIR.Lowering.NodeWalker.Nodes(eachPlayer.Effect).Any(x => x is Reference):
+            {
+                ImmutableList<TargetRef> all = [];
+                foreach (var player in Resolver.Players(perPlayer, ctx).ToList())
+                {
+                    var made = Execute(eachPlayer.Effect, ctx with { Last = [TargetRef.Of(player)], Acting = null, Affected = null, Chosen = null });
+                    all = all.AddRange((made.Affected ?? []).Where(x => x.IsObject && !all.Contains(x)));
+                }
+                return ctx with { Affected = all, Last = all, Chosen = all };
+            }
+
             case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
             {
                 // "For each opponent, …": each player; otherwise each object.
@@ -5061,6 +5081,42 @@ public static class Interpreter
         // "Add two mana of any one color", not "AddMana".
         : node is AddMana { Options: { Count: > 0 } options } ? "Add " + string.Join(" or ", options.Select(DescribeMana))
         : node?.GetType().Name ?? "nothing";
+
+    /// <summary>
+    /// "Search your library for a rune card, reveal it, and put it into your hand. If you search your library this way, shuffle"
+    /// (Runeforge Champion; Bribery, Acquire, Tithe and 64 more): a search lowered with nothing of its own to do with the card
+    /// put it into the hand and shuffled, then the next steps moved it from hand to wherever, and shuffled again. The move
+    /// of "those" that follows (past a reveal of them) is the search's placement, and a shuffle after it its ending.
+    /// </summary>
+    static IReadOnlyList<Effect> FoldBareSearch(IReadOnlyList<Effect> steps)
+    {
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var optional = steps[i] as Optional;
+            if ((optional?.Effect ?? steps[i]) is not SearchLibrary { Placement: null, Ending: null } search)
+                continue;
+            var j = i + 1;
+            var reveal = false;
+            while (j < steps.Count && steps[j] is Reveal { What: ObjectSelector { Quantifier: Quantifier.Those } })
+            {
+                reveal = true;
+                j++;
+            }
+            if (j >= steps.Count || steps[j] is not ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Those } } move)
+                continue;
+            Effect ending = j + 1 < steps.Count ? steps[j + 1] switch
+            {
+                Shuffle plain => plain,
+                Conditional { If: Happened { Event: PlayerAction { Action: "SearchedLibrary" } }, Then: Shuffle searched, Else: null } => searched,
+                _ => null,
+            } : null;
+            Effect folded = search with { Placement = move, Ending = ending, Reveal = search.Reveal || reveal };
+            if (optional is not null)
+                folded = optional with { Effect = folded };
+            return [.. steps.Take(i), folded, .. steps.Skip(j + (ending is null ? 1 : 2))];
+        }
+        return steps;
+    }
 
     static string DescribeMana(ManaOption option) => option switch
     {
