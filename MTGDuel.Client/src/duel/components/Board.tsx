@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { sameTarget, useDuel, useDuelActions, type UiState, shown } from '../store'
-import type { ObjectView, PlayerView, PromptView } from '../types'
+import type { MayPlayView, ObjectView, PlayerView, PromptView } from '../types'
 import { Card, type Highlight } from './Card'
 import { useBlockPreview } from '../useBlockPreview'
 import { sideOf } from '../sides'
@@ -82,7 +82,7 @@ const isRoom = (o: ObjectView) => !!o.doors && !o.hidden
 /** Whether a card takes a sideways slot: tapped, or a Room. */
 const sideways = (o: ObjectView) => o.tapped || isRoom(o)
 
-function rows(objects: ObjectView[], all: ObjectView[]) {
+function rows(objects: ObjectView[], all: ObjectView[], mayPlay: MayPlayView[]) {
   const attached = new Map<number, ObjectView[]>()
   const loose: ObjectView[] = []
   for (const o of objects) {
@@ -93,6 +93,12 @@ function rows(objects: ObjectView[], all: ObjectView[]) {
     for (const id of o.holding ?? []) {
       const held = all.find((x) => x.id === id && x.zone === 'Exile')
       if (held) attached.set(o.id, [held, ...(attached.get(o.id) ?? [])])
+    }
+  // The cards a permanent exiled that may be played (Painter's Studio's two) ride under it, to be played from there.
+  for (const m of mayPlay)
+    if (m.source != null && objects.some((x) => x.id === m.source) && !attached.get(m.source)?.some((x) => x.id === m.card)) {
+      const card = all.find((x) => x.id === m.card && x.zone === 'Exile')
+      if (card) attached.set(m.source, [card, ...(attached.get(m.source) ?? [])])
     }
   const isCreature = (o: ObjectView) => o.types?.includes('Creature') || (o.faceDown && o.hidden)
   const isLand = (o: ObjectView) => o.types?.includes('Land') && !isCreature(o)
@@ -149,7 +155,7 @@ function rowWidth(groups: ObjectView[][], attached: Map<number, ObjectView[]>, s
 }
 
 /** A row of cards; with <paramref name="split"/>, the groups from that one on stand apart from those before (creatures, then the rest). */
-function Row({ groups, attached, width, split = 0 }: { groups: ObjectView[][]; attached: Map<number, ObjectView[]>; width: number; split?: number }) {
+function Row({ groups, attached, width, split = 0, playable }: { groups: ObjectView[][]; attached: Map<number, ObjectView[]>; width: number; split?: number; playable: Map<number, string | null> }) {
   return (
     <div className="bf-row">
       {groups.map((group, g) => (
@@ -158,7 +164,9 @@ function Row({ groups, attached, width, split = 0 }: { groups: ObjectView[][]; a
             // Each card starts a step to the right of the one behind it, whatever their widths.
             <div key={o.id} className="bf-host" style={{ marginLeft: i === 0 ? 0 : -(sideways(group[i - 1]) ? width * TALL : width) + PILE_STEP }}>
               {(attached.get(o.id) ?? []).map((a, j) => (
-                <div key={a.id} className={`bf-attachment${a.zone === 'Battlefield' ? '' : ' bf-held'}`} title={a.zone === 'Battlefield' ? undefined : `Exiled by ${o.name ?? 'this'} until it leaves the battlefield`} style={{ marginBottom: -width * 1.15, marginLeft: (j + 1) * ATTACH_STEP }}>
+                <div key={a.id} className={`bf-attachment${a.zone === 'Battlefield' ? '' : playable.has(a.id) ? ' bf-may-play' : ' bf-held'}`}
+                  title={a.zone === 'Battlefield' ? undefined : playable.has(a.id) ? `Exiled by ${o.name ?? 'this'}: may be played${playable.get(a.id) ? ` (${playable.get(a.id)!.toLowerCase()})` : ''}` : `Exiled by ${o.name ?? 'this'} until it leaves the battlefield`}
+                  style={{ marginBottom: -width * 1.15, marginLeft: (j + 1) * ATTACH_STEP }}>
                   <CardSlot object={a} width={width} />
                 </div>
               ))}
@@ -171,8 +179,11 @@ function Row({ groups, attached, width, split = 0 }: { groups: ObjectView[][]; a
   )
 }
 
-/** Share the space below the prompt, which grows and shrinks as decisions change. */
-export function Graveyards({ opponent, me }: { opponent: PlayerView; me: PlayerView }) {
+/**
+ * A player's graveyard and exile, side by side in the left pane: the opponent's at the top under their panel, yours at
+ * the bottom over yours, sharing the space the prompt leaves as decisions change.
+ */
+export function ZonePiles({ player, top }: { player: PlayerView; top?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(180)
   useEffect(() => {
@@ -183,34 +194,36 @@ export function Graveyards({ opponent, me }: { opponent: PlayerView; me: PlayerV
   }, [])
   const width = Math.max(36, Math.min(114, Math.floor(room / (TALL + 0.2))))
   return (
-    <div ref={box} className="rail-room rail-graveyards">
-      <GraveyardPile player={opponent} width={width} room={room} />
-      <GraveyardPile player={me} width={width} room={room} />
+    <div ref={box} className={`rail-room rail-graveyards${top ? ' top' : ''}`}>
+      <GraveyardPile player={player} zone="Graveyard" width={width} room={room} />
+      <GraveyardPile player={player} zone="Exile" width={width} room={room} />
     </div>
   )
 }
 
 /**
- * A graveyard always in sight in the left pane: a straight stack, the card put there last whole at the near edge and
- * each one before it showing its name bar above it (closer together when there are many). A card the prompt offers is
- * clicked as on the battlefield (a flashback, a target); a click anywhere else opens the graveyard.
+ * A graveyard or exile always in sight in the left pane: a straight stack, the card put there last whole at the near edge
+ * and each one before it showing its name bar above it (closer together when there are many). A card the prompt offers
+ * is clicked as on the battlefield (a flashback, a target, a card that may be played from exile); a click anywhere else
+ * opens the zone.
  */
-function GraveyardPile({ player, width, room }: { player: PlayerView; width: number; room: number }) {
+function GraveyardPile({ player, zone, width, room }: { player: PlayerView; zone: 'Graveyard' | 'Exile'; width: number; room: number }) {
   const view = useDuel(shown)
   const prompt = useDuel((s) => s.prompt)
   const ui = useDuel((s) => s.ui)
   const actions = useDuelActions()
-  const cards = player.graveyard.map((id) => view?.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x)
+  const cards = (zone === 'Graveyard' ? player.graveyard : player.exile).map((id) => view?.objects.find((o) => o.id === id)).filter((x): x is ObjectView => !!x)
   const height = Math.round(width * TALL)
   // A name bar's worth of each card behind, less when that wouldn't fit.
   const bar = Math.max(12, Math.round(height * 0.11))
   const step = cards.length > 1 ? Math.max(0, Math.min(bar, (room - height) / (cards.length - 1))) : 0
-  const open = () => actions.openZone({ player: player.id, zone: 'Graveyard' })
+  const open = () => actions.openZone({ player: player.id, zone })
+  const label = zone === 'Graveyard' ? 'Graveyard' : 'Exile'
   return (
-    <div className="bf-graveyard" style={{ width }} onClick={open} title={`${player.name} · Graveyard (${cards.length})`}>
-      <div className="bf-graveyard-label">{player.name}</div>
+    <div className="bf-graveyard" style={{ width }} onClick={open} title={`${player.name} · ${label} (${cards.length})`}>
+      <div className="bf-graveyard-label">{label}</div>
       <div className="bf-graveyard-stack">
-        {cards.length === 0 ? <div className="bf-graveyard-empty" style={{ height }}>Graveyard</div> : cards.map((o, i) => {
+        {cards.length === 0 ? <div className="bf-graveyard-empty" style={{ height }}>{label}</div> : cards.map((o, i) => {
           const highlight = highlightOf(o, prompt, ui)
           const live = highlight !== null && highlight !== 'dim' && highlight !== 'source'
           return (
@@ -234,7 +247,15 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
   // What this side shows: its permanents, with whatever is attached to them, whoever controls that (an opponent's aura
   // on one of them lies under it here, as on MTGO); what's attached to the other side's permanents goes there.
   const mine = useMemo(() => sideOf(objects ?? [], player), [objects, player])
-  const { lands, front, creatures, attached } = rows(mine, objects ?? [])
+  const players = useDuel((s) => shown(s)?.players)
+  const mayPlay = useMemo(() => (players ?? []).flatMap((p) => p.mayPlay ?? []), [players])
+  const playable = useMemo(() => new Map(mayPlay.map((m) => [m.card, m.until])), [mayPlay])
+  const { lands, front, creatures, attached } = rows(mine, objects ?? [], mayPlay)
+  // This player's cards in exile they may play that no permanent of theirs holds: in the corner of their half.
+  const loose = (players?.find((p) => p.id === player)?.mayPlay ?? [])
+    .filter((m) => m.source == null || !mine.some((x) => x.id === m.source))
+    .map((m) => ({ m, card: objects?.find((o) => o.id === m.card) }))
+    .filter((x): x is { m: MayPlayView; card: ObjectView } => !!x.card)
   const cardSize = useDuel((s) => s.prefs.cardSize)
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 1000, height: 400 })
@@ -257,11 +278,24 @@ export function Battlefield({ player, mirrored }: { player: number; mirrored: bo
   const width = Math.floor(Math.max(36, Math.min(cardSize, byHeight, byWidth)))
   const actions = useDuelActions()
   useEffect(() => { if (!mirrored) actions.fieldCardWidth(width) }, [actions, mirrored, width])
-  const frontRow = <Row groups={frontGroups} attached={attached} width={width} split={creatures} />
-  const landRow = <Row groups={landGroups} attached={attached} width={width} />
+  const frontRow = <Row groups={frontGroups} attached={attached} width={width} split={creatures} playable={playable} />
+  const landRow = <Row groups={landGroups} attached={attached} width={width} playable={playable} />
   return (
     <div className={`battlefield ${mirrored ? 'opponent' : 'mine'} ${priority ? 'has-priority' : ''}`} ref={box} data-pid-zone={player}>
       {mirrored ? <>{landRow}{frontRow}</> : <>{frontRow}{landRow}</>}
+      {loose.length > 0 ? (
+        <div className="bf-may-play-corner">
+          <div className="bf-may-play-label">Exiled, may be played</div>
+          <div className="bf-may-play-cards">
+            {loose.map(({ m, card }) => (
+              <div key={card.id} className="bf-may-play-card" title={m.until ?? 'May be played'}>
+                <CardSlot object={card} width={Math.round(width * 0.8)} />
+                {m.until ? <div className="bf-may-play-until">{m.until}</div> : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -23,8 +23,10 @@
 .battlefield.has-priority { box-shadow: inset 0 0 0 2px rgba(120, 190, 255, 0.45); }
 /* The half's middle edge leaves room for a card stepping forward to attack or block (14px), with its outline and glow. */
 .battlefield.opponent { padding-bottom: 28px; } .battlefield.mine { padding-top: 28px; }
-/* Both graveyards sit side by side in the rail below the prompt. */
+/* Each player's graveyard and exile sit side by side in the rail: the opponent's under their panel, yours over yours. */
 .rail-room.rail-graveyards { flex-direction: row; justify-content: center; align-items: flex-end; gap: 10px; overflow: hidden; padding-bottom: 5px; }
+.rail-room.rail-graveyards.top { align-items: flex-start; padding-bottom: 0; padding-top: 2px; }
+.rail-room.rail-preview { flex-grow: 1.4; }
 .bf-graveyard { position: relative; display: flex; flex-direction: column; gap: 3px; cursor: pointer; z-index: 2; }
 .bf-graveyard-label { color: var(--muted); font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bf-graveyard-stack { position: relative; display: flex; flex-direction: column; }
@@ -39,6 +41,13 @@
 .bf-host { display: flex; flex-direction: column; align-items: flex-start; }
 /* A card exiled until its exiler leaves: under the exiler, dimmed. */
 .bf-held .card { filter: brightness(0.5) saturate(0.5); }
+/* Cards in exile that may be played: in the corner of their player's half, or under the permanent that exiled them. */
+.bf-may-play .card { box-shadow: 0 0 0 2px rgba(255, 200, 80, 0.8); }
+.bf-may-play-corner { position: absolute; left: 8px; bottom: 6px; z-index: 5; display: flex; flex-direction: column; gap: 3px; padding: 4px 6px 6px; background: rgba(10, 12, 16, 0.72); border: 1px solid rgba(255, 200, 80, 0.55); border-radius: 6px; }
+.bf-may-play-label { color: #ffd27a; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.bf-may-play-cards { display: flex; gap: 6px; }
+.bf-may-play-card { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.bf-may-play-until { color: var(--muted); font-size: 10px; white-space: nowrap; }
 .bf-held .card:hover { filter: none; }
 
 .hand { display: flex; justify-content: center; padding: 10px 12px; background: #15171b; overflow: hidden; min-height: 0; }

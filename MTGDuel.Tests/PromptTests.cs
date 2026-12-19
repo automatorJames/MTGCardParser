@@ -746,4 +746,25 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
             Put(game, corpus.Catalog.Definition(name), Zone.Graveyard);
         Assert.Null(ViewProjector.Project(game.State, P0, context).Objects.Single(x => x.Id == beastie.Value).Limits);
     }
+
+    // Playtest reports (2026-12-18/19): a card Clockwork Percussionist or Painter's Studio exiled that may be played wasn't
+    // shown anywhere it could be played from.
+    [Fact]
+    public void A_card_in_exile_its_player_may_play_is_listed_with_its_source_and_when_it_runs_out()
+    {
+        var island = corpus.Catalog.Definition("Island");
+        var deck = new Deck("A", Enumerable.Repeat(island, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        var studio = Put(game, corpus.Catalog.Definition("Grizzly Bears"), Zone.Battlefield);
+        var exiled = Put(game, corpus.Catalog.Definition("Shock"), Zone.Exile);
+        var context = new ViewProjector.Context("m", 1, id => id.Value, _ => new ClockView(0, false), new Dictionary<ObjectId, List<string>>());
+        Assert.Null(ViewProjector.Project(game.State, P0, context).Players[0].MayPlay);
+        var card = game.State.Object(exiled);
+        game.Emit(new PermissionGranted(new PlayPermission(exiled, P0, card.ZoneChangeCount, Interpreter.UntilEndOfNextTurnOf(P0), false, Source: studio)));
+        var mayPlay = Assert.Single(ViewProjector.Project(game.State, P0, context).Players[0].MayPlay);
+        Assert.Equal(new MayPlayView(exiled.Value, studio.Value, "Until the end of your next turn"), mayPlay);
+        // Negative case: once the card has left exile, it's no longer listed.
+        game.MoveToZone(exiled, Zone.Graveyard, P0);
+        Assert.Null(ViewProjector.Project(game.State, P0, context).Players[0].MayPlay);
+    }
 }

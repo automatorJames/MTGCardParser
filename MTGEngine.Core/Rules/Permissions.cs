@@ -210,16 +210,22 @@ public sealed partial class Game
             : null;
 
     /// <summary>The permissions <paramref name="player"/> may use now: their card is still where it was when the permission was given.</summary>
-    IEnumerable<(PlayPermission Permission, GameObject Card)> Permitted(PlayerId player) =>
-        State.PermissionList
+    IEnumerable<(PlayPermission Permission, GameObject Card)> Permitted(PlayerId player) => Permitted(State, player);
+
+    /// <summary>
+    /// The permissions <paramref name="player"/> may use in <paramref name="state"/> (see the instance form), for a screen to
+    /// show the cards they may play from exile ("you may play that card until the end of your next turn").
+    /// </summary>
+    public static IEnumerable<(PlayPermission Permission, GameObject Card)> Permitted(GameState state, PlayerId player) =>
+        state.PermissionList
             .Where(x => x.Player == player)
-            .Select(x => (Permission: x, Card: State.Object(x.Card)))
+            .Select(x => (Permission: x, Card: state.Object(x.Card)))
             // (A card in another player's hand: "you may play lands and cast spells from that player's hand this turn".)
             .Where(x => x.Card is not null && x.Card.ZoneChangeCount == x.Permission.ZoneChangeCount && x.Card.Zone is not (Zone.Battlefield or Zone.Stack) && !(x.Card.Zone == Zone.Hand && x.Card.Owner == player && !IsCardCopy(x.Card)))
             // "For as long as that card remains on top of your library … you may play that card": a card in a library only from its top.
-            .Where(x => x.Card.Zone != Zone.Library || State.Player(x.Card.Owner).Library.FirstOrDefault() == x.Card.Id)
-            .Where(x => x.Permission.SourceZoneChanges < 0 || x.Permission.Source is { } granter && State.Object(granter) is { Zone: Zone.Battlefield } holder && holder.ZoneChangeCount == x.Permission.SourceZoneChanges)
-            .Where(x => x.Permission.If is not { } condition || Conditions.Evaluate(condition, EffectContext.Snapshot(State, player, x.Permission.Source ?? x.Card.Id)) == true);
+            .Where(x => x.Card.Zone != Zone.Library || state.Player(x.Card.Owner).Library.FirstOrDefault() == x.Card.Id)
+            .Where(x => x.Permission.SourceZoneChanges < 0 || x.Permission.Source is { } granter && state.Object(granter) is { Zone: Zone.Battlefield } holder && holder.ZoneChangeCount == x.Permission.SourceZoneChanges)
+            .Where(x => x.Permission.If is not { } condition || Conditions.Evaluate(condition, EffectContext.Snapshot(state, player, x.Permission.Source ?? x.Card.Id)) == true);
 
     /// <summary>
     /// Whether the engine carries out a static "you may play from": yours, of cards from the top of your library ("you may

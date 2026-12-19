@@ -2,7 +2,7 @@ import { Component, useEffect, useMemo, useRef, useState, type PointerEvent, typ
 import { createDuelStore, DuelContext, matOverlay, shown, useDuel, useDuelActions } from './store'
 import { faceOf, scanOf, useCard } from './cards'
 import type { DuelTransport } from './transport'
-import { Battlefield, Graveyards, Hand } from './components/Board'
+import { Battlefield, Hand, ZonePiles } from './components/Board'
 import { ActionMenu, PhaseBar, PromptBox } from './components/Prompt'
 import { PlayerPanel, Preview } from './components/Rail'
 import { StackView } from './components/Stack'
@@ -70,12 +70,13 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
   return (
     <div className={`duel ${showLog ? 'with-log' : ''}`} onClick={actions.closeMenu} style={{ ['--mat-overlay' as string]: matOverlay(matBrightness) }}
       onContextMenu={(e) => e.preventDefault()}>
-      {/* MTGO's rail: the opponent at the top, you at the bottom, what to do now in the middle. */}
+      {/* MTGO's rail: the opponent at the top, you at the bottom, each with their graveyard and exile; what to do now in the middle. */}
       <div className="rail">
         <PlayerPanel player={opponent} me={false} />
-        <div className="rail-room"><Preview /></div>
+        <ZonePiles player={opponent} top />
+        <div className="rail-room rail-preview"><Preview /></div>
         <PromptBox />
-        <Graveyards opponent={opponent} me={me} />
+        <ZonePiles player={me} />
         <PlayerPanel player={me} me />
         <RailFooter onExit={onExit} onReport={debug ? () => setReporting(true) : undefined} />
       </div>

@@ -54,7 +54,8 @@ public static class ViewProjector
                 player.Lost,
                 context.ClockOf(player.Id),
                 player.Speed,
-                player.CitysBlessing));
+                player.CitysBlessing,
+                MayPlay(state, player.Id, viewer)));
             foreach (var id in player.Hand.Concat(player.Graveyard).Concat(player.Exile).Concat(knownLibrary))
                 if (state.Object(id) is { } obj)
                     objects.Add(View(state, obj, viewer, context, revealAll));
@@ -68,6 +69,49 @@ public static class ViewProjector
         var stack = state.Stack.Reverse().Select(item => StackItem(state, item, viewer, revealAll)).ToList();
         return new SeatView(context.MatchId, context.GameNumber, viewer.Value, state.Turn, state.ActivePlayer.Value, state.Step.ToString(), state.Priority.Value,
             players, objects, stack, state.Over, state.Winner?.Value, revealAll);
+    }
+
+    /// <summary>The cards in exile <paramref name="player"/> may play now, each once; null when there are none.</summary>
+    static List<MayPlayView> MayPlay(GameState state, PlayerId player, PlayerId viewer)
+    {
+        List<MayPlayView> found;
+        try
+        {
+            found = Game.Permitted(state, player)
+                .Where(x => x.Card.Zone == Zone.Exile)
+                .GroupBy(x => x.Card.Id)
+                .Select(g =>
+                {
+                    var source = g.Select(x => x.Permission.Source).FirstOrDefault(id => id is { } s && state.Object(s) is { Zone: Zone.Battlefield });
+                    // The latest any of them allows; none at all when one has no end.
+                    var until = g.Any(x => x.Permission.ExpiresAfterTurn is null) ? null : Until(state, g.Max(x => x.Permission.ExpiresAfterTurn).Value, viewer);
+                    return new MayPlayView(g.Key.Value, source?.Value, until);
+                })
+                .ToList();
+        }
+        catch (Exception)
+        {
+            // A view never stops the game.
+            return null;
+        }
+        return found.Count > 0 ? found : null;
+    }
+
+    /// <summary>
+    /// When a permission held until a turn's end runs out, as <paramref name="viewer"/> reads it: the engine keeps "until
+    /// your next turn" and "until the end of your next turn" as a number per player until that turn begins.
+    /// </summary>
+    static string Until(GameState state, int turn, PlayerId viewer)
+    {
+        foreach (var p in state.Players)
+        {
+            var whose = p.Id == viewer ? "your" : $"{p.Name}'s";
+            if (turn == Interpreter.UntilNextTurnOf(p.Id))
+                return $"Until {whose} next turn";
+            if (turn == Interpreter.UntilEndOfNextTurnOf(p.Id))
+                return $"Until the end of {whose} next turn";
+        }
+        return turn <= state.Turn ? "This turn" : turn == state.Turn + 1 ? "Until the end of next turn" : $"Until the end of turn {turn}";
     }
 
     public static bool Visible(GameState state, GameObject obj, PlayerId viewer) =>

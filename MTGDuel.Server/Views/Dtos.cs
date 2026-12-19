@@ -36,7 +36,14 @@ public sealed record PlayerView(
     bool Lost,
     ClockView Clock,
     int Speed = 0,
-    bool CitysBlessing = false);
+    bool CitysBlessing = false,
+    IReadOnlyList<MayPlayView> MayPlay = null);
+
+/// <summary>
+/// A card in exile its player may play now (Clockwork Percussionist's, Painter's Studio's): the permanent whose permission
+/// it is, while that's on the battlefield, and until when, as a player reads it ("This turn"; null: no end).
+/// </summary>
+public sealed record MayPlayView(int Card, int? Source, string Until);
 
 public sealed record ManaView(int W, int U, int B, int R, int G, int C);
 

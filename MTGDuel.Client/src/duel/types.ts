@@ -40,7 +40,12 @@ export interface PlayerView {
   landsPlayedThisTurn: number
   lost: boolean
   clock: ClockView | null
+  /** Cards in exile this player may play now. */
+  mayPlay?: MayPlayView[] | null
 }
+
+/** A card in exile its player may play now: the permanent whose permission it is (while on the battlefield), and until when ("This turn"; null: no end). */
+export interface MayPlayView { card: number; source: number | null; until: string | null }
 
 export interface ObjectView {
   id: number
