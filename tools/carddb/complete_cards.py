@@ -1,7 +1,7 @@
 """Makes the Magic database's Card table hold every card, one row per name, and links each printing in CardAll to it.
 
 Usage:
-  python -I tools/carddb/complete_cards.py [--dry-run]
+  python -I tools/carddb/complete_cards.py [--dry-run] [--corpus]
 
 Card began as the grammar's corpus: one row per card for the regular expansions and core sets, its front face with its
 current wording. CardAll holds every printing of every card. This adds each name CardAll has and Card doesn't as a row
@@ -10,7 +10,12 @@ fills CardAll.CardId. It is idempotent: run it again after new printings are loa
 
 A new card's row is its first printing (the earliest real set by release date, as the existing rows are; promotional
 and umbrella sets such as Secret Lair and The List only when there's no other), with the text of its newest printing.
-Rows outside the corpus are refreshed on each run; their CardIds don't change. For a two-faced card (CardAll names both faces "Front // Back" and keeps no side), the front face
+Rows outside the corpus are refreshed on each run; their CardIds don't change.
+
+--corpus then puts into the corpus (InCorpus = 1) every card outside it with a printing in a set a constructed game
+plays: not only joke sets, digital-only Alchemy cards, minigame inserts, memorabilia, tokens or Vanguard; and not the
+"Name // Name" reversible printings, which are a corpus card again, nor planes, phenomena, schemes or conspiracies. The grammar and the lowering take them up on their
+next run. For a two-faced card (CardAll names both faces "Front // Back" and keeps no side), the front face
 is the one whose mana cost and type match Scryfall's first face in the art sync's bulk file; without a match, the face
 with a mana cost, then the first.
 """
@@ -41,6 +46,10 @@ SCHEMA = [
 # Sets dated by their first release that print cards long after it, and promotional printings: never a card's first printing while it has another.
 LATE_KINDS = {"promo", "box", "memorabilia", "token", "masterpiece", "vanguard", "treasure_chest"}
 LATE_SETS = {"PLST"}
+# Sets whose cards a constructed game doesn't play: --corpus leaves out a card printed only in these.
+OUTSIDE_KINDS = {"funny", "alchemy", "minigame", "memorabilia", "token", "vanguard"}
+# Cards that aren't put in a deck (Planechase's planes and phenomena, Archenemy's schemes) or only matter while drafting.
+OUTSIDE_TYPES = ["Plane", "Phenomenon", "Scheme", "Conspiracy"]
 
 COLUMNS = ["Name", "Text", "ManaCost", "Types", "Supertypes", "Subtypes", "Keywords", "Power", "Toughness", "Loyalty"]
 
@@ -74,6 +83,7 @@ def pick_front(rows, scryfall):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--corpus", action="store_true", help="put the cards played in constructed sets into the corpus")
     args = ap.parse_args()
     conn = pyodbc.connect(CONNECTION, autocommit=False)
     cur = conn.cursor()
@@ -126,9 +136,24 @@ def main():
         cur.executemany("insert into Card (" + ", ".join(COLUMNS) + ", SetCode, SetSequence, InCorpus) values (" + ", ".join("?" * (len(COLUMNS) + 2)) + ", 0)", inserts)
     if updates:
         cur.executemany("update Card set " + ", ".join(c + " = ?" for c in COLUMNS + ["SetCode", "SetSequence"]) + " where CardId = ? and InCorpus = 0", updates)
+    # A card's set is its volume in the grammar's corpus: a set with none yet is numbered after the last, by release date.
+    cur.execute("with n as (select code, (select max(sequenceId) from [Set]) + row_number() over (order by releaseDate, code) seq from [Set] s "
+                "where sequenceId is null and exists (select 1 from Card c where c.SetCode = s.code)) "
+                "update s set sequenceId = n.seq from [Set] s join n on n.code = s.code")
+    cur.execute("update c set SetSequence = s.sequenceId from Card c join [Set] s on s.code = c.SetCode where c.SetSequence <> s.sequenceId")
     cur.execute("update a set CardId = c.CardId from CardAll a join Card c on c.Name = a.Name where a.CardId is null or a.CardId <> c.CardId")
     linked = cur.rowcount
     conn.commit()
+    if args.corpus:
+        kinds = ", ".join("'" + k + "'" for k in sorted(OUTSIDE_KINDS))
+        cur.execute("update c set InCorpus = 1 from Card c where InCorpus = 0 "
+                    "and case when charindex(' // ', Name) = 0 then 0 "
+                    "when left(Name, charindex(' // ', Name) - 1) = substring(Name, charindex(' // ', Name) + 4, 400) then 1 else 0 end = 0 "
+                    f"and exists (select 1 from CardAll a join [Set] s on s.code = a.SetCode where a.CardId = c.CardId and s.type not in ({kinds}))")
+        print(f"{cur.rowcount:,} cards put into the corpus")
+        cur.execute("update Card set InCorpus = 0 where InCorpus = 1 and (" + " or ".join("',' + Types + ',' like '%," + t + ",%'" for t in OUTSIDE_TYPES) + ")")
+        print(f"{cur.rowcount:,} of them taken out again: {', '.join(OUTSIDE_TYPES)} cards")
+        conn.commit()
     total, corpus = cur.execute("select count(*), sum(cast(InCorpus as int)) from Card").fetchone()
     unlinked = cur.execute("select count(*) from CardAll where CardId is null").fetchone()[0]
     print(f"added {len(inserts):,}, refreshed {len(updates):,}; Card now {total:,} ({corpus:,} in the corpus); {linked:,} printings linked, {unlinked:,} unlinked")
