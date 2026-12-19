@@ -511,7 +511,12 @@ public static class Interpreter
                 // "You may exile this spell and four cards named {this} from your graveyard. If you do, …": with fewer than
                 // four there, it can't be done, nor done in part. (Nor "exile a black creature card other than this card" with
                 // none there, Ichorid: not asked.)
-                if (!ExiledInFull(optional.Effect, ctx))
+                // "You may cast that card. If you don't, …" (Chandra, Torch of Defiance) with a land exiled: a land is never cast, so
+                // it isn't offered, and "if you don't" holds (Search answered yes to casting a Mountain and dealt no damage).
+                if (!ExiledInFull(optional.Effect, ctx)
+                    || optional.Effect is PlayCard { Duration: null } castOnly && LineText.TryGetValue(optional, out var castLine)
+                        && castLine.Contains("may cast", StringComparison.OrdinalIgnoreCase)
+                        && Resolver.Objects(castOnly.Card, ctx) is { Count: > 0 } toCast && toCast.All(id => state.Object(id)?.Card.IsLand == true))
                 {
                     game.LastOptionalTaken = false;
                     game.LastOptionalTaker = null;
@@ -5052,7 +5057,18 @@ public static class Interpreter
         : node is KeywordAction { Actions: { Count: > 0 } actions } ? string.Join(", ", actions.Select(a => a.Amount is Fixed { Value: var n } ? $"{a.Keyword} {n}" : a.Keyword))
         // Granted pump abilities (Draconic Destiny's "{1}: this creature gets +1/+0 until end of turn") have no printed line of their own.
         : node is Pump pump ? DescribePump(pump)
+        // Granted mana abilities (Goldspan Dragon's Treasures, an Eldrazi Scion's "sacrifice this creature: add {c}") read
+        // "Add two mana of any one color", not "AddMana".
+        : node is AddMana { Options: { Count: > 0 } options } ? "Add " + string.Join(" or ", options.Select(DescribeMana))
         : node?.GetType().Name ?? "nothing";
+
+    static string DescribeMana(ManaOption option) => option switch
+    {
+        ManaAmount { Count: null, Symbols: var symbols } => string.Concat(symbols.Select(x => x.ToUpperInvariant())),
+        ManaChoice { Choice: var choice, Count: var count } => (count is Fixed { Value: var n } ? n switch { 1 => "one", 2 => "two", 3 => "three", _ => n.ToString() } : "X")
+            + " mana of " + choice switch { "AnyColor" => "any color", "AnyOneColor" => "any one color", "AnyCombination" => "any combination of colors", _ => choice.ToLowerInvariant() },
+        _ => "mana",
+    };
 
     static string DescribePump(Pump pump)
     {

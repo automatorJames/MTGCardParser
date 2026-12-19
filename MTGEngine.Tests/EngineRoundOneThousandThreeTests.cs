@@ -51,8 +51,9 @@ public sealed class EngineRoundOneThousandThreeTests
         Put(game, Cards.Basic("Forest"), P0, Zone.Battlefield);
         Put(game, Cards.Named("Llanowar Elves"), P0, Zone.Battlefield);
         var druid = Put(game, Cards.Named("Heritage Druid"), P0, Zone.Battlefield);
+        // (Two elves besides Llanowar Elves, a mana source of its own: payment doesn't crew the Druid with it, since round
+        // 1007, so the window's activation is what pays.)
         Put(game, Cards.Named("Elvish Visionary"), P0, Zone.Battlefield);
-        Put(game, Cards.Named("Arbor Elf"), P0, Zone.Battlefield);
         game.Emit(new SummoningSicknessCleared(P0));
         game.ManaAbilitiesToPay(P0, ManaCost.Parse(cost));
         Assert.True(ManaPayment.CanPay(game.State, P0, ManaCost.Parse(cost)));

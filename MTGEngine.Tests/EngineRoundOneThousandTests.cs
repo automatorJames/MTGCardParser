@@ -44,6 +44,10 @@ public sealed class EngineRoundOneThousandTests
     {
         var asked = new List<string>();
         var game = Start(new ScriptedAgent().Then((_, d) => { if (d is YesNo y) asked.Add(y.Prompt); return d is YesNo ? new DecisionResponse(Yes: false) : null; }));
+        // (A spell on top: a land isn't offered for casting, since round 1007.)
+        foreach (var card in game.State.Player(P0).Library.ToList())
+            game.MoveToZone(card, Zone.Graveyard);
+        Put(game, Cards.Vanilla("Bear", "{1}{G}", 2, 2, "Bear"), P0, Zone.Library);
         var chandra = Put(game, Cards.Named("Chandra, Torch of Defiance"), P0, Zone.Battlefield);
         var plus = Cards.Named("Chandra, Torch of Defiance").Abilities.OfType<LoyaltyAbility>().First();
         Interpreter.Execute(plus.Effect, new EffectContext(game, P0, chandra, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));

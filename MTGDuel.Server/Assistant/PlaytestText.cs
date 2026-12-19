@@ -97,6 +97,9 @@ public static class PlaytestText
         // Only a choice that can be backed out of takes a cancel: elsewhere it would be an empty answer (a sacrifice cost unpaid).
         if (cancel && !prompt.Cancelable)
             throw new ArgumentException("this choice can't be cancelled: pick from the listed options");
+        // An index where picks are asked for was read as no picks: a playtester's whole attack skipped on "index=0".
+        if (index is not null && prompt.Kind is "targets" or "bottom" or "attackers" or "blockers")
+            throw new ArgumentException($"this {prompt.Kind} decision takes picks=… (none for an empty choice), not index");
         T[] Picked<T>(IReadOnlyList<T> from) => from is null ? [] : picks.Select(i => i >= 0 && i < from.Count ? from[i] : throw new ArgumentException($"pick {i} isn't one of the {from.Count} listed")).ToArray();
         return prompt.Kind switch
         {

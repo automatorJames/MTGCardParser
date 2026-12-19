@@ -25,10 +25,12 @@ public sealed class EngineRoundNineHundredNinetyFiveTests
     // Batch 994: Summoner's Pact's upkeep payment, {2}{g}{g}, was judged unpayable without asking: two Forests and Nykthos
     // made three, and the rest needed Heritage Druid's "tap three untapped elves", which automatic payment never spends.
     // The player lost the game. 605.3a: they may activate mana abilities as they pay.
+    // (Since round 1007 payment taps the elves for Heritage Druid itself, so passing the window pays too; one elf short, it can't.)
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Summoners_Pacts_upkeep_payment_lets_the_player_activate_mana_abilities(bool activate)
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void Summoners_Pacts_upkeep_payment_lets_the_player_activate_mana_abilities(bool activate, bool enoughElves)
     {
         var agent = new ScriptedAgent().Then((_, d) => d is ChooseAction { Paying: not null } paying
             ? DecisionResponse.Choose(activate ? paying.Options.FindIndex(x => x is ActivateAbility) : paying.Options.FindIndex(x => x is PassPriority))
@@ -39,11 +41,12 @@ public sealed class EngineRoundNineHundredNinetyFiveTests
         Put(game, Cards.Basic("Forest"), P0, Zone.Battlefield);
         Put(game, Cards.Named("Heritage Druid"), P0, Zone.Battlefield);
         Put(game, Cards.Vanilla("Elf A", "{G}", 1, 1, "Elf"), P0, Zone.Battlefield);
-        Put(game, Cards.Vanilla("Elf B", "{G}", 1, 1, "Elf"), P0, Zone.Battlefield);
+        if (enoughElves)
+            Put(game, Cards.Vanilla("Elf B", "{G}", 1, 1, "Elf"), P0, Zone.Battlefield);
         var trigger = MTGRulesIR.Lowering.NodeWalker.Nodes(pact.Abilities.First()).Concat(pact.Abilities.Skip(1).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes)).OfType<MTGRulesIR.Model.Delayed>().First();
         Interpreter.Execute(trigger.Effect, new EffectContext(game, P0, held, new Dictionary<MTGRulesIR.Model.IrNode, System.Collections.Immutable.ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
-        // Paid: still in the game. Negative case: passing the window doesn't pay, and the Pact's player loses.
-        Assert.Equal(activate, !game.State.Player(P0).Lost);
+        // Paid: still in the game. Negative case: with too few elves nothing pays, and the Pact's player loses.
+        Assert.Equal(enoughElves, !game.State.Player(P0).Lost);
     }
 
     // Batch 994: Search, at 2 life, cast Sign in Blood ("target player draws two cards and loses 2 life") at itself and died.

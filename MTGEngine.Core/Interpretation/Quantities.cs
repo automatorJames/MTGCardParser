@@ -877,10 +877,15 @@ public static class Conditions
             }
             case ManaSpent spent:
             {
-                var objects = Resolver.Objects(spent.For ?? new Self(), ctx).Select(state.Object).Where(x => x?.SpentToCast is not null).ToList();
+                // "If no mana was spent to cast it" (Lavinia, Azorius Renegade): none at all, a spell cast free (with nothing
+                // recorded spent) among them; "at least 0" countered Greasefang cast for three.
+                var none = spent.Amount is Fixed { Value: 0 } && spent.Color is null;
+                var objects = Resolver.Objects(spent.For ?? new Self(), ctx).Select(state.Object).Where(x => x is not null && (x.SpentToCast is not null || none && x.Zone == Zone.Stack)).ToList();
                 if (objects.Count == 0)
                     return false;
-                var pool = objects[0].SpentToCast;
+                var pool = objects[0].SpentToCast ?? ManaPool.Empty;
+                if (none)
+                    return pool.Total == 0;
                 // "If {s} of any of that spell's colors was spent to cast it": how many of its colors snow mana was.
                 // "If at least three mana of the same color was spent to cast it" (Clockwork Servant): the most spent of any one color.
                 var amount = spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : colorName == "Snow" ? pool.Snow

@@ -17,7 +17,7 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~37~~ | ~~r982~~ | ~~As-enters choices other than single card name, color or creature type (opponent, basic land type, odd/even, card type, number) run after entry~~ | done r996 (every value choice; a choice of an object is still made once it's there) |
 | ~~23~~ | ~~r902~~ | ~~`Restraint.Pointless` lets the bot pay life for mana that just empties ("{T}, pay 1 life: add …")~~ | done r990 |
 | ~~22~~ | ~~r929~~ | ~~"Sacrifice it unless you pay …" on entering: `ArrivesToDie` only handles paying total power~~ | done r998 (sacrifice, return, exile, tap and discard fodder) |
-| ~27 | r918/944/946/947/963/965/971 | (r1006 re-probe with `spending: true`: Gemstone Mine and the depletion lands already pay; "{t}, tap an untapped creature you control" (Springleaf Drum and 7 more) now pays; left: "tap an untapped creature" without {t} (Birchlore Rangers, Seton), mana-restricted and condition-gated sources are by design) Mana sources auto-pay misses (counter removal for a single color, "for each" filters, depletion lands, any-color sacrifice, pay-life without a tap, Gilded Goose-like costs) | one general branch in `ManaPayment.CostlySources`/`FilterSources`/`Sources` |
+| ~27 | r918/944/946/947/963/965/971 | (r1006 re-probe with `spending: true`: Gemstone Mine and the depletion lands already pay; "{t}, tap an untapped creature you control" (Springleaf Drum and 7 more) now pays; "tap N untapped [creatures]" without {t} (Heritage Druid, Birchlore Rangers, Seton) pays since r1007; mana-restricted and condition-gated sources are by design) Mana sources auto-pay misses (counter removal for a single color, "for each" filters, depletion lands, any-color sacrifice, pay-life without a tap, Gilded Goose-like costs) | one general branch in `ManaPayment.CostlySources`/`FilterSources`/`Sources` |
 | ~~10~~ | ~~r963/968~~ | ~~`InterveningIf.Lift` doesn't unwrap FlavorAbility~~ | done r994 |
 | ~~8~~ | ~~r899~~ | ~~Picks from exile are taken silently (first N)~~ | done r997 |
 | ~~7~~ | ~~r900~~ | ~~The bot may sacrifice a damage sweeper that hits nothing of theirs~~ | done r997 |
@@ -41,11 +41,14 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | 2 | r926 | Buffs with no duration (Blue Dragon, Aurelia) | `DurationOfBuff` |
 | ~~2~~ | ~~r898~~ | ~~"May discard up to" asks yes/no, then how many~~ | done r997 |
 | 3 | r998 | Emblems aren't shown on the board nor their creation logged, and an emblem's trigger has empty stack text (Jace, Unraveler of Secrets) | the duel view's command zone and `NoteTriggerTexts` for emblem abilities |
-| 1+ | r998 | A token's quoted mana ability labelled "sacrifice: AddMana" (Eldrazi Scion from Eldrazi Skyspawner) | the token ability text note |
+| ~~1+~~ | ~~r998~~ | ~~A token's quoted mana ability labelled "sacrifice: AddMana" (Eldrazi Scion from Eldrazi Skyspawner)~~ | done r1007 (Interpreter.Describe puts a granted AddMana in words; Goldspan Dragon's Treasures too) |
+| 1 | b1006 | Hollow One's {3} paid with Savannah and two of Black Lotus's three mana (not reproduced on a bare board: Lotus alone pays; the game's cost reduction may matter) | `ManaPayment` spare-mana pass |
 | 1 | r999 | Runeforge Champion's search shuffles twice and moves the found card hand to hand | the search step and its "if you search your library this way, shuffle" |
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1007: Heritage Druid and Birchlore Rangers pay by tapping creatures; costly and creature sources come before snow (a Treasure was sacrificed for Negate beside snow Islands), and Diversify never swaps a creature in (Wind Zendikon's Forest); a land exiled by "you may cast that card. If you don't, …" isn't offered and the "if you don't" holds (Chandra, Torch of Defiance); "no mana was spent" is none at all, a free spell included (Lavinia, Roiling Vortex, Nix, Freestrider Commando); granted mana abilities and crew are named in words; the playtest tool refuses index= on a picks decision.
 
 - r1006: Springleaf Drum-style "tap an untapped creature" mana; the owner orders cards put onto a library with no order given (Lim-Dûl's Vault, 105 destinations); Thoughtseize-style "that player discards" with a life cost isn't cast at an empty hand; an equipment's "attach it to target creature you control" helps, and in combat any bot favors an attacker or blocker for a help effect (Embercleave); run-together target kinds read in words (Stifle).
 

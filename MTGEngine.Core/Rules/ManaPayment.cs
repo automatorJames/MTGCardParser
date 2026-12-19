@@ -119,7 +119,7 @@ public static class ManaPayment
             // tapped for a {r} spell with six Mountains untapped, the pump was gone for the turn.
             || a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).OfType<AddMana>().Any());
 
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false, ObjectId? Tapping = null)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false, ImmutableArray<ObjectId> Tapping = default)
     {
         // TapPain: what its own "whenever this land becomes tapped, it deals 1 damage to you" costs (City of Brass); Animated: a creature, a land that's one now (Faerie Conclave) or one given a mana ability (a 3/3 under Enduring Vitality, tapped ahead of two untapped lands): better left to attack or block.
         // Untapped: its ability doesn't tap it ("put a -0/-1 counter on this creature: add {g}", Wall of Roots); AbilityIndex is that ability's, for its once-each-turn limit.
@@ -127,7 +127,7 @@ public static class ManaPayment
         public bool Filter => Input is not null;
 
         /// <summary>What tapping it costs besides the tap ("sacrifice this artifact", "remove a mining counter"): payment uses it only when nothing else will do.</summary>
-        public bool Costly => !Spends.IsDefaultOrEmpty || Tapping is not null;
+        public bool Costly => !Spends.IsDefaultOrEmpty || !Tapping.IsDefaultOrEmpty;
 
         /// <summary>The mana tapping this for <paramref name="color"/> makes, with what the triggered mana abilities it sets off add ("whenever enchanted land is tapped for mana, its controller adds an additional {g}").</summary>
         public IEnumerable<Color?> Made(Color? color) => Extra.IsDefault ? Own(color) : Own(color).Concat(Extra);
@@ -744,6 +744,35 @@ public static class ManaPayment
                     yield return new Source(obj.Id, [sacrificedKinds[0].Color], sacrificedKinds.Count, obj.Card.Supertypes.Contains("Snow"), Spends: [bare], AbilityIndex: index, Untapped: true);
                     break;
                 }
+                // "Tap two untapped elves you control: add one mana of any color" (Birchlore Rangers), "tap three untapped elves you
+                // control: add {g}{g}{g}" (Heritage Druid), "tap an untapped druid you control: add {g}" (Seton): no tap of its own,
+                // so summoning sick creatures (itself among them) count; as often as there are creatures for it.
+                if (ability.Costs is [ActionCost { Action: Tap { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter: { } crew, Count: null or Fixed { Value: > 0 } } group } }]
+                    && ability.Effect is AddMana { Options: [var crewOption] }
+                    && !(index + 1 < traits.Abilities.Count && traits.Abilities[index + 1] is ActivationLimits))
+                {
+                    var needed = group.Count is Fixed { Value: var n } ? n : 1;
+                    (List<Color?> colors, int amount) crewMade = crewOption switch
+                    {
+                        ManaChoice { Choice: "AnyColor" or "AnyOneColor", Count: Fixed { Value: var k } } => (Colors.All.Select(x => (Color?)x).ToList(), k),
+                        ManaAmount { Count: null, Symbols: var crewSymbols } when crewSymbols.Select(SymbolColor).ToList() is { } known && known.All(x => x.Known) && known.Select(x => x.Color).Distinct().Count() == 1
+                            => ([known[0].Color], known.Count),
+                        _ => (null, 0),
+                    };
+                    if (crewMade.colors is null)
+                        continue;
+                    for (var times = 0; times < 3; times++)
+                    {
+                        // (Not a creature tapped for its own mana in the same payment: summoning sick elves, Heritage Druid's point.)
+                        var crewed = state.Battlefield.Where(x => x.Controller == player && !x.Tapped && !reserved.Contains(x.Id) && plain.All(s => s.Id != x.Id)
+                            && Filters.Matches(state, crew, x, player, obj.Id)).Take(needed).Select(x => x.Id).ToList();
+                        if (crewed.Count < needed)
+                            break;
+                        reserved.UnionWith(crewed);
+                        yield return new Source(obj.Id, [.. crewMade.colors], crewMade.amount, obj.Card.Supertypes.Contains("Snow"), AbilityIndex: index, Untapped: true, Tapping: [.. crewed]);
+                    }
+                    break;
+                }
                 if (!tappable || ability.Costs is not [TapSelf, ActionCost { Action: var spent }])
                     continue;
                 ObjectId? fodder = null;
@@ -803,7 +832,7 @@ public static class ManaPayment
                 if (fodder is { } kept)
                     reserved.Add(kept);
                 yield return new Source(obj.Id, [.. made.colors], made.amount, obj.Card.Supertypes.Contains("Snow"),
-                    Riders: rest is { Count: > 0 } ? [.. made.colors.Select(c => (c, rest))] : default, Spends: life > 0 || tapped is not null ? default : [spent], LifeCost: life, AbilityIndex: index, Tapping: tapped);
+                    Riders: rest is { Count: > 0 } ? [.. made.colors.Select(c => (c, rest))] : default, Spends: life > 0 || tapped is not null ? default : [spent], LifeCost: life, AbilityIndex: index, Tapping: tapped is { } one ? [one] : default);
                 break;
             }
         }
@@ -950,7 +979,8 @@ public static class ManaPayment
         // Delve exiles the graveyard before lands are tapped (Murderous Cut with a full graveyard leaves the lands up), but
         // cards that do something from there (flashback, escape, unearth) are kept behind the lands.
         // Mana creatures (Creeping Peeper, Llanowar Elves) go after painless lands so they stay untapped to attack or block.
-        sources = sources.OrderBy(x => x.Snow).ThenBy(x => !x.Delve ? 1 : WorksFromTheGraveyard(state, x.Id) ? 2 : 0).ThenBy(x => x.Costly).ThenBy(x => x.Animated).ThenBy(x => purpose?.Activating?.Id == x.Id)
+        // A sacrifice or a creature before snow, though: a Treasure was spent on Negate with two Snow-Covered Islands untapped.
+        sources = sources.OrderBy(x => x.Costly).ThenBy(x => x.Animated).ThenBy(x => x.Snow).ThenBy(x => !x.Delve ? 1 : WorksFromTheGraveyard(state, x.Id) ? 2 : 0).ThenBy(x => purpose?.Activating?.Id == x.Id)
             .ThenBy(Hurts).ThenBy(x => state.Object(x.Id) is { } obj && Characteristics.Of(state, obj).IsCreature).ThenBy(x => CreatureLand(state, x.Id)).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
             return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;
@@ -1160,7 +1190,10 @@ public static class ManaPayment
     {
         // (Not one that costs a card or a permanent: Simian Spirit Guide was exiled to keep a Steam Vents untapped for its colors.)
         static bool Plain(Source x) => x.Total == 1 && !x.Snow && !x.Delve && !x.Convoke && x.LifeCost == 0 && x.Mixed.IsDefault && x.Extra.IsDefault
-            && (x.Riders.IsDefault || x.Riders.Length == 0) && !x.Costly;
+            && (x.Riders.IsDefault || x.Riders.Length == 0) && !x.Costly
+            // (Nor a creature: a Forest animated by Wind Zendikon was swapped in to keep Thornwood Falls' two colors, and the 2/2
+            // flier didn't attack.)
+            && !x.Animated;
         bool Pays(List<(Source Source, Color? Color)> candidate)
         {
             var made = pool;

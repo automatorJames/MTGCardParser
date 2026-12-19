@@ -3005,7 +3005,7 @@ public sealed partial class Game
             return;
         }
 
-        var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, x, Description: $"{obj.Card.Name}: {Interpreter.Describe(effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts,
+        var item = new StackItem(State.NextStackId, player, source, StackKind.Activated, [effect], targets, x, Description: $"{obj.Card.Name}: {AbilityWords(ability, effect)}", Costs: ability.Costs.ToImmutableList(), AbilityIndex: index, Bindings: bindings, TargetCounts: targetCounts,
             // "Remove any number of charge counters: it deals that much damage": what the cost took is "that much".
             Amount: ability.Costs.Any(x => x is ActionCost { Action: RemoveCounters { Objects: null or Self } }) && int.TryParse(State.Object(source)?.Chosen(CountersRemoved), out var removedByCost) ? removedByCost : null,
             SpentColors: spentColors, SpentToActivate: spentToActivate);
@@ -3254,6 +3254,13 @@ public sealed partial class Game
         return (chosen, ctx with { Bindings = merged });
     }
 
+    /// <summary>
+    /// An activated ability as the stack and log name it: crew and saddle by their keyword ("Esika's Chariot: Crew 4", logged
+    /// as "Animate"), any other by what it does.
+    /// </summary>
+    static string AbilityWords(ActivatedAbility ability, Effect effect) =>
+        ability.Costs.OfType<TapCreaturesWithPower>().FirstOrDefault() is { } crew ? $"{(crew.Saddle ? "Saddle" : "Crew")} {crew.Power}" : Interpreter.Describe(effect);
+
     public EffectContext ChooseReflexiveTargets(Effect effect, EffectContext ctx)
     {
         // (A target named again by a binding chosen before is that one, not another to choose.)
@@ -3349,8 +3356,9 @@ public sealed partial class Game
             else
                 Emit(new Tapped(source.Id));
             // "{t}, tap an untapped creature you control" (Springleaf Drum): the creature set aside for it.
-            if (source.Tapping is { } alsoTapped && State.Object(alsoTapped) is { Tapped: false })
-                Emit(new Tapped(alsoTapped));
+            if (!source.Tapping.IsDefaultOrEmpty)
+                foreach (var alsoTapped in source.Tapping.Where(x => State.Object(x) is { Tapped: false }))
+                    Emit(new Tapped(alsoTapped));
             // "{t}, sacrifice this artifact": the rest of the ability's cost, paid with the tap.
             if (source.Costly && !source.Spends.IsDefaultOrEmpty)
                 foreach (var extra in source.Spends)

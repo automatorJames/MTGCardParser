@@ -466,6 +466,16 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, null, [], null, null, cancel: true));
     }
 
+    // Engine round 1007 (batch 1006): "index=0" on an attackers decision was read as no attackers, and the attack was skipped.
+    [Fact]
+    public void An_index_on_a_picks_decision_is_refused()
+    {
+        var prompt = new PromptView(7, 0, "attackers", "Declare attackers");
+        Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, 0, null, null, null, false));
+        // Negative case: picks, even none, are an answer.
+        Assert.Empty(MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, null, [], null, null, false).Objects);
+    }
+
     // Engine round 977: Treasure's mana ability is spent by auto-payment when needed, whereas Gaea's Cradle's isn't.
     [Fact]
     public void Treasure_mana_ability_says_payment_uses_it_if_needed_while_Gaeas_Cradle_says_payment_doesnt_use_it()
