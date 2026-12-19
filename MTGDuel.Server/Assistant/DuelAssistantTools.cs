@@ -44,7 +44,10 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
     /// The game as the tools show it: a playtester plays the seat fairly, from what its player may see (not the
     /// opponent's hand, a face-down creature's name, the library's order); otherwise, debugging, the whole game.
     /// </summary>
-    MTGDuel.Server.Views.SeatView View(Match match, int seat) => assistants.Existing(match.Id, seat) is { Playtesting: true } ? match.PlayerView(seat) : match.WholeView(seat);
+    // A playtester's seat: its assistant playtesting, or the match noting it so (resumed after a restart, before the assistant is back).
+    bool Playtesting(Match match, int seat) => assistants.Existing(match.Id, seat) is { Playtesting: true } || match.Playtested(seat);
+
+    MTGDuel.Server.Views.SeatView View(Match match, int seat) => Playtesting(match, seat) ? match.PlayerView(seat) : match.WholeView(seat);
 
     [McpServerTool(Name = "overview", ReadOnly = true), Description("The match: its seats (who's human, which bot, which deck), the score, the game and turn, each player's life and hand size, and what the player is being asked right now.")]
     public string Overview()
@@ -97,7 +100,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         var (match, seat) = Current();
         var (total, events) = match.Events(from, Math.Clamp(count, 1, 200));
         // A playtester doesn't learn the opponent's deck from the cards made at the start: a card it can't see now is unnamed.
-        if (assistants.Existing(match.Id, seat) is { Playtesting: true } && match.PlayerView(seat) is { } view)
+        if (Playtesting(match, seat) && match.PlayerView(seat) is { } view)
         {
             var seen = view.Objects.Where(x => x.Name is not null).Select(x => x.Id).ToHashSet();
             foreach (var e in events)
@@ -117,7 +120,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         var (match, seat) = Current();
         var game = match.Status().GameNumber;
         // A playtester sees the bot's plans without the names of cards it can't see (the bot's hand).
-        var hidden = assistants.Existing(match.Id, seat) is { Playtesting: true } && match.PlayerView(seat) is { } view && match.WholeView(seat) is { } whole
+        var hidden = Playtesting(match, seat) && match.PlayerView(seat) is { } view && match.WholeView(seat) is { } whole
             ? whole.Objects.Where(x => x.Name is not null && view.Objects.FirstOrDefault(v => v.Id == x.Id)?.Name is null).Select(x => x.Name)
                 .Except(view.Objects.Where(x => x.Name is not null).Select(x => x.Name)).OrderByDescending(x => x.Length).ToList()
             : [];
@@ -257,7 +260,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
         var client = JsonSerializer.SerializeToElement(new { via = "assistant", chat = assistants.Existing(match.Id, seat)?.Transcript() }, Json);
         try
         {
-            var saved = match.ReportBug(seat, new BugReportInput(title, description, category, client), assistants.Existing(match.Id, seat) is { Playtesting: true } ? DuelAssistant.PlaytestSource : null);
+            var saved = match.ReportBug(seat, new BugReportInput(title, description, category, client), Playtesting(match, seat) ? DuelAssistant.PlaytestSource : null);
             return $"Filed: {saved.File}";
         }
         catch (ArgumentException ex)

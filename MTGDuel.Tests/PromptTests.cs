@@ -629,4 +629,29 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         var prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, game.LegalActions(P0)));
         Assert.Equal(expected, Assert.Single(prompt.Actions, x => x.Kind == "cast" && x.Object == secure.Value).Text);
     }
+
+    // Batch 1007: a Hullbreaker Horror trigger's stack line read "targeting #122" once its token target had left the game.
+    [Theory]
+    [InlineData(true, "targeting Treasure #")]
+    [InlineData(false, "targeting Treasure")]
+    public void A_stack_target_gone_from_the_game_keeps_its_name(bool gone, string said)
+    {
+        var forest = corpus.Catalog.Definition("Forest");
+        var deck = new Deck("A", Enumerable.Repeat(forest, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        game.CreateToken(new MTGRulesIR.Model.TokenSpec(Predefined: "Treasure"), P0);
+        var treasure = game.State.Battlefield.Single(x => x.Card.Name == "Treasure").Id;
+        var source = Put(game, corpus.Catalog.Definition("Grizzly Bears"), Zone.Battlefield);
+        game.Emit(new Triggered(new StackItem(game.State.NextStackId, P1, source, StackKind.Triggered, [], [TargetRef.Of(treasure)], Description: "Return target")));
+        if (gone)
+        {
+            game.MoveToZone(treasure, Zone.Graveyard);
+            game.CheckStateAndTriggers();
+        }
+        var view = ViewProjector.Project(game.State, P0, new ViewProjector.Context("m", 1, id => id.Value, _ => new ClockView(0, false), new Dictionary<ObjectId, List<string>>()));
+        var board = MTGDuel.Server.Assistant.PlaytestText.Board(view);
+        // Negative case: still there, it's named as any permanent is (and not marked gone).
+        Assert.Contains(said, board);
+        Assert.Equal(gone, board.Contains("(gone)"));
+    }
 }

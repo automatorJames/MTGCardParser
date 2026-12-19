@@ -311,4 +311,29 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
         Assert.Equal((int)replay.End["turns"], replayed.State.Turn);
         Assert.Equal((int?)replay.End["winner"], replayed.State.Winner?.Value);
     }
+
+    // Batch 1003 / 1010: a playtest match resumed after a restart had lost its playtester, so the duel tool showed the whole
+    // game (the bot's hand and library by name). The playtest seat is kept with the match.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_playtest_seat_is_kept_when_a_match_is_resumed(bool playtested)
+    {
+        var store = new MatchStore(corpus.Settings.MatchesFolder);
+        var sink = new ScriptedHuman(5, stopAfter: 3);
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, Deck("premodern/goblins")), new SeatSetup("Bot", false, new BotSpec("heuristic"), Deck("premodern/white-weenie"))], Seed: 17, Debug: true);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test", store: store);
+        match.Start();
+        WaitHandle.WaitAny([sink.Paused.WaitHandle, sink.Done.WaitHandle], TimeSpan.FromMinutes(2));
+        if (playtested)
+            match.MarkPlaytested(0, true);
+        match.FlushLog();
+        var record = Assert.Single(store.All(), x => x.Id == match.Id);
+        match.Close();
+        Assert.True(sink.Done.Wait(TimeSpan.FromMinutes(1)));
+        var resumed = new Match(record.Setup, corpus.Catalog, corpus.Settings, new ScriptedHuman(5, stopAfter: 0), "test", store: store, resume: record);
+        // Negative case: a match never playtested isn't taken for one.
+        Assert.Equal(playtested, resumed.Playtested(0));
+        Assert.False(resumed.Playtested(1));
+    }
 }

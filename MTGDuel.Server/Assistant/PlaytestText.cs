@@ -120,6 +120,8 @@ public static class PlaytestText
 
     static string Target(SeatView view, TargetView t) =>
         t.Player is { } p ? view.Players.FirstOrDefault(x => x.Id == p)?.Name ?? $"player {p}"
+        // A target since gone from the game (a token): by the name it had.
+        : t.Object is { } gone && t.Gone is { } had && view.Objects.All(x => x.Id != gone) ? $"{had} #{gone} (gone)"
         : t.Object is { } o ? Name(view, o) + (view.Objects.FirstOrDefault(x => x.Id == o) is { Zone: not "Battlefield" } obj ? $" (in {obj.Zone})" : "")
         // A spell or ability on the stack by what it is (Stifle's choice read "stack item 20").
         : t.Ability is { } a ? view.Stack?.FirstOrDefault(x => x.Id == a) is { } item ? $"{item.SourceName ?? item.CardName}: {item.Text} (stack item {a})" : $"stack item {a}" : "?";

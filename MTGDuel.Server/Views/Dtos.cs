@@ -85,7 +85,8 @@ public sealed record ObjectView(
     // An emblem's ability as printed, shown beside its player (it has no card to look up).
     string Text = null);
 
-public sealed record TargetView(int? Object, int? Player, int? Ability = null);
+// Gone: the name a target object had, when it has since left the game (a token's target read "#122").
+public sealed record TargetView(int? Object, int? Player, int? Ability = null, string Gone = null);
 
 public sealed record StackItemView(int Id, int Controller, string Kind, int? Source, string SourceName, string CardName, string Text, IReadOnlyList<TargetView> Targets, int X);
 

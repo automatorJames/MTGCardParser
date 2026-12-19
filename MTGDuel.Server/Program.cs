@@ -62,6 +62,15 @@ app.Lifetime.ApplicationStarted.Register(() => Task.Run(() =>
     app.Services.GetRequiredService<DeckCatalog>();
     if (registry.Restore() is > 0 and var resumed)
         Console.WriteLine($"Resumed {resumed} match{(resumed == 1 ? "" : "es")} from {settings.MatchesFolder}");
+    // A resumed playtest is played as before: by its external playtester, seeing what its seat may see.
+    var assistantRegistry = app.Services.GetRequiredService<MTGDuel.Server.Assistant.AssistantRegistry>();
+    foreach (var resumedMatch in registry.All)
+        foreach (var seat in resumedMatch.PlaytestSeats)
+        {
+            if (resumedMatch.Human(seat) is { } human)
+                human.Stops.Settings = human.Stops.Settings with { AutoPassOwnSpells = false };
+            assistantRegistry.For(resumedMatch.Id, seat).Playtest("external");
+        }
 }));
 app.Lifetime.ApplicationStopping.Register(registry.FlushAll);
 
@@ -197,6 +206,7 @@ app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, strin
     if (mode == "external" && match.Human(seat) is { } human)
         human.Stops.Settings = human.Stops.Settings with { AutoPassOwnSpells = false };
     assistants.For(id, seat).Playtest(mode);
+    match.MarkPlaytested(seat, mode == "external");
     return Results.NoContent();
 });
 app.MapPost("/api/matches", (MTGDuel.Server.Play.MatchSetup setup, MatchRegistry matches) =>

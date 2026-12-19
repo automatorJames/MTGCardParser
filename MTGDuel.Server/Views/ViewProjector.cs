@@ -187,7 +187,8 @@ public static class ViewProjector
             hidden ? null : (spell ?? source)?.Card.Name,
             hidden ? null : (spell ?? source) is { } shown ? (shown.FrontFace ?? shown.OriginalCard ?? shown.Card).Name : null,
             text,
-            item.Targets.Select(Target).ToList(),
+            item.Targets.Select(x => x.Object is { } aimed && state.Object(aimed) is null && state.LastKnownOf(aimed) is { } known
+                ? Target(x) with { Gone = known.Card.Name } : Target(x)).ToList(),
             item.X);
     }
 

@@ -31,7 +31,10 @@ public sealed record SeatSetup(string Name, bool Human, Bots.BotSpec Bot, string
 /// <summary>A decision a bot made: the decision's number in the game's log, the prompt, the answer in words, and the plans a searching bot weighed (best first).</summary>
 public sealed record BotDecision(int Game, int Decision, int Turn, string Step, int Seat, string Kind, string Prompt, string Chosen, long Ms, IReadOnlyList<PlanScore> Plans);
 
-public sealed record MatchSetup(IReadOnlyList<SeatSetup> Seats, int BestOf = 1, int? ClockMinutes = null, int? Seed = null, bool Mulligans = true, int StartingLife = 20, bool Debug = false);
+// PlaytestSeats: the seats played by an external playtester, kept with the match so a resumed one is still played fairly
+// (after a restart its tools showed the whole game, the bot's hand and library by name).
+public sealed record MatchSetup(IReadOnlyList<SeatSetup> Seats, int BestOf = 1, int? ClockMinutes = null, int? Seed = null, bool Mulligans = true, int StartingLife = 20, bool Debug = false,
+    IReadOnlyList<int> PlaytestSeats = null);
 
 /// <summary>
 /// A match of one or three games between two seats. Runs on a thread of its own (the engine is synchronous: a human
@@ -43,7 +46,20 @@ public sealed class Match
     readonly DeckCatalog _catalog;
     readonly DuelSettings _settings;
     readonly IMatchSink _sink;
-    readonly MatchSetup _setup;
+    MatchSetup _setup;
+
+    /// <summary>Whether an external playtester plays this seat (kept across a restart).</summary>
+    public bool Playtested(int seat) => _setup.PlaytestSeats?.Contains(seat) == true;
+
+    /// <summary>The seats an external playtester plays.</summary>
+    public IReadOnlyList<int> PlaytestSeats => _setup.PlaytestSeats ?? [];
+
+    /// <summary>Notes a seat as played, or no longer played, by an external playtester; saved with the match as it goes.</summary>
+    public void MarkPlaytested(int seat, bool on)
+    {
+        _setup = _setup with { PlaytestSeats = on ? [.. PlaytestSeats.Where(x => x != seat), seat] : PlaytestSeats.Where(x => x != seat).ToList() };
+        Save(_writer?.Path);
+    }
     readonly Seat[] _seats;
     readonly DeckList[] _decks;
     readonly Dictionary<string, string>[] _printings;
