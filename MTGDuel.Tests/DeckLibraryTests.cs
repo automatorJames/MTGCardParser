@@ -179,10 +179,13 @@ public sealed class DeckLibraryTests(Corpus corpus, ITestOutputHelper output) : 
         Assert.Same(first, mine.All().Single());
         mine.Save("kept", new UserDeckInput("Kept", [new("Mountain", 20), new("Lightning Bolt", 5)], [], ""));
         Assert.Contains(mine.All().Single().Problems, x => x.Contains("Lightning Bolt"));
-        mine.Save(null, new UserDeckInput("Other", [new("Mountain", 1)], [], "", Tags: [DeckTags.HumanPlaytest]));
-        Assert.Equal([DeckTags.HumanPlaytest], mine.All().Single(x => x.Id == "other").Tags);
+        mine.Save(null, new UserDeckInput("Bots", [new("Mountain", 1)], [], "", Tags: [DeckTags.BotPlaytest]));
+        Assert.Equal(["kept"], mine.All(bots: false).Select(x => x.Id));
+        Assert.Equal(["bots", "kept"], mine.All().Select(x => x.Id).Order());
+        Assert.Equal(["kept"], mine.All(bots: false).Select(x => x.Id));
         Assert.True(mine.Delete("kept"));
-        Assert.Equal(["other"], mine.All().Select(x => x.Id));
+        Assert.Equal(["bots"], mine.All().Select(x => x.Id));
+        Assert.Empty(mine.All(bots: false));
     }
 
     [Fact]

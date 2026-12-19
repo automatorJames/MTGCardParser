@@ -73,7 +73,7 @@ app.Lifetime.ApplicationStarted.Register(() => Task.Run(() =>
         }
     // The saved decks' summaries, after the matches are back: building the card pool and checking every deck takes several
     // seconds, which the setup screen's first deck list would otherwise wait for.
-    app.Services.GetRequiredService<UserDecks>().All();
+    app.Services.GetRequiredService<UserDecks>().All(bots: false);
 }));
 app.Lifetime.ApplicationStopping.Register(registry.FlushAll);
 
@@ -103,7 +103,8 @@ app.MapGet("/api/bots", () => BotFactory.Kinds);
 
 // The deck builder: the pool of cards a deck may hold, the saved decks, and reading a pasted list.
 app.MapGet("/api/pool", (CardPool pool) => pool.View());
-app.MapGet("/api/mydecks", (UserDecks mine) => mine.All());
+// Without the bot playtests' decks unless ?bots=true.
+app.MapGet("/api/mydecks", (UserDecks mine, bool? bots) => mine.All(bots ?? false));
 app.MapGet("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Get(id) is { } deck ? Results.Ok(new { deck, problems = mine.Problems(deck) }) : Results.NotFound());
 app.MapPost("/api/mydecks", (UserDeckInput input, UserDecks mine) => SaveDeck(mine, null, input));
 app.MapPut("/api/mydecks/{id}", (string id, UserDeckInput input, UserDecks mine) => SaveDeck(mine, id, input));

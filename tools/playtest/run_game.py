@@ -66,7 +66,7 @@ def pick_decks(args):
         decks = [(d["id"], d) for d in call("GET", f"{args.duel}/api/library?{query}")
                  if d["mainCount"] >= 40 and not {"commander", "brawl"} & set(d["tags"])]
     else:
-        decks = [("my/" + d["id"], d) for d in call("GET", f"{args.duel}/api/mydecks") if not d["problems"] and d["mainCount"] >= 40]
+        decks = [("my/" + d["id"], d) for d in call("GET", f"{args.duel}/api/mydecks?bots=true") if not d["problems"] and d["mainCount"] >= 40]
     if len(decks) < 2:
         sys.exit("Fewer than two playable decks.")
     return random.choice(decks), random.choice(decks)

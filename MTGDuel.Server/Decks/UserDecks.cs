@@ -33,16 +33,18 @@ public sealed class UserDecks(string folder, CardPool pool, Printings printings 
 
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     readonly Lock _lock = new();
-    // Each deck file's summary, kept while the file and the card pool are unchanged: checking every card of a few hundred
-    // decks against the pool took most of a second each time the deck list was asked for.
-    readonly Dictionary<string, (DateTime Written, long Length, PoolView Pool, UserDeckSummary Summary)> _summaries = new(StringComparer.OrdinalIgnoreCase);
+    // Each deck file's summary (null until one is asked for) and whether it's a bot playtest deck, kept while the file and
+    // the card pool are unchanged: checking every card of a few hundred decks against the pool took most of a second each
+    // time the deck list was asked for.
+    readonly Dictionary<string, (DateTime Written, long Length, bool Bot, PoolView Pool, UserDeckSummary Summary)> _summaries = new(StringComparer.OrdinalIgnoreCase);
 
     public string Folder => folder;
 
     /// <summary>The deck library, whose decks a match plays as "lib/&lt;source&gt;/&lt;id&gt;" (none: they can't be played).</summary>
     public DeckLibrary Library { get; init; }
 
-    public IReadOnlyList<UserDeckSummary> All()
+    /// <summary>The saved decks, most recently changed first; without the bot playtests' (tagged <see cref="DeckTags.BotPlaytest"/>) unless <paramref name="bots"/>, and those aren't checked then.</summary>
+    public IReadOnlyList<UserDeckSummary> All(bool bots = true)
     {
         if (!Directory.Exists(folder))
             return [];
@@ -55,16 +57,25 @@ public sealed class UserDecks(string folder, CardPool pool, Printings printings 
             {
                 seen.Add(path);
                 var info = new FileInfo(path);
-                if (_summaries.TryGetValue(path, out var known) && known.Written == info.LastWriteTimeUtc && known.Length == info.Length && known.Pool == view)
+                var known = _summaries.TryGetValue(path, out var cached) && cached.Written == info.LastWriteTimeUtc && cached.Length == info.Length ? cached : default;
+                if (known.Written == default)
                 {
-                    summaries.Add(known.Summary);
-                    continue;
+                    if (Load(path) is not { } loaded)
+                        continue;
+                    known = (info.LastWriteTimeUtc, info.Length, TagsOf(loaded).Contains(DeckTags.BotPlaytest), null, null);
+                    if (bots || !known.Bot)
+                        known = known with { Pool = view, Summary = Summary(loaded) };
+                    _summaries[path] = known;
                 }
-                if (Load(path) is not { } deck)
+                if (known.Bot && !bots)
                     continue;
-                var summary = Summary(deck);
-                _summaries[path] = (info.LastWriteTimeUtc, info.Length, view, summary);
-                summaries.Add(summary);
+                if (known.Summary is null || known.Pool != view)
+                {
+                    if (Load(path) is not { } deck)
+                        continue;
+                    _summaries[path] = known = known with { Pool = view, Summary = Summary(deck) };
+                }
+                summaries.Add(known.Summary);
             }
             foreach (var gone in _summaries.Keys.Where(x => !seen.Contains(x)).ToList())
                 _summaries.Remove(gone);

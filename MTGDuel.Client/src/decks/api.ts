@@ -6,24 +6,12 @@ import type { Deck, DeckEntry } from './deck'
 export interface DeckSummary { id: string; name: string; mainCount: number; sideboardCount: number; colors: string[]; modifiedUtc: string; problems: string[]; set?: string | null; setName?: string | null; format?: string | null; tags?: string[] | null }
 
 /**
- * Which saved decks a list shows: the player's own playtesting decks (every deck not tagged for the bot playtests), the
- * decks the agents' bot playtests draw from (tagged `bot-playtest`, as imported net decks are), or all of them.
+ * Whether the deck lists show the decks the agents' bot playtests draw from (tagged `bot-playtest`, as imported net decks
+ * are): off, the server leaves them out of the list (and doesn't check them). Kept for the next visit.
  */
-export type DeckGroup = 'human' | 'bot' | 'all'
-export const DECK_GROUPS: { group: DeckGroup; label: string }[] = [
-  { group: 'human', label: 'Human playtesting' },
-  { group: 'bot', label: 'Bot playtesting' },
-  { group: 'all', label: 'All decks' },
-]
-const DECK_GROUP = 'mtgduel.deckGroup'
-export const isBotDeck = (d: DeckSummary) => d.tags?.includes('bot-playtest') ?? false
-export const inGroup = (group: DeckGroup) => (d: DeckSummary) => group === 'all' || (group === 'bot') === isBotDeck(d)
-/** The group last chosen (on the setup screen or in the deck builder), kept for the next visit. */
-export const savedDeckGroup = (): DeckGroup => {
-  const saved = localStorage.getItem(DECK_GROUP)
-  return saved === 'bot' || saved === 'all' ? saved : 'human'
-}
-export const saveDeckGroup = (group: DeckGroup) => localStorage.setItem(DECK_GROUP, group)
+const BOT_DECKS = 'mtgduel.showBotDecks'
+export const savedShowBotDecks = () => localStorage.getItem(BOT_DECKS) === 'true'
+export const saveShowBotDecks = (show: boolean) => localStorage.setItem(BOT_DECKS, String(show))
 
 interface SavedDeck { id: string; name: string; main: DeckEntry[]; sideboard: DeckEntry[]; notes: string }
 
@@ -38,7 +26,8 @@ async function json<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export const listDecks = () => fetch('/api/mydecks').then((x) => json<DeckSummary[]>(x))
+/** The saved decks; the bot playtests' too when `bots`. */
+export const listDecks = (bots = false) => fetch(`/api/mydecks${bots ? '?bots=true' : ''}`).then((x) => json<DeckSummary[]>(x))
 
 export async function getDeck(id: string): Promise<{ deck: Deck; problems: string[] }> {
   const { deck, problems } = await json<{ deck: SavedDeck; problems: string[] }>(await fetch(`/api/mydecks/${encodeURIComponent(id)}`))

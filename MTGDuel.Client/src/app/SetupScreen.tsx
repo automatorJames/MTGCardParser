@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, hubConnection, prefetchCards } from '../duel'
 import type { DeckEntry } from '../duel'
-import { DECK_GROUPS, getDeck, inGroup, listDecks, saveDeckGroup, savedDeckGroup, type DeckGroup, type DeckSummary as MyDeck } from '../decks/api'
+import { getDeck, listDecks, saveShowBotDecks, savedShowBotDecks, type DeckSummary as MyDeck } from '../decks/api'
 
 interface DeckList { id: string; format: string; archetype: string; source: string | null; main: DeckEntry[]; sideboard: DeckEntry[]; missing: string[]; mainCount: number; playable: boolean }
 interface BotSetting { key: string; label: string; type: 'int' | 'real' | 'bool'; default: number | boolean; help?: string }
@@ -43,20 +43,21 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
   const [error, setError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [hover, setHover] = useState<string | null>(null)
-  // Which decks the pickers show (and a random deck is drawn from): the player's playtesting decks, the bot playtests', or all.
-  const [group, setGroup] = useState<DeckGroup>(savedDeckGroup)
-  useEffect(() => saveDeckGroup(group), [group])
+  // Whether the pickers show (and a random deck may be drawn from) the bot playtests' decks too: loaded only then.
+  const [botDecks, setBotDecks] = useState(savedShowBotDecks)
 
   useEffect(() => {
     fetch('/api/bots').then((x) => x.json()).then(setBots).catch(() => {})
-    listDecks().then(setMine).catch((e) => setError(`Can't reach the duel server: ${e}`))
   }, [])
+  useEffect(() => {
+    saveShowBotDecks(botDecks)
+    listDecks(botDecks).then(setMine).catch((e) => setError(`Can't reach the duel server: ${e}`))
+  }, [botDecks])
   useEffect(() => { localStorage.setItem(SAVED, JSON.stringify(setup)) }, [setup])
 
   // A debug match plays any deck: limits aren't enforced, and cards the engine can't run are left out.
   const debug = setup.debug ?? false
-  const allDecks = mine ?? []
-  const decks = allDecks.filter(inGroup(group))
+  const decks = mine ?? []
   const playable = decks.filter((x) => x.problems.length === 0)
   const bot = bots.find((x) => x.kind === setup.botKind)
   const update = (patch: Partial<Setup>) => setSetup((s) => ({ ...s, ...patch }))
@@ -97,8 +98,8 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
       default: {
         if (mine === null) return "The decks haven't loaded (is the duel server running?)."
         if (!c.myDeckId) return `Choose a deck for ${whose} deck.`
-        const deck = allDecks.find((x) => x.id === c.myDeckId)
-        if (!deck) return `${whose[0].toUpperCase() + whose.slice(1)} saved deck isn't there any more (deleted or renamed): choose another.`
+        const deck = decks.find((x) => x.id === c.myDeckId)
+        if (!deck) return `${whose[0].toUpperCase() + whose.slice(1)} saved deck isn't in the list (deleted, renamed, or a bot playtest deck while those are hidden): choose another.`
         if (deck.problems.length > 0 && !debug)
           return `${whose[0].toUpperCase() + whose.slice(1)} deck, ${deck.name}, can't be played outside debug mode:\n${deck.problems.map((p) => `• ${p}`).join('\n')}\nFix it in the deck builder, or tick Debug mode to play it anyway.`
         return null
@@ -115,15 +116,11 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
     <div className="setup">
       <h1>Duel</h1>
       <div className="setup-columns">
-        <DeckPicker title="Your deck" mine={decks} anySaved={allDecks.length > 0} debug={debug} random={random ? randomPool.length : null} choice={setup.you} onChange={(you) => update({ you })} onHover={setHover} onDecks={onDecks} />
-        <DeckPicker title="Bot's deck" mine={decks} anySaved={allDecks.length > 0} debug={debug} random={random ? randomPool.length : null} choice={setup.bot} onChange={(b) => update({ bot: b })} onHover={setHover} onDecks={onDecks} />
+        <DeckPicker title="Your deck" mine={decks} debug={debug} random={random ? randomPool.length : null} choice={setup.you} onChange={(you) => update({ you })} onHover={setHover} onDecks={onDecks} />
+        <DeckPicker title="Bot's deck" mine={decks} debug={debug} random={random ? randomPool.length : null} choice={setup.bot} onChange={(b) => update({ bot: b })} onHover={setHover} onDecks={onDecks} />
         <div className="setup-panel">
           <h2>Match</h2>
-          <label title="Which saved decks the deck lists show, and a random deck is drawn from: your own playtesting decks, or those the bot playtests play (decks tagged bot-playtest, as imported net decks are)">Decks
-            <select value={group} onChange={(e) => setGroup(e.target.value as DeckGroup)}>
-              {DECK_GROUPS.map((g) => <option key={g.group} value={g.group}>{g.label} ({allDecks.filter(inGroup(g.group)).length})</option>)}
-            </select>
-          </label>
+          <label title="Also list the decks the bot playtests play (tagged bot-playtest, as imported net decks are); a random deck may then be one of them"><span><input type="checkbox" checked={botDecks} onChange={(e) => setBotDecks(e.target.checked)} /> Show bot playtest decks</span></label>
           <label>Your name <input value={setup.name} onChange={(e) => update({ name: e.target.value })} /></label>
           <label>Bot
             <select value={setup.botKind} onChange={(e) => update({ botKind: e.target.value, botSettings: {} })}>
@@ -177,7 +174,7 @@ type SortKey = 'name' | 'modified' | 'cards' | 'set'
 const SORT = 'mtgduel.deckSort'
 
 /** `random`: the seat gets a random deck from that many, so what's chosen here isn't used (null: it is). */
-function DeckPicker({ title, mine, anySaved, debug, random, choice, onChange, onHover, onDecks }: { title: string; mine: MyDeck[]; anySaved: boolean; debug: boolean; random: number | null; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: (deckId?: string) => void }) {
+function DeckPicker({ title, mine, debug, random, choice, onChange, onHover, onDecks }: { title: string; mine: MyDeck[]; debug: boolean; random: number | null; choice: SeatChoice; onChange: (c: SeatChoice) => void; onHover: (name: string | null) => void; onDecks: (deckId?: string) => void }) {
   const source = sourceOf(choice)
   const setSource = (s: DeckSource) => onChange({ ...choice, source: s, usePasted: s === 'paste' })
   const [list, setList] = useState<DeckList | null>(null)
@@ -233,7 +230,7 @@ function DeckPicker({ title, mine, anySaved, debug, random, choice, onChange, on
       </div>
       {source === 'mine' ? (
         mine.length === 0 ? (
-          <div className="hint">{anySaved ? 'No decks in this group (Decks, on the right).' : 'No saved decks yet.'} <button className="link" onClick={() => onDecks()}>Build one</button></div>
+          <div className="hint">No saved decks yet. <button className="link" onClick={() => onDecks()}>Build one</button></div>
         ) : (
           // Double-clicking a deck opens it in the deck builder.
           <div className="deck-table-wrap">
