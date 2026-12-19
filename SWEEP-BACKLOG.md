@@ -9,13 +9,13 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | Cards | From | Gap | Root fix |
 |---|---|---|---|
 | ~938 (verify) | r981 | A trigger not about itself that acts on "this" (+1/+1 counters, untap, animate, grant) still affects a new object after the source blinked (rule 400.7); the guard is read only by Pump and BecomesAspect | `Resolver.Objects` `case Self` returns nothing once the source has left; activated abilities record the source's zone-change count |
-| 184 | r926 | The bot keeps its last land for a graveyard card only for plain-mana flashback; unearth, disturb, escape, embalm, retrace, scavenge and jump-start are missed | `Restraint.HoldLastLand` |
+| ~~184~~ | ~~r926~~ | ~~The bot keeps its last land for a graveyard card only for plain-mana flashback; unearth, disturb, escape, embalm, retrace, scavenge and jump-start are missed~~ | done r990 |
 | 65 | r946 | Token ability text: only Treasure, Food and Clue are noted; Blood, Lander, Mutagen, Gold and Shard show effect kinds | `PredefinedTokens.Abilities` registers reminder text |
 | 59 | r920 | An activated ability under a flavor word gets no printed text | `CardDefinition.cs` ~428: use the recursive `Unlabeled` |
 | 52 | r963/968 | Override lines skip the InterveningIf pass, so their triggers have no `If`; 11 of them are `Sequence[Conditional, …]`, which `Game.InterveningIf` also rejects | `CorpusLowering.cs` ~226: run `InterveningIf.Restore` and `TokenAbilities.Restore` on overrides |
 | 37 | r936 | The Skirk Prospector stop only knows sacrifice-another costs; tap-another, discard, mill and exile mana costs still auto-pass | a ManaPayment "spendable" check used by `Stops.ManaOnlyByHand` |
 | 37 | r982 | As-enters choices other than single card name, color or creature type (opponent, basic land type, odd/even, card type, number) run after entry | `Game.MoveToZone`: every as-enters choice before entry |
-| 23 | r902 | `Restraint.Pointless` lets the bot pay life for mana that just empties ("{T}, pay 1 life: add …") | `Pointless`: any life-costing mana ability alone is pointless |
+| ~~23~~ | ~~r902~~ | ~~`Restraint.Pointless` lets the bot pay life for mana that just empties ("{T}, pay 1 life: add …")~~ | done r990 |
 | 22 | r929 | "Sacrifice it unless you pay …" on entering: `ArrivesToDie` only handles paying total power | check whether the unless-payment can be paid at all |
 | ~35 | r918/944/946/947/963/965/971 | Mana sources auto-pay misses (counter removal for a single color, "for each" filters, depletion lands, any-color sacrifice, pay-life without a tap, Gilded Goose-like costs) | one general branch in `ManaPayment.CostlySources`/`FilterSources`/`Sources` |
 | 10 | r963/968 | `InterveningIf.Lift` doesn't unwrap FlavorAbility | add the case |
@@ -39,4 +39,5 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 
 ## Done
 
+- r990: `HoldLastLand` reads every graveyard keyword's cost (and retrace-style casts at the card's own cost, and graveyard abilities' mana); `Pointless` stops standalone pay-life mana (Mana Confluence and the like).
 - r989: "search for an X card or a Y card" lowered as one union (8 cards; override 663's Armadillo line retired).

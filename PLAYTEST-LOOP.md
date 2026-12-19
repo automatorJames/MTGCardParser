@@ -1,6 +1,6 @@
 # Playtest-driven engine rounds: how to continue
 
-**Round 989 is complete. Start batch 989 for engine round 990.** All five batch 988 games finished and their three reports were handled. Between batches, work SWEEP-BACKLOG.md (the retroactive sibling sweep), biggest gaps first; round 990 is also a checkpoint. The next checkpoint is round 990 against round 980. See HANDOFF.md line 3 for the history.
+**Round 990 is complete. Start batch 990 for engine round 991.** All five batch 989 games finished and their one report was handled. Between batches, keep working SWEEP-BACKLOG.md (the retroactive sibling sweep), biggest gaps first; verify the r981 ~938-card claim before fixing it. The next checkpoint is round 1000 against round 990. See HANDOFF.md line 3 for the history.
 
 ## The loop
 
@@ -12,12 +12,12 @@
    - Confirm against the card's lowered IR: `grep -m1 '"Name":"Card"' C:/Users/James/source/forge-study/lower-r15/rules.jsonl`.
    - Agents' unfiled "suspicions" are worth a look too. Several real bugs came from them, and from reading the logs yourself.
    - Leave genuine judgement calls open (close strategic choices, "maybe it wanted to re-trigger X").
-4. **Fix the reports as round N** (next: 990). Each fix gets a test in `MTGEngine.Tests/EngineRoundNineHundredNinetyTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredEightyNineTests.cs`.
+4. **Fix the reports as round N** (next: 991). Each fix gets a test in `MTGEngine.Tests/EngineRoundNineHundredNinetyOneTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredNinetyTests.cs`.
    - Cards a test needs must be in the fixture set: `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/add_test_cards.py C:/Users/James/source/forge-study/lower-r15/rules.jsonl "Card A" "Card B"`. It rewrites the whole `MTGEngine.Tests/Cards/cards.jsonl`; always feed it lower-r15.
    - Prove a test catches the bug: revert the fix temporarily, watch it fail, then restore.
    - **Sibling sweep (every fix).** Fix the pattern, not the card. Query `lower-r15/rules.jsonl` with a short Python script for other cards with the same IR shape or wording (the same node and fields, the same phrase in `Text`), and check that the fix covers them; add one sibling to the test when it's cheap. Fix the root cause where it breaks (the lowering, the resolver), not a fallback where it's consumed. An IR bug with more than a couple of siblings gets a lowering fix, not an override; a bot rule should read the effect's shape, not one card's situation. Say in the commit message how many siblings the fix covers, and list any left unfixed under "Open items carried over".
-   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundNineHundredNinety"`.
-   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,119 / 205 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
+   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundNineHundredNinetyOne"`.
+   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,123 / 205 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
 5. **Wait until every game in the batch has reported**, then commit and publish:
    - Append a "; round N: …" clause to the long sentence on **line 3 of HANDOFF.md**. Write it in the same plain style: the rule as it now works, then the card in parentheses.
    - Commit straight to master with a one-paragraph, unwrapped message: `Engine round N, from Sonnet subagent playtests: … (X tests)`. Push.
@@ -25,17 +25,17 @@
    - Mark each fixed report: set only `status` = `"addressed"` and `updatedUtc` (ISO UTC, `Z`). Use Python `json.dump(..., indent=2, ensure_ascii=False)`.
 6. Start the next batch (seed + 1) and repeat.
 
-## Checkpoints (rounds ending in 0; next: 990, diff against r980)
+## Checkpoints (rounds ending in 0; next: 1000, diff against r990)
 
 With `L=C:/Users/James/source/forge-study/lower-r15`, run these one at a time:
 ```
-bash tools/verify.sh --lower > $L/verify-r990.txt
+bash tools/verify.sh --lower > $L/verify-r1000.txt
 dotnet build ConsoleUtility -c Release
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll abilitycheck $L/rules.jsonl $L/abilitycheck-r990.txt
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-r990.txt
-dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-frugal-r990.txt frugal
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll abilitycheck $L/rules.jsonl $L/abilitycheck-r1000.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-r1000.txt
+dotnet ConsoleUtility/bin/Release/net10.0/ConsoleUtility.dll castcheck $L/rules.jsonl $L/castcheck-frugal-r1000.txt frugal
 ```
-Compare each with its `-r980` counterpart, and look into any regressions.
+Compare each with its `-r990` counterpart, and look into any regressions.
 
 ## Where fixes usually go
 

@@ -57,6 +57,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseOne name when nameCards && (name.Prompt.EndsWith("CardName") || name.AnyName is not null) && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
             ChooseOne color when color.Prompt == "Choose a Color" => DecisionResponse.Choose(ShieldColor(state, color) ?? DeckColor(state, color)),
             ChooseOne guard when guard.Prompt == "Choose what to have protection from" => DecisionResponse.Choose(GuardAgainst(state, guard)),
+            // "Tap or untap target creature" (Bounding Krasis): the opponent's is tapped, its own untapped; not an opponent's
+            // untapped creature untapped, which does nothing.
+            ChooseOne { Subject: { } subject, Options: ["Tap", "Untap"] } when state.Object(subject) is { } it => DecisionResponse.Choose(it.Controller == decision.Player ? 1 : 0),
             ChooseOne cost when cost.Prompt == "Choose a cost to pay" && cost.Options.Count > 1 => DecisionResponse.Choose(CheapestCost(state, cost)),
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
             // first, as the engine stacked them before it asked; a random order might undo a pump before a fight.

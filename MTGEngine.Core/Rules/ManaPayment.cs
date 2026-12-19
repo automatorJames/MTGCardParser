@@ -951,7 +951,7 @@ public static class ManaPayment
             plan.Add((sources[index], sources[index].Options[0]));
         }
         if (cost.Snow == 0)
-            Diversify(plan, sources, pool, cost, purpose, Wanted(state, player, purpose?.Spell?.Id));
+            Diversify(plan, sources, pool, cost, purpose, Wanted(state, player, purpose?.Spell?.Id), HandCosts(state, player, purpose?.Spell?.Id));
         return plan.ToImmutableList();
     }
 
@@ -1120,7 +1120,7 @@ public static class ManaPayment
     /// {2}{w} with two Plains and the Island, leaving a Plains, rather than leaving the Island for the same one color untapped. Sources that cost life,
     /// set something off, convoke or delve, and the permanent whose ability is being paid for, aren't swapped in.
     /// </summary>
-    static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose, IReadOnlyDictionary<Color, (int Most, int Total)> wanted)
+    static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose, IReadOnlyDictionary<Color, (int Most, int Total)> wanted, IReadOnlyList<ManaCost> hand = null)
     {
         // (Not one that costs a card or a permanent: Simian Spirit Guide was exiled to keep a Steam Vents untapped for its colors.)
         static bool Plain(Source x) => x.Total == 1 && !x.Snow && !x.Delve && !x.Convoke && x.LifeCost == 0 && x.Mixed.IsDefault && x.Extra.IsDefault
@@ -1133,7 +1133,7 @@ public static class ManaPayment
                     made = mana is { } c ? made.Add(c) : made.AddColorless();
             return made.Pay(cost) is not null;
         }
-        (int Wanted, int Colors, int Reach, int Spread, int WantedAll, int Spent, int SpentSpread) Left(List<(Source Source, Color? Color)> candidate)
+        (int Castable, int Wanted, int Colors, int Reach, int Spread, int WantedAll, int Spent, int SpentSpread) Left(List<(Source Source, Color? Color)> candidate)
         {
             var tapped = candidate.Select(x => x.Source.Id).ToHashSet();
             var left = sources.Where(x => !tapped.Contains(x.Id) && !x.Convoke && !x.Delve).ToList();
@@ -1147,7 +1147,10 @@ public static class ManaPayment
             var keptAll = wanted.Sum(w => Math.Min(w.Value.Total, left.Count(x => x.Options.Contains(w.Key))));
             // A source that makes more colors kept over one that makes fewer (a Plains taps before Neglected Manor's {w} or
             // {b}): what's left reaches the colors more often, before the counts are compared for evenness.
-            return (kept, counts.Count(x => x > 0), counts.Sum(), -counts.Sum(x => x * x), keptAll, spent.Count(x => x > 0), -spent.Sum(x => x * x));
+            // First of all, the cards in hand what's left could cast now: Carrier Thrall's {1}{b} paid with two Swamps, leaving
+            // the Forest for Blisterpod's {g}, not with a Swamp and the Forest, leaving a Swamp for nothing.
+            var castable = hand?.Count(c => Covers(left, c)) ?? 0;
+            return (castable, kept, counts.Count(x => x > 0), counts.Sum(), -counts.Sum(x => x * x), keptAll, spent.Count(x => x > 0), -spent.Sum(x => x * x));
         }
         if (!Pays(plan))
             return;
@@ -1177,6 +1180,34 @@ public static class ManaPayment
             plan.Clear();
             plan.AddRange(better);
         }
+    }
+
+    /// <summary>The mana costs of the cards in <paramref name="player"/>'s hand but the one being paid for, but lands' and X costs.</summary>
+    static IReadOnlyList<ManaCost> HandCosts(GameState state, PlayerId player, ObjectId? paying) =>
+        [.. state.InZone(Zone.Hand, player).Where(x => x.Id != paying && !x.Card.IsLand && x.Card.ManaCost is { X: 0 }).Select(x => x.Card.ManaCost)];
+
+    /// <summary>Whether one mana from each of <paramref name="left"/> pays <paramref name="cost"/>'s colored symbols and its value (hybrid as generic).</summary>
+    static bool Covers(List<Source> left, ManaCost cost)
+    {
+        if (left.Count < cost.ManaValue || cost.ManaValue == 0)
+            return false;
+        var needs = cost.Colored.SelectMany(x => Enumerable.Repeat(x.Key, x.Value)).ToList();
+        var used = new bool[left.Count];
+        bool Assign(int i)
+        {
+            if (i == needs.Count)
+                return true;
+            for (var j = 0; j < left.Count; j++)
+                if (!used[j] && left[j].Options.Contains(needs[i]))
+                {
+                    used[j] = true;
+                    if (Assign(i + 1))
+                        return true;
+                    used[j] = false;
+                }
+            return false;
+        }
+        return needs.Count <= left.Count && Assign(0);
     }
 
     /// <summary>

@@ -1295,7 +1295,10 @@ public static class Interpreter
                     if (obj is null)
                         continue;
                     var options = ImmutableList.Create("Tap", "Untap");
-                    if (game.Decide(new ChooseOne(ctx.Controller, $"Tap or untap {obj.Card.Name}?", options)).Index == 0)
+                    var tap = game.Decide(new ChooseOne(ctx.Controller, $"Tap or untap {obj.Card.Name}?", options) { Subject = id }).Index == 0;
+                    // Said in the log either way: untapping an untapped creature leaves no other trace.
+                    game.Emit(new ChoiceMade(ctx.Controller, "tap or untap", tap ? "tap" : "untap", $"Tap or untap {obj.Card.Name}?"));
+                    if (tap)
                         game.Tap(id);
                     else
                         game.Untap(id);

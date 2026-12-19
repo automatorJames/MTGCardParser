@@ -65,6 +65,9 @@ public sealed record ChooseOne(PlayerId Player, string Prompt, ImmutableList<str
     public ImmutableList<MTGRulesIR.Model.Effect> Modes { get; init; }
 
     public ObjectId? ModeSource { get; init; }
+
+    /// <summary>The object the choice is about ("tap or untap target creature": the creature), where there's one.</summary>
+    public ObjectId? Subject { get; init; }
 }
 
 /// <summary>A number: X, or how much to pay.</summary>

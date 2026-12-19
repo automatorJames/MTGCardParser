@@ -269,15 +269,28 @@ public static class Restraint
         // Nor while it could still draw something it couldn't cast: a player knows their own deck (three Plains left by Pox,
         // Eternal Dragon's seven mana still in the library).
         var costliest = state.Player(me).Library.Select(state.Object).Where(x => x is { Card.IsLand: false }).Select(x => x.Card.ManaCost.ManaValue).DefaultIfEmpty(0).Max();
-        // Nor while a card in its graveyard could be cast again for more (Reckless Charge's flashback {2}{r}).
-        var flashback = state.Player(me).Graveyard.Select(state.Object).Where(x => x is not null)
-            .SelectMany(x => x.Card.Abilities.OfType<KeywordLine>().SelectMany(k => k.Keywords))
-            .Where(k => k.Keyword == "Flashback" && k.Cost is PayMana).Select(k => ManaCost.Parse(string.Concat(((PayMana)k.Cost).Symbols)).ManaValue)
-            .DefaultIfEmpty(0).Max();
+        // Nor while a card in its graveyard could be cast or used again for more: Reckless Charge's flashback {2}{r}, an unearth,
+        // escape, embalm or disturb cost, retrace or jump-start at the card's own cost, an ability that works from there.
+        var flashback = state.Player(me).Graveyard.Select(state.Object).Where(x => x is not null).Select(GraveyardMana).DefaultIfEmpty(0).Max();
         // And with two lands to spare while it has few: a land more is a second spell in a turn (two Mountains and a deck of
         // one- and two-drops). With six or more, enough for the costliest is enough (eight lands, Shroudstomper's seven the
         // most it could draw): the land is played when there's something to spend it on, and the opponent sees a card in hand.
         return lands >= Math.Max(MostManaWanted(state, me), Math.Max(costliest, flashback)) + (lands >= 6 ? 0 : 2);
+    }
+
+    static readonly HashSet<string> _fromTheGraveyard = ["Flashback", "Escape", "Unearth", "Embalm", "Eternalize", "Disturb", "Scavenge", "Encore", "Harmonize"];
+    static readonly HashSet<string> _atItsOwnCost = ["Retrace", "JumpStart", "Aftermath", "Mayhem"];
+
+    /// <summary>The most mana a card in the graveyard asks to be used from there: its keyword's cost, its own cost to cast again, an ability's mana.</summary>
+    static int GraveyardMana(GameObject card)
+    {
+        static int Of(MTGRulesIR.Model.Cost cost) => cost is PayMana mana ? ManaCost.Parse(string.Concat(mana.Symbols)).ManaValue : 0;
+        var most = 0;
+        foreach (var keyword in card.Card.Abilities.OfType<KeywordLine>().SelectMany(k => k.Keywords))
+            most = Math.Max(most, _fromTheGraveyard.Contains(keyword.Keyword) ? Of(keyword.Cost) : _atItsOwnCost.Contains(keyword.Keyword) ? card.Card.ManaCost.ManaValue : 0);
+        foreach (var ability in card.Card.Abilities.OfType<ZoneAbility>().Where(x => x.Zone == Zone.Graveyard))
+            most = Math.Max(most, ability.Ability.Costs.Sum(Of));
+        return most;
     }
 
     /// <summary>
@@ -537,10 +550,11 @@ public static class Restraint
         // its beginning of combat with nothing to cast). Payment taps it when there's something to pay for.
         if (abilities[action.Index] is ActivatedAbility { Costs: [TapSelf] } && effect is Sequence { Steps: [AddMana, _, ..] steps } && steps.Skip(1).All(x => x is DealDamage or LoseLife))
             return true;
-        // Sacrificing a permanent for mana on its own (Eldrazi Spawn, Treasure, Lotus Petal) when auto-payment already
-        // spends it for any spell that needs the mana: activating it standalone just throws away the permanent.
-        if (effect is AddMana && ability.Costs.Any(c => c is ActionCost { Action: Sacrifice { Objects: null or Self } })
-            && ManaPayment.Sources(state, me, spending: true).Any(s => s.Id == source.Id && s.AbilityIndex == action.Index))
+        // Sacrificing a permanent or paying life for mana on its own (Eldrazi Spawn, Treasure, Lotus Petal; Mana Confluence, Horizon
+        // Canopy) when auto-payment already spends it for any spell that needs the mana: activating it standalone just throws
+        // away the permanent or the life.
+        if (effect is AddMana && ability.Costs.Any(c => c is ActionCost { Action: Sacrifice { Objects: null or Self } } || c is PayLife or ActionCost { Action: PayCost { Cost: PayLife } })
+            && ManaPayment.Sources(state, me, spending: true).Any(s => s.Id == source.Id && (s.AbilityIndex == action.Index || s.AbilityIndex < 0)))
             return true;
         var first = effect is Sequence { Steps: [var step, ..] } ? step : effect;
         if (first is Animate { Objects: Self, Types: { } types } && types.Contains("Creature"))
