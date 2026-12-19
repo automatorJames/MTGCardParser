@@ -45,12 +45,14 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~1+~~ | ~~r998~~ | ~~A token's quoted mana ability labelled "sacrifice: AddMana" (Eldrazi Scion from Eldrazi Skyspawner)~~ | done r1007 (Interpreter.Describe puts a granted AddMana in words; Goldspan Dragon's Treasures too) |
 | ~~1~~ | ~~b1007~~ | ~~A Hullbreaker Horror trigger's stack line read "targeting #122" without a name once its token target had left~~ | done r1011 (the target's last known name, marked gone) |
 | 1 | b1011 | Nahiri, the Harbinger's -2 prompt reads "Choose an enchantment tapped permanent to exile" (an "or" of an enchantment and a tapped artifact or creature, worded as one) | the target prompt's wording of an either-kind filter |
-| 1 | b1010 | Smokebraider's Elemental-only mana went unused while four lands paid for Soul Snuffers (restricted mana that qualifies could be spent first) | `ManaPayment` source order |
+| ~~1~~ | ~~b1010~~ | ~~Smokebraider's Elemental-only mana went unused while four lands paid for Soul Snuffers (restricted mana that qualifies could be spent first)~~ | done r1013 (qualifying restricted mana is spent first) |
 | 1 | b1006 | Hollow One's {3} paid with Savannah and two of Black Lotus's three mana (not reproduced on a bare board: Lotus alone pays; the game's cost reduction may matter) | `ManaPayment` spare-mana pass |
 | ~~1~~ | ~~r999~~ | ~~Runeforge Champion's search shuffles twice and moves the found card hand to hand~~ | done r1008 (a move of "those" after a bare search is its placement, a shuffle after it its ending: Bribery, Acquire, Tithe and 64 more) |
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1013: an optional "sacrifice three …" can't be done in part (Scavenger's Talent; Leviathan, Prowling Pangolin, Giant Opportunity, Rakdos, Patron of Chaos), and restricted mana a spell may spend is spent first (Smokebraider), unless that taps a creature for a single mana.
 
 - r1012: "it" after a card is put onto the battlefield is the permanent (Nahiri, the Harbinger's -8 gave no haste and never returned the card; 35 cards share the shape, Zirilan of the Claw, Impromptu Raid, Treacherous Urge among them), a granted "you may cast this card from exile" is a permission (Lukka, Coppercoat Outcast; Kethis, Monk Class, Wrenn and Realmbreaker, Case of the Uneaten Feast), and "whenever you play a land from exile" triggers (Pia Nalaar, Consul of Revival; Rocco, Gwen Stacy).
 

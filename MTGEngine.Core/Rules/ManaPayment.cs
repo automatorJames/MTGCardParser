@@ -119,7 +119,7 @@ public static class ManaPayment
             // tapped for a {r} spell with six Mountains untapped, the pump was gone for the turn.
             || a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).OfType<AddMana>().Any());
 
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false, ImmutableArray<ObjectId> Tapping = default)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false, ImmutableArray<ObjectId> Tapping = default, bool Restricted = false)
     {
         // TapPain: what its own "whenever this land becomes tapped, it deals 1 damage to you" costs (City of Brass); Animated: a creature, a land that's one now (Faerie Conclave) or one given a mana ability (a 3/3 under Enduring Vitality, tapped ahead of two untapped lands): better left to attack or block.
         // Untapped: its ability doesn't tap it ("put a -0/-1 counter on this creature: add {g}", Wall of Roots); AbilityIndex is that ability's, for its once-each-turn limit.
@@ -468,6 +468,9 @@ public static class ManaPayment
             List<Color?> options = [];
             List<(Color?, IReadOnlyList<Effect>)> painful = [];
             var amount = 1;
+            // Mana only some spells may spend, and this one may (Smokebraider's, for an Elemental): spent before mana any spell could,
+            // unless that taps a creature for a single mana (Creeping Peeper waits for the lands, to stay free to attack).
+            var restrictedFits = false;
             List<Color?> mixed = null;
 
             // A basic land type's mana ability, unless it lost all its abilities.
@@ -506,6 +509,7 @@ public static class ManaPayment
                 {
                     if (!Allows(within, purpose, state, obj))
                         continue;
+                    restrictedFits = purpose is not null;
                     effect = restricted;
                 }
                 IReadOnlyList<Effect> rider = null;
@@ -529,6 +533,7 @@ public static class ManaPayment
                 {
                     if (!Allows(restriction, purpose, state, obj))
                         continue;
+                    restrictedFits = purpose is not null;
                     after++;
                 }
                 if (after < traits.Abilities.Count && traits.Abilities[after] is ActivationLimits { Timings: var manaTimings }
@@ -624,9 +629,9 @@ public static class ManaPayment
                 options.AddRange(Colors.All.Select(x => (Color?)x));
             var extra = manaTriggers && (options.Count > 0 || mixed is not null) ? TriggeredExtra(state, obj, player, mixed is null ? options.Distinct().ToList() : mixed.Distinct().ToList()) : default;
             if (options.Count > 0)
-                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature));
+                sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits));
             else if (mixed is not null)
-                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature));
+                sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits));
         }
 
         if (spending)
@@ -983,7 +988,7 @@ public static class ManaPayment
         // cards that do something from there (flashback, escape, unearth) are kept behind the lands.
         // Mana creatures (Creeping Peeper, Llanowar Elves) go after painless lands so they stay untapped to attack or block.
         // A sacrifice or a creature before snow, though: a Treasure was spent on Negate with two Snow-Covered Islands untapped.
-        sources = sources.OrderBy(x => x.Costly).ThenBy(x => x.Animated).ThenBy(x => x.Snow).ThenBy(x => !x.Delve ? 1 : WorksFromTheGraveyard(state, x.Id) ? 2 : 0).ThenBy(x => purpose?.Activating?.Id == x.Id)
+        sources = sources.OrderBy(x => !(x.Restricted && (!x.Animated || x.Total > 1))).ThenBy(x => x.Costly).ThenBy(x => x.Animated).ThenBy(x => x.Snow).ThenBy(x => !x.Delve ? 1 : WorksFromTheGraveyard(state, x.Id) ? 2 : 0).ThenBy(x => purpose?.Activating?.Id == x.Id)
             .ThenBy(Hurts).ThenBy(x => state.Object(x.Id) is { } obj && Characteristics.Of(state, obj).IsCreature).ThenBy(x => CreatureLand(state, x.Id)).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
             return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;

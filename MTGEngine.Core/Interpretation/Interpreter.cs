@@ -5674,10 +5674,15 @@ public static class Interpreter
 
     /// <summary>Whether an exile of a stated number of cards ("and four cards named {this} from your graveyard") finds that many: each counted part of it.</summary>
     static bool ExiledInFull(Effect effect, EffectContext ctx) =>
-        effect is not Exile { Objects: var objects }
+        // "You may sacrifice three other nonland permanents. If you do, …" (Scavenger's Talent) with two: it can't be done, nor
+        // done in part (it sacrificed the two, once itself among them, and returned a creature each time).
+        (effect is not Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 0 } many, UpTo: false } sacrificed } sacrifice
+            || Resolver.Players(sacrifice.Player ?? new PlayerSelector(PlayerKind.You), ctx) is var givers
+                && Resolver.Objects(sacrificed with { Quantifier = Quantifier.All, Count = null }, ctx).Count(id => ctx.Game.State.Object(id) is { Zone: Zone.Battlefield } it && givers.Contains(it.Controller)) >= many.Value)
+        && (effect is not Exile { Objects: var objects }
         || (objects is Union { Conjunction: Connective.And } parts ? parts.Members : [objects]).All(part =>
             part is not ObjectSelector { Quantifier: Quantifier.Count, Count: Fixed { Value: > 0 } wanted, UpTo: false } counted
-            || Resolver.Objects(counted with { Quantifier = Quantifier.All, Count = null }, ctx).Count >= wanted.Value);
+            || Resolver.Objects(counted with { Quantifier = Quantifier.All, Count = null }, ctx).Count >= wanted.Value));
 
     /// <summary>The choice "choose a counter on target permanent" makes, and the kind it's recorded as on the source.</summary>
     public const string ChosenCounterKind = "CounterKind";
