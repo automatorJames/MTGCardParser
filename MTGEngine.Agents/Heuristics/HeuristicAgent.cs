@@ -56,8 +56,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // Torment of Scarabs: at comfortable life with no redundant land to discard, take 3 life rather than sacrifice a creature.
             YesNo pay when pay.Prompt.StartsWith("Pay ", StringComparison.OrdinalIgnoreCase) && PreferLifeOverTorment(state, decision.Player) => new DecisionResponse(Yes: false),
             YesNo => new DecisionResponse(Yes: yesChance >= 1 || _rng.NextDouble() < yesChance),
-            ChooseOne name when nameCards && (name.Prompt.EndsWith("CardName") || name.AnyName is not null) && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
-            ChooseOne color when color.Prompt == "Choose a Color" => DecisionResponse.Choose(ShieldColor(state, color) ?? DeckColor(state, color)),
+            ChooseOne name when nameCards && (name.Prompt.EndsWith("card name") || name.AnyName is not null) && name.Options.Count > 0 => DecisionResponse.Choose(NameCard(state, name)),
+            ChooseOne color when color.Prompt == Choices.Prompt("Color") => DecisionResponse.Choose(ShieldColor(state, color) ?? DeckColor(state, color)),
             ChooseOne guard when guard.Prompt == "Choose what to have protection from" => DecisionResponse.Choose(GuardAgainst(state, guard)),
             // "Tap or untap target creature" (Bounding Krasis): the opponent's is tapped, its own untapped; not an opponent's
             // untapped creature untapped, which does nothing.
@@ -68,7 +68,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => DecisionResponse.Choose(TriggerOrder(order)),
             // "Choose a creature type" (Distant Melody, a lord, Cavern of Souls): its own most common, not one at random (Zombie
             // named with ten Elves out, drawing nothing).
-            ChooseOne kind when kind.Prompt == "Choose a CreatureType" && kind.Options.Count > 0 => DecisionResponse.Choose(MostOwnType(state, decision.Player, kind.Options)),
+            ChooseOne kind when kind.Prompt == Choices.Prompt("CreatureType") && kind.Options.Count > 0 => DecisionResponse.Choose(MostOwnType(state, decision.Player, kind.Options)),
             // A mode that does nothing isn't picked while another would do something.
             ChooseOne { Modes: { Count: > 0 } modes } moded when Enumerable.Range(0, modes.Count).Where(m => !Restraint.DeadMode(state, decision.Player, modes[m], moded.ModeSource)).ToList() is { Count: > 0 } live
                 && live.Count < moded.Options.Count => DecisionResponse.Choose(live[_rng.Next(live.Count)]),

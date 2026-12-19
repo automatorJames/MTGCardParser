@@ -88,7 +88,7 @@ public sealed partial class Game
         var options = Choices.Options(kind, ctx.Controller, ctx, null);
         if (options is not { Count: > 0 })
             return null;
-        var value = options[Math.Clamp(Decide(new ChooseOne(ctx.Controller, $"Choose a {kind}", options)).Index, 0, options.Count - 1)];
+        var value = options[Math.Clamp(Decide(new ChooseOne(ctx.Controller, Choices.Prompt(kind), options)).Index, 0, options.Count - 1)];
         Emit(new ChoiceMade(ctx.Controller, kind, value));
         ProcessChoices[(ctx.Source, kind)] = value;
         return value;

@@ -32,6 +32,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | 4 | r979 | "From a single graveyard" lacks the same-owner predicate outside targets | lowering at the graveyard phrase |
 | ~~3~~ | ~~r898~~ | ~~"You may pay {X}{R}" pays X = 0 (Flameblast Dragon, Tilonalli's Summoner, Azor)~~ | done r1001 |
 | 1 | b1000 | Delve exiles cards from the graveyard automatically, with no choice of which (Temporal Trespass) | casting's delve payment |
+| ~40 | r1002 probe | Tap-for-mana sources `Plan` can't pay with (a 2026-12-19 probe put each corpus mana ability on a stocked board and paid {6}): mana by a count ("equal to this creature's power", devotion: Viridian Joiner, Karametra's Acolyte, Leafkin Avenger), mana with a rider (Pristine Talisman, The Great Henge, depletion counters on Land Cap and Lava Tubes, Twitching Doll's nest counter), "any color a land an opponent controls could produce" (Exotic Orchard, Fellwar Stone) | `ManaPayment.Sources`, with the ~35 row above |
+| 1 | b1001 | The bot casts Stonecloaker over and over, returning itself to hand (unfiled) | `Restraint`: a flash bounce that returns only itself |
 | 2 | ovr 655/657/658 | "Whenever … this turn" not lowered as a trigger lasting the turn (The Clone Saga III, Zombie Boa; Glimpse of Nature's cast trigger done in the engine r998) | a lowering rule, retiring 16 overridden lines |
 | 2 | r948 | Bot targeting compares card types only against subtypes (Nyx Infusion, Armament of Nyx) | `TargetIntent` |
 | 2 | r926 | Buffs with no duration (Blue Dragon, Aurelia) | `DurationOfBuff` |
@@ -42,6 +44,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1002: the search bot doesn't hold a ritual for later under HoldInstants (Dark Ritual into Animate Dead); a choice's question is in words ("Choose odd or even", Extinction Event).
 
 - r1001: an undefined X in "you may pay {X}{R}" is chosen by the payer and carries to the rest of the ability (Flameblast Dragon, Tilonalli's Summoner, Azor; a bare {X} was already asked as how much).
 

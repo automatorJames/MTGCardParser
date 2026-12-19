@@ -5422,7 +5422,7 @@ public static class Interpreter
         if (kind is null)
             return aspect;
         var options = Choices.Options(kind, ctx.Controller, ctx, null);
-        var pick = ctx.Game.Decide(new ChooseOne(ctx.Controller, $"Choose a {kind}", options)).Index;
+        var pick = ctx.Game.Decide(new ChooseOne(ctx.Controller, Choices.Prompt(kind), options)).Index;
         return new Term(options[Math.Clamp(pick, 0, options.Count - 1)], vocabulary);
     }
 
@@ -5705,7 +5705,7 @@ public static class Interpreter
                     var eachOptions = Choices.Options(kind, each, ctx, choose.Except);
                     if (eachOptions is not { Count: > 0 })
                         continue;
-                    var eachValue = Choices.Category(kind) == "CardName" ? NameChosen(game, each, kind, eachOptions) : eachOptions[Math.Clamp(game.Decide(new ChooseOne(each, $"Choose a {kind}", eachOptions)).Index, 0, eachOptions.Count - 1)];
+                    var eachValue = Choices.Category(kind) == "CardName" ? NameChosen(game, each, kind, eachOptions) : eachOptions[Math.Clamp(game.Decide(new ChooseOne(each, Choices.Prompt(kind), eachOptions)).Index, 0, eachOptions.Count - 1)];
                     if (eachValue is null)
                         continue;
                     game.Emit(new ChoiceMade(each, kind, eachValue));
@@ -5715,7 +5715,7 @@ public static class Interpreter
                     game.Emit(new ChoiceRecorded(multiSource, Choices.Category(kind), string.Join(",", pickedValues.Distinct())));
                 return ctx;
             }
-            var value = Choices.Category(kind) == "CardName" ? NameChosen(game, chooser, kind, options) : options[Math.Clamp(game.Decide(new ChooseOne(chooser, $"Choose a {kind}", options)).Index, 0, options.Count - 1)];
+            var value = Choices.Category(kind) == "CardName" ? NameChosen(game, chooser, kind, options) : options[Math.Clamp(game.Decide(new ChooseOne(chooser, Choices.Prompt(kind), options)).Index, 0, options.Count - 1)];
             if (value is null)
                 return Skipped(game, choose, $"choice of {kind}", ctx);
             game.Emit(new ChoiceMade(chooser, kind, value));
@@ -5744,7 +5744,7 @@ public static class Interpreter
             var options = Choices.Options(nameKind, chooser, ctx, choose.Except);
             if (options is not { Count: > 0 })
                 return Skipped(game, choose, $"choice of {nameKind}", ctx);
-            var value = options[Math.Clamp(game.Decide(new ChooseOne(chooser, $"Choose a {nameKind}", options)).Index, 0, options.Count - 1)];
+            var value = options[Math.Clamp(game.Decide(new ChooseOne(chooser, Choices.Prompt(nameKind), options)).Index, 0, options.Count - 1)];
             game.Emit(new ChoiceMade(chooser, nameKind, value));
             if (ctx.Source is { } source)
                 game.Emit(new ChoiceRecorded(source, "CardName", value));

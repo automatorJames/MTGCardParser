@@ -618,7 +618,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 continue;
             if (holdTricks && i != _preferred && IsTrick(state, options[i]))
                 continue;
-            if (holdInstants && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true })
+            // (Not a ritual: its mana is for the sorcery-speed spells only the main phase allows. Search held Dark Ritual with one
+            // Swamp and Animate Dead in hand for six turns; RitualForNothing above still holds one with nothing to pay for.)
+            if (holdInstants && options[i] is CastSpell { } instant && CastFace(state, instant) is { IsInstant: true } held && !Heuristics.Restraint.ManaFilter(held))
                 continue;
             // A shield with nothing threatening its creatures is cast for nothing (Reverent Mantra in a main phase, a card exiled to pay for it).
             if (options[i] is CastSpell { } shield && state.Object(shield.Card) is { } shielding && Heuristics.Restraint.Shields(shielding.Card) && !Heuristics.Restraint.UnderThreat(state, state.Priority))

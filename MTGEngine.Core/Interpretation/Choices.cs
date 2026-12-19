@@ -39,6 +39,18 @@ public static class Choices
     static readonly ImmutableList<string> _commonPlaneswalkerTypes = ["Jace", "Chandra", "Liliana", "Garruk", "Ajani", "Nissa", "Gideon", "Sorin", "Teferi", "Karn", "Ugin", "Elspeth", "Tezzeret", "Vraska", "Sarkhan", "Nicol Bolas", "Kaya", "Ral", "Tamiyo", "Vivien"];
     static readonly ImmutableList<string> _commonCreatureTypes = ["Human", "Elf", "Goblin", "Zombie", "Soldier", "Wizard", "Warrior", "Knight", "Spirit", "Merfolk", "Vampire", "Dragon", "Angel", "Beast", "Elemental", "Cleric", "Rogue", "Shaman", "Faerie", "Sliver"];
 
+    /// <summary>
+    /// The question for a choice of <paramref name="kind"/>, in words: "Choose a creature type", "Choose odd or even"
+    /// (Extinction Event's read "Choose a OddOrEven").
+    /// </summary>
+    public static string Prompt(string kind)
+    {
+        if (kind == "OddOrEven")
+            return "Choose odd or even";
+        var words = System.Text.RegularExpressions.Regex.Replace(kind ?? "", "(?<=[a-z])(?=[A-Z0-9])", " ").ToLowerInvariant();
+        return $"Choose {("aeiou".Contains(words.FirstOrDefault()) ? "an" : "a")} {words}";
+    }
+
     /// <summary>The kind a choice is recorded as: names of any sort as "CardName", land types as "LandType".</summary>
     public static string Category(string kind) =>
         kind switch

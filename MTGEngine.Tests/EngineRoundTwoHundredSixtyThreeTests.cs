@@ -516,7 +516,7 @@ public sealed class EngineRoundTwoHundredSixtyThreeTests
         ImmutableList<string> options = ["Shock", "Lightning Bolt", "Divination", "Counterspell", "Fire", "Ice", .. Enumerable.Range(0, 30).Select(i => $"Filler {i}")];
         foreach (var seed in Enumerable.Range(0, 10))
         {
-            var named = options[new HeuristicAgent(seed).Decide(game.State, new ChooseOne(P0, "Choose a CardName", options)).Index];
+            var named = options[new HeuristicAgent(seed).Decide(game.State, new ChooseOne(P0, Choices.Prompt("CardName"), options)).Index];
             Assert.Contains(named, new[] { "Fire", "Ice" });
         }
     }

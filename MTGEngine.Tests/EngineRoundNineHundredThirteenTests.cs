@@ -93,7 +93,7 @@ public sealed class EngineRoundNineHundredThirteenTests
         var agent = new HeuristicAgent(3);
         for (var seed = 0; seed < 10; seed++)
         {
-            var answer = new HeuristicAgent(seed).Decide(game.State, new ChooseOne(P0, "NonlandCardName", options));
+            var answer = new HeuristicAgent(seed).Decide(game.State, new ChooseOne(P0, Choices.Prompt("NonlandCardName"), options));
             Assert.Equal("Mother of Runes", options[answer.Index]);
         }
         Assert.Equal(Zone.Graveyard, game.State.Object(mother).Zone);
@@ -109,6 +109,6 @@ public sealed class EngineRoundNineHundredThirteenTests
         game.Take(new CastSpell(therapy), P0);
         var options = System.Collections.Immutable.ImmutableList.Create("Blastoderm", "Cabal Therapy", "Lightning Bolt");
         for (var seed = 0; seed < 10; seed++)
-            Assert.Equal("Lightning Bolt", options[new HeuristicAgent(seed).Decide(game.State, new ChooseOne(P0, "NonlandCardName", options)).Index]);
+            Assert.Equal("Lightning Bolt", options[new HeuristicAgent(seed).Decide(game.State, new ChooseOne(P0, Choices.Prompt("NonlandCardName"), options)).Index]);
     }
 }

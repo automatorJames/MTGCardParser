@@ -680,7 +680,7 @@ public static class Restraint
     /// Whether a spell or ability that only adds mana (Cabal Ritual) has nothing to spend its mana on: no other card in hand
     /// castable now with the mana it leaves, and no ability on the board that costs mana.
     /// </summary>
-    static bool ManaFilter(CardDefinition card) =>
+    public static bool ManaFilter(CardDefinition card) =>
         card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Effect>().Where(x => x is not (Sequence or Conditional or Instead or ForEachOf or LetVariable)).ToList() is { Count: > 0 } effects
         && effects.Any(x => x is AddMana) && effects.All(x => x is AddMana or Draw);
 

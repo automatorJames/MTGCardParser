@@ -211,7 +211,7 @@ public sealed class EngineRoundNineHundredEightyOneTests
         var deck = Cards.DeckOf("WG", (Cards.Basic("Forest"), 15), (Cards.Basic("Plains"), 5), (Cards.Named("Utopia Sprawl"), 10));
         var game = GameExtensions.Started(deck, deck, new PassiveAgent(), new PassiveAgent(), 0);
         var agent = new MTGEngine.Agents.Heuristics.HeuristicAgent(0);
-        var choose = new ChooseOne(P0, "Choose a Color", ["White", "Blue", "Black", "Red", "Green"]);
+        var choose = new ChooseOne(P0, Choices.Prompt("Color"), ["White", "Blue", "Black", "Red", "Green"]);
         var picked = choose.Options[agent.Decide(game.State, choose).Index];
         Assert.True(picked is "Green" or "White", $"Expected Green or White, got {picked}");
     }
