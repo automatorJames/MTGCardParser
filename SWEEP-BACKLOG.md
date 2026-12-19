@@ -30,7 +30,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~6~~ | ~~r988~~ | ~~"If it was a …" lowered tenseless (Weatherseed Totem, Old-Growth Troll, Avacyn's Collar, Slayer's Plate, Overgrowth Elemental, Taborax)~~ | done r998 (`PastTenseKind`, 15 cards) |
 | 4 | ovr 661 | "Target A, B, or nonbasic C" lowered as C filtered by "A or B or nonbasic" (Befoul, Ray of Ruin, Radiant Strike, Satsuki; old override 148 too) | `Rules.Selectors.cs` `ManyOf<G.TargetQualifier>` |
 | 4 | r979 | "From a single graveyard" lacks the same-owner predicate outside targets | lowering at the graveyard phrase |
-| 3 | r898 | "You may pay {X}{R}" pays X = 0 (Flameblast Dragon, Tilonalli's Summoner, Azor) | `Interpreter.cs` ~490 and ~3493: any mana cost with X |
+| ~~3~~ | ~~r898~~ | ~~"You may pay {X}{R}" pays X = 0 (Flameblast Dragon, Tilonalli's Summoner, Azor)~~ | done r1001 |
+| 1 | b1000 | Delve exiles cards from the graveyard automatically, with no choice of which (Temporal Trespass) | casting's delve payment |
 | 2 | ovr 655/657/658 | "Whenever … this turn" not lowered as a trigger lasting the turn (The Clone Saga III, Zombie Boa; Glimpse of Nature's cast trigger done in the engine r998) | a lowering rule, retiring 16 overridden lines |
 | 2 | r948 | Bot targeting compares card types only against subtypes (Nyx Infusion, Armament of Nyx) | `TargetIntent` |
 | 2 | r926 | Buffs with no duration (Blue Dragon, Aurelia) | `DurationOfBuff` |
@@ -41,6 +42,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1001: an undefined X in "you may pay {X}{R}" is chosen by the payer and carries to the rest of the ability (Flameblast Dragon, Tilonalli's Summoner, Azor; a bare {X} was already asked as how much).
 
 - r1000: `SacrificesForLife` covers "sacrifice this" (Darkheart Sliver); the optional prompt names a face-up exiled card. Checkpoint clean against r990.
 

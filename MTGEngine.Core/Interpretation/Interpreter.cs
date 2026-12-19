@@ -4505,6 +4505,14 @@ public static class Interpreter
                     {
                         var cost = ManaCost.Parse(string.Concat(mana.Symbols));
                         // "That player may pay {x}, where x is that creature's mana value": x as the effect defined it, not nothing.
+                        // "You may pay {x}{r}. If you do, it deals x damage to any target" (Flameblast Dragon, Tilonalli's Summoner,
+                        // Azor): x undefined is the payer's to choose, up to what they can pay, and is x for the rest.
+                        if (cost.X > 0 && ctx.X == 0)
+                        {
+                            var most = ManaPayment.MaxX(game.State, payer, cost);
+                            var chosen = most > 0 ? Math.Clamp(game.Decide(new ChooseNumber(payer, "Choose X", 0, most, ctx.Source)).Number, 0, most) : 0;
+                            ctx = ctx with { X = chosen };
+                        }
                         if (cost.X > 0)
                             cost = cost.WithX(ctx.X);
                         if (pay.PerEach is not null)
