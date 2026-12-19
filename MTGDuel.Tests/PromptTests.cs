@@ -566,4 +566,21 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, null, null, null, 4, false));
         Assert.Equal(1, MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, null, null, null, 1, false).Number);
     }
+
+    // Engine round 987: an X spell the mana pays only at X = 0 says so (Secure the Wastes with one Plains makes no Warriors).
+    [Theory]
+    [InlineData(1, "Cast Secure the Wastes with X = 0")]
+    [InlineData(3, "Cast Secure the Wastes")]
+    public void An_X_spell_payable_only_at_zero_says_so(int plains, string expected)
+    {
+        var land = corpus.Catalog.Definition("Plains");
+        var deck = new Deck("A", Enumerable.Repeat(land, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        foreach (var _ in Enumerable.Range(0, plains))
+            Put(game, land, Zone.Battlefield);
+        var secure = Put(game, corpus.Catalog.Definition("Secure the Wastes"), Zone.Hand);
+        var prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, game.LegalActions(P0)));
+        Assert.Equal(expected, Assert.Single(prompt.Actions, x => x.Kind == "cast" && x.Object == secure.Value).Text);
+    }
 }

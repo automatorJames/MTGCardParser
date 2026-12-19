@@ -109,8 +109,15 @@ public static class Prompts
             : cast.Alternative >= 0 ? $"Cast {name}{from} (alternative cost {cast.Alternative + 1})"
             // "Cast Exalted Angel face down", "Cast Deep Analysis from graveyard with flashback": not two identical "Cast Exalted Angel".
             : Game.AlternativeName(cast.Alternative) is { } how ? $"Cast {name}{from} {how}"
-            : $"Cast {name}{from}";
+            : $"Cast {name}{from}{XOnlyZero(state, cast)}";
     }
+
+    /// <summary>
+    /// " with X = 0" for an X spell the mana on hand pays only with X at 0 (Secure the Wastes with one land up): the spell
+    /// wouldn't ask for X, so the option says what it does.
+    /// </summary>
+    static string XOnlyZero(GameState state, CastSpell cast) =>
+        !cast.Free && cast.MaxX <= 0 && state.Object(cast.Card)?.Card.ManaCost is { X: > 0 } ? " with X = 0" : "";
 
     static string Name(GameState state, ObjectId id) => (state.Object(id) ?? state.LastKnownOf(id))?.Card.Name ?? "a card";
 

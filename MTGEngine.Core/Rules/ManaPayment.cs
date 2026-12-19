@@ -1133,7 +1133,7 @@ public static class ManaPayment
                     made = mana is { } c ? made.Add(c) : made.AddColorless();
             return made.Pay(cost) is not null;
         }
-        (int Colors, int Reach, int Spread, int Wanted, int WantedAll, int Spent, int SpentSpread) Left(List<(Source Source, Color? Color)> candidate)
+        (int Wanted, int Colors, int Reach, int Spread, int WantedAll, int Spent, int SpentSpread) Left(List<(Source Source, Color? Color)> candidate)
         {
             var tapped = candidate.Select(x => x.Source.Id).ToHashSet();
             var left = sources.Where(x => !tapped.Contains(x.Id) && !x.Convoke && !x.Delve).ToList();
@@ -1147,7 +1147,7 @@ public static class ManaPayment
             var keptAll = wanted.Sum(w => Math.Min(w.Value.Total, left.Count(x => x.Options.Contains(w.Key))));
             // A source that makes more colors kept over one that makes fewer (a Plains taps before Neglected Manor's {w} or
             // {b}): what's left reaches the colors more often, before the counts are compared for evenness.
-            return (counts.Count(x => x > 0), counts.Sum(), -counts.Sum(x => x * x), kept, keptAll, spent.Count(x => x > 0), -spent.Sum(x => x * x));
+            return (kept, counts.Count(x => x > 0), counts.Sum(), -counts.Sum(x => x * x), keptAll, spent.Count(x => x > 0), -spent.Sum(x => x * x));
         }
         if (!Pays(plan))
             return;
