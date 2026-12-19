@@ -670,8 +670,11 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         var prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, game.LegalActions(P0)));
         var petal = Put(game, corpus.Catalog.Definition("Lotus Petal"), Zone.Battlefield);
         prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, game.LegalActions(P0)));
+        var heath = Put(game, corpus.Catalog.Definition("Fetid Heath"), Zone.Battlefield);
+        prompt = Prompts.ToPrompt(1, game.State, new ChooseAction(P0, game.LegalActions(P0)));
         Assert.False(Assert.Single(prompt.Actions, a => a.Kind == "mana" && a.Object == nykthos.Value && a.AbilityIndex == 1).AutoPay);
         Assert.True(Assert.Single(prompt.Actions, a => a.Kind == "mana" && a.Object == petal.Value).AutoPay);
+        Assert.True(Assert.Single(prompt.Actions, a => a.Kind == "mana" && a.Object == heath.Value && a.AbilityIndex == 1).AutoPay);
     }
 
     // Batch 1018: Enduring Ideal's epic emblem logged "You got a Enduring Ideal" and its sourceless upkeep trigger rendered
@@ -694,5 +697,35 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         var view = ViewProjector.Project(game.State, P0, new ViewProjector.Context("m", 1, id => id.Value, _ => new ClockView(0, false), new Dictionary<ObjectId, List<string>>()));
         var board = MTGDuel.Server.Assistant.PlaytestText.Board(view);
         Assert.Contains("Enduring Ideal emblem trigger (Triggered,", board);
+    }
+
+    // Batch 1020: Chromatic Sphere's mana ability also draws a card, so StopPolicy must not auto-pass when cracking it
+    // is the player's only available action.
+    [Fact]
+    public void Stop_policy_holds_priority_for_chromatic_sphere_draw()
+    {
+        var forest = corpus.Catalog.Definition("Forest");
+        var deck = new Deck("A", Enumerable.Repeat(forest, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        foreach (var card in game.State.Player(P0).Hand.ToList())
+            game.MoveToZone(card, Zone.Library);
+        Put(game, forest, Zone.Battlefield);
+        Put(game, corpus.Catalog.Definition("Chromatic Sphere"), Zone.Battlefield);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        Assert.False(new MTGDuel.Server.Play.StopPolicy().AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
+    // Batch 1020: Tymaret, Chosen from Death (2/*) displayed as "2/" with blank toughness in hand.
+    [Fact]
+    public void Star_toughness_creature_displays_star_in_hand()
+    {
+        var swamp = corpus.Catalog.Definition("Swamp");
+        var deck = new Deck("A", Enumerable.Repeat(swamp, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        Put(game, corpus.Catalog.Definition("Tymaret, Chosen from Death"), Zone.Hand);
+        var view = ViewProjector.Project(game.State, P0, new ViewProjector.Context("m", 1, id => id.Value, _ => new ClockView(0, false), new Dictionary<ObjectId, List<string>>()));
+        var board = MTGDuel.Server.Assistant.PlaytestText.Board(view);
+        Assert.Contains("2/*", board);
+        Assert.DoesNotContain("2/ ", board);
     }
 }

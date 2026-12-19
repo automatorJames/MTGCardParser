@@ -136,7 +136,9 @@ public static class PlaytestText
             ? view?.Objects.FirstOrDefault(x => x.Id == id) is { } source ? $" (of {source.Name ?? "a hidden card"} #{id})" : $" (of #{id})"
             : "";
 
-    static string Short(ObjectView o) => $"{(o.FaceDown ? "face-down " : "")}{o.Name ?? "a hidden card"} #{o.Id}" + (o.Power is { } p ? $" {p}/{o.Toughness}" : "");
+    // A */N or N/* creature in hand (Tymaret, Chosen from Death: 2/*) has one stat null; show "*" instead of a blank.
+    static string Short(ObjectView o) => $"{(o.FaceDown ? "face-down " : "")}{o.Name ?? "a hidden card"} #{o.Id}"
+        + (o.Power is not null || o.Toughness is not null ? $" {(o.Power is { } p ? p.ToString() : "*")}/{(o.Toughness is { } t ? t.ToString() : "*")}" : "");
 
     static string Permanent(SeatView view, ObjectView o)
     {

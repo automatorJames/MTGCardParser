@@ -4,12 +4,12 @@ One of the workstreams in this repository (see `AGENTS.md` for the others). Agen
 
 ## Current state
 
-- **Last round:** 1019, committed and published. Nothing is running.
-- **Next:** start batch 1020, which feeds engine round 1020 (checkpoint round, compared against r1010). Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyTests.cs`.
+- **Last round:** 1020 (checkpoint clean against r1010), committed and published. Nothing is running.
+- **Next:** start batch 1021, which feeds engine round 1021. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyOneTests.cs`.
 - **Numbering:** batch N's reports become round N. (Through round 1017 a batch took the number of the round just committed, so round N came from batch N−1; batch number 1017 was skipped to switch.)
-- **Next checkpoint:** round 1020, compared against round 1010 (see Checkpoints).
+- **Next checkpoint:** round 1030, compared against round 1020 (see Checkpoints).
 - **Outstanding bugs:** "Open items" at the end of this file, and the open rows of `SWEEP-BACKLOG.md`.
-- **Suite sizes:** about 6,362 engine, 230 duel and 134 lowering tests.
+- **Suite sizes:** about 6,370 engine, 232 duel and 134 lowering tests.
 
 Keep this section current: rewrite it at the end of each round.
 
@@ -83,7 +83,7 @@ Compare each with its `-r1010` counterpart, and look into any regressions. On ot
 ## Open items
 
 - **Engine and bot reports still open:** None.
-- **Seen but unfiled:** Galvanic Iteration cast with nothing to copy (batch 997); a Lotus Field paying 5 for Supreme Verdict's 4, the spare floating (6846ba3fc7).
+- **Seen but unfiled:** a Lotus Field paying 5 for Supreme Verdict's 4, the spare floating (6846ba3fc7).
 - **Bot reports left open as judgement calls:** Skymarch Bloodletter attacking into an untapped blocker, Drown in the Loch on Search's own Shark (re-triggers Shark Typhoon), Pernicious Deed at X=0, Search casting Karn, the Great Creator without using an ability.
 - **User interface request** (`20261218-145231-7cb3d3e383-g1-t12.json`): graphical ordering for simultaneous triggers, with a default order and a way to rewind and change it.
 - **Waiting on the user's OK** (don't do these unasked): color indicators from the Scryfall bulk file (Dryad Arbor, Green Sun's Zenith), and battles' defense from the same file (the card database has no defense column, so Sieges enter with no counters).

@@ -1155,7 +1155,7 @@ public static class ManaPayment
     /// ("{1}, {t}: add {w}{u}"), at least as much as it costs: a converter ("{1}, {t}: add {u}, {b}, or {r}", Crypt of the
     /// Eternals) turns another land's mana into a color.
     /// </summary>
-    static IEnumerable<Source> FilterSources(GameState state, PlayerId player)
+    public static IEnumerable<Source> FilterSources(GameState state, PlayerId player)
     {
         foreach (var obj in state.Battlefield.Where(x => x.Controller == player))
         {

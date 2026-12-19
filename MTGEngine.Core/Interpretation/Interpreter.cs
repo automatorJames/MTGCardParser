@@ -2894,6 +2894,10 @@ public static class Interpreter
                 // with none among them: none were revealed, not every card looked at, and "the rest" are all of those.
                 if (shown.Count == 0 && reveal.What is ObjectSelector { Filter.With: { } among } && among.Any(x => x is Related { Relation: Relation.Among }))
                     return ctx with { Last = [], Affected = [], LastAmount = 0, Rest = ctx.Rest ?? ctx.Affected ?? ctx.Last };
+                // Remember what was revealed under "#revealed" so a later "put the cards you revealed this way on the bottom"
+                // (Sanity Grinding, after a Mill step) still finds them without disturbing Rest for "the rest" cards.
+                if (shown.Count > 0)
+                    ctx.Binds["#revealed"] = shown;
                 return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown, LastAmount = shown.Count, Rest = null };
             }
 
@@ -5108,7 +5112,19 @@ public static class Interpreter
         : node is Destroy ? "Destroy"
         : node is Exile ? "Exile"
         : node is Sacrifice ? "Sacrifice"
+        // ChoiceOf options choosing from different zones (Agonizing Remorse: nonland card from hand vs card from graveyard).
+        : node is ChooseCards choose ? DescribeChooseCards(choose)
         : node?.GetType().Name ?? "nothing";
+
+    static string DescribeChooseCards(ChooseCards choose)
+    {
+        var quals = choose.Filter?.Qualifiers is { Count: > 0 } qs
+            ? string.Join(" ", qs.Select(q => (q.Negated ? "non" : "") + q.Quality.ToLowerInvariant())) + " "
+            : "";
+        var from = choose.From is ObjectSelector { Filter.Zone.Zone: { } z } ? $" from {z.ToLowerInvariant()}" : "";
+        var n = choose.Count is Fixed { Value: var count } ? count : 1;
+        return $"Choose {(n == 1 ? "a" : n.ToString())} {quals}card{(n == 1 ? "" : "s")}{from}";
+    }
 
     /// <summary>
     /// "Until your next turn, target creature gets -3/-0, up to one other target creature gets -2/-0, and …" (Blue Dragon); "until

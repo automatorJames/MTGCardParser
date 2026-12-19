@@ -610,6 +610,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var lethalCombatPump = state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Priority == state.ActivePlayer && HasLethalCombatPump(state, state.Priority, options);
         // A castable haste creature (Reality Smasher) in Main1 with no instants or flash spells in hand to hold mana for
         // shouldn't pass Main1 only to cast the creature in Main2 and forfeit its hasty attack.
+        // Responding to one's own permanent spell on the stack (Lightning Bolt in response to Young Pyromancer) forfeits
+        // cast triggers and prowess for nothing; let the permanent resolve first unless copying it.
+        var ownPermanentOnStack = state.Stack.Count > 0 && state.Stack[^1] is { Kind: StackKind.Spell, Spell: { } ownSpell } top
+            && top.Controller == state.Priority && state.Object(ownSpell)?.Card.IsPermanentCard == true;
         var hasteInMain1 = state.Step == Step.Main1 && state.StackIsEmpty && state.Priority == state.ActivePlayer
             && !state.Player(state.Priority).Hand.Select(state.Object).Any(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash")))
             && options.Any(x => x is CastSpell cast && CastFace(state, cast) is { IsCreature: true } hasty && hasty.Keywords.Contains("Haste")
@@ -621,6 +625,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             if (_options.Prune && options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
                 continue;
             if ((landToPlay || lethalCombatPump || hasteInMain1) && options[i] is PassPriority)
+                continue;
+            if (ownPermanentOnStack && options[i] is CastSpell resp && CastFace(state, resp) is { } respCard
+                && !respCard.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(n => n is MTGRulesIR.Model.CopySpell))
                 continue;
             if (options[i] is ActivateAbility pointless && Heuristics.Restraint.Pointless(state, state.Priority, pointless))
                 continue;

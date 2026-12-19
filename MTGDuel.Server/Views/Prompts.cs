@@ -50,9 +50,10 @@ public static class Prompts
         {
             if (option is ActivateAbility activate && IsManaAbility(state, activate))
             {
-                autoSources ??= ManaPayment.Sources(state, choose.Player, spending: true);
+                autoSources ??= [.. ManaPayment.Sources(state, choose.Player, spending: true), .. ManaPayment.FilterSources(state, choose.Player)];
                 // Plain tap sources have AbilityIndex < 0; match only abilities payment actually taps automatically (not
-                // Nykthos, Shrine to Nyx's devotion ability sharing a permanent with "{t}: add {c}").
+                // Nykthos, Shrine to Nyx's devotion ability sharing a permanent with "{t}: add {c}"). Filter sources
+                // (Fetid Heath, Signets) carry their exact AbilityIndex.
                 var ability = state.Object(activate.Source) is { } src ? Characteristics.AbilitiesOf(state, src).ElementAtOrDefault(activate.Index) as ActivatedAbility : null;
                 var autoPay = autoSources.Any(s => s.Id == activate.Source && (s.AbilityIndex == activate.Index || s.AbilityIndex < 0 && ability is not null && ManaPayment.PaysAutomatically(ability)));
                 return new ActionOption(i, "mana", activate.Source.Value,

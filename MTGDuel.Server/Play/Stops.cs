@@ -101,12 +101,14 @@ public sealed class StopPolicy
     static bool ManaOnlyByHand(GameState state, PlayerId me, ActivateAbility action) =>
         state.Object(action.Source) is { } source
         && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(action.Index) is MTGRulesIR.Model.ActivatedAbility ability
-        // A cost the auto-payer never spends: sacrificing, tapping or untapping another permanent, exiling, discarding or
-        // milling (Skirk Prospector, Birchlore Rangers, Cadaverous Bloom, Bog Witch, Charmed Pendant).
-        && ability.Costs.Any(c => c is MTGRulesIR.Model.ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: not MTGRulesIR.Model.Self }
-            or MTGRulesIR.Model.Tap { Objects: not MTGRulesIR.Model.Self } or MTGRulesIR.Model.Untap { Objects: not MTGRulesIR.Model.Self }
-            or MTGRulesIR.Model.Exile { Objects: not MTGRulesIR.Model.Self } or MTGRulesIR.Model.Discard or MTGRulesIR.Model.Mill })
-        && state.Player(me).Hand.Select(state.Object).Any(x => x is { Card.IsLand: false });
+        // A mana ability that also draws a card (Chromatic Sphere, Selvala): cracking it for the draw is something to do on its own.
+        && (MTGRulesIR.Lowering.NodeWalker.Nodes(ability.Effect).Any(n => n is MTGRulesIR.Model.Draw)
+            // A cost the auto-payer never spends: sacrificing, tapping or untapping another permanent, exiling, discarding or
+            // milling (Skirk Prospector, Birchlore Rangers, Cadaverous Bloom, Bog Witch, Charmed Pendant).
+            || ability.Costs.Any(c => c is MTGRulesIR.Model.ActionCost { Action: MTGRulesIR.Model.Sacrifice { Objects: not MTGRulesIR.Model.Self }
+                or MTGRulesIR.Model.Tap { Objects: not MTGRulesIR.Model.Self } or MTGRulesIR.Model.Untap { Objects: not MTGRulesIR.Model.Self }
+                or MTGRulesIR.Model.Exile { Objects: not MTGRulesIR.Model.Self } or MTGRulesIR.Model.Discard or MTGRulesIR.Model.Mill })
+            && state.Player(me).Hand.Select(state.Object).Any(x => x is { Card.IsLand: false }));
 
     static bool OnlyDuring(GameState state, ActivateAbility action)
     {

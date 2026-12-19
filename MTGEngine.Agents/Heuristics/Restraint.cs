@@ -153,7 +153,8 @@ public static class Restraint
         action is CastSpell cast && state.Object(cast.Card) is { Card: var card } && !Shields(card)
         && (Wasted(state, me, cast.Card, cast.Alternative == Game.CleaveCast && card.Cleaved is { } cleaved ? cleaved.Abilities.OfType<SpellAbility>() : card.Abilities.OfType<SpellAbility>())
             || EdictForNothing(state, me, card)
-            || PacifismOnFreeSacrifice(state, me, cast.Card, card));
+            || PacifismOnFreeSacrifice(state, me, cast.Card, card)
+            || CopyNextSpellForNothing(state, me, cast, card));
 
     /// <summary>
     /// An instant or sorcery whose every effect is an opponent sacrificing permanents of a kind none of them controls
@@ -198,6 +199,27 @@ public static class Restraint
         var foes = state.Battlefield.Where(x => x.Controller != me && Filters.Matches(state, filter, x, me, spellId)).ToList();
         return foes.Count > 0 && foes.All(foe => Characteristics.AbilitiesOf(state, foe).OfType<ActivatedAbility>()
             .Any(a => a.Costs is [ActionCost { Action: Sacrifice { Objects: null or Self } }]));
+    }
+
+    /// <summary>
+    /// "When you next cast an instant or sorcery spell this turn, copy that spell" (Galvanic Iteration, Doublecast,
+    /// Teach by Example, Repeated Reverberation): wasted when the player has no other matching spell in hand they can
+    /// afford after casting this one.
+    /// </summary>
+    static bool CopyNextSpellForNothing(GameState state, PlayerId me, CastSpell cast, CardDefinition card)
+    {
+        if (!(card.IsInstant || card.IsSorcery))
+            return false;
+        var spells = card.Abilities.OfType<SpellAbility>().Select(x => x.Effect).Where(x => x is not Exile { Objects: Reference }).ToList();
+        if (spells is not [Delayed { When: SpellCastEvent { Caster: PlayerSelector { Kind: PlayerKind.You }, Spell: ObjectSelector { Filter: { } wanted }, NextThisTurn: true }, Effect: CopySpell }])
+            return false;
+        var cost = cast.Free ? 0 : (card.ManaCost?.ManaValue ?? 0);
+        var available = ManaPayment.Sources(state, me).Sum(s => s.Total) + state.Player(me).Pool.Total - cost;
+        var spellFilter = wanted with { Zone = null };
+        return !state.InZone(Zone.Hand, me).Any(other => other.Id != cast.Card
+            && !other.Card.IsLand
+            && (other.Card.ManaCost?.ManaValue ?? 0) <= available
+            && Filters.Matches(state, spellFilter, other with { Zone = Zone.Stack }, me, cast.Card));
     }
 
     /// <summary>Whether a target filter picks permanents by card type ("target nonbasic land", "target creature an opponent controls"), not cards elsewhere, spells or players.</summary>

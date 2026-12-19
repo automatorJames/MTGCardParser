@@ -544,6 +544,9 @@ public static class Resolver
         var filter = selector.Filter;
         if (filter is null)
             return null;
+        if (filter.Qualifiers?.Any(q => q.Vocabulary == "LeftoverCards" && q.Quality == "AllRevealed") == true
+            && ctx.Bindings?.TryGetValue("#revealed", out var revealed) == true && revealed.Count > 0)
+            return revealed.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         if (filter.Qualifiers?.Any(q => q.Vocabulary == "LeftoverCards") == true)
             return Leftovers(ctx);
         // "The sacrificed creature", "the discarded card": what the costs took, else what the step before affected.

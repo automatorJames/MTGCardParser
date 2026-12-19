@@ -45,7 +45,12 @@ public static class CombatPlans
         var totalPoison = attackers.Sum(x => PoisonDealt(x.Traits));
         if (totalPower < life && totalPoison < PoisonLeft(state, me))
         {
-            attackers = attackers.Where(x => !(TapUtility(x.Traits) && !Evasive(x) && blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x)))).ToList();
+            // A tap-utility creature (Mother of Runes, Whipcorder, Giant Killer) stays home whenever one or more blockers
+            // together can kill it (e.g. a 1/2 Giant Killer facing two 1/1 tokens), not just a single blocker.
+            attackers = attackers.Where(x => !(TapUtility(x.Traits) && !Evasive(x) && !x.Traits.HasKeyword("Indestructible")
+                && (blockers.Any(b => CanBlock(state, b, x) && Kills(state, b, x))
+                    || blockers.Where(b => CanBlock(state, b, x) && !Keywords.ProtectedFrom(state, x.Object, x.Traits, b.Object))
+                        .Sum(b => (long)BlockDamage(b.Traits)) >= x.Traits.Toughness))).ToList();
             // Don't feed a non-evasive creature with no dies trigger into a blocker that kills it and survives
             // (Creeping Peeper 2/1 and Appendage Amalgam 3/2 into Erratic Apparition 1/3 and Clammy Prowler 2/5, or
             // Raffine's Informant 3/2 into an Etched Champion 2/2 with protection from all colors), unless we have an
