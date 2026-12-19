@@ -555,8 +555,10 @@ public static class Interpreter
                     }
                     // ("You may pay 2 life", Watery Grave: the life it costs, for the one answering to weigh.)
                     var lifeCost = optional.Effect is PayCost { Cost: PayLife { Amount: Fixed { Value: > 0 and var life } } } ? life : 0;
-                    var yes = optional.Effect is Draw { UpTo: true } || game.Decide(new YesNo(chooser, asked) { Source = ctx.Source, LifeCost = lifeCost }).Yes;
-                    game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no", optional.Effect is Draw { UpTo: true } ? null : logged));
+                    // ("May discard up to two cards" likewise: the discard chooses from none.)
+                    var howMany = optional.Effect is Draw { UpTo: true } or Discard { UpTo: true, AtRandom: false };
+                    var yes = howMany || game.Decide(new YesNo(chooser, asked) { Source = ctx.Source, LifeCost = lifeCost }).Yes;
+                    game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no", howMany ? null : logged));
                     if (yes)
                     {
                         taker = chooser;

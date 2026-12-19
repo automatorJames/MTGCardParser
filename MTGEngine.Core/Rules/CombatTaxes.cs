@@ -151,7 +151,7 @@ public sealed partial class Game
                     return [];
                 var total = unit * (perCreature ? count : times);
                 var paying = perCreature ? covered.Take(count).ToImmutableList() : covered.ToImmutableList();
-                if (total > 0 && !Decide(new YesNo(payer, $"Pay {total} life so {paying.Count} creature(s) may {verb}?")).Yes)
+                if (total > 0 && !Decide(new YesNo(payer, $"Pay {total} life so {paying.Count} creature(s) may {verb}?") { LifeCost = total }).Yes)
                     return [];
                 if (total > 0)
                     ChangeLife(payer, -total, "cost");

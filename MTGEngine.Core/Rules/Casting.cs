@@ -602,6 +602,12 @@ public sealed partial class Game
     bool CanAffordFreeCast(GameObject obj, PlayerId player) =>
         CanAffordToCast(obj, player, new PlayPermission(obj.Id, player, obj.ZoneChangeCount, null, Free: true, Cost: ManaCost.Free));
 
+    /// <summary>The least a modal spell whose every mode has a mana cost adds for the one mode it must have (spree, tiered); null otherwise.</summary>
+    static ManaCost CheapestModeCost(CardDefinition card) =>
+        card.Abilities.OfType<SpellAbility>().Select(x => x.Effect).OfType<ModalEffect>().FirstOrDefault() is { Modes: { Count: > 0 } modes } && modes.All(m => m.Cost is PayMana)
+            ? modes.Select(m => ManaCost.Parse(string.Concat(((PayMana)m.Cost).Symbols))).MinBy(c => c.ManaValue)
+            : null;
+
     bool CanAffordToCast(GameObject obj, PlayerId player, PlayPermission permission = null)
     {
         var mana = permission?.Cost ?? obj.Card.ManaCost.WithX(0);
@@ -623,6 +629,10 @@ public sealed partial class Game
         var card = obj.Card;
         if (PaidFlashExtra(card) is { } flashExtra && !SorceryTimingNow(player) && !(card.IsInstant || card.Keywords.Contains("Flash") || AsThoughFlash(player, obj)))
             mana = mana.Plus(ManaCost.Parse(string.Concat(flashExtra.Symbols)));
+        // Spree and tiered: at least one mode is chosen, so its cost is due too (Insatiable Avarice's {b} with "+ {2}" or "+ {b}{b}"
+        // was offered with two lands and then couldn't be cast).
+        if (permission?.Free != true && CheapestModeCost(card) is { } cheapest)
+            mana = mana.Plus(cheapest);
         bool Affords(Dictionary<IrNode, ImmutableList<TargetRef>> targets) =>
             ManaPayment.CanPay(State, player, WithLifeForMana(obj, player, CostToCast(obj, player, mana.Plus(RequiredAdditionalMana(obj.Card)), targets)), HasConvoke(obj, obj.Card, player), new ManaPayment.Purpose(Spell: obj));
         // "Each instant and sorcery spell you cast costs {1} less to cast for each creature it targets": affordable if

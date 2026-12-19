@@ -570,10 +570,19 @@ public static class Restraint
             if (state.Stack.Any(x => x.Controller == me && x.Source == source.Id && x.AbilityIndex == action.Index))
                 return true;
         }
-        var each = first switch { Destroy { Objects: ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All } d } => d, Exile { Objects: ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All } e } => e, _ => null };
+        List<ObjectSelector> each = first switch
+        {
+            Destroy { Objects: ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All } d } => [d],
+            Exile { Objects: ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All } e } => [e],
+            // "Sacrifice this creature: it deals 2 damage to each creature" (Bloodfire Dwarf, Martyr of Ashes): only where every
+            // portion is at permanents, not players, whom it may still be worth hitting.
+            DealDamage { Portions: { Count: > 0 } portions } when portions.All(p => p.To is ObjectSelector { Quantifier: Quantifier.Each or Quantifier.All })
+                => portions.Select(p => (ObjectSelector)p.To).ToList(),
+            _ => null,
+        };
         if (each is not null && ability.Costs.Any(c => c is ActionCost { Action: Sacrifice { Objects: Self } }))
         {
-            var hit = Resolver.Objects(each, EffectContext.Snapshot(state, me, source.Id));
+            var hit = each.SelectMany(x => Resolver.Objects(x, EffectContext.Snapshot(state, me, source.Id)));
             if (!hit.Any(id => id != source.Id && state.Object(id) is { } obj && obj.Controller != me))
                 return true;
         }

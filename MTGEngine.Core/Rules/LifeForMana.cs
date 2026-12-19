@@ -67,7 +67,7 @@ public sealed partial class Game
         {
             if (total.Colored.GetValueOrDefault(offer.Color) == 0 || life < offer.Life)
                 continue;
-            if (!Decide(new YesNo(player, $"Pay {offer.Life} life to cast {spell.Card.Name} for one {offer.Color} mana less?")).Yes)
+            if (!Decide(new YesNo(player, $"Pay {offer.Life} life to cast {spell.Card.Name} for one {offer.Color} mana less?") { LifeCost = offer.Life }).Yes)
                 continue;
             actions.Add(new PayCost(new PayLife(new Fixed(offer.Life))));
             options.Add($"PaidLifeFor:{offer.Holder.Value}");

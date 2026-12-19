@@ -19,14 +19,14 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | 22 | r929 | "Sacrifice it unless you pay …" on entering: `ArrivesToDie` only handles paying total power | check whether the unless-payment can be paid at all |
 | ~35 | r918/944/946/947/963/965/971 | Mana sources auto-pay misses (counter removal for a single color, "for each" filters, depletion lands, any-color sacrifice, pay-life without a tap, Gilded Goose-like costs) | one general branch in `ManaPayment.CostlySources`/`FilterSources`/`Sources` |
 | ~~10~~ | ~~r963/968~~ | ~~`InterveningIf.Lift` doesn't unwrap FlavorAbility~~ | done r994 |
-| 8 | r899 | Picks from exile are taken silently (first N) | `Resolver.ForEffect`: every zone but the library is the player's choice |
-| 7 | r900 | The bot may sacrifice a damage sweeper that hits nothing of theirs | `Pointless`: any "each" harm effect |
+| ~~8~~ | ~~r899~~ | ~~Picks from exile are taken silently (first N)~~ | done r997 |
+| ~~7~~ | ~~r900~~ | ~~The bot may sacrifice a damage sweeper that hits nothing of theirs~~ | done r997 |
 | 7 | r931 | "Can't be blocked except by three or more" offers a lone blocker, then drops it | `Game.DeclareBlockers` |
 | 7 | r970/975 | Token quoted abilities wrapped in a SpellAbility, or under a sorcery-speed grant, keep a spell ability on the token | the token lowering or `Own()` |
 | 7 | ovr 647/651 | "It"/"its" in a trigger bound to Self after "choose target card", "turn face up", and characteristic reads (Augury Adept, Djinn of Wishes, Night Nurse, Salvager of Ruin, Summoner's Egg) | `SelfReferenceRepair.cs` |
 | 6 | ovr 648 | A sentence after an ability on an instant or sorcery becomes its own SpellAbility (Geistblast, Visionary's Dance, Seize the Soul, Show of Confidence, Photon Blast Barrage, Lumaret's Favor) | `Lowerer.cs:269` / the `CorpusLowering` merge also joins SpellAbility |
 | 6 | r904 | Reflexive "when you do" damage or tap at a creature isn't checked for an own-only target | `Restraint.ReflexOnlyAtOwn` |
-| 6 | r925 | Life-payment prompts in `LifeForMana.cs:70` and `CombatTaxes.cs:154` don't set `LifeCost` | set it |
+| ~~6~~ | ~~r925~~ | ~~Life-payment prompts in `LifeForMana.cs:70` and `CombatTaxes.cs:154` don't set `LifeCost`~~ | done r997 |
 | 6 | r988 | "If it was a …" lowered tenseless (Weatherseed Totem, Old-Growth Troll, Avacyn's Collar, Slayer's Plate, Overgrowth Elemental, Taborax) | lowering emits the past tense |
 | 4 | ovr 661 | "Target A, B, or nonbasic C" lowered as C filtered by "A or B or nonbasic" (Befoul, Ray of Ruin, Radiant Strike, Satsuki; old override 148 too) | `Rules.Selectors.cs` `ManyOf<G.TargetQualifier>` |
 | 4 | r979 | "From a single graveyard" lacks the same-owner predicate outside targets | lowering at the graveyard phrase |
@@ -34,11 +34,12 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | 3 | ovr 655/657/658 | "Whenever … this turn" not lowered as a trigger lasting the turn (The Clone Saga III, Zombie Boa, Glimpse of Nature) | a lowering rule, retiring 16 overridden lines |
 | 2 | r948 | Bot targeting compares card types only against subtypes (Nyx Infusion, Armament of Nyx) | `TargetIntent` |
 | 2 | r926 | Buffs with no duration (Blue Dragon, Aurelia) | `DurationOfBuff` |
-| 2 | r898 | "May discard up to" asks yes/no, then how many | skip the yes/no for any "up to" count |
+| ~~2~~ | ~~r898~~ | ~~"May discard up to" asks yes/no, then how many~~ | done r997 |
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
 
+- r997: counted picks from exile are the player's (Blight Herder); damage sweepers in `Pointless` (Bloodfire Dwarf); `LifeCost` on the Defiler and combat-tax life prompts; "may discard up to" asks only how many (Fable of the Mirror-Breaker).
 - r996: every as-enters choice of a value is made before entry (Thran Portal); `SharedSubject` gives a coordinated later verb its subject (Vendilion Clique and 16 more); keyword costs offered for cards cast by permission (spectacle from exile).
 - r995: `Stops.ManaOnlyByHand` covers every cost payment never spends (Birchlore Rangers); a payment during resolution that automatic payment can't make offers the payer their mana abilities first (605.3a; Summoner's Pact with Heritage Druid, and any "unless … pays").
 - r994: flavor-word activated abilities read as their line (recursive `Unlabeled`); `InterveningIf.Restore` runs on override lines and lifts under flavor words (62 cards, Ana Sanctuary and the Sanctuary cycle, Colfenor's Urn, Spider-Man 2099 …).

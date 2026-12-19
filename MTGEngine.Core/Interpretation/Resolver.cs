@@ -306,6 +306,9 @@ public static class Resolver
                 || counted.Filter.Zone.Zone == nameof(Zone.Graveyard) && counted.Filter.Qualifiers?.Any(q => q.Vocabulary == "Position") != true
                 // "Reveal an instant card you own from outside the game" (Cunning Wish): which one is the player's.
                 || counted.Filter.Zone.Zone == "OutsideTheGame"
+                // "Put two cards exiled with this artifact into their owner's graveyard", "return a card you own in exile to your
+                // hand": which ones is the player's too, as from a graveyard.
+                || counted.Filter.Zone.Zone == nameof(Zone.Exile) && counted.Filter.Qualifiers?.Any(q => q.Vocabulary == "Position") != true
                 // "Put two cards from your hand on top" (Brainstorm), "target player reveals three cards from their hand"
                 // (Blackmail), "each player exiles two cards from their hand" (Mind Swords): the hand's owner picks.
                 || counted.Filter.Zone.Zone == nameof(Zone.Hand) && counted.Filter.Qualifiers?.Any(q => q.Vocabulary == "Position") != true)
