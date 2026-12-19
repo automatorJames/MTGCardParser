@@ -163,11 +163,26 @@ public sealed class DeckLibraryTests(Corpus corpus, ITestOutputHelper output) : 
         var mine = Mine(out _);
         var built = mine.Save(null, new UserDeckInput("Built", [new("Mountain", 20)], [], ""));
         Assert.Equal(["custom"], built.Tags);
-        Assert.Equal(["netdeck", "format:pauper"], mine.Summary(built with { Tags = null, Format = "pauper" }).Tags);
+        Assert.Equal(["netdeck", "format:pauper", DeckTags.BotPlaytest], mine.Summary(built with { Tags = null, Format = "pauper" }).Tags);
         var tagged = mine.Save(null, new UserDeckInput("Tagged", [new("Mountain", 20)], [], "", Tags: ["Playtest", " singleton ", "playtest"]));
         Assert.Equal(["playtest", "singleton"], tagged.Tags);
         // Saved again from the deck builder (which sends no tags), it keeps them.
         Assert.Equal(["playtest", "singleton"], mine.Save(tagged.Id, new UserDeckInput("Tagged", [new("Mountain", 21)], [], "")).Tags);
+    }
+
+    [Fact]
+    public void The_deck_list_is_kept_between_asks_and_follows_saves_and_deletes()
+    {
+        var mine = Mine(out _);
+        mine.Save(null, new UserDeckInput("Kept", [new("Mountain", 20)], [], ""));
+        var first = mine.All().Single();
+        Assert.Same(first, mine.All().Single());
+        mine.Save("kept", new UserDeckInput("Kept", [new("Mountain", 20), new("Lightning Bolt", 5)], [], ""));
+        Assert.Contains(mine.All().Single().Problems, x => x.Contains("Lightning Bolt"));
+        mine.Save(null, new UserDeckInput("Other", [new("Mountain", 1)], [], "", Tags: [DeckTags.HumanPlaytest]));
+        Assert.Equal([DeckTags.HumanPlaytest], mine.All().Single(x => x.Id == "other").Tags);
+        Assert.True(mine.Delete("kept"));
+        Assert.Equal(["other"], mine.All().Select(x => x.Id));
     }
 
     [Fact]

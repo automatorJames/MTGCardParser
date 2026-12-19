@@ -99,15 +99,20 @@ public sealed class DeckLibrary(string folder, CardPool pool)
 /// <summary>
 /// The tags that say what kind of deck a deck is, so a great many stay sortable. The kind: <c>custom</c> (built in the
 /// deck builder), <c>netdeck</c> (a list imported from the net), <c>precon</c> (a product's deck as sold),
-/// <c>tournament</c>, <c>community</c> (a player's published list), <c>playtest</c> (generated to put cards in play). The
-/// construction: <c>singleton</c>, <c>commander</c>, <c>brawl</c>, <c>half-deck</c>. And prefixed ones: <c>format:</c>,
+/// <c>tournament</c>, <c>community</c> (a player's published list), <c>playtest</c> (generated to put cards in play). Who a
+/// saved deck is for: <c>bot-playtest</c> (the decks the agents' playtests draw from, kept out of the duel setup's list
+/// unless asked for) or <c>human-playtest</c> (the player's own playtesting); a saved deck with neither shows with the
+/// player's. The construction: <c>singleton</c>, <c>commander</c>, <c>brawl</c>, <c>half-deck</c>. And prefixed ones: <c>format:</c>,
 /// <c>source:</c>, <c>product:</c>, <c>set:</c>, <c>year:</c>, <c>archetype:</c>.
 /// </summary>
 public static class DeckTags
 {
-    /// <summary>A saved deck's tags when it has none recorded: an imported list's format makes it a net deck; anything else was built here.</summary>
+    public const string BotPlaytest = "bot-playtest";
+    public const string HumanPlaytest = "human-playtest";
+
+    /// <summary>A saved deck's tags when it has none recorded: an imported list's format makes it a net deck, for the bot playtests; anything else was built here.</summary>
     public static IReadOnlyList<string> Infer(string format) =>
-        format is { Length: > 0 } ? ["netdeck", "format:" + format.ToLowerInvariant()] : ["custom"];
+        format is { Length: > 0 } ? ["netdeck", "format:" + format.ToLowerInvariant(), BotPlaytest] : ["custom"];
 
     /// <summary>Tags as given (trimmed, lower case, each once), or null when none are.</summary>
     public static IReadOnlyList<string> Clean(IReadOnlyList<string> tags) =>

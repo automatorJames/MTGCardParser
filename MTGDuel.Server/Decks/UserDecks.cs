@@ -33,6 +33,9 @@ public sealed class UserDecks(string folder, CardPool pool, Printings printings 
 
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     readonly Lock _lock = new();
+    // Each deck file's summary, kept while the file and the card pool are unchanged: checking every card of a few hundred
+    // decks against the pool took most of a second each time the deck list was asked for.
+    readonly Dictionary<string, (DateTime Written, long Length, PoolView Pool, UserDeckSummary Summary)> _summaries = new(StringComparer.OrdinalIgnoreCase);
 
     public string Folder => folder;
 
@@ -43,8 +46,30 @@ public sealed class UserDecks(string folder, CardPool pool, Printings printings 
     {
         if (!Directory.Exists(folder))
             return [];
-        return Directory.EnumerateFiles(folder, "*.json").Select(Load).Where(x => x is not null)
-            .OrderByDescending(x => x.ModifiedUtc).Select(Summary).ToList();
+        var view = pool.View();
+        var summaries = new List<UserDeckSummary>();
+        lock (_summaries)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in Directory.EnumerateFiles(folder, "*.json"))
+            {
+                seen.Add(path);
+                var info = new FileInfo(path);
+                if (_summaries.TryGetValue(path, out var known) && known.Written == info.LastWriteTimeUtc && known.Length == info.Length && known.Pool == view)
+                {
+                    summaries.Add(known.Summary);
+                    continue;
+                }
+                if (Load(path) is not { } deck)
+                    continue;
+                var summary = Summary(deck);
+                _summaries[path] = (info.LastWriteTimeUtc, info.Length, view, summary);
+                summaries.Add(summary);
+            }
+            foreach (var gone in _summaries.Keys.Where(x => !seen.Contains(x)).ToList())
+                _summaries.Remove(gone);
+        }
+        return summaries.OrderByDescending(x => x.ModifiedUtc).ToList();
     }
 
     public UserDeck Get(string id) => IsSafeId(id) && File.Exists(PathOf(id)) ? Load(PathOf(id)) : null;

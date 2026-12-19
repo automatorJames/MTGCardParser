@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Card } from '../duel'
-import { deleteDeck, getDeck, listDecks, saveDeck, type DeckSummary } from './api'
+import { deleteDeck, getDeck, inGroup, listDecks, saveDeck, savedDeckGroup, type DeckSummary } from './api'
 import { CollectionGrid } from './CollectionGrid'
 import { DeckListPanel } from './DeckListPanel'
 import { DeckPiles } from './DeckPiles'
@@ -278,7 +278,8 @@ export function DeckBuilder({ deckId, onOpen, onExit }: DeckBuilderProps) {
         <button className="primary" disabled={busy} onClick={() => void save()} title="Save (Ctrl+S)">Save</button>
         <select value={deck.id ?? ''} onChange={(e) => openDeck(e.target.value)} title="Open a saved deck">
           <option value="">Open a deck</option>
-          {decks.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.mainCount}{d.sideboardCount ? ` + ${d.sideboardCount}` : ''}{d.problems.length ? ' ⚠' : ''}</option>)}
+          {/* The decks of the group the setup screen shows, and the one open. */}
+          {decks.filter((d) => d.id === deck.id || inGroup(savedDeckGroup())(d)).map((d) => <option key={d.id} value={d.id}>{d.name} · {d.mainCount}{d.sideboardCount ? ` + ${d.sideboardCount}` : ''}{d.problems.length ? ' ⚠' : ''}</option>)}
         </select>
         <button onClick={newDeck}>New</button>
         <button onClick={() => setImporting(true)} title="Add cards from a pasted list">Import</button>

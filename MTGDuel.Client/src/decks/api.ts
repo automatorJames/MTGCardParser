@@ -3,7 +3,27 @@ import type { Deck, DeckEntry } from './deck'
 // The server's saved decks and list reader (MTGDuel.Server/Decks: UserDecks.cs, DeckText.cs).
 
 /** `set`: the one set all its cards were printed in (reprints count), if any. `format`: what it was built for (an imported net deck's). */
-export interface DeckSummary { id: string; name: string; mainCount: number; sideboardCount: number; colors: string[]; modifiedUtc: string; problems: string[]; set?: string | null; setName?: string | null; format?: string | null }
+export interface DeckSummary { id: string; name: string; mainCount: number; sideboardCount: number; colors: string[]; modifiedUtc: string; problems: string[]; set?: string | null; setName?: string | null; format?: string | null; tags?: string[] | null }
+
+/**
+ * Which saved decks a list shows: the player's own playtesting decks (every deck not tagged for the bot playtests), the
+ * decks the agents' bot playtests draw from (tagged `bot-playtest`, as imported net decks are), or all of them.
+ */
+export type DeckGroup = 'human' | 'bot' | 'all'
+export const DECK_GROUPS: { group: DeckGroup; label: string }[] = [
+  { group: 'human', label: 'Human playtesting' },
+  { group: 'bot', label: 'Bot playtesting' },
+  { group: 'all', label: 'All decks' },
+]
+const DECK_GROUP = 'mtgduel.deckGroup'
+export const isBotDeck = (d: DeckSummary) => d.tags?.includes('bot-playtest') ?? false
+export const inGroup = (group: DeckGroup) => (d: DeckSummary) => group === 'all' || (group === 'bot') === isBotDeck(d)
+/** The group last chosen (on the setup screen or in the deck builder), kept for the next visit. */
+export const savedDeckGroup = (): DeckGroup => {
+  const saved = localStorage.getItem(DECK_GROUP)
+  return saved === 'bot' || saved === 'all' ? saved : 'human'
+}
+export const saveDeckGroup = (group: DeckGroup) => localStorage.setItem(DECK_GROUP, group)
 
 interface SavedDeck { id: string; name: string; main: DeckEntry[]; sideboard: DeckEntry[]; notes: string }
 
