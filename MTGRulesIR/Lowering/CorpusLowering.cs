@@ -123,6 +123,16 @@ public sealed class CorpusLowering
                             abilities[^1] = merged;
                             continue;
                         }
+                        // On an instant or sorcery the sentence reads as a spell's: after an ability on its line it continues that
+                        // ability all the same (Geistblast's "{2}{u}, exile this card from your graveyard: copy target instant or
+                        // sorcery spell you control. You may choose new targets for the copy" asked about a copy as it resolved).
+                        if (ability is SpellAbility sentence && abilities.Count > 0 && reminders[^1] == reminder
+                            && abilities[^1] is ActivatedAbility or TriggeredAbility or LoyaltyAbility && Continue(abilities[^1], sentence.Effect) is { } spellCarried)
+                        {
+                            ctx.Record(spellCarried, glyph);
+                            abilities[^1] = spellCarried;
+                            continue;
+                        }
                         // "{2}{u}, sacrifice this case: put four +1/+1 counters on target noncreature artifact. It becomes a 0/0
                         // bird creature with flying in addition to its other types": what the next sentence makes of a thing
                         // the ability named is one of its steps, not a static ability of the card.

@@ -196,6 +196,18 @@ public static class SelfReferenceRepair
             // "An opponent chooses a permanent you control other than this creature and exiles it", "choose target permanent card in your graveyard … return it to your hand": "it" is what was chosen.
             if (i > 0 && steps[i - 1] is ChooseEffect { From: [ObjectSelector { Binding: { } chosen }] } && WithObjects(step, new Reference(chosen, "it")) is { } acting)
                 step = acting;
+            // (The choice with nothing bound, Salvager of Ruin's "choose target permanent card in your graveyard that was put there
+            // from the battlefield this turn. Return it to your hand": what was chosen, not the creature sacrificed for it.)
+            else if (i > 0 && steps[i - 1] is ChooseEffect { From: [ObjectSelector { Binding: null, Quantifier: Quantifier.Target }] } && WithObjects(step, _thoseMade) is { } actingOnChosen)
+                step = actingOnChosen;
+            // "When this creature dies, turn the exiled card face up. If it's a creature card, put it onto the battlefield" (Summoner's
+            // Egg): "it" is the card turned face up.
+            if (i > 0 && steps[i - 1] is TurnFace { Objects: ObjectSelector turned } && step is Conditional { If: IsKind { Object: Self } kind, Then: { } faceUpThen } faceUp)
+                step = faceUp with { If = kind with { Object = turned }, Then = WithObjects(faceUpThen, turned) ?? faceUpThen };
+            // "Reveal the top card of your library and put that card into your hand. You gain life equal to its mana value" (Augury
+            // Adept): the mana value of the card found, not of this creature.
+            if (found && step is GainLife or LoseLife or DealDamage or Draw or Mill)
+                step = (Effect)Rewrite(step, node => node is CharacteristicOf { Of: Self, Characteristic: "ManaValue" } of ? of with { Of = _thoseCards } : node);
             // "Choose up to two other target creatures you control. For each {w}{w} spent to cast this creature, put a +1/+1 counter on each of them."
             if (i > 0 && steps[i - 1] is ChooseEffect { From: [ObjectSelector { Binding: { } several }] } && step is ForEachOf { Effect: { } repeated } each
                 && WithObjects(repeated, new Reference(several, "them")) is { } onEach)

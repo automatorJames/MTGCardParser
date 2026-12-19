@@ -358,5 +358,7 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Equal(2, shown["+1/+1"]);
         var plain = new Dictionary<string, int> { ["Loyalty"] = 3 };
         Assert.Same(plain, ViewProjector.Shown(plain));
+        // Batch 1016: Crater Hellion read "1 echo-paid" once its echo was paid.
+        Assert.Empty(ViewProjector.Shown(new Dictionary<string, int> { ["echo-paid"] = 1 }));
     }
 }

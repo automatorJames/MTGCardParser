@@ -251,4 +251,40 @@ public sealed class RoundTwelveTests(GrammarFixture fixture)
         Assert.False(play.Card is Reference { Binding: { } subject } && subject == (trigger?.Subject as ObjectSelector)?.Binding);
         _ = goblin;
     }
+
+    // Backlog (ovr 647/651): "it" and "its" tied to this creature after a step that chose, turned face up or found another card.
+    [Theory]
+    [InlineData("sacrifice this creature: choose target permanent card in your graveyard that was put there from the battlefield this turn. return it to your hand.")]
+    [InlineData("when this creature dies, turn the exiled card face up. if it's a creature card, put it onto the battlefield under your control.")]
+    [InlineData("whenever this creature deals combat damage to a player, reveal the top card of your library and put that card into your hand. you gain life equal to its mana value.")]
+    public void ItAfterAnotherCardIsThatCard(string text)
+    {
+        var rules = fixture.Lower(text, "Creature");
+        var nodes = rules.Lines.SelectMany(x => x.Abilities).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).ToList();
+        Assert.DoesNotContain(nodes.OfType<ChangeZone>(), x => x.Objects is Self && x.To.Zone is "Hand" or "Battlefield");
+        Assert.DoesNotContain(nodes.OfType<IsKind>(), x => x.Object is Self);
+        Assert.DoesNotContain(nodes.OfType<CharacteristicOf>(), x => x.Of is Self);
+    }
+
+    // Negative case: this creature's own power after a reveal is its own.
+    [Fact]
+    public void ThisCreaturesOwnPowerAfterARevealIsItsOwn()
+    {
+        var rules = fixture.Lower("whenever this creature attacks, reveal the top card of your library and put that card into your hand. you gain life equal to this creature's power.", "Creature");
+        var nodes = rules.Lines.SelectMany(x => x.Abilities).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).ToList();
+        Assert.Contains(nodes.OfType<CharacteristicOf>(), x => x.Of is Self && x.Characteristic == "Power");
+    }
+
+    // Backlog (ovr 648) / batch 1016: on an instant, a sentence after an activated ability on its line continues it, not the spell.
+    [Fact]
+    public void ASentenceAfterAnAbilityOnAnInstantContinuesTheAbility()
+    {
+        var rules = fixture.Lower("{2}{u}, exile this card from your graveyard: copy target instant or sorcery spell you control. you may choose new targets for the copy.", "Instant");
+        var line = Assert.Single(rules.Lines);
+        var activated = Assert.IsType<ActivatedAbility>(Assert.Single(line.Abilities));
+        Assert.Contains(MTGRulesIR.Lowering.NodeWalker.Nodes(activated.Effect), x => x is ChangeTargets);
+        // Negative case: two sentences of the spell itself stay the spell's.
+        var spell = fixture.Lower("draw a card. you gain 2 life.", "Instant");
+        Assert.All(spell.Lines.SelectMany(x => x.Abilities), x => Assert.IsType<SpellAbility>(x));
+    }
 }

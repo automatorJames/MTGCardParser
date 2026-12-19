@@ -23,8 +23,6 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~7~~ | ~~r900~~ | ~~The bot may sacrifice a damage sweeper that hits nothing of theirs~~ | done r997 |
 | ~~7~~ | ~~r931~~ | ~~"Can't be blocked except by three or more" offers a lone blocker, then drops it~~ | done r999 (`Game.FewestBlockers` for the bots' blocks and the blockers prompt) |
 | ~~7~~ | ~~r970/975~~ | ~~Token quoted abilities wrapped in a SpellAbility, or under a sorcery-speed grant, keep a spell ability on the token~~ | done r999 (`Own()` makes a granted spell ability a static and unwraps a spell-read keyword-and-grant sequence) |
-| 7 | ovr 647/651 | "It"/"its" in a trigger bound to Self after "choose target card", "turn face up", and characteristic reads (Augury Adept, Djinn of Wishes, Night Nurse, Salvager of Ruin, Summoner's Egg) | `SelfReferenceRepair.cs` |
-| 6 | ovr 648 | A sentence after an ability on an instant or sorcery becomes its own SpellAbility (Geistblast, Visionary's Dance, Seize the Soul, Show of Confidence, Photon Blast Barrage, Lumaret's Favor) | `Lowerer.cs:269` / the `CorpusLowering` merge also joins SpellAbility |
 | ~~6~~ | ~~r904~~ | ~~Reflexive "when you do" damage or tap at a creature isn't checked for an own-only target~~ | done r1005 (General Traag, Savai Thundermane, Thousand Moons Crackshot, Hypothesizzle) |
 | ~~6~~ | ~~r925~~ | ~~Life-payment prompts in `LifeForMana.cs:70` and `CombatTaxes.cs:154` don't set `LifeCost`~~ | done r997 |
 | ~~6~~ | ~~r988~~ | ~~"If it was a …" lowered tenseless (Weatherseed Totem, Old-Growth Troll, Avacyn's Collar, Slayer's Plate, Overgrowth Elemental, Taborax)~~ | done r998 (`PastTenseKind`, 15 cards) |
@@ -50,6 +48,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1017: a mana source that doesn't untap during its controller's untap step pays after the others (Grim Monolith), a sentence after an activated, triggered or loyalty ability on an instant or sorcery continues that ability (Geistblast, Visionary's Dance, the five Pacts, Seize the Soul, Show of Confidence, Photon Blast Barrage, the epic cards and 15 more; ovr 648), "it" after a choice with nothing bound, a card turned face up, or a card revealed is that card (Salvager of Ruin, Night Nurse, Summoner's Egg, Augury Adept; ovr 647/651), and the engine's bookkeeping counters aren't shown (Crater Hellion's "echo-paid").
 
 - r1016: saves of one match are made one at a time (a playtest match was in error before its first move), "creatures that were blocked by that creature" reads the declared blocks once the blocker is gone (Ride Down), and a permanent's mana abilities that make different amounts are separate sources, one tap of it used (Old-Growth Troll's {g}{g} Forest under Urborg made {b}{b}).
 

@@ -111,6 +111,13 @@ public static class ManaPayment
     /// Something a payment can tap for mana: <c>Amount</c> mana of one of its <c>Options</c>, or for a source that makes
     /// different kinds at once ("add {r}{g}") exactly its <c>Mixed</c> mana.
     /// </summary>
+    /// <summary>
+    /// A permanent that "doesn't untap during your untap step" (Grim Monolith, Basalt Monolith): tapped, it stays so, and paying
+    /// {2}{u} with it beside four untapped Mountains spent a turn's three mana for one.
+    /// </summary>
+    static bool StaysTapped(GameState state, ObjectId id) =>
+        state.Object(id) is { } permanent && !permanent.Tapped && Characteristics.AbilitiesOf(state, permanent).OfType<StaticAbility>().Any(a => a.Effect is DoesntUntap { Objects: Self });
+
     /// <summary>A land with an ability that makes itself a creature (Faerie Conclave, Mishra's Factory): better left untapped to attack or block.</summary>
     static bool CreatureLand(GameState state, ObjectId id) =>
         state.Object(id) is { Card.IsLand: true } land
@@ -1012,7 +1019,7 @@ public static class ManaPayment
         // cards that do something from there (flashback, escape, unearth) are kept behind the lands.
         // Mana creatures (Creeping Peeper, Llanowar Elves) go after painless lands so they stay untapped to attack or block.
         // A sacrifice or a creature before snow, though: a Treasure was spent on Negate with two Snow-Covered Islands untapped.
-        sources = sources.OrderBy(x => !(x.Restricted && (!x.Animated || x.Total > 1))).ThenBy(x => x.Costly).ThenBy(x => x.Animated).ThenBy(x => x.Snow).ThenBy(x => !x.Delve ? 1 : WorksFromTheGraveyard(state, x.Id) ? 2 : 0).ThenBy(x => purpose?.Activating?.Id == x.Id)
+        sources = sources.OrderBy(x => !(x.Restricted && (!x.Animated || x.Total > 1))).ThenBy(x => x.Costly).ThenBy(x => StaysTapped(state, x.Id)).ThenBy(x => x.Animated).ThenBy(x => x.Snow).ThenBy(x => !x.Delve ? 1 : WorksFromTheGraveyard(state, x.Id) ? 2 : 0).ThenBy(x => purpose?.Activating?.Id == x.Id)
             .ThenBy(Hurts).ThenBy(x => state.Object(x.Id) is { } obj && Characteristics.Of(state, obj).IsCreature).ThenBy(x => CreatureLand(state, x.Id)).ToImmutableList();
         if (remaining.Count + cost.Snow > sources.Sum(x => x.Total))
             return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;

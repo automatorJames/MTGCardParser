@@ -20,10 +20,15 @@ public static class ViewProjector
     /// <summary>The view's name for a Class's level, its count the level itself.</summary>
     public const string ClassLevel = "class level";
 
-    public static IReadOnlyDictionary<string, int> Shown(IReadOnlyDictionary<string, int> counters) =>
-        counters.TryGetValue("class-level", out var gained)
+    public static IReadOnlyDictionary<string, int> Shown(IReadOnlyDictionary<string, int> counters)
+    {
+        // The engine's own bookkeeping isn't shown: Crater Hellion read "1 echo-paid" once its echo was paid.
+        if (counters.Keys.Any(x => x is "echo-paid" or "deathtouch-damage"))
+            counters = counters.Where(x => x.Key is not ("echo-paid" or "deathtouch-damage")).ToDictionary(x => x.Key, x => x.Value);
+        return counters.TryGetValue("class-level", out var gained)
             ? counters.Where(x => x.Key != "class-level").Append(new KeyValuePair<string, int>(ClassLevel, gained + 1)).ToDictionary(x => x.Key, x => x.Value)
             : counters;
+    }
 
     public static SeatView Project(GameState state, PlayerId viewer, Context context, bool revealAll = false)
     {
@@ -150,7 +155,7 @@ public static class ViewProjector
             BasePower: card.Power,
             BaseToughness: card.Toughness,
             Loyalty: types.Contains("Planeswalker") && obj.Zone == Zone.Battlefield ? obj.CountersOf("Loyalty") : card.Loyalty,
-            Counters: obj.Counters is { Count: > 0 } counters ? Shown(counters) : null,
+            Counters: obj.Counters is { Count: > 0 } counters && Shown(counters) is { Count: > 0 } shown ? shown : null,
             // Damage stays marked only on a creature (120.3, 120.6): a planeswalker's or battle's took counters off instead, and
             // showing it as marked ("2 loyalty, 1 damage" after Niv-Mizzet's ping) misleads.
             Damage: creature ? obj.Damage : 0,
