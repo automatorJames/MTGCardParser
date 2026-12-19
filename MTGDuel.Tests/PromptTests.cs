@@ -767,4 +767,53 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         game.MoveToZone(exiled, Zone.Graveyard, P0);
         Assert.Null(ViewProjector.Project(game.State, P0, context).Players[0].MayPlay);
     }
+
+    // Playtest report (2026-12-19): backing out of Turn Inside Out's target left the Mountain that paid for it tapped.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Backing_out_of_a_spells_target_leaves_its_land_untapped(bool byHand)
+    {
+        var mountain = corpus.Catalog.Definition("Mountain");
+        var deck = new Deck("A", Enumerable.Repeat(mountain, 30).ToImmutableList());
+        var me = new BackingOutOnce("Turn Inside Out");
+        var game = Game.Start([deck, deck], [me, new PassiveAgent()], 3, handSize: 0);
+        if (byHand)
+            game.TapsForManaByHand = [P0];
+        var land = Put(game, mountain, Zone.Battlefield);
+        Put(game, corpus.Catalog.Definition("Grizzly Bears"), Zone.Battlefield);
+        var spell = Put(game, corpus.Catalog.Definition("Turn Inside Out"), Zone.Hand);
+        game.PlayTurn(P0);
+
+        Assert.True(Assert.Single(me.Targets).Cancelable);
+        Assert.Equal(Zone.Hand, game.State.Object(spell).Zone);
+        Assert.False(game.State.Object(land).Tapped);
+    }
+
+    /// <summary>In the first main phase, casts the named spell once and backs out of its targets; passes otherwise.</summary>
+    sealed class BackingOutOnce(string card) : IDecisionMaker
+    {
+        public readonly List<ChooseTargets> Targets = [];
+        bool _tried;
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            switch (decision)
+            {
+                case ChooseAction choose:
+                    var cast = choose.Options.FindIndex(x => x is CastSpell c && state.Object(c.Card)?.Card.Name == card);
+                    if (!_tried && cast >= 0 && state.Step == Step.Main1 && state.ActivePlayer == P0)
+                    {
+                        _tried = true;
+                        return DecisionResponse.Choose(cast);
+                    }
+                    return DecisionResponse.Choose(choose.Options.FindIndex(x => x is PassPriority));
+                case ChooseTargets targets:
+                    Targets.Add(targets);
+                    return targets.Cancelable ? new DecisionResponse(Cancel: true) : new DecisionResponse(Targets: [targets.Candidates[0]]);
+                default:
+                    return new DecisionResponse();
+            }
+        }
+    }
 }

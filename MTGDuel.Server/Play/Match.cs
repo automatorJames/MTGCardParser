@@ -91,10 +91,10 @@ public sealed class Match
     readonly Dictionary<int, SeatView> _views = new();
     // Every answer given in the game being played, in order, so it can be replayed up to a point (Ctrl+Z in a debug
     // match); and while replaying, the answers still to give.
-    readonly List<(int Seat, DecisionResponse Response, bool Automatic)> _answered = [];
-    readonly Queue<(int Seat, DecisionResponse Response, bool Automatic)> _replay = new();
+    readonly List<(int Seat, DecisionResponse Response, bool Automatic, bool Action)> _answered = [];
+    readonly Queue<(int Seat, DecisionResponse Response, bool Automatic, bool Action)> _replay = new();
     // Debug: what each undo took back, latest last, for redo; emptied when the player answers anything anew.
-    readonly Stack<List<(int Seat, DecisionResponse Response, bool Automatic)>> _redo = new();
+    readonly Stack<List<(int Seat, DecisionResponse Response, bool Automatic, bool Action)>> _redo = new();
     volatile bool _redoing;
     readonly IReadOnlyList<Deck> _botDeckModel;
     // Resuming after a restart: the record it was saved as, and while the game in progress is replayed, its answers
@@ -356,14 +356,22 @@ public sealed class Match
                     // The same game again from the same seed, every answer replayed up to the human's last one of their
                     // own, which they're asked again; the bots think afresh from there.
                     // A redo replays what the last undo took back as well, back to where the player was.
-                    List<(int Seat, DecisionResponse Response, bool Automatic)> replay;
+                    List<(int Seat, DecisionResponse Response, bool Automatic, bool Action)> replay;
                     lock (_answered)
                     {
                         if (_redoing && _redo.Count > 0)
                             replay = [.. _answered, .. _redo.Pop()];
                         else
                         {
-                            var cut = _answered.FindLastIndex(x => _seats[x.Seat].IsHuman && !x.Automatic);
+                            var cut = LastOwnAnswer(_answered.Count);
+                            // A cast or activation the player backed out of changed nothing: taking it back goes on to the
+                            // answer before it (tapping the land for it, say), not to its choice of targets asked again.
+                            if (cut >= 0 && _answered[cut].Response.Cancel)
+                            {
+                                var backedOut = _answered.FindLastIndex(cut, x => x.Seat == _answered[cut].Seat && x.Action && !x.Automatic);
+                                if (backedOut >= 0)
+                                    cut = LastOwnAnswer(backedOut) is var before and >= 0 ? before : backedOut;
+                            }
                             replay = _answered.Take(Math.Max(0, cut)).ToList();
                             _redo.Push(_answered.Skip(Math.Max(0, cut)).ToList());
                         }
@@ -440,6 +448,9 @@ public sealed class Match
         human.Rewind();
         return true;
     }
+
+    /// <summary>The last answer before <paramref name="end"/> a human seat gave of its own (not one made for it), or -1.</summary>
+    int LastOwnAnswer(int end) => end <= 0 ? -1 : _answered.FindLastIndex(end - 1, x => _seats[x.Seat].IsHuman && !x.Automatic);
 
     /// <summary>
     /// Debug: puts back what the last <see cref="Undo"/> took back (Ctrl+Y), as long as the player hasn't answered anything
@@ -560,7 +571,7 @@ public sealed class Match
         var player = decision.Player;
         lock (_answered)
         {
-            _answered.Add((seat.Index, response, automatic));
+            _answered.Add((seat.Index, response, automatic, decision is ChooseAction));
             // A new answer of the player's own: history has changed, and what was undone can't be put back.
             if (seat.IsHuman && !automatic && _replay.Count == 0 && !replayed)
                 _redo.Clear();

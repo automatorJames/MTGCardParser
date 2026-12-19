@@ -254,6 +254,77 @@ public sealed class UndoTests(Corpus corpus) : IClassFixture<Corpus>
         return match;
     }
 
+    /// <summary>
+    /// Plays a land, casts Lightning Bolt and backs out of its target, then asks to undo: what's asked after, and the board
+    /// before the land, after backing out, and after the undo.
+    /// </summary>
+    sealed class BackingOutHuman : IMatchSink
+    {
+        public readonly ManualResetEventSlim Finished = new();
+        public SeatView BeforeLand, BackedOut, Undone;
+        public PromptView After;
+        SeatView _view;
+        int _stage;
+
+        public void View(Match match, int seat, SeatView view) => _view = view;
+        public void Status(Match match, MatchStatus status) { if (status.Phase is "over" or "error") Finished.Set(); }
+        public void Log(Match match, int seat, IReadOnlyList<LogLine> lines) { }
+
+        public void Prompt(Match match, int seat, PromptView prompt)
+        {
+            if (prompt is null)
+                return;
+            var human = match.Human(seat);
+            switch (_stage)
+            {
+                case 0 when prompt.Kind == "action" && prompt.Actions.FirstOrDefault(x => x.Kind == "land") is { } land:
+                    (BeforeLand, _stage) = (_view, 1);
+                    human.Answer(new PromptAnswer(prompt.Seq, Index: land.Index));
+                    return;
+                case 1 when prompt.Kind == "action" && prompt.Actions.FirstOrDefault(x => x.Kind == "cast") is { } bolt:
+                    _stage = 2;
+                    human.Answer(new PromptAnswer(prompt.Seq, Index: bolt.Index));
+                    return;
+                case 2 when prompt.Kind == "targets" && prompt.Cancelable:
+                    _stage = 3;
+                    human.Answer(new PromptAnswer(prompt.Seq, Cancel: true));
+                    return;
+                case 3 when prompt.Kind == "action":
+                    (BackedOut, _stage) = (_view, 4);
+                    match.Undo(seat);
+                    return;
+                case 4:
+                    (Undone, After, _stage) = (_view, prompt, 5);
+                    Finished.Set();
+                    match.Concede(seat);
+                    return;
+            }
+            human.Answer(prompt.Kind switch
+            {
+                "action" => new PromptAnswer(prompt.Seq, Index: prompt.Actions.First(x => x.Kind == "pass").Index),
+                "mulligan" => new PromptAnswer(prompt.Seq, Yes: true),
+                "targets" or "bottom" => new PromptAnswer(prompt.Seq, Targets: prompt.Candidates.Take(prompt.Min).ToList()),
+                "blockers" => new PromptAnswer(prompt.Seq, Blocks: []),
+                "attackers" => new PromptAnswer(prompt.Seq, Objects: []),
+                _ => new PromptAnswer(prompt.Seq),
+            });
+        }
+    }
+
+    // Playtest report (2026-12-19): after backing out of a spell's target, Ctrl+Z only went back to choosing the target again.
+    [Fact]
+    public void Undo_after_backing_out_of_a_cast_takes_back_the_action_before_it()
+    {
+        var sink = new BackingOutHuman();
+        var match = Start(sink, debug: true);
+        Assert.True(sink.Finished.Wait(TimeSpan.FromMinutes(2)));
+        Assert.Equal(MyLands(sink.BeforeLand) + 1, MyLands(sink.BackedOut));
+        // Not the target asked again: the priority before the land was played, the land back in hand.
+        Assert.Equal("action", sink.After.Kind);
+        Assert.Equal(MyLands(sink.BeforeLand), MyLands(sink.Undone));
+        match.Close();
+    }
+
     static int MyLands(SeatView view) => view.Objects.Count(o => o.Zone == "Battlefield" && o.Controller == view.Viewer && o.Name == "Mountain");
     static int MyHand(SeatView view) => view.Objects.Count(o => o.Zone == "Hand" && o.Owner == view.Viewer);
 
