@@ -310,4 +310,16 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         var began = LogFormatter.Format(0, new StepBegan(Step.Draw, P0), game.State, P0, false, null, Step.Upkeep);
         Assert.True(began is null || began.Step == "Draw");
     }
+
+    [Fact]
+    public void A_card_in_a_graveyard_isnt_a_card_card()
+    {
+        // Wildest Dreams read "a card card in your graveyard".
+        var you = new MTGRulesIR.Model.PlayerSelector(MTGRulesIR.Model.PlayerKind.You);
+        var card = new MTGRulesIR.Model.ObjectSelector(MTGRulesIR.Model.Quantifier.Target, new MTGRulesIR.Model.ObjectFilter(Kinds: [new MTGRulesIR.Model.Term("Card", "ObjectKind")], Zone: new MTGRulesIR.Model.ZoneRef("Graveyard", you)));
+        Assert.Equal("a card in your graveyard", TargetWording.Noun(card));
+        // Negative case: a creature card still says "card".
+        var creature = card with { Filter = card.Filter with { Kinds = [new MTGRulesIR.Model.Term("Creature", "CardType")] } };
+        Assert.Equal("a creature card in your graveyard", TargetWording.Noun(creature));
+    }
 }

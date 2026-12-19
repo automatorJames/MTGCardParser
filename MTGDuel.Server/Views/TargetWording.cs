@@ -70,7 +70,8 @@ public static class TargetWording
             words.Add((q.Negated ? "non" : "") + Lower(q.Quality));
         // "Any target": the kind "any" (a creature, player, planeswalker or battle).
         var kinds = filter?.Kinds is { Count: > 0 } named ? List(named.Select(k => k is { Value: "Any", Vocabulary: "ObjectKind" } ? "any target" : Lower(k.Value)).ToList(), "or") : filter?.Zone is null ? "permanent" : "card";
-        words.Add(filter?.Zone is { Zone: not "Battlefield" } && filter.Kinds is { Count: > 0 } ? kinds + " card" : kinds);
+        // ("A card in your graveyard", not "a card card": Wildest Dreams.)
+        words.Add(filter?.Zone is { Zone: not "Battlefield" } && filter.Kinds is { Count: > 0 } && !kinds.EndsWith("card") ? kinds + " card" : kinds);
         if (filter?.Zone is { Zone: not "Battlefield" } zone)
             words.Add($"in {(zone.Owner is PlayerSelector { Kind: PlayerKind.You } ? "your" : "a")} {Lower(zone.Zone)}");
         if (filter?.Controller is { } controlled)

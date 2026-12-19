@@ -182,6 +182,8 @@ public sealed class CorpusLowering
                 abilities.RemoveAt(i);
                 reminders.RemoveAt(i);
             }
+        // "Tap target creature. It doesn't untap …": a sentence about what the ability before it targeted is that ability's (BoundStatics).
+        BoundStatics.Restore(abilities, reminders);
         abilities = SelfReferenceRepair.RepairLine(abilities.Select(SelfReferenceRepair.Repair).ToList());
         abilities = SelfReferenceRepair.NamedSelf(abilities, document.Name);
         abilities = SelfReferenceRepair.DamageToIt(abilities, line.SourceText.FormattedText);

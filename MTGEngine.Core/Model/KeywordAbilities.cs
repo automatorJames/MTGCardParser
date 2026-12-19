@@ -521,11 +521,15 @@ public static class KeywordAbilities
                 break;
             // Fabricate N: when it enters, N +1/+1 counters on it or N 1/1 colorless servo artifact creature tokens.
             case "Fabricate" when keyword.Amount is Fixed:
-                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]), new ChoiceOf([
-                    new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(amount))),
-                    new CreateTokens(new TokenSpec(Types: ["Artifact", "Creature"], Subtypes: ["Servo"], Power: new Fixed(1), Toughness: new Fixed(1)), new Fixed(amount)),
-                ]));
+            {
+                // Each option reads as what it does, not as its kind ("PutCounters", "CreateTokens").
+                var counters = new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(amount)));
+                var servos = new CreateTokens(new TokenSpec(Types: ["Artifact", "Creature"], Subtypes: ["Servo"], Power: new Fixed(1), Toughness: new Fixed(1)), new Fixed(amount));
+                Interpreter.AbilityText.AddOrUpdate(counters, amount == 1 ? "Put a +1/+1 counter on it" : $"Put {amount} +1/+1 counters on it");
+                Interpreter.AbilityText.AddOrUpdate(servos, amount == 1 ? "Create a 1/1 colorless Servo artifact creature token" : $"Create {amount} 1/1 colorless Servo artifact creature tokens");
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]), new ChoiceOf([counters, servos]));
                 break;
+            }
             // Renown N: when it deals combat damage to a player, if it isn't renowned, N +1/+1 counters and it becomes renowned.
             case "Renown" when keyword.Amount is Fixed:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["DealsCombatDamageToAPlayer"]),

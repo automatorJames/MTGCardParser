@@ -50,6 +50,22 @@ public static class PredefinedTokens
         ["YoungHero"] = """[{"$kind":"StaticAbility","Effect":{"$kind":"GrantAbility","Objects":@Enchanted@,"Ability":{"$kind":"TriggeredAbility","Trigger":{"$kind":"ObjectEvent","Subject":{"$kind":"Self"},"Events":["Attacks"]},"Effect":{"$kind":"Conditional","If":{"$kind":"CompareCount","Count":{"$kind":"CharacteristicOf","Of":{"$kind":"Self"},"Characteristic":"Toughness"},"Comparison":"LessOrEqual","Threshold":{"$kind":"Fixed","Value":3}},"Then":{"$kind":"PutCounters","Objects":{"$kind":"Self"},"Counters":{"Kind":"+1/+1","Count":{"$kind":"Fixed","Value":1}}}}}}}]""",
     };
 
+    /// <summary>
+    /// The reminder text of each activated ability, in order, so an option to activate one reads as the line rather than as
+    /// the effect's kind ("Draw", "SearchLibrary").
+    /// </summary>
+    static readonly Dictionary<string, string[]> _texts = new()
+    {
+        ["Gold"] = ["Sacrifice this token: Add one mana of any color."],
+        ["Blood"] = ["{1}, {T}, Discard a card, Sacrifice this token: Draw a card."],
+        ["Map"] = ["{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery."],
+        ["Lander"] = ["{2}, {T}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle."],
+        ["Mutagen"] = ["{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery."],
+        ["Heartwood"] = ["{T}: Add {R} or {G}."],
+        ["Shard"] = ["{2}, Sacrifice this token: Scry 1, then draw a card."],
+        ["Mutavault"] = ["{T}: Add {C}.", "{1}: This token becomes a 2/2 creature with all creature types until end of turn. It's still a land."],
+    };
+
     static readonly Dictionary<string, ImmutableList<Ability>> _abilities = [];
 
     /// <summary>The token's abilities, or null for a name this table doesn't have.</summary>
@@ -60,7 +76,12 @@ public static class PredefinedTokens
         lock (_abilities)
         {
             if (!_abilities.TryGetValue(predefined, out var abilities))
+            {
                 _abilities[predefined] = abilities = InsteadRewrite.Rewrite(IrJson.Deserialize<List<Ability>>(Whole(json))).ToImmutableList();
+                if (_texts.TryGetValue(predefined, out var texts))
+                    foreach (var (ability, text) in abilities.OfType<ActivatedAbility>().Zip(texts))
+                        Interpreter.AbilityText.AddOrUpdate(ability.Effect, text);
+            }
             return abilities;
         }
     }
