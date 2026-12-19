@@ -57,6 +57,7 @@ public sealed record CardDefinition(
         abilities = abilities.Select(TokenCopyPronouns).ToImmutableList();
         NoteAbilityTexts(rules.Lines, abilities, rules.Name);
         NoteTriggerTexts(rules.Lines, abilities, rules.Name);
+        NoteEmblemTexts(rules.Lines, rules.Name);
         // A card's keywords are its keyword lines'. The database's keyword list also names ability words, keyword
         // actions, and a double-faced card's back face (Delver of Secrets would fly), so it isn't read.
         var keywords = abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).SelectMany(KeywordAbilities.NamesOf).ToImmutableHashSet();
@@ -341,6 +342,31 @@ public sealed record CardDefinition(
     /// Each line that is one triggered ability: its trigger as printed, up to the first comma ("When this creature enters"),
     /// noted on the ability's effect (Interpreter.TriggerText).
     /// </summary>
+    /// <summary>
+    /// "You get an emblem with "Whenever an opponent casts their first spell each turn, counter that spell."": the quoted
+    /// ability, noted on the emblem it makes, to be shown with the emblem and to name its trigger on the stack.
+    /// </summary>
+    static void NoteEmblemTexts(IReadOnlyList<LineRules> lines, string name)
+    {
+        var face = name?.Split(" // ")[0];
+        foreach (var line in lines)
+        {
+            if (string.IsNullOrWhiteSpace(line.Text))
+                continue;
+            var emblems = line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<CreateEmblem>().ToList();
+            if (emblems.Count == 0)
+                continue;
+            var text = Interpreter.Recased(line.Text);
+            if (!string.IsNullOrEmpty(face))
+                text = text.Replace(face, face, StringComparison.OrdinalIgnoreCase);
+            var quotes = System.Text.RegularExpressions.Regex.Matches(text, "[\"“]([^\"”]+)[\"”]").Select(m => m.Groups[1].Value.Trim()).ToList();
+            if (quotes.Count != emblems.Count)
+                continue;
+            for (var i = 0; i < emblems.Count; i++)
+                Interpreter.EmblemText.AddOrUpdate(emblems[i], quotes[i].Length > 0 ? char.ToUpperInvariant(quotes[i][0]) + quotes[i][1..] : quotes[i]);
+        }
+    }
+
     static void NoteTriggerTexts(IReadOnlyList<LineRules> lines, IReadOnlyList<Ability> abilities, string name = null)
     {
         // The card's name as printed, not as the lowered text has it ("whenever kroxa enters").

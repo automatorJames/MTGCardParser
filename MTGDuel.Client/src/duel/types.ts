@@ -79,6 +79,8 @@ export interface ObjectView {
   holding?: number[] | null
   /** A Room on the battlefield: whether its first door, then its second, is unlocked. */
   doors?: boolean[] | null
+  /** An emblem's ability as printed (it has no card to look up). */
+  text?: string | null
 }
 
 export interface TargetView { object?: number | null; player?: number | null; ability?: number | null }

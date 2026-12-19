@@ -419,7 +419,7 @@ public static class Interpreter
             }
 
             case Sequence sequence:
-                return ExecuteSteps(FoldBareSearch(sequence.Steps), ctx);
+                return ExecuteSteps(CarryBuffDuration(FoldBareSearch(sequence.Steps)), ctx);
 
             // "Repeat this process" (once more, when the condition it sits in held), "repeat this process six more times": asks the outermost run for more passes.
             // "You may repeat this process any number of times" is one more each time it's taken up; "repeat this process once" is one, said the first time through.
@@ -3113,10 +3113,20 @@ public static class Interpreter
                     // "That permanent or player": a reference the resolving spell bound, fixed now, as the emblem's ability resolves later.
                     abilities = abilities.Select(a => (Ability)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(a, x => x is Reference { Binding: { } binding } && ctx.Binds.TryGetValue(binding, out var bound) && bound.Count > 0
                         ? new PinnedTargets(bound) : x)).ToImmutableList();
-                    var card = new CardDefinition("Emblem", ManaCost.Free, [], ["Emblem"], [], null, null, null, abilities, [], [], IsToken: false);
+                    // Named for where it came from ("Jace, Unraveler of Secrets emblem"), its quoted text kept to be shown, and a
+                    // trigger of it named on the stack by its "Whenever …" (it read empty).
+                    var from = ctx.Source is { } giver ? (state.Object(giver) ?? state.LastKnownOf(giver))?.Card.Name?.Split(" // ")[0] : null;
+                    EmblemText.TryGetValue(emblem, out var emblemText);
+                    if (emblemText is not null)
+                        foreach (var triggered in abilities.OfType<TriggeredAbility>().Where(x => x.Effect is not null))
+                            if (System.Text.RegularExpressions.Regex.Match(emblemText, @"^(?:When|Whenever|At)\b[^,]*") is { Success: true } clause)
+                                TriggerText.AddOrUpdate(triggered.Effect, clause.Value);
+                    var card = new CardDefinition(from is null ? "Emblem" : $"{from} emblem", ManaCost.Free, [], ["Emblem"], [], null, null, null, abilities, [], [], IsToken: false);
                     // "Until end of turn, …": an emblem that ceases to exist in this turn's cleanup (Game.Cleanup).
                     var expires = emblem.Duration is ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }
                         ? ImmutableDictionary<string, string>.Empty.Add(Game.EmblemExpiresAfterTurn, state.Turn.ToString()) : null;
+                    if (emblemText is not null)
+                        expires = (expires ?? ImmutableDictionary<string, string>.Empty).Add(EmblemTextKey, emblemText);
                     game.Emit(new ObjectCreated(new GameObject(id, card, player, player, Zone.Command, Choices: expires)));
                 }
                 return ctx;
@@ -5083,6 +5093,34 @@ public static class Interpreter
         : node?.GetType().Name ?? "nothing";
 
     /// <summary>
+    /// "Until your next turn, target creature gets -3/-0, up to one other target creature gets -2/-0, and …" (Blue Dragon); "until
+    /// end of turn, that creature gets +2/+0. If it's red, it gains trample …" (Aurelia, Exemplar of Justice): the duration said
+    /// once at the front holds for each buff after it lowered with none of its own, which would otherwise last for good.
+    /// </summary>
+    static IReadOnlyList<Effect> CarryBuffDuration(IReadOnlyList<Effect> steps)
+    {
+        Duration carried = null;
+        List<Effect> folded = null;
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var step = steps[i];
+            if (step is Pump { Duration: { } duration })
+                carried = duration;
+            Effect changed = step switch
+            {
+                Pump { Duration: null } bare when carried is not null => bare with { Duration = carried },
+                Conditional { Then: Pump { Duration: null } inner, Else: null } gated when carried is not null => gated with { Then = inner with { Duration = carried } },
+                _ => null,
+            };
+            if (changed is null)
+                continue;
+            folded ??= [.. steps];
+            folded[i] = changed;
+        }
+        return folded ?? steps;
+    }
+
+    /// <summary>
     /// "Search your library for a rune card, reveal it, and put it into your hand. If you search your library this way, shuffle"
     /// (Runeforge Champion; Bribery, Acquire, Tithe and 64 more): a search lowered with nothing of its own to do with the card
     /// put it into the hand and shuffled, then the next steps moved it from hand to wherever, and shuffled again. The move
@@ -5191,6 +5229,12 @@ public static class Interpreter
     /// names one of a card's triggers among its others when the player orders them (Game.DescribeTrigger).
     /// </summary>
     public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> TriggerText = new();
+
+    /// <summary>An emblem's ability as printed in quotes on the line that creates it (CardDefinition.NoteEmblemTexts).</summary>
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrNode, string> EmblemText = new();
+
+    /// <summary>The choice key holding an emblem's printed text, for showing it.</summary>
+    public const string EmblemTextKey = "EmblemText";
 
     /// <summary>An ability's line without its cost: what comes after the first colon ("This creature deals 2 damage to any target").</summary>
     public static string EffectPart(string line)

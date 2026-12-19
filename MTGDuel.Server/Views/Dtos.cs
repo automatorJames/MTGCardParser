@@ -81,7 +81,9 @@ public sealed record ObjectView(
     string Printing = null,
     IReadOnlyList<int> Holding = null,
     IReadOnlyList<bool> Doors = null,
-    TargetView AttackTarget = null);
+    TargetView AttackTarget = null,
+    // An emblem's ability as printed, shown beside its player (it has no card to look up).
+    string Text = null);
 
 public sealed record TargetView(int? Object, int? Player, int? Ability = null);
 

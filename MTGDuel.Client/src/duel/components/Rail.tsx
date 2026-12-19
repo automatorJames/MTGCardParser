@@ -52,6 +52,14 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
         {player.energy ? <span className="energy" title="Energy counters">⚡ {player.energy}</span> : null}
       </div>
       <div className="player-name">{player.name}</div>
+      {/* Emblems the player has: in the command zone, with no card to show, so named with their text on hover. */}
+      {view?.objects.some((o) => o.zone === 'Command' && o.controller === player.id) ? (
+        <div className="player-emblems">
+          {view.objects.filter((o) => o.zone === 'Command' && o.controller === player.id).map((o) => (
+            <span key={o.id} className="emblem" title={o.text ?? o.name ?? 'Emblem'}>✦ {o.name ?? 'Emblem'}</span>
+          ))}
+        </div>
+      ) : null}
       <div className="player-zones">
         <span title="Library">📚 {player.libraryCount}</span>
         {/* Opponent's hand can be opened whenever cards in it are revealed (or in debug mode to peek). */}

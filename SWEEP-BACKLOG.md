@@ -38,9 +38,10 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~33~~ | ~~b1001~~ | ~~The bot casts Stonecloaker over and over, returning itself to hand~~ | done r1003 (`Restraint.ReturnsOnlyItself`) |
 | 2 | ovr 655/657/658 | "Whenever … this turn" not lowered as a trigger lasting the turn (The Clone Saga III, Zombie Boa; Glimpse of Nature's cast trigger done in the engine r998) | a lowering rule, retiring 16 overridden lines |
 | ~~2~~ | ~~r948~~ | ~~Bot targeting compares card types only against subtypes (Nyx Infusion, Armament of Nyx)~~ | done r1005 |
-| 2 | r926 | Buffs with no duration (Blue Dragon, Aurelia) | `DurationOfBuff` |
+| ~~2~~ | ~~r926~~ | ~~Buffs with no duration (Blue Dragon, Aurelia)~~ | done r1009 (a duration said once at the front of a sequence carries to the buffs after it) |
 | ~~2~~ | ~~r898~~ | ~~"May discard up to" asks yes/no, then how many~~ | done r997 |
-| 3 | r998 | Emblems aren't shown on the board nor their creation logged, and an emblem's trigger has empty stack text (Jace, Unraveler of Secrets) | the duel view's command zone and `NoteTriggerTexts` for emblem abilities |
+| ~~3~~ | ~~r998~~ | ~~Emblems aren't shown on the board nor their creation logged, and an emblem's trigger has empty stack text (Jace, Unraveler of Secrets)~~ | done r1009 (named for their source, their quoted text noted at load, logged, and listed in the player panel) |
+| 1 | b1008 | Declaring blockers doesn't say a block tax applies (Archangel of Tithes) nor which blocker is kept when not all can be paid for | the blockers prompt and the tax prompt's wording |
 | ~~1+~~ | ~~r998~~ | ~~A token's quoted mana ability labelled "sacrifice: AddMana" (Eldrazi Scion from Eldrazi Skyspawner)~~ | done r1007 (Interpreter.Describe puts a granted AddMana in words; Goldspan Dragon's Treasures too) |
 | 1 | b1007 | A Hullbreaker Horror trigger's stack line read "targeting #122" without a name once its token target had left | the stack view's target names, from last known information |
 | 1 | b1006 | Hollow One's {3} paid with Savannah and two of Black Lotus's three mana (not reproduced on a bare board: Lotus alone pays; the game's cost reduction may matter) | `ManaPayment` spare-mana pass |
@@ -48,6 +49,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1009: a duration said once at the front of a sequence holds for the buffs after it (Blue Dragon, Aurelia, Exemplar of Justice); emblems are named for their source, keep their quoted text, are logged when got, show in the player panel, and name their triggers on the stack (Jace, Unraveler of Secrets).
 
 - r1008: a move of "those" after a bare search is its placement (Runeforge Champion shuffled twice; Bribery, Acquire, Tithe and 64 more); delve asks which cards to exile; a card put into a graveyard from a hand or the stack triggers its own "from anywhere" (Emrakul, the Aeons Torn discarded); "+3/-3" is harm to the bots (Spatial Contortion and 15 more); a negative life amount is none (Marionette Master at -1/1, gain and loss both); "for each player, choose … in that player's graveyard" passes over each player (Breach the Multiverse, Sepulchral Primordial); a creature land's X is paid without tapping itself (Lair of the Hydra).
 

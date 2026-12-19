@@ -417,4 +417,22 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Contains("got 2 energy", LogFormatter.Format(0, new EnergyChanged(P0, 2), game.State, P0, true).Text);
         Assert.Contains("paid 1 energy", LogFormatter.Format(0, new EnergyChanged(P0, -1), game.State, P0, true).Text);
     }
+
+    // Sweep r998: getting Jace, Unraveler of Secrets' emblem was never logged, and the emblem showed no text.
+    [Fact]
+    public void Getting_an_emblem_is_logged_with_its_text()
+    {
+        var game = Started();
+        var jace = Put(game, corpus.Catalog.Definition("Jace, Unraveler of Secrets"), P0, Zone.Battlefield);
+        var minus = game.State.Object(jace).Card.Abilities.OfType<MTGRulesIR.Model.LoyaltyAbility>().Last();
+        var before = game.Log.Count;
+        Interpreter.Execute(minus.Effect, new EffectContext(game, P0, jace,
+            new Dictionary<MTGRulesIR.Model.IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+        var created = game.Log.Skip(before).OfType<ObjectCreated>().Single(x => x.Object.Zone == Zone.Command);
+        Assert.Equal("You got a Jace, Unraveler of Secrets emblem: \"Whenever an opponent casts their first spell each turn, counter that spell.\"",
+            LogFormatter.Format(0, created, game.State, P0, true).Text);
+        // Negative case: a card created in a hand isn't an emblem got.
+        var card = new ObjectCreated(new GameObject(new ObjectId(9999), corpus.Catalog.Definition("Plains"), P0, P0, Zone.Hand));
+        Assert.DoesNotContain("emblem", LogFormatter.Format(0, card, game.State, P0, true)?.Text ?? "");
+    }
 }

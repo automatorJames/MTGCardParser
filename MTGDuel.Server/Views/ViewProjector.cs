@@ -152,7 +152,8 @@ public static class ViewProjector
             Printing: obj.IsToken ? null : context.PrintingOf?.Invoke(obj.Owner, cardName),
             Holding: obj.Zone == Zone.Battlefield ? Holding(state, obj) : null,
             Doors: obj.Zone == Zone.Battlefield ? Doors(obj) : null,
-            AttackTarget: obj.Attacking && Game.AttackTargetOf(state, obj) is { } at ? Target(at) : null);
+            AttackTarget: obj.Attacking && Game.AttackTargetOf(state, obj) is { } at ? Target(at) : null,
+            Text: obj.Zone == Zone.Command ? obj.Chosen(Interpreter.EmblemTextKey) : null);
     }
 
     /// <summary>

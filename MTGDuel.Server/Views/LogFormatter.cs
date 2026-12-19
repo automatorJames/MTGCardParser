@@ -145,6 +145,8 @@ public static class LogFormatter
         {
             TurnBegan t => ("turn", $"Turn {t.Turn}: {state.Player(t.Player).Name}", null),
             LandPlayed l => ("play", $"{P(l.Player)} played {Obj(l.Land)}", Ids(l.Land)),
+            // "You get an emblem with …" (Jace, Unraveler of Secrets): its getting was never logged.
+            ObjectCreated { Object: { Zone: Zone.Command } emblem } => ("zone", $"{P(emblem.Controller)} got {(emblem.Card.Name == "Emblem" ? "an emblem" : "a " + emblem.Card.Name)}{(emblem.Chosen(Interpreter.EmblemTextKey) is { } said ? $": \"{said}\"" : "")}", Ids(emblem.Id)),
             SpellCast c => ("cast", $"{P(c.Item.Controller)} cast {Item(c.Item)}{Targets(c.Item)}", Ids(c.Item.Spell ?? c.Item.Source)),
             AbilityActivated a => ("activate", $"{P(a.Item.Controller)} activated {Item(a.Item)}{Said(a.Item)}{Targets(a.Item)}", Ids(a.Item.Source)),
             Triggered t => ("trigger", $"{UnlockedDoor(t.Item) ?? Item(t.Item)} triggered{Said(t.Item)}{Targets(t.Item)}", Ids(t.Item.Source)),
