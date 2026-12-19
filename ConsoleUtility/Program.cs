@@ -59,6 +59,11 @@ internal class Program
                 Lower.RunText(args[1], args.ElementAtOrDefault(2));
                 break;
 
+            // paraphrase in.tsv out.jsonl: line overrides from lines reworded in phrasing the grammar reads (card, types, text, paraphrase, note per row; several rows may word one line, the first that lowers kept).
+            case "paraphrase":
+                Paraphrase.Run(args[1], args[2]);
+                break;
+
             // overrides-todo rules.jsonl out.jsonl [count] [skip]: skeletons for the lines blocked only by card-specific literals, for hand-written IR overrides.
             case "overrides-todo":
                 OverridesTodo.Run(args[1], args[2], int.TryParse(args.ElementAtOrDefault(3), out var todoCount) ? todoCount : 100, int.TryParse(args.ElementAtOrDefault(4), out var todoSkip) ? todoSkip : 0);

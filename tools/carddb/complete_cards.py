@@ -14,7 +14,7 @@ Rows outside the corpus are refreshed on each run; their CardIds don't change.
 
 --corpus then puts into the corpus (InCorpus = 1) every card outside it with a printing in a set a constructed game
 plays: not only joke sets, digital-only Alchemy cards (and Arena's Jumpstart: Historic Horizons), minigame inserts,
-memorabilia, tokens, Vanguard or Mystery Booster 2's playtest cards; and not the
+memorabilia, tokens, Vanguard or Mystery Booster 2's playtest cards; not Alchemy's "A-" rebalances; and not the
 "Name // Name" reversible printings, which are a corpus card again, nor planes, phenomena, schemes or conspiracies. The grammar and the lowering take them up on their
 next run. For a two-faced card (CardAll names both faces "Front // Back" and keeps no side), the front face
 is the one whose mana cost and type match Scryfall's first face in the art sync's bulk file; without a match, the face
@@ -54,6 +54,8 @@ OUTSIDE_KINDS = {"funny", "alchemy", "minigame", "memorabilia", "token", "vangua
 OUTSIDE_SETS = ["J21", "MB2"]
 # A promotional joke ("this card is banned").
 OUTSIDE_NAMES = ["Gleemox"]
+# Arena's Alchemy rebalances of paper cards ("A-Druid Class"), printed under the paper set's code.
+REBALANCED = "A-%"
 # Cards that aren't put in a deck (Planechase's planes and phenomena, Archenemy's schemes) or only matter while drafting.
 OUTSIDE_TYPES = ["Plane", "Phenomenon", "Scheme", "Conspiracy"]
 
@@ -159,9 +161,9 @@ def main():
                     "when left(Name, charindex(' // ', Name) - 1) = substring(Name, charindex(' // ', Name) + 4, 400) then 1 else 0 end = 0 "
                     "and " + played)
         print(f"{cur.rowcount:,} cards put into the corpus")
-        cur.execute("update c set InCorpus = 0 from Card c where InCorpus = 1 and (not " + played + " or Name in (" + ", ".join("'" + x + "'" for x in OUTSIDE_NAMES) + ") or "
+        cur.execute("update c set InCorpus = 0 from Card c where InCorpus = 1 and (not " + played + " or Name in (" + ", ".join("'" + x + "'" for x in OUTSIDE_NAMES) + f") or Name like '{REBALANCED}' or "
                     + " or ".join("',' + Types + ',' like '%," + t + ",%'" for t in OUTSIDE_TYPES) + ")")
-        print(f"{cur.rowcount:,} taken out: printed only outside constructed sets, {', '.join(OUTSIDE_NAMES)}, or {', '.join(OUTSIDE_TYPES)} cards")
+        print(f"{cur.rowcount:,} taken out: printed only outside constructed sets, {', '.join(OUTSIDE_NAMES)}, Alchemy rebalances, or {', '.join(OUTSIDE_TYPES)} cards")
         conn.commit()
     total, corpus = cur.execute("select count(*), sum(cast(InCorpus as int)) from Card").fetchone()
     unlinked = cur.execute("select count(*) from CardAll where CardId is null").fetchone()[0]
