@@ -138,6 +138,8 @@ export interface ActionOption {
   cost?: string | null
   /** A half that can't be cast now: shown, never chosen. */
   disabled?: boolean
+  /** A spell castable once a land from the hand is played: the index plays the land, then the screen casts the spell. */
+  viaLand?: boolean
 }
 
 export interface BlockOption { blocker: number; attacker: number }

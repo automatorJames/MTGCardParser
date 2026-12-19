@@ -40,7 +40,7 @@ public static class PlaytestText
         switch (prompt.Kind)
         {
             case "action":
-                foreach (var a in prompt.Actions ?? [])
+                foreach (var a in (prompt.Actions ?? []).Where(x => !x.ViaLand))
                     // Mana payment uses doesn't need listing; a mana ability it doesn't (Lion's Eye Diamond) is the player's to activate.
                     if (!a.Disabled && (a.Kind != "mana" || !a.Text.StartsWith("Add {", StringComparison.Ordinal)))
                         text.AppendLine($"  index {a.Index}: {a.Text}{From(view, a)}{(a.MaxX > 0 ? $" (X up to {a.MaxX}: you'll be asked)" : "")}{(a.Kind == "mana" ? (a.AutoPay ? " (a mana ability: payment uses it if needed)" : " (a mana ability: payment doesn't use it)") : "")}");

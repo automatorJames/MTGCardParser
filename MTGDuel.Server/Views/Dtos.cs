@@ -107,9 +107,11 @@ public sealed record StackItemView(int Id, int Controller, string Kind, int? Sou
 /// <see cref="Face"/> and <see cref="Cost"/>: for a card with two halves that can be cast (a split card, a room, an
 /// adventure, a modal card), the half the option casts or plays and that half's mana cost. <see cref="Disabled"/>: a half
 /// that can't be cast now, listed so the card always shows both (its <see cref="Index"/> is -1; it can't be chosen).
+/// <see cref="ViaLand"/>: a spell castable only once a land from the hand is played (Play.LandAssist): the index plays the
+/// land, and the screen then casts the spell.
 /// </remarks>
 public sealed record ActionOption(int Index, string Kind, int? Object, string Text, int MaxX = 0, bool Free = false, int Alternative = -1, bool Back = false, int AbilityIndex = -1,
-    string Face = null, string Cost = null, bool Disabled = false, bool AutoPay = false);
+    string Face = null, string Cost = null, bool Disabled = false, bool AutoPay = false, bool ViaLand = false);
 
 public sealed record BlockOption(int Blocker, int Attacker);
 

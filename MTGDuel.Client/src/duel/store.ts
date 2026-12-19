@@ -105,6 +105,9 @@ export function createDuelStore(transport: DuelTransport) {
     }
   }
 
+  // A spell to cast once the land played for it is on the battlefield (a "Play Plains, then cast …" option): at the next
+  // priority, its cast is chosen (or its menu opened, when it has several).
+  let castAfterLand: number | null = null
   // Lands tapped by hand, in order: what Ctrl+Z untaps is put back by Ctrl+Y the same way (the color it was tapped for).
   let tappedByHand: { object: number; text: string }[] = []
   const answer = (patch: Omit<Parameters<DuelTransport['answer']>[0], 'seq'>, keepRedo = false) => {
@@ -126,6 +129,13 @@ export function createDuelStore(transport: DuelTransport) {
       })),
       prompt: (prompt) => {
         set({ prompt, ui: freshUi(get().ui) })
+        if (castAfterLand != null && prompt?.kind === 'action') {
+          const card = castAfterLand
+          castAfterLand = null
+          const casts = (prompt.actions ?? []).filter((x) => x.object === card && x.kind === 'cast' && !x.viaLand && !x.disabled)
+          if (casts.length === 1) { actions.choose(casts[0]); return }
+          if (casts.length > 1) { ui({ menu: { object: card, x: window.innerWidth / 2, y: window.innerHeight * 0.6 } }); return }
+        }
         // A question the player said to remember is answered as they answered it.
         const known = prompt?.kind === 'yesno' ? get().remembered.find((x) => x.text === prompt.text) : undefined
         if (known) answer({ yes: known.yes })
@@ -213,6 +223,7 @@ export function createDuelStore(transport: DuelTransport) {
       if (option.disabled || option.index < 0) return
       ui({ focus: null })
       if (option.kind === 'mana' && option.object != null) tappedByHand = [...tappedByHand, { object: option.object, text: option.text }]
+      castAfterLand = option.viaLand && option.object != null ? option.object : null
       answer({ index: option.index }, keepRedo)
     },
     /** Pointing at an option: its card stays lit, the rest step back; a half of a two-halved card is previewed. */

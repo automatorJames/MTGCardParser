@@ -816,4 +816,50 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
             }
         }
     }
+
+    // Playtest report (2026-12-19): with a Plains in hand and nothing out, clicking Optimistic Scavenger should play the
+    // Plains and cast it.
+    [Theory]
+    [InlineData("Plains", "Play Plains, then cast Optimistic Scavenger")]
+    [InlineData("Mountain", null)]
+    public void A_spell_one_land_short_is_offered_through_the_land(string land, string offered)
+    {
+        var deck = new Deck("A", Enumerable.Repeat(corpus.Catalog.Definition("Island"), 30).ToImmutableList());
+        var me = new LandAssistProbe();
+        var game = Game.Start([deck, deck], [me, new PassiveAgent()], 3, handSize: 0);
+        var landId = Put(game, corpus.Catalog.Definition(land), Zone.Hand);
+        var spell = Put(game, corpus.Catalog.Definition("Optimistic Scavenger"), Zone.Hand);
+        game.PlayTurn(P0);
+
+        var options = Assert.IsAssignableFrom<IReadOnlyList<ActionOption>>(me.Offered);
+        if (offered is null)
+            Assert.Empty(options);
+        else
+        {
+            var option = Assert.Single(options);
+            Assert.Equal(offered, option.Text);
+            Assert.Equal(spell.Value, option.Object);
+            Assert.True(option.ViaLand);
+            Assert.True(me.First.Options[option.Index] is PlayLand play && play.Card == landId);
+        }
+        // The real game is untouched by the copies played to find it.
+        Assert.Equal(Zone.Hand, game.State.Object(landId).Zone);
+    }
+
+    /// <summary>At its first priority in its main phase, records what LandAssist offers; passes throughout.</summary>
+    sealed class LandAssistProbe : IGameDecisionMaker
+    {
+        public IReadOnlyList<ActionOption> Offered;
+        public ChooseAction First;
+
+        public DecisionResponse Decide(Game game, Decision decision)
+        {
+            if (decision is ChooseAction choose && Offered is null && game.State.Step == Step.Main1)
+                (Offered, First) = (MTGDuel.Server.Play.LandAssist.Options(game, choose), choose);
+            return Decide(game.State, decision);
+        }
+
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision is ChooseAction choose ? DecisionResponse.Choose(choose.Options.FindIndex(x => x is PassPriority)) : new DecisionResponse();
+    }
 }

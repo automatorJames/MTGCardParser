@@ -13,7 +13,8 @@ export function highlightOf(object: ObjectView, prompt: PromptView | null, ui: U
       // An option pointed at: its card alone stays lit.
       if (ui.focus != null && object.id !== ui.focus) return 'dim'
       // Tapping for mana is always there for an untapped land; only other things to do light a card up.
-      if (prompt.actions?.some((x) => x.object === object.id && !x.disabled && x.kind !== 'pass' && x.kind !== 'mana' && x.kind !== 'untap')) return 'playable'
+      // (A spell one land short isn't lit: a click on it plays the land and casts it, a convenience only.)
+      if (prompt.actions?.some((x) => x.object === object.id && !x.disabled && !x.viaLand && x.kind !== 'pass' && x.kind !== 'mana' && x.kind !== 'untap')) return 'playable'
       // A land tapped by hand can be clicked again to untap it.
       return prompt.actions?.some((x) => x.object === object.id && (x.kind === 'mana' || x.kind === 'untap')) ? 'mana' : null
     case 'targets':

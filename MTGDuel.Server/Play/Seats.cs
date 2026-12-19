@@ -167,6 +167,9 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
             return (DecisionResponse.Of(forced.Candidates), true);
 
         var prompt = Prompts.ToPrompt(Interlocked.Increment(ref _seq), state, decision);
+        // A spell one land short of castable: a click on it plays the land, then casts it.
+        if (decision is ChooseAction priority && LandAssist.Options(game, priority) is { Count: > 0 } assisted)
+            prompt = prompt with { Actions = [.. prompt.Actions, .. assisted] };
         Pending = prompt;
         Match.SendPrompt(this, prompt);
         Clock?.Start();
