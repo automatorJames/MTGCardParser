@@ -932,7 +932,12 @@ public sealed record CardDefinition(
     public static Ability AsGranted(Ability ability) =>
         ability is StaticAbility { Effect: DoesntUntap { If: { } condition } doesnt } statics && condition is not (Did or Controls { Objects: Self })
             ? new StaticAbility(doesnt with { If = null }, statics.While is null ? condition : new And([statics.While, condition]))
-            : ability;
+            // "Creature cards exiled this way gain 'you may cast this card from exile as long as you control a Lukka planeswalker'"
+            // (Lukka, Coppercoat Outcast): a permission the card has, standing while its condition holds (it was never castable).
+            : ability is EffectLine { Effect: var line } && (line is Optional { Effect: MayPlayFrom inner } ? inner : line as MayPlayFrom) is { Plays: { Count: > 0 } plays } may
+                && plays.All(x => x.What is Self)
+                ? new StaticAbility(may with { Duration = null }, may.Duration is While { Condition: var holds } ? holds : null)
+                : ability;
 
     /// <summary>
     /// "Tap target creature. That creature doesn't untap during its controller's untap step for as long as this artifact

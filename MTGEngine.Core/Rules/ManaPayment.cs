@@ -637,10 +637,13 @@ public static class ManaPayment
             sources = [.. sources.OrderBy(s => s.LifeCost)];
 
         // Convoke: each untapped creature (summoning sick or not) can pay for {1} or one mana of its color.
+        // The creatures least needed as blockers are tapped first: ones without flying or reach, then the smallest (Markov Baron
+        // tapped its controller's only flier, a Bloodletter of Aclazotz, and left a Voldaren Epicure untapped).
         if (convoke)
-            foreach (var creature in state.Battlefield.Where(x => x.Controller == player && !x.Tapped && sources.All(s => s.Id != x.Id)))
-                if (Characteristics.Of(state, creature) is { IsCreature: true } traits)
-                    sources.Add(new Source(creature.Id, [.. traits.Colors.Select(c => (Color?)c), null], Convoke: true));
+            foreach (var (creature, traits) in state.Battlefield.Where(x => x.Controller == player && !x.Tapped && sources.All(s => s.Id != x.Id))
+                .Select(x => (Creature: x, Traits: Characteristics.Of(state, x))).Where(x => x.Traits.IsCreature)
+                .OrderBy(x => x.Traits.Keywords.Contains("Flying") || x.Traits.Keywords.Contains("Reach") ? 1 : 0).ThenBy(x => x.Traits.Power + x.Traits.Toughness))
+                sources.Add(new Source(creature.Id, [.. traits.Colors.Select(c => (Color?)c), null], Convoke: true));
 
         // Improvise: each untapped artifact can pay for {1}. Delve: each card exiled from your graveyard pays for {1}.
         if (purpose?.Spell is { } spell)

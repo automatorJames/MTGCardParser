@@ -310,6 +310,19 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         || !Heuristics.Restraint.DeadMode(probe.State, modes.Player, effects[mode], modes.ModeSource)
         || effects.All(x => Heuristics.Restraint.DeadMode(probe.State, modes.Player, x, modes.ModeSource));
 
+    /// <summary>
+    /// The ranked targets of damage less the creatures it wouldn't kill, while there's one it would: rollouts too noisy to tell
+    /// them apart cast Voltage Surge's 2 damage at a 0/4 Overgrown Arch beside a 1/1 Pest.
+    /// </summary>
+    public static List<(TargetRef Target, double Score)> Killing(GameState state, ChooseTargets prompt, List<(TargetRef Target, double Score)> ranked)
+    {
+        if (Heuristics.TargetIntent.Of(state, prompt) is not { Intent: Heuristics.Intent.Harm, Damage: > 0 and var damage })
+            return ranked;
+        bool Survives(TargetRef t) => t.Object is { } id && state.Object(id) is { } hit && Characteristics.Of(state, hit) is { IsCreature: true } traits
+            && traits.Toughness - hit.Damage > damage;
+        return ranked.Any(x => x.Score > 0 && !Survives(x.Target)) ? ranked.Where(x => !Survives(x.Target)).ToList() : ranked;
+    }
+
     /// <summary>One candidate for each of the likeliest targets the probe found, or the action alone when it found no choice of target.</summary>
     List<Plan> WithTargets(int action, Probe probe)
     {
@@ -327,6 +340,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // while there's one it wouldn't: rollouts too noisy to tell them apart cast Jump Scare on the opponent's creature.
         if (Heuristics.TargetIntent.Of(probe.State, prompt).Intent != Heuristics.Intent.Unknown && ranked.Any(x => x.Score >= 0))
             ranked = ranked.Where(x => x.Score >= 0).ToList();
+        ranked = Killing(probe.State, prompt, ranked);
         return ranked.Take(_options.TargetOptions).Select(first =>
         {
             var rest = ranked.Where(x => !x.Target.Equals(first.Target)).Where((x, i) => i + 1 < prompt.Min || x.Score > 0).Select(x => x.Target);

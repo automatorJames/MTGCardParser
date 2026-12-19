@@ -671,6 +671,19 @@ public static class Triggers
             case PlayerEvent { Event: "PlaysALand" } plays when evt is LandPlayed land:
                 return new Matched(PlayerIs(plays.Player, land.Player, source), TargetRef.Of(land.Land));
 
+            // "Whenever you play a land from exile" (Pia Nalaar, Consul of Revival; Rocco, Street Chef; Gwen Stacy): a land is
+            // played, never cast, so its "from" is where the play came from; the rest of the filter judges the land.
+            case PlayerAction { Action: "Played", What: ObjectSelector { Filter: { } playedFilter } } playedFrom when evt is LandPlayed fromZone
+                && after.Object(fromZone.Land) is { } playedLand:
+            {
+                var zones = playedFilter.With?.OfType<CastFrom>().Select(x => x.Zone?.Zone).ToList() ?? [];
+                var rest = playedFilter with { With = playedFilter.With?.Where(x => x is not CastFrom).ToList() };
+                var fromOk = zones.All(z => z == fromZone.From.ToString() || z == "GraveyardsOrExile" && fromZone.From is Zone.Graveyard or Zone.Exile
+                    || z == "AnywhereButHand" && fromZone.From != Zone.Hand);
+                return new Matched(PlayerIs(playedFrom.Player, fromZone.Player, source) && fromOk
+                    && Filters.Matches(after, rest with { Zone = null }, playedLand, source.Controller, source.Id), TargetRef.Of(fromZone.Land));
+            }
+
             case PlayerEvent { Event: "IsDealtNoncombatDamage" } burned when evt is DamageDealt { Target.IsPlayer: true, Combat: false } noncombat:
                 return new Matched(PlayerIs(burned.Player, noncombat.Target.Player.Value, source), noncombat.Target, Amount: noncombat.Amount);
 

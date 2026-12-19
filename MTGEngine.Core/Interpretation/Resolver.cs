@@ -441,7 +441,12 @@ public static class Resolver
                 var pool = (theChosen ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
                 // "Counter that spell or ability": where a spell set the trigger off, that spell (an ability is found by Abilities).
                 var spellOrAbility = those.Filter?.Kinds?.Any(k => k.Value == "SpellOrAbility") == true;
-                var matched = pool.Where(id => state.Object(id) is { } obj && (spellOrAbility ? obj.Zone == Zone.Stack : Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)) || those.Filter?.Kinds is null).ToImmutableList();
+                // "Put it onto the battlefield, then shuffle. It gains haste" (Nahiri, the Harbinger): the card acted on is still
+                // "it" once it's a permanent, so "card" doesn't rule it out (it gave Emrakul no haste and never returned it).
+                var thoseFilter = those.Filter is { Kinds: { Count: > 0 } kinds } && kinds.Any(k => k is { Vocabulary: nameof(ObjectKind), Value: nameof(ObjectKind.Card) })
+                    ? those.Filter with { Kinds = kinds.Where(k => k is not { Vocabulary: nameof(ObjectKind), Value: nameof(ObjectKind.Card) }).ToList() is { Count: > 0 } left ? left : null }
+                    : those.Filter;
+                var matched = pool.Where(id => state.Object(id) is { } obj && (spellOrAbility ? obj.Zone == Zone.Stack : Filters.Matches(state, (obj.Zone == Zone.Battlefield ? thoseFilter : those.Filter) with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)) || those.Filter?.Kinds is null).ToImmutableList();
                 // "You may reveal the top card of your library. If you do, counter that spell if …": with something else acted on since, the spell that set the trigger off.
                 if (matched.Count == 0 && those.Filter?.Kinds?.Any(k => k.Value == nameof(ObjectKind.Spell)) == true && ctx.TriggerSubject is { IsObject: true } cast && state.Object(cast.Object.Value) is { Zone: Zone.Stack })
                     matched = [cast.Object.Value];
