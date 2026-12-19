@@ -5,6 +5,9 @@ public abstract record Ability : IrNode;
 
 public sealed record OpaqueAbility(string Text, string Glyph) : Ability, IOpaque;
 
+/// <summary>Lowering only: one sentence that states several abilities ("once during each of your turns, you may cast …" is a permission and its once-each-turn limit), set side by side on its line in its place.</summary>
+public sealed record AbilityGroup(IReadOnlyList<Ability> Abilities) : Ability;
+
 /// <summary>"Spend only black mana on X": the X in the card's mana cost is paid with mana of that color. (Said after an activated ability, it is that ability's <see cref="PayMana.XColor"/>.)</summary>
 /// <summary>"Spend only black mana on X"; "spend only colored mana on x. no more than one mana of each color may be spent this way" (OneOfEachColor).</summary>
 public sealed record XManaOnly(string Color, bool OneOfEachColor = false) : Ability;

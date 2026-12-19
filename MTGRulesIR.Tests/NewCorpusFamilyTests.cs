@@ -80,4 +80,20 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
             x => Assert.Equal(["{b}"], Assert.IsType<ManaAmount>(x).Symbols),
             x => Assert.Equal("TheChosenColor", Assert.IsType<ManaChoice>(x).Choice));
     }
+
+    [Fact]
+    public void Once_during_each_of_your_turns_is_a_permission_and_its_limit()
+    {
+        var line = Only("once during each of your turns, you may cast an instant or sorcery spell from your graveyard by sacrificing a creature in addition to paying its other costs.", "Enchantment");
+
+        Assert.Collection(line.Abilities,
+            x =>
+            {
+                var may = Assert.IsType<MayPlayFrom>(Assert.IsType<StaticAbility>(x).Effect);
+                Assert.Equal("Graveyard", may.From.Zone);
+                Assert.IsType<Sacrifice>(Assert.IsType<ActionCost>(may.Using).Action);
+                Assert.Equal("You", Assert.IsType<PlayerSelector>(Assert.IsType<DuringPhase>(may.Duration).Phase.Whose).Kind.ToString());
+            },
+            x => Assert.Equal("OnceEachTurn", Assert.Single(Assert.IsType<ActivationLimits>(x).Timings).Kind));
+    }
 }

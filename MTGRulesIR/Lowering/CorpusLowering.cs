@@ -177,8 +177,12 @@ public sealed class CorpusLowering
                             continue;
                         }
                         ctx.Record(ability, glyph);
-                        abilities.Add(ability);
-                        reminders.Add(reminder);
+                        // A sentence of several abilities (AbilityGroup): each one in its turn.
+                        foreach (var each in ability is AbilityGroup group ? group.Abilities : [ability])
+                        {
+                            abilities.Add(each);
+                            reminders.Add(reminder);
+                        }
                     }
                     continue;
             }
