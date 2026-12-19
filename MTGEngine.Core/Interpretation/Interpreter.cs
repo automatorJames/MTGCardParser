@@ -2080,13 +2080,20 @@ public static class Interpreter
                     game.Emit(new ChoiceRecorded(source.Id, "Color", became.Value));
                 if (TypeChange.OfAspects(aspects, aspect.InAddition, source) is not { } change)
                     return Skipped(game, aspect, "aspect", ctx);
-                var objects = aspect.Objects is null or Self && !ctx.SelfStillPresent ? []
+                // "Return it to the battlefield under its owner's control. It's an enchantment. (It's not a creature.)" (Enduring
+                // Innocence): the card the step before put back is the "it" that changes, though its creature left.
+                var returned = !ctx.SelfStillPresent && ctx.Source is { } back && game.State.Object(back) is { Zone: Zone.Battlefield };
+                var objects = aspect.Objects is null or Self && !ctx.SelfStillPresent && !returned ? []
+                    : aspect.Objects is null or Self && returned ? [ctx.Source.Value]
                     : aspect.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(aspect.Objects, ctx);
                 var perControllerUntap = aspect.Duration is UntilPhase { Phase: { Phase: "UntapStep" or "Untap", Next: true, Whose: PlayerSelector { Kind: PlayerKind.ControllerOf } } };
                 foreach (var id in objects)
                 {
                     var expires = perControllerUntap && state.Object(id) is { } targetObj ? UntilNextTurnOf(targetObj.Controller) : until;
                     game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], expires == -1 ? null : expires, TypeChange: change), effect, ctx)));
+                    // The creature that died comes back as a noncreature type: "it's an enchantment. (It's not a creature.)"
+                    if (returned && !aspects.Any(x => x is { Vocabulary: "CardType", Value: "Creature" }) && aspects.Any(x => x.Vocabulary == "CardType"))
+                        game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], expires == -1 ? null : expires, TypeChange: TypeChange.Removal([new Term("Creature", "CardType")])), effect, ctx)));
                 }
                 return ctx with { Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }

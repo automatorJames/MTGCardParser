@@ -932,6 +932,10 @@ public static class Filters
             case InCombatWith combat:
             {
                 var others =combat.Other is Self ? (source is { } own ? [own] : []) : ctx is not null ? Resolver.Objects(combat.Other, ctx) : [];
+                // "Target creature blocking or blocked by it" (Steadfast Armasaur): "it" is the creature whose ability it is,
+                // read so while its targets are offered too.
+                if (others.Count == 0 && combat.Other is Reference { Text: "it" } && source is { } itself)
+                    others = [itself];
                 return others.Any(o => combat.Relation switch
                 {
                     "Blocking" => obj.Blocks(o),

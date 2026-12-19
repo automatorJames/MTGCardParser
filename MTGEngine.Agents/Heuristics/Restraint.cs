@@ -384,6 +384,9 @@ public static class Restraint
                 var plain = filter with { With = filter.With?.Where(x => x is not ChosenBy).ToList() };
                 return !state.Battlefield.Any(x => opponents.Contains(x.Controller) && Filters.Matches(state, plain, x, x.Controller, source));
             }
+            // "Remove up to three counters from target creature" (Heartless Act's second mode) with no creature holding a counter.
+            case RemoveCounters { Objects: ObjectSelector { Quantifier: Quantifier.Target } }:
+                return !state.Battlefield.Any(x => x.Counters?.Values.Any(n => n > 0) == true && Characteristics.Of(state, x).IsCreature);
             case Fight { Fighter: ObjectSelector { Quantifier: Quantifier.Target }, Opponent: ObjectSelector { Quantifier: Quantifier.Target } }:
             {
                 var theirs = state.Battlefield.Where(x => opponents.Contains(x.Controller)).Select(x => Characteristics.Of(state, x)).Where(x => x.IsCreature).ToList();

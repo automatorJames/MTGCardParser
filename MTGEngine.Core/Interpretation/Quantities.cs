@@ -1121,7 +1121,10 @@ public static class Conditions
                 }
                 var holds = objects.All(obj =>
                 {
-                    var traits = Characteristics.Of(state, obj);
+                    // "When this dies, if it was a creature" (Enduring Innocence): as it last was on the battlefield, not the card
+                    // it is in the graveyard.
+                    var traits = aspect.Tense == "Was" && obj.Zone != Zone.Battlefield && state.LastKnownTraitsOf(obj.Id) is { } was
+                        ? was : Characteristics.Of(state, obj);
                     // Words of one kind are alternatives ("is red or green", "is attacking or blocking", "is a wolf or werewolf",
                     // "isn't a creature or vehicle"); words of different kinds all hold ("a basic mountain", "white and untapped").
                     return aspect.Aspects.GroupBy(term => term.Vocabulary is "CardType" or "CreatureType" ? "Type" : term.Vocabulary ?? term.Value).All(alike => alike.Any(term => term.Vocabulary switch
