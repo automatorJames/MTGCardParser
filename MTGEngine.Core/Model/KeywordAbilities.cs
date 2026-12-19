@@ -198,8 +198,9 @@ public static class KeywordAbilities
                     new CreateTokens(new TokenSpec(Types: ["Creature"], Subtypes: ["Phyrexian", "Germ"], Colors: ["Black"], Power: new Fixed(0), Toughness: new Fixed(0)), new Fixed(1)),
                     new Attach(new Self(), new ObjectSelector(Quantifier.Those, new ObjectFilter()))]));
                 break;
+            // (Never to itself, 301.5c: Ghostfire Blade animated by Ensoul Artifact was offered as its own equip's target.)
             case "Equip" when keyword.Cost is { } cost:
-                yield return new ActivatedAbility([cost], new Attach(new Self(), new ObjectSelector(Quantifier.Target, EquipFilter(keyword.Parameter))));
+                yield return new ActivatedAbility([cost], new Attach(new Self(), new ObjectSelector(Quantifier.Target, EquipFilter(keyword.Parameter), Other: true)));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 break;
             // "Fortify {3}": attach to target land you control, as a sorcery.

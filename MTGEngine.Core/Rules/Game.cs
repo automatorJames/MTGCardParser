@@ -3975,8 +3975,10 @@ public sealed partial class Game
                 // "This equipment can be attached only to a creature with toughness 4 or greater": it falls off anything else. And
                 // 704.5n: an equipment on what is no longer a creature (an animated artifact back to itself), a fortification on what
                 // is no longer a land, becomes unattached.
+                // (And 301.5c: an equipment that's become a creature, without reconfigure, equips nothing.)
                 else if ((card.IsEquipment || card.IsFortification) && obj.AttachedTo is { } wearer && State.Object(wearer) is { } worn
-                    && (!MayBeAttachedTo(obj, worn) || !Characteristics.Of(State, worn).Types.Contains(card.IsEquipment ? "Creature" : "Land")))
+                    && (!MayBeAttachedTo(obj, worn) || !Characteristics.Of(State, worn).Types.Contains(card.IsEquipment ? "Creature" : "Land")
+                        || card.IsEquipment && Characteristics.Of(State, obj) is { } self && self.Types.Contains("Creature") && !self.HasKeyword("Reconfigure")))
                 {
                     Emit(new Attached(obj.Id, null));
                     changed = true;

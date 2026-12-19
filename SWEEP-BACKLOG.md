@@ -32,7 +32,7 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | 4 | r979 | "From a single graveyard" lacks the same-owner predicate outside targets | lowering at the graveyard phrase |
 | ~~3~~ | ~~r898~~ | ~~"You may pay {X}{R}" pays X = 0 (Flameblast Dragon, Tilonalli's Summoner, Azor)~~ | done r1001 |
 | 1 | b1000 | Delve exiles cards from the graveyard automatically, with no choice of which (Temporal Trespass) | casting's delve payment |
-| ~40 | r1002 probe | Tap-for-mana sources `Plan` can't pay with (a 2026-12-19 probe put each corpus mana ability on a stocked board and paid {6}): mana by a count ("equal to this creature's power", devotion: Viridian Joiner, Karametra's Acolyte, Leafkin Avenger), mana with a rider (Pristine Talisman, The Great Henge, depletion counters on Land Cap and Lava Tubes, Twitching Doll's nest counter), "any color a land an opponent controls could produce" (Exotic Orchard, Fellwar Stone) | `ManaPayment.Sources`, with the ~35 row above |
+| ~25 | r1002 probe | (r1004: riders "you gain life" and "put a counter on this", and mana "equal to" a count, now pay; left: "any color a land an opponent controls could produce", Leafkin Avenger's "for each") Tap-for-mana sources `Plan` can't pay with (a 2026-12-19 probe put each corpus mana ability on a stocked board and paid {6}): mana by a count ("equal to this creature's power", devotion: Viridian Joiner, Karametra's Acolyte, Leafkin Avenger), mana with a rider (Pristine Talisman, The Great Henge, depletion counters on Land Cap and Lava Tubes, Twitching Doll's nest counter), "any color a land an opponent controls could produce" (Exotic Orchard, Fellwar Stone) | `ManaPayment.Sources`, with the ~35 row above |
 | ~~33~~ | ~~b1001~~ | ~~The bot casts Stonecloaker over and over, returning itself to hand~~ | done r1003 (`Restraint.ReturnsOnlyItself`) |
 | 2 | ovr 655/657/658 | "Whenever … this turn" not lowered as a trigger lasting the turn (The Clone Saga III, Zombie Boa; Glimpse of Nature's cast trigger done in the engine r998) | a lowering rule, retiring 16 overridden lines |
 | 2 | r948 | Bot targeting compares card types only against subtypes (Nyx Infusion, Armament of Nyx) | `TargetIntent` |
@@ -44,6 +44,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1004: mana sources with a harmless rider or a counted amount pay (Pristine Talisman, Land Cap, Viridian Joiner); equip targets another creature, and an equipment that's become a creature unattaches (Ghostfire Blade with Ensoul Artifact).
 
 - r1003: the bots finish a payment through its mana window (Summoner's Pact with Heritage Druid); the search prunes a spell with no target worth it, read as cast (cleaved Parasitic Grasp) and target intent reads cleaved text; `Wasted` skips the engine's `ModalEffect` (Boros Charm was judged by one mode); "target player creates a token" is help (Prismari Command); "choose a land of each basic land type" picks one of each (Sundering Titan); a "{t}, pay {e}" mana source counts (Servant of the Conduit); a creature whose enters bounce finds only itself isn't cast (Stonecloaker and 32 more).
 

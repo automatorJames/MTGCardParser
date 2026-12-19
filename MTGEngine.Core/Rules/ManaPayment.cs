@@ -512,7 +512,10 @@ public static class ManaPayment
                 // (What it does to the spell the mana is spent on, "if that mana is spent on a creature spell, …", goes with it the same way.)
                 // (And what it sets up for later, "an opponent gains control of this land at the beginning of the next end step"
                 // (Rainbow Vale): a cost of the mana, so it's tapped after the sources without one.)
-                if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(x => IsPain(x) || x is ManaSpentRider or Delayed))
+                // (And what comes with the mana: "you gain 1 life" (Pristine Talisman, The Great Henge), "put a depletion counter on
+                // this land" (Land Cap, Lava Tubes), a nest or stash counter: sources payment never tapped.)
+                if (effect is Sequence { Steps: { Count: > 1 } steps } && steps[0] is AddMana first && steps.Skip(1).All(x => IsPain(x) || x is ManaSpentRider or Delayed
+                    or GainLife { Player: PlayerSelector { Kind: PlayerKind.You } } or PutCounters { Objects: Self }))
                     (effect, rider) = (first, steps.Skip(1).ToList());
                 if (effect is not AddMana add)
                     continue;
@@ -551,6 +554,13 @@ public static class ManaPayment
                             }
                             break;
                         }
+                        // "Add an amount of {g} equal to this creature's power" (Viridian Joiner), "equal to your devotion to green"
+                        // (Karametra's Acolyte): as many as that is now.
+                        case ManaAmount { Count: { } count, Symbols: [var symbol] } when SymbolColor(symbol) is { Known: true } one
+                            && Quantities.Evaluate(count, EffectContext.Snapshot(state, player, obj.Id)) is > 0 and var many:
+                            amount = Math.Max(amount, many);
+                            made.Add(one.Color);
+                            break;
                         case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" } any:
                             made.AddRange(Colors.All.Select(x => (Color?)x));
                             // "Add two mana of any one color."
