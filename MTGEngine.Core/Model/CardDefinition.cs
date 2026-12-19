@@ -173,8 +173,12 @@ public sealed record CardDefinition(
         IEnumerable<Ability> Own(Ability x) => x switch
         {
             StaticAbility { Effect: GrantAbility { Objects: null or Self, Ability: { } own, Limits: null, Alongside: null or { Count: 0 } }, While: null } => [own],
-            SpellAbility { Effect: GrantAbility { Objects: null or Self, Ability: { } granted, Limits: null, Alongside: null or { Count: 0 } } } => [granted],
-            StaticAbility { Effect: Sequence { Steps: var steps }, While: null } when steps.Count > 0 && steps.All(step => step
+            // (A quoted "this token can't block" read as a spell's is the token's static rule, not a spell ability: Satyr's Cunning,
+            // Rat Out, Song of Totentanz, Exotic Pets, Back on Track, Urza's Command's Construct.)
+            SpellAbility { Effect: GrantAbility { Objects: null or Self, Ability: { } granted, Limits: null, Alongside: null or { Count: 0 } } } => [granted is SpellAbility { Effect: var rule } ? new StaticAbility(rule) : granted],
+            // (And "with toxic 1 and \"this token can't block\"" read as a spell's: Charge of the Mites, White Sun's Twilight.)
+            _ when (x is StaticAbility { Effect: Sequence { Steps: var held }, While: null } ? held : x is SpellAbility { Effect: Sequence { Steps: var read } } ? read : null) is { } steps
+                && steps.Count > 0 && steps.All(step => step
                 is Pump { Objects: null or Self, Power: null, Toughness: null, Keywords: { Count: > 0 }, Duration: null, Remove: false }
                 or GrantAbility { Objects: null or Self, Ability: not null, Limits: null, Alongside: null or { Count: 0 } })
                 => steps.SelectMany(step =>
@@ -184,7 +188,7 @@ public sealed record CardDefinition(
                         keywords.AddRange(pump.Keywords);
                         return Array.Empty<Ability>();
                     }
-                    return [((GrantAbility)step).Ability];
+                    return [((GrantAbility)step).Ability is SpellAbility { Effect: var rule } ? new StaticAbility(rule) : ((GrantAbility)step).Ability];
                 }).ToList(),
             _ => [x],
         };

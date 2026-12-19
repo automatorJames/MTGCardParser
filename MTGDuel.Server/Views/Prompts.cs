@@ -7,6 +7,15 @@ namespace MTGDuel.Server.Views;
 /// <summary>Engine decisions as prompts for the client, and the client's answers back as engine responses.</summary>
 public static class Prompts
 {
+    /// <summary>"Declare blockers", naming each attacker a lone block can't stop ("Ulamog needs 3 or more blockers"): fewer are dropped.</summary>
+    public static string BlockersPrompt(GameState state, ChooseBlockers blockers)
+    {
+        var needs = blockers.LegalBlocks.Select(x => x.Attacker).Distinct().Select(state.Object).Where(x => x is not null)
+            .Select(x => (Name: x.Card.Name, Least: Game.FewestBlockers(state, x))).Where(x => x.Least > 1)
+            .Select(x => $"{x.Name} needs {x.Least} or more blockers").ToList();
+        return needs.Count == 0 ? blockers.Prompt : $"{blockers.Prompt} ({string.Join("; ", needs)})";
+    }
+
     public static PromptView ToPrompt(long seq, GameState state, Decision decision) => decision switch
     {
         ChooseAction choose => new PromptView(seq, choose.Player.Value, "action", choose.Paying is { } paying ? $"To pay {paying}, activate mana abilities, or pass to not pay" : PriorityText(state, choose.Player),
@@ -18,7 +27,7 @@ public static class Prompts
             Candidates: targets.Candidates.Select(ViewProjector.Target).ToList(), Min: targets.Min, Max: targets.Max, Source: targets.Source?.Value, Cancelable: targets.Cancelable),
         ChooseAttackers attackers => new PromptView(seq, attackers.Player.Value, "attackers", attackers.Prompt,
             Attackers: attackers.Candidates.Select(x => x.Value).ToList(), Defenders: attackers.Defenders.Select(ViewProjector.Target).ToList()),
-        ChooseBlockers blockers => new PromptView(seq, blockers.Player.Value, "blockers", blockers.Prompt,
+        ChooseBlockers blockers => new PromptView(seq, blockers.Player.Value, "blockers", BlockersPrompt(state, blockers),
             Blocks: blockers.LegalBlocks.Select(x => new BlockOption(x.Blocker.Value, x.Attacker.Value)).ToList()),
         ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Options, AnyName: one.AnyName),
         ChooseNumber number => new PromptView(seq, number.Player.Value, "number", number.Prompt, Min: number.Min, Max: number.Max),

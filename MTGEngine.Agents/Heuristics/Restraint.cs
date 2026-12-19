@@ -243,6 +243,31 @@ public static class Restraint
         return !state.Battlefield.Any(x => x.Controller != me && (x.Attacking || x.Blocking is not null));
     }
 
+    /// <summary>
+    /// An instant whose every effect lasts until end of turn, cast in the end step or cleanup: it's over before anything can
+    /// use it (Search cast Sudden Spoiling twice in the opponent's end step, discarding for nothing). Not one that kills
+    /// (toughness lowered below 1): that lasts.
+    /// </summary>
+    public static bool ExpiresUnused(GameState state, PlayerId me, LegalAction action)
+    {
+        if (state.Step is not (Step.End or Step.Cleanup) || action is not CastSpell cast || state.Object(cast.Card)?.Card is not { IsInstant: true } card)
+            return false;
+        var spells = card.Abilities.OfType<SpellAbility>().ToList();
+        if (spells.Count == 0)
+            return false;
+        static bool Fleeting(Effect effect, bool lasting) => effect switch
+        {
+            Lasting { Effect: var inner } => Fleeting(inner, true),
+            Sequence { Steps: var steps } => steps.Count > 0 && steps.All(x => Fleeting(x, lasting)),
+            Pump pump => (lasting || pump.Duration is not null)
+                && pump.Toughness is null or Fixed { Value: >= 0 }
+                && pump.BaseStats?.Toughness is null or Fixed { Value: > 0 },
+            LoseAllAbilities => lasting,
+            _ => false,
+        };
+        return spells.All(x => Fleeting(x.Effect, false));
+    }
+
     public static bool UnderThreat(GameState state, PlayerId me)
     {
         var mine = state.Battlefield.Where(x => x.Controller == me && Characteristics.Of(state, x).IsCreature).ToList();

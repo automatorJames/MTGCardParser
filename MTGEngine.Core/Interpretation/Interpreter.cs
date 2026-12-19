@@ -2268,7 +2268,9 @@ public static class Interpreter
                     }
                 }
                 var moved = objects.Where(x => !stayed.Contains(x)).Select(TargetRef.Of).ToImmutableList();
-                return ctx with { Affected = moved, Last = moved };
+                // "Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one"
+                // (Valakut Awakening): "that many" is how many moved.
+                return ctx with { Affected = moved, Last = moved, LastAmount = moved.Count };
             }
 
             case ShuffleInto shuffle:

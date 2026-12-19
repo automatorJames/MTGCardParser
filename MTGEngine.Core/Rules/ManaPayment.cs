@@ -554,7 +554,8 @@ public static class ManaPayment
                         case ManaChoice { Choice: "AnyColor" or "AnyOneColor" or "AnyCombination" } any:
                             made.AddRange(Colors.All.Select(x => (Color?)x));
                             // "Add two mana of any one color."
-                            if (any is { Choice: "AnyOneColor", Count: Fixed { Value: > 1 } several })
+                            // (And "add two mana in any combination of colors": Shaman of Forgotten Ways paid one.)
+                            if (any is { Choice: "AnyOneColor" or "AnyCombination", Count: Fixed { Value: > 1 } several })
                                 amount = Math.Max(amount, several.Value);
                             break;
                         case ManaChoice fromTheGame when ColorsFromTheGame(fromTheGame):
@@ -1158,6 +1159,13 @@ public static class ManaPayment
         }
         if (!Pays(plan))
             return;
+        // A spell that counts the colors spent on it (converge, sunburst: Bring to Light paid with three colors of five
+        // lands that made five) spends as many as it can before anything else is weighed.
+        var converge = purpose?.Spell is { } paying && paying.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes)
+            .Any(x => x is ColorsSpentToCast or DistinctCount { Among: ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.ManaSpent) }] } });
+        int Better((int Castable, int Wanted, int Colors, int Reach, int Spread, int WantedAll, int Spent, int SpentSpread) a,
+            (int Castable, int Wanted, int Colors, int Reach, int Spread, int WantedAll, int Spent, int SpentSpread) b) =>
+            converge && a.Spent != b.Spent ? a.Spent.CompareTo(b.Spent) : a.CompareTo(b);
         for (var round = 0; round < 8; round++)
         {
             var best = Left(plan);
@@ -1167,18 +1175,36 @@ public static class ManaPayment
             {
                 if (!Plain(plan[i].Source))
                     continue;
-                foreach (var other in sources.Where(x => !tapped.Contains(x.Id) && Plain(x) && purpose?.Activating?.Id != x.Id))
+                // (Or the same source tapped for another of its colors, for a converge spell paid with every land it has.)
+                foreach (var other in sources.Where(x => (!tapped.Contains(x.Id) || converge && x.Id == plan[i].Source.Id) && Plain(x) && purpose?.Activating?.Id != x.Id))
                     foreach (var color in other.Options)
                     {
                         var candidate = plan.ToList();
                         candidate[i] = (other, color);
-                        if (Left(candidate).CompareTo(best) > 0 && Pays(candidate))
+                        if (Better(Left(candidate), best) > 0 && Pays(candidate))
                         {
                             better = candidate;
                             break;
                         }
                     }
             }
+            // A converge spell's colors may need two sources recolored at once (Taiga from {g} to {r} only helps once Badlands
+            // goes from {r} to {b}).
+            for (var i = 0; i < plan.Count && better is null && converge; i++)
+                for (var j = i + 1; j < plan.Count && better is null; j++)
+                {
+                    if (!Plain(plan[i].Source) || !Plain(plan[j].Source))
+                        continue;
+                    foreach (var first in plan[i].Source.Options)
+                        foreach (var second in plan[j].Source.Options)
+                        {
+                            var candidate = plan.ToList();
+                            candidate[i] = (plan[i].Source, first);
+                            candidate[j] = (plan[j].Source, second);
+                            if (better is null && Better(Left(candidate), best) > 0 && Pays(candidate))
+                                better = candidate;
+                        }
+                }
             if (better is null)
                 return;
             plan.Clear();

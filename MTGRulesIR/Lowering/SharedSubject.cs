@@ -22,11 +22,30 @@ public static class SharedSubject
     {
         if (string.IsNullOrEmpty(text))
             return abilities;
+        abilities = ThatPlayerInvestigates(abilities, text);
         var said = _verbs.Where(v => Regex.IsMatch(text, $@"\b{v.Third}\b", RegexOptions.IgnoreCase) && !Regex.IsMatch(text, $@"\b{v.Bare}\b", RegexOptions.IgnoreCase))
             .Select(v => v.Kind).ToHashSet();
         if (said.Count == 0)
             return abilities;
         return abilities.Select(ability => (Ability)SelfReferenceRepair.Rewrite(ability, node => node is Sequence sequence ? Repair(sequence, said) : node)).ToList();
+    }
+
+    /// <summary>
+    /// "Exile target creature and all other creatures its controller controls with the same name as that creature. That player
+    /// investigates for each nontoken creature exiled this way" (Declaration in Stone): an investigate with no player of its own
+    /// fell to the caster. It's the target's controller's, as "its controller investigates" lowers (Fateful Absence).
+    /// </summary>
+    static List<Ability> ThatPlayerInvestigates(List<Ability> abilities, string text)
+    {
+        if (!Regex.IsMatch(text, @"\bthat player investigates\b", RegexOptions.IgnoreCase))
+            return abilities;
+        var target = abilities.SelectMany(NodeWalker.Nodes).OfType<ObjectSelector>().FirstOrDefault(x => x is { Quantifier: Quantifier.Target, Binding: not null });
+        if (target is null || abilities.SelectMany(NodeWalker.Nodes).Any(x => x is PlayerDoes { Effect: KeywordAction or ForEachOf { Effect: KeywordAction } }))
+            return abilities;
+        var controller = new PlayerSelector(PlayerKind.ControllerOf, new Reference(target.Binding, "its", "creature"));
+        return abilities.Select(ability => ability is SpellAbility { Effect: var effect } spell
+            && effect is KeywordAction { Actions: [{ Keyword: "Investigate" }] } or ForEachOf { Effect: KeywordAction { Actions: [{ Keyword: "Investigate" }] } }
+            ? spell with { Effect = new PlayerDoes(controller, effect) } : ability).ToList();
     }
 
     static IrNode Repair(Sequence sequence, HashSet<Type> said)

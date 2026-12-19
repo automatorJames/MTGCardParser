@@ -21,8 +21,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~10~~ | ~~r963/968~~ | ~~`InterveningIf.Lift` doesn't unwrap FlavorAbility~~ | done r994 |
 | ~~8~~ | ~~r899~~ | ~~Picks from exile are taken silently (first N)~~ | done r997 |
 | ~~7~~ | ~~r900~~ | ~~The bot may sacrifice a damage sweeper that hits nothing of theirs~~ | done r997 |
-| 7 | r931 | "Can't be blocked except by three or more" offers a lone blocker, then drops it | `Game.DeclareBlockers` |
-| 7 | r970/975 | Token quoted abilities wrapped in a SpellAbility, or under a sorcery-speed grant, keep a spell ability on the token | the token lowering or `Own()` |
+| ~~7~~ | ~~r931~~ | ~~"Can't be blocked except by three or more" offers a lone blocker, then drops it~~ | done r999 (`Game.FewestBlockers` for the bots' blocks and the blockers prompt) |
+| ~~7~~ | ~~r970/975~~ | ~~Token quoted abilities wrapped in a SpellAbility, or under a sorcery-speed grant, keep a spell ability on the token~~ | done r999 (`Own()` makes a granted spell ability a static and unwraps a spell-read keyword-and-grant sequence) |
 | 7 | ovr 647/651 | "It"/"its" in a trigger bound to Self after "choose target card", "turn face up", and characteristic reads (Augury Adept, Djinn of Wishes, Night Nurse, Salvager of Ruin, Summoner's Egg) | `SelfReferenceRepair.cs` |
 | 6 | ovr 648 | A sentence after an ability on an instant or sorcery becomes its own SpellAbility (Geistblast, Visionary's Dance, Seize the Soul, Show of Confidence, Photon Blast Barrage, Lumaret's Favor) | `Lowerer.cs:269` / the `CorpusLowering` merge also joins SpellAbility |
 | 6 | r904 | Reflexive "when you do" damage or tap at a creature isn't checked for an own-only target | `Restraint.ReflexOnlyAtOwn` |
@@ -37,9 +37,12 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~2~~ | ~~r898~~ | ~~"May discard up to" asks yes/no, then how many~~ | done r997 |
 | 3 | r998 | Emblems aren't shown on the board nor their creation logged, and an emblem's trigger has empty stack text (Jace, Unraveler of Secrets) | the duel view's command zone and `NoteTriggerTexts` for emblem abilities |
 | 1+ | r998 | A token's quoted mana ability labelled "sacrifice: AddMana" (Eldrazi Scion from Eldrazi Skyspawner) | the token ability text note |
+| 1 | r999 | Runeforge Champion's search shuffles twice and moves the found card hand to hand | the search step and its "if you search your library this way, shuffle" |
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r999: `Game.FewestBlockers` (menace, "except by N or more", "unless all … block it") for `CombatPlans` and the blockers prompt; token spell-ability grants unwrapped in `Own()`; ChangeZone sets "that many"; AnyCombination mana counted in payment; converge-aware `Diversify`; `Restraint.ExpiresUnused`.
 
 - r998: `ArrivesToDie` reads sacrifice, return, exile, tap and discard fodder (Coral Atoll, 22); `PastTenseKind` (15 cards); `SharedSubject` takes a shuffling subject and a "for each" draw (Unmoored Ego, Lost Legacy, Deadly Cover-Up, The Stone Brain, The End, Test of Talents); "exiled from their hand this way" by origin zone; mana riders' "can't be countered" (Cavern of Souls) no longer a blanket rule; color indicators for costless cards (11).
 

@@ -582,6 +582,25 @@ public sealed partial class Game
     public static readonly ImmutableHashSet<string> TimingKinds =
         [nameof(TimingKind.SorcerySpeed), OnlyWhileOnStack, nameof(TimingKind.InstantSpeed), nameof(TimingKind.OnceEachTurn), nameof(TimingKind.Once), "If", "During", "Before", "After", "AnyPlayer", OpponentsOnly, EnchantedControllerOnly, "TimesEachTurn", "XCantBeZero", "Convoke"];
 
+    /// <summary>
+    /// The fewest creatures that can block <paramref name="attacker"/>, fewer being no block at all: two for menace, N for
+    /// "can't be blocked except by N or more creatures", all the defender's for "unless all creatures defending player controls
+    /// block it". For the bots' blocks and the blockers prompt, which otherwise offer a lone blocker that's then dropped.
+    /// </summary>
+    public static int FewestBlockers(GameState state, GameObject attacker)
+    {
+        var traits = Characteristics.Of(state, attacker);
+        var least = traits.HasKeyword("Menace") ? 2 : 1;
+        foreach (var rule in traits.Rules.Where(r => r.Cant == "BeBlocked" && !r.LimitsWhich))
+        {
+            var ctx = EffectContext.Snapshot(state, rule.Controller, rule.Source);
+            if (rule.If is not null && Conditions.Evaluate(rule.If, ctx) != true)
+                continue;
+            least = Math.Max(least, rule.By is ObjectSelector { Count: CountOf all } ? Quantities.Evaluate(all, ctx) ?? 0 : rule.BlockerCount.Min);
+        }
+        return least;
+    }
+
     /// <summary>Whether a combat rule applies now: its condition holds (judged from its source).</summary>
     /// <summary>
     /// Whether a combat rule's condition holds: on the game as it is or on a provisional state (<paramref name="among"/>, the

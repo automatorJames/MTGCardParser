@@ -148,7 +148,7 @@ public static class CombatPlans
                 continue;
             var damage = Math.Max(0, traits.Power) * (traits.HasKeyword("DoubleStrike") ? 2 : 1);
             var blockers = blocks.Where(b => b.Attacker == attacker.Id).Select(b => state.Object(b.Blocker)).Where(b => b is not null).ToList();
-            if (blockers.Count == 0 || blockers.Count == 1 && traits.HasKeyword("Menace"))
+            if (blockers.Count < Game.FewestBlockers(state, attacker))
                 total += damage;
             else if (traits.HasKeyword("Trample"))
                 total += Math.Max(0, damage - blockers.Sum(b => Math.Max(0, Characteristics.Of(state, b).Toughness - b.Damage)));
@@ -176,8 +176,9 @@ public static class CombatPlans
             List<(ObjectId, ObjectId)> blocks = [];
             foreach (var attacker in attackers)
             {
-                // A lone block on menace is discarded at declaration (Sweatworks Brawler).
-                var need = attacker.Traits.HasKeyword("Menace") ? 2 : 1;
+                // A lone block on menace is discarded at declaration (Sweatworks Brawler); so are fewer than three on "can't be
+                // blocked except by three or more creatures".
+                var need = Game.FewestBlockers(state, attacker.Object);
                 var picks = blockers.Where(b => !used.Contains(b.Object.Id) && CanBlock(b.Traits, attacker.Traits) && fits(attacker, b))
                     .OrderBy(b => cheapestFirst ? b.Value : -b.Value).Select(b => b.Object.Id).Take(need).ToList();
                 if (picks.Count < need)
