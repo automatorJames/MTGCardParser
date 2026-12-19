@@ -635,6 +635,13 @@ public static class Restraint
             && state.Battlefield.Where(x => x.Controller != me && Filters.Matches(state, removing, x, me, source.Id)).ToList() is { Count: > 0 } prey
             && prey.All(x => state.Stack.Any(item => item.Controller == me && item.Targets.Any(t => t.Object == x.Id))))
             return true;
+        // "Have Arni's base power become 1 plus the greatest power among other creatures you control" when that's no more than
+        // it has (Search boasted Arni from 3 power down to 2): paid for nothing, or worse.
+        if (NodeWalker.Nodes(effect).OfType<SetStats>().FirstOrDefault(x => x.Objects is Self or null) is { } setting && source.Zone == Zone.Battlefield
+            && Quantities.Evaluate(setting.Amount, EffectContext.Snapshot(state, me, source.Id)) is { } becomes
+            && Characteristics.Of(state, source) is var now
+            && (setting.Which is "Toughness" ? now.Toughness : now.Power) >= becomes)
+            return true;
         // A tapper with nothing of the opponent's untapped to tap (Whipcorder at a creature already tapped).
         if (effect is Tap { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { } tapping } }
             && !state.Battlefield.Any(x => x.Controller != me && !x.Tapped && Filters.Matches(state, tapping, x, me, source.Id)))

@@ -195,6 +195,11 @@ public static class LogFormatter
             ZoneMoved z when z.From == Zone.Hand && z.To == Zone.Graveyard
                 && log is not null && !log.Take(Math.Min(index, log.Count)).Reverse().Take(20).OfType<Discarded>().Any(d => d.Card == z.Object)
                 => ("zone", $"{Obj(z.Object)} was put into {Owner(z.Object)} graveyard from {Owner(z.Object)} hand", Ids(z.Object)),
+            // From a library into a graveyard other than by milling ("put all cards revealed this way into your graveyard": Mind
+            // Funeral's cards were only logged as revealed).
+            ZoneMoved z when z.From == Zone.Library && z.To == Zone.Graveyard
+                && log is not null && !log.Take(Math.Min(index, log.Count)).Reverse().Take(20).OfType<Milled>().Any(m => m.Card == z.Object)
+                => ("zone", $"{Obj(z.Object)} was put into {Owner(z.Object)} graveyard from {Owner(z.Object)} library", Ids(z.Object)),
             // From a graveyard into a library (Jötun Grunt's cumulative upkeep, Gaea's Blessing): public until then, so named.
             ZoneMoved z when z.From == Zone.Graveyard && z.To == Zone.Library
                 => ("zone", $"{Obj(z.Object)} was put into {Owner(z.Object)} library from {Owner(z.Object)} graveyard", Ids(z.Object)),

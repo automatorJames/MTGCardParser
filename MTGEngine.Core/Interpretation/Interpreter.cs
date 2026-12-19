@@ -514,7 +514,7 @@ public static class Interpreter
                 // "You may cast that card. If you don't, …" (Chandra, Torch of Defiance) with a land exiled: a land is never cast, so
                 // it isn't offered, and "if you don't" holds (Search answered yes to casting a Mountain and dealt no damage).
                 if (!ExiledInFull(optional.Effect, ctx)
-                    || optional.Effect is PlayCard { Duration: null } castOnly && LineText.TryGetValue(optional, out var castLine)
+                    || optional.Effect is PlayCard { Duration: null, Card: ObjectSelector { Quantifier: Quantifier.Those } or Reference } castOnly && LineText.TryGetValue(optional, out var castLine)
                         && castLine.Contains("may cast", StringComparison.OrdinalIgnoreCase)
                         && Resolver.Objects(castOnly.Card, ctx) is { Count: > 0 } toCast && toCast.All(id => state.Object(id)?.Card.IsLand == true))
                 {
@@ -639,6 +639,15 @@ public static class Interpreter
                 // Skinripper): "that much" is how many.
                 if (holds.Value && conditional.If is Happened { Event: PlayerAction } && game.LastHappenedCount is { } happened)
                     ctx = ctx with { LastAmount = happened };
+                if (holds.Value && conditional.Then is Optional)
+                {
+                    // "You may put that card onto the battlefield if it's a permanent card with mana value 3 or less. Otherwise, put
+                    // that card into your hand" (Matter Reshaper): declining is "otherwise" too (Chalice of the Void stayed on top).
+                    var mayDone = Execute(conditional.Then, ctx);
+                    game.LastConditionHeld = game.LastOptionalTaken;
+                    // (Declined, "that card" is still the one revealed.)
+                    return game.LastOptionalTaken ? mayDone : ctx;
+                }
                 return holds.Value ? Execute(conditional.Then, ctx) : Execute(conditional.Else, ctx);
             }
 
@@ -796,6 +805,11 @@ public static class Interpreter
                 }
                 return held.Count > 0 ? ctx with { Last = held.Select(TargetRef.Of).ToImmutableList() } : ctx;
             }
+
+            // "Have Arni's base power become 1 plus the greatest power among other creatures you control until end of turn"
+            // (Arni Brokenbrow; Sita Varma): a stats setting has no duration of its own to be given, so it was held for good.
+            case Lasting { Effect: SetStats timedSet } lastingSet when UntilTurn(lastingSet.Duration, state, ctx.Controller) is { } setUntil:
+                return SetStatsOf(game, timedSet, lastingSet, setUntil == -1 ? null : setUntil, ctx);
 
             case Lasting lasting:
                 return Execute(WithDuration(lasting.Effect, lasting.Duration), ctx);
@@ -3514,19 +3528,7 @@ public static class Interpreter
             }
 
             case SetStats set:
-            {
-                var amount = Quantities.Evaluate(set.Amount, ctx);
-                if (amount is null)
-                    return Skipped(game, set, "amount", ctx);
-                var objects = set.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(set.Objects, ctx);
-                foreach (var id in objects)
-                {
-                    var traits = state.Object(id) is { } obj ? Characteristics.Of(state, obj) : null;
-                    var stats = new StatsMod(set.Which is "Toughness" ? new Fixed(traits?.Power ?? 0) : new Fixed(amount.Value), set.Which is "Power" ? new Fixed(traits?.Toughness ?? 0) : new Fixed(amount.Value));
-                    game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], null, stats), effect, ctx)));
-                }
-                return ctx;
-            }
+                return SetStatsOf(game, set, effect, null, ctx);
 
             // "You may pay {x}, where x is less than or equal to the amount of life you gained. If you do, draw x cards.": X is chosen
             // now, up to that amount and to what can be paid, and stays X for the steps after.
@@ -5446,6 +5448,23 @@ public static class Interpreter
     }
 
     /// <summary>A temporary effect with the lasting its effect states: "for as long as …" judged as it goes, "until this leaves the battlefield" ended when the source does.</summary>
+    /// <summary>A base power or toughness set, held as <paramref name="holding"/> says and until the turn given (null: for good).</summary>
+    static EffectContext SetStatsOf(Game game, SetStats set, Effect holding, int? until, EffectContext ctx)
+    {
+        var state = game.State;
+        var amount = Quantities.Evaluate(set.Amount, ctx);
+        if (amount is null)
+            return Skipped(game, set, "amount", ctx);
+        var objects = set.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.Objects(set.Objects, ctx);
+        foreach (var id in objects)
+        {
+            var traits = state.Object(id) is { } obj ? Characteristics.Of(state, obj) : null;
+            var stats = new StatsMod(set.Which is "Toughness" ? new Fixed(traits?.Power ?? 0) : new Fixed(amount.Value), set.Which is "Power" ? new Fixed(traits?.Toughness ?? 0) : new Fixed(amount.Value));
+            game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(id, 0, 0, [], until, stats), holding, ctx)));
+        }
+        return ctx;
+    }
+
     static TemporaryEffect Hold(TemporaryEffect temporary, Effect effect, EffectContext ctx)
     {
         var duration = effect.GetType().GetProperty("Duration")?.GetValue(effect) as Duration;

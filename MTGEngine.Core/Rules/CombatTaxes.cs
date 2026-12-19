@@ -119,6 +119,21 @@ public sealed partial class Game
     /// creature when it counts them, else as its quantity evaluates), or an action such as sacrificing a land. Returns
     /// the creatures paid for: all of them, as many as the player could and would pay for, or none.
     /// </summary>
+    /// <summary>
+    /// The creatures a combat tax is paid for, by name, and those left out when not all can be ("Pay {2} for Archangel of
+    /// Tithes so Grizzly Bears and Llanowar Elves may block?" read "so 2 creature(s)", naming none, nor which was kept).
+    /// </summary>
+    string TaxedNames(IReadOnlyList<ObjectId> paying, IReadOnlyList<ObjectId> covered)
+    {
+        string Names(IEnumerable<ObjectId> ids)
+        {
+            var names = ids.Select(x => State.Object(x)?.Card.Name ?? "a creature").ToList();
+            return names.Count <= 1 ? names.FirstOrDefault() ?? "" : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
+        }
+        var left = covered.Where(x => !paying.Contains(x)).ToList();
+        return left.Count == 0 ? Names(paying) : $"{Names(paying)} (not {Names(left)}, which can't be paid for too)";
+    }
+
     ImmutableList<ObjectId> PayCombatTax(UnlessPaid tax, GameObject source, PlayerId payer, List<ObjectId> covered, string verb)
     {
         var payment = tax.Payment;
@@ -137,7 +152,7 @@ public sealed partial class Game
                     return [];
                 var total = Total(unit, perCreature ? count : times);
                 var paying = perCreature ? covered.Take(count).ToImmutableList() : covered.ToImmutableList();
-                if (total.ManaValue > 0 && !Decide(new YesNo(payer, $"Pay {total} so {paying.Count} creature(s) may {verb}?")).Yes)
+                if (total.ManaValue > 0 && !Decide(new YesNo(payer, $"Pay {total} for {source.Card.Name} so {TaxedNames(paying, covered)} may {verb}?")).Yes)
                     return [];
                 return Pay(payer, total) ? paying : [];
             }
@@ -151,7 +166,7 @@ public sealed partial class Game
                     return [];
                 var total = unit * (perCreature ? count : times);
                 var paying = perCreature ? covered.Take(count).ToImmutableList() : covered.ToImmutableList();
-                if (total > 0 && !Decide(new YesNo(payer, $"Pay {total} life so {paying.Count} creature(s) may {verb}?") { LifeCost = total }).Yes)
+                if (total > 0 && !Decide(new YesNo(payer, $"Pay {total} life for {source.Card.Name} so {TaxedNames(paying, covered)} may {verb}?") { LifeCost = total }).Yes)
                     return [];
                 if (total > 0)
                     ChangeLife(payer, -total, "cost");
@@ -176,7 +191,7 @@ public sealed partial class Game
                 for (var i = 0; i < times; i++)
                     if (!ActionPayable(action, payer, source.Id, 0))
                         return [];
-                if (!Decide(new YesNo(payer, $"{Interpreter.Describe(action)} so {covered.Count} creature(s) may {verb}?")).Yes)
+                if (!Decide(new YesNo(payer, $"{Interpreter.Describe(action)} for {source.Card.Name} so {TaxedNames(covered, covered)} may {verb}?")).Yes)
                     return [];
                 for (var i = 0; i < times; i++)
                     ctx = Interpreter.Execute(action, ctx);

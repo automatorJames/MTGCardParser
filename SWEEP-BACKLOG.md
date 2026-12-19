@@ -41,7 +41,7 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~2~~ | ~~r926~~ | ~~Buffs with no duration (Blue Dragon, Aurelia)~~ | done r1009 (a duration said once at the front of a sequence carries to the buffs after it) |
 | ~~2~~ | ~~r898~~ | ~~"May discard up to" asks yes/no, then how many~~ | done r997 |
 | ~~3~~ | ~~r998~~ | ~~Emblems aren't shown on the board nor their creation logged, and an emblem's trigger has empty stack text (Jace, Unraveler of Secrets)~~ | done r1009 (named for their source, their quoted text noted at load, logged, and listed in the player panel) |
-| 1 | b1008 | Declaring blockers doesn't say a block tax applies (Archangel of Tithes) nor which blocker is kept when not all can be paid for | the blockers prompt and the tax prompt's wording |
+| ~~1~~ | ~~b1008~~ | ~~Declaring blockers doesn't say a block tax applies (Archangel of Tithes) nor which blocker is kept when not all can be paid for~~ | done r1010 for the tax prompt (names its source, the creatures paid for and those left out); the blockers prompt itself still doesn't mention the tax |
 | ~~1+~~ | ~~r998~~ | ~~A token's quoted mana ability labelled "sacrifice: AddMana" (Eldrazi Scion from Eldrazi Skyspawner)~~ | done r1007 (Interpreter.Describe puts a granted AddMana in words; Goldspan Dragon's Treasures too) |
 | 1 | b1007 | A Hullbreaker Horror trigger's stack line read "targeting #122" without a name once its token target had left | the stack view's target names, from last known information |
 | 1 | b1006 | Hollow One's {3} paid with Savannah and two of Black Lotus's three mana (not reproduced on a bare board: Lotus alone pays; the game's cost reduction may matter) | `ManaPayment` spare-mana pass |
@@ -49,6 +49,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1010 (checkpoint, against r1000: verify and the frugal castcheck identical, castcheck the same but a timing line; abilitycheck's changes are Lavinia and Roiling Vortex no longer triggering on paid spells, Ivory Tower gaining no negative life, and Sundering Titan off a list): a base power set until end of turn ends with the turn (Arni Brokenbrow, Sita Varma) and the bots don't boast it lower; a library-to-graveyard move that isn't a mill is logged (Mind Funeral); declining "you may … Otherwise, …" takes the otherwise (Matter Reshaper, Aid from the Cowl, Bre of Clan Stoutarm, Fecund Greenshell); a combat tax names what it pays for; the round 1007 land check on "you may cast that card" looks only at cards already named (Buster Sword's hand pick was taken without a choice).
 
 - r1009: a duration said once at the front of a sequence holds for the buffs after it (Blue Dragon, Aurelia, Exemplar of Justice); emblems are named for their source, keep their quoted text, are logged when got, show in the player panel, and name their triggers on the stack (Jace, Unraveler of Secrets).
 

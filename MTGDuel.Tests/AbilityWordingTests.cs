@@ -435,4 +435,19 @@ public sealed class AbilityWordingTests(Corpus corpus) : IClassFixture<Corpus>
         var card = new ObjectCreated(new GameObject(new ObjectId(9999), corpus.Catalog.Definition("Plains"), P0, P0, Zone.Hand));
         Assert.DoesNotContain("emblem", LogFormatter.Format(0, card, game.State, P0, true)?.Text ?? "");
     }
+
+    // Batch 1009: Mind Funeral's "put all cards revealed this way into your graveyard" was logged only as revealed.
+    [Theory]
+    [InlineData(false, "Plains was put into your graveyard from your library")]
+    [InlineData(true, null)]
+    public void A_card_put_into_a_graveyard_from_a_library_is_logged(bool milled, string said)
+    {
+        var game = Started();
+        var plains = Put(game, corpus.Catalog.Definition("Plains"), P0, Zone.Graveyard);
+        List<GameEvent> log = milled ? [new Milled(P0, plains)] : [];
+        var moved = new ZoneMoved(plains, Zone.Library, Zone.Graveyard, P0);
+        log.Add(moved);
+        // Negative case: a mill is logged by its "milled" line alone.
+        Assert.Equal(said, LogFormatter.Format(log.Count - 1, moved, game.State, P0, true, log: log)?.Text);
+    }
 }
