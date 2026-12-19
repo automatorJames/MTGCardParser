@@ -15,7 +15,7 @@ public enum PermanentEvent
     [RegexPattern("enters from a graveyard")]
     EntersFromAGraveyard,
 
-    [RegexPattern("enters", "enter")]
+    [RegexPattern("enters the battlefield", "enter the battlefield", "enters", "enter")]
     EntersTheBattlefield,
 
     [RegexPattern("leaves the battlefield without dying", "leave the battlefield without dying")]

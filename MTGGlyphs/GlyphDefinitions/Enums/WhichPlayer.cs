@@ -6,6 +6,8 @@ public enum WhichPlayer
     [RegexPattern("your opponents")]
     YourOpponents,
 
+    // "Your team" (Two-Headed Giant's wording: "creatures your team controls") is you in a two-player game.
+    [RegexPattern("your team", "you")]
     You,
 
     [RegexPattern("each opponent", "each of your opponents")]

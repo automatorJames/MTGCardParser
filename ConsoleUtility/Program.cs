@@ -59,6 +59,11 @@ internal class Program
                 Lower.RunText(args[1], args.ElementAtOrDefault(2));
                 break;
 
+            // lowerlines in.tsv out.jsonl: rows (card, types, text) lowered by the grammar alone, without line overrides.
+            case "lowerlines":
+                Lower.RunLines(args[1], args[2]);
+                break;
+
             // paraphrase in.tsv out.jsonl: line overrides from lines reworded in phrasing the grammar reads (card, types, text, paraphrase, note per row; several rows may word one line, the first that lowers kept).
             case "paraphrase":
                 Paraphrase.Run(args[1], args[2]);

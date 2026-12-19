@@ -154,8 +154,11 @@ public sealed partial class Lowerer
                 QuantityOf(g.Quantity));
         });
 
+        // A walker is a creature, not one of the predefined artifacts: a 2/2 black Zombie named Walker.
         Rule<G.PredefinedTokens>((g, ctx) =>
-            new TokenSpecWithCount(new TokenSpec(Predefined: g.Kind.ToString(), Tapped: g.Tapped), QuantityOf(g.Quantity)));
+            new TokenSpecWithCount(g.Kind == G.PredefinedToken.Walker
+                ? new TokenSpec(Types: ["Creature"], Subtypes: ["Zombie"], Colors: ["Black"], Power: new Fixed(2), Toughness: new Fixed(2), Name: "walker", Tapped: g.Tapped)
+                : new TokenSpec(Predefined: g.Kind.ToString(), Tapped: g.Tapped), QuantityOf(g.Quantity)));
 
         Rule<G.Sacrifice>((g, ctx) =>
             new Sacrifice(Actor(ctx), g.ChosenBy is null ? LowerAs<Selector>(g.Sacrificed, ctx) : Narrow(LowerAs<Selector>(g.Sacrificed, ctx), Lower(g.ChosenBy, ctx), ctx, g.ChosenBy)));
@@ -180,7 +183,10 @@ public sealed partial class Lowerer
         });
 
         Rule<G.AddMana>((g, ctx) =>
-            new AddMana(LowerAll(g.Mana, ctx).Select(ManaOptionOf).ToList(), g.Amount?.ToString()));
+            // "{B} or one mana of the chosen color": the two options side by side.
+            g.Mana.GetResolvedValue() is G.ManaOrChosenColor either
+                ? new AddMana([ManaOptionOf(Lower(either.Mana, ctx)), ManaOptionOf(Lower(either.Chosen, ctx))], g.Amount?.ToString())
+                : new AddMana(LowerAll(g.Mana, ctx).Select(ManaOptionOf).ToList(), g.Amount?.ToString()));
 
         Rule<G.ManaCost>((g, ctx) => new ManaAmount(g.Items.Select(SymbolText).ToList()));
         Rule<G.ManaSymbol>((g, ctx) => new Term(SymbolText(g), nameof(G.ManaSymbol)));

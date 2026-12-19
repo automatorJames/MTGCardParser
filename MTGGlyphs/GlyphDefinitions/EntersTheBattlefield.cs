@@ -14,7 +14,7 @@ public class EntersTheBattlefield : Glyph, IPredicate
     [RegexPattern("prepared")]
     public bool Prepared { get; set; }
     [Optional]
-    public OneOf<EntersWithCounters, RiotChoice, EntersWithAbility> With { get; set; }
+    public OneOf<EntersWithCounters, RiotChoice, EntersWithAbility, EntersWithNumberOfCounters> With { get; set; }
     [Optional]
     public AndEntersWith AlsoWith { get; set; }
     [Optional]

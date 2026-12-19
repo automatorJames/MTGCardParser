@@ -1,0 +1,83 @@
+namespace MTGRulesIR.Tests;
+
+/// <summary>Families of wording from the cards new to the corpus: old "enters the battlefield", "enters with a number of counters equal to", walker tokens, multiplayer phrasings read in a two-player game ("your team", "for each opponent you have" "unless you have two or more opponents"), and the Gates' color choice and mana.</summary>
+[Collection(nameof(GrammarCollection))]
+public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
+{
+    LineRules Only(string text, string types)
+    {
+        var line = Assert.Single(fixture.Lower(text, types).Lines);
+        Assert.True(line.FullyLowered, string.Join("; ", line.Opaque));
+        return line;
+    }
+
+    [Fact]
+    public void Enters_the_battlefield_is_enters()
+    {
+        var line = Only("when {this} enters the battlefield, draw a card.", "Creature");
+
+        var trigger = Assert.IsType<ObjectEvent>(Assert.IsType<TriggeredAbility>(Assert.Single(line.Abilities)).Trigger);
+        Assert.Equal(["EntersTheBattlefield"], trigger.Events);
+    }
+
+    [Fact]
+    public void Enters_with_a_number_of_counters_equal_to_a_count()
+    {
+        var line = Only("this creature enters with a number of +1/+1 counters on it equal to the number of lands you control.", "Creature");
+
+        var enters = Assert.IsType<EntersBattlefield>(Assert.IsType<ReplacementAbility>(Assert.Single(line.Abilities)).Effect);
+        var counters = Assert.IsType<PutCounters>(Assert.Single(enters.With)).Counters;
+        Assert.Equal("+1/+1", counters.Kind);
+        Assert.IsType<CountOf>(counters.Count);
+    }
+
+    [Fact]
+    public void Walker_tokens_are_black_zombies()
+    {
+        var line = Only("when {this} enters, create two walker tokens. (they're 2/2 black zombie creatures.)", "Creature");
+
+        var create = Assert.IsType<CreateTokens>(Assert.IsType<TriggeredAbility>(line.Abilities[0]).Effect);
+        var token = Assert.IsType<TokenSpec>(create.Token);
+        Assert.Equal("walker", token.Name);
+        Assert.Equal(["Zombie"], token.Subtypes);
+        Assert.Equal(["Black"], token.Colors);
+    }
+
+    [Fact]
+    public void Unless_you_have_two_or_more_opponents_counts_them()
+    {
+        var line = Only("this land enters tapped unless you have two or more opponents.", "Land");
+
+        var enters = Assert.IsType<EntersBattlefield>(Assert.IsType<ReplacementAbility>(Assert.Single(line.Abilities)).Effect);
+        var compare = Assert.IsType<CompareCount>(Assert.IsType<Not>(enters.If).Condition);
+        Assert.Equal(Comparison.GreaterOrEqual, compare.Comparison);
+    }
+
+    [Fact]
+    public void Your_team_is_you()
+    {
+        var line = Only("knights your team controls have flying and haste.", "Creature");
+
+        Assert.DoesNotContain("team", System.Text.Json.JsonSerializer.Serialize<object>(line.Abilities));
+    }
+
+    [Fact]
+    public void For_each_opponent_you_have_counts_opponents()
+    {
+        Only("equipped creature gets +1/+0 for each opponent you have.", "Artifact");
+    }
+
+    [Fact]
+    public void A_gate_chooses_another_color_and_adds_either_mana()
+    {
+        var lines = fixture.Lower("as this land enters, choose a color other than black.\n{t}: add {b} or one mana of the chosen color.", "Land").Lines;
+
+        var choose = Assert.IsType<ChooseEffect>(Assert.IsType<AsEventHappens>(Assert.IsType<ReplacementAbility>(Assert.Single(lines[0].Abilities)).Effect).Effect);
+        Assert.Equal(["Color"], choose.Kinds);
+        Assert.Equal(["Black"], choose.Except);
+        var add = Assert.IsType<AddMana>(Assert.IsType<ActivatedAbility>(Assert.Single(lines[1].Abilities)).Effect);
+        Assert.Collection(add.Options,
+            x => Assert.Equal(["{b}"], Assert.IsType<ManaAmount>(x).Symbols),
+            x => Assert.Equal("TheChosenColor", Assert.IsType<ManaChoice>(x).Choice));
+    }
+}

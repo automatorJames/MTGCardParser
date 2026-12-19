@@ -104,4 +104,19 @@ static class Lower
         var rules = new CorpusLowering().Lower(document);
         Console.WriteLine(IrJson.Serialize(rules, indented: true));
     }
+
+    /// <summary>
+    /// lowerlines in.tsv out.jsonl: each row's text (card, types, text per row) lowered with the grammar alone (no line overrides), one
+    /// card's rules per output line: what the grammar leaves unmatched, for card-specific literals.
+    /// </summary>
+    public static void RunLines(string input, string output)
+    {
+        var lowering = new CorpusLowering(overrides: LineOverrides.Empty);
+        using var writer = new StreamWriter(output);
+        foreach (var row in File.ReadLines(input).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Split('\t')))
+        {
+            var card = new Card { Name = row[0], Text = row[2], Types = row[1] };
+            writer.WriteLine(IrJson.Serialize(lowering.Lower(new ProcessedDocument(card, GlyphGrammar.Default))));
+        }
+    }
 }
