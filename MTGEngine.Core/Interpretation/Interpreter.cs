@@ -5377,6 +5377,17 @@ public static class Interpreter
     {
         // "Exile {this}": the card by name.
         sentence = sentence?.Replace("{this}", name ?? "this", StringComparison.OrdinalIgnoreCase);
+        // "Then if you have seven or more cards in your graveyard, you may transform search for azcanta": the condition was met
+        // for the question to be asked, so it asks "You may transform Search for Azcanta?" (it read "You may: then if …").
+        if (sentence is not null && System.Text.RegularExpressions.Regex.Match(sentence.TrimStart(), @"^(?:then\s+)?(?:if\s[^,]*,\s*)?(you may\s.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } asked)
+            sentence = asked.Groups[1].Value;
+        // The card's own name, as printed (the line's text is lowercase).
+        if (sentence is not null && name is { Length: > 0 })
+        {
+            var front = name.Split(" // ")[0];
+            foreach (var each in new[] { name, front }.Distinct())
+                sentence = System.Text.RegularExpressions.Regex.Replace(sentence, $@"\b{System.Text.RegularExpressions.Regex.Escape(each)}\b", each, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
         return sentence is not null && sentence.TrimStart().StartsWith("you may ", StringComparison.OrdinalIgnoreCase) ? Recased(sentence.TrimStart()) + "?" : $"You may: {sentence}";
     }
 
@@ -5880,6 +5891,12 @@ public static class Interpreter
         if (choose.From is [ObjectSelector { Quantifier: Quantifier.Target }, ..])
         {
             var targeted = choose.From.SelectMany(x => Resolver.Targets(x, ctx)).Distinct().ToImmutableList();
+            // "For each player, choose up to one other target artifact or creature that player controls. … the chosen permanents
+            // become treasure artifacts": each slot names what was chosen for it, nothing included, so an empty "up to one" isn't
+            // read as what the trigger is about (Kitesail Larcenist made itself a Treasure when no opponent's permanent was chosen).
+            foreach (var slot in choose.From.OfType<ObjectSelector>())
+                if (slot is { Quantifier: Quantifier.Target, Binding: { } slotBinding })
+                    ctx.Binds[slotBinding] = Resolver.Targets(slot, ctx);
             return ctx with { Affected = targeted, Last = targeted, Chosen = targeted };
         }
 

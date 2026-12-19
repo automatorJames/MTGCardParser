@@ -1025,7 +1025,7 @@ public static class ManaPayment
             plan.Add((sources[index], sources[index].Options[0]));
         }
         if (cost.Snow == 0)
-            Diversify(plan, sources, pool, cost, purpose, Wanted(state, player, purpose?.Spell?.Id), HandCosts(state, player, purpose?.Spell?.Id));
+            Diversify(plan, sources, pool, cost, purpose, Wanted(state, player, purpose?.Spell?.Id), HandCosts(state, player, purpose?.Spell?.Id), state);
         return plan.ToImmutableList();
     }
 
@@ -1194,14 +1194,17 @@ public static class ManaPayment
     /// {2}{w} with two Plains and the Island, leaving a Plains, rather than leaving the Island for the same one color untapped. Sources that cost life,
     /// set something off, convoke or delve, and the permanent whose ability is being paid for, aren't swapped in.
     /// </summary>
-    static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose, IReadOnlyDictionary<Color, (int Most, int Total)> wanted, IReadOnlyList<ManaCost> hand = null)
+    static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose, IReadOnlyDictionary<Color, (int Most, int Total)> wanted, IReadOnlyList<ManaCost> hand = null, GameState state = null)
     {
         // (Not one that costs a card or a permanent: Simian Spirit Guide was exiled to keep a Steam Vents untapped for its colors.)
-        static bool Plain(Source x) => x.Total == 1 && !x.Snow && !x.Delve && !x.Convoke && x.LifeCost == 0 && x.Mixed.IsDefault && x.Extra.IsDefault
+        bool Plain(Source x) => x.Total == 1 && !x.Snow && !x.Delve && !x.Convoke && x.LifeCost == 0 && x.Mixed.IsDefault && x.Extra.IsDefault
             && (x.Riders.IsDefault || x.Riders.Length == 0) && !x.Costly
             // (Nor a creature: a Forest animated by Wind Zendikon was swapped in to keep Thornwood Falls' two colors, and the 2/2
             // flier didn't attack.)
-            && !x.Animated;
+            && !x.Animated
+            // (Nor a land with a tap ability of its own: Azcanta, the Sunken Ruin was swapped in for an Island, and its
+            // "{2}{u}, {t}: look at the top four" was gone for the turn.)
+            && (state is null || !CreatureLand(state, x.Id));
         bool Pays(List<(Source Source, Color? Color)> candidate)
         {
             var made = pool;

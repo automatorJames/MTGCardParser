@@ -28,7 +28,6 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~6~~ | ~~r904~~ | ~~Reflexive "when you do" damage or tap at a creature isn't checked for an own-only target~~ | done r1005 (General Traag, Savai Thundermane, Thousand Moons Crackshot, Hypothesizzle) |
 | ~~6~~ | ~~r925~~ | ~~Life-payment prompts in `LifeForMana.cs:70` and `CombatTaxes.cs:154` don't set `LifeCost`~~ | done r997 |
 | ~~6~~ | ~~r988~~ | ~~"If it was a …" lowered tenseless (Weatherseed Totem, Old-Growth Troll, Avacyn's Collar, Slayer's Plate, Overgrowth Elemental, Taborax)~~ | done r998 (`PastTenseKind`, 15 cards) |
-| 4 | ovr 661 | "Target A, B, or nonbasic C" lowered as C filtered by "A or B or nonbasic" (Befoul, Ray of Ruin, Radiant Strike, Satsuki; old override 148 too) | `Rules.Selectors.cs` `ManyOf<G.TargetQualifier>` |
 | 4 | r979 | "From a single graveyard" lacks the same-owner predicate outside targets | lowering at the graveyard phrase |
 | ~~3~~ | ~~r898~~ | ~~"You may pay {X}{R}" pays X = 0 (Flameblast Dragon, Tilonalli's Summoner, Azor)~~ | done r1001 |
 | ~~1~~ | ~~b1000~~ | ~~Delve exiles cards from the graveyard automatically, with no choice of which (Temporal Trespass)~~ | done r1008 (the player chooses, the payment's own picks offered first and taken by the bots) |
@@ -51,6 +50,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1015: a land with a tap ability of its own isn't swapped in to spread colors (Azcanta, the Sunken Ruin), an empty "up to one" target slot names nothing (Kitesail Larcenist), "it" right after one other card was exiled is that card (Breeches, Eager Pillager) and the lowering rebinds a "play it" after an exile tied to the trigger's subject (The Great Goblin, Diversion Specialist, Vaan, Chandra, Pyromaster and 8 more), "target A, B, or nonbasic C" lowers as each listed type plus the narrowed last (Befoul, Ray of Ruin, Radiant Strike, Nature's Wrath; not "a creature that's a wolf or a werewolf"), a "you may" after a met condition asks the may alone with the card's name, and a Class shows its level.
 
 - r1014: a face-down exile "you can't look at" is known to no one (Bomat Courier, Connecting the Dots), an equipment moved to another permanent "becomes unattached" from the first (Captain's Hook), an edict at opponents with nothing to sacrifice isn't cast (Vona's Hunger; Cruel Edict, Clip Wings, Run Afoul and 5 more), and a target of several kinds is worded as each (Nahiri, the Harbinger's -2).
 

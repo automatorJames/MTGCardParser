@@ -233,4 +233,22 @@ public sealed class RoundTwelveTests(GrammarFixture fixture)
         var again = Assert.Single(MTGRulesIR.Lowering.NodeWalker.Nodes(rules.Lines[0].Abilities[^1]).OfType<CreateTokens>(), x => x.Token is ThoseTokens);
         Assert.Equal(new Fixed(12), again.Count);
     }
+
+    // "Whenever another goblin you control dies, exile the top card of your library. You may play it …" (The Great Goblin): "it"
+    // tied to the trigger's goblin is the card exiled; "that card" bound to the exile itself stays as it is (Nahiri, Forged in Fury).
+    [Theory]
+    [InlineData("whenever another goblin you control dies, exile the top card of your library. you may play it until the end of your next turn.", true)]
+    [InlineData("whenever an equipped creature you control attacks, exile the top card of your library. you may play that card this turn.", false)]
+    public void PlayingItAfterAnExileIsTheExiledCard(string text, bool goblin)
+    {
+        var rules = fixture.Lower(text, "Creature");
+        var nodes = rules.Lines.SelectMany(x => x.Abilities).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).ToList();
+        var play = Assert.Single(nodes.OfType<PlayCard>());
+        var exiled = Assert.Single(nodes.OfType<Exile>()).Objects as ObjectSelector;
+        var trigger = Assert.Single(nodes.OfType<TriggeredAbility>()).Trigger as ObjectEvent;
+        // The card exiled, never the creature the trigger is about.
+        Assert.True(play.Card is ObjectSelector { Quantifier: Quantifier.Those } || play.Card is Reference { Binding: { } bound } && bound == exiled?.Binding, text);
+        Assert.False(play.Card is Reference { Binding: { } subject } && subject == (trigger?.Subject as ObjectSelector)?.Binding);
+        _ = goblin;
+    }
 }

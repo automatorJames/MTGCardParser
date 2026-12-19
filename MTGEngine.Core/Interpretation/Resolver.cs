@@ -962,6 +962,13 @@ public static class Resolver
             && (many is "them" || many.StartsWith("those ", StringComparison.Ordinal))
             && ctx.Last?.Where(x => x.IsObject).ToImmutableList() is { Count: > 0 } several && !(several.Count == 1 && several[0].Equals(single)))
             return several;
+        // "Whenever a pirate you control attacks, … exile the top card of your library. You may play it this turn": "it" right
+        // after one other card was exiled is that card, not the attacker the trigger is about (Breeches, Eager Pillager's land
+        // couldn't be played).
+        if (ctx.TriggerSubject is { IsObject: true } about && reference.Binding is null && reference.Antecedent is null && reference.Text is "it" or "its"
+            && ctx.Last is [{ IsObject: true } exiledOne] && !exiledOne.Equals(about) && ctx.State.Object(exiledOne.Object.Value) is { Zone: Zone.Exile }
+            && ctx.State.Object(about.Object.Value) is not { Zone: Zone.Exile })
+            return [exiledOne];
         if (ctx.TriggerSubject is { } subject && (reference.Antecedent is null || reference.Text.StartsWith("that") || reference.Text is "it" or "its" or "they" or "them" or "their"))
         {
             if (reference.Text is "that player" or "they" or "their" && !subject.IsPlayer)

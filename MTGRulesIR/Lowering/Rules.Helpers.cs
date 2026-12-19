@@ -181,7 +181,24 @@ public sealed partial class Lowerer
                 foreach (var node in LowerAll(part, ctx))
                     filter.Add(node, ctx, part);
 
+        // "Target land or nonblack creature" (Befoul), "target artifact or tapped creature" (Radiant Strike), "target creature,
+        // vehicle, or nonbasic land" (Ray of Ruin): a type listed before the last item is a kind of its own, and only the
+        // last item narrows the noun. ("A black or artifact creature" keeps narrowing it: there no type comes before the last;
+        // so does "each creature you control that's a wolf or a werewolf", where the last is a type too.)
+        if (filter.Kinds is [{ Vocabulary: "CardType" } head] && filter.With.OfType<QualifierChoice>().ToList() is [{ Conjunction: Connective.Or, Options: { Count: >= 2 } options } choice]
+            && options.SkipLast(1).Any(TypeLike) && !TypeLike(options[^1]) && !options.Any(x => TypeLike(x) && x.Quality == head.Value)
+            && ctx.TextOf(qualifiers)?.Contains("and/or", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            filter.With.Remove(choice);
+            filter.With.AddRange(options.Select((x, i) => i < options.Count - 1 && TypeLike(x)
+                ? new QualifiedKind(new Term(x.Quality, x.Vocabulary), [])
+                : new QualifiedKind(head, [x])));
+            filter.Kinds.Clear();
+        }
+
         return filter.ToFilter();
+
+        static bool TypeLike(Qualifier x) => !x.Negated && x.Vocabulary is "CardType" or "CreatureType" or "PermanentSubtype" or "ArtifactType" or "EnchantmentType" or "LandType";
     }
 
     /// <summary>An <see cref="ObjectFilter"/> being assembled: lists for the slots, and the sorting of a lowered node into them.</summary>

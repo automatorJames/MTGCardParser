@@ -173,7 +173,11 @@ public static class SelfReferenceRepair
             var step = steps[i];
             // "Exile target instant or sorcery card from an opponent's graveyard. You may cast that card this turn": "that card" is what was exiled, not this.
             if (exiled)
-                step = (Effect)Rewrite(step, node => node is PlayCard { Card: Self } play ? play with { Card = _thoseCards } : node);
+                // "Whenever another goblin you control dies, exile the top card of your library. You may play it …": likewise an
+                // "it" tied to what the trigger is about (The Great Goblin would have let the dead goblin be played), in the step
+                // right after the exile (with a step between, "those" could be what that step acted on).
+                step = (Effect)Rewrite(step, node => node is PlayCard { Card: Self or Reference { Text: "it" or "that card" } } play
+                    && (play.Card is Self || steps[i - 1] is Exile && play.Card is Reference { Binding: var bound } && (bound is null || !local.Contains(bound))) ? play with { Card = _thoseCards } : node);
             // "Manifest dread, then attach this equipment to that creature", "create a 1/1 token, then attach this to it".
             if (made)
                 step = (Effect)Rewrite(step, node => node is Reference { Text: "it" or "that creature" or "that token" } that && that.Binding is null ? _thoseMade : node);

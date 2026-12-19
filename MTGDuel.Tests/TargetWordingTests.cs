@@ -346,4 +346,17 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Equal("a tapped creature", TargetWording.Noun(new MTGRulesIR.Model.ObjectSelector(MTGRulesIR.Model.Quantifier.Target,
             new MTGRulesIR.Model.ObjectFilter(Kinds: [new MTGRulesIR.Model.Term("Creature", "CardType")], Qualifiers: [new MTGRulesIR.Model.Qualifier("Tapped", false, "TapState")]))));
     }
+
+    // Batch 1014: Ranger Class at level 2 showed "1 class-level" (the counters gained after level 1).
+    [Fact]
+    public void A_class_shows_its_level()
+    {
+        var shown = ViewProjector.Shown(new Dictionary<string, int> { ["class-level"] = 1, ["+1/+1"] = 2 });
+        Assert.Equal(2, shown[ViewProjector.ClassLevel]);
+        Assert.False(shown.ContainsKey("class-level"));
+        // Negative case: other counters are shown as they are.
+        Assert.Equal(2, shown["+1/+1"]);
+        var plain = new Dictionary<string, int> { ["Loyalty"] = 3 };
+        Assert.Same(plain, ViewProjector.Shown(plain));
+    }
 }

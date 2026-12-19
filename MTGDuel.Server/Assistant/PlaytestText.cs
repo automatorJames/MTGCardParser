@@ -143,7 +143,7 @@ public static class PlaytestText
         if (o.Keywords is { Count: > 0 } k)
             parts.Add($"[{string.Join(", ", k)}]");
         if (o.Counters is { Count: > 0 } c)
-            parts.Add(string.Join(", ", c.Select(x => $"{x.Value} {x.Key}")));
+            parts.Add(string.Join(", ", c.Select(x => x.Key == ViewProjector.ClassLevel ? $"{x.Key} {x.Value}" : $"{x.Value} {x.Key}")));
         if (o.Damage > 0)
             parts.Add($"{o.Damage} damage");
         if (o.PhasedOut)

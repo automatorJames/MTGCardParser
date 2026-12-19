@@ -13,6 +13,18 @@ public static class ViewProjector
     public sealed record Context(string MatchId, int GameNumber, Func<PlayerId, int> SeatOf, Func<PlayerId, ClockView> ClockOf, IReadOnlyDictionary<ObjectId, List<string>> Skipped,
         Func<PlayerId, string, string> PrintingOf = null);
 
+    /// <summary>
+    /// The counters as a player reads them: a Class's levels gained ("class-level" counters, one fewer than its level) as its
+    /// level (Ranger Class at level 2 read "1 class-level").
+    /// </summary>
+    /// <summary>The view's name for a Class's level, its count the level itself.</summary>
+    public const string ClassLevel = "class level";
+
+    public static IReadOnlyDictionary<string, int> Shown(IReadOnlyDictionary<string, int> counters) =>
+        counters.TryGetValue("class-level", out var gained)
+            ? counters.Where(x => x.Key != "class-level").Append(new KeyValuePair<string, int>(ClassLevel, gained + 1)).ToDictionary(x => x.Key, x => x.Value)
+            : counters;
+
     public static SeatView Project(GameState state, PlayerId viewer, Context context, bool revealAll = false)
     {
         var objects = new List<ObjectView>();
@@ -138,7 +150,7 @@ public static class ViewProjector
             BasePower: card.Power,
             BaseToughness: card.Toughness,
             Loyalty: types.Contains("Planeswalker") && obj.Zone == Zone.Battlefield ? obj.CountersOf("Loyalty") : card.Loyalty,
-            Counters: obj.Counters is { Count: > 0 } counters ? counters : null,
+            Counters: obj.Counters is { Count: > 0 } counters ? Shown(counters) : null,
             // Damage stays marked only on a creature (120.3, 120.6): a planeswalker's or battle's took counters off instead, and
             // showing it as marked ("2 loyalty, 1 damage" after Niv-Mizzet's ping) misleads.
             Damage: creature ? obj.Damage : 0,
