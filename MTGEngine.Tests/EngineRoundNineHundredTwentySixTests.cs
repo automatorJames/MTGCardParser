@@ -130,9 +130,9 @@ public sealed class EngineRoundNineHundredTwentySixTests
         var game = Started();
         var nomads = Put(game, Cards.Named("Nomads en-Kor"), P0);
         Put(game, Cards.Vanilla("Bear", "{1}{W}", 2, 2), P0);
-        var bolt = Put(game, Cards.Named("Lightning Bolt"), P1, Zone.Hand);
-        game.Emit(new ManaAdded(P1, Color.Red, 1));
-        game.Take(new CastSpell(bolt), P1);
+        var bolt = Put(game, Cards.Named("Lightning Bolt"), P1, Zone.Stack);
+        game.Emit(new SpellCast(new StackItem(game.State.NextStackId, P1, bolt, StackKind.Spell,
+            [.. game.State.Object(bolt).Card.SpellEffects], [TargetRef.Of(nomads)], Spell: bolt)));
         Assert.False(Restraint.Pointless(game.State, P0, Redirect(game, nomads, P0)));
         // One activation on the stack, then one resolved into a shield: another does nothing.
         game.Take(Redirect(game, nomads, P0), P0);

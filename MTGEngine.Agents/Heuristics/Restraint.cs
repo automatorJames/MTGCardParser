@@ -247,7 +247,7 @@ public static class Restraint
 
     /// <summary>
     /// Whether the player's creatures face something a shield could stop: an opponent's spell or ability on the stack aimed
-    /// at a permanent of its, or an opponent's instant or sorcery (a sweeper); or a fight this combat (its creature blocking,
+    /// at a permanent of its, or a sweeper that affects its creatures; or a fight this combat (its creature blocking,
     /// or attacking and blocked). With none, a shield is cast for nothing.
     /// </summary>
     static int Sign(Quantity amount) => amount is Fixed { Value: var v } ? Math.Sign(v) : amount is null ? 0 : 1;
@@ -412,9 +412,25 @@ public static class Restraint
         if (mine.Count == 0)
             return false;
         if (state.Stack.Any(x => x.Controller != me && (x.Targets.Any(t => t.Object is { } id && state.Object(id) is { Controller: var owner } && owner == me)
-            || x.Kind == StackKind.Spell && (x.Spell ?? x.Source) is { } spell && state.Object(spell) is { Card: var card } && (card.IsInstant || card.IsSorcery))))
+            || SweepsCreatures(state, x, mine))))
             return true;
         return state.Step is Step.DeclareBlockers && mine.Any(x => x.Blocking is not null || x.Attacking && state.Battlefield.Any(y => y.Blocks(x.Id)));
+    }
+
+    // Sleight of Hand can't hurt the creatures Brave the Elements shields. Pyroclasm can, even without targets.
+    static bool SweepsCreatures(GameState state, StackItem item, List<GameObject> mine)
+    {
+        var source = item.Source ?? item.Spell;
+        var ctx = EffectContext.Snapshot(state, item.Controller, source) with { X = item.X, TriggerSubject = item.Subject, LastAmount = item.Amount ?? 0 };
+        bool Hits(Selector selector) => selector is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each }
+            && Resolver.Objects(selector, ctx).Any(id => mine.Any(x => x.Id == id));
+        return item.Effects.SelectMany(NodeWalker.Nodes).Any(effect => effect switch
+        {
+            Destroy destroy => Hits(destroy.Objects),
+            DealDamage damage => damage.Portions.Any(p => Hits(p.To)),
+            Fight fight => Hits(fight.Fighter) || Hits(fight.Opponent),
+            _ => false,
+        });
     }
 
     /// <summary>

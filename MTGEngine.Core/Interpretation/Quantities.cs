@@ -3,6 +3,14 @@ namespace MTGEngine.Core;
 /// <summary>Quantities as numbers in the game now; null when the engine can't evaluate one.</summary>
 public static class Quantities
 {
+    /// <summary>Colors among the objects named by a selector, in color order.</summary>
+    internal static IEnumerable<Color> ColorsAmong(Selector among, EffectContext ctx)
+    {
+        var colors = Resolver.Objects(among, ctx).Select(ctx.State.Object).OfType<GameObject>()
+            .SelectMany(x => Characteristics.Of(ctx.State, x).Colors).ToHashSet();
+        return Colors.All.Where(colors.Contains);
+    }
+
     static readonly ImmutableHashSet<string> _basicLandTypes = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
 
     /// <summary>A mana cost as a value: the same symbols in any order are the same cost.</summary>
@@ -1183,9 +1191,16 @@ public static class Conditions
                     var amount = counters.Counters.Kind is not { } kind
                         ? holder.IsObject ? obj?.CounterMap.Values.Sum() ?? 0 : state.Player(holder.Player.Value).Poison
                         : holder.IsObject ? obj?.CountersOf(kind) ?? 0 : kind == "poison" ? state.Player(holder.Player.Value).Poison : 0;
-                    // "Two or fewer loyalty counters", "fewer than nine poison counters": the bound the count is said with.
-                    if (counters.Counters.Bound is "OrFewer" or "AtMost" or "Fewer" && Quantities.Evaluate(counters.Counters.Count, ctx) is { } most)
-                        return counters.Counters.Bound == "Fewer" ? amount < most : amount <= most;
+                    // "Fewer than three" (Runaway Steam-Kin), "exactly four" (Ayara's Oathsworn), and suffix bounds.
+                    var comparison = (counters.Counters.Prefix, counters.Counters.Bound) switch
+                    {
+                        ("FewerThan", _) or (_, "Fewer") => Comparison.Less,
+                        ("Exactly", _) => Comparison.Equal,
+                        (_, "OrFewer" or "AtMost") => Comparison.LessOrEqual,
+                        _ => (Comparison?)null,
+                    };
+                    if (comparison is { } compare && Quantities.Evaluate(counters.Counters.Count, ctx) is { } thresholdCount)
+                        return Filters.Compare(amount, compare, thresholdCount);
                     return counters.Counters.Count switch
                     {
                         Bound bound when Quantities.Evaluate(bound.Value, ctx) is { } threshold => Filters.Compare(amount, bound.Comparison, threshold),

@@ -126,7 +126,7 @@ public static class ManaPayment
             // tapped for a {r} spell with six Mountains untapped, the pump was gone for the turn.
             || a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).OfType<AddMana>().Any());
 
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false, ImmutableArray<ObjectId> Tapping = default, bool Restricted = false)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false, ImmutableArray<ObjectId> Tapping = default, bool Restricted = false, bool CountsObjects = false)
     {
         // TapPain: what its own "whenever this land becomes tapped, it deals 1 damage to you" costs (City of Brass); Animated: a creature, a land that's one now (Faerie Conclave) or one given a mana ability (a 3/3 under Enduring Vitality, tapped ahead of two untapped lands): better left to attack or block.
         // Untapped: its ability doesn't tap it ("put a -0/-1 counter on this creature: add {g}", Wall of Roots); AbilityIndex is that ability's, for its once-each-turn limit.
@@ -1108,7 +1108,12 @@ public static class ManaPayment
             var chosen = filters.Where((_, i) => (mask & (1 << i)) != 0).ToList();
             if (chosen.Select(f => f.Id).Distinct().Count() < chosen.Count)
                 continue;
-            var others = sources.Where(s => chosen.All(f => f.Id != s.Id)).ToImmutableList();
+            // A counted filter was sized on the current board and graveyard. Pay its input and the rest of the cost
+            // without sacrificing a counted permanent or exiling a counted graveyard card (Crypt of Agadeem).
+            var countsObjects = chosen.Any(f => f.CountsObjects);
+            if (countsObjects && chosen.Any(f => f.Costly))
+                continue;
+            var others = sources.Where(s => chosen.All(f => f.Id != s.Id) && (!countsObjects || !s.Costly && !s.Delve)).ToImmutableList();
             var made = pool;
             foreach (var mana in chosen.SelectMany(f => f.Mixed))
                 made = mana is { } c ? made.Add(c) : made.AddColorless();
@@ -1151,7 +1156,7 @@ public static class ManaPayment
     }
 
     /// <summary>
-    /// Untapped filters a player controls: an ability whose cost is mana and a tap, and that adds a fixed mix of mana
+    /// Filters a player controls: an ability whose cost includes mana, and that adds a mix of mana
     /// ("{1}, {t}: add {w}{u}"), at least as much as it costs: a converter ("{1}, {t}: add {u}, {b}, or {r}", Crypt of the
     /// Eternals) turns another land's mana into a color.
     /// </summary>
@@ -1207,23 +1212,43 @@ public static class ManaPayment
                     }
                     continue;
                 }
-                // "Add {w}{w}, {w}{u}, or {u}{u}" (Mystic Gate): each mix.
-                if (ability.Effect is not AddMana { Options: { Count: > 0 } options } || !options.All(o => o is ManaAmount { Count: null }))
-                    continue;
                 var input = ManaCost.Parse(string.Concat(pay.Symbols));
                 if (input.HasAlternatives || input.Snow > 0)
                     continue;
-                var any = false;
-                foreach (var option in options.Cast<ManaAmount>())
-                {
-                    var made = option.Symbols.Select(SymbolColor).ToList();
-                    if (!made.All(x => x.Known) || made.Count < input.ManaValue)
-                        continue;
-                    any = true;
-                    yield return new Source(obj.Id, [made[0].Color], made.Count, Mixed: [.. made.Select(x => x.Color)], Input: input, AbilityIndex: index, Untapped: untapped);
-                }
-                if (any)
+                var outputs = FilterOutputs(ability.Effect, state, player, obj.Id)
+                    .Where(made => made.Length > 0 && made.Length >= input.ManaValue).ToList();
+                foreach (var made in outputs)
+                    yield return new Source(obj.Id, [made[0]], made.Length, Mixed: made, Input: input, AbilityIndex: index, Untapped: untapped,
+                        CountsObjects: ability.Effect is ForEachOf);
+                if (outputs.Count > 0)
                     break;
+            }
+        }
+    }
+
+    // Mystic Gate can make any one of three mixes. Cabal Coffers makes a mix sized by its Swamps, and
+    // Tarnation Vista makes one mana for each distinct color among its controller's monocolored permanents.
+    static IEnumerable<ImmutableArray<Color?>> FilterOutputs(Effect effect, GameState state, PlayerId player, ObjectId source)
+    {
+        if (effect is ForEachOf { Effect: AddMana { Options: [ManaAmount { Count: null } each] }, Count: CountOf count }
+            && Quantities.Evaluate(count, EffectContext.Snapshot(state, player, source)) is > 0 and var times)
+        {
+            var made = each.Symbols.Select(SymbolColor).ToList();
+            if (made.All(x => x.Known))
+                yield return [.. Enumerable.Repeat(made, times).SelectMany(x => x).Select(x => x.Color)];
+        }
+        else if (effect is ForEachOf { Count: DistinctCount { Aspect: "Color" or "Colors", Among: { } among },
+            Effect: AddMana { Options: [ManaChoice { Choice: "ThatColor", Count: null or Fixed { Value: 1 } }] } })
+        {
+            yield return [.. Quantities.ColorsAmong(among, EffectContext.Snapshot(state, player, source)).Select(c => (Color?)c)];
+        }
+        else if (effect is AddMana { Options: { Count: > 0 } options } && options.All(x => x is ManaAmount { Count: null }))
+        {
+            foreach (var option in options.Cast<ManaAmount>())
+            {
+                var made = option.Symbols.Select(SymbolColor).ToList();
+                if (made.All(x => x.Known))
+                    yield return [.. made.Select(x => x.Color)];
             }
         }
     }

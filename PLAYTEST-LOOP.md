@@ -4,12 +4,12 @@ One of the workstreams in this repository (see `AGENTS.md` for the others). Agen
 
 ## Current state
 
-- **Last round:** 1021, committed and published. Nothing is running.
-- **Next:** start batch 1022, which feeds engine round 1022. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyTwoTests.cs`.
+- **Last round:** 1022, committed and published. Nothing is running.
+- **Next:** start batch 1023, which feeds engine round 1023. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyThreeTests.cs`.
 - **Numbering:** batch N's reports become round N. (Through round 1017 a batch took the number of the round just committed, so round N came from batch N−1; batch number 1017 was skipped to switch.)
 - **Next checkpoint:** round 1030, compared against round 1020 (see Checkpoints).
 - **Outstanding bugs:** "Open items" at the end of this file, and the open rows of `SWEEP-BACKLOG.md`.
-- **Suite sizes:** about 6,383 engine, 233 duel and 134 lowering tests.
+- **Suite sizes:** about 6,405 engine, 233 duel and 134 lowering tests.
 
 Keep this section current: rewrite it at the end of each round.
 

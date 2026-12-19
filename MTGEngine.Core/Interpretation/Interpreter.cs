@@ -3561,7 +3561,7 @@ public static class Interpreter
             case ForEachOf { Count: DistinctCount { Aspect: "Color" or "Colors", Among: { } colored }, Effect: AddMana { Options: [ManaChoice { Choice: "ThatColor" } ofEach] } }:
             {
                 var amount = Quantities.Evaluate(ofEach.Count, ctx) ?? 1;
-                foreach (var color in Colors.All.Where(c => Resolver.Objects(colored, ctx).Select(state.Object).Any(x => x is not null && Characteristics.Of(state, x).Colors.Contains(c))).ToList())
+                foreach (var color in Quantities.ColorsAmong(colored, ctx))
                     game.Emit(new ManaAdded(ctx.Controller, color, amount, Source: ctx.Source));
                 return ctx;
             }
