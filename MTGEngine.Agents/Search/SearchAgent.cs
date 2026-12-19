@@ -48,7 +48,7 @@ public sealed record SearchOptions(
 /// <summary>What a search agent did over a game: for reading where its time went.</summary>
 public sealed class SearchStats
 {
-    public int Decisions, Searched, Rollouts, FailedRollouts, AttackPlans, BlockPlans, PriorChoices;
+    public int Decisions, Searched, Rollouts, FailedRollouts, AttackPlans, BlockPlans, PriorChoices, Deferred;
     public double Seconds;
 }
 
@@ -227,6 +227,19 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         {
             best = prior;
             Stats.PriorChoices++;
+        }
+        // Its own first main phase: a permanent that does nothing for this combat (a creature without haste) waits for the
+        // second main phase when the rollouts score passing level with casting it, keeping the mana up through combat for
+        // a trick or the look of one and showing the opponent nothing before blocks (Patched Plaything cast before attacking
+        // for nothing). The second main phase casts it (above). One that changes the board scores clearly higher and is cast.
+        if (state.ActivePlayer == action.Player && state.Step == Step.Main1 && state.StackIsEmpty && best.Attackers is null
+            && action.Options[best.Action] is CastSpell deferrable && CastFace(state, deferrable) is { IsLand: false, IsInstant: false, IsSorcery: false } permanent
+            && !permanent.Keywords.Contains("Haste") && !permanent.Keywords.Contains("Flash")
+            && _means.FirstOrDefault(x => action.Options[x.Plan.Action] is PassPriority) is { Plan: { } wait } passing
+            && passing.Mean >= _means.Max(x => x.Mean) - Math.Max(_options.PriorMargin, 0.02))
+        {
+            best = wait;
+            Stats.Deferred++;
         }
         LastValue = _means.Count == 0 ? null : _means.Where(x => x.Plan == best).Select(x => (double?)x.Mean).FirstOrDefault() ?? _means.Max(x => x.Mean);
         Stats.Searched++;
