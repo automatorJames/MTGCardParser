@@ -708,8 +708,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (!harm && ours && state.Object(target.Object.Value) is { } held && Characteristics.Of(state, held) is { IsCreature: true } heldTraits
             && heldTraits.Cant("Attack") && heldTraits.Cant("Block"))
             return 0.2 + 0.01 * worth;
+        // (Once attackers are declared, the creature in the fight for any bot: Search attached Embercleave, cast mid-combat, to
+        // a Fervent Champion left home rather than the attacking Anax.)
         if (!harm)
-            return ours ? 1 + worth + (combat && Fighting(state, target) ? 5 : 0) : -1 - worth;
+            return ours ? 1 + worth + (combat && Fighting(state, target)
+                || state.Step is Step.DeclareAttackers or Step.DeclareBlockers && state.Object(target.Object.Value) is { } fighter && (fighter.Attacking || fighter.Blocking is not null) ? 5 : 0) : -1 - worth;
         // One's own permanent harmed: only worth it to save it from an opponent's spell or ability aimed at it (bouncing it in response).
         if (ours)
         {

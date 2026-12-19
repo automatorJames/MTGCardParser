@@ -119,7 +119,7 @@ public static class ManaPayment
             // tapped for a {r} spell with six Mountains untapped, the pump was gone for the turn.
             || a.Costs.Any(c => c is TapSelf) && !MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect).OfType<AddMana>().Any());
 
-    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false)
+    public sealed record Source(ObjectId Id, ImmutableArray<Color?> Options, int Amount = 1, bool Snow = false, bool Delve = false, ImmutableArray<(Color? Color, IReadOnlyList<Effect> Rider)> Riders = default, bool Convoke = false, ImmutableArray<Color?> Mixed = default, int LifeCost = 0, ImmutableArray<Color?> Extra = default, ImmutableArray<Effect> Spends = default, ManaCost Input = null, int AbilityIndex = -1, bool Untapped = false, int TapPain = 0, bool Animated = false, ObjectId? Tapping = null)
     {
         // TapPain: what its own "whenever this land becomes tapped, it deals 1 damage to you" costs (City of Brass); Animated: a creature, a land that's one now (Faerie Conclave) or one given a mana ability (a 3/3 under Enduring Vitality, tapped ahead of two untapped lands): better left to attack or block.
         // Untapped: its ability doesn't tap it ("put a -0/-1 counter on this creature: add {g}", Wall of Roots); AbilityIndex is that ability's, for its once-each-turn limit.
@@ -127,7 +127,7 @@ public static class ManaPayment
         public bool Filter => Input is not null;
 
         /// <summary>What tapping it costs besides the tap ("sacrifice this artifact", "remove a mining counter"): payment uses it only when nothing else will do.</summary>
-        public bool Costly => !Spends.IsDefaultOrEmpty;
+        public bool Costly => !Spends.IsDefaultOrEmpty || Tapping is not null;
 
         /// <summary>The mana tapping this for <paramref name="color"/> makes, with what the triggered mana abilities it sets off add ("whenever enchanted land is tapped for mana, its controller adds an additional {g}").</summary>
         public IEnumerable<Color?> Made(Color? color) => Extra.IsDefault ? Own(color) : Own(color).Concat(Extra);
@@ -747,6 +747,7 @@ public static class ManaPayment
                 if (!tappable || ability.Costs is not [TapSelf, ActionCost { Action: var spent }])
                     continue;
                 ObjectId? fodder = null;
+                ObjectId? tapped = null;
                 var life = 0;
                 // "{t}, pay 1 life: add one mana of any color" (Mana Confluence): the life, paid with the tap.
                 if (spent is PayCost { Cost: PayLife { Amount: Fixed { Value: > 0 and var paid } } })
@@ -754,6 +755,17 @@ public static class ManaPayment
                     if (state.Player(player).Life < paid || !CanPayLife(state, player, paid))
                         continue;
                     life = paid;
+                }
+                // "{t}, tap an untapped creature you control: add one mana of any color" (Springleaf Drum, Citanul Stalwart, Loam
+                // Dryad): a creature of the player's to tap, summoning sick or not, one that isn't itself a mana source first.
+                else if (spent is Tap { Objects: ObjectSelector { Quantifier: Quantifier.Any, Filter: { } toTap, Count: null or Fixed { Value: 1 } } })
+                {
+                    var candidates = state.Battlefield.Where(x => x.Controller == player && x.Id != obj.Id && !x.Tapped && !reserved.Contains(x.Id)
+                        && Filters.Matches(state, toTap, x, player, obj.Id)).ToList();
+                    tapped = (candidates.FirstOrDefault(x => plain.All(s => s.Id != x.Id)) ?? candidates.FirstOrDefault())?.Id;
+                    if (tapped is null)
+                        continue;
+                    fodder = tapped;
                 }
                 else if (spent is Sacrifice { Objects: ObjectSelector { Quantifier: Quantifier.Any, Filter: { } wanted, Count: null or Fixed { Value: 1 } } })
                 {
@@ -791,7 +803,7 @@ public static class ManaPayment
                 if (fodder is { } kept)
                     reserved.Add(kept);
                 yield return new Source(obj.Id, [.. made.colors], made.amount, obj.Card.Supertypes.Contains("Snow"),
-                    Riders: rest is { Count: > 0 } ? [.. made.colors.Select(c => (c, rest))] : default, Spends: life > 0 ? default : [spent], LifeCost: life, AbilityIndex: index);
+                    Riders: rest is { Count: > 0 } ? [.. made.colors.Select(c => (c, rest))] : default, Spends: life > 0 || tapped is not null ? default : [spent], LifeCost: life, AbilityIndex: index, Tapping: tapped);
                 break;
             }
         }

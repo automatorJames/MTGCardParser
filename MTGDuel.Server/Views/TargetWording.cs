@@ -132,7 +132,9 @@ public static class TargetWording
         _ => null,
     };
 
-    static string Lower(string word) => word.Length == 0 ? word : char.ToLowerInvariant(word[0]) + word[1..];
+    /// <summary>A word as it reads in a sentence; a run-together kind in words ("ActivatedOrTriggeredAbility": Stifle asked for "an activatedOrTriggeredAbility").</summary>
+    static string Lower(string word) => word.Length == 0 ? word
+        : string.Concat(word.Select((c, i) => i > 0 && char.IsUpper(c) && char.IsLower(word[i - 1]) ? " " + char.ToLowerInvariant(c) : i == 0 ? char.ToLowerInvariant(c).ToString() : c.ToString()));
 
     static string Article(string phrase) => "aeiou".Contains(char.ToLowerInvariant(phrase[0])) ? "an" : "a";
 

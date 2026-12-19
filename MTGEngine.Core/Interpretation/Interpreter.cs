@@ -2186,6 +2186,10 @@ public static class Interpreter
                 // "Then put them back in any order" (Portent, Brainstorm's two): the player chooses the order, top first.
                 if (zone == Zone.Library && change.To.Order == "AnyOrder" && position is 0 or int.MaxValue && objects.Count > 1)
                     objects = InChosenLibraryOrder(game, ctx.Controller, objects, position == 0);
+                // With no order given, their owner chooses it (401.4): Lim-Dûl's Vault put the five cards back as revealed.
+                else if (zone == Zone.Library && change.To.Order is null && position is 0 or int.MaxValue && objects.Count > 1
+                    && objects.Select(id => state.Object(id)?.Owner).Distinct().ToList() is [{ } owner])
+                    objects = InChosenLibraryOrder(game, owner, objects, position == 0);
                 // "Put an aura card from your hand onto the battlefield attached to this creature": what it comes in on.
                 var onto = zone == Zone.Battlefield ? change.With?.OfType<Attach>().FirstOrDefault()?.To : null;
                 // "Return any number of aura cards … to the battlefield attached to creatures you control": each card's host

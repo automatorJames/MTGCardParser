@@ -882,8 +882,11 @@ public static class Restraint
         // A spell that only makes the opponent discard (Cabal Therapy, flashed back by sacrificing a creature) with the
         // opponent's hand empty.
         if ((card.IsInstant || card.IsSorcery) && card.Abilities.OfType<SpellAbility>().SelectMany(a => NodeWalker.Nodes(a.Effect)).ToList() is { } spellNodes
-            && spellNodes.OfType<Discard>().Any(d => d.Player is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent or PlayerKind.EachOpponent })
-            && !spellNodes.Any(n => n is Draw or DealDamage or Destroy or Exile or CreateTokens or LoseLife)
+            // (Or "that player" for the target player, and with a life loss of its own: Thoughtseize, cast at an empty hand for
+            // 2 life at 6.)
+            && spellNodes.OfType<Discard>().Any(d => d.Player is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent or PlayerKind.EachOpponent }
+                || d.Player is Reference { Binding: { } bound } && spellNodes.OfType<PlayerSelector>().Any(p => p is { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } && p.Binding == bound))
+            && !spellNodes.Any(n => n is Draw or DealDamage or Destroy or Exile or CreateTokens || n is LoseLife { Player: not PlayerSelector { Kind: PlayerKind.You } })
             && state.OpponentsOf(me).All(p => state.Player(p).Hand.Count == 0))
             return true;
         // "Draw two cards, then discard two cards" with nothing else in hand (Faithless Looting): it can only throw away what

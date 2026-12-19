@@ -155,6 +155,8 @@ public static class TargetIntent
             ChangeZone { Objects: ObjectSelector { Filter.Zone.Zone: "Graveyard" or "Exile" }, To.Zone: "Hand" } => new(Intent.Help),
             ChangeZone move => new(move.To?.Zone is "Battlefield" ? Intent.Help : Intent.Harm, Saves: move.To?.Zone is "Hand"),
             Pump pump => new(pump.Remove || Sign(pump.Power) + Sign(pump.Toughness) < 0 ? Intent.Harm : Intent.Help),
+            // "When this equipment enters, attach it to target creature you control" (Embercleave): its own creature, the best one.
+            Attach { Attachment: Self, To: ObjectSelector { Filter.Controller.Player: PlayerSelector { Kind: PlayerKind.You } } } => new(Intent.Help),
             PutCounters counters => new(counters.Counters?.Kind is { } kind && kind.StartsWith('-') ? Intent.Harm : Intent.Help),
             // "Distribute three +1/+1 counters among one, two, or three target creatures" (Biogenic Upgrade): as counters put.
             DistributeCounters spread => new(spread.Counters?.Kind is { } spreadKind && spreadKind.StartsWith('-') ? Intent.Harm : Intent.Help),

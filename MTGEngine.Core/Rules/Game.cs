@@ -3348,8 +3348,11 @@ public sealed partial class Game
                 Emit(new ManaAbilityActivated(source.Id, source.AbilityIndex));
             else
                 Emit(new Tapped(source.Id));
+            // "{t}, tap an untapped creature you control" (Springleaf Drum): the creature set aside for it.
+            if (source.Tapping is { } alsoTapped && State.Object(alsoTapped) is { Tapped: false })
+                Emit(new Tapped(alsoTapped));
             // "{t}, sacrifice this artifact": the rest of the ability's cost, paid with the tap.
-            if (source.Costly)
+            if (source.Costly && !source.Spends.IsDefaultOrEmpty)
                 foreach (var extra in source.Spends)
                 {
                     // "Discard your hand" (Lion's Eye Diamond) paying for a spell from that hand: the spell is on the stack by

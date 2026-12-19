@@ -17,7 +17,7 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~37~~ | ~~r982~~ | ~~As-enters choices other than single card name, color or creature type (opponent, basic land type, odd/even, card type, number) run after entry~~ | done r996 (every value choice; a choice of an object is still made once it's there) |
 | ~~23~~ | ~~r902~~ | ~~`Restraint.Pointless` lets the bot pay life for mana that just empties ("{T}, pay 1 life: add …")~~ | done r990 |
 | ~~22~~ | ~~r929~~ | ~~"Sacrifice it unless you pay …" on entering: `ArrivesToDie` only handles paying total power~~ | done r998 (sacrifice, return, exile, tap and discard fodder) |
-| ~35 | r918/944/946/947/963/965/971 | Mana sources auto-pay misses (counter removal for a single color, "for each" filters, depletion lands, any-color sacrifice, pay-life without a tap, Gilded Goose-like costs) | one general branch in `ManaPayment.CostlySources`/`FilterSources`/`Sources` |
+| ~27 | r918/944/946/947/963/965/971 | (r1006 re-probe with `spending: true`: Gemstone Mine and the depletion lands already pay; "{t}, tap an untapped creature you control" (Springleaf Drum and 7 more) now pays; left: "tap an untapped creature" without {t} (Birchlore Rangers, Seton), mana-restricted and condition-gated sources are by design) Mana sources auto-pay misses (counter removal for a single color, "for each" filters, depletion lands, any-color sacrifice, pay-life without a tap, Gilded Goose-like costs) | one general branch in `ManaPayment.CostlySources`/`FilterSources`/`Sources` |
 | ~~10~~ | ~~r963/968~~ | ~~`InterveningIf.Lift` doesn't unwrap FlavorAbility~~ | done r994 |
 | ~~8~~ | ~~r899~~ | ~~Picks from exile are taken silently (first N)~~ | done r997 |
 | ~~7~~ | ~~r900~~ | ~~The bot may sacrifice a damage sweeper that hits nothing of theirs~~ | done r997 |
@@ -46,6 +46,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1006: Springleaf Drum-style "tap an untapped creature" mana; the owner orders cards put onto a library with no order given (Lim-Dûl's Vault, 105 destinations); Thoughtseize-style "that player discards" with a life cost isn't cast at an empty hand; an equipment's "attach it to target creature you control" helps, and in combat any bot favors an attacker or blocker for a help effect (Embercleave); run-together target kinds read in words (Stifle).
 
 - r1005: a "permanent … put into a graveyard" trigger needs the battlefield (Aetherworks Marvel, Patron of the Nezumi, Prince of Thralls); a target its own condition spares is neither aimed at nor cast at (Fatal Push and 27 more: Burnout, Ghastly Demise, Hydroblast, Pyroblast, Prohibit…); a self-sacrifice for a shrink that kills nothing is held (Bloodtithe Harvester); a reflexive "choose up to that many" offers its modes (Tranquil Frillback, Hawkeye, Cemetery Desecrator, Hylda of the Icy Crown); payment taps any creature after the lands (Enduring Vitality's grant); log lines carry their own turn; plus the r904 and r948 rows above.
 

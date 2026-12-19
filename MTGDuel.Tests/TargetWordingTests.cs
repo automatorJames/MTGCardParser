@@ -89,6 +89,17 @@ public sealed class TargetWordingTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.True(TargetWording.AutoPick(game.State, discard with { Player = P1 }));
     }
 
+    // Engine round 1006 (batch 1005): Stifle asked for "an activatedOrTriggeredAbility".
+    [Theory]
+    [InlineData("ActivatedOrTriggeredAbility", "an activated or triggered ability")]
+    [InlineData("Creature", "a creature")]
+    public void A_run_together_kind_is_worded_in_words(string kind, string noun)
+    {
+        // Negative case: a one-word kind reads as before.
+        var slot = new MTGRulesIR.Model.ObjectSelector(MTGRulesIR.Model.Quantifier.Target, new MTGRulesIR.Model.ObjectFilter(Kinds: [new MTGRulesIR.Model.Term(kind, "ObjectKind")]));
+        Assert.Equal(noun, TargetWording.Noun(slot));
+    }
+
     [Fact]
     public void Any_target_is_worded_as_the_card_says()
     {
