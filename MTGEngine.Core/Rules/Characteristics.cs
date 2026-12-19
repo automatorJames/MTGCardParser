@@ -245,7 +245,10 @@ public sealed record Characteristics(
         // A type change whose reach depends on the types an object has ("basic lands of the first chosen type are …") is
         // judged on the types as the other changes leave them, after them (613.8).
         var dependent = withStatics && obj.Zone == Zone.Battlefield ? StaticEffects(state).Where(x => ReadsTypes(x.Objects) && TypeChangeOf(x.Effect, x.Source) is not null).ToList() : [];
-        var statics = withStatics ? StaticEffects(state).Where(x => (dependent.Count == 0 || !dependent.Contains(x)) && Applies(state, x.Objects, x.Source, obj)).ToList() : [];
+        // "Creatures with power greater than the number of cards in your hand can't attack" (Ensnaring Bridge): a restriction that
+        // reads power or toughness is judged on them as they end up (a Germ's 0/0 with Batterskull's +4/+4), after the pumps.
+        var bySize = withStatics && obj.Zone == Zone.Battlefield ? StaticEffects(state).Where(x => x.Effect is CombatRestriction && SizeBounds(x.Objects).Count > 0).ToList() : [];
+        var statics = withStatics ? StaticEffects(state).Where(x => (dependent.Count == 0 || !dependent.Contains(x)) && !bySize.Contains(x) && Applies(state, x.Objects, x.Source, obj)).ToList() : [];
         // 604.3: a characteristic-defining ability works in every zone — "Tarmogoyf's power is equal to …" in the hand, "Ghostfire
         // is colorless" on the stack, "this card is all colors" in the library: the card's own, unconditional, saying what it is.
         if (withStatics && obj.Zone != Zone.Battlefield)
@@ -726,6 +729,27 @@ public sealed record Characteristics(
                     keywords.Remove(CardDefinition.Normalize(keyword));
         // A leveler's or class's replacement under a level it hasn't reached isn't one it has.
         abilities.RemoveAll(x => !Levels.HasAtLevel(x, state, obj));
+        foreach (var (effect, objects, source) in bySize)
+        {
+            var bounds = SizeBounds(objects);
+            var rest = (ObjectSelector)objects with { Filter = ((ObjectSelector)objects).Filter with { With = ((ObjectSelector)objects).Filter.With.Where(x => !bounds.Contains(x)).ToList() } };
+            if (!Applies(state, rest, source, obj))
+                continue;
+            _judgingCondition++;
+            try
+            {
+                if (!bounds.All(b => Quantities.Evaluate(b.Value, EffectContext.Snapshot(state, source.Controller, source.Id)) is { } bound
+                        && b.Characteristics.Any(c => Filters.Compare(c == "Power" ? power : toughness, b.Comparison, bound))))
+                    continue;
+            }
+            finally { _judgingCondition--; }
+            var restriction = (CombatRestriction)effect;
+            foreach (var cant in restriction.Cant)
+                if (restriction is { By: null, If: null, Modifiers: null or { Count: 0 }, Recipient: null })
+                    restrictions.Add(cant);
+                else
+                    rules.Add(new CombatRule(cant, restriction.By, restriction.If, restriction.Modifiers, restriction.Recipient, source.Id, source.Controller));
+        }
         return new Characteristics(power, toughness, keywords.ToImmutable(), types, subtypes, colors, lost, restrictions.ToImmutable(), abilities.ToImmutable(), rules.ToImmutable(), supertypes, BasePower: basePower, BaseToughness: baseToughness, NoIntrinsicMana: noIntrinsicMana);
     }
 
@@ -1448,6 +1472,12 @@ public sealed record Characteristics(
                 }),
             _ => false,
         };
+
+    /// <summary>The bounds on power or toughness in what a static reaches ("creatures with power greater than …"), of plain filters only.</summary>
+    static List<CharacteristicBound> SizeBounds(Selector objects) =>
+        objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter.With: { Count: > 0 } with }
+            ? with.OfType<CharacteristicBound>().Where(b => b.Characteristics.Count > 0 && b.Characteristics.All(c => c is "Power" or "Toughness") && !b.Total && b.Value is not AnyOf).ToList()
+            : [];
 
     static bool Applies(GameState state, Selector objects, GameObject source, GameObject obj)
     {

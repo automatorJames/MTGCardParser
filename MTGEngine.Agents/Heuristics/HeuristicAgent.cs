@@ -852,6 +852,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                 .Max();
             return Math.Clamp(maxOpposingMv, number.Min, number.Max);
         }
+        // An X spell's X: the largest whose mana value a Chalice of the Void wouldn't counter as it's cast.
+        if (number.Prompt == "Choose X" && number.Source is { } spellId && state.Object(spellId)?.Card.ManaCost is { X: > 0 } cost)
+            for (var x = number.Max; x >= number.Min; x--)
+                if (!Restraint.CountersManaValue(state, cost.ManaValue + cost.X * x))
+                    return x;
         return number.Max;
     }
 

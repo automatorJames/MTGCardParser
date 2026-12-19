@@ -154,7 +154,7 @@ public sealed partial class Lowerer
         Rule<G.PowerToughnessEqual>((g, ctx) => new SetStats(LowerAs<Selector>(g.Object, ctx), g.PowerAndOrToughness.ToString(), LowerAs<Quantity>(g.Amount, ctx)));
         Rule<G.SearchFor>((g, ctx) =>
             LowerAs<Selector>(g.Owner, ctx) is var owner
-                ? new SearchLibrary(owner, g.Zones.ToString(), LowerAllAs<Selector>(g.Wanted, ctx), Ending: g.FollowUp is null ? null : SearchFollowUp(g.FollowUp.ToString(), owner))
+                ? new SearchLibrary(owner, g.Zones.ToString(), Wanted(g.Wanted, ctx), Ending: g.FollowUp is null ? null : SearchFollowUp(g.FollowUp.ToString(), owner))
                 : null);
         Rule<G.DrawOrDiscardCardsEqualTo>((g, ctx) =>
         {

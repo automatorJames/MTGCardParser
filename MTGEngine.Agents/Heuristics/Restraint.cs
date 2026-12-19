@@ -185,9 +185,21 @@ public static class Restraint
         if (action is not CastSpell cast || state.Object(cast.Card) is not { } spellObj)
             return false;
         var face = cast.Alternative == Game.BackFaceCast && spellObj.Card.Back is not null ? spellObj.Card.Back : spellObj.Card;
-        if (Game.PlainlyUncounterable(state, spellObj) || face.ManaCost.X > 0)
+        if (Game.PlainlyUncounterable(state, spellObj))
             return false;
-        var mv = face.ManaCost.ManaValue;
+        // An X spell is countered only if every X it could pay lands on a counted mana value (Astral Cornucopia with X = 1 is
+        // mana value 3, into a Chalice of the Void on 3): ChooseX picks one that doesn't where there is one.
+        if (face.ManaCost.X > 0)
+            return Enumerable.Range(0, Math.Max(0, cast.MaxX) + 1).All(x => CountersManaValue(state, face.ManaCost.ManaValue + face.ManaCost.X * x));
+        return CountersManaValue(state, face.ManaCost.ManaValue);
+    }
+
+    /// <summary>
+    /// Whether a permanent on the battlefield counters any spell of this mana value as it's cast: "whenever a player casts a spell
+    /// with mana value equal to the number of charge counters on this artifact, counter that spell" (Chalice of the Void).
+    /// </summary>
+    public static bool CountersManaValue(GameState state, int mv)
+    {
         foreach (var permanent in state.Battlefield)
         {
             var traits = Characteristics.Of(state, permanent);

@@ -29,7 +29,7 @@ public sealed partial class Lowerer
         {
             var you = new PlayerSelector(PlayerKind.You);
             var found = new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind("card")], Qualifiers: [Q(Provenance.Found)]));
-            Effect search = new SearchLibrary(you, "Library", LowerAllAs<Selector>(g.Wanted, ctx), g.Revealed,
+            Effect search = new SearchLibrary(you, "Library", Wanted(g.Wanted, ctx), g.Revealed,
                 new ChangeZone(found, new ZoneRef("Library", you, nameof(Position.Top))), new Shuffle(you));
             return g.May ? new Optional(search, you) : search;
         });

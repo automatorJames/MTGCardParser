@@ -104,7 +104,7 @@ public sealed partial class Game
         var obj = State.Object(id);
         // With what a permanent gives it where it is ("each instant and sorcery card in your hand has miracle {2}"), whose cost may be what's paid.
         var card = WithGranted(obj);
-        var x = maxX > 0 && ((XCostOf(card).X > 0 || XInAdditionalCost(card) || KickerX(card) is not null) && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX)).Number, 0, maxX) :
+        var x = maxX > 0 && ((XCostOf(card).X > 0 || XInAdditionalCost(card) || KickerX(card) is not null) && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX, obj.Id)).Number, 0, maxX) :
             // A flashback cost naming X: chosen as the cost can be paid, and not 0.
             maxX > 0 && alternative == Flashback ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 1, maxX)).Number, 1, maxX) : 0;
         // "X is the number of …": not a choice; cast without paying its mana cost, X is still that number.

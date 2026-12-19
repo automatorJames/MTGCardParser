@@ -1,0 +1,42 @@
+# Sibling sweep backlog
+
+A retroactive audit (2026-12-18) of the playtest-era fixes (engine rounds 898–988 and their override files) asked of each fix: did it correct the pattern, or only the card that showed it? Six read-only audits classified about 377 fixes: roughly 285 general, 57 narrow, 12 fallback and 23 overrides. Below are the confirmed sibling gaps: cards that share the defect a past fix addressed but aren't reached by it. Each was found by a corpus query on `lower-r15/rules.jsonl` plus the code condition that misses it. None was seen misplaying in a game, so each needs a test before its fix. The per-fix tables and query scripts are in `scratch/sweep/` (untracked).
+
+Work these as engine rounds alongside the playtest batches, biggest first, and strike them here as they land. New gaps from the per-round sibling sweep (PLAYTEST-LOOP.md step 4) go here too when they aren't fixed in the same round.
+
+## Engine and lowering
+
+| Cards | From | Gap | Root fix |
+|---|---|---|---|
+| ~938 (verify) | r981 | A trigger not about itself that acts on "this" (+1/+1 counters, untap, animate, grant) still affects a new object after the source blinked (rule 400.7); the guard is read only by Pump and BecomesAspect | `Resolver.Objects` `case Self` returns nothing once the source has left; activated abilities record the source's zone-change count |
+| 184 | r926 | The bot keeps its last land for a graveyard card only for plain-mana flashback; unearth, disturb, escape, embalm, retrace, scavenge and jump-start are missed | `Restraint.HoldLastLand` |
+| 65 | r946 | Token ability text: only Treasure, Food and Clue are noted; Blood, Lander, Mutagen, Gold and Shard show effect kinds | `PredefinedTokens.Abilities` registers reminder text |
+| 59 | r920 | An activated ability under a flavor word gets no printed text | `CardDefinition.cs` ~428: use the recursive `Unlabeled` |
+| 52 | r963/968 | Override lines skip the InterveningIf pass, so their triggers have no `If`; 11 of them are `Sequence[Conditional, …]`, which `Game.InterveningIf` also rejects | `CorpusLowering.cs` ~226: run `InterveningIf.Restore` and `TokenAbilities.Restore` on overrides |
+| 37 | r936 | The Skirk Prospector stop only knows sacrifice-another costs; tap-another, discard, mill and exile mana costs still auto-pass | a ManaPayment "spendable" check used by `Stops.ManaOnlyByHand` |
+| 37 | r982 | As-enters choices other than single card name, color or creature type (opponent, basic land type, odd/even, card type, number) run after entry | `Game.MoveToZone`: every as-enters choice before entry |
+| 23 | r902 | `Restraint.Pointless` lets the bot pay life for mana that just empties ("{T}, pay 1 life: add …") | `Pointless`: any life-costing mana ability alone is pointless |
+| 22 | r929 | "Sacrifice it unless you pay …" on entering: `ArrivesToDie` only handles paying total power | check whether the unless-payment can be paid at all |
+| ~35 | r918/944/946/947/963/965/971 | Mana sources auto-pay misses (counter removal for a single color, "for each" filters, depletion lands, any-color sacrifice, pay-life without a tap, Gilded Goose-like costs) | one general branch in `ManaPayment.CostlySources`/`FilterSources`/`Sources` |
+| 10 | r963/968 | `InterveningIf.Lift` doesn't unwrap FlavorAbility | add the case |
+| 8 | r899 | Picks from exile are taken silently (first N) | `Resolver.ForEffect`: every zone but the library is the player's choice |
+| 7 | r900 | The bot may sacrifice a damage sweeper that hits nothing of theirs | `Pointless`: any "each" harm effect |
+| 7 | r931 | "Can't be blocked except by three or more" offers a lone blocker, then drops it | `Game.DeclareBlockers` |
+| 7 | r970/975 | Token quoted abilities wrapped in a SpellAbility, or under a sorcery-speed grant, keep a spell ability on the token | the token lowering or `Own()` |
+| 7 | ovr 647/651 | "It"/"its" in a trigger bound to Self after "choose target card", "turn face up", and characteristic reads (Augury Adept, Djinn of Wishes, Night Nurse, Salvager of Ruin, Summoner's Egg) | `SelfReferenceRepair.cs` |
+| 6 | ovr 648 | A sentence after an ability on an instant or sorcery becomes its own SpellAbility (Geistblast, Visionary's Dance, Seize the Soul, Show of Confidence, Photon Blast Barrage, Lumaret's Favor) | `Lowerer.cs:269` / the `CorpusLowering` merge also joins SpellAbility |
+| 6 | r904 | Reflexive "when you do" damage or tap at a creature isn't checked for an own-only target | `Restraint.ReflexOnlyAtOwn` |
+| 6 | r925 | Life-payment prompts in `LifeForMana.cs:70` and `CombatTaxes.cs:154` don't set `LifeCost` | set it |
+| 6 | r988 | "If it was a …" lowered tenseless (Weatherseed Totem, Old-Growth Troll, Avacyn's Collar, Slayer's Plate, Overgrowth Elemental, Taborax) | lowering emits the past tense |
+| 4 | ovr 661 | "Target A, B, or nonbasic C" lowered as C filtered by "A or B or nonbasic" (Befoul, Ray of Ruin, Radiant Strike, Satsuki; old override 148 too) | `Rules.Selectors.cs` `ManyOf<G.TargetQualifier>` |
+| 4 | r979 | "From a single graveyard" lacks the same-owner predicate outside targets | lowering at the graveyard phrase |
+| 3 | r898 | "You may pay {X}{R}" pays X = 0 (Flameblast Dragon, Tilonalli's Summoner, Azor) | `Interpreter.cs` ~490 and ~3493: any mana cost with X |
+| 3 | ovr 655/657/658 | "Whenever … this turn" not lowered as a trigger lasting the turn (The Clone Saga III, Zombie Boa, Glimpse of Nature) | a lowering rule, retiring 16 overridden lines |
+| 2 | r948 | Bot targeting compares card types only against subtypes (Nyx Infusion, Armament of Nyx) | `TargetIntent` |
+| 2 | r926 | Buffs with no duration (Blue Dragon, Aurelia) | `DurationOfBuff` |
+| 2 | r898 | "May discard up to" asks yes/no, then how many | skip the yes/no for any "up to" count |
+| singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
+
+## Done
+
+- r989: "search for an X card or a Y card" lowered as one union (8 cards; override 663's Armadillo line retired).

@@ -8,6 +8,21 @@ public sealed partial class Lowerer
         @"^\s*(draws|discards|loses|gains|sacrifices|shuffles|puts|exiles|reveals|creates|mills|returns|untaps|taps|scries|gets|chooses|searches|looks)\b",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
+    /// <summary>"For a basic land card or a desert card": cards wanted as alternatives, one of them found, not one of each.</summary>
+    static readonly System.Text.RegularExpressions.Regex _wantedOr = new(@"\bcards?\b[^,]*?\bor (an? |one |up to )", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// What a search is for: each wanted card in turn, or where the wording joins them with "or" ("search your library for a basic
+    /// land card or a desert card", Spinewoods Armadillo), one union of alternatives, each up to its count.
+    /// </summary>
+    List<Selector> Wanted(object wanted, LoweringContext ctx)
+    {
+        var each = LowerAllAs<Selector>(wanted, ctx);
+        if (each.Count < 2 || !each.All(x => x is ObjectSelector) || !_wantedOr.IsMatch(ctx.TextOf(wanted) ?? ""))
+            return each;
+        return [new Union(each.Cast<ObjectSelector>().Select(x => (Selector)(x with { UpTo = true })).ToList(), Connective.Or)];
+    }
+
     static readonly System.Text.RegularExpressions.Regex _thatMany = new(@"\bthat (many|much)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
     /// <summary>"A, then B": the first effect followed by the next, with the one who did the first going on where the verb says so.</summary>
@@ -144,7 +159,7 @@ public sealed partial class Lowerer
             new SearchLibrary(
                 g.Searcher is null ? Actor(ctx) : LowerAs<Selector>(g.Searcher.Player, ctx),
                 g.Zones.ToString(),
-                LowerAllAs<Selector>(g.Wanted, ctx),
+                Wanted(g.Wanted, ctx),
                 g.Revealed,
                 g.Placement is null ? null : LowerAs<Effect>(g.Placement, ctx),
                 g.Ending is null ? null : LowerAs<Effect>(g.Ending, ctx),

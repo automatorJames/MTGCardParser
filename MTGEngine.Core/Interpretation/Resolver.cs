@@ -989,7 +989,7 @@ public static class Resolver
 /// <summary>A target the player chooses when casting or activating: the selector that asks for it, where it appears, and the binding it gives.</summary>
 /// <param name="Sized">"X target creatures": what says how many, where it isn't a number — the x chosen, or what "where x is …" defines.</param>
 /// <param name="ChosenBy">"Its controller chooses target permanent …": the player who chooses it, where that isn't the ability's controller.</param>
-public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, int Count, Quantity Sized = null, Selector ChosenBy = null);
+public sealed record TargetSlot(Selector Selector, string Binding, bool UpTo, int Count, Quantity Sized = null, Selector ChosenBy = null, Quantity XDefined = null);
 
 public static class TargetSlots
 {
@@ -1009,6 +1009,14 @@ public static class TargetSlots
             foreach (var let in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<LetVariable>().Where(x => x.Name is "X" or "x" && x.Definition is not null))
                 foreach (var sized in MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect, x => x is not Ability).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target, Count: Variable { Name: "X" or "x" } }))
                     defined.TryAdd(sized, let.Definition);
+        // "Counter target spell with mana value x or less, where x is the number of faeries you control" (Spellstutter Sprite):
+        // the x in what a target may be is what the definition counts as targets are chosen, not a chosen x.
+        var xInFilter = new Dictionary<IrNode, Quantity>(ReferenceEqualityComparer.Instance);
+        foreach (var root in roots)
+            foreach (var let in MTGRulesIR.Lowering.NodeWalker.Nodes(root, x => x is not Ability).OfType<LetVariable>().Where(x => x.Name is "X" or "x" && x.Definition is not null))
+                foreach (var aimed in MTGRulesIR.Lowering.NodeWalker.Nodes(let.Effect, x => x is not Ability).OfType<ObjectSelector>().Where(x => x is { Quantifier: Quantifier.Target, Filter: not null }))
+                    if (MTGRulesIR.Lowering.NodeWalker.Nodes(aimed.Filter, x => x is not Ability).Any(n => n is Variable { Name: "X" or "x" }))
+                        xInFilter.TryAdd(aimed, let.Definition);
         // "Until end of turn, whenever a creature you control attacks and isn't blocked, you may have it deal damage … to a
         // target creature": a trigger that lasts for a time chooses its targets each time it triggers, not as it's set up.
         var later = new HashSet<IrNode>(ReferenceEqualityComparer.Instance);
@@ -1071,7 +1079,8 @@ public static class TargetSlots
                             : objects.Count is Arithmetic or Special { Kind: "TimesKicked" } ? objects.Count
                             : dividedAmong.GetValueOrDefault(objects),
                             // "Target creature of an opponent's choice": that player picks.
-                            choosers.GetValueOrDefault(objects) ?? objects.Filter?.With?.OfType<ChosenBy>().FirstOrDefault()?.Player);
+                            choosers.GetValueOrDefault(objects) ?? objects.Filter?.With?.OfType<ChosenBy>().FirstOrDefault()?.Player,
+                            xInFilter.GetValueOrDefault(objects));
                         break;
                     case KeywordAction { Actions: [{ Keyword: "Earthbend" }, ..] } when Fresh(KeywordActions.EarthbendTarget, null):
                         yield return new TargetSlot(KeywordActions.EarthbendTarget, null, false, 1);
@@ -1127,6 +1136,9 @@ public static class TargetSlots
         foreach (var (node, picked) in chosen ?? [])
             if (((node as ObjectSelector)?.Binding ?? (node as PlayerSelector)?.Binding) is { } named)
                 earlier[named] = picked;
+        if (slot.XDefined is { } xDefinition)
+            x = Quantities.Evaluate(xDefinition, new EffectContext(game, controller, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x,
+                TriggerSubject: about, Last: about is { } counted ? [counted] : null)) ?? x;
         var ctx = new EffectContext(game, controller, source, chosen ?? new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x,
             Bindings: earlier, TriggerSubject: about, Last: about is { } subject ? [subject] : null, LastAmount: amount);
 
