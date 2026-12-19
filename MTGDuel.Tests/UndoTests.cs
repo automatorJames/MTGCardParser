@@ -356,4 +356,87 @@ public sealed class UndoTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.False(sink.Accepted);
         match.Close();
     }
+
+    /// <summary>
+    /// Plays lands and casts creatures; when its triggers have gone on the stack in the default order (a prompt offering
+    /// Reorder), asks to reorder them, and records the ordering prompt it's then asked and its answer.
+    /// </summary>
+    sealed class ReorderingHuman : IMatchSink
+    {
+        public readonly ManualResetEventSlim Finished = new();
+        public PromptView Offered, Order;
+        public bool? Accepted;
+        public SeatView StackBefore, StackAfter;
+        SeatView _view;
+        int _stage;
+
+        public void View(Match match, int seat, SeatView view) => _view = view;
+        public void Status(Match match, MatchStatus status) { if (status.Phase is "over" or "error") Finished.Set(); }
+        public void Log(Match match, int seat, IReadOnlyList<LogLine> lines) { }
+
+        public void Prompt(Match match, int seat, PromptView prompt)
+        {
+            if (prompt is null)
+                return;
+            var human = match.Human(seat);
+            if (_stage == 0 && prompt.Reorder)
+            {
+                (Offered, StackBefore, _stage) = (prompt, _view, 1);
+                Accepted = match.Reorder(seat);
+                return;
+            }
+            if (_stage == 1 && prompt.Kind == "choose")
+            {
+                // The one the default order put to resolve last goes first now.
+                (Order, _stage) = (prompt, 2);
+                human.Answer(new PromptAnswer(prompt.Seq, Index: prompt.Choices.Count - 1));
+                return;
+            }
+            if (_stage == 2 && prompt.Kind == "action")
+            {
+                (StackAfter, _stage) = (_view, 3);
+                Finished.Set();
+                match.Concede(seat);
+                return;
+            }
+            if (_stage >= 3)
+                return;
+            human.Answer(prompt.Kind switch
+            {
+                "action" => new PromptAnswer(prompt.Seq, Index: (prompt.Actions.FirstOrDefault(x => x.Kind == "land")
+                    ?? prompt.Actions.FirstOrDefault(x => x.Kind == "cast" && !x.ViaLand) ?? prompt.Actions.First(x => x.Kind == "pass")).Index),
+                "mulligan" => new PromptAnswer(prompt.Seq, Yes: true),
+                "targets" or "bottom" => new PromptAnswer(prompt.Seq, Targets: prompt.Candidates.Take(prompt.Min).ToList()),
+                "blockers" => new PromptAnswer(prompt.Seq, Blocks: []),
+                "attackers" => new PromptAnswer(prompt.Seq, Objects: []),
+                _ => new PromptAnswer(prompt.Seq),
+            });
+        }
+    }
+
+    // Playtest report (2026-12-18): ordering triggers was a list of names; now they go on the stack in the default order,
+    // and "Change stack resolution order" goes back to order them by hand, shown as the cards.
+    [Fact]
+    public void Triggers_ordered_by_default_can_be_ordered_again_by_hand()
+    {
+        var sink = new ReorderingHuman();
+        var setup = new MatchSetup([new SeatSetup("Human", true, null, null, "24 Mountain\n18 Akoum Hellhound\n18 Plated Geopede"),
+            new SeatSetup("Bot", false, new BotSpec("heuristic"), null, "60 Mountain")], Seed: 21, Mulligans: false);
+        var match = new Match(setup, corpus.Catalog, corpus.Settings, sink, "test");
+        match.Start();
+        Assert.True(sink.Finished.Wait(TimeSpan.FromMinutes(2)));
+        match.Close();
+
+        Assert.True(sink.Accepted);
+        var order = Assert.IsType<PromptView>(sink.Order);
+        Assert.Equal(order.Choices.Count, order.ChoiceObjects.Count);
+        Assert.False(order.Reorder);
+        // The same abilities on the stack, the one chosen first now on top where the default order had it at the bottom.
+        var before = sink.StackBefore.Stack.Select(x => x.Source).ToList();
+        var after = sink.StackAfter.Stack.Select(x => x.Source).ToList();
+        Assert.Equal(order.Choices.Count, before.Count);
+        Assert.Equal(before.Order(), after.Order());
+        Assert.Equal(order.ChoiceObjects[^1], after[0]);
+        Assert.NotEqual(before, after);
+    }
 }

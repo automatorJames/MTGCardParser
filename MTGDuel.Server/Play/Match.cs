@@ -292,6 +292,8 @@ public sealed class Match
         _replay.Clear();
         lock (_answered)
             _redo.Clear();
+        _reorderAt = -1;
+        _reorderCut = null;
         ResetPublished();
         var order = _seatOfPlayer.Select(i => _seats[i]).ToList();
         // The sideboard is outside the game, where a wish finds it (the cards of it the engine can run).
@@ -359,7 +361,9 @@ public sealed class Match
                     List<(int Seat, DecisionResponse Response, bool Automatic, bool Action)> replay;
                     lock (_answered)
                     {
-                        if (_redoing && _redo.Count > 0)
+                        if (_reorderCut is { } reorder)
+                            replay = _answered.Take(reorder).ToList();
+                        else if (_redoing && _redo.Count > 0)
                             replay = [.. _answered, .. _redo.Pop()];
                         else
                         {
@@ -376,6 +380,8 @@ public sealed class Match
                             _redo.Push(_answered.Skip(Math.Max(0, cut)).ToList());
                         }
                         _redoing = false;
+                        _reorderCut = null;
+                        _reorderAt = -1;
                     }
                     _answered.Clear();
                     _replay.Clear();
@@ -445,6 +451,45 @@ public sealed class Match
         lock (_answered)
             if (!_answered.Any(x => x.Seat == seat && !x.Automatic))
                 return false;
+        human.Rewind();
+        return true;
+    }
+
+    // The triggers last put on the stack in the default order for the human: the ordering answer's place among the answers
+    // (-1: none) and the log's length then. Reorder rewinds to it while none of them has begun to resolve.
+    int _reorderAt = -1;
+    int _reorderLog;
+    int? _reorderCut;
+
+    /// <summary>
+    /// Whether the triggers last ordered for the player by default may still be ordered again: none has begun to resolve,
+    /// and nothing has been cast or activated since.
+    /// </summary>
+    internal bool CanReorder(Game game)
+    {
+        if (_reorderAt < 0 || game is null)
+            return false;
+        for (var i = _reorderLog; i < game.Log.Count; i++)
+            if (game.Log[i] is ResolutionBegan or SpellCast or AbilityActivated)
+                return false;
+        return true;
+    }
+
+    /// <summary>
+    /// "Change stack resolution order": takes the game back to where the player's triggers were put on the stack in the
+    /// default order, and asks them for the order (shown as the cards). False when that's no longer possible.
+    /// </summary>
+    public bool Reorder(int seat)
+    {
+        if (_phase != "playing" || _seats.ElementAtOrDefault(seat) is not HumanSeat human || !CanReorder(_game))
+            return false;
+        lock (_answered)
+        {
+            if (_reorderAt < 0 || _reorderAt >= _answered.Count || _answered[_reorderAt].Seat != seat)
+                return false;
+            _reorderCut = _reorderAt;
+        }
+        human.AskOrder = true;
         human.Rewind();
         return true;
     }
@@ -572,6 +617,9 @@ public sealed class Match
         lock (_answered)
         {
             _answered.Add((seat.Index, response, automatic, decision is ChooseAction));
+            // The human's triggers ordered by default: the first of a batch is where a reorder goes back to.
+            if (seat.IsHuman && automatic && decision is ChooseOne { Prompt: Game.TriggerOrderPrompt } && !CanReorder(game))
+                (_reorderAt, _reorderLog) = (_answered.Count - 1, game.Log.Count);
             // A new answer of the player's own: history has changed, and what was undone can't be put back.
             if (seat.IsHuman && !automatic && _replay.Count == 0 && !replayed)
                 _redo.Clear();

@@ -202,6 +202,42 @@ export function ChoiceTray() {
   )
 }
 
+/**
+ * Ordering triggers that triggered together, as the cards: each ability's source with what it does, over the table; the
+ * one clicked resolves first of those left, and the rest are asked again.
+ */
+export function TriggerOrderTray() {
+  const prompt = useDuel((s) => s.prompt)
+  const view = useDuel((s) => s.view)
+  const fieldWidth = useDuel((s) => s.fieldCardWidth)
+  const actions = useDuelActions()
+  const [hidden, setHidden] = useState<number | null>(null)
+  if (!prompt || !view || prompt.kind !== 'choose' || !prompt.choiceObjects?.length) return null
+  if (hidden === prompt.seq) return <button className="choice-tray-show" onClick={() => setHidden(null)}>Show the abilities to order ({prompt.choiceObjects.length})</button>
+  const width = Math.min(fieldWidth || 160, 200)
+  return (
+    <div className="choice-tray trigger-order">
+      <div className="choice-tray-heading">
+        <span>Your abilities triggered together: click the one to resolve first</span>
+        <button className="link" onClick={() => setHidden(prompt.seq)} title="Hide these to see the table">hide</button>
+      </div>
+      <div className="choice-tray-cards">
+        {prompt.choiceObjects.map((id, i) => {
+          const object = view.objects.find((o) => o.id === id)
+          const text = prompt.choices?.[i] ?? ''
+          return (
+            <div key={i} className="choice-tray-card trigger-order-card" onClick={() => actions.chooseIndex(i)}
+              onMouseEnter={() => actions.hover(object ? { object: object.id } : { cardName: text.split(/[:(]/)[0].trim() })} onMouseLeave={() => actions.hover(null)}>
+              {object ? <Card object={object} width={width} highlight="candidate" /> : <Card cardName={text.split(/[:(]/)[0].trim()} width={width} highlight="candidate" />}
+              <div className="trigger-order-text">{text}</div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 /** Between games and at the end: the score, how each game ended, and sideboarding. */
 export function MatchOverlay({ seat, onExit }: { seat: number; onExit?: () => void }) {
   const status = useDuel((s) => s.status)

@@ -322,6 +322,8 @@ export function createDuelStore(transport: DuelTransport) {
       }
     },
 
+    /** "Change stack resolution order": back to where the triggers were ordered by default, to order them by hand. */
+    reorder: () => void act(() => transport.reorder()),
     /** A right-click on a card: the menu of what it can do when there's a choice (a two-halved card's halves, several abilities). */
     menuFor: (object: ObjectView, at: { x: number; y: number }) => {
       const { prompt } = get()

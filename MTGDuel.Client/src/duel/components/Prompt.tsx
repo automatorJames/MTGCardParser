@@ -24,7 +24,22 @@ export function RememberedChoices() {
   )
 }
 
+/** What the player is asked now, and (when the triggers just put on the stack were ordered for them) a way to order them. */
 export function PromptBox() {
+  const reorder = useDuel((s) => !!s.prompt?.reorder)
+  const actions = useDuelActions()
+  return (
+    <>
+      <PromptBody />
+      {reorder && actions.transport.interactive ? (
+        <button className="reorder-button" title="Your triggers went on the stack in the default order; choose the order yourself (the game goes back to where they triggered)"
+          onClick={(e) => { e.stopPropagation(); actions.reorder() }}>Change stack resolution order</button>
+      ) : null}
+    </>
+  )
+}
+
+function PromptBody() {
   const prompt = useDuel((s) => s.prompt)
   const ui = useDuel((s) => s.ui)
   const view = useDuel((s) => s.view)

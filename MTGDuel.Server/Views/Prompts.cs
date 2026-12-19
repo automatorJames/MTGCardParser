@@ -29,7 +29,8 @@ public static class Prompts
             Attackers: attackers.Candidates.Select(x => x.Value).ToList(), Defenders: attackers.Defenders.Select(ViewProjector.Target).ToList()),
         ChooseBlockers blockers => new PromptView(seq, blockers.Player.Value, "blockers", BlockersPrompt(state, blockers),
             Blocks: blockers.LegalBlocks.Select(x => new BlockOption(x.Blocker.Value, x.Attacker.Value)).ToList()),
-        ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Options, AnyName: one.AnyName),
+        ChooseOne one => new PromptView(seq, one.Player.Value, "choose", one.Prompt, Choices: one.Options, AnyName: one.AnyName,
+            ChoiceObjects: one.TriggerSources?.Select(x => x.Value).ToList()),
         ChooseNumber number => new PromptView(seq, number.Player.Value, "number", number.Prompt, Min: number.Min, Max: number.Max),
         _ => new PromptView(seq, decision.Player.Value, "unknown", decision.Prompt),
     };

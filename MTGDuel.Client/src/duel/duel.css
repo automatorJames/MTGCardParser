@@ -265,6 +265,9 @@
 .preview-facts { font-size: 12px; color: var(--accent); text-align: center; }
 .preview-credit { font-size: 11px; color: var(--muted); text-align: center; }
 .rail-footer { position: relative; display: flex; gap: 4px; }
+.reorder-button { border-color: #d8b24a; color: #ffd27a; }
+.trigger-order-card { cursor: pointer; }
+.trigger-order-text { max-width: 200px; font-size: 12px; text-align: center; color: #e6e6e6; }
 .prompt-remember { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
 .remembered { background: var(--panel, #1a1d22); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; }
 .remembered-line { display: flex; align-items: center; gap: 6px; font-size: 11px; }

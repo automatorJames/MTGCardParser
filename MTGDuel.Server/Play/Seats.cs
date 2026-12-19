@@ -119,6 +119,12 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
     /// <summary>Debug: see every hidden card.</summary>
     public bool RevealAll { get; set; }
 
+    /// <summary>
+    /// The player asked to change the order of triggers put on the stack in the default order: the ordering choices are
+    /// asked of them (shown as the cards) until the next decision of another kind.
+    /// </summary>
+    public volatile bool AskOrder;
+
     public void Answer(PromptAnswer answer) => _answers.Add(answer);
 
     /// <summary>Debug: takes the game back to before this seat's last action, at its next decision (or the one it's waiting on).</summary>
@@ -145,7 +151,19 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
             _rewind = false;
             throw new GameRewound();
         }
-        if (decision is ChooseAction { Paying: null } action && Stops.AutoPass(state, action))
+        // Triggers that triggered together go on the stack in the default order; the player may change it afterwards
+        // ("Change stack resolution order", Match.Reorder), which asks again here.
+        var ordered = false;
+        if (decision is ChooseOne { Prompt: Game.TriggerOrderPrompt })
+        {
+            if (!AskOrder)
+                return (DecisionResponse.Choose(0), true);
+        }
+        else
+            (ordered, AskOrder) = (AskOrder, false);
+        // (Not while triggers just ordered by default may be ordered again, nor just after they were ordered by hand: the player
+        // is shown them first.)
+        if (decision is ChooseAction { Paying: null } action && Stops.AutoPass(state, action) && !ordered && !Match.CanReorder(game))
         {
             Stops.Answered(state, new PassPriority());
             return (DecisionResponse.Choose(action.Options.FindIndex(x => x is PassPriority)), true);
@@ -170,6 +188,8 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
         // A spell one land short of castable: a click on it plays the land, then casts it.
         if (decision is ChooseAction priority && LandAssist.Options(game, priority) is { Count: > 0 } assisted)
             prompt = prompt with { Actions = [.. prompt.Actions, .. assisted] };
+        if (Match.CanReorder(game))
+            prompt = prompt with { Reorder = true };
         Pending = prompt;
         Match.SendPrompt(this, prompt);
         Clock?.Start();

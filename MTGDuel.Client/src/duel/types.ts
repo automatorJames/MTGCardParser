@@ -164,6 +164,10 @@ export interface PromptView {
   cancelable?: boolean
   /** "Name a nonland card": any card's name may be typed (answer.text); the choices are only the names seen. */
   anyName?: string | null
+  /** A trigger ordering choice: each choice's source, to show the cards. */
+  choiceObjects?: number[] | null
+  /** Triggers were put on the stack in the default order and haven't begun to resolve: the order may be changed. */
+  reorder?: boolean
 }
 
 export interface PromptAnswer {

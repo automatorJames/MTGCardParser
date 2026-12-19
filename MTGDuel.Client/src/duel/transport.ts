@@ -29,6 +29,8 @@ export interface DuelTransport {
   undo(): Promise<boolean>
   /** Debug: puts back what the last undo took back, while this seat hasn't answered anything since; false when there's nothing. */
   redo(): Promise<boolean>
+  /** Back to where this seat's triggers were put on the stack in the default order, to order them; false when too late. */
+  reorder(): Promise<boolean>
   submitDeck(main: DeckEntry[], side: DeckEntry[]): Promise<string | null>
   leave(): Promise<void>
   /** Saves a bug report bound to the game's state as it is now (debug matches). */
@@ -73,6 +75,7 @@ export class SignalRTransport implements DuelTransport {
   setRevealAll(on: boolean) { return this.connection.invoke('SetRevealAll', this.matchId, this.seat, on) }
   undo() { return this.connection.invoke<boolean>('Undo', this.matchId, this.seat) }
   redo() { return this.connection.invoke<boolean>('Redo', this.matchId, this.seat) }
+  reorder() { return this.connection.invoke<boolean>('Reorder', this.matchId, this.seat) }
   submitDeck(main: DeckEntry[], side: DeckEntry[]) { return this.connection.invoke<string | null>('SubmitDeck', this.matchId, this.seat, main, side) }
   leave() { return this.connection.invoke('LeaveMatch', this.matchId) }
   reportBug(input: BugReportInput) { return this.connection.invoke<BugReportSaved>('ReportBug', this.matchId, this.seat, input) }

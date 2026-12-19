@@ -6,7 +6,7 @@ import { BlockAlignment, Battlefield, Hand, ZonePiles } from './components/Board
 import { ActionMenu, PhaseBar, PromptBox, RememberedChoices } from './components/Prompt'
 import { PlayerPanel, Preview } from './components/Rail'
 import { StackView } from './components/Stack'
-import { Arrows, ChoiceTray, LogPanel, MatchOverlay, ZoneViewer } from './components/Panels'
+import { Arrows, ChoiceTray, LogPanel, MatchOverlay, TriggerOrderTray, ZoneViewer } from './components/Panels'
 import { BugReportDialog } from './components/BugReport'
 import { AssistantPane } from './components/Assistant'
 import './duel.css'
@@ -139,6 +139,7 @@ function TableArea({ me, opponent }: { me: number; opponent: number }) {
         <Battlefield player={me} mirrored={false} />
         <StackView height={fields} />
         <ChoiceTray />
+        <TriggerOrderTray />
         <BlockAlignment />
       </div>
       <PhaseBar />

@@ -4207,7 +4207,7 @@ public sealed partial class Game
             while (mine.Count > 1 && mine.Select(x => (x.Source.Card.Name, x.AbilityIndex, x.Delayed?.Id)).Distinct().Count() > 1)
             {
                 var options = mine.Select(x => DescribeTrigger(x, mine)).ToImmutableList();
-                var pick = Math.Clamp(Decide(new ChooseOne(controller, TriggerOrderPrompt, options) { TriggerEffects = mine.Select(x => x.Ability.Effect).ToImmutableList() }).Index, 0, mine.Count - 1);
+                var pick = Math.Clamp(Decide(new ChooseOne(controller, TriggerOrderPrompt, options) { TriggerEffects = mine.Select(x => x.Ability.Effect).ToImmutableList(), TriggerSources = mine.Select(x => x.Source.Id).ToImmutableList() }).Index, 0, mine.Count - 1);
                 resolvingFirst.Add(mine[pick]);
                 mine.RemoveAt(pick);
             }

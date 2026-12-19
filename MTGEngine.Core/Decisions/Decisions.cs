@@ -68,6 +68,9 @@ public sealed record ChooseOne(PlayerId Player, string Prompt, ImmutableList<str
     /// <summary>The abilities offered in a trigger ordering choice, in option order.</summary>
     public ImmutableList<MTGRulesIR.Model.Effect> TriggerEffects { get; init; }
 
+    /// <summary>The source of each ability offered in a trigger ordering choice, in option order (for a screen to show the cards).</summary>
+    public ImmutableList<ObjectId> TriggerSources { get; init; }
+
     /// <summary>"Choose a mode": what each option does, in order (none for "no mode"), and the spell or ability's source.</summary>
     public ImmutableList<MTGRulesIR.Model.Effect> Modes { get; init; }
 

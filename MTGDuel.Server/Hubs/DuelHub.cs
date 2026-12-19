@@ -149,6 +149,9 @@ public sealed class DuelHub(MatchRegistry matches, Assistant.AssistantRegistry a
     /// <summary>Debug: takes the game back to before the seat's last action (Ctrl+Z); false when there's nothing to take back.</summary>
     public bool Undo(string matchId, int seat) => matches.Get(matchId).Undo(seat);
 
+    /// <summary>"Change stack resolution order": back to where the seat's triggers were ordered by default, to order them; false when too late.</summary>
+    public bool Reorder(string matchId, int seat) => matches.Get(matchId).Reorder(seat);
+
     /// <summary>Debug: puts back what the last undo took back (Ctrl+Y), while the player hasn't answered anything since.</summary>
     public bool Redo(string matchId, int seat) => matches.Get(matchId).Redo(seat);
 
