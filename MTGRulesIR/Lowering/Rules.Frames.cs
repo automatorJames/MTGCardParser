@@ -180,15 +180,18 @@ public sealed partial class Lowerer
         Rule<G.EnchantPermanent>((g, ctx) =>
             new EnchantAbility(new ObjectSelector(Quantifier.Any, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.With, g.CardOutsideBattlefield]))));
 
+        // "during your turn, before attackers are declared" (a TurnWindow) is two timings, both of which must hold.
         Rule<G.ActivationRestriction>((g, ctx) =>
-            LowerAll(g.Timings, ctx).Select(x => x as Timing).ToList() is var timings && timings.All(x => x is not null)
+            (g.Timings.GetResolvedValue() is G.TurnWindow window
+                ? [PhaseRefOf(window.During, ctx) is { } during ? new Timing(nameof(TimingKind.During), during) : null, PointTimingOf(window.Before, ctx)]
+                : LowerAll(g.Timings, ctx).Select(x => x as Timing).ToList()) is var timings && timings.All(x => x is not null)
                 ? new ActivationLimits(timings)
                 : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.ActivationRestriction)));
 
         // A one-of whose alternatives include plain bools, so it's read property by property rather than by its resolved value.
         Rule<G.ActivationTiming>((g, ctx) =>
             g.During is not null ? (PhaseRefOf(g.During, ctx) is { } during ? new Timing(nameof(TimingKind.During), during) : new OpaqueNode(ctx.TextOf(g), nameof(G.ActivationTiming)))
-            : g.Before is not null ? (PhaseRefOf(g.Before, ctx) is { } before ? new Timing(nameof(TimingKind.Before), before) : new OpaqueNode(ctx.TextOf(g), nameof(G.ActivationTiming)))
+            : g.Before is not null ? (PointTimingOf(g.Before, ctx) ?? (IrNode)new OpaqueNode(ctx.TextOf(g), nameof(G.ActivationTiming)))
             : g.OnceEachTurn ? new Timing("OnceEachTurn")
             : g.Once ? new Timing("Once")
             : g.AsASorcery ? new Timing("SorcerySpeed")

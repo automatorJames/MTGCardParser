@@ -53,15 +53,9 @@ public sealed partial class Lowerer
         {
             if (g.Timing.Before is not { } point)
                 return Lower(g.Timing, ctx) is Timing timing ? new ActivationLimits([timing], ForCasting: true) : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.CastRestriction));
-            var step = point.Point.GetResolvedValue() switch
-            {
-                G.CombatMilestone.BlockersDeclared => "DeclareBlockers",
-                G.CombatMilestone.AttackersDeclared => "DeclareAttackers",
-                var named => PhaseRefOf(named, ctx)?.Phase,
-            };
-            return step is null
-                ? Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.CastRestriction))
-                : new ActivationLimits([new Timing(point.Relation.ToString(), new PhaseRef(step))], ForCasting: true);
+            return PointTimingOf(point, ctx) is { } before
+                ? new ActivationLimits([before], ForCasting: true)
+                : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.CastRestriction));
         });
         // "As long as black is the most common color among all permanents or is tied for most common".
         Rule<G.ColorIsMostCommon>((g, ctx) => new MostCommonColor(g.Color.ToString()));

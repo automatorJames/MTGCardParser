@@ -502,6 +502,15 @@ public sealed partial class Lowerer
             _ => null,
         };
 
+    /// <summary>"before attackers are declared", "after combat": a timing up to, or from, a point in the turn (whose turn doesn't matter: the point is the step); null when the point isn't one the engine knows.</summary>
+    Timing PointTimingOf(G.BeforePoint point, LoweringContext ctx) =>
+        (point.Point.GetResolvedValue() switch
+        {
+            G.CombatMilestone.BlockersDeclared => new PhaseRef("DeclareBlockers"),
+            G.CombatMilestone.AttackersDeclared => new PhaseRef("DeclareAttackers"),
+            var named => PhaseRefOf(named, ctx)?.Phase is { } step ? new PhaseRef(step) : null,
+        }) is { } phase ? new Timing(point.Relation.ToString(), phase) : null;
+
     Event PhaseEventOf(object value, LoweringContext ctx) =>
         PhaseRefOf(value, ctx) is { } phase ? new PhaseEvent(phase) : (Event)Opaque(typeof(Event), ctx.TextOf(value), value?.GetType().Name);
 

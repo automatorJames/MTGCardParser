@@ -9,5 +9,5 @@ public class ActivationRestriction : Glyph
 
     [Optional]
     public EachKeywordAbility Which { get; set; }
-    public OneOf<ManyOf<ActivationTiming>, ActivationTiming> Timings { get; set; }
+    public OneOf<TurnWindow, ManyOf<ActivationTiming>, ActivationTiming> Timings { get; set; }
 }
