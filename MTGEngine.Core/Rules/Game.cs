@@ -3789,18 +3789,31 @@ public sealed partial class Game
             return false;
         var waiting = _madness.ToList();
         _madness.Clear();
+        var stacked = false;
         foreach (var (id, player, changes, madness) in waiting)
         {
             if (State.Object(id) is not { Zone: Zone.Exile } exiled || exiled.ZoneChangeCount != changes)
                 continue;
-            // The madness cost it had as it was discarded (one given in the hand stays its cost in exile).
-            if (AdditionalPayable(madness, player, id, 0) && TargetsAvailable(SpellSlots(exiled.Card), player, id)
-                && Decide(new YesNo(player, $"Cast {exiled.Card.Name} for its madness cost?")).Yes)
-                Cast(id, player, 0, alternative: MadnessCast);
-            if (State.Object(id) is { Zone: Zone.Exile } stayed && stayed.ZoneChangeCount == changes)
-                MoveToZone(id, Zone.Graveyard);
+            // 702.35a: madness puts a triggered ability onto the stack; the choice to cast or move to the graveyard happens as it resolves.
+            var item = new StackItem(State.NextStackId, player, id, StackKind.Triggered,
+                [new MadnessTrigger(id, player, changes, madness)], [], 0,
+                Description: $"{exiled.Card.Name} madness", SourceZoneChanges: changes);
+            Emit(new Triggered(item));
+            stacked = true;
         }
-        return true;
+        return stacked;
+    }
+
+    internal void ResolveMadness(ObjectId id, PlayerId player, int changes, Cost madness)
+    {
+        if (State.Object(id) is not { Zone: Zone.Exile } exiled || exiled.ZoneChangeCount != changes)
+            return;
+        // The madness cost it had as it was discarded (one given in the hand stays its cost in exile).
+        if (AdditionalPayable(madness, player, id, 0) && TargetsAvailable(SpellSlots(exiled.Card), player, id)
+            && Decide(new YesNo(player, $"Cast {exiled.Card.Name} for its madness cost?")).Yes)
+            Cast(id, player, 0, alternative: MadnessCast);
+        if (State.Object(id) is { Zone: Zone.Exile } stayed && stayed.ZoneChangeCount == changes)
+            MoveToZone(id, Zone.Graveyard);
     }
 
     readonly HashSet<(ObjectId, int)> _soulbondAsked = [];

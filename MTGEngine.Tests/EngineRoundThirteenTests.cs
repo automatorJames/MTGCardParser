@@ -103,8 +103,10 @@ public sealed class EngineRoundThirteenTests
 
         game.Discard(new PlayerId(0), temper);
         game.CheckStateAndTriggers();
-        Assert.Equal(Zone.Stack, game.State.Object(temper).Zone);
-        game.PlayTurn(new PlayerId(1));
+        // 702.35a: madness puts a triggered ability onto the stack before offering the cast.
+        Assert.Single(game.State.Stack, x => x.Kind == StackKind.Triggered);
+        Assert.Equal(Zone.Exile, game.State.Object(temper).Zone);
+        game.ResolveStack();
 
         Assert.Equal(Zone.Graveyard, game.State.Object(temper).Zone);
         Assert.Equal(17, game.P1().Life);

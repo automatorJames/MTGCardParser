@@ -4142,6 +4142,11 @@ public static class Interpreter
                     game.CastDefeated(siege, ctx.Controller, defeated.ZoneChanges);
                 return ctx;
 
+            // Madness trigger resolving (702.35a): offer to cast the exiled card for its madness cost, else put it into the graveyard.
+            case MadnessTrigger madness:
+                game.ResolveMadness(madness.Card, madness.Player, madness.ZoneChanges, madness.Cost);
+                return ctx;
+
             case GrantUntilEndOfTurn granted:
             {
                 foreach (var id in Resolver.Objects(granted.Objects, ctx).Where(id => id != ctx.Source))

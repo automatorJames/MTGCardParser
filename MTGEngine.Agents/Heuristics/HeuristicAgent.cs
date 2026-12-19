@@ -293,12 +293,14 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return false;
         var opponentsSpellOnTop = state.Stack.Count > 0 && state.Stack[^1] is { Kind: StackKind.Spell } top && top.Controller != me;
         var attacking = state.Step is Step.DeclareBlockers && state.Battlefield.Any(x => x.Attacking);
+        var sorceryOnly = ability is LoyaltyAbility;
         return CardRoles.OfAbility(ability) switch
         {
-            Role.CardFlow when CardRoles.Searches(ability) => mainPhase,
+            Role.CardFlow when sorceryOnly || CardRoles.Searches(ability) => mainPhase,
             Role.CardFlow => !myTurn && state.Step == Step.End && state.StackIsEmpty,
             Role.Removal => state.StackIsEmpty && WorthRemoving(state, me, CardRoles.Reach(ability)) && (mainPhase || !myTurn && (state.Step == Step.End || attacking)),
             Role.Sweeper => state.StackIsEmpty && TheyHaveCreatures(state, me) && (mainPhase || !myTurn && (state.Step == Step.End || attacking)),
+            Role.Trick when sorceryOnly => mainPhase,
             Role.Trick => state.StackIsEmpty && attacking && _rng.NextDouble() < 0.5,
             Role.Counter => opponentsSpellOnTop,
             Role.Animate => animateLands && state.StackIsEmpty && AnimateNow(state, me, a, ability, myTurn),

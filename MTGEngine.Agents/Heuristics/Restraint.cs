@@ -152,7 +152,8 @@ public static class Restraint
     public static bool SpellWasted(GameState state, PlayerId me, LegalAction action) =>
         action is CastSpell cast && state.Object(cast.Card) is { Card: var card } && !Shields(card)
         && (Wasted(state, me, cast.Card, cast.Alternative == Game.CleaveCast && card.Cleaved is { } cleaved ? cleaved.Abilities.OfType<SpellAbility>() : card.Abilities.OfType<SpellAbility>())
-            || EdictForNothing(state, me, card));
+            || EdictForNothing(state, me, card)
+            || PacifismOnFreeSacrifice(state, me, cast.Card, card));
 
     /// <summary>
     /// An instant or sorcery whose every effect is an opponent sacrificing permanents of a kind none of them controls
@@ -180,6 +181,23 @@ public static class Restraint
             return false;
         return edicts.All(edict => edict.Objects is ObjectSelector { Filter: { Kinds: { Count: > 0 } kinds } } && kinds.All(k => k.Vocabulary == "CardType")
             && !state.Battlefield.Any(x => x.Controller != me && kinds.Any(k => Characteristics.Of(state, x).Types.Contains(k.Value))));
+    }
+
+    /// <summary>
+    /// A Pacifism-style aura (Hold for Ransom, Compulsory Rest) cast when every opposing creature it could enchant has a
+    /// free self-sacrifice ability (Sakura-Tribe Elder, Spore Frog, Selfless Spirit): it sacrifices in response, fizzling the aura.
+    /// </summary>
+    static bool PacifismOnFreeSacrifice(GameState state, PlayerId me, ObjectId spellId, CardDefinition card)
+    {
+        if (!card.IsAura || card.Abilities.OfType<EnchantAbility>().FirstOrDefault() is not { Target: ObjectSelector { Filter: var filter } })
+            return false;
+        var nodes = card.Abilities.SelectMany(NodeWalker.Nodes).ToList();
+        if (!nodes.Any(x => x is CombatRestriction { Cant: { Count: > 0 } c } && !c.All(k => k.StartsWith("BeBlocked", StringComparison.Ordinal)))
+            || nodes.Any(x => x is LoseAllAbilities))
+            return false;
+        var foes = state.Battlefield.Where(x => x.Controller != me && Filters.Matches(state, filter, x, me, spellId)).ToList();
+        return foes.Count > 0 && foes.All(foe => Characteristics.AbilitiesOf(state, foe).OfType<ActivatedAbility>()
+            .Any(a => a.Costs is [ActionCost { Action: Sacrifice { Objects: null or Self } }]));
     }
 
     /// <summary>Whether a target filter picks permanents by card type ("target nonbasic land", "target creature an opponent controls"), not cards elsewhere, spells or players.</summary>
@@ -789,6 +807,23 @@ public static class Restraint
                         Tap { Objects: ObjectSelector t } => t,
                         _ => null,
                     }).FirstOrDefault(x => x is { Quantifier: Quantifier.Target }) is { Filter: { } wanted })
+                {
+                    var hits = state.Battlefield.Where(x => Filters.Matches(state, wanted with { Zone = null }, x, me, source)).ToList();
+                    return hits.All(x => x.Controller == me);
+                }
+        // Optional additional cost (Crimestopper Sprite's collect evidence 6) whose enters trigger harms a target creature,
+        // when the opponent has no creature for it to hit: paying the extra cost only stuns or harms the bot's own creature.
+        if (obj.Card.Abilities.OfType<AdditionalCost>().Any(a => NodeWalker.Nodes(a.Cost).OfType<Optional>().Any()))
+            foreach (var etb in obj.Card.Abilities.OfType<TriggeredAbility>()
+                .Where(t => t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Contains("EntersTheBattlefield")))
+                if (NodeWalker.Nodes(etb.Effect).Select(n => n switch
+                {
+                    Destroy { Objects: ObjectSelector d } => d,
+                    Exile { Objects: ObjectSelector e } => e,
+                    DealDamage hurt => hurt.Portions.Select(p => p.To).OfType<ObjectSelector>().FirstOrDefault(),
+                    Tap { Objects: ObjectSelector t } => t,
+                    _ => null,
+                }).FirstOrDefault(x => x is { Quantifier: Quantifier.Target }) is { Filter: { } wanted })
                 {
                     var hits = state.Battlefield.Where(x => Filters.Matches(state, wanted with { Zone = null }, x, me, source)).ToList();
                     return hits.All(x => x.Controller == me);

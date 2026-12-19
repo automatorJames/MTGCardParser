@@ -110,5 +110,8 @@ public sealed partial class Game
 /// <summary>Suspend's upkeep trigger: "remove a time counter from it", for the card as it was when the trigger went on the stack (<see cref="ZoneChanges"/>).</summary>
 public sealed record SuspendTimeCounterOff(int ZoneChanges) : Effect;
 
+/// <summary>A madness trigger on the stack (702.35a): offers to cast the exiled card for its madness cost, or puts it into its owner's graveyard.</summary>
+public sealed record MadnessTrigger(ObjectId Card, PlayerId Player, int ZoneChanges, Cost Cost) : Effect;
+
 /// <summary>Suspend's last-counter trigger: "you may cast it without paying its mana cost", for the card as it was when the trigger went on the stack.</summary>
 public sealed record CastSuspendedCard(int ZoneChanges) : Effect;

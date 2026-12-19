@@ -1237,7 +1237,7 @@ public static class ManaPayment
     /// {2}{w} with two Plains and the Island, leaving a Plains, rather than leaving the Island for the same one color untapped. Sources that cost life,
     /// set something off, convoke or delve, and the permanent whose ability is being paid for, aren't swapped in.
     /// </summary>
-    static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose, IReadOnlyDictionary<Color, (int Most, int Total)> wanted, IReadOnlyList<ManaCost> hand = null, GameState state = null)
+    static void Diversify(List<(Source Source, Color? Color)> plan, ImmutableList<Source> sources, ManaPool pool, ManaCost cost, Purpose purpose, IReadOnlyList<(Color? Key, (int Most, int Total) Value)> wanted, IReadOnlyList<ManaCost> hand = null, GameState state = null)
     {
         // (Not one that costs a card or a permanent: Simian Spirit Guide was exiled to keep a Steam Vents untapped for its colors.)
         bool Plain(Source x) => x.Total == 1 && !x.Snow && !x.Delve && !x.Convoke && x.LifeCost == 0 && x.Mixed.IsDefault && x.Extra.IsDefault
@@ -1334,12 +1334,14 @@ public static class ManaPayment
     static IReadOnlyList<ManaCost> HandCosts(GameState state, PlayerId player, ObjectId? paying) =>
         [.. state.InZone(Zone.Hand, player).Where(x => x.Id != paying && !x.Card.IsLand && x.Card.ManaCost is { X: 0 }).Select(x => x.Card.ManaCost)];
 
-    /// <summary>Whether one mana from each of <paramref name="left"/> pays <paramref name="cost"/>'s colored symbols and its value (hybrid as generic).</summary>
+    /// <summary>Whether one mana from each of <paramref name="left"/> pays <paramref name="cost"/>'s colored and colorless ({C}) symbols and its value (hybrid as generic).</summary>
     static bool Covers(List<Source> left, ManaCost cost)
     {
         if (left.Count < cost.ManaValue || cost.ManaValue == 0)
             return false;
-        var needs = cost.Colored.SelectMany(x => Enumerable.Repeat(x.Key, x.Value)).ToList();
+        // Colorless ({C}, Warping Wail) needs a source that makes colorless, not just any land.
+        var needs = cost.Colored.SelectMany(x => Enumerable.Repeat((Color?)x.Key, x.Value))
+            .Concat(Enumerable.Repeat((Color?)null, cost.Colorless)).ToList();
         var used = new bool[left.Count];
         bool Assign(int i)
         {
@@ -1359,12 +1361,14 @@ public static class ManaPayment
     }
 
     /// <summary>
-    /// The colored mana the cards in <paramref name="player"/>'s hand ask for, but the one being paid for: for each color, the
-    /// most of it one card's cost has ({1}{u}{u}: two blue) and the total over them all, hybrid symbols counting for each of their colors.
+    /// The colored and colorless ({C}) mana the cards in <paramref name="player"/>'s hand ask for, but the one being paid for:
+    /// for each kind, the most of it one card's cost has ({1}{u}{u}: two blue; {1}{c}: one colorless) and the total over them all,
+    /// hybrid symbols counting for each of their colors.
     /// </summary>
-    static IReadOnlyDictionary<Color, (int Most, int Total)> Wanted(GameState state, PlayerId player, ObjectId? paying)
+    static IReadOnlyList<(Color? Key, (int Most, int Total) Value)> Wanted(GameState state, PlayerId player, ObjectId? paying)
     {
         var wanted = new Dictionary<Color, (int Most, int Total)>();
+        var colorless = (Most: 0, Total: 0);
         foreach (var card in state.InZone(Zone.Hand, player).Where(x => x.Id != paying))
         {
             if (card.Card.ManaCost is not { } cost)
@@ -1377,8 +1381,13 @@ public static class ManaPayment
                 var (most, total) = wanted.GetValueOrDefault(color);
                 wanted[color] = (Math.Max(most, count), total + count);
             }
+            if (cost.Colorless > 0)
+                colorless = (Math.Max(colorless.Most, cost.Colorless), colorless.Total + cost.Colorless);
         }
-        return wanted;
+        var result = wanted.Select(x => ((Color?)x.Key, x.Value)).ToList();
+        if (colorless.Total > 0)
+            result.Add((null, colorless));
+        return result;
     }
 
     /// <summary>

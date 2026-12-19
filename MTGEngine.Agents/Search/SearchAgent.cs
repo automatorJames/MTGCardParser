@@ -608,13 +608,19 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var discarding = state.Step == Step.End && state.StackIsEmpty && state.Priority == state.ActivePlayer && state.Player(state.Priority).Hand.Count > 7
             && options.Any(x => x is CastSpell cast && state.Object(cast.Card)?.Zone == Zone.Hand);
         var lethalCombatPump = state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Priority == state.ActivePlayer && HasLethalCombatPump(state, state.Priority, options);
+        // A castable haste creature (Reality Smasher) in Main1 with no instants or flash spells in hand to hold mana for
+        // shouldn't pass Main1 only to cast the creature in Main2 and forfeit its hasty attack.
+        var hasteInMain1 = state.Step == Step.Main1 && state.StackIsEmpty && state.Priority == state.ActivePlayer
+            && !state.Player(state.Priority).Hand.Select(state.Object).Any(c => c is not null && (c.Card.IsInstant || c.Card.Keywords.Contains("Flash")))
+            && options.Any(x => x is CastSpell cast && CastFace(state, cast) is { IsCreature: true } hasty && hasty.Keywords.Contains("Haste")
+                && !Heuristics.Restraint.DuplicateLegend(state, state.Priority, cast) && !Heuristics.Restraint.ReturnsOnlyItself(state, state.Priority, cast));
         for (var i = 0; i < options.Count; i++)
         {
             // Mana abilities on their own only float mana that empties: costs tap for mana as they're paid. Not those payment
             // doesn't use (sacrifice this, {1}: add, mana by a count), whose mana is had only by activating them.
             if (_options.Prune && options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
                 continue;
-            if ((landToPlay || lethalCombatPump) && options[i] is PassPriority)
+            if ((landToPlay || lethalCombatPump || hasteInMain1) && options[i] is PassPriority)
                 continue;
             if (options[i] is ActivateAbility pointless && Heuristics.Restraint.Pointless(state, state.Priority, pointless))
                 continue;
@@ -686,13 +692,23 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         action switch
         {
             CastSpell cast => CastFace(state, cast) is { } face && CardRoles.Of(face) == Role.Trick,
+            // Loyalty abilities (Nissa, Who Shakes the World's +1) and sorcery-speed abilities can only be activated in a
+            // main phase, never as combat tricks.
             ActivateAbility a => state.Object(a.Source) is { } source && Characteristics.AbilitiesOf(state, source) is var abilities
-                && a.Index >= 0 && a.Index < abilities.Count && CardRoles.OfAbility(abilities[a.Index]) == Role.Trick,
+                && a.Index >= 0 && a.Index < abilities.Count
+                && abilities[a.Index] is not MTGRulesIR.Model.LoyaltyAbility
+                && !(a.Index + 1 < abilities.Count && abilities[a.Index + 1] is MTGRulesIR.Model.ActivationLimits { Timings: var timings }
+                    && timings.Any(t => t.Kind == nameof(MTGRulesIR.Model.TimingKind.SorcerySpeed)))
+                && CardRoles.OfAbility(abilities[a.Index]) == Role.Trick,
             _ => false,
         };
 
+    // Any tap-only mana ability ManaPayment.Sources already taps automatically (including Urza's Mine/Power Plant/Tower,
+    // Gaea's Cradle, Pristine Talisman): activating it alone only floats mana that empties.
     internal static bool PaidAutomatically(GameState state, ActivateAbility action) =>
-        state.Object(action.Source) is { } source && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(action.Index) is MTGRulesIR.Model.ActivatedAbility ability && ManaPayment.PaysAutomatically(ability);
+        state.Object(action.Source) is { } source && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(action.Index) is MTGRulesIR.Model.ActivatedAbility ability
+        && (ManaPayment.PaysAutomatically(ability)
+            || ability.Costs.All(c => c is MTGRulesIR.Model.TapSelf) && Game.IsManaEffect(ability.Effect) && ManaPayment.Sources(state, source.Controller).Any(s => s.Id == source.Id));
 
     internal static string Key(GameState state, LegalAction action) =>
         action switch

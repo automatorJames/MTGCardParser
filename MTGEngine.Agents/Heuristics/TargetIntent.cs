@@ -87,6 +87,11 @@ public static class TargetIntent
                     harms++;
             }
         }
+        // A Pacifism-style aura that also grants a buyout or sacrifice ability (Hold for Ransom, Compulsory Rest) has one
+        // harm and one GrantAbility; the restriction is its point, so it harms.
+        if (harms > 0 && harms == helps && aura.Card.Abilities.SelectMany(NodeWalker.Nodes).Any(x =>
+                x is CombatRestriction { Cant: { Count: > 0 } c } && !c.All(k => k.StartsWith("BeBlocked", StringComparison.Ordinal)) || x is LoseAllAbilities))
+            return new(Intent.Harm);
         return harms > helps ? new(Intent.Harm) : helps > harms ? new(Intent.Help) : TargetPurpose.Unknown;
     }
 
