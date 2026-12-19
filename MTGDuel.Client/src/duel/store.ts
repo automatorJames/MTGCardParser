@@ -29,6 +29,8 @@ export interface UiState {
   /** The card shown large in place while both mouse buttons are held on it (MTGO's left+right click). */
   big: { object?: number; cardName?: string; x: number; y: number } | null
   showLog: boolean
+  /** The yes/no question's "Remember this choice" box. */
+  remember: boolean
 }
 
 export interface DuelState {
@@ -62,7 +64,12 @@ export interface DuelState {
   /** The width the player's battlefield draws its cards at (the card size setting, as far as it fits): dialogs of cards match it. */
   fieldCardWidth: number
   asking: string[]
+  /** Yes/no questions the player answered with "Remember this choice": asked again in this match, answered for them. */
+  remembered: Remembered[]
 }
+
+/** A remembered answer to a yes/no question ("You may: At the beginning of your upkeep, you may mill a card."). */
+export interface Remembered { text: string; yes: boolean }
 
 /** The view to draw: a hovered log line's moment, else the game as it is. */
 export const shown = (s: DuelState) => s.snap?.view ?? s.view
@@ -71,7 +78,7 @@ const KEPT_VIEWS = 400
 
 const freshUi = (ui?: UiState): UiState => ({
   selected: [], attackers: [], attackAt: {}, attacker: null, blocks: [], blocker: null, menu: null, focus: null,
-  hover: ui?.hover ?? null, zone: ui?.zone ?? null, showLog: ui?.showLog ?? true, big: ui?.big ?? null,
+  hover: ui?.hover ?? null, zone: ui?.zone ?? null, showLog: ui?.showLog ?? true, big: ui?.big ?? null, remember: false,
 })
 
 /**
@@ -84,7 +91,7 @@ export function createDuelStore(transport: DuelTransport) {
     matBrightness: Number(localStorage.getItem(MAT_BRIGHTNESS)) || 100,
     prefs: loadPrefs(), redo: [],
     views: [], snap: null, logLine: null, stackHover: null,
-    fieldCardWidth: 0, assistant: null, assistantOpen: localStorage.getItem(ASSISTANT_OPEN) === '1', asking: [],
+    fieldCardWidth: 0, assistant: null, assistantOpen: localStorage.getItem(ASSISTANT_OPEN) === '1', asking: [], remembered: [],
   }))
   const set = store.setState
   const get = store.getState
@@ -112,10 +119,17 @@ export function createDuelStore(transport: DuelTransport) {
     connect: () => transport.connect({
       view: (view) => set((s) => ({
         view,
+        // The remembered answers are the match's, kept in this browser.
+        ...(s.view?.matchId !== view.matchId && transport.interactive ? { remembered: loadRemembered(view.matchId) } : {}),
         passMode: s.passMode !== 'None' && view.turn !== s.passTurn ? 'None' : s.passMode,
         views: [...s.views.slice(-(KEPT_VIEWS - 1)), { last: s.log.length ? s.log[s.log.length - 1].index : -1, view }],
       })),
-      prompt: (prompt) => set({ prompt, ui: freshUi(get().ui) }),
+      prompt: (prompt) => {
+        set({ prompt, ui: freshUi(get().ui) })
+        // A question the player said to remember is answered as they answered it.
+        const known = prompt?.kind === 'yesno' ? get().remembered.find((x) => x.text === prompt.text) : undefined
+        if (known) answer({ yes: known.yes })
+      },
       // The whole log sent again (from where the old one starts, or before) is a new game, the same one taken back
       // (Ctrl+Z), or a reconnect: the views kept for the old log's lines may no longer match it.
       log: (lines) => set((s) => (lines.length > 0 && s.log.length > 0 && lines[0].index <= s.log[0].index
@@ -297,6 +311,13 @@ export function createDuelStore(transport: DuelTransport) {
       }
     },
 
+    /** A right-click on a card: the menu of what it can do when there's a choice (a two-halved card's halves, several abilities). */
+    menuFor: (object: ObjectView, at: { x: number; y: number }) => {
+      const { prompt } = get()
+      if (prompt?.kind !== 'action') return
+      if ((prompt.actions ?? []).filter((x) => x.object === object.id).length > 1) ui({ menu: { object: object.id, x: at.x, y: at.y } })
+    },
+
     clickPlayer: (player: PlayerView) => {
       const { prompt, ui: current } = get()
       if (prompt?.kind === 'targets') actions.toggleTarget({ player: player.id })
@@ -343,8 +364,10 @@ export function createDuelStore(transport: DuelTransport) {
           break
         // The highlighted answer: keep the hand, yes; a lone choice, the one there is.
         case 'mulligan':
-        case 'yesno':
           answer({ yes: true })
+          break
+        case 'yesno':
+          actions.yes(true, current.remember)
           break
         case 'choose':
           if ((prompt.choices ?? []).length === 1) answer({ index: 0 })
@@ -372,7 +395,23 @@ export function createDuelStore(transport: DuelTransport) {
       const prompt = get().prompt
       if (prompt?.kind === 'targets' && prompt.cancelable) answer({ cancel: true })
     },
-    yes: (yes: boolean) => answer({ yes }),
+    setRemember: (remember: boolean) => ui({ remember }),
+    yes: (yes: boolean, remember = get().ui.remember) => {
+      const { prompt, view, remembered } = get()
+      if (remember && prompt?.kind === 'yesno' && view) {
+        const next = [...remembered.filter((x) => x.text !== prompt.text), { text: prompt.text, yes }]
+        set({ remembered: next })
+        saveRemembered(view.matchId, next)
+      }
+      answer({ yes })
+    },
+    /** Forgets a remembered answer: the question is asked again next time. */
+    forget: (text: string) => {
+      const next = get().remembered.filter((x) => x.text !== text)
+      set({ remembered: next })
+      const matchId = get().view?.matchId
+      if (matchId) saveRemembered(matchId, next)
+    },
     chooseIndex: (index: number) => answer({ index }),
     chooseName: (text: string) => answer({ index: 0, text }),
     chooseNumber: (number: number) => answer({ number }),
@@ -450,6 +489,22 @@ function loadStops(): StopSettings | null {
   } catch {
     return null
   }
+}
+
+const REMEMBERED = 'mtgduel.remembered.'
+
+function loadRemembered(matchId: string): Remembered[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(REMEMBERED + matchId) ?? '[]')
+    return Array.isArray(saved) ? saved.filter((x) => typeof x?.text === 'string' && typeof x?.yes === 'boolean') : []
+  } catch {
+    return []
+  }
+}
+
+function saveRemembered(matchId: string, remembered: Remembered[]) {
+  if (remembered.length === 0) localStorage.removeItem(REMEMBERED + matchId)
+  else localStorage.setItem(REMEMBERED + matchId, JSON.stringify(remembered))
 }
 
 function saveStops(stops: StopSettings) {

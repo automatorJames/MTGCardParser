@@ -57,6 +57,11 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
     e.stopPropagation()
     actions.clickObject(object, { x: e.clientX, y: e.clientY })
   }
+  // Right-click shows the card's choices, as a left click does for a card with several.
+  const onContextMenu = (e: MouseEvent) => {
+    e.stopPropagation()
+    actions.menuFor(object, { x: e.clientX, y: e.clientY })
+  }
   const onHover = (on: boolean) => actions.hover(on ? { object: object.id } : null)
   // A tapped card turns sideways, and a Room lies sideways, so its slot is as wide as the card is tall.
   const height = Math.round(width * 1.395)
@@ -67,7 +72,7 @@ export function CardSlot({ object, width }: { object: ObjectView; width: number 
       data-oid={object.id}
       style={{ width: wide ? height : width, height: wide ? width : height }}
     >
-      <Card object={object} width={width} highlight={highlight} onClick={onClick} onHover={onHover} />
+      <Card object={object} width={width} highlight={highlight} onClick={onClick} onContextMenu={onContextMenu} onHover={onHover} />
       {taking ? <div className={`damage-preview${dies ? ' lethal' : ''}`} title={dies ? 'Would be destroyed' : 'Damage it would take'}>{taking}</div> : null}
     </div>
   )
@@ -230,6 +235,7 @@ function GraveyardPile({ player, zone, width, room }: { player: PlayerView; zone
             <div key={o.id} className="bf-graveyard-card" style={{ marginTop: i === 0 ? 0 : step - height, zIndex: i }} data-oid={o.id}>
               <Card object={o} width={width} highlight={live ? highlight : null}
                 onClick={(e) => { if (!live) return; e.stopPropagation(); actions.clickObject(o, { x: e.clientX, y: e.clientY }) }}
+                onContextMenu={(e) => { if (!live) return; e.stopPropagation(); actions.menuFor(o, { x: e.clientX, y: e.clientY }) }}
                 onHover={(on) => actions.hover(on ? { object: o.id } : null)} />
             </div>
           )

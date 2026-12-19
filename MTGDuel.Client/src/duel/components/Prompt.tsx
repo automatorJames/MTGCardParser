@@ -5,6 +5,25 @@ import { RulesLine } from './Symbols'
 import { sortingOf } from '../sorting'
 
 /** What the game is asking the player, MTGO's prompt box: the question and the buttons to answer it. */
+/** The answers the player told the screen to remember this match, each with a way to forget it. */
+export function RememberedChoices() {
+  const remembered = useDuel((s) => s.remembered)
+  const actions = useDuelActions()
+  if (remembered.length === 0) return null
+  return (
+    <div className="remembered">
+      <div className="rail-heading">Remembered choices</div>
+      {remembered.map((r) => (
+        <div key={r.text} className="remembered-line" title={r.text}>
+          <span className={`remembered-answer ${r.yes ? 'yes' : 'no'}`}>{r.yes ? 'Yes' : 'No'}</span>
+          <span className="remembered-text"><RulesLine text={r.text.replace(/^You may: /, '')} /></span>
+          <button className="link" title="Forget: ask me next time" onClick={(e) => { e.stopPropagation(); actions.forget(r.text) }}>✕</button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function PromptBox() {
   const prompt = useDuel((s) => s.prompt)
   const ui = useDuel((s) => s.ui)
@@ -14,6 +33,7 @@ export function PromptBox() {
   const actions = useDuelActions()
   const [number, setNumber] = useState<number | null>(null)
   const [typed, setTyped] = useState('')
+  const remember = useDuel((s) => s.ui.remember)
 
   if (!prompt) {
     const waitingFor = view && !view.over ? view.players.find((p) => p.id === view.priorityPlayer) : undefined
@@ -102,6 +122,11 @@ export function PromptBox() {
             <button className="primary" onClick={() => actions.yes(true)}>Yes</button>
             <button onClick={() => actions.yes(false)}>No</button>
           </div>
+          {actions.transport.interactive ? (
+            <label className="prompt-remember" title="Answer this question the same way whenever it's asked again this match (forget it from the box at the left)">
+              <input type="checkbox" checked={remember} onChange={(e) => actions.setRemember(e.target.checked)} /> Remember this choice
+            </label>
+          ) : null}
         </div>
       )
     case 'choose':

@@ -17,6 +17,10 @@ const STATUS_LABELS: Record<ReportStatus, string> = { open: 'Open', reopened: 'R
 const closed = (status: ReportStatus) => status === 'addressed' || status === 'notabug'
 const statusLabel = (status: string) => STATUS_LABELS[status as ReportStatus] ?? status
 
+/** What the past reports list shows: every report, the open and reopened ones, or those of one status. */
+type StatusFilter = 'all' | 'unresolved' | ReportStatus
+const PAST_FILTER = 'mtgduel.reportFilter'
+
 const when = (utc: string) => new Date(utc).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 /**
@@ -73,6 +77,13 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
   // saving an addressed one opens it again.
   const [past, setPast] = useState<PastReport[] | null>(null)
   const [showPast, setShowPast] = useState(false)
+  // The list is filtered by status (kept in this browser); words typed search every report, whatever its status.
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => (localStorage.getItem(PAST_FILTER) as StatusFilter | null) ?? 'all')
+  const [query, setQuery] = useState('')
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const listed = (past ?? []).filter((x) => words.length > 0
+    ? words.every((w) => [x.title, x.description, x.resolution, x.reopenNote, x.category].some((f) => f?.toLowerCase().includes(w)))
+    : statusFilter === 'all' || (statusFilter === 'unresolved' ? !closed(x.status) : x.status === statusFilter))
   const readOnly = !!opened && !editing
   useEffect(() => {
     if (showPast && past === null) fetch('/api/reports').then((x) => x.json()).then(setPast).catch(() => setPast([]))
@@ -137,12 +148,24 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
           <button className={`report-past-toggle${showPast ? ' open' : ''}`} onClick={() => setShowPast(!showPast)}>Past reports ▾</button>
         </div>
         {showPast ? (
+          <>
+          <div className="report-past-filter">
+            <select value={statusFilter} aria-label="Show reports with status" disabled={words.length > 0}
+              onChange={(e) => { const f = e.target.value as StatusFilter; setStatusFilter(f); localStorage.setItem(PAST_FILTER, f) }}>
+              <option value="all">All statuses</option>
+              <option value="unresolved">Open or reopened</option>
+              {(Object.keys(STATUS_LABELS) as ReportStatus[]).map((x) => <option key={x} value={x}>{STATUS_LABELS[x]}</option>)}
+            </select>
+            <input type="search" placeholder="Search all reports" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search all reports"
+              onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') } }} />
+            {past ? <span className="hint">{listed.length} of {past.length}</span> : null}
+          </div>
           <div className="report-past">
-            {past === null ? <div className="hint">Loading…</div> : past.length === 0 ? <div className="hint">No reports yet.</div> : (
+            {past === null ? <div className="hint">Loading…</div> : past.length === 0 ? <div className="hint">No reports yet.</div> : listed.length === 0 ? <div className="hint">No report matches.</div> : (
               <table>
                 <thead><tr><th>Filed</th><th>Kind</th><th>Title</th><th>Status</th></tr></thead>
                 <tbody>
-                  {past.map((x) => (
+                  {listed.map((x) => (
                     <tr key={x.file} className={opened?.file === x.file ? 'chosen' : ''} onClick={() => open(x)} title={x.resolution ?? undefined}>
                       <td>{when(x.createdUtc)}</td>
                       <td>{REPORT_KINDS.find((k) => k.key === x.category)?.label ?? x.category}</td>
@@ -154,6 +177,7 @@ export function BugReportDialog({ onClose }: { onClose: (saved?: string) => void
               </table>
             )}
           </div>
+          </>
         ) : null}
         {opened ? (
           <div className="hint report-opened">

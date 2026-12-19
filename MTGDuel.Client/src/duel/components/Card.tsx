@@ -13,6 +13,7 @@ interface CardProps {
   width: number
   highlight?: Highlight
   onClick?: (e: MouseEvent) => void
+  onContextMenu?: (e: MouseEvent) => void
   onHover?: (on: boolean) => void
   /** Leave out the text box (tiny cards in a list). */
   compact?: boolean
@@ -23,7 +24,7 @@ interface CardProps {
  * and the live power/toughness or loyalty, marked when changed. Characteristics come from the game where it has
  * them (an animated land is a creature here), text and art from the catalog.
  */
-export const Card = memo(function Card({ object, cardName, width, highlight, onClick, onHover, compact }: CardProps) {
+export const Card = memo(function Card({ object, cardName, width, highlight, onClick, onContextMenu, onHover, compact }: CardProps) {
   const name = object?.cardName ?? object?.name ?? cardName
   const entry = useCard(object?.hidden ? null : name)
   // A token has no catalog entry: its art is the Scryfall token of its name that matches it best.
@@ -31,6 +32,7 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
   const face = faceOf(entry, object?.name ?? cardName, object?.backFace)
   const events = {
     onClick,
+    onContextMenu,
     onMouseEnter: onHover ? () => onHover(true) : undefined,
     onMouseLeave: onHover ? () => onHover(false) : undefined,
   }

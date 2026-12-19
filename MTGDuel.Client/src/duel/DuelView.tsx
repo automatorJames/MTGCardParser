@@ -3,7 +3,7 @@ import { createDuelStore, DuelContext, matOverlay, shown, useDuel, useDuelAction
 import { faceOf, scanOf, useCard } from './cards'
 import type { DuelTransport } from './transport'
 import { Battlefield, Hand, ZonePiles } from './components/Board'
-import { ActionMenu, PhaseBar, PromptBox } from './components/Prompt'
+import { ActionMenu, PhaseBar, PromptBox, RememberedChoices } from './components/Prompt'
 import { PlayerPanel, Preview } from './components/Rail'
 import { StackView } from './components/Stack'
 import { Arrows, ChoiceTray, LogPanel, MatchOverlay, ZoneViewer } from './components/Panels'
@@ -76,6 +76,7 @@ function Table({ seat, onExit }: { seat: number; onExit?: () => void }) {
         <ZonePiles player={opponent} top />
         <div className="rail-room rail-preview"><Preview /></div>
         <PromptBox />
+        <RememberedChoices />
         <ZonePiles player={me} />
         <PlayerPanel player={me} me />
         <RailFooter onExit={onExit} onReport={debug ? () => setReporting(true) : undefined} />

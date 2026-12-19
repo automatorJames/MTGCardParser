@@ -82,6 +82,8 @@
 .report-title { display: flex; align-items: center; gap: 8px; }
 .report-heading { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .report-title button { font-size: 12px; padding: 2px 8px; }
+.report-past-filter { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.report-past-filter input { flex: 1; min-width: 0; }
 .report-past { max-height: 240px; overflow-y: auto; margin: 6px 0; border: 1px solid #ffffff22; border-radius: 6px; }
 .report-past table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .report-past th { position: sticky; top: 0; background: #20242c; text-align: left; padding: 4px 6px; }
@@ -261,6 +263,12 @@
 .preview-facts { font-size: 12px; color: var(--accent); text-align: center; }
 .preview-credit { font-size: 11px; color: var(--muted); text-align: center; }
 .rail-footer { position: relative; display: flex; gap: 4px; }
+.prompt-remember { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.remembered { background: var(--panel, #1a1d22); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; }
+.remembered-line { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.remembered-answer { font-weight: 700; padding: 0 4px; border-radius: 3px; }
+.remembered-answer.yes { background: #2f6b3a; color: #fff; } .remembered-answer.no { background: #6b2f2f; color: #fff; }
+.remembered-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-footer > button { padding: 2px 8px; }
 .settings-menu { position: absolute; bottom: 32px; left: 0; z-index: 20; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 6px; width: 280px; font-size: 13px; }
 .settings-menu .debug { color: var(--accent); }
