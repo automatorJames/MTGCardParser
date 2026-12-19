@@ -472,6 +472,9 @@ public static class ManaPayment
             // unless that taps a creature for a single mana (Creeping Peeper waits for the lands, to stay free to attack).
             var restrictedFits = false;
             List<Color?> mixed = null;
+            // The most mana of each color one ability makes: a Forest enchanted by Old-Growth Troll ("{t}: add {g}{g}") with Urborg
+            // makes {g}{g} or {b}, never {b}{b} (the larger amount was taken for every color, and Search tapped it for {b}{b}).
+            var amountOf = new Dictionary<Color, int>();
 
             // A basic land type's mana ability, unless it lost all its abilities.
             foreach (var subtype in traits.NoIntrinsicMana ? [] : traits.Subtypes)
@@ -539,6 +542,9 @@ public static class ManaPayment
                 if (after < traits.Abilities.Count && traits.Abilities[after] is ActivationLimits { Timings: var manaTimings }
                     && manaTimings.Any(t => t.Kind == "If" && t.If is { } manaIf && Conditions.Evaluate(manaIf, EffectContext.Snapshot(state, obj.Controller, obj.Id)) != true))
                     continue;
+                var amountBefore = amount;
+                var madeBefore = made.Count;
+                amount = 1;
                 foreach (var option in add.Options)
                     switch (option)
                     {
@@ -580,6 +586,10 @@ public static class ManaPayment
                             made.Add(chosen);
                             break;
                     }
+                foreach (var color in made.Skip(madeBefore))
+                    if (color is { } madeColor)
+                        amountOf[madeColor] = Math.Max(amountOf.GetValueOrDefault(madeColor), amount);
+                amount = Math.Max(amountBefore, amount);
                 if (rider is not null)
                     painful.AddRange(made.Select(c => (c, rider)));
             }
@@ -592,6 +602,17 @@ public static class ManaPayment
             if (riders.Length > 0 && Hurt(riders) >= state.Player(player).Life)
                 riders = [];
             options.AddRange(riders.Select(x => x.Item1));
+
+            // Colors no one ability makes as much of as the most any does are a source of their own, tapped for their smaller
+            // amount (never with the larger one: Assign takes one tapping source of a permanent).
+            List<Color?> fewer = null;
+            var fewerAmount = 1;
+            if (amount > 1 && mixed is null && options.Any(x => x is { } c && amountOf.GetValueOrDefault(c, 1) < amount))
+            {
+                fewer = options.Where(x => x is { } c && amountOf.GetValueOrDefault(c, 1) < amount).Distinct().ToList();
+                fewerAmount = fewer.Max(x => amountOf.GetValueOrDefault(x.Value, 1));
+                options = options.Where(x => x is not { } c || amountOf.GetValueOrDefault(c, 1) >= amount).ToList();
+            }
 
             // "If a land is tapped for mana, it produces {b} instead of any other type", "… twice as much of that mana instead".
             if (changing && (options.Count > 0 || mixed is not null) && ProductionChanges(state, obj, player) is { Count: > 0 } changes)
@@ -630,6 +651,9 @@ public static class ManaPayment
             var extra = manaTriggers && (options.Count > 0 || mixed is not null) ? TriggeredExtra(state, obj, player, mixed is null ? options.Distinct().ToList() : mixed.Distinct().ToList()) : default;
             if (options.Count > 0)
                 sources.Add(new Source(obj.Id, options.Distinct().ToImmutableArray(), amount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Length > 0 ? riders : default, LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits));
+            if (fewer is { Count: > 0 })
+                sources.Add(new Source(obj.Id, [.. fewer], fewerAmount, obj.Card.Supertypes.Contains("Snow"), Riders: riders.Where(r => fewer.Contains(r.Item1)).ToImmutableArray() is { Length: > 0 } fewerRiders ? fewerRiders : default,
+                    LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits));
             else if (mixed is not null)
                 sources.Add(new Source(obj.Id, mixed.Distinct().ToImmutableArray(), mixed.Count, obj.Card.Supertypes.Contains("Snow"), Mixed: mixed.ToImmutableArray(), LifeCost: extraLife, Extra: extra, TapPain: tapPain, Animated: traits.IsCreature, Restricted: restrictedFits));
         }
@@ -1367,6 +1391,9 @@ public static class ManaPayment
         for (var i = start; i < sources.Count; i++)
         {
             if (used[i])
+                continue;
+            // One tap of a permanent: a Forest that makes {g}{g} or {b} is two sources, only one of them used.
+            if (!sources[i].Untapped && Enumerable.Range(0, sources.Count).Any(j => used[j] && j != i && !sources[j].Untapped && sources[j].Id == sources[i].Id))
                 continue;
             foreach (var option in sources[i].Options)
             {

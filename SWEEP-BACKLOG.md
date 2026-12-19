@@ -51,6 +51,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 
 ## Done
 
+- r1016: saves of one match are made one at a time (a playtest match was in error before its first move), "creatures that were blocked by that creature" reads the declared blocks once the blocker is gone (Ride Down), and a permanent's mana abilities that make different amounts are separate sources, one tap of it used (Old-Growth Troll's {g}{g} Forest under Urborg made {b}{b}).
+
 - r1015: a land with a tap ability of its own isn't swapped in to spread colors (Azcanta, the Sunken Ruin), an empty "up to one" target slot names nothing (Kitesail Larcenist), "it" right after one other card was exiled is that card (Breeches, Eager Pillager) and the lowering rebinds a "play it" after an exile tied to the trigger's subject (The Great Goblin, Diversion Specialist, Vaan, Chandra, Pyromaster and 8 more), "target A, B, or nonbasic C" lowers as each listed type plus the narrowed last (Befoul, Ray of Ruin, Radiant Strike, Nature's Wrath; not "a creature that's a wolf or a werewolf"), a "you may" after a met condition asks the may alone with the card's name, and a Class shows its level.
 
 - r1014: a face-down exile "you can't look at" is known to no one (Bomat Courier, Connecting the Dots), an equipment moved to another permanent "becomes unattached" from the first (Captain's Hook), an edict at opponents with nothing to sacrifice isn't cast (Vona's Hunger; Cruel Edict, Clip Wings, Run Afoul and 5 more), and a target of several kinds is worded as each (Nahiri, the Harbinger's -2).

@@ -25,13 +25,34 @@ public sealed class MatchStore(string folder)
 
     public string Folder => folder;
 
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> _saving = new();
+
+    /// <summary>
+    /// Writes the record, one save of a match at a time: the game's first save and the playtest seat's (Match.MarkPlaytested)
+    /// came together, shared the one temporary file, and the move failed "access denied", leaving match 7c73d8ff68 in error
+    /// before its first move. A move a scanner briefly holds the file against is tried again.
+    /// </summary>
     public void Save(MatchRecord record)
     {
         Directory.CreateDirectory(folder);
         var path = PathOf(record.Id);
         var temporary = path + ".tmp";
-        File.WriteAllText(temporary, JsonSerializer.Serialize(record, Json));
-        File.Move(temporary, path, overwrite: true);
+        lock (_saving.GetOrAdd(record.Id, _ => new object()))
+        {
+            File.WriteAllText(temporary, JsonSerializer.Serialize(record, Json));
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temporary, path, overwrite: true);
+                    return;
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException && attempt < 5)
+                {
+                    Thread.Sleep(50 * attempt);
+                }
+            }
+        }
     }
 
     public void Delete(string id)

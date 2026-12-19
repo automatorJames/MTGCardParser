@@ -943,7 +943,10 @@ public static class Filters
                 return others.Any(o => combat.Relation switch
                 {
                     "Blocking" => obj.Blocks(o),
-                    "BlockedBy" => state.Object(o)?.Blocks(obj.Id) == true,
+                    // "Destroy target blocking creature. Creatures that were blocked by that creature this combat gain trample"
+                    // (Ride Down): a blocker gone from the battlefield blocks nothing now; what it was declared blocking is read.
+                    "BlockedBy" => state.Object(o)?.Blocks(obj.Id) == true
+                        || state.Object(o) is not { Zone: Zone.Battlefield } && state.ThisTurnEventList.OfType<BlockersDeclared>().Any(x => x.Blocks.Contains((o, obj.Id))),
                     _ => obj.Blocks(o) || state.Object(o)?.Blocks(obj.Id) == true,
                 });
             }

@@ -336,4 +336,36 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
         Assert.Equal(playtested, resumed.Playtested(0));
         Assert.False(resumed.Playtested(1));
     }
+
+    // Batch 1015: the game's first save and the playtest seat's came together and shared the one temporary file; the move
+    // failed "access denied" and match 7c73d8ff68 was in error before its first move.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Saves_of_one_match_at_once_all_succeed(bool together)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "match-saves-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var stores = new[] { new MatchStore(folder), new MatchStore(folder) };
+            var record = new MatchRecord("racing0001", new MatchSetup([], Seed: 1), [], [], [], new string('x', 200_000), DateTime.UtcNow);
+            // Negative case: saves one after another were never at risk.
+            var failures = 0;
+            if (together)
+                Parallel.For(0, 64, new ParallelOptions { MaxDegreeOfParallelism = 16 }, i =>
+                {
+                    try { stores[i % 2].Save(record); }
+                    catch (Exception) { Interlocked.Increment(ref failures); }
+                });
+            else
+                for (var i = 0; i < 8; i++)
+                    stores[i % 2].Save(record);
+            Assert.Equal(0, failures);
+            Assert.Single(stores[0].All(), x => x.Id == "racing0001");
+        }
+        finally
+        {
+            try { Directory.Delete(folder, true); } catch (IOException) { }
+        }
+    }
 }
