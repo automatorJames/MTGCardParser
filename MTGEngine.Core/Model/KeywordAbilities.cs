@@ -601,6 +601,20 @@ public static class KeywordAbilities
                     name == "Embalm" ? new ZombieCopyOfThis("White") : new ZombieCopyOfThis("Black", 4)));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 break;
+            // Encore: {cost}, exile this card from your graveyard: a token copy of it for each opponent (one, two-player), attacking that
+            // opponent this turn if able; the copies gain haste and are sacrificed at the beginning of the next end step; as a sorcery.
+            case "Encore" when keyword.Cost is { } cost:
+            {
+                var copies = new ObjectSelector(Quantifier.Those, new ObjectFilter());
+                yield return new ZoneAbility(Zone.Graveyard, new ActivatedAbility([cost, new ActionCost(new Exile(new Self()))], new Sequence([
+                    new CreateTokens(new TokenCopy(new Self()), new Fixed(1)),
+                    new Pump(copies, Keywords: [new KeywordInstance("Haste")]),
+                    new MustCombat(copies, ["Attack"], "ThisTurn"),
+                    new Delayed(new PhaseEvent(new PhaseRef("EndStep", Next: true)), new Sacrifice(You, new Reference(null, "them"))),
+                ])));
+                yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
+                break;
+            }
             // Transmute: {cost}, discard this card: search your library for a card with the same mana value, reveal it, put it into your hand, as a sorcery.
             // Not cycling: "whenever you cycle a card" doesn't see it, nor does "you may pay {0} rather than pay cycling costs".
             case "Transmute" when keyword.Cost is { } cost:
