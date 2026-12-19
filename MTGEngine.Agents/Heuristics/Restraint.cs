@@ -409,6 +409,12 @@ public static class Restraint
                 var plain = filter with { With = filter.With?.Where(x => x is not ChosenBy).ToList() };
                 return !state.Battlefield.Any(x => opponents.Contains(x.Controller) && Filters.Matches(state, plain, x, x.Controller, source));
             }
+            // "Destroy target creature" (Casualties of War's modes, choose one or more) with nothing of the opponent's it could
+            // take: only its own (Search destroyed its own Karn and Edgewall Innkeeper).
+            case Destroy { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { } doomed } }:
+                return !state.Battlefield.Any(x => opponents.Contains(x.Controller) && Filters.Matches(state, doomed, x, me, source));
+            case Exile { Objects: ObjectSelector { Quantifier: Quantifier.Target, Filter: { Zone: null } banished } }:
+                return !state.Battlefield.Any(x => opponents.Contains(x.Controller) && Filters.Matches(state, banished, x, me, source));
             // "Remove up to three counters from target creature" (Heartless Act's second mode) with no creature holding a counter.
             case RemoveCounters { Objects: ObjectSelector { Quantifier: Quantifier.Target } }:
                 return !state.Battlefield.Any(x => x.Counters?.Values.Any(n => n > 0) == true && Characteristics.Of(state, x).IsCreature);

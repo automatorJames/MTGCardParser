@@ -631,7 +631,8 @@ public static class Resolver
             rest = rest with { Kinds = rest.Kinds.Select(x => x.Value == nameof(ObjectKind.Spell) ? x with { Value = nameof(ObjectKind.Card) } : x).ToList() };
         }
         var namesCards = rest.Kinds?.Any(x => x.Value is nameof(ObjectKind.Card) or nameof(ObjectKind.Spell)) == true;
-        return Filters.Matches(ctx.State, rest, namesCards || obj.Zone == Zone.Battlefield ? obj : obj with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx);
+        // (Judged as the card is where it is: the battlefield's statics don't reach it.)
+        return Characteristics.AsWhereItIs(() => Filters.Matches(ctx.State, rest, namesCards || obj.Zone == Zone.Battlefield ? obj : obj with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
     }
 
     /// <summary><paramref name="count"/> of <paramref name="candidates"/>, chosen by the effect's controller (the first ones when there's no game to ask).</summary>

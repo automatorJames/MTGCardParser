@@ -19,7 +19,10 @@ public static class BoundStatics
             if (reminders[i] || reminders[i - 1] || abilities[i] is not StaticAbility { Effect: { } then, While: null })
                 continue;
             var bound = NodeWalker.Nodes(abilities[i - 1]).OfType<ObjectSelector>().Select(x => x.Binding).Where(x => x is not null).ToHashSet();
-            if (bound.Count == 0 || !NodeWalker.Nodes(then).OfType<Reference>().Any(x => x.Binding is { } binding && bound.Contains(binding)))
+            // Or, unbound, "those creatures" after an ability with targets ("tap up to two target creatures you don't control.
+            // Those creatures don't untap …", Saiba Trespassers' channel).
+            var targets = NodeWalker.Nodes(abilities[i - 1]).OfType<ObjectSelector>().Any(x => x.Quantifier == Quantifier.Target);
+            if (bound.Count == 0 || !NodeWalker.Nodes(then).OfType<Reference>().Any(x => x.Binding is { } binding ? bound.Contains(binding) : targets && x.Text is "that creature" or "those creatures" or "that permanent" or "those permanents"))
                 continue;
             if (Join(abilities[i - 1], then) is not { } joined)
                 continue;

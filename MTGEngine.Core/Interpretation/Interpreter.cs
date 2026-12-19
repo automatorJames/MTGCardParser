@@ -4255,7 +4255,7 @@ public static class Interpreter
                             searched = searched.Where(x => x.Zone != Zone.Library || top.Contains(x.Id));
                         }
                         bool FitsAny(GameObject x) => alternatives.Any(alt =>
-                            Filters.Matches(state, (alt.Filter ?? new ObjectFilter()) with { Zone = null }, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx)
+                            Characteristics.AsWhereItIs(() => Filters.Matches(state, (alt.Filter ?? new ObjectFilter()) with { Zone = null }, x with { Zone = Zone.Battlefield }, searcher, ctx.Source, ctx: ctx))
                             || Filters.Matches(state, alt.Filter, x, searcher, ctx.Source, ctx: ctx)
                             // "Search its owner's graveyard, hand, and library for all cards with the same name": a card where it is.
                             || x.Zone != Zone.Library && Filters.Matches(state, (alt.Filter ?? new ObjectFilter()) with { Zone = null }, x, searcher, ctx.Source, ctx: ctx)

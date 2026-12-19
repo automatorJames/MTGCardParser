@@ -216,6 +216,8 @@ public sealed class CorpusLowering
         // "… has '{t}: … activate only as a sorcery.'": the limit goes with the quoted ability (QuotedLimits).
         abilities = QuotedLimits.Restore(abilities, line.SourceText.FormattedText);
         // "Create two Devil tokens. They have '…'": the quoted ability goes on the tokens (TokenAbilities).
+        // "It deals 3 damage instead": the card, not the creature it deals damage to (DamageSourceIt).
+        abilities = DamageSourceIt.Restore(abilities, line.SourceText.FormattedText);
         abilities = TokenAbilities.Restore(abilities, line.SourceText.FormattedText);
         // "A token with '… . If you can't, …'": the quote's later sentences go on the token's ability (TokenAbilities.RestoreTail).
         abilities = TokenAbilities.RestoreTail(abilities, line.SourceText.FormattedText);

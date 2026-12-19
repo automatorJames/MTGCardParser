@@ -162,12 +162,28 @@ public sealed record Characteristics(
         finally { (_judgingCondition, _readingPlain, Filters.Comparing) = (judging, plain, comparing); }
     }
 
+    /// <summary>
+    /// Set while a card elsewhere is looked at as though it were on the battlefield (a library search's "Plains card"): the
+    /// statics on the battlefield don't reach it, as it isn't there (Prismatic Omen's "lands you control are every basic land
+    /// type" made a Forest in the library a Plains for Flagstones of Trokair). Answers then aren't kept.
+    /// </summary>
+    [ThreadStatic] public static bool WhereItReallyIs;
+
+    /// <summary>A judgement of a card looked at as though on the battlefield, without the battlefield's statics reaching it (<see cref="WhereItReallyIs"/>).</summary>
+    public static T AsWhereItIs<T>(Func<T> judge)
+    {
+        var was = WhereItReallyIs;
+        WhereItReallyIs = true;
+        try { return judge(); }
+        finally { WhereItReallyIs = was; }
+    }
+
     public static Characteristics Of(GameState state, GameObject obj, bool withStatics = true)
     {
         // A static's condition is judged on characteristics without statics, so conditions can't recurse into themselves.
         withStatics &= _judgingCondition == 0;
         // Only the answers judged outside a condition are kept: inside one, the same question is asked with statics left out.
-        if (_judgingCondition > 0 || Filters.Comparing > 0)
+        if (_judgingCondition > 0 || Filters.Comparing > 0 || WhereItReallyIs)
             return Compute(state, obj, withStatics);
         var known = _cache.GetOrCreateValue(state);
         if (known.TryGetValue((obj, withStatics), out var cached))
@@ -1483,6 +1499,8 @@ public sealed record Characteristics(
     {
         if (obj.Zone != Zone.Battlefield)
             return AppliesElsewhere(objects, source, obj);
+        if (WhereItReallyIs && state.Object(obj.Id) is { Zone: not Zone.Battlefield } real)
+            return AppliesElsewhere(objects, source, real);
         if (ReachesElsewhere(objects))
             return false;
 
