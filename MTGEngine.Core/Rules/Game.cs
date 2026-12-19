@@ -5554,6 +5554,28 @@ public sealed partial class Game
     /// <summary>Pays a mana cost from the pool and untapped sources; false (and nothing paid) when it can't be.</summary>
     public bool PayMana(PlayerId player, ManaCost cost, ManaPayment.Purpose purpose = null) => Pay(player, cost, purpose: purpose);
 
+    /// <summary>
+    /// 605.3a: a player paying a mana cost as a spell or ability resolves may activate mana abilities first. Where automatic
+    /// payment can't make <paramref name="cost"/>, the player is offered their mana abilities (Heritage Druid's "tap three
+    /// untapped elves", which payment never spends, for Summoner's Pact's upkeep payment) until it can, or they pass.
+    /// </summary>
+    public void ManaAbilitiesToPay(PlayerId payer, ManaCost cost, ManaPayment.Purpose purpose = null)
+    {
+        for (var round = 0; round < 12 && !ManaPayment.CanPay(State, payer, cost, purpose: purpose); round++)
+        {
+            var mana = LegalActions(payer).Where(x => x is ActivateAbility a && State.Object(a.Source) is { } source
+                && Characteristics.AbilitiesOf(State, source).ElementAtOrDefault(a.Index) is ActivatedAbility { Effect: var effect } && IsManaEffect(effect)).ToList();
+            if (mana.Count == 0)
+                return;
+            ImmutableList<LegalAction> actions = [new PassPriority(), .. mana];
+            var response = Decide(new ChooseAction(payer, actions) { Paying = cost.ToString() });
+            var action = actions[Math.Clamp(response.Index, 0, actions.Count - 1)];
+            if (action is PassPriority)
+                return;
+            Take(action, payer);
+        }
+    }
+
     public ObjectId CreateToken(TokenSpec spec, PlayerId controller) => CreateToken(spec, controller, replacing: null);
 
     /// <summary>A token; <paramref name="replacing"/> is the token it's made in place of, where the replacements on creating it have already applied.</summary>

@@ -3748,7 +3748,8 @@ public static class Interpreter
                             // Cumulative upkeep's payment, for each age counter: what "spend this mana only to pay cumulative upkeep costs" may pay.
                             var purpose = cumulative ? new ManaPayment.Purpose(Special: ManaPayment.CumulativeUpkeep) : null;
                             asked = cost.ToString();
-                            if (ManaPayment.CanPay(state, who, cost, purpose: purpose) && game.Decide(new YesNo(who, Unless($"Pay {cost}", unless, ctx)) { Ward = WardOf(unless, ctx) is not null }).Yes)
+                            game.ManaAbilitiesToPay(who, cost, purpose);
+                            if (ManaPayment.CanPay(game.State, who, cost, purpose: purpose) && game.Decide(new YesNo(who, Unless($"Pay {cost}", unless, ctx)) { Ward = WardOf(unless, ctx) is not null }).Yes)
                                 paid = game.PayMana(who, cost, purpose);
                             break;
                         }
@@ -4492,7 +4493,8 @@ public static class Interpreter
                             cost = cost.WithX(ctx.X);
                         if (pay.PerEach is not null)
                             cost = cost with { Generic = cost.Generic * (Quantities.Evaluate(pay.PerEach, ctx) ?? 1) };
-                        paid = ManaPayment.CanPay(state, payer, cost) && game.PayMana(payer, cost);
+                        game.ManaAbilitiesToPay(payer, cost);
+                        paid = ManaPayment.CanPay(game.State, payer, cost) && game.PayMana(payer, cost);
                         break;
                     }
                     case PayLife life when Quantities.Evaluate(life.Amount, ctx) is { } amount:

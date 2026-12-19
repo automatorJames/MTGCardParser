@@ -145,7 +145,7 @@ public sealed class HumanSeat(int index, string name) : Seat(index, name)
             _rewind = false;
             throw new GameRewound();
         }
-        if (decision is ChooseAction action && Stops.AutoPass(state, action))
+        if (decision is ChooseAction { Paying: null } action && Stops.AutoPass(state, action))
         {
             Stops.Answered(state, new PassPriority());
             return (DecisionResponse.Choose(action.Options.FindIndex(x => x is PassPriority)), true);

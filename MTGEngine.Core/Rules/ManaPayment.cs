@@ -571,6 +571,10 @@ public static class ManaPayment
             // Painful colors only where no painless ability makes them, after the painless ones.
             var painless = options.ToHashSet();
             var riders = painful.Where(x => !painless.Contains(x.Item1)).DistinctBy(x => x.Item1).ToImmutableArray();
+            // Nor where the pain would kill the payer, as for City of Brass below (Search at 1 life paying {r}{r} with two
+            // Shivan Reefs to copy Chain Lightning).
+            if (riders.Length > 0 && Hurt(riders) >= state.Player(player).Life)
+                riders = [];
             options.AddRange(riders.Select(x => x.Item1));
 
             // "If a land is tapped for mana, it produces {b} instead of any other type", "… twice as much of that mana instead".

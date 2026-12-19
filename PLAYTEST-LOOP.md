@@ -1,6 +1,6 @@
 # Playtest-driven engine rounds: how to continue
 
-**Round 994 is complete. Start batch 994 for engine round 995.** All five batch 993 games finished and their one report (Lotus Field) was handled; Search never activating Nissa, Who Shakes the World's +1 (batch 992, 6ade113454-t22) is a search-valuation question left open, as is the Warping Wail auto-pay report (fef712dacd). Between batches, keep working SWEEP-BACKLOG.md, biggest gaps first. The next checkpoint is round 1000 against round 990. See HANDOFF.md line 3 for the history.
+**Round 995 is complete. Start batch 995 for engine round 996.** All five batch 994 games finished; open from them: Summoner's Pact's Main1 skipped to combat after it resolved (974109beb8-t8, not investigated) and Crimestopper Sprite collecting evidence to stun its own creature (84a0d178c4). Still open from before: Search never activating Nissa, Who Shakes the World's +1 (6ade113454-t22) and the Warping Wail auto-pay report (fef712dacd). Between batches, keep working SWEEP-BACKLOG.md, biggest gaps first. The next checkpoint is round 1000 against round 990. See HANDOFF.md line 3 for the history.
 
 ## The loop
 
@@ -12,12 +12,12 @@
    - Confirm against the card's lowered IR: `grep -m1 '"Name":"Card"' C:/Users/James/source/forge-study/lower-r15/rules.jsonl`.
    - Agents' unfiled "suspicions" are worth a look too. Several real bugs came from them, and from reading the logs yourself.
    - Leave genuine judgement calls open (close strategic choices, "maybe it wanted to re-trigger X").
-4. **Fix the reports as round N** (next: 995). Each fix gets a test in `MTGEngine.Tests/EngineRoundNineHundredNinetyFiveTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredNinetyFourTests.cs`.
+4. **Fix the reports as round N** (next: 996). Each fix gets a test in `MTGEngine.Tests/EngineRoundNineHundredNinetySixTests.cs`, including a negative case. Copy the class header and `Put` helper from `EngineRoundNineHundredNinetyFiveTests.cs`.
    - Cards a test needs must be in the fixture set: `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/add_test_cards.py C:/Users/James/source/forge-study/lower-r15/rules.jsonl "Card A" "Card B"`. It rewrites the whole `MTGEngine.Tests/Cards/cards.jsonl`; always feed it lower-r15.
    - Prove a test catches the bug: revert the fix temporarily, watch it fail, then restore.
    - **Sibling sweep (every fix).** Fix the pattern, not the card. Query `lower-r15/rules.jsonl` with a short Python script for other cards with the same IR shape or wording (the same node and fields, the same phrase in `Text`), and check that the fix covers them; add one sibling to the test when it's cheap. Fix the root cause where it breaks (the lowering, the resolver), not a fallback where it's consumed. An IR bug with more than a couple of siblings gets a lowering fix, not an override; a bot rule should read the effect's shape, not one card's situation. Say in the commit message how many siblings the fix covers, and list any left unfixed under "Open items carried over".
-   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundNineHundredNinetyFive"`.
-   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,141 / 206 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
+   - Run one test class: `dotnet test MTGEngine.Tests --filter "FullyQualifiedName~EngineRoundNineHundredNinetySix"`.
+   - Run the full suites before committing: `MTGEngine.Tests`, `MTGDuel.Tests`, `MTGRulesIR.Tests` (about 6,147 / 208 / 122 tests). Run dotnet commands one at a time. `SearchTests.TheTreeSearchCastsTheBiggerCreature` occasionally flakes; rerun it alone.
 5. **Wait until every game in the batch has reported**, then commit and publish:
    - Append a "; round N: …" clause to the long sentence on **line 3 of HANDOFF.md**. Write it in the same plain style: the rule as it now works, then the card in parentheses.
    - Commit straight to master with a one-paragraph, unwrapped message: `Engine round N, from Sonnet subagent playtests: … (X tests)`. Push.

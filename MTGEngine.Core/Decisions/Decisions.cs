@@ -8,7 +8,14 @@ namespace MTGEngine.Core;
 public abstract record Decision(PlayerId Player, string Prompt);
 
 /// <summary>What to do with priority: one of the listed actions (passing is always among them).</summary>
-public sealed record ChooseAction(PlayerId Player, ImmutableList<LegalAction> Options) : Decision(Player, "Choose an action");
+public sealed record ChooseAction(PlayerId Player, ImmutableList<LegalAction> Options) : Decision(Player, "Choose an action")
+{
+    /// <summary>
+    /// Set when this isn't priority but a payment during resolution that automatic payment can't make (605.3a): the cost,
+    /// the options being the player's mana abilities and pass (not paying).
+    /// </summary>
+    public string Paying { get; init; }
+}
 
 /// <summary>
 /// Pick between <paramref name="Min"/> and <paramref name="Max"/> of the candidates (targets, cards to discard, creatures to

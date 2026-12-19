@@ -348,6 +348,26 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Equal(passed, new MTGDuel.Server.Play.StopPolicy().AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
     }
 
+    // Engine round 995 (sweep backlog, r936): the same for tapping other permanents (Birchlore Rangers' "tap two untapped
+    // elves you control: add one mana of any color"), and discard, mill or exile costs.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_tap_two_elves_mana_ability_with_a_spell_in_hand_stops_the_main_phase(bool lackey, bool passed)
+    {
+        var mountain = corpus.Catalog.Definition("Mountain");
+        var deck = new Deck("A", Enumerable.Repeat(mountain, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        foreach (var card in game.State.Player(P0).Hand.ToList())
+            game.MoveToZone(card, Zone.Library);
+        Put(game, corpus.Catalog.Definition("Birchlore Rangers"), Zone.Battlefield);
+        Put(game, corpus.Catalog.Definition("Birchlore Rangers"), Zone.Battlefield);
+        if (lackey)
+            Put(game, corpus.Catalog.Definition("Goblin Lackey"), Zone.Hand);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        Assert.Equal(passed, new MTGDuel.Server.Play.StopPolicy().AutoPass(game.State, new ChooseAction(P0, game.LegalActions(P0))));
+    }
+
     [Fact]
     public void With_the_setting_off_the_player_keeps_priority_after_acting()
     {

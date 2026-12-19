@@ -31,6 +31,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     public DecisionResponse Decide(GameState state, Decision decision) =>
         decision switch
         {
+            // A payment's mana window (Game.ManaAbilitiesToPay): passed, as before it was offered.
+            ChooseAction { Paying: not null } paying => DecisionResponse.Choose(paying.Options.FindIndex(x => x is PassPriority)),
             ChooseAction action => restrain ? Restrained(state, action) : Act(state, action),
             ChooseTargets { Prompt: Game.BottomPrompt } bottom => DecisionResponse.Of(Mulligans.Bottom(state, bottom)),
             ChooseTargets { Prompt: "Separate into piles: choose the cards of the first pile" } piles => DecisionResponse.Of(FirstPile(state, piles)),
@@ -665,6 +667,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             var player = state.Player(target.Player.Value);
             var mine = target.Player == me;
+            // "Target player draws two cards and loses 2 life" at oneself with 2 life left (Search's Sign in Blood): never.
+            if (mine && source is { } from && state.Object(from) is { } spell
+                && spell.Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<LoseLife>().Select(x => x.Amount is Fixed { Value: var lost } ? lost : 0).DefaultIfEmpty(0).Sum() >= player.Life)
+                return -100;
             if (harm && !mine && purpose.Damage is { } damage && damage >= player.Life)
                 return 100;
             // Damage to a player is a fair use when no creature is worth it; anything else at a player is a guess.

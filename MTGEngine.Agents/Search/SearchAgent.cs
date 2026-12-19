@@ -177,6 +177,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             case ChooseOne { Prompt: ModePrompt } modes when _modePlan is { } mode && mode < modes.Options.Count:
                 _modePlan = null;
                 return DecisionResponse.Choose(mode);
+            case ChooseAction { Paying: not null }:
+                return fallback.Decide(state, decision);
             case ChooseAction choose when BazaarForDredge(state, choose) is { } bazaar:
                 return DecisionResponse.Choose(bazaar);
             case ChooseAction choose when LootForDredge(state, choose) is { } loot:

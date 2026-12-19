@@ -13,7 +13,7 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~65~~ | ~~r946~~ | ~~Token ability text: only Treasure, Food and Clue are noted; Blood, Lander, Mutagen, Gold and Shard show effect kinds~~ | done r992 |
 | ~~59~~ | ~~r920~~ | ~~An activated ability under a flavor word gets no printed text~~ | done r994 |
 | ~~52~~ | ~~r963/968~~ | ~~Override lines skip the InterveningIf pass, so their triggers have no `If`; 11 of them are `Sequence[Conditional, …]`, which `Game.InterveningIf` also rejects~~ | done r994 (InterveningIf on override lines; TokenAbilities on overrides still open) |
-| 37 | r936 | The Skirk Prospector stop only knows sacrifice-another costs; tap-another, discard, mill and exile mana costs still auto-pass | a ManaPayment "spendable" check used by `Stops.ManaOnlyByHand` |
+| ~~37~~ | ~~r936~~ | ~~The Skirk Prospector stop only knows sacrifice-another costs; tap-another, discard, mill and exile mana costs still auto-pass~~ | done r995 (tap, untap, exile, discard and mill costs) |
 | 37 | r982 | As-enters choices other than single card name, color or creature type (opponent, basic land type, odd/even, card type, number) run after entry | `Game.MoveToZone`: every as-enters choice before entry |
 | ~~23~~ | ~~r902~~ | ~~`Restraint.Pointless` lets the bot pay life for mana that just empties ("{T}, pay 1 life: add …")~~ | done r990 |
 | 22 | r929 | "Sacrifice it unless you pay …" on entering: `ArrivesToDie` only handles paying total power | check whether the unless-payment can be paid at all |
@@ -39,6 +39,7 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 
 ## Done
 
+- r995: `Stops.ManaOnlyByHand` covers every cost payment never spends (Birchlore Rangers); a payment during resolution that automatic payment can't make offers the payer their mana abilities first (605.3a; Summoner's Pact with Heritage Druid, and any "unless … pays").
 - r994: flavor-word activated abilities read as their line (recursive `Unlabeled`); `InterveningIf.Restore` runs on override lines and lifts under flavor words (62 cards, Ana Sanctuary and the Sanctuary cycle, Colfenor's Urn, Spider-Man 2099 …).
 - r993: `DamageSourceIt` lowers "it deals N damage instead" with the card as the source (14 cards); `BoundStatics` also joins an unbound "those creatures" after a targeting ability (Saiba Trespassers).
 - r992: `PredefinedTokens` registers each activated ability's reminder text (Blood, Lander, Mutagen, Gold, Shard, Map, Heartwood, Mutavault).

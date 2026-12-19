@@ -9,7 +9,7 @@ public static class Prompts
 {
     public static PromptView ToPrompt(long seq, GameState state, Decision decision) => decision switch
     {
-        ChooseAction choose => new PromptView(seq, choose.Player.Value, "action", PriorityText(state, choose.Player),
+        ChooseAction choose => new PromptView(seq, choose.Player.Value, "action", choose.Paying is { } paying ? $"To pay {paying}, activate mana abilities, or pass to not pay" : PriorityText(state, choose.Player),
             Actions: WithBothHalves(state, choose.Player, Actions(state, choose))),
         YesNo yes when yes.Prompt.StartsWith(Game.KeepPrompt, StringComparison.Ordinal) =>
             new PromptView(seq, yes.Player.Value, "mulligan", yes.Prompt),
