@@ -218,6 +218,8 @@ public sealed class CorpusLowering
         // "Create two Devil tokens. They have '…'": the quoted ability goes on the tokens (TokenAbilities).
         // "It deals 3 damage instead": the card, not the creature it deals damage to (DamageSourceIt).
         abilities = DamageSourceIt.Restore(abilities, line.SourceText.FormattedText);
+        // "That player reveals …, then draws a card": the player, not you (SharedSubject).
+        abilities = SharedSubject.Restore(abilities, line.SourceText.FormattedText);
         abilities = TokenAbilities.Restore(abilities, line.SourceText.FormattedText);
         // "A token with '… . If you can't, …'": the quote's later sentences go on the token's ability (TokenAbilities.RestoreTail).
         abilities = TokenAbilities.RestoreTail(abilities, line.SourceText.FormattedText);

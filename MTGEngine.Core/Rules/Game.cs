@@ -1403,9 +1403,14 @@ public sealed partial class Game
             // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast from exile": a permanent's alternative
             // cost, for a card cast by permission from where it is.
             if (!permission.Free && TargetsAvailable(SpellSlots(card), player, obj.Id))
+            {
                 foreach (var (index, alternative) in GrantedAlternatives(obj, player))
                     if (CanAffordAlternative(obj, player, alternative))
                         actions.Add(new CastSpell(obj.Id, 0, Alternative: index));
+                // Its own keyword costs too, which apply wherever it's cast from (Skewer the Critics exiled by Light Up the
+                // Stage, cast for its spectacle cost); not warp, which says "from your hand".
+                actions.AddRange(KeywordCastActions(obj, player).OfType<CastSpell>().Where(x => x.Alternative != WarpCast));
+            }
             // "You may cast it without paying its mana cost": what is still due (additional costs, cost increases) must be affordable too.
             if (!CanAffordToCast(obj, player, permission.Free ? permission with { Cost = ManaCost.Free } : permission))
                 continue;
@@ -4613,7 +4618,10 @@ public sealed partial class Game
         // Choices made "as this enters" (Phyrexian Revoker's card name, Utopia Sprawl's color, Cavern of Souls's creature type)
         // happen before the permanent enters the battlefield (614.1c, 614.12).
         ImmutableDictionary<string, string>.Builder entryChoices = null;
-        foreach (var naming in onEntry.OfType<ChooseEffect>().Where(c => c.Kinds is [var kind] && Choices.Category(kind) is "CardName" or "Color" or "CreatureType").ToList())
+        // (Every such choice: an opponent, a basic land type, odd or even, a card type, a number, a color and a creature type
+        // together, Multiversal Passage's land type, an opponent.)
+        // A choice of an object ("choose a creature": Metamorphic Alteration) is recorded on the permanent once it's there.
+        foreach (var naming in onEntry.OfType<ChooseEffect>().Where(c => c.From is null || !c.From.Any(x => x is ObjectSelector)).ToList())
         {
             var since = _log.Count;
             Interpreter.Execute(naming, new EffectContext(this, to, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
@@ -4809,7 +4817,7 @@ public sealed partial class Game
             if (rider.Effect is EntersBattlefield { With: { } with })
                 onEntry.AddRange(with);
             else if (rider.Effect is Pump { Keywords: [{ Keyword: "Riot" }] })
-                onEntry.Add(new ChoiceOf([new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))), new Pump(new Self(), Keywords: [new KeywordInstance("Haste")], Duration: new ThisTurn())]));
+                onEntry.Add(KeywordAbilities.RiotChoice());
             else
                 onEntry.Add(rider.Effect);
         // "When you cast a bolas planeswalker spell, … that planeswalker enters with an additional loyalty counter on it."

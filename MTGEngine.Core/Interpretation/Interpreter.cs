@@ -526,6 +526,10 @@ public static class Interpreter
                     if (optional.Effect is PayCost { Cost: PayMana { Symbols: { Count: > 0 } symbols } } && !symbols.Any(x => x.Contains('x', StringComparison.OrdinalIgnoreCase))
                         && ManaPayment.Plan(state, chooser, ManaCost.Parse(string.Concat(symbols))) is null)
                         continue;
+                    // "You may pay {e}{e}" (Riparian Tiger) with fewer than two energy: nothing to ask either.
+                    if (optional.Effect is PayCost { Cost: PayMana { Symbols: { Count: > 0 } energy }, PerEach: null } && energy.All(x => x.Equals("{e}", StringComparison.OrdinalIgnoreCase))
+                        && state.Player(chooser).Energy < energy.Count)
+                        continue;
                     // "You may put a land card from your hand onto the battlefield" with none there (Growth Spiral), "you may
                     // discard a card" with an empty hand: nothing to choose, so nothing to ask.
                     if (NothingToChoose(optional.Effect, ctx, chooser))

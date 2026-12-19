@@ -519,6 +519,7 @@ public static class KeywordAbilities
                         With: [new CharacteristicBound(["ManaValue"], most is Fixed ? new Fixed(amount) : most, Comparison.LessOrEqual)], Zone: new ZoneRef(nameof(Zone.Graveyard), You))),
                     new ZoneRef(nameof(Zone.Hand), You))));
                 break;
+            // (Riot's choice: RiotChoice below.)
             // Fabricate N: when it enters, N +1/+1 counters on it or N 1/1 colorless servo artifact creature tokens.
             case "Fabricate" when keyword.Amount is Fixed:
             {
@@ -671,10 +672,7 @@ public static class KeywordAbilities
                 break;
             // Riot: it enters with a +1/+1 counter or with haste (haste matters only the turn it enters).
             case "Riot":
-                yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [new ChoiceOf([
-                    new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))),
-                    new Pump(new Self(), Keywords: [new KeywordInstance("Haste")], Duration: EndOfTurn),
-                ])]));
+                yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [RiotChoice()]));
                 break;
             // Afflict N: whenever it becomes blocked, defending player loses N life.
             // Firebending N: whenever it attacks, add N red mana that lasts until end of combat (kept for the turn here).
@@ -838,5 +836,15 @@ public static class KeywordAbilities
         // "Legendary landwalk", "nonbasic landwalk": the kind of land in the name, as "islandwalk" has it.
         if (name == "Landwalk" && keyword.Parameter is { Length: > 0 } landKind)
             yield return CardDefinition.Normalize(landKind) + "walk";
+    }
+
+    /// <summary>Riot's choice, each option reading as what it does rather than its kind ("PutCounters", "Pump").</summary>
+    public static ChoiceOf RiotChoice()
+    {
+        var counter = new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1)));
+        var haste = new Pump(new Self(), Keywords: [new KeywordInstance("Haste")], Duration: EndOfTurn);
+        Interpreter.AbilityText.AddOrUpdate(counter, "Enter with a +1/+1 counter");
+        Interpreter.AbilityText.AddOrUpdate(haste, "Gain haste until end of turn");
+        return new ChoiceOf([counter, haste]);
     }
 }
