@@ -2,7 +2,7 @@
 
 Usage: python -I tools/decklib/coverage.py [--by tag-prefix] [--missing N] [--write uncovered.txt]
 
-Counts the distinct pool cards in at least one deck, overall and per source folder (or per value of a tag prefix, such as
+Counts the distinct pool cards in at least one deck, overall and per source (or per value of a tag prefix, such as
 "product:" or "year:"), with how many cards each adds that no earlier group did, and lists cards still uncovered.
 """
 import argparse
@@ -13,14 +13,14 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import LIBRARY, LOCAL, Pool  # noqa: E402
+from common import LOCAL, Pool, load_decks  # noqa: E402
 
 BASICS = {"Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"}
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--by", default=None, help="group by a tag prefix (e.g. product:, year:, format:) instead of source folder")
+    ap.add_argument("--by", default=None, help="group by a tag prefix (e.g. product:, year:, format:) instead of source")
     ap.add_argument("--missing", type=int, default=0, help="print this many uncovered cards")
     ap.add_argument("--write", default=None, help="write every uncovered card name to this file")
     args = ap.parse_args()
@@ -30,10 +30,9 @@ def main():
     groups = collections.defaultdict(set)
     decks = collections.Counter()
     playable = collections.Counter()
-    for path in glob.glob(os.path.join(LIBRARY, "**", "*.json"), recursive=True):
-        d = json.load(open(path, encoding="utf-8"))
+    for d in load_decks(pool):
         cards = {e["name"] for e in d["main"] + d["sideboard"]} & target
-        keys = [os.path.relpath(path, LIBRARY).split(os.sep)[0]] if not args.by else [t for t in d["tags"] if t.startswith(args.by)] or ["(none)"]
+        keys = [d["library"]] if not args.by else [t for t in d["tags"] if t.startswith(args.by)] or ["(none)"]
         for k in keys:
             groups[k] |= cards
             decks[k] += 1

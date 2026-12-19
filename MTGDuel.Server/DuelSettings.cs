@@ -18,8 +18,8 @@ public sealed class DuelSettings
     /// <summary>The decks players build in the deck builder, one JSON file each.</summary>
     public string UserDecksFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "decks");
 
-    /// <summary>The deck library: decks gathered from the net and generated for playtests (tools/decklib), one JSON file each in a folder per source; read only.</summary>
-    public string LibraryFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "library");
+    /// <summary>The deck library's database: decks gathered from the net and generated for playtests (tools/decklib), in the Magic database beside the card definitions; read only.</summary>
+    public string LibraryConnectionString { get; set; } = "Server=localhost;Database=Magic;Integrated Security=True;TrustServerCertificate=True";
 
     /// <summary>Bug reports written from the duel screen in debug mode, each with a copy of its game's log.</summary>
     public string ReportsFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "reports");
@@ -58,7 +58,6 @@ public sealed class DuelSettings
         string Full(string path) => Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(root, path));
         (RulesPath, DecksFolder, AssetsRoot, LogsFolder) = (Full(RulesPath), Full(DecksFolder), Full(AssetsRoot), Full(LogsFolder));
         (UserDecksFolder, ReportsFolder, AssistantFolder, MatchesFolder) = (Full(UserDecksFolder), Full(ReportsFolder), Full(AssistantFolder), Full(MatchesFolder));
-        LibraryFolder = Full(LibraryFolder);
         SourceRoot = SourceRoot is null ? Repository(root) : Full(SourceRoot);
     }
 

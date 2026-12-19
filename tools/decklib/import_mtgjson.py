@@ -1,4 +1,4 @@
-"""Imports MTGJSON's preconstructed products (AllDeckFiles) into the deck library, under library/mtgjson.
+"""Imports MTGJSON's preconstructed products (AllDeckFiles) into the deck library, under the source "mtgjson".
 
 Usage: python -I tools/decklib/import_mtgjson.py [AllDeckFiles folder]
 

@@ -151,7 +151,8 @@ public class CardDataGetter : IDocumentRepository
 
     string Where(string volumeCondition)
     {
-        var conditions = new List<string>();
+        // The table holds every card; the corpus is the regular sets' (tools/carddb/complete_cards.py adds the rest outside it).
+        var conditions = new List<string> { "InCorpus = 1" };
 
         if (volumeCondition is not null)
             conditions.Add(volumeCondition);

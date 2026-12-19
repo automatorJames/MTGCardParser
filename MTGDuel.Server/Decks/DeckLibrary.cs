@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Dapper;
+using Microsoft.Data.SqlClient;
 using MTGDuel.Server.Cards;
 
 namespace MTGDuel.Server.Decks;
@@ -7,7 +8,7 @@ namespace MTGDuel.Server.Decks;
 public sealed record DeckSource(string Site = null, string Url = null, string Date = null, string Event = null, string Placing = null, string Product = null);
 
 /// <summary>
-/// A deck in the library, as tools/decklib writes it: a saved deck's fields, plus where it came from, its commanders (a
+/// A deck in the library, as tools/decklib stores it: a saved deck's fields, plus where it came from, its commanders (a
 /// Commander deck's, also counted in its main deck) and the names in its list the card pool doesn't have.
 /// </summary>
 public sealed record LibraryDeck(string Id, string Name, IReadOnlyList<DeckEntry> Main, IReadOnlyList<DeckEntry> Sideboard, string Notes, string Format,
@@ -19,19 +20,19 @@ public sealed record LibraryDeckSummary(string Id, string Name, int MainCount, i
 
 /// <summary>
 /// The deck library: decks gathered from the net (preconstructed products, tournament and community lists) and generated
-/// for playtests, by tools/decklib, one JSON file each in a folder per source. Read only here; read once and kept (there
-/// are thousands), again on <see cref="Reload"/>. A match plays one as "lib/&lt;source&gt;/&lt;id&gt;"; as a debug match
-/// plays any deck, cards the engine can't run are left out of it there.
+/// for playtests, by tools/decklib, in the Magic database beside the card definitions (<see cref="LibraryDatabase"/>).
+/// Read only here; read once and kept (there are thousands), again on <see cref="Reload"/>. A match plays one as
+/// "lib/&lt;source&gt;/&lt;id&gt;"; as a debug match plays any deck, cards the engine can't run are left out of it there.
 /// </summary>
-public sealed class DeckLibrary(string folder, CardPool pool)
+public sealed class DeckLibrary(Func<IEnumerable<LibraryDeck>> load, CardPool pool)
 {
     public const string Prefix = "lib/";
 
-    static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     readonly Lock _lock = new();
     Dictionary<string, (LibraryDeck Deck, LibraryDeckSummary Summary)> _decks;
 
-    public string Folder => folder;
+    /// <summary>The library in the database at <paramref name="connectionString"/>.</summary>
+    public static DeckLibrary FromDatabase(string connectionString, CardPool pool) => new(() => LibraryDatabase.Read(connectionString), pool);
 
     public void Reload()
     {
@@ -46,24 +47,16 @@ public sealed class DeckLibrary(string folder, CardPool pool)
             if (_decks is not null)
                 return _decks;
             var decks = new Dictionary<string, (LibraryDeck, LibraryDeckSummary)>(StringComparer.Ordinal);
-            if (Directory.Exists(folder))
-                foreach (var path in Directory.EnumerateFiles(folder, "*.json", SearchOption.AllDirectories))
+            foreach (var read in load())
+            {
+                // The names the pool doesn't have, as it stands now.
+                var deck = read with
                 {
-                    LibraryDeck deck;
-                    try
-                    {
-                        deck = JsonSerializer.Deserialize<LibraryDeck>(File.ReadAllText(path), Json);
-                    }
-                    catch (Exception ex) when (ex is JsonException or IOException)
-                    {
-                        continue;
-                    }
-                    if (deck?.Main is null)
-                        continue;
-                    var id = Prefix + Path.GetRelativePath(folder, path).Replace('\\', '/')[..^".json".Length];
-                    deck = deck with { Id = id, Sideboard = deck.Sideboard ?? [], Tags = deck.Tags ?? [], Commanders = deck.Commanders ?? [], Unknown = deck.Unknown ?? [] };
-                    decks[id] = (deck, Summary(deck));
-                }
+                    Sideboard = read.Sideboard ?? [], Tags = read.Tags ?? [], Commanders = read.Commanders ?? [],
+                    Unknown = read.Main.Concat(read.Sideboard ?? []).Select(x => x.Name).Where(x => pool.Card(x) is null).Distinct().Order(StringComparer.Ordinal).ToList(),
+                };
+                decks[deck.Id] = (deck, Summary(deck));
+            }
             return _decks = decks;
         }
     }
@@ -93,6 +86,39 @@ public sealed class DeckLibrary(string folder, CardPool pool)
         var missing = deck.Main.Where(x => catalog.Definition(x.Name) is null).Select(x => x.Name).ToList();
         missing.AddRange(pool.Problems(deck.Main, deck.Sideboard).Where(x => x.Contains("copies")));
         return new DeckList(deck.Id, deck.Format ?? "library", deck.Name, deck.Source?.Site ?? "the deck library", deck.Main, deck.Sideboard, missing, MinimumCards: 1);
+    }
+}
+
+/// <summary>
+/// The deck library's tables in the Magic database, as tools/decklib/common.py makes and fills them: Deck (one row a deck,
+/// keyed by its source and its id there), DeckCard (its main deck and sideboard entries, in order, each by its CardId in
+/// Card, or by the name the list wrote when no card has it) and DeckTag.
+/// </summary>
+public static class LibraryDatabase
+{
+    sealed record DeckRow(int DeckId, string Source, string ExternalId, string Name, string Format, string Notes,
+        string Site, string Url, string SourceDate, string Event, string Placing, string Product);
+
+    sealed record CardRow(int DeckId, byte Section, string Name, short Count, string Printing, bool IsCommander);
+
+    sealed record TagRow(int DeckId, string Tag);
+
+    /// <summary>Every deck, as "lib/&lt;source&gt;/&lt;id&gt;".</summary>
+    public static IEnumerable<LibraryDeck> Read(string connectionString)
+    {
+        using var conn = new SqlConnection(connectionString);
+        var rows = conn.Query<DeckRow>("select DeckId, Source, ExternalId, Name, Format, Notes, Site, Url, SourceDate, Event, Placing, Product from Deck").ToList();
+        var cards = conn.Query<CardRow>("select dc.DeckId, dc.Section, coalesce(c.Name, dc.Name) Name, dc.Count, dc.Printing, dc.IsCommander " +
+            "from DeckCard dc left join Card c on c.CardId = dc.CardId order by dc.DeckId, dc.Section, dc.Position", buffered: false).ToLookup(x => x.DeckId);
+        var tags = conn.Query<TagRow>("select DeckId, Tag from DeckTag", buffered: false).ToLookup(x => x.DeckId, x => x.Tag);
+        return rows.Select(row =>
+        {
+            var entries = cards[row.DeckId];
+            IReadOnlyList<DeckEntry> Section(int section) => entries.Where(x => x.Section == section).Select(x => new DeckEntry(x.Name, x.Count, x.Printing)).ToList();
+            return new LibraryDeck(DeckLibrary.Prefix + row.Source + "/" + row.ExternalId, row.Name, Section(0), Section(1), row.Notes ?? "", row.Format,
+                tags[row.DeckId].Order(StringComparer.Ordinal).ToList(), new DeckSource(row.Site, row.Url, row.SourceDate, row.Event, row.Placing, row.Product),
+                entries.Where(x => x.IsCommander).Select(x => x.Name).ToList(), []);
+        }).ToList();
     }
 }
 

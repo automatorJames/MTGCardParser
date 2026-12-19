@@ -191,17 +191,14 @@ public sealed class DeckLibraryTests(Corpus corpus, ITestOutputHelper output) : 
     [Fact]
     public void Library_decks_are_found_by_tags_and_play_as_lib_ids()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "MTGDuelTests", "library-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(folder, "mtgjson"));
-        File.WriteAllText(Path.Combine(folder, "mtgjson", "burn-theme.json"), """
-            {"id": "burn-theme", "name": "Burn Theme", "main": [{"name": "Lightning Bolt", "count": 4, "printing": null}, {"name": "Mountain", "count": 36}],
-             "sideboard": [], "notes": "", "format": null, "tags": ["precon", "year:1997"], "source": {"site": "mtgjson", "date": "1997-04-01"}, "commanders": [], "unknown": []}
-            """);
-        File.WriteAllText(Path.Combine(folder, "mtgjson", "odd.json"), """
-            {"id": "odd", "name": "Odd", "main": [{"name": "Not A Real Card", "count": 1}, {"name": "Island", "count": 40}], "tags": ["precon", "commander", "singleton"], "unknown": ["Not A Real Card"]}
-            """);
-        File.WriteAllText(Path.Combine(folder, "mtgjson", "broken.json"), "{ not json");
-        var library = new DeckLibrary(folder, Pool());
+        // As the database gives them (LibraryDatabase.Read): the library works out what the pool doesn't have.
+        LibraryDeck[] decks =
+        [
+            new("lib/mtgjson/burn-theme", "Burn Theme", [new("Lightning Bolt", 4), new("Mountain", 36)], [], "", null, ["precon", "year:1997"],
+                new DeckSource("mtgjson", Date: "1997-04-01"), [], []),
+            new("lib/mtgjson/odd", "Odd", [new("Not A Real Card", 1), new("Island", 40)], null, "", null, ["commander", "precon", "singleton"], null, null, null),
+        ];
+        var library = new DeckLibrary(() => decks, Pool());
 
         Assert.Equal(["lib/mtgjson/burn-theme", "lib/mtgjson/odd"], library.Find(["precon"], [], false).Select(x => x.Id));
         Assert.Equal(["lib/mtgjson/burn-theme"], library.Find(["precon"], [], true).Select(x => x.Id));
@@ -218,6 +215,7 @@ public sealed class DeckLibraryTests(Corpus corpus, ITestOutputHelper output) : 
         Assert.False(library.AsDeckList("lib/mtgjson/odd", corpus.Catalog).Playable);
         Assert.Null(library.AsDeckList("lib/mtgjson/none", corpus.Catalog));
         Assert.Null(library.Get("lib/../escape"));
+        Assert.Equal(["Not A Real Card"], library.Get("lib/mtgjson/odd").Unknown);
     }
 
     /// <summary>Plays as a cautious human: passes, attacks with nothing, keeps; files a bug report at a chosen prompt.</summary>

@@ -1,4 +1,4 @@
-"""Imports MTGTop8's tournament top-8 decklists into the deck library, under library/mtgtop8, in two passes.
+"""Imports MTGTop8's tournament top-8 decklists into the deck library, under the source "mtgtop8", in two passes.
 
 Usage:
   python -I tools/decklib/import_mtgtop8.py index [FORMAT ...]     every deck's archetype, event, rank and date (25 a page)

@@ -36,7 +36,7 @@ builder.Services.AddSingleton(_ =>
 builder.Services.AddSingleton(new CardCatalog(settings.AssetsRoot));
 builder.Services.AddSingleton<CardPool>();
 builder.Services.AddSingleton(new Printings(settings.AssetsRoot));
-builder.Services.AddSingleton(x => new DeckLibrary(settings.LibraryFolder, x.GetRequiredService<CardPool>()));
+builder.Services.AddSingleton(x => DeckLibrary.FromDatabase(settings.LibraryConnectionString, x.GetRequiredService<CardPool>()));
 builder.Services.AddSingleton(x => new UserDecks(settings.UserDecksFolder, x.GetRequiredService<CardPool>(), x.GetRequiredService<Printings>()) { Library = x.GetRequiredService<DeckLibrary>() });
 // The card pool is a few megabytes of JSON; compressed it's a fraction of that.
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
@@ -110,7 +110,7 @@ app.MapPost("/api/mydecks", (UserDeckInput input, UserDecks mine) => SaveDeck(mi
 app.MapPut("/api/mydecks/{id}", (string id, UserDeckInput input, UserDecks mine) => SaveDeck(mine, id, input));
 app.MapDelete("/api/mydecks/{id}", (string id, UserDecks mine) => mine.Delete(id) ? Results.NoContent() : Results.NotFound());
 // The deck library (read only), filtered by tags: ?tag=precon&tag=year:1997 (all of them), ?any=commander&any=brawl (one
-// of them), ?playable=true (only decks the engine can run every card of), ?reload=true (read the folder again).
+// of them), ?playable=true (only decks the engine can run every card of), ?reload=true (read the database again).
 app.MapGet("/api/library", (HttpRequest request, DeckLibrary library) =>
 {
     if (request.Query["reload"] == "true")

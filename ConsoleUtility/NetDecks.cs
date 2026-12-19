@@ -117,7 +117,7 @@ static class VanillaCards
     public static void Write(Glyphotype.GlobalSettings settings, string path)
     {
         using var conn = new Microsoft.Data.SqlClient.SqlConnection(MTGGlyphs.Data.CardDatabaseSettings.Current.ConnectionString);
-        var cards = Dapper.SqlMapper.Query<MTGGlyphs.Data.Card>(conn, "select * from Card where Text is null and Types is not null").ToList();
+        var cards = Dapper.SqlMapper.Query<MTGGlyphs.Data.Card>(conn, "select * from Card where InCorpus = 1 and Text is null and Types is not null").ToList();
         var lines = cards.GroupBy(x => x.Name).Select(x => x.First()).OrderBy(x => x.Name, StringComparer.Ordinal).Select(card =>
             IrJson.Serialize(new CardRules(card.Name, card.Types, [], new CardInfo(
                 card.ManaCost, card.Supertypes, card.Subtypes, card.Power, card.Toughness, card.Loyalty,

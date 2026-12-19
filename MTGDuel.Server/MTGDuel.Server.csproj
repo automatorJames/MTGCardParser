@@ -21,6 +21,9 @@
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.2.0" />
     <!-- Runs as the MTGDuel Windows service when published (Service/README.md); nothing changes under Visual Studio. -->
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.14" />
+    <!-- The deck library, in the Magic database (Decks/DeckLibrary.cs); the versions MTGGlyphs uses. -->
+    <PackageReference Include="Dapper" Version="2.1.66" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.2" />
   </ItemGroup>
 
 </Project>

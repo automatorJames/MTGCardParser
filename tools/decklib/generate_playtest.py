@@ -1,5 +1,5 @@
 """Generates playtest decks: playable, cohesive in color, and made of the cards the deck library holds least, so playtests
-put every card in the pool into play. Into library/playtest.
+put every card in the pool into play. Saved under the source "playtest".
 
 Usage: python -I tools/decklib/generate_playtest.py [--decks N] [--seed S] [--copies 2] [--only-uncovered]
 
@@ -11,15 +11,13 @@ card is used once across a run before any is used again. The decks are tagged pl
 """
 import argparse
 import collections
-import glob
 import itertools
-import json
 import os
 import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import LIBRARY, Pool, build, save  # noqa: E402
+from common import Pool, build, load_decks, save  # noqa: E402
 
 BASIC = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
 # Slots of 36 spell cards by main type (a card of two types fills the first that fits), and a curve by mana value.
@@ -30,10 +28,9 @@ CURVE = {0: 1, 1: 4, 2: 9, 3: 9, 4: 7, 5: 4, 6: 2}  # 6 = six or more
 def usage(seed):
     """How many library decks hold each card (the playtest decks of this seed, about to be made again, left out)."""
     count = collections.Counter()
-    for path in glob.glob(os.path.join(LIBRARY, "**", "*.json"), recursive=True):
-        if os.path.basename(path).startswith(f"playtest-{seed}-"):
+    for d in load_decks():
+        if d["library"] == "playtest" and d["id"].startswith(f"playtest-{seed}-"):
             continue
-        d = json.load(open(path, encoding="utf-8"))
         count.update({e["name"] for e in d["main"] + d["sideboard"]})
     return count
 

@@ -1,5 +1,5 @@
 """Imports tournament decklists from a clone of Badaro/MTGODecklistCache (MTGO, Melee, Topdeck, Manatraders) into the
-deck library, under library/<site>.
+deck library, under the source <site>.
 
 Usage: python -I tools/decklib/import_tournaments.py [cache Tournaments folder] [--quota N]
 
@@ -18,7 +18,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import LIBRARY, WORK, Pool, build, describe, save, slug  # noqa: E402
+from common import WORK, Pool, build, describe, load_decks, save, slug  # noqa: E402
 
 FORMATS = ["premodern", "pauper", "vintage", "legacy", "modern", "pioneer", "standard", "explorer", "historic", "alchemy",
            "timeless", "oldschool", "old-school", "duel-commander", "commander", "limited", "sealed", "draft", "peasant"]
@@ -48,8 +48,7 @@ def rank(result):
 
 def library_cards():
     cards = set()
-    for path in glob.glob(os.path.join(LIBRARY, "**", "*.json"), recursive=True):
-        d = json.load(open(path, encoding="utf-8"))
+    for d in load_decks():
         cards.update(e["name"] for e in d["main"] + d["sideboard"])
     return cards
 

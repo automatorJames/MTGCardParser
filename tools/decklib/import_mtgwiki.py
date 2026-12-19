@@ -1,4 +1,4 @@
-"""Imports the decklists on mtg.wiki (the Magic: The Gathering Wiki) into the deck library, under library/mtgwiki.
+"""Imports the decklists on mtg.wiki (the Magic: The Gathering Wiki) into the deck library, under the source "mtgwiki".
 
 Usage: python -I tools/decklib/import_mtgwiki.py
 
