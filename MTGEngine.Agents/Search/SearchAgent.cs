@@ -136,6 +136,28 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         return index < 0 ? null : index;
     }
 
+    /// <summary>
+    /// A dredge deck loots in its own main phase (Faithless Looting): its discards fill the graveyard with dredgers, and its draws
+    /// can be dredged. Looked ahead, the spell only looks like a card lost. What the deck holds is its owner's to know, not its order.
+    /// </summary>
+    public static int? LootForDredge(GameState state, ChooseAction action)
+    {
+        var me = action.Player;
+        var player = state.Player(me);
+        if (state.ActivePlayer != me || !state.IsMainPhase || state.Stack.Count > 0)
+            return null;
+        var dredgers = player.Library.Concat(player.Hand).Concat(player.Graveyard)
+            .Count(id => state.Object(id)?.Card.Keywords.Contains("Dredge") == true);
+        if (dredgers < 4)
+            return null;
+        var index = action.Options.FindIndex(x => x is CastSpell cast && state.Object(cast.Card)?.Card is { } card && Loots(card));
+        return index < 0 ? null : index;
+    }
+
+    /// <summary>"Draw two cards, then discard two cards": a spell that draws then discards its caster's cards.</summary>
+    static bool Loots(CardDefinition card) =>
+        card.Abilities.OfType<MTGRulesIR.Model.SpellAbility>().FirstOrDefault()?.Effect is MTGRulesIR.Model.Sequence { Steps: [MTGRulesIR.Model.Draw { Player: MTGRulesIR.Model.PlayerSelector { Kind: MTGRulesIR.Model.PlayerKind.You } }, MTGRulesIR.Model.Discard { Player: MTGRulesIR.Model.PlayerSelector { Kind: MTGRulesIR.Model.PlayerKind.You } }] };
+
     public DecisionResponse Decide(Game game, Decision decision)
     {
         var state = game.State;
@@ -157,6 +179,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 return DecisionResponse.Choose(mode);
             case ChooseAction choose when BazaarForDredge(state, choose) is { } bazaar:
                 return DecisionResponse.Choose(bazaar);
+            case ChooseAction choose when LootForDredge(state, choose) is { } loot:
+                return DecisionResponse.Choose(loot);
             case ChooseAction choose when game.CanCopy:
                 _targetPlan = null;
                 _modePlan = null;

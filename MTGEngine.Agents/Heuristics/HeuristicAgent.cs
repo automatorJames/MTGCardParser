@@ -674,6 +674,11 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return ours && state.Object(target.Object.Value) is { } evader && Characteristics.Of(state, evader) is { IsCreature: true } fast
                 ? 1 + 2 * Math.Max(0, fast.Power) + 0.1 * worth
                 : -1 - worth;
+        // Its own creature that can neither attack nor block (Pacifism on Moonveil Regent): a counter or pump on it does nothing,
+        // so any other creature of its own comes first.
+        if (!harm && ours && state.Object(target.Object.Value) is { } held && Characteristics.Of(state, held) is { IsCreature: true } heldTraits
+            && heldTraits.Cant("Attack") && heldTraits.Cant("Block"))
+            return 0.2 + 0.01 * worth;
         if (!harm)
             return ours ? 1 + worth + (combat && Fighting(state, target) ? 5 : 0) : -1 - worth;
         // One's own permanent harmed: only worth it to save it from an opponent's spell or ability aimed at it (bouncing it in response).

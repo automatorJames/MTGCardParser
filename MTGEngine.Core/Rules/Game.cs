@@ -3784,6 +3784,9 @@ public sealed partial class Game
     /// types and size) or under it (the host keeps its own), with the abilities of both; the card itself is exiled with the merge
     /// noted, and the merged creature "mutates" for the triggers that say so.
     /// </summary>
+    /// <summary>The choice a mutating card exiled under a merged permanent records: the permanent's id and zone-change count.</summary>
+    public const string MergedWith = "MergedWith";
+
     void Mutate(GameObject spell, GameObject host)
     {
         var onTop = Decide(new YesNo(spell.Controller, $"Mutate: put {spell.Card.Name} on top of {host.Card.Name}?")).Yes;
@@ -3792,7 +3795,7 @@ public sealed partial class Game
         var merged = top with { Abilities = top.Abilities.AddRange(under.Abilities), Keywords = top.Keywords.Union(under.Keywords) };
         Emit(new BecameCopy(host.Id, merged, null));
         MoveToZone(spell.Id, Zone.Exile);
-        Emit(new ChoiceRecorded(spell.Id, "MergedWith", host.Id.Value.ToString()));
+        Emit(new ChoiceRecorded(spell.Id, MergedWith, $"{host.Id.Value}:{State.Object(host.Id)?.ZoneChangeCount ?? host.ZoneChangeCount}"));
         Emit(new Mutated(host.Id, spell.Id));
     }
 
@@ -4651,6 +4654,13 @@ public sealed partial class Game
                     if (State.Object(card) is { Zone: Zone.Exile } exiled && exiled.ZoneChangeCount == changes)
                         MoveToZone(card, link.FromHand?.Contains(card) == true ? Zone.Hand : Zone.Battlefield, exiled.Owner);
             }
+
+        // A merged permanent's other cards go where it goes (Cubwarden mutated onto Stormwild Capridor dies: both are put into
+        // the graveyard). Exiled, they're exiled already.
+        if (obj.Zone == Zone.Battlefield && zone is not (Zone.Battlefield or Zone.Exile) && $"{id.Value}:{obj.ZoneChangeCount}" is var mergedKey)
+            foreach (var merged in State.PlayerIds.SelectMany(p => State.Player(p).Exile).Select(State.Object)
+                .Where(x => x is not null && x.Chosen(MergedWith) == mergedKey).ToList())
+                MoveToZone(merged.Id, zone, merged.Owner);
 
         if (zone == Zone.Battlefield)
         {
