@@ -311,7 +311,10 @@ public sealed partial class Lowerer
         Rule<G.KeywordWithAmountAndCost>((g, ctx) => new KeywordInstance(g.Keyword.ToString(), QuantityOf(g.Amount), new PayMana(g.Cost.Items.Select(SymbolText).ToList())));
 
         // Durations and phases.
-        Rule<G.DuringPhase>((g, ctx) => new DuringPhase(PhaseRefOf(g.Step, ctx) ?? new PhaseRef(ctx.TextOf(g.Step))));
+        // "during combat on your turn", "during the declare blockers step on an opponent's turn": the turn named after the step is whose it is.
+        Rule<G.DuringPhase>((g, ctx) => new DuringPhase((PhaseRefOf(g.Step, ctx) ?? new PhaseRef(ctx.TextOf(g.Step))) is var phase && g.OnYourTurn is { } turn
+            ? phase with { Whose = new PlayerSelector(turn == G.PhaseTurn.OnYourTurn ? PlayerKind.You : PlayerKind.AnyOpponent) }
+            : phase));
         Rule<G.DuringTurn>((g, ctx) => new DuringPhase(new PhaseRef("Turn", Whose: Lower(g.Turn, ctx) as Selector ?? new OpaqueSelector(ctx.TextOf(g.Turn), nameof(G.TurnOwner)))));
         Rule<G.UntilEndOfPlayersTurn>((g, ctx) => new UntilPhase((PhaseRefOf(g.Turn, ctx) ?? new PhaseRef("Turn")) with { Part = "End" }));
 

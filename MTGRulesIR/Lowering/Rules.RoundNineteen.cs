@@ -49,14 +49,9 @@ public sealed partial class Lowerer
             };
         });
         // "Cast this spell only before the combat damage step", "only after combat", "only before attackers are declared".
+        // "Cast this spell only during the declare attackers step and only if you've been attacked this step": every timing must hold.
         Rule<G.CastRestriction>((g, ctx) =>
-        {
-            if (g.Timing.Before is not { } point)
-                return Lower(g.Timing, ctx) is Timing timing ? new ActivationLimits([timing], ForCasting: true) : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.CastRestriction));
-            return PointTimingOf(point, ctx) is { } before
-                ? new ActivationLimits([before], ForCasting: true)
-                : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.CastRestriction));
-        });
+            TimingsOf(g.Timings, ctx) is { } timings ? new ActivationLimits(timings, ForCasting: true) : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.CastRestriction)));
         // "As long as black is the most common color among all permanents or is tied for most common".
         Rule<G.ColorIsMostCommon>((g, ctx) => new MostCommonColor(g.Color.ToString()));
     }

@@ -29,8 +29,6 @@ public sealed partial class Lowerer
         });
         Rule<G.PowerToughnessBox>((g, ctx) =>
             Lower(g.Stats, ctx) is StatsMod stats ? new StatsLine(stats.Power, stats.Toughness) : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.PowerToughnessBox)));
-        Rule<G.CastRestriction>((g, ctx) =>
-            Lower(g.Timing, ctx) is Timing timing ? new ActivationLimits([timing], ForCasting: true) : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.CastRestriction)));
         Rule<G.CompoundTrigger>((g, ctx) =>
             new TriggeredAbility(new EitherEvent([LowerAs<Event>(g.First, ctx), LowerAs<Event>(g.Second, ctx)]), LowerAs<Effect>(g.Effect, ctx)));
         Rule<G.DurationFirstRule>((g, ctx) => new Lasting(LowerAs<Effect>(g.Effect, ctx), DurationOf(Lower(g.Duration, ctx))));

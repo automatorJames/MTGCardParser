@@ -502,6 +502,35 @@ public sealed partial class Lowerer
             _ => null,
         };
 
+    /// <summary>
+    /// An activation or cast restriction's timings, each of which must hold: "during your turn, before attackers are declared" (a
+    /// TurnWindow) is two, "during the declare attackers step and only if you've been attacked this step" a list. Null when one
+    /// doesn't lower. A list joined by "or" needs only one to hold: conditions become one condition that either holds, and
+    /// other timings ("before combat or during combat before blockers are declared") don't lower.
+    /// </summary>
+    List<Timing> TimingsOf(object timings, LoweringContext ctx)
+    {
+        if (timings is OneOfBase oneOf && oneOf.GetResolvedValue() is G.TurnWindow window)
+            return PhaseRefOf(window.During, ctx) is { } during && PointTimingOf(window.Before, ctx) is { } before ? [new Timing(nameof(TimingKind.During), during), before] : null;
+        var lowered = LowerAll(timings, ctx).Select(x => x as Timing).ToList();
+        if (lowered.Count == 0 || lowered.Any(x => x is null))
+            return null;
+        // "only if this land entered this turn or if you control a basic land": either condition, one timing.
+        if (timings is OneOfBase { } list && list.GetResolvedValue() is Glyph { } many && Lowerer.IsWrapper(many.GetType()) && JoinedByOr(many, ctx))
+            return lowered.All(x => x is { Kind: "If", If: not null }) ? [new Timing("If", If: new Or([.. lowered.Select(x => x.If)]))] : null;
+        return lowered;
+    }
+
+    /// <summary>Whether a list's items are joined by "or": its text with each item's taken out.</summary>
+    bool JoinedByOr(Glyph list, LoweringContext ctx)
+    {
+        var rest = ctx.TextOf(list) ?? "";
+        foreach (var item in WrappedItems(list))
+            if (ctx.TextOf(item) is { Length: > 0 } text && rest.IndexOf(text, StringComparison.Ordinal) is var at and >= 0)
+                rest = rest[..at] + " | " + rest[(at + text.Length)..];
+        return System.Text.RegularExpressions.Regex.IsMatch(rest, @"\bor\b");
+    }
+
     /// <summary>"before attackers are declared", "after combat": a timing up to, or from, a point in the turn (whose turn doesn't matter: the point is the step); null when the point isn't one the engine knows.</summary>
     Timing PointTimingOf(G.BeforePoint point, LoweringContext ctx) =>
         (point.Point.GetResolvedValue() switch

@@ -180,11 +180,8 @@ public sealed partial class Lowerer
         Rule<G.EnchantPermanent>((g, ctx) =>
             new EnchantAbility(new ObjectSelector(Quantifier.Any, FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.With, g.CardOutsideBattlefield]))));
 
-        // "during your turn, before attackers are declared" (a TurnWindow) is two timings, both of which must hold.
         Rule<G.ActivationRestriction>((g, ctx) =>
-            (g.Timings.GetResolvedValue() is G.TurnWindow window
-                ? [PhaseRefOf(window.During, ctx) is { } during ? new Timing(nameof(TimingKind.During), during) : null, PointTimingOf(window.Before, ctx)]
-                : LowerAll(g.Timings, ctx).Select(x => x as Timing).ToList()) is var timings && timings.All(x => x is not null)
+            TimingsOf(g.Timings, ctx) is { } timings
                 ? new ActivationLimits(timings)
                 : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.ActivationRestriction)));
 
