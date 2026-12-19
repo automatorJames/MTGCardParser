@@ -60,8 +60,6 @@ var registry = app.Services.GetRequiredService<MatchRegistry>();
 app.Lifetime.ApplicationStarted.Register(() => Task.Run(() =>
 {
     app.Services.GetRequiredService<DeckCatalog>();
-    // The saved decks' summaries, so the setup screen's first deck list doesn't wait for the card pool and every deck's check.
-    app.Services.GetRequiredService<UserDecks>().All();
     if (registry.Restore() is > 0 and var resumed)
         Console.WriteLine($"Resumed {resumed} match{(resumed == 1 ? "" : "es")} from {settings.MatchesFolder}");
     // A resumed playtest is played as before: by its external playtester, seeing what its seat may see.
@@ -73,6 +71,9 @@ app.Lifetime.ApplicationStarted.Register(() => Task.Run(() =>
                 human.Stops.Settings = human.Stops.Settings with { AutoPassOwnSpells = false };
             assistantRegistry.For(resumedMatch.Id, seat).Playtest("external");
         }
+    // The saved decks' summaries, after the matches are back: building the card pool and checking every deck takes several
+    // seconds, which the setup screen's first deck list would otherwise wait for.
+    app.Services.GetRequiredService<UserDecks>().All();
 }));
 app.Lifetime.ApplicationStopping.Register(registry.FlushAll);
 
