@@ -932,6 +932,19 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         && (obj.Blocking is not null || obj.Attacking && state.Battlefield.Any(x => x.Blocks(obj.Id)));
 
     /// <summary>What a target is worth to whoever has it: a creature by the evaluation, a land less than other permanents, a spell on the stack a little.</summary>
+    /// <summary>The most mana one tap of a land's mana abilities makes ("add three mana of any one color": 3); 1 where it says no more.</summary>
+    static int LandMana(IEnumerable<Ability> abilities)
+    {
+        static int Count(ManaOption option) => option switch
+        {
+            ManaChoice { Count: Fixed { Value: var n } } => n,
+            ManaAmount { Symbols: var symbols, Count: null } => symbols.Count,
+            ManaAmount { Symbols: var symbols, Count: Fixed { Value: var times } } => symbols.Count * times,
+            _ => 1,
+        };
+        return abilities.OfType<ActivatedAbility>().Select(a => a.Effect).OfType<AddMana>().SelectMany(m => m.Options ?? []).Select(Count).DefaultIfEmpty(1).Max();
+    }
+
     static double Worth(GameState state, TargetRef target, bool discarding = false)
     {
         if (target.IsPlayer)
@@ -955,7 +968,9 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (traits.Types.Contains("Land"))
         {
             var lands = state.Battlefield.Count(x => x.Controller == obj.Controller && x.Card.IsLand);
-            return discarding && lands <= 5 ? 1.6 : 0.8;
+            // By the mana it makes: Lotus Field's three is kept over a Pathway's one (Search sacrificed both its Lotus Fields
+            // to the second one's "sacrifice two lands").
+            return (discarding && lands <= 5 ? 1.6 : 0.8) * LandMana(traits.Abilities);
         }
         var value = 1 + 0.25 * obj.Card.ManaCost.ManaValue;
         // Permanents that draw when put into a graveyard (Chromatic Star, Ichor Wellspring) are preferred sacrifice fodder.

@@ -11,14 +11,14 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~~938~~ | ~~r981~~ | ~~A trigger not about itself that acts on "this" (+1/+1 counters, untap, animate, grant) still affects a new object after the source blinked (rule 400.7); the guard is read only by Pump and BecomesAspect | `Resolver.Objects` `case Self` returns nothing once the source has left; activated abilities record the source's zone-change count~~ | done r991 (triggers; activated abilities still don't record the count) |
 | ~~184~~ | ~~r926~~ | ~~The bot keeps its last land for a graveyard card only for plain-mana flashback; unearth, disturb, escape, embalm, retrace, scavenge and jump-start are missed~~ | done r990 |
 | ~~65~~ | ~~r946~~ | ~~Token ability text: only Treasure, Food and Clue are noted; Blood, Lander, Mutagen, Gold and Shard show effect kinds~~ | done r992 |
-| 59 | r920 | An activated ability under a flavor word gets no printed text | `CardDefinition.cs` ~428: use the recursive `Unlabeled` |
-| 52 | r963/968 | Override lines skip the InterveningIf pass, so their triggers have no `If`; 11 of them are `Sequence[Conditional, …]`, which `Game.InterveningIf` also rejects | `CorpusLowering.cs` ~226: run `InterveningIf.Restore` and `TokenAbilities.Restore` on overrides |
+| ~~59~~ | ~~r920~~ | ~~An activated ability under a flavor word gets no printed text~~ | done r994 |
+| ~~52~~ | ~~r963/968~~ | ~~Override lines skip the InterveningIf pass, so their triggers have no `If`; 11 of them are `Sequence[Conditional, …]`, which `Game.InterveningIf` also rejects~~ | done r994 (InterveningIf on override lines; TokenAbilities on overrides still open) |
 | 37 | r936 | The Skirk Prospector stop only knows sacrifice-another costs; tap-another, discard, mill and exile mana costs still auto-pass | a ManaPayment "spendable" check used by `Stops.ManaOnlyByHand` |
 | 37 | r982 | As-enters choices other than single card name, color or creature type (opponent, basic land type, odd/even, card type, number) run after entry | `Game.MoveToZone`: every as-enters choice before entry |
 | ~~23~~ | ~~r902~~ | ~~`Restraint.Pointless` lets the bot pay life for mana that just empties ("{T}, pay 1 life: add …")~~ | done r990 |
 | 22 | r929 | "Sacrifice it unless you pay …" on entering: `ArrivesToDie` only handles paying total power | check whether the unless-payment can be paid at all |
 | ~35 | r918/944/946/947/963/965/971 | Mana sources auto-pay misses (counter removal for a single color, "for each" filters, depletion lands, any-color sacrifice, pay-life without a tap, Gilded Goose-like costs) | one general branch in `ManaPayment.CostlySources`/`FilterSources`/`Sources` |
-| 10 | r963/968 | `InterveningIf.Lift` doesn't unwrap FlavorAbility | add the case |
+| ~~10~~ | ~~r963/968~~ | ~~`InterveningIf.Lift` doesn't unwrap FlavorAbility~~ | done r994 |
 | 8 | r899 | Picks from exile are taken silently (first N) | `Resolver.ForEffect`: every zone but the library is the player's choice |
 | 7 | r900 | The bot may sacrifice a damage sweeper that hits nothing of theirs | `Pointless`: any "each" harm effect |
 | 7 | r931 | "Can't be blocked except by three or more" offers a lone blocker, then drops it | `Game.DeclareBlockers` |
@@ -39,6 +39,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 
 ## Done
 
+- r994: flavor-word activated abilities read as their line (recursive `Unlabeled`); `InterveningIf.Restore` runs on override lines and lifts under flavor words (62 cards, Ana Sanctuary and the Sanctuary cycle, Colfenor's Urn, Spider-Man 2099 …).
+- r993: `DamageSourceIt` lowers "it deals N damage instead" with the card as the source (14 cards); `BoundStatics` also joins an unbound "those creatures" after a targeting ability (Saiba Trespassers).
 - r992: `PredefinedTokens` registers each activated ability's reminder text (Blood, Lander, Mutagen, Gold, Shard, Map, Heartwood, Mutavault).
 - r991: `Resolver.Objects` `Self` is empty for a source that blinked before its trigger resolved (confirmed with Skyknight Squire); damage it deals still comes from it.
 - r990: `HoldLastLand` reads every graveyard keyword's cost (and retrace-style casts at the card's own cost, and graveyard abilities' mana); `Pointless` stops standalone pay-life mana (Mana Confluence and the like).

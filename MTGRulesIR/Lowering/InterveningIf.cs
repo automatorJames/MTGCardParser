@@ -25,6 +25,8 @@ public static class InterveningIf
     static Ability Lift(Ability ability) => ability switch
     {
         LabeledAbility labeled => labeled with { Ability = Lift(labeled.Ability) },
+        // Under a flavor word as under an ability word ("cold breath — when …, if …").
+        FlavorAbility flavor => flavor with { Ability = Lift(flavor.Ability) },
         TriggeredAbility { If: null, Effect: Conditional { Else: null } only } triggered => triggered with { If = only.If },
         TriggeredAbility { If: null, Effect: Sequence { Steps: [Conditional { Else: null } first, ..] } } triggered => triggered with { If = first.If },
         _ => ability,

@@ -425,7 +425,7 @@ public sealed record CardDefinition(
         // (With "activate only if an opponent controls more lands than you", "activate only as an instant" on the line too: Weathered Wayfarer, Lion's Eye Diamond.)
         // (Under an ability word, "threshold — {u}, {t}, sacrifice this land: …": Cephalid Coliseum. A reminder read as an effect
         // line after the ability, "{4}, {t}: surveil 1. (… you may put it into your graveyard.)": Sinister Hideout.)
-        static Ability Unlabeled(Ability ability) => ability is LabeledAbility { Ability: var inner } ? inner : ability;
+        // (Under a flavor word too, "cold breath — {2}, {t}: …": the recursive Unlabeled below.)
         var printed = lines.Where(x => !string.IsNullOrWhiteSpace(x.Text) && x.Abilities.Count > 0 && Unlabeled(x.Abilities[0]) is ActivatedAbility or LoyaltyAbility
                 // (And "this ability costs {1} less to activate for each legendary creature you control" after it: Boseiju, Who Endures.)
                 // (And the lasting triggers it sets up, split off as lines of their own: Acidic Dagger's "{4}, {t}: whenever target

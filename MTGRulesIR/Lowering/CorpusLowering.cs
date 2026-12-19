@@ -232,6 +232,8 @@ public sealed class CorpusLowering
         if (_overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written))
         {
             abilities = QuotedLimits.Restore(written.Abilities.ToList(), line.SourceText.FormattedText);
+            // A written line's "whenever …, if …" is an intervening if as a lowered one's is.
+            abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
             fromReminders = [];
         }
         // Reminder text restates rules the engine has: what of it stayed opaque or open is nothing the line lacks.
