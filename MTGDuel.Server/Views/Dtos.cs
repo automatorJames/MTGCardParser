@@ -83,6 +83,10 @@ public sealed record ObjectView(
     IReadOnlyList<int> Holding = null,
     IReadOnlyList<bool> Doors = null,
     TargetView AttackTarget = null,
+    // What it can't do now, or must, as a player reads it ("Can't attack", "Can't be blocked"): marked on the card.
+    IReadOnlyList<string> Limits = null,
+    // It has lost all its abilities (Unable to Scream): its text is greyed out.
+    bool LostAbilities = false,
     // An emblem's ability as printed, shown beside its player (it has no card to look up).
     string Text = null);
 

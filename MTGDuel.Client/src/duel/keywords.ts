@@ -9,5 +9,23 @@ export function gainedKeywords(keywords: string[] | undefined, oracleText: strin
     const kw = k.toLowerCase()
     return lines.some((l) => l.startsWith(kw) || l.split(/[,;]/).some((part) => part.trim().startsWith(kw)))
   }
-  return keywords.filter((k) => !printed(k))
+  return keywords.filter((k) => !printed(k) && !offBattlefield(k))
+}
+
+/**
+ * Keywords that only work from another zone (cycling from the hand, flashback from the graveyard): nothing to mark on a
+ * permanent. The engine names them as kinds ("Typecycling" for Forestcycling), so the printed line doesn't match them.
+ */
+const OFF_BATTLEFIELD = new Set([
+  'cycling', 'typecycling', 'landcycling', 'basic landcycling', 'flashback', 'madness', 'ninjutsu', 'commander ninjutsu', 'evoke',
+  'kicker', 'multikicker', 'buyback', 'entwine', 'escape', 'unearth', 'embalm', 'eternalize', 'encore', 'retrace', 'jump-start',
+  'aftermath', 'disturb', 'blitz', 'dash', 'prowl', 'spectacle', 'surge', 'emerge', 'foretell', 'plot', 'mutate', 'morph',
+  'megamorph', 'disguise', 'suspend', 'transmute', 'channel', 'scavenge', 'bestow', 'overload', 'replicate', 'splice', 'cleave',
+  'casualty', 'conspire', 'offering', 'awaken', 'squad', 'craft', 'harmonize', 'mayhem', 'warp', 'sneak', 'web-slinging',
+  'freerunning', 'impending', 'miracle', 'recover', 'forecast', 'reinforce', 'bloodrush', 'dredge', 'transfigure',
+])
+
+function offBattlefield(keyword: string) {
+  const kw = keyword.toLowerCase()
+  return [...OFF_BATTLEFIELD].some((k) => kw === k || kw.startsWith(`${k} `))
 }

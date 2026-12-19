@@ -172,6 +172,8 @@ public static class ViewProjector
             Holding: obj.Zone == Zone.Battlefield ? Holding(state, obj) : null,
             Doors: obj.Zone == Zone.Battlefield ? Doors(obj) : null,
             AttackTarget: obj.Attacking && Game.AttackTargetOf(state, obj) is { } at ? Target(at) : null,
+            Limits: obj.Zone == Zone.Battlefield && traits is not null ? Limits(state, obj, traits) : null,
+            LostAbilities: obj.Zone == Zone.Battlefield && traits?.LostAbilities == true,
             Text: obj.Zone == Zone.Command ? obj.Chosen(Interpreter.EmblemTextKey) : null);
     }
 
@@ -188,6 +190,33 @@ public static class ViewProjector
             .Select(x => x.Card.Value)
             .ToList();
         return held.Count > 0 ? held : null;
+    }
+
+    /// <summary>The engine's restrictions a player would want marked on a permanent, as they read.</summary>
+    static readonly (string Code, string Label)[] _limitLabels =
+    [
+        ("Attack", "Can't attack"), ("Block", "Can't block"), ("BeBlocked", "Can't be blocked"), ("MustAttack", "Attacks each combat"),
+        ("MustBlock", "Blocks each combat"), ("Activate", "Can't activate"), ("ActivateNonMana", "Can't activate"), ("AssignCombatDamage", "Deals no combat damage"),
+        ("BeTargeted", "Can't be targeted"), ("BeSacrificed", "Can't be sacrificed"), ("BeRegenerated", "Can't be regenerated"), ("CrewVehicles", "Can't crew"),
+    ];
+
+    /// <summary>
+    /// What a permanent can't do now, or must ("Can't attack" while Patchwork Beastie lacks delirium, "Can't block" under
+    /// Pacifism), for the card to show plainly; null when nothing applies.
+    /// </summary>
+    static List<string> Limits(GameState state, GameObject obj, Characteristics traits)
+    {
+        var codes = new HashSet<string>(traits.Restrictions);
+        try
+        {
+            codes.UnionWith(Game.CombatLimitsOf(state, obj, traits));
+        }
+        catch (Exception)
+        {
+            // A view never stops the game: a condition that can't be judged here just isn't marked.
+        }
+        var labels = _limitLabels.Where(x => codes.Contains(x.Code)).Select(x => x.Label).Distinct().ToList();
+        return labels.Count > 0 ? labels : null;
     }
 
     static List<string> Order(IEnumerable<string> values) => values?.Order(StringComparer.Ordinal).ToList() ?? [];

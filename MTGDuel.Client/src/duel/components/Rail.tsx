@@ -135,6 +135,8 @@ function LiveFacts({ object }: { object: ObjectView }) {
   if (object.damage) facts.push(`${object.damage} damage`)
   for (const [kind, n] of Object.entries(object.counters ?? {})) if (n) facts.push(`${n} ${kind} counter${n === 1 ? '' : 's'}`)
   if (object.keywords?.length) facts.push(object.keywords.join(', '))
+  if (object.lostAbilities) facts.push('has lost all its abilities')
+  for (const limit of object.limits ?? []) facts.push(limit)
   if (object.skipped?.length) facts.push(`engine skipped: ${object.skipped.join(', ')}`)
   if (facts.length === 0) return null
   return <div className="preview-facts">{facts.map((f) => <div key={f}>{f}</div>)}</div>

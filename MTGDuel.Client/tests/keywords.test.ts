@@ -22,3 +22,9 @@ test('nothing is marked off the battlefield or without printed text', () => {
   assert.deepEqual(gainedKeywords(['Haste'], 'Flying', 'Hand'), [])
   assert.deepEqual(gainedKeywords(['Haste'], undefined, 'Battlefield'), [])
 })
+
+test('keywords that work only from another zone are not marked on a permanent', () => {
+  // Slavering Branchsnapper: the engine calls Forestcycling "Typecycling".
+  assert.deepEqual(gainedKeywords(['Trample', 'Typecycling'], 'Trample\nForestcycling {2}', 'Battlefield'), [])
+  assert.deepEqual(gainedKeywords(['Flashback {1}{R}', 'Haste'], 'Flying', 'Battlefield'), ['Haste'])
+})

@@ -514,6 +514,26 @@ public sealed partial class Game
     }
 
     /// <summary>Whether a condition reads the attackers declared this combat ("unless at least two other creatures attack").</summary>
+    /// <summary>
+    /// The combat limits on a permanent as the game stands, for a screen to mark on it: "Attack" or "Block" when it can't (a
+    /// standing restriction, or a rule of its own whose condition holds now, as Patchwork Beastie's without delirium), and
+    /// "BeBlocked" when it can't be blocked. Rules about whom it may attack or block, or about the attackers of this combat,
+    /// aren't judged here.
+    /// </summary>
+    public static IReadOnlyList<string> CombatLimitsOf(GameState state, GameObject obj, Characteristics traits)
+    {
+        var limits = new List<string>();
+        if (!traits.IsCreature)
+            return limits;
+        foreach (var action in (string[])["Attack", "Block", "BeBlocked"])
+            if (traits.Cant(action) || traits.Rules.Any(r => r.Cant == action && r.Modifiers is not { Count: > 0 } && r.By is null && r.Recipient is null && !AboutThisCombat(r.If) && Holds(r)))
+                limits.Add(action);
+        return limits;
+
+        bool Holds(CombatRule rule) =>
+            rule.If is null || Conditions.Evaluate(rule.If, EffectContext.Snapshot(state, rule.Controller, rule.Source) with { Subject = TargetRef.Of(obj.Id), Last = [TargetRef.Of(obj.Id)] }) == true;
+    }
+
     static bool AboutThisCombat(Condition condition) =>
         condition is not null && MTGRulesIR.Lowering.NodeWalker.Nodes(condition).OfType<Happened>().Any(x => x.Span == "ThisCombat");
 

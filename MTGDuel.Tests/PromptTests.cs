@@ -728,4 +728,22 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Contains("2/*", board);
         Assert.DoesNotContain("2/ ", board);
     }
+
+    // Playtest report (2026-12-18): Patchwork Beastie can't attack or block without delirium, and the card didn't show it.
+    [Fact]
+    public void A_permanent_shows_the_combat_limits_that_hold_on_it_now()
+    {
+        var island = corpus.Catalog.Definition("Island");
+        var deck = new Deck("A", Enumerable.Repeat(island, 30).ToImmutableList());
+        var game = Game.Start([deck, deck], [new PassiveAgent(), new PassiveAgent()], 3);
+        var beastie = Put(game, corpus.Catalog.Definition("Patchwork Beastie"), Zone.Battlefield);
+        var context = new ViewProjector.Context("m", 1, id => id.Value, _ => new ClockView(0, false), new Dictionary<ObjectId, List<string>>());
+        var limits = ViewProjector.Project(game.State, P0, context).Objects.Single(x => x.Id == beastie.Value).Limits;
+        Assert.Equal(["Can't attack", "Can't block"], limits);
+        Assert.False(ViewProjector.Project(game.State, P0, context).Objects.Single(x => x.Id == beastie.Value).LostAbilities);
+        // Negative case: with delirium (four card types in the graveyard) nothing is marked.
+        foreach (var name in new[] { "Island", "Grizzly Bears", "Shock", "Divination" })
+            Put(game, corpus.Catalog.Definition(name), Zone.Graveyard);
+        Assert.Null(ViewProjector.Project(game.State, P0, context).Objects.Single(x => x.Id == beastie.Value).Limits);
+    }
 }

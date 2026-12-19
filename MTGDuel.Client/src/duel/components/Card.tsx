@@ -89,6 +89,11 @@ export const Card = memo(function Card({ object, cardName, width, highlight, onC
       </div>
       {object ? <Badges object={object} /> : null}
       {object && !compact ? <Gained object={object} face={face} /> : null}
+      {object?.limits?.length && !compact ? (
+        <div className="card-limits" title={object.limits.join(', ')}>
+          {object.limits.map((x) => <span key={x} className="limit">{x}</span>)}
+        </div>
+      ) : null}
       {highlight === 'source' ? <div className="card-source-tag">this</div> : null}
     </div>
   )
@@ -137,9 +142,11 @@ function TextBox({ face, object }: { face: CardFace | undefined; object?: Object
     }
   }, [text, face?.flavorText])
   const pip = basicPip(face)
-  if (pip) return <div className="card-text card-text-pip"><ManaSymbol symbol={pip} /></div>
+  // A permanent that lost all its abilities (Unable to Scream) is as good as vanilla: its text is greyed out.
+  const lost = object?.lostAbilities ? ' lost-abilities' : ''
+  if (pip) return <div className={`card-text card-text-pip${lost}`}><ManaSymbol symbol={pip} /></div>
   return (
-    <div className="card-text" ref={box}>
+    <div className={`card-text${lost}`} ref={box} title={lost ? 'It has lost all its abilities' : undefined}>
       <RulesText text={text} flavor={face?.flavorText} />
     </div>
   )

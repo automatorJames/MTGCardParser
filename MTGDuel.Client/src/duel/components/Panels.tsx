@@ -22,16 +22,41 @@ export function LogPanel() {
   const ask = useDuel((s) => (s.status?.debug ?? false) && !!actions.transport.assistantSend)
   const end = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
-  // Clicking a line copies its text; it's marked a moment.
-  const [copied, setCopied] = useState<number | null>(null)
-  const copy = (line: LogLine) => {
-    void navigator.clipboard?.writeText(line.text).then(() => {
-      setCopied(line.index)
-      window.setTimeout(() => setCopied((x) => (x === line.index ? null : x)), 1200)
-    })
-  }
+  // Clicking a line copies its text; dragging across lines marks them as it goes and copies them all on release, one
+  // line each. What was copied is marked a moment.
+  const [copied, setCopied] = useState<number[]>([])
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null)
   const wanted = query.trim().toLowerCase()
   const lines = wanted ? log.filter((x) => x.text.toLowerCase().includes(wanted)) : log
+  const span = (d: { from: number; to: number }) => {
+    const a = lines.findIndex((x) => x.index === d.from)
+    const b = lines.findIndex((x) => x.index === d.to)
+    return a < 0 || b < 0 ? [] : lines.slice(Math.min(a, b), Math.max(a, b) + 1)
+  }
+  const dragged = new Set(drag ? span(drag).map((x) => x.index) : [])
+  const copy = (picked: LogLine[]) => {
+    if (picked.length === 0) return
+    const marks = picked.map((x) => x.index)
+    void navigator.clipboard?.writeText(picked.map((x) => x.text).join('\n')).then(() => {
+      setCopied(marks)
+      window.setTimeout(() => setCopied((x) => (x === marks ? [] : x)), 1200)
+    })
+  }
+  const latest = useRef(drag)
+  latest.current = drag
+  const spanOf = useRef(span)
+  spanOf.current = span
+  useEffect(() => {
+    if (!drag) return
+    const up = () => {
+      const d = latest.current
+      setDrag(null)
+      if (d) copy(spanOf.current(d))
+    }
+    window.addEventListener('mouseup', up)
+    return () => window.removeEventListener('mouseup', up)
+    // Listening from the press until the release; the latest range is read through the refs.
+  }, [drag != null])
   const cardNames = useMemo(() => [...new Set(log.flatMap((x) => x.cards ?? []))].sort(), [log])
   const opponents = (players ?? []).filter((p) => p.id !== viewer).map((p) => p.name)
   // Braces: scrollIntoView returns a promise in newer browsers, and an effect may only return a cleanup function.
@@ -47,11 +72,12 @@ export function LogPanel() {
         {wanted ? <span className="hint">{lines.length} of {log.length}</span> : null}
       </div>
       <div className="log-lines" onMouseLeave={() => actions.snapTo(null)}>
-        {copied != null ? <div className="log-copied" role="status">Copied</div> : null}
+        {copied.length > 0 ? <div className="log-copied" role="status">Copied{copied.length > 1 ? ` ${copied.length} lines` : ''}</div> : null}
         {lines.map((line) => (
-          <div key={line.index} className={`log-line log-${line.kind}${copied === line.index ? ' copied' : ''}`}
-            title={copied === line.index ? 'Copied' : 'Click to copy'} onClick={() => copy(line)}
-            onMouseEnter={() => { actions.snapTo(line); if (line.objects?.length) actions.hover({ object: line.objects[0] }) }}
+          <div key={line.index} className={`log-line log-${line.kind}${copied.includes(line.index) ? ' copied' : ''}${dragged.has(line.index) ? ' dragged' : ''}`}
+            title={copied.includes(line.index) ? 'Copied' : 'Click to copy; drag across lines to copy them all'}
+            onMouseDown={(e) => { if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button'))) return; e.preventDefault(); setDrag({ from: line.index, to: line.index }) }}
+            onMouseEnter={() => { if (drag) setDrag({ ...drag, to: line.index }); actions.snapTo(line); if (line.objects?.length) actions.hover({ object: line.objects[0] }) }}
             onMouseLeave={() => actions.hover(null)}>
             {line.kind === 'turn' ? <b>{line.text}</b> : <LogText line={line} opponents={opponents} />}
             {ask ? (

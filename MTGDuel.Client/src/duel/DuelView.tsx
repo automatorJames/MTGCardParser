@@ -309,6 +309,8 @@ function useHotkeys() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       // Keys in a dialog (the bug report) are the dialog's.
       if (e.target instanceof Element && e.target.closest('.modal')) return
+      // The numpad's + passes until the turn ends, as Ctrl+Enter does.
+      if (e.code === 'NumpadAdd' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); actions.passUntil('UntilNextTurn'); return }
       switch (e.key) {
         case 'F2': e.preventDefault(); actions.pass(); break
         case 'F4': e.preventDefault(); actions.passUntil('UntilNextTurn'); break

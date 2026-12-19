@@ -80,6 +80,10 @@ export interface ObjectView {
   holding?: number[] | null
   /** A Room on the battlefield: whether its first door, then its second, is unlocked. */
   doors?: boolean[] | null
+  /** What it can't do now, or must ("Can't attack", "Can't be blocked"): marked on the card. */
+  limits?: string[] | null
+  /** It has lost all its abilities: its text is greyed out. */
+  lostAbilities?: boolean
   /** An emblem's ability as printed (it has no card to look up). */
   text?: string | null
 }
