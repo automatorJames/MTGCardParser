@@ -728,4 +728,93 @@ public enum CreatureType
 
     Estrid,
 
+    [RegexPattern("time lord", "time lords")]
+    TimeLord,
+
+    [RegexPattern("spy", "spies")]
+    Spy,
+
+    Officer,
+
+    Gamma,
+
+    Kree,
+
+    Klingon,
+
+    Sphere,
+
+    Inhuman,
+
+    Borg,
+
+    Bobblehead,
+
+    Utrom,
+
+    Vulcan,
+
+    Planet,
+
+    Skrull,
+
+    Bison,
+
+    Seal,
+
+    Lemur,
+
+    Hedgehog,
+
+    Eternal,
+
+    [RegexPattern("pony", "ponies")]
+    Pony,
+
+    Lobster,
+
+    Infinity,
+
+    Gorn,
+
+    Xindi,
+
+    Vorta,
+
+    Tosk,
+
+    Tholian,
+
+    Tellarite,
+
+    Talosian,
+
+    [RegexPattern("shi'ar")]
+    ShiAr,
+
+    [RegexPattern("platypus", "platypuses")]
+    Platypus,
+
+    Orion,
+
+    Mime,
+
+    Lanthanite,
+
+    Kelpien,
+
+    Kangaroo,
+
+    Giraffe,
+
+    Echidna,
+
+    Designer,
+
+    Cyborg,
+
+    Caitian,
+
+    Andorian,
+
 }
