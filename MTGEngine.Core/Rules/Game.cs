@@ -1188,7 +1188,9 @@ public sealed partial class Game
                     if (ability.While is { } condition && Conditions.Evaluate(condition, ctx) != true)
                         continue;
                     if (Resolver.Players(cantPlay.Player, ctx).Contains(player))
-                        yield return new PlayRestriction(player, cantPlay.Verb, cantPlay.What, source.Id, source.Controller, null, cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true }, cantPlay.MoreThan, cantPlay.OrActivate);
+                        yield return new PlayRestriction(player, cantPlay.Verb, cantPlay.What, source.Id, source.Controller, null,
+                            cantPlay.OrActivate is not null and not AbilitiesOf { Sources: not null } and not AbilitiesOf { NonMana: true },
+                            cantPlay.MoreThan, cantPlay.OrActivate, (cantPlay.Player as PlayerSelector)?.Binding);
                 }
             }
     }
@@ -1219,12 +1221,15 @@ public sealed partial class Game
         {
             if (restriction.Verb is not ("Cast" or "Play") || restriction.Verb == "Cast" && card.Card.IsLand)
                 continue;
-            if (restriction.MoreThan is { } most)
-            {
-                var ctx = new EffectContext(this, restriction.Controller, restriction.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
-                if (State.ThisTurnEventList.OfType<SpellCast>().Count(x => x.Item.Controller == player) < (Quantities.Evaluate(most, ctx) ?? 1))
-                    continue;
-            }
+            // Lavinia's "lands that player controls" refers to the particular opponent trying to cast the spell.
+            var bindings = restriction.PlayerBinding is { } binding
+                ? new Dictionary<string, ImmutableList<TargetRef>> { [binding] = [TargetRef.Of(player)] }
+                : null;
+            var readFor = new EffectContext(this, restriction.Controller, restriction.Source,
+                new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), Bindings: bindings);
+            if (restriction.MoreThan is { } most
+                && State.ThisTurnEventList.OfType<SpellCast>().Count(x => x.Item.Controller == player) < (Quantities.Evaluate(most, readFor) ?? 1))
+                continue;
             // "You can't play lands or cast spells from your hand", "they can't play cards from their hand": only cards where it says.
             if (restriction.What is ObjectSelector { Filter.Zone: { Zone: { } fromName } } && Enum.TryParse<Zone>(fromName, out var from) && card.Zone != from)
                 continue;
@@ -1232,7 +1237,6 @@ public sealed partial class Game
             var asCast = card with { Zone = card.Card.IsLand ? Zone.Battlefield : Zone.Stack, Controller = player, CastWith = (card.CastWith ?? []).Add("From" + card.Zone) };
             // "Players can't cast spells with the same name as the exiled card", "… as a nontoken permanent": what the
             // name is compared with is read for the restriction's source, so the filter is matched with a context of its own.
-            var readFor = new EffectContext(this, restriction.Controller, restriction.Source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
             // ("Cards": any card, as the land or spell it's played as.)
             if (restriction.What is not ObjectSelector { Filter: var filter }
                 || Filters.Matches(State, filter with { Zone = null, Kinds = filter.Kinds?.Where(k => k is not { Value: "Card", Vocabulary: "ObjectKind" }).ToList() is { Count: > 0 } kinds ? kinds : null },

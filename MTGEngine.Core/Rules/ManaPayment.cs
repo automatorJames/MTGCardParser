@@ -750,6 +750,21 @@ public static class ManaPayment
                     continue;
                 if (!isPlain)
                 {
+                    // "Pay 1 life: add {c}. Activate only once each turn" (Kozilek's Translator).
+                    // The ability has no tap cost, so it also pays while tapped or summoning sick.
+                    if (ability.Costs is [ActionCost { Action: PayCost { Cost: PayLife { Amount: Fixed { Value: > 0 and var payment } } } }]
+                        && ability.Effect is AddMana { Options: [var lifeOption] }
+                        && index + 1 < traits.Abilities.Count
+                        && traits.Abilities[index + 1] is ActivationLimits { Timings: [{ Kind: nameof(TimingKind.OnceEachTurn) }] }
+                        && !(index + 2 < traits.Abilities.Count && traits.Abilities[index + 2] is StaticAbility { Effect: ManaRestriction })
+                        && state.Activations.GetValueOrDefault($"{obj.Id}:{index}") == 0
+                        && CanPayLife(state, player, payment)
+                        && StaticMana(lifeOption) is { Colors: not null } lifeMade)
+                    {
+                        yield return new Source(obj.Id, [.. lifeMade.Colors], lifeMade.Amount, obj.Card.Supertypes.Contains("Snow"),
+                            Mixed: lifeMade.Mixed, LifeCost: payment, AbilityIndex: index, Untapped: true, Animated: traits.IsCreature);
+                        break;
+                    }
                     // "Put a -0/-1 counter on this creature: add {g}. Activate only once each turn" (Wall of Roots): tapped or not,
                     // once a turn, and not the counter that would leave it no toughness.
                     if (ability.Costs is [ActionCost { Action: PutCounters { Objects: Self, Counters: { Kind: "-0/-1", Count: Fixed { Value: 1 } } } counter }])
@@ -1038,7 +1053,8 @@ public static class ManaPayment
         var plan = new List<(Source, Color?)>();
         var ordered = remaining.OrderBy(x => x.Length).ToList();
         List<Color?> left = [];
-        if (!Assign(ordered, 0, sources, used, plan, new int[ordered.Count], left))
+        var lifeBudget = Math.Max(0, state.Player(player).Life - cost.Life - 1);
+        if (!Assign(ordered, 0, sources, used, plan, new int[ordered.Count], left, lifeBudget))
             return cost.Snow == 0 ? WithFilters(state, player, cost, pool, sources) : null;
         // Mana left over from a source that makes more than one (Ancient Tomb's second {c}) where a source tapped before it
         // paid what the spare could have (a Plains for a generic): that source stays untapped. Only among the sources already
@@ -1053,7 +1069,7 @@ public static class ManaPayment
                     continue;
                 dropped[skip] = true;
                 var fewer = new List<(Source, Color?)>();
-                if (Assign(ordered, 0, sources, (bool[])dropped.Clone(), fewer, new int[ordered.Count], []) && fewer.Count < plan.Count && fewer.All(x => plan.Any(p => p.Item1.Id == x.Item1.Id)))
+                if (Assign(ordered, 0, sources, (bool[])dropped.Clone(), fewer, new int[ordered.Count], [], lifeBudget) && fewer.Count < plan.Count && fewer.All(x => plan.Any(p => p.Item1.Id == x.Item1.Id)))
                     plan = fewer;
                 else
                     dropped[skip] = false;
@@ -1061,7 +1077,8 @@ public static class ManaPayment
         }
         for (var snow = 0; snow < cost.Snow; snow++)
         {
-            var index = Enumerable.Range(0, sources.Count).FirstOrDefault(i => !used[i] && sources[i].Snow, -1);
+            var lifeLeft = lifeBudget - plan.Sum(x => x.Item1.LifeCost);
+            var index = Enumerable.Range(0, sources.Count).FirstOrDefault(i => !used[i] && sources[i].Snow && sources[i].LifeCost <= lifeLeft, -1);
             if (index < 0)
                 return null;
             used[index] = true;
@@ -1149,7 +1166,8 @@ public static class ManaPayment
             var used = new bool[others.Count];
             var plan = new List<(Source, Color?)>();
             var ordered = remaining.OrderBy(x => x.Length).ToList();
-            if (Assign(ordered, 0, others, used, plan, new int[ordered.Count], []))
+            var lifeBudget = Math.Max(0, state.Player(player).Life - cost.Life - 1);
+            if (Assign(ordered, 0, others, used, plan, new int[ordered.Count], [], lifeBudget))
                 return [.. plan, .. chosen.Select(f => (f, (Color?)null))];
         }
         return null;
@@ -1422,7 +1440,7 @@ public static class ManaPayment
     /// more than one mana ("add {c}{c}", "add {r}{g}") leaves the rest as <paramref name="spare"/>, which later
     /// requirements take before another source is tapped.
     /// </summary>
-    static bool Assign(List<ImmutableArray<Color?>> requirements, int index, ImmutableList<Source> sources, bool[] used, List<(Source, Color?)> plan, int[] chosen, List<Color?> spare)
+    static bool Assign(List<ImmutableArray<Color?>> requirements, int index, ImmutableList<Source> sources, bool[] used, List<(Source, Color?)> plan, int[] chosen, List<Color?> spare, int lifeLeft)
     {
         if (index == requirements.Count)
             return true;
@@ -1435,7 +1453,7 @@ public static class ManaPayment
             var kept = spare[extra];
             spare.RemoveAt(extra);
             chosen[index] = same ? chosen[index - 1] : -1;
-            if (Assign(requirements, index + 1, sources, used, plan, chosen, spare))
+            if (Assign(requirements, index + 1, sources, used, plan, chosen, spare, lifeLeft))
                 return true;
             spare.Insert(extra, kept);
             return false;
@@ -1443,7 +1461,7 @@ public static class ManaPayment
         var start = same ? chosen[index - 1] + 1 : 0;
         for (var i = start; i < sources.Count; i++)
         {
-            if (used[i])
+            if (used[i] || sources[i].LifeCost > lifeLeft)
                 continue;
             // One tap of a permanent: a Forest that makes {g}{g} or {b} is two sources, only one of them used.
             if (!sources[i].Untapped && Enumerable.Range(0, sources.Count).Any(j => used[j] && j != i && !sources[j].Untapped && sources[j].Id == sources[i].Id))
@@ -1461,7 +1479,7 @@ public static class ManaPayment
                 chosen[index] = i;
                 plan.Add((sources[i], option));
                 spare.AddRange(beyond);
-                if (Assign(requirements, index + 1, sources, used, plan, chosen, spare))
+                if (Assign(requirements, index + 1, sources, used, plan, chosen, spare, lifeLeft - sources[i].LifeCost))
                     return true;
                 spare.RemoveRange(spare.Count - beyond.Count, beyond.Count);
                 plan.RemoveAt(plan.Count - 1);

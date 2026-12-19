@@ -8,6 +8,7 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 
 | Cards | From | Gap | Root fix |
 |---|---|---|---|
+| 63 | b1023 unfiled | Proliferate silently picks counters, including an opponent's poison, instead of letting the caster choose any number of permanents or players with counters (Experimental Augury, 7477659e59) | Ask for any eligible objects and players, including none, and let the bots choose by what each counter does. |
 | ~~~938~~ | ~~r981~~ | ~~A trigger not about itself that acts on "this" (+1/+1 counters, untap, animate, grant) still affects a new object after the source blinked (rule 400.7); the guard is read only by Pump and BecomesAspect | `Resolver.Objects` `case Self` returns nothing once the source has left; activated abilities record the source's zone-change count~~ | done r991 (triggers; activated abilities still don't record the count) |
 | ~~184~~ | ~~r926~~ | ~~The bot keeps its last land for a graveyard card only for plain-mana flashback; unearth, disturb, escape, embalm, retrace, scavenge and jump-start are missed~~ | done r990 |
 | ~~65~~ | ~~r946~~ | ~~Token ability text: only Treasure, Food and Clue are noted; Blood, Lander, Mutagen, Gold and Shard show effect kinds~~ | done r992 |
@@ -17,7 +18,7 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | ~~37~~ | ~~r982~~ | ~~As-enters choices other than single card name, color or creature type (opponent, basic land type, odd/even, card type, number) run after entry~~ | done r996 (every value choice; a choice of an object is still made once it's there) |
 | ~~23~~ | ~~r902~~ | ~~`Restraint.Pointless` lets the bot pay life for mana that just empties ("{T}, pay 1 life: add …")~~ | done r990 |
 | ~~22~~ | ~~r929~~ | ~~"Sacrifice it unless you pay …" on entering: `ArrivesToDie` only handles paying total power~~ | done r998 (sacrifice, return, exile, tap and discard fodder) |
-| ~27 | r918/944/946/947/963/965/971 | (r1022: Coffers, Magus, Crypt of Agadeem, Cabal Stronghold and Tarnation Vista now pay with counted output. r1006 re-probe with `spending: true`: Gemstone Mine and the depletion lands already pay; "{t}, tap an untapped creature you control" (Springleaf Drum and 7 more) now pays; "tap N untapped [creatures]" without {t} (Heritage Druid, Birchlore Rangers, Seton) pays since r1007; mana-restricted and condition-gated sources are by design) Mana sources auto-pay misses (counter removal for a single color, "for each" filters, depletion lands, any-color sacrifice, pay-life without a tap, Gilded Goose-like costs) | one general branch in `ManaPayment.CostlySources`/`FilterSources`/`Sources` |
+| ~27 | r918/944/946/947/963/965/971 | (r1023: Kozilek's Translator pays without tapping or repeating its once-per-turn activation. Lord of the Forsaken and Ronin, Shadow Stalker still need restricted tapless life payment. r1022: Coffers, Magus, Crypt of Agadeem, Cabal Stronghold and Tarnation Vista now pay with counted output. r1006 re-probe with `spending: true`: Gemstone Mine and the depletion lands already pay; "{t}, tap an untapped creature you control" (Springleaf Drum and 7 more) now pays; "tap N untapped [creatures]" without {t} (Heritage Druid, Birchlore Rangers, Seton) pays since r1007; mana-restricted and condition-gated sources are by design) Mana sources auto-pay misses (counter removal for a single color, "for each" filters, depletion lands, any-color sacrifice, pay-life without a tap, Gilded Goose-like costs) | one general branch in `ManaPayment.CostlySources`/`FilterSources`/`Sources` |
 | ~~10~~ | ~~r963/968~~ | ~~`InterveningIf.Lift` doesn't unwrap FlavorAbility~~ | done r994 |
 | ~~8~~ | ~~r899~~ | ~~Picks from exile are taken silently (first N)~~ | done r997 |
 | ~~7~~ | ~~r900~~ | ~~The bot may sacrifice a damage sweeper that hits nothing of theirs~~ | done r997 |
@@ -48,6 +49,8 @@ Work these as engine rounds alongside the playtest batches, biggest first, and s
 | singles | various | Chain Stasis (copy costs mana), Faithful Mending (three-step loot), Kozilek's X discard, Soul Burn (lowering cap), Sheoldred's Restoration ("otherwise … that much"), Bring the Ending, Outmuscle, Necromancy override 458, Mycosynth Gardens `MaxX`, Collective Effort escalate, Glimpse of Nature trigger kind | see `scratch/sweep/*.md` |
 
 ## Done
+
+- r1023 preserved the restricted player's binding when checking cast legality (Lavinia, which also fixes false auto-passes after playing a land). Unrestricted once-per-turn tapless life payments work (Kozilek's Translator), and an automatic payment cannot spend its player's last life by combining life-paying sources.
 
 - r1022 fixed counted-output filters (Cabal Coffers and four siblings), conjunctive attack triggers (Boros Elite and sixteen siblings), counter comparisons using a count prefix (Runaway Steam-Kin and three siblings), and shield decisions that mistook an untargeted spell for a threat (Brave the Elements against Sleight of Hand).
 

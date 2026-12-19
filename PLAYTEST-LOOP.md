@@ -4,12 +4,12 @@ One of the workstreams in this repository (see `AGENTS.md` for the others). Agen
 
 ## Current state
 
-- **Last round:** 1022, committed and published. Nothing is running.
-- **Next:** start batch 1023, which feeds engine round 1023. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyThreeTests.cs`.
+- **Last round:** 1023, committed and published. Nothing is running.
+- **Next:** start batch 1024, which feeds engine round 1024. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyFourTests.cs`.
 - **Numbering:** batch N's reports become round N. (Through round 1017 a batch took the number of the round just committed, so round N came from batch N−1; batch number 1017 was skipped to switch.)
 - **Next checkpoint:** round 1030, compared against round 1020 (see Checkpoints).
 - **Outstanding bugs:** "Open items" at the end of this file, and the open rows of `SWEEP-BACKLOG.md`.
-- **Suite sizes:** about 6,405 engine, 233 duel and 134 lowering tests.
+- **Suite sizes:** about 6,412 engine, 233 duel and 134 lowering tests.
 
 Keep this section current: rewrite it at the end of each round.
 
@@ -83,7 +83,7 @@ Compare each with its `-r1020` counterpart, and look into any regressions. On ot
 ## Open items
 
 - **Engine and bot reports still open:** None.
-- **Seen but unfiled:** mixed Zoraline attack triggers can be hard to distinguish in the ordering prompt (6426ff5dfd).
+- **Seen but unfiled:** Experimental Augury automatically proliferated the opponent's poison with no choice (7477659e59, event 1964). The engine currently hard-codes its picks. Mixed Zoraline attack triggers can be hard to distinguish in the ordering prompt (6426ff5dfd).
 - **Sibling sweep:** Dance of Many's separate printed leave triggers still need to bind to the Illusion it created and the specific enchantment that made it.
 - **Bot reports left open as judgement calls:** Skymarch Bloodletter attacking into an untapped blocker, Drown in the Loch on Search's own Shark (re-triggers Shark Typhoon), Pernicious Deed at X=0, Search casting Karn, the Great Creator without using an ability.
 - **User interface request** (`20261218-145231-7cb3d3e383-g1-t12.json`): graphical ordering for simultaneous triggers, with a default order and a way to rewind and change it.
