@@ -123,7 +123,13 @@ public sealed partial class Lowerer
         // "Each player votes for a nonland permanent you don't control", and "exile each permanent with the most votes or tied
         // for most votes".
         Rule<G.PlayersVoteForObject>((g, ctx) => new Vote([], Secret: g.Secretly == true, Candidates: LowerAs<Selector>(g.Candidate, ctx)));
-        Rule<G.MostVotedEffect>((g, ctx) => g.Verb == G.MostVotedVerb.Destroy ? new Destroy(new MostVoted()) : new Exile(new MostVoted()));
+        Rule<G.MostVotedEffect>((g, ctx) => g.Verb switch
+        {
+            G.MostVotedVerb.Destroy => new Destroy(new MostVoted()),
+            G.MostVotedVerb.Return when g.ToHand == true => new ChangeZone(new MostVoted(), new ZoneRef("Hand", new PlayerSelector(PlayerKind.You))),
+            G.MostVotedVerb.Return => null,
+            _ => new Exile(new MostVoted()),
+        });
         Rule<G.AdditionalVote>((g, ctx) => new StaticAbility(new AdditionalVote()));
         Rule<G.AdditionalVoteReminder>((g, ctx) => null);
         Rule<G.VoteOutcome>((g, ctx) => new VoteWon(Regex.Replace(ctx.TextOf(g) ?? "", @" gets more votes.*$", "").Trim(), g.OrTied == true));

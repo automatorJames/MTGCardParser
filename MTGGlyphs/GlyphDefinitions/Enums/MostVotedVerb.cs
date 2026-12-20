@@ -7,5 +7,8 @@ public enum MostVotedVerb
     Exile,
 
     [RegexPattern("destroy")]
-    Destroy
+    Destroy,
+
+    [RegexPattern("return")]
+    Return
 }

@@ -93,6 +93,24 @@ public sealed class VotingTests
     }
 
     [Fact]
+    public void Custodi_squire_returns_the_card_voted_for_most()
+    {
+        var game = Started(new Votes(), new Votes());
+        var first = Put(game, "Grizzly Bears", P0);
+        var second = Put(game, "Grizzly Bears", P0);
+        game.MoveToZone(first, Zone.Graveyard, P0);
+        game.MoveToZone(second, Zone.Graveyard, P0);
+        var squire = Put(game, "Custodi Squire", P0);
+        var trigger = Cards.Named("Custodi Squire").Abilities.Select(a => a is LabeledAbility { Ability: var inner } ? inner : a).OfType<TriggeredAbility>().Single();
+
+        Interpreter.Execute(trigger.Effect, new EffectContext(game, P0, squire, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));
+
+        var voted = Assert.Single(game.State.Votes.Select(x => x.Object).Distinct());
+        Assert.Equal(Zone.Hand, game.State.Object(voted.Value).Zone);
+        Assert.Single(new[] { first, second }, x => game.State.Object(x).Zone == Zone.Graveyard);
+    }
+
+    [Fact]
     public void Each_sprout_and_harvest_vote_counts()
     {
         var game = Started(new Votes(0), new Votes(1));

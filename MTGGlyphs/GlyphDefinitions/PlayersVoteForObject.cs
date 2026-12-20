@@ -11,7 +11,7 @@ public class PlayersVoteForObject : Glyph, IPredicate
     [Optional]
     [RegexPattern("secretly")]
     public bool? Secretly { get; set; }
-    public IndefinitePermanent Candidate { get; set; }
+    public OneOf<IndefinitePermanent, IndefiniteCardInZone> Candidate { get; set; }
     [Optional]
     public VotesRevealed Revealed { get; set; }
 }
