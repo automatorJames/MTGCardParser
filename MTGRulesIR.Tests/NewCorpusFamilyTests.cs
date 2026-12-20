@@ -158,6 +158,17 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
         Assert.Equal(keyword, Assert.Single(Assert.IsType<KeywordLine>(Assert.Single(line.Abilities)).Keywords).Keyword);
     }
 
+    [Theory]
+    [InlineData("the \"legend rule\" doesn't apply to tokens you control.", "Token")]
+    [InlineData("the \"legend rule\" doesn't apply to slivers you control.", "Sliver")]
+    public void The_legend_rule_exemption_names_its_permanents(string text, string kind)
+    {
+        var line = Only(text, "Creature");
+
+        var off = Assert.IsType<LegendRuleOff>(Assert.IsType<StaticAbility>(Assert.Single(line.Abilities)).Effect);
+        Assert.Equal(kind, Assert.Single(Assert.IsType<ObjectSelector>(off.Objects).Filter.Kinds).Value);
+    }
+
     [Fact]
     public void Convert_is_transform()
     {

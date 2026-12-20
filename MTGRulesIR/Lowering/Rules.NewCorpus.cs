@@ -7,6 +7,8 @@ public sealed partial class Lowerer
 {
     void RegisterNewCorpus()
     {
+        // "The "legend rule" doesn't apply to tokens you control": those permanents are exempt (Game.LegendRule).
+        Rule<G.LegendRuleExemption>((g, ctx) => new StaticAbility(new LegendRuleOff(Group(g.Permanents, Quantifier.All, ctx))));
         // "Only if you've been attacked this step" (the Portal fogs): two-player, so an opponent controls an attacking creature.
         Rule<G.BeenAttacked>((g, ctx) =>
             new Controls(new PlayerSelector(PlayerKind.AnyOpponent), new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Attacking", Vocabulary: "CombatState")]))));
