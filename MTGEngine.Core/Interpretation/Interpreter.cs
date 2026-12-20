@@ -837,8 +837,16 @@ public static class Interpreter
 
             case WhenDone done:
             {
-                if (!game.LastOptionalTaken)
+                if (done.If is { } happened ? Conditions.Evaluate(happened, ctx) != true : !game.LastOptionalTaken)
                     return ctx;
+                // "When you exile a card this way, … that card's mana value": "that card" is the one the condition found.
+                if (done.If is WasAffectedThisWay { Object: ObjectSelector { Filter: var wanted } } thisWay)
+                {
+                    var pool = thisWay.Action == "Revealed" && ctx.Bindings?.GetValueOrDefault(RevealedThisWay) is { } revealedEarlier ? revealedEarlier : ctx.Affected ?? ctx.Last ?? [];
+                    var matched = pool.Where(x => x.IsObject && state.Object(x.Object.Value) is { } card && Resolver.PoolMatches(wanted ?? new ObjectFilter(), card, ctx)).ToImmutableList();
+                    if (matched.Count > 0)
+                        ctx = ctx with { Last = matched, Affected = matched };
+                }
                 var reflex = done.Effect;
                 if (reflex is ModalEffect modes)
                     (reflex, ctx) = game.ChooseReflexiveModes(modes, ctx);
@@ -2973,7 +2981,9 @@ public static class Interpreter
                 }
                 if (totalBound is not null)
                     found = revealed;
-                return ctx with { Last = found.ToImmutableList(), Affected = revealed.ToImmutableList(), Rest = revealed.Except(found).ToImmutableList() };
+                // "When you reveal a creature card this way" a step or two later reads what was revealed here (RevealedThisWay).
+                var revealedBinds = new Dictionary<string, ImmutableList<TargetRef>>(ctx.Bindings ?? []) { [RevealedThisWay] = revealed.ToImmutableList() };
+                return ctx with { Last = found.ToImmutableList(), Affected = revealed.ToImmutableList(), Rest = revealed.Except(found).ToImmutableList(), Bindings = revealedBinds };
             }
 
             case Skip { Phase.Phase: "Turn" } skipTurn:
@@ -3574,6 +3584,11 @@ public static class Interpreter
                 game.LastOptionalTaken = chosen > 0;
                 return ctx with { X = chosen, LastAmount = chosen };
             }
+
+            // "When you reveal a creature card this way, put x +1/+1 counters on target creature you control, where x is the mana
+            // value of that card": x is read inside the reflexive, where "that card" is the card revealed.
+            case LetVariable { Effect: WhenDone { If: WasAffectedThisWay } reflexive } letOutside:
+                return Execute(reflexive with { Effect = letOutside with { Effect = reflexive.Effect } }, ctx);
 
             case LetVariable let:
             {
@@ -5383,6 +5398,9 @@ public static class Interpreter
 
     /// <summary>The choice key holding an emblem's printed text, for showing it.</summary>
     public const string EmblemTextKey = "EmblemText";
+
+    /// <summary>The binding holding the cards the last reveal-until revealed.</summary>
+    public const string RevealedThisWay = "#revealedThisWay";
 
     /// <summary>An ability's line without its cost: what comes after the first colon ("This creature deals 2 damage to any target").</summary>
     public static string EffectPart(string line)

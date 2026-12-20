@@ -942,7 +942,9 @@ public static class Conditions
             }
             case WasAffectedThisWay affected:
             {
-                var targets = ctx.Affected ?? ctx.Last ?? [];
+                // "When you reveal a creature card this way": what the reveal revealed, whatever the steps since did with the cards.
+                var targets = affected.Action == "Revealed" && ctx.Bindings?.GetValueOrDefault(Interpreter.RevealedThisWay) is { } revealedEarlier ? revealedEarlier
+                    : ctx.Affected ?? ctx.Last ?? [];
                 var pool = targets.Where(x => x.IsObject).Select(x => state.Object(x.Object.Value)).Where(x => x is not null).ToList();
                 return affected.Object switch
                 {

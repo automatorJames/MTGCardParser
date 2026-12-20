@@ -192,6 +192,11 @@ public sealed partial class Lowerer
             FlavorAbility { Ability: StaticAbility { While: null } statics } when typeof(T) == typeof(Effect) => (T)(IrNode)statics.Effect,
             FlavorAbility { Ability: SpellAbility spell } when typeof(T) == typeof(Effect) => (T)(IrNode)spell.Effect,
             FlavorAbility { Ability: ReplacementAbility replacement } when typeof(T) == typeof(Effect) => (T)(IrNode)replacement.Effect,
+            // "When you exile a card this way, …", "when you reveal a nonland card this way, …" inside an ability: a reflexive
+            // trigger on what the steps before it did, not a trigger waiting for a later exile or reveal.
+            TriggeredAbility { If: null, Trigger: PlayerAction { Action: "Exile" or "Reveal", FromHand: false } acted } reflexive when typeof(T) == typeof(Effect)
+                && (ctx.TextOf(source) ?? "").Contains(" this way", StringComparison.OrdinalIgnoreCase)
+                => (T)(IrNode)new WhenDone(acted.Player, reflexive.Effect, new WasAffectedThisWay(acted.What, acted.Action == "Exile" ? "Exiled" : "Revealed")),
             TriggeredAbility { If: null } trigger when typeof(T) == typeof(Effect) => (T)(IrNode)new Delayed(trigger.Trigger, trigger.Effect),
             FlavorAbility { Ability: TriggeredAbility { If: null } trigger } when typeof(T) == typeof(Effect) => (T)(IrNode)new Delayed(trigger.Trigger, trigger.Effect),
             FlavorAbility { Ability: StaticAbility { While: { } held } statics } when typeof(T) == typeof(Effect) => (T)(IrNode)new Lasting(statics.Effect, new While(held)),

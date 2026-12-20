@@ -462,7 +462,8 @@ public sealed record CostModification(Selector Spells, PayMana Amount, string Ch
 public sealed record AsEventHappens(Event When, Effect Effect) : Effect;
 
 /// <summary>A reflexive trigger: "when you do, …".</summary>
-public sealed record WhenDone(Selector Player, Effect Effect) : Effect;
+/// <param name="If">"When you exile a card this way": what must have happened in the steps before, instead of the last "you may" being taken.</param>
+public sealed record WhenDone(Selector Player, Effect Effect, Condition If = null) : Effect;
 
 public sealed record Regenerate(Selector Objects) : Effect;
 
