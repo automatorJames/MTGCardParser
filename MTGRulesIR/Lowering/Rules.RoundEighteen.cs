@@ -24,7 +24,9 @@ public sealed partial class Lowerer
                 G.AtLeastCount atLeast => new Bound(LowerAs<Quantity>(atLeast.Count, ctx), Comparison.GreaterOrEqual),
                 _ => (Quantity)null,
             };
-            return new Happened(new PlayerAction(zone.Owner, "CardsLeftGraveyard", Count: count), "ThisTurn");
+            // "A creature card left your graveyard": only cards of that type.
+            var kind = g.Kind is { } type ? new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Card", "ObjectKind")], Qualifiers: [new Qualifier(type.ToString(), Vocabulary: "CardType")])) : null;
+            return new Happened(new PlayerAction(zone.Owner, "CardsLeftGraveyard", kind, Count: count), "ThisTurn");
         });
         // "For each land you control and each land card in your graveyard": both counted.
         Rule<G.CountedObjectsPair>((g, ctx) => new Union([LowerAs<Selector>(g.First, ctx), LowerAs<Selector>(g.Second, ctx)]));

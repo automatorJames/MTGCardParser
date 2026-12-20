@@ -23,5 +23,11 @@ public sealed partial class Lowerer
         // "When you spend this mana to cast a dragon creature spell, you gain 2 life": a trigger the mana carries (Game.RidersOnCasting).
         // ("… this turn" adds nothing: the mana is gone by the end of the step.)
         Rule<G.ManaSpentTrigger>((g, ctx) => new ManaSpentRider(LowerAs<Selector>(g.Spell, ctx), LowerAs<Effect>(g.Effect, ctx), Trigger: true));
+        // "If no creatures died this turn", "if no permanents left the battlefield this turn" (anyone's): the event not having happened.
+        Rule<G.NothingHappenedThisTurn>((g, ctx) => new Not(new Happened(g.Event switch
+        {
+            G.NegatedTurnEvent.NoCreaturesDied => new NamedEvent(nameof(G.TurnEvent.CreatureDied)),
+            _ => new ObjectEvent(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Permanent", "CardType")])), ["LeftTheBattlefield"]),
+        }, g.Turn.ToString())));
     }
 }

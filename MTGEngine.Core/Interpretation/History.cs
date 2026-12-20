@@ -239,7 +239,7 @@ public static class History
                     "Cycled" => events.OfType<AbilityActivated>().Count(x => players.Contains(x.Item.Controller) && x.Item.Costs is { } paid && paid.Any(c => c is DiscardThis { Cycling: true })
                         && x.Item.Source is { } cycled && Is(cycled, Zone.Graveyard, ignoreOther: true)),
                     // "If a card left your graveyard this turn", "three or more cards left your graveyard this turn".
-                    "CardsLeftGraveyard" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Graveyard && x.To != Zone.Graveyard && state.Object(x.Object) is { } left && players.Contains(left.Owner)),
+                    "CardsLeftGraveyard" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Graveyard && x.To != Zone.Graveyard && state.Object(x.Object) is { } left && players.Contains(left.Owner) && Is(x.Object, Zone.Graveyard, ignoreOther: true)),
                     "Sacrificed" => events.OfType<Sacrificed>().Count(x => players.Contains(x.Player) && Is(x.Object, Zone.Battlefield)),
                     "GainedLife" => events.OfType<LifeChanged>().Where(x => players.Contains(x.Player) && x.Delta > 0).Sum(x => x.Delta),
                     "LostLife" => events.OfType<LifeChanged>().Where(x => players.Contains(x.Player) && x.Delta < 0).Sum(x => -x.Delta),
