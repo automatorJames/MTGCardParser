@@ -459,6 +459,17 @@ public static class KeywordAbilities
                     new ObjectEvent(Creatures(new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You))), ["AttacksAlone"]),
                     new Pump(new Reference(null, "it"), new Fixed(1), new Fixed(1), Duration: EndOfTurn));
                 break;
+            // Melee: whenever it attacks, +1/+1 until end of turn for each opponent you attacked this combat. With one opponent,
+            // +1/+1 when it attacks a player (not when only a planeswalker is attacked).
+            case "Melee":
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["AttacksAPlayer"]), new Pump(new Self(), new Fixed(1), new Fixed(1), Duration: EndOfTurn));
+                break;
+            // Dethrone: whenever it attacks the player with the most life or tied for most life, a +1/+1 counter on it. With two
+            // players, the defending player has at least as much life as you.
+            case "Dethrone":
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["AttacksAPlayer"]), new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1))),
+                    If: new CompareCount(new LifeTotal(new PlayerSelector(PlayerKind.DefendingPlayer)), Comparison.GreaterOrEqual, new LifeTotal(new PlayerSelector(PlayerKind.You))));
+                break;
             case "Flanking":
                 yield return new TriggeredAbility(
                     new CombatEncounterEvent(new Self(), "BecomesBlockedBy", Creatures(new ObjectFilter(Kinds: [new Term("Creature", "CardType")], With: [new HasKeywords(["Flanking"], true)]))),

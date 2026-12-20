@@ -57,6 +57,22 @@ public enum ReminderRule
     [RegexPattern("then do it (?:one|two) more times?")]
     DoItMoreTimes,
 
+    // Melee's, dethrone's, assist's and myriad's reminders (the keywords are the engine's).
+    [RegexPattern(@"whenever this creature attacks, it gets \+1/\+1 until end of turn for each opponent you attacked this combat")]
+    MeleeRule,
+
+    [RegexPattern(@"whenever this creature attacks the player with the most life or tied for most life, put a \+1/\+1 counter on it")]
+    DethroneRule,
+
+    [RegexPattern(@"another player can pay up to \{(?:\d+|x)\} of this spell's cost")]
+    AssistRule,
+
+    [RegexPattern("whenever this creature attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control")]
+    MyriadRule,
+
+    [RegexPattern("exile the tokens at end of combat")]
+    MyriadTokensExiled,
+
     // More than meets the eye's reminder.
     [RegexPattern(@"you may cast this card converted for (?:\{[^}]+\})+")]
     CastConvertedForCost

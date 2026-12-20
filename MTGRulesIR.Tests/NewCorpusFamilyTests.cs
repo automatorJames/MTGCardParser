@@ -297,6 +297,18 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
         Assert.Equal(partner, Assert.Single(line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Named>()).Name);
     }
 
+    [Theory]
+    [InlineData("melee (whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)", "Melee")]
+    [InlineData("dethrone (whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)", "Dethrone")]
+    [InlineData("assist (another player can pay up to {5} of this spell's cost.)", "Assist")]
+    [InlineData("myriad (whenever this creature attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. exile the tokens at end of combat.)", "Myriad")]
+    public void Multiplayer_keywords_reminders_are_known(string text, string keyword)
+    {
+        var line = Only(text, "Creature");
+
+        Assert.Equal(keyword, Assert.Single(Assert.Single(line.Abilities.OfType<KeywordLine>()).Keywords).Keyword);
+    }
+
     [Fact]
     public void Convert_is_transform()
     {

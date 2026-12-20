@@ -29,8 +29,11 @@ public static class Keywords
         "Firebending",
         // Expanded into an enters trigger that makes a token and attaches (KeywordAbilities).
         "JobSelect", "LivingWeapon",
-        // Nothing to do with two players: myriad copies the attacker toward each other opponent, and there is none.
-        "Myriad",
+        // Nothing to do with two players: myriad copies the attacker toward each other opponent, and there is none; assist lets
+        // another player help pay for the spell, and the only other player is the opponent.
+        "Myriad", "Assist",
+        // Expanded into attack triggers (KeywordAbilities), read for two players.
+        "Melee", "Dethrone",
     ];
 
     /// <summary>
