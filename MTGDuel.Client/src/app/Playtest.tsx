@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Card } from '../duel'
+import { faceOf, scanOf, useCard } from '../duel/cards'
 import { reportKindLabel } from '../duel/reportKinds'
 import './playtest.css'
 
@@ -19,6 +22,7 @@ interface Run {
 }
 interface LiveGame {
   match?: string | null; run?: string | null; number?: number | null; phase: string; startedUtc?: string | null; matchPhase?: string | null; turn?: number | null
+  step?: string | null; activeSeat?: number | null; activeName?: string | null; stepSinceUtc?: string | null; lastDecisionUtc?: string | null
   mine?: string | null; theirs?: string | null; player?: Agent | null; auditor?: Agent | null; startedBy?: Starter | null
   notes?: number | null; decisions?: number | null; invariants?: number | null; log?: string | null
 }
@@ -35,8 +39,7 @@ interface AgentRow { role: string; adapter: string; model: string; effort: strin
 interface Stats {
   range: string; trend: Bucket[]; rounds: RoundMark[]
   totals: { games: number; gamesEnded: number; gamesAllTime: number; playtest: number; audit: number; invariant: number; bugsPerGame?: number | null; filed: number; filedByHumans: number; botReports: number; open: number; reopened: number; closedInRange: number; addressedAllTime: number; notABugAllTime: number }
-  agents: AgentRow[]; topCards: { card: string; reports: number }[]
-  invariants: { match: string; atUtc: string; check: string; confidence: string; turn: number; step: string; logIndex: number; text: string; cards: string[] }[]
+  agents: AgentRow[]
 }
 
 // ---- Helpers --------------------------------------------------------------------------------------------------------
@@ -53,6 +56,22 @@ const ago = (utc: string | null | undefined, now: number) => {
   return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : s < 86400 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 86400)}d`
 }
 const when = (utc: string | null | undefined) => (utc ? new Date(utc).toLocaleString() : '')
+/** A span of time as "42s", "3m 05s", "1h 02m 07s" (a duration that keeps counting while it runs). */
+const span = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${pad(s % 60)}s` : `${Math.floor(s / 3600)}h ${pad(Math.floor((s % 3600) / 60))}m ${pad(s % 60)}s`
+}
+/** A moment in local time, short: "Dec 20, 6:36 PM" (the year when it isn't this one's). */
+const shortWhen = (utc: string | null | undefined) => {
+  if (!utc) return ''
+  const d = new Date(utc)
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
+}
+/** The engine's step names as words: DeclareAttackers → "declare attackers", Main1 → "main 1". */
+const stepText = (step?: string | null) => (step ?? '').replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase()
+/** How long a game may sit at one decision before the dashboard calls it stalled. */
+const STALL_MS = 5 * 60 * 1000
 const agentText = (a?: Agent | null) => (a ? [a.platform, a.model, a.effort].filter(Boolean).join(' · ') : '—')
 const deckName = (id?: string | null) => (id ?? '').replace(/^lib\//, '')
 const startedByText = (s?: Starter | null) => (!s ? 'not a run (set up by hand or a harness)' : s.kind === 'human' ? 'you (dashboard)' : s.kind === 'orchestrator' ? `🤖 ${s.name ?? 'orchestrator'}` : `command line${s.name ? ` (${s.name})` : ''}`)
@@ -174,47 +193,6 @@ export function PlaytestDashboard({ onExit, onWatch }: { onExit: () => void; onW
           <h2>Agents <span className="hint">games finished in the timeframe, per player and auditor</span></h2>
           <AgentsTable rows={stats?.agents ?? []} />
         </section>
-
-        <section className="setup-panel">
-          <h2>Cards in the most reports <span className="hint">filed in the timeframe</span></h2>
-          {stats && stats.topCards.length > 0 ? (
-            <table className="pt-table">
-              <tbody>{stats.topCards.map((c) => <tr key={c.card}><td>{c.card}</td><td className="num">{c.reports}</td></tr>)}</tbody>
-            </table>
-          ) : <p className="hint">None.</p>}
-        </section>
-
-        <section className="setup-panel">
-          <h2>Recent invariant findings</h2>
-          {stats && stats.invariants.length > 0 ? (
-            <table className="pt-table">
-              <tbody>
-                {stats.invariants.map((x, i) => (
-                  <tr key={i} title={x.text}>
-                    <td className={x.confidence === 'high' ? 'pt-bad' : 'hint'}>{x.confidence}</td>
-                    <td>{x.check}</td>
-                    <td>{x.cards?.join(', ')}</td>
-                    <td className="hint">{x.match} t{x.turn} #{x.logIndex}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : <p className="hint">None found yet: the server checks every decision of a playtested game for states the rules never allow.</p>}
-        </section>
-
-        <section className="setup-panel">
-          <h2>Adapters</h2>
-          <table className="pt-table">
-            <tbody>
-              {(data?.adapters ?? []).map((a) => (
-                <tr key={a.name} title={a.why ?? ''}>
-                  <td>{a.available ? '✔' : '✖'}</td><td>{a.name}</td><td className="hint">{a.available ? a.defaultModel ?? '' : a.why}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {data && data.adapters.length === 0 ? <p className="hint">{data.adaptersProblem ?? 'Asking the runner which adapters can run here…'}</p> : null}
-        </section>
       </div>
     </div>
   )
@@ -246,15 +224,23 @@ function LiveTable({ live, now, onWatch }: { live: LiveGame[]; now: number; onWa
   if (live.length === 0) return <p className="hint">Nothing is being played.</p>
   return (
     <table className="pt-table">
-      <thead><tr><th>Match</th><th>Decks</th><th>Phase</th><th className="num">Turn</th><th>Elapsed</th><th>Player</th><th>Auditor</th><th>Started by</th><th className="num">Notes</th><th /></tr></thead>
+      <thead><tr><th>Match</th><th>Decks</th><th>Phase</th><th>Turn</th><th title="How long the game has waited on its current decision">Last move</th><th>Elapsed</th><th>Player</th><th>Auditor</th><th>Started by</th><th className="num">Notes</th><th>Links</th></tr></thead>
       <tbody>
-        {live.map((g, i) => (
+        {live.map((g, i) => {
+          const waiting = g.lastDecisionUtc ? now - Date.parse(g.lastDecisionUtc) : 0
+          return (
           <tr key={g.match ?? `${g.run}-${i}`}>
             <td>{g.match ?? '…'}{g.run ? <div className="hint">run {g.run} #{g.number}</div> : null}</td>
             <td>{deckName(g.mine)}<div className="hint">vs {deckName(g.theirs)} (Search)</div></td>
             <td><span className={`pt-phase pt-${g.phase}`}>{g.phase}</span>{g.matchPhase && g.matchPhase !== 'playing' ? <div className="hint">match {g.matchPhase}</div> : null}</td>
-            <td className="num">{g.turn ?? ''}</td>
-            <td>{ago(g.startedUtc, now)}</td>
+            <td className="pt-turn">
+              {g.turn ? <><b>Turn {g.turn}</b> <span>{stepText(g.step)}</span><div className="hint">{g.activeName ? `${g.activeName}'s turn` : ''}{g.stepSinceUtc ? ` · this step ${ago(g.stepSinceUtc, now)}` : ''}</div></>
+                : <span className="hint">{g.phase === 'auditing' ? 'game over' : 'not started'}</span>}
+            </td>
+            <td className={waiting > STALL_MS ? 'pt-bad' : ''} title={g.lastDecisionUtc ? `Asked for its current decision at ${when(g.lastDecisionUtc)}` : undefined}>
+              {g.lastDecisionUtc ? <>{ago(g.lastDecisionUtc, now)} ago{waiting > STALL_MS ? ' ⚠ stalled?' : ''}</> : ''}
+            </td>
+            <td title={g.startedUtc ? `Started ${when(g.startedUtc)}` : undefined}>{g.startedUtc ? span(now - Date.parse(g.startedUtc)) : ''}</td>
             <td>{agentText(g.player)}</td>
             <td>{agentText(g.auditor)}</td>
             <td>{startedByText(g.startedBy)}</td>
@@ -265,7 +251,8 @@ function LiveTable({ live, now, onWatch }: { live: LiveGame[]; now: number; onWa
               {g.log ? <a href={`/api/logs/${encodeURIComponent(g.log)}`} target="_blank" rel="noreferrer" title="The game's log (JSONL)">Log</a> : null}
             </td>
           </tr>
-        ))}
+          )
+        })}
       </tbody>
     </table>
   )
@@ -385,7 +372,7 @@ function RunsTable({ runs, now, onStop, onLog }: { runs: Run[]; now: number; onS
   if (runs.length === 0) return <p className="hint">No runs yet.</p>
   return (
     <table className="pt-table">
-      <thead><tr><th>Run</th><th>Status</th><th>Progress</th><th>Player</th><th>Auditor</th><th>Started by</th><th>Started</th><th className="num">Reports</th><th /></tr></thead>
+      <thead><tr><th>Run</th><th>Status</th><th>Progress</th><th>Player</th><th>Auditor</th><th>Started by</th><th>Started</th><th className="num">Duration</th><th className="num">Reports</th><th>Actions</th></tr></thead>
       <tbody>
         {runs.map((r) => {
           const live = r.status === 'running' || r.status === 'stopping'
@@ -406,7 +393,8 @@ function RunsTable({ runs, now, onStop, onLog }: { runs: Run[]; now: number; onS
               <td>{agentText({ platform: r.settings.player, model: r.settings.playerModel, effort: r.settings.playerEffort })}</td>
               <td>{r.settings.noAudit ? 'none' : agentText({ platform: r.settings.auditor ?? r.settings.player, model: r.settings.auditorModel, effort: r.settings.auditorEffort })}</td>
               <td>{startedByText(r.startedBy)}</td>
-              <td title={when(r.startedUtc)}>{ago(r.startedUtc, now)} ago</td>
+              <td title={when(r.startedUtc)}>{shortWhen(r.startedUtc)}</td>
+              <td className="num" title={live ? 'Running' : `Ended ${when(r.finishedUtc ?? r.updatedUtc)}`}>{span((live ? now : Date.parse(r.finishedUtc ?? r.updatedUtc)) - Date.parse(r.startedUtc))}</td>
               <td className="num">{r.reports}</td>
               <td className="pt-links">
                 {live && r.status !== 'stopping' ? <button onClick={() => onStop(r.id, false)} title="Finish the games in flight, start no more">Stop</button> : null}
@@ -532,7 +520,7 @@ function BugsTable({ bugs }: { bugs: Bug[] }) {
       </div>
       <div className="pt-scroll">
         <table className="pt-table">
-          <thead><tr><th>Opened</th><th>By</th><th>Kind</th><th>Status</th><th>Title</th><th>Cards</th><th>What went wrong</th><th /></tr></thead>
+          <thead><tr><th>Opened</th><th>Filed by</th><th>Kind</th><th>Status</th><th>Title</th><th>Cards</th><th>What went wrong</th><th>Links</th></tr></thead>
           <tbody>
             {shown.map((b) => (
               <tr key={b.file}>
@@ -541,7 +529,7 @@ function BugsTable({ bugs }: { bugs: Bug[] }) {
                 <td>{reportKindLabel(b.category)}</td>
                 <td>{b.status}</td>
                 <td>{b.title}</td>
-                <td>{b.cards.join('; ')}</td>
+                <td className="pt-cards">{b.cards.map((c, i) => <span key={`${c}-${i}`}>{i > 0 ? '; ' : ''}<CardLink name={c} /></span>)}</td>
                 <td className="pt-summary">{b.summary}</td>
                 <td className="pt-links">
                   {b.logCopy ? <a href={`#/replays/${encodeURIComponent(b.logCopy)}`} title="Replay the game to the moment it was filed">Replay</a> : null}
@@ -553,6 +541,40 @@ function BugsTable({ bugs }: { bugs: Bug[] }) {
         </table>
       </div>
     </>
+  )
+}
+
+const PREVIEW_W = 250
+const PREVIEW_H = Math.round(PREVIEW_W * 1.3929)
+
+/** A card named in a report, shown as a link; pointing at it shows the card beside the name. */
+function CardLink({ name }: { name: string }) {
+  const [at, setAt] = useState<DOMRect | null>(null)
+  return (
+    <span className="pt-card-link" tabIndex={0} onMouseEnter={(e) => setAt(e.currentTarget.getBoundingClientRect())} onMouseLeave={() => setAt(null)}
+      onFocus={(e) => setAt(e.currentTarget.getBoundingClientRect())} onBlur={() => setAt(null)}>
+      {name}
+      {at ? <CardPreview name={name} at={at} /> : null}
+    </span>
+  )
+}
+
+/** The card's scan (our own frame when there's none), beside the link and kept on screen; in a portal so no scrolling panel clips it. */
+function CardPreview({ name, at }: { name: string; at: DOMRect }) {
+  const entry = useCard(name)
+  const [failed, setFailed] = useState(false)
+  const scan = scanOf(entry, faceOf(entry, name))
+  const right = at.right + 8 + PREVIEW_W <= window.innerWidth
+  const left = right ? at.right + 8 : Math.max(4, at.left - 8 - PREVIEW_W)
+  const top = Math.min(Math.max(4, at.top + at.height / 2 - PREVIEW_H / 2), window.innerHeight - PREVIEW_H - 4)
+  return createPortal(
+    <div className="pt-card-preview" style={{ left, top, width: PREVIEW_W, height: PREVIEW_H }}>
+      {entry === undefined ? <span className="hint">Loading…</span>
+        : entry === null ? <span className="hint">No card named “{name}” in the catalog.</span>
+          : scan && !failed ? <img src={scan} alt={name} onError={() => setFailed(true)} />
+            : <Card cardName={name} width={PREVIEW_W} />}
+    </div>,
+    document.body,
   )
 }
 

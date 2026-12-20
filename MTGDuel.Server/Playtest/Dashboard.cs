@@ -135,9 +135,6 @@ public static class Dashboard
                     notABugAllTime = reports.Count(x => x.Status == Logs.BugReports.NotABug),
                 },
                 agents = PlaytestStats.Agents(inRange, reports),
-                topCards = filed.SelectMany(x => x.Cards.Distinct()).GroupBy(x => x).OrderByDescending(x => x.Count()).ThenBy(x => x.Key).Take(15)
-                    .Select(x => new { card = x.Key, reports = x.Count() }).ToList(),
-                invariants = stats.RecentInvariants(),
             };
         });
 
@@ -211,10 +208,13 @@ public static class Dashboard
             PlaytestAgent auditor = settings is { NoAudit: true } ? null
                 : session?.Settings.Auditor ?? (settings is null ? null : new PlaytestAgent(settings.Auditor ?? settings.Player, settings.AuditorModel, settings.AuditorEffort));
             var log = match?.FlushedLogName();
+            // Where the game stands, from the live match (not its log): the turn, step and whose turn, and when it last moved.
+            var progress = status?.Phase is "playing" ? match.Progress : null;
             return new
             {
-                match = matchId, run = run?.Id, number = game?.Number, phase, startedUtc = started,
-                matchPhase = status?.Phase, turn = match?.CurrentTurn,
+                match = matchId, run = run?.Id, number = game?.Number, phase, startedUtc = started ?? match?.GameStartedUtc,
+                matchPhase = status?.Phase, turn = progress?.Turn, step = progress?.Step, activeSeat = progress?.ActiveSeat, activeName = progress?.ActiveName,
+                stepSinceUtc = progress?.ChangedUtc, lastDecisionUtc = progress?.LastDecisionUtc,
                 mine = status?.Seats.ElementAtOrDefault(0)?.Archetype ?? game?.Mine, theirs = status?.Seats.ElementAtOrDefault(1)?.Archetype ?? game?.Theirs,
                 mineId = game?.Mine, theirsId = game?.Theirs,
                 player, auditor, startedBy = run?.StartedBy,

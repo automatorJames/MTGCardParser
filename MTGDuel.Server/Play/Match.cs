@@ -19,6 +19,9 @@ public interface IMatchSink
 /// <summary>A moment of a game a report is bound to: the log line it cites, its turn and step, and the events and decisions the log had then.</summary>
 public sealed record ReportPosition(int LogIndex, int Turn, string Step, int Events, int Decisions);
 
+/// <summary>Where the game in progress stands, for the playtest dashboard (never logged): its turn and step, whose turn it is, when the turn, step or active player last changed and when the last decision was asked for.</summary>
+public sealed record MatchProgress(int Game, int Turn, string Step, int ActiveSeat, string ActiveName, DateTime ChangedUtc, DateTime LastDecisionUtc);
+
 /// <summary>How a game of the match ended.</summary>
 public sealed record GameResult(int GameNumber, int? WinnerSeat, string Reason, int Turns, string LogPath);
 
@@ -161,6 +164,14 @@ public sealed class Match
 
     /// <summary>The turn of the game being played (read from another thread: a reference read of the immutable state).</summary>
     public int CurrentTurn => _game?.State.Turn ?? 0;
+
+    volatile MatchProgress _progress;
+
+    /// <summary>Where the game stands as of its last decision (null before the first); read from other threads.</summary>
+    public MatchProgress Progress => _progress;
+
+    /// <summary>When the game in progress (or the last one) started; null before the first.</summary>
+    public DateTime? GameStartedUtc { get; private set; }
 
     /// <summary>Whether this match was taken up again after a restart.</summary>
     public bool Resumed => _resume is not null;
@@ -328,6 +339,7 @@ public sealed class Match
                 // Unreadable: the game starts again from its deal.
             }
         }
+        GameStartedUtc = started;
         var header = new GameHeader(1, Id, _gameNumber, seed, _engineCommit, _settings.RulesPath, started, _setup.StartingLife, 7, _setup.Mulligans, _settings.MaxTurns,
             order.Select((s, p) => new PlayerHeader(p, s.Index, s.Name, s.IsHuman ? "human" : "bot", (s as BotSeat)?.Spec, _decks[s.Index].Id, decks[p].Cards.Select(c => c.Name).ToList(), decks[p].Sideboard?.Select(c => c.Name).ToList())).ToList(),
             order.Select((s, p) => (s, p)).Where(x => x.s.IsHuman).Select(x => x.p).ToList());
@@ -613,8 +625,20 @@ public sealed class Match
     internal void BeforeDecision(Game game, Seat seat, Decision decision)
     {
         _game = game;
+        TrackProgress(game.State);
         Invariants?.Inspect(game, decision, _gameNumber);
         Publish(game, seat);
+    }
+
+    void TrackProgress(GameState state)
+    {
+        var now = DateTime.UtcNow;
+        var seat = _seatOfPlayer[state.ActivePlayer.Value];
+        var step = state.Step.ToString();
+        var last = _progress;
+        _progress = last is not null && last.Game == _gameNumber && last.Turn == state.Turn && last.Step == step && last.ActiveSeat == seat
+            ? last with { LastDecisionUtc = now }
+            : new MatchProgress(_gameNumber, state.Turn, step, seat, _seats[seat].Name, now, now);
     }
 
     internal void AfterDecision(Game game, Seat seat, Decision decision, DecisionResponse response, long ms, bool automatic, bool replayed = false)
