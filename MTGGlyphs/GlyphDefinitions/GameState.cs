@@ -75,4 +75,5 @@ public class GameState : GlyphOneOf
     public HasFullParty HasFullParty { get; set; }
     public CountersAmongCondition CountersAmongCondition { get; set; }
     public AttachedCountCondition AttachedCountCondition { get; set; }
+    public ControlsSharingCondition ControlsSharingCondition { get; set; }
 }

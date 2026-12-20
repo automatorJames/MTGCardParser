@@ -257,6 +257,9 @@ public static class Quantities
             // "The greatest number of creatures a player controls": the most of them that share a controller.
             case MostInCommon { Aspect: "Controller" } mostControlled:
                 return Resolver.Objects(mostControlled.Of, ctx).Select(ctx.State.Object).Where(x => x is not null).GroupBy(x => x.Controller).Select(x => x.Count()).DefaultIfEmpty(0).Max();
+            // "Three or more lands with the same name": the most of them that share a name.
+            case MostInCommon { Aspect: "Name" } sameName:
+                return Resolver.Objects(sameName.Of, ctx).Select(ctx.State.Object).Where(x => x is not null).SelectMany(x => Filters.NamesOf(x).Distinct(StringComparer.OrdinalIgnoreCase)).GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Select(x => x.Count()).DefaultIfEmpty(0).Max();
             case MostInCommon most:
             {
                 var traits = Resolver.Objects(most.Of, ctx).Select(ctx.State.Object).Where(x => x is not null).Select(x => Characteristics.Of(ctx.State, x)).ToList();

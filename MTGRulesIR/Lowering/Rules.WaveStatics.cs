@@ -20,6 +20,18 @@ public sealed partial class Lowerer
                     G.AtLeastQuantity atLeast => LowerAs<Quantity>(atLeast.Count, ctx),
                     _ => null,
                 }));
+        // "You control three or more lands with the same name", "you control at least two creatures that share a creature
+        // type": the most of them that have one name (or creature type, or color) in common.
+        Rule<G.ControlsSharingCondition>((g, ctx) =>
+            new CompareCount(
+                new MostInCommon(new ObjectSelector(Quantifier.All, FilterOf(ctx, kinds: g.Kind) with { Controller = new Controlled(Player(g.Player), "Control") }), g.Sharing.ToString()),
+                Comparison.GreaterOrEqual,
+                g.Count.GetResolvedValue() switch
+                {
+                    G.AtLeastCount atLeast => LowerAs<Quantity>(atLeast.Count, ctx),
+                    G.AtLeastQuantity atLeast => LowerAs<Quantity>(atLeast.Count, ctx),
+                    _ => null,
+                }));
         // "Spend this mana only on costs that contain {x}" (ManaPayment.CostWithX).
         Rule<G.SpendOnlyOnXCosts>((g, ctx) => new ManaRestriction("OnlyFor", [new Playable("PayCostWithX", null)]));
         // "Creatures you control and creature cards in your graveyard": both groups as one.
