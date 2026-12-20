@@ -54,4 +54,41 @@ public sealed class PayXEnergyTests
         Assert.Equal(0, game.State.Player(P0).Energy);
         Assert.Equal(hand + 3, game.State.Player(P0).Hand.Count);
     }
+
+    sealed class Paying(bool pay) : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision switch
+            {
+                ChooseNumber asked => new DecisionResponse(Number: pay ? asked.Max : 0),
+                YesNo => new DecisionResponse(Yes: pay),
+                ChooseAction => DecisionResponse.Pass,
+                _ => new DecisionResponse(),
+            };
+    }
+
+    // "You may pay one or more {e}. If you do, put that many +1/+1 counters on this creature": as much as the payer says, done only when it's some.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Rampaging_aetherhood_turns_energy_paid_into_counters(bool pay)
+    {
+        var deck = Cards.DeckOf("A", (Cards.Basic("Forest"), 30));
+        var game = GameExtensions.Started(deck, deck, new Paying(pay), new PassiveAgent(), 7);
+        var id = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(id, Cards.Named("Rampaging Aetherhood"), P0, P0, Zone.Hand)));
+        game.MoveToZone(id, Zone.Battlefield, P0);
+        var power = Characteristics.Of(game.State, game.State.Object(id)).Power;
+
+        game.Emit(new StepBegan(Step.Upkeep, P0));
+        game.CheckStateAndTriggers();
+        while (game.State.Stack.Count > 0)
+        {
+            game.ResolveStack();
+            game.CheckStateAndTriggers();
+        }
+
+        Assert.Equal(pay ? power : 0, game.State.Object(id).CountersOf("+1/+1"));
+        Assert.Equal(pay ? 0 : power, game.State.Player(P0).Energy);
+    }
 }

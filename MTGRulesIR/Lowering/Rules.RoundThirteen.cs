@@ -262,7 +262,8 @@ public sealed partial class Lowerer
         {
             Fixed { Value: var count } => new PayMana(Enumerable.Repeat("{e}", count).ToList()),
             // "Any amount of {e}": as much as the payer says.
-            Special { Kind: "AnyNumber" } => new PayAnyAmount("Energy"),
+            // "You may pay one or more {e}. When you do, …": as much as the payer says, done only when it's some (LastOptionalTaken).
+            Special { Kind: "AnyNumber" or "OneOrMore" } => new PayAnyAmount("Energy"),
             // "Pay x {e}": x chosen as the cost is paid.
             Variable { Name: "X" } x => new PayEnergy(x),
             // "An amount of {e} equal to that permanent's mana value."
