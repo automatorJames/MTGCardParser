@@ -170,7 +170,13 @@ public sealed partial class Lowerer
     ObjectFilter CardFilter(G.CardOutsideBattlefield card, LoweringContext ctx, object qualifiers = null)
     {
         // "Exiles all cards from it": the zone an earlier phrase named.
-        object zone = card.Zone.GetResolvedValue() is It it ? ZoneOfReference(it, ctx) ?? (object)card.Zone : card.Zone;
+        // "From your hand or graveyard": either zone ("Hand/Graveyard").
+        object zone = card.Zone.GetResolvedValue() switch
+        {
+            It it => ZoneOfReference(it, ctx) ?? (object)card.Zone,
+            G.PlayersZones zones => LowerAs<ObjectSelector>(zones, ctx)?.Filter.Zone ?? (object)card.Zone,
+            _ => card.Zone,
+        };
         var filter = FilterOf(ctx, qualifiers: qualifiers, controller: card.Owner, zone: zone, narrowing: [card.Bound, card.Narrowed]);
         // "From a single graveyard" (Night Soil as well as targeted exile): every card picked must share an owner.
         if (ctx.TextOf(card)?.Contains("a single graveyard", StringComparison.OrdinalIgnoreCase) == true)

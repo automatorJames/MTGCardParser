@@ -139,6 +139,25 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
     }
 
     [Fact]
+    public void A_card_from_your_hand_or_graveyard_is_in_either_zone()
+    {
+        var line = Only("[−6]: you may put an artifact card from your hand or graveyard onto the battlefield.", "Planeswalker");
+
+        Assert.True(line.FullyLowered);
+        var move = Assert.IsType<ChangeZone>(Assert.IsType<Optional>(Assert.IsType<LoyaltyAbility>(Assert.Single(line.Abilities)).Effect).Effect);
+        Assert.Equal("Hand/Graveyard", Assert.IsType<ObjectSelector>(move.Objects).Filter.Zone.Zone);
+    }
+
+    [Fact]
+    public void An_opponent_at_random_is_the_one_opponent()
+    {
+        var line = Only("at the beginning of combat on your turn, choose an opponent at random. this creature attacks that player this combat if able.", "Creature");
+
+        Assert.True(line.FullyLowered);
+        Assert.Contains("\"MustCombat\"", IrJson.Serialize(line.Abilities[0]));
+    }
+
+    [Fact]
     public void The_ring_tempting_you_is_an_event_and_the_ring_bearer_a_designation()
     {
         var line = Only("whenever the ring tempts you, if you chose a creature other than {this} as your ring-bearer, draw a card.", "Creature");
