@@ -1739,7 +1739,9 @@ public sealed partial class Game
                 break;
             // "Choose up to one —" (Dreamshackle Geist): none at all is a choice too, offered last.
             var none = min == 0 && i == 0;
-            var pick = Decide(new ChooseOne(modeChooser, "Choose a mode", [.. remaining.Select(m => options[m]), .. none ? [NoMode] : Array.Empty<string>()])
+            // "Choose one at random —" (Summon: Magus Sisters): no one chooses.
+            var pick = count == "OneAtRandom" ? Rng.Next(remaining.Count)
+                : Decide(new ChooseOne(modeChooser, "Choose a mode", [.. remaining.Select(m => options[m]), .. none ? [NoMode] : Array.Empty<string>()])
             { Modes = [.. remaining.Select(m => modal.Modes[m].Effect)], ModeSource = source }).Index;
             if (none && pick == remaining.Count)
                 break;
