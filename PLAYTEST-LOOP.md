@@ -22,15 +22,17 @@ Keep this section current: rewrite it at the end of each round.
 
 ## The loop
 
-1. **Start a batch** numbered for the round its reports will become (batch N feeds round N; the seed is the batch number):
-   `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/playtest/start_batch.py 1018`
-   It prints five match ids, and writes each match's full playtester instructions to `%TEMP%/prompt-<match>.txt`. Each game is played by its own agent, started with one line: "Read your full instructions from `<TEMP>/prompt-<match>.txt` and follow them exactly: you are a playtester playing one duel game through the `duel` command in the working folder that file names." The script prints that line too.
-   - Run the five playtesters in parallel as background sub-agents, on a cheaper model if your harness lets you choose (Claude Code used Sonnet). They need a shell and nothing else; each takes 3–15 minutes and ends with a short report of what it filed and suspected.
-   - With no background sub-agents, ask the user how to run the games rather than playing them yourself (a game's log would fill your context).
-2. **As each playtester reports**, stop its match: `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/playtest/run_game.py --stop <match>`. Stop a match only after its own playtester has reported.
+1. **Run a batch** numbered for the round its reports will become (batch N feeds round N; the deck choice is seeded with N):
+   `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/playtest/playtest.py run --batch 1024 --games 5`
+   The runner (`tools/playtest/playtest.py`; the protocol is `tools/playtest/PROTOCOL.md`) creates five debug matches against the Search bot, and for each runs two agents through an adapter: a player that plays the game to its end and notes suspicions with the `note` tool, then an auditor that reads the whole game once (the notes, the server's invariant findings, every card's text, the turn-by-turn digest) and files the reports. All five games run in parallel; each prints a summary line and writes `game.json` (decks, seed, log, tokens, notes, invariant findings, reports) in `%LocalAppData%/MTGDuel/playtests/<match>/`. It stops each match itself.
+   - Adapters: `--player` and `--auditor` take `claude-code` (the default: `claude -p` with the duel server as its only MCP server), `harness` (ClaudeApiHarness, bash and the `duel` command), `antigravity` (`agy -p`, bash and the `duel` command), `codex` (`codex exec` with the MCP server), `deepseek` or `openai` (an OpenAI-compatible API loop; the key from `DEEPSEEK_API_KEY`, or `PLAYTEST_OPENAI_BASE`/`PLAYTEST_OPENAI_KEY_ENV`/`PLAYTEST_OPENAI_MODEL`). `--player-model sonnet --auditor-model opus` pick the models; `playtest.py adapters` says which can run here.
+   - Playing well counts for nothing: the games are for finding bugs. The player is cheap (it doesn't investigate); the auditor is where a stronger model pays.
+   - To play the games with your own harness's sub-agents instead: `playtest.py setup --batch 1024 --games 5` creates the matches and prints, for each, a `PROMPT.md` a shell-only agent follows; when an agent reports, audit its game with `playtest.py audit <match>` (any adapter).
+   - A `STOP` file in `tools/playtest` keeps a running batch from starting more games.
+2. **When the batch is done**, read the summary lines; `playtest.py stop <match>` ends a match's playtest by hand if a run was killed.
 3. **Triage each report.** Reports are in `%LocalAppData%/MTGDuel/reports/<stamp>-<match>-g1-tN.json` (skip `*.log.jsonl`). Game logs are in `%LocalAppData%/MTGDuel/games/*-<match>-g1.jsonl`; read the `events` and `decision` rows with a short Python script to confirm what happened. A match stuck in `error` names its exception in `GET http://localhost:5385/api/matches`.
    - Confirm against the card's lowered IR: `grep -m1 '"Name":"Card"' C:/Users/James/source/forge-study/lower-r15/rules.jsonl`.
-   - The playtesters' unfiled "suspicions" are worth a look too. Several real bugs came from them, and from reading the logs yourself.
+   - The notes the auditor dismissed (its summary, and `notes` in each `game.json`) and the medium-confidence invariant findings are worth a look too. Several real bugs came from unfiled suspicions, and from reading the logs yourself.
    - Leave genuine judgement calls open (close strategic choices, "maybe it wanted to re-trigger X").
 4. **Fix the reports as round N** (next: 1018). Each fix gets a test in `MTGEngine.Tests/EngineRoundOneThousandEighteenTests.cs`, including a negative case. Copy the class header and `Put` helper from the previous round's test class.
    - Cards a test needs must be in the fixture set: `C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe -I -X utf8 tools/add_test_cards.py C:/Users/James/source/forge-study/lower-r15/rules.jsonl "Card A" "Card B"`. It rewrites the whole `MTGEngine.Tests/Cards/cards.jsonl` from lower-r15 (keeping the cards already there); always feed it lower-r15.
@@ -79,7 +81,7 @@ Compare each with its `-r1020` counterpart, and look into any regressions. On ot
 - **Game scope:** two-player only. Skip Commander and Brawl decks (the batch script already does).
 - **Out of bounds:** don't work on the 17 pinned "intentional exception" cards (ante, dexterity, subgames, contraptions, data gaps).
 - **Test files:** engine test classes have no `using` lines but `System.Collections.Immutable` and the `MTGEngine.Agents.*` namespaces. Create new files with a file-write tool, not shell heredocs.
-- **Budget:** playtests cost real money (the user set a budget of about $100). Keep to five games per batch.
+- **Usage:** treat model usage as unlimited (it's throttled upstream); five games a batch keeps a round's reports manageable.
 
 ## Open items
 
