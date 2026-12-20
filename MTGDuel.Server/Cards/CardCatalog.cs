@@ -30,10 +30,19 @@ public sealed class CardCatalog(string assetsRoot)
 
     public int Count => Current().Count;
 
+    // When the file was last looked at: at most once a second. Every card lookup comes through here (the card pool asks
+    // for the catalog's size on each one), and the deck library's first load looks up some two million names: asking
+    // the file system each time made that load take six minutes.
+    long _checked = long.MinValue;
+
     Dictionary<string, JsonElement> Current()
     {
         lock (_lock)
         {
+            var now = Environment.TickCount64;
+            if (_loaded != default && now - _checked < 1000)
+                return _byName;
+            _checked = now;
             if (!File.Exists(Path))
                 return _byName;
             var written = File.GetLastWriteTimeUtc(Path);
