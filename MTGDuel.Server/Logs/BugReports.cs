@@ -73,7 +73,8 @@ public static class BugReports
 
     static readonly JsonSerializerOptions Json = EventJson.Options;
 
-    public static BugReportSaved Write(string folder, JsonObject report, string matchId, int gameNumber, int turn, string logPath)
+    /// <param name="decisions">When given, the log copy ends before the decision after this many (a report bound to an earlier moment than the game's).</param>
+    public static BugReportSaved Write(string folder, JsonObject report, string matchId, int gameNumber, int turn, string logPath, int? decisions = null)
     {
         Directory.CreateDirectory(folder);
         var stem = $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{matchId}-g{gameNumber}-t{turn}";
@@ -87,11 +88,52 @@ public static class BugReports
             // The game's writer still has the file open: read it sharing write access.
             using var source = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             using var target = File.Create(copy);
-            source.CopyTo(target);
+            if (decisions is int limit)
+            {
+                using var reader = new StreamReader(source, new UTF8Encoding(false));
+                using var writer = new StreamWriter(target, new UTF8Encoding(false));
+                var seen = 0;
+                while (reader.ReadLine() is { } line)
+                {
+                    if (line.StartsWith("{\"type\":\"decision\"", StringComparison.Ordinal) && seen++ >= limit)
+                        break;
+                    writer.WriteLine(line);
+                }
+            }
+            else
+                source.CopyTo(target);
             report["logCopy"] = Path.GetFileName(copy);
         }
         File.WriteAllText(path, report.ToJsonString(new JsonSerializerOptions(Json) { WriteIndented = true }), new UTF8Encoding(false));
         return new BugReportSaved(Path.GetFileName(path), copy is null ? null : Path.GetFileName(copy));
+    }
+
+    /// <summary>
+    /// How many decisions a game's log holds before the event <paramref name="logIndex"/>: replaying that many answers
+    /// reaches the decision just after it. Read from the log's lines alone (each "events" line says the index it starts from).
+    /// </summary>
+    public static int DecisionsBefore(string logPath, int logIndex)
+    {
+        var decisions = 0;
+        var atCovering = 0;
+        using var stream = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream, new UTF8Encoding(false));
+        while (reader.ReadLine() is { } line)
+        {
+            if (line.StartsWith("{\"type\":\"decision\"", StringComparison.Ordinal))
+                decisions++;
+            else if (line.StartsWith("{\"type\":\"events\",\"from\":", StringComparison.Ordinal))
+            {
+                var start = "{\"type\":\"events\",\"from\":".Length;
+                var end = start;
+                while (end < line.Length && char.IsAsciiDigit(line[end]))
+                    end++;
+                if (!int.TryParse(line.AsSpan(start, end - start), out var from) || from > logIndex)
+                    break;
+                atCovering = decisions;
+            }
+        }
+        return atCovering;
     }
 
     public static IReadOnlyList<BugReportSummary> List(string folder)

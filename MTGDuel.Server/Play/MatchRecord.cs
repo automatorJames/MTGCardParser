@@ -55,6 +55,9 @@ public sealed class MatchStore(string folder)
         }
     }
 
+    /// <summary>Whether a match is saved to be resumed.</summary>
+    public bool Has(string id) => id.All(char.IsAsciiLetterOrDigit) && File.Exists(PathOf(id));
+
     public void Delete(string id)
     {
         try

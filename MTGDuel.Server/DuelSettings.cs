@@ -30,6 +30,19 @@ public sealed class DuelSettings
     /// <summary>The AI playtests' per-match folders (tools/playtest): the playtester's notes, the invariant checks' findings, the runner's working files.</summary>
     public string PlaytestsFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "playtests");
 
+    /// <summary>
+    /// The playtest runs' state files (tools/playtest/playtest.py writes one a run, with its log and stop file beside it),
+    /// and the orchestrators' registrations: what the playtest dashboard shows.
+    /// </summary>
+    public string PlaytestRunsFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "playtest-runs");
+
+    /// <summary>The playtest runner the dashboard starts runs with: by default tools/playtest/playtest.py in <see cref="SourceRoot"/>.</summary>
+    public string PlaytestRunner { get; set; }
+
+    /// <summary>The Python the runner runs on.</summary>
+    public string PythonPath { get; set; } = File.Exists("C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe")
+        ? "C:/Users/James/AppData/Local/Programs/Python/Python312/python.exe" : "python";
+
     /// <summary>The debug assistant's working folders (one per match: its system prompt, MCP config and the CLI's sessions).</summary>
     public string AssistantFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "assistant");
 
@@ -61,7 +74,8 @@ public sealed class DuelSettings
         string Full(string path) => Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(root, path));
         (RulesPath, DecksFolder, AssetsRoot, LogsFolder) = (Full(RulesPath), Full(DecksFolder), Full(AssetsRoot), Full(LogsFolder));
         (UserDecksFolder, ReportsFolder, AssistantFolder, MatchesFolder) = (Full(UserDecksFolder), Full(ReportsFolder), Full(AssistantFolder), Full(MatchesFolder));
-        PlaytestsFolder = Full(PlaytestsFolder);
+        (PlaytestsFolder, PlaytestRunsFolder) = (Full(PlaytestsFolder), Full(PlaytestRunsFolder));
+        PlaytestRunner = PlaytestRunner is null ? null : Full(PlaytestRunner);
         SourceRoot = SourceRoot is null ? Repository(root) : Full(SourceRoot);
     }
 

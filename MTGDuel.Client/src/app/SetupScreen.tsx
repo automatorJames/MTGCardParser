@@ -33,7 +33,7 @@ const SAVED = 'mtgduel.setup'
 const blank: SeatChoice = { deckId: '', pasted: '', usePasted: false }
 
 /** Picking the decks and the bot, then starting the match. The last choices are remembered. */
-export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId: string, seat: number) => void; onReplays: () => void; onDecks: (deckId?: string) => void }) {
+export function SetupScreen({ onStart, onReplays, onDecks, onPlaytest }: { onStart: (matchId: string, seat: number) => void; onReplays: () => void; onDecks: (deckId?: string) => void; onPlaytest: () => void }) {
   const [mine, setMine] = useState<MyDeck[] | null>(null)
   const [bots, setBots] = useState<BotKind[]>([])
   const [setup, setSetup] = useState<Setup>(() => {
@@ -161,6 +161,7 @@ export function SetupScreen({ onStart, onReplays, onDecks }: { onStart: (matchId
           <p className="hint">{debug ? `Debug mode: all ${decks.length} decks can be played; cards the engine can't run are left out of them.` : `${playable.length} of ${decks.length} decks are playable with the engine as it stands (debug mode plays them all).`}</p>
           <button className="link" onClick={onReplays}>Saved games and replays</button>
           <button className="link" onClick={() => onDecks()}>Deck builder</button>
+          <button className="link" onClick={onPlaytest} title="How the AI playtesting is going, and starting playtest games">Playtest dashboard</button>
         </div>
         <div className="setup-preview">{hover ? <Card cardName={hover} width={260} /> : null}</div>
       </div>

@@ -16,6 +16,9 @@ public interface IMatchSink
     void Status(Match match, MatchStatus status);
 }
 
+/// <summary>A moment of a game a report is bound to: the log line it cites, its turn and step, and the events and decisions the log had then.</summary>
+public sealed record ReportPosition(int LogIndex, int Turn, string Step, int Events, int Decisions);
+
 /// <summary>How a game of the match ended.</summary>
 public sealed record GameResult(int GameNumber, int? WinnerSeat, string Reason, int Turns, string LogPath);
 
@@ -787,7 +790,12 @@ public sealed class Match
     /// first are settled.
     /// </summary>
     /// <param name="source">Who filed it when not the player: "ai-playtest" for the assistant playing the seat.</param>
-    public BugReportSaved ReportBug(int seat, BugReportInput input, string source = null)
+    /// <param name="at">
+    /// Where in the game the report is about, when not where the game is now: an auditor reads a finished game, so its
+    /// report is bound to the log line it cites (its turn and step, and the log copy cut at the decision after it).
+    /// </param>
+    /// <param name="extra">More top-level fields for the report (the agent that filed it).</param>
+    public BugReportSaved ReportBug(int seat, BugReportInput input, string source = null, ReportPosition at = null, JsonObject extra = null)
     {
         var kind = BugReportKinds.Parse(input.Category)
             ?? throw new ArgumentException($"Choose what kind of report this is: {string.Join(", ", BugReportKinds.All.Select(BugReportKinds.Label))}.");
@@ -825,7 +833,22 @@ public sealed class Match
                 ["priority"] = state?.Priority.Value,
                 ["reporterPlayer"] = state is null ? null : PlayerOf(seat).Value,
             };
+            if (at is not null && report["position"] is JsonObject position)
+            {
+                position["turn"] = at.Turn;
+                position["step"] = at.Step;
+                position["events"] = at.Events;
+                position["decisions"] = at.Decisions;
+                position["logIndex"] = at.LogIndex;
+                position["boundTo"] = "logIndex";
+            }
         }
+        if (extra is not null)
+            foreach (var (key, value) in extra.ToList())
+            {
+                extra.Remove(key);
+                report[key] = value;
+            }
         if (state is not null)
         {
             try
@@ -836,16 +859,19 @@ public sealed class Match
             {
                 report["stateError"] = ex.ToString();
             }
+            var upTo = Math.Min(eventCount, at?.Events ?? eventCount);
             var events = new JsonArray();
-            for (var i = Math.Max(0, eventCount - 200); i < eventCount; i++)
+            for (var i = Math.Max(0, upTo - 200); i < upTo; i++)
                 events.Add(EventJson.Event(game.Log[i]));
-            report["recentEvents"] = new JsonObject { ["from"] = Math.Max(0, eventCount - 200), ["events"] = events };
+            report["recentEvents"] = new JsonObject { ["from"] = Math.Max(0, upTo - 200), ["events"] = events };
+            if (at is not null)
+                report["stateIsFrom"] = "when the report was filed, after the game; the report is bound to its log index (position), where its log copy ends";
         }
         var (view, prompt, lines) = Snapshot(seat);
         report["seen"] = BugReports.Node(view);
         report["prompt"] = BugReports.Node(prompt);
-        report["recentLog"] = BugReports.Node(lines.TakeLast(100).ToList());
-        return BugReports.Write(_settings.ReportsFolder, report, Id, _gameNumber, state?.Turn ?? 0, logPath);
+        report["recentLog"] = BugReports.Node((at is null ? lines : lines.Where(x => x.Index <= at.LogIndex).ToList()).TakeLast(100).ToList());
+        return BugReports.Write(_settings.ReportsFolder, report, Id, _gameNumber, at?.Turn ?? state?.Turn ?? 0, logPath, at?.Decisions);
     }
 
     /// <summary>
@@ -906,6 +932,9 @@ public sealed class Match
     }
 
     /// <summary>The game's log file, written out to this moment; null between games.</summary>
+    /// <summary>The file name of the current (or last) game's log, without flushing it.</summary>
+    public string FlushedLogName() => _writer?.Path is { } path ? Path.GetFileName(path) : null;
+
     public string FlushedLog()
     {
         lock (_writerLock)

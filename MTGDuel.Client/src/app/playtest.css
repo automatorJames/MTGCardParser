@@ -1,0 +1,60 @@
+/* The playtest dashboard (Playtest.tsx): the setup screen's panels, in a grid. */
+.playtest .pt-header { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+.playtest .pt-header h1 { margin: 0; }
+.pt-auto { display: flex; align-items: center; gap: 4px; }
+.pt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.pt-grid > .pt-wide { grid-column: 1 / -1; }
+.pt-grid > section:nth-of-type(2) { grid-column: span 1; }
+.pt-grid > section:nth-of-type(3) { grid-column: span 2; }
+.playtest h2 { display: flex; align-items: center; gap: 10px; }
+.pt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.pt-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.pt-tile-value { font-size: 24px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-tile-label { color: var(--muted); font-size: 12px; }
+.pt-tile.pt-active { border-color: var(--good); }
+.pt-tile.pt-stale { border-color: var(--accent); }
+.pt-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.pt-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pt-table td { padding: 4px 8px; border-bottom: 1px solid #2a2f37; vertical-align: top; }
+.pt-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.pt-table tr.pt-past td { color: var(--muted); }
+.pt-links { white-space: nowrap; }
+.pt-links > * { margin-right: 8px; }
+.pt-links a { color: var(--accent-2); text-decoration: none; }
+.pt-summary { max-width: 520px; }
+.pt-scroll { max-height: 520px; overflow: auto; }
+.pt-bad { color: var(--bad); }
+button.pt-danger { border-color: #7a3232; }
+button.pt-danger:hover:not(:disabled) { border-color: var(--bad); }
+.pt-badge, .pt-phase { display: inline-block; padding: 0 6px; border-radius: 3px; font-size: 12px; border: 1px solid var(--line); }
+.pt-badge.pt-running, .pt-badge.pt-active, .pt-phase.pt-playing { border-color: var(--good); color: var(--good); }
+.pt-badge.pt-stopping, .pt-badge.pt-stale, .pt-phase.pt-auditing { border-color: var(--accent); color: var(--accent); }
+.pt-badge.pt-failed, .pt-badge.pt-interrupted { border-color: var(--bad); color: var(--bad); }
+.pt-orchestrator { border-left: 3px solid var(--line); padding: 4px 8px; margin-bottom: 8px; }
+.pt-orchestrator.pt-active { border-left-color: var(--good); }
+.pt-orchestrator.pt-stale { border-left-color: var(--accent); }
+.pt-form { max-width: 520px; }
+.pt-form label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pt-form label.sub { padding-left: 12px; font-size: 12px; color: var(--muted); }
+.pt-form input[type='number'] { width: 70px; }
+.pt-form .pt-inline { display: inline-flex; margin-left: 8px; }
+.pt-form details label { margin: 4px 0; }
+.pt-progress { position: relative; height: 6px; width: 140px; background: #111317; border-radius: 3px; overflow: hidden; display: flex; }
+.pt-progress > div { height: 100%; background: var(--good); }
+.pt-progress > .pt-progress-active { background: var(--accent); opacity: 0.7; }
+.pt-progress.pt-infinite > div { background: repeating-linear-gradient(45deg, var(--good) 0 6px, transparent 6px 12px); opacity: 0.6; }
+.pt-log { margin-top: 8px; border: 1px solid var(--line); border-radius: 4px; }
+.pt-log-bar { display: flex; justify-content: space-between; padding: 4px 8px; background: var(--panel-2); }
+.pt-log pre { margin: 0; padding: 8px; max-height: 320px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+.pt-filters { display: inline-flex; gap: 4px; margin-left: auto; font-size: 13px; font-weight: normal; }
+.pt-filters-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.pt-trend { display: flex; flex-direction: column; gap: 6px; }
+.pt-chart { width: 100%; height: auto; max-height: 260px; }
+.pt-chart .pt-grid-line { stroke: #2c323b; stroke-width: 1; }
+.pt-chart .pt-axis { fill: var(--muted); font-size: 11px; }
+.pt-chart .pt-round { stroke: var(--muted); stroke-dasharray: 3 3; stroke-width: 1; }
+.pt-legend { display: flex; gap: 16px; align-items: center; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.pt-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.pt-legend i.pt-round-key { width: 0; height: 12px; border-left: 1px dashed var(--muted); border-radius: 0; }
+.pt-legend button { margin-left: auto; }
+.pt-tooltip { font-size: 12px; min-height: 18px; }

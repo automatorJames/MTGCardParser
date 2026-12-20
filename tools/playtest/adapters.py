@@ -11,6 +11,7 @@ Two ways to reach the tools, both the same protocol (PROTOCOL.md):
     result = adapter.run(task)
 """
 import dataclasses
+import glob
 import json
 import os
 import shutil
@@ -75,9 +76,17 @@ CLI_HINT = ("The duel tools are commands in your working folder: run `./duel hel
 class Adapter:
     name = "?"
     uses_cli = False
+    # What the dashboard suggests for this adapter (any model the platform takes can be typed in).
+    models = []
+    efforts = ["low", "medium", "high"]
 
     def available(self):
         return True, None
+
+    @property
+    def default_model(self):
+        """The model a task without one runs on, when the adapter knows it (None: the platform's own default)."""
+        return None
 
     def run(self, task):
         raise NotImplementedError
@@ -101,6 +110,8 @@ class HarnessAdapter(Adapter):
     """ClaudeApiHarness (a local service running Claude API tasks with a bash tool): the agent plays through ./duel."""
     name = "harness"
     uses_cli = True
+    models = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-2"]
+    efforts = ["low", "medium", "high", "xhigh", "max"]
 
     def __init__(self, url=None):
         self.url = (url or os.environ.get("PLAYTEST_HARNESS_URL") or "http://127.0.0.1:5199").rstrip("/")
@@ -143,8 +154,9 @@ def _write_mcp_json(task, path, with_type=True):
 def _run(command, task, stdin_text=None, env=None):
     """Runs a CLI agent in the task's folder, killed after the task's timeout; its stdout, stderr and exit code."""
     try:
-        done = subprocess.run(command, cwd=task.folder, input=stdin_text, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              timeout=task.timeout, env=env)
+        # No stdin unless there's a prompt to give on it (codex waits for stdin to close before it starts).
+        done = subprocess.run(command, cwd=task.folder, input=stdin_text, stdin=None if stdin_text is not None else subprocess.DEVNULL,
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=task.timeout, env=env)
         return done.stdout, done.stderr, done.returncode
     except subprocess.TimeoutExpired as e:
         return (e.stdout or "") if isinstance(e.stdout, str) else "", "timed out", -1
@@ -153,12 +165,21 @@ def _run(command, task, stdin_text=None, env=None):
 class ClaudeCodeAdapter(Adapter):
     """Claude Code headless (`claude -p`) with the duel server as its only MCP server and no built-in tools."""
     name = "claude-code"
+    models = ["opus", "sonnet", "haiku", "fable"]
+    efforts = ["low", "medium", "high", "xhigh", "max"]
 
     def __init__(self):
         self.exe = os.environ.get("PLAYTEST_CLAUDE") or shutil.which("claude")
 
     def available(self):
         return (True, None) if self.exe else (False, "the claude CLI isn't on the PATH (or set PLAYTEST_CLAUDE)")
+
+    # Claude Code prices its usage as Anthropic's models; another provider's (DeepSeek's) cost isn't known.
+    prices_known = True
+
+    def environment(self):
+        """The CLI's environment (None: this process's)."""
+        return None
 
     def run(self, task):
         started = time.time()
@@ -173,7 +194,7 @@ class ClaudeCodeAdapter(Adapter):
             command += ["--model", task.model]
         if task.effort:
             command += ["--effort", task.effort]
-        out, err, code = _run(command, task, stdin_text=task.prompt)
+        out, err, code = _run(command, task, stdin_text=task.prompt, env=self.environment())
         result = Result(seconds=time.time() - started)
         try:
             data = json.loads(out.strip().splitlines()[-1]) if out.strip() else {}
@@ -185,28 +206,71 @@ class ClaudeCodeAdapter(Adapter):
         result.cache_read_tokens = usage.get("cache_read_input_tokens") or 0
         result.cache_write_tokens = usage.get("cache_creation_input_tokens") or 0
         result.output_tokens = usage.get("output_tokens") or 0
-        result.cost_usd = data.get("total_cost_usd")
+        result.cost_usd = data.get("total_cost_usd") if self.prices_known else None
         result.turns = data.get("num_turns") or 0
         if code != 0 or data.get("is_error"):
             result.status, result.error = "error", (data.get("subtype") or "") + " " + (err.strip()[-500:] or out.strip()[-500:])
         return result
 
 
+def find_codex():
+    """
+    The Codex CLI: PLAYTEST_CODEX, the PATH, the standalone CLI the Codex app keeps up to date (~/.codex/packages/standalone),
+    or the copy inside the Codex desktop app (a WindowsApps package, whose folder can't be listed but can be asked for).
+    """
+    found = os.environ.get("PLAYTEST_CODEX") or shutil.which("codex")
+    if found:
+        return found
+    packages = os.path.join(os.path.expanduser("~"), ".codex", "packages", "standalone")
+    for candidate in [os.path.join(packages, "current", "bin", "codex.exe"), os.path.join(packages, "current", "bin", "codex")] + \
+            sorted(glob.glob(os.path.join(packages, "releases", "*", "bin", "codex*")), reverse=True):
+        if os.path.isfile(candidate):
+            return candidate
+    if sys.platform == "win32":
+        try:
+            where = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-AppxPackage OpenAI.Codex).InstallLocation"], capture_output=True, text=True, timeout=30)
+            for folder in where.stdout.split():
+                candidate = os.path.join(folder.strip(), "app", "resources", "codex.exe")
+                if os.path.isfile(candidate):
+                    return candidate
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return None
+
+
 class CodexAdapter(Adapter):
     """OpenAI Codex CLI (`codex exec`), the duel server added as a streamable-HTTP MCP server for this run only (-c)."""
     name = "codex"
+    models = []  # the one in ~/.codex/config.toml is offered (default_model)
+    efforts = ["low", "medium", "high", "xhigh"]
 
     def __init__(self):
-        self.exe = os.environ.get("PLAYTEST_CODEX") or shutil.which("codex")
+        self.exe = find_codex()
 
     def available(self):
-        return (True, None) if self.exe else (False, "the codex CLI isn't on the PATH (npm i -g @openai/codex, or set PLAYTEST_CODEX)")
+        return (True, None) if self.exe else (False, "no codex CLI found (PATH, ~/.codex/packages/standalone, the Codex app; or set PLAYTEST_CODEX)")
+
+    @property
+    def default_model(self):
+        """The model in ~/.codex/config.toml, which codex runs on when not told."""
+        try:
+            with open(os.path.join(os.path.expanduser("~"), ".codex", "config.toml"), encoding="utf-8") as f:
+                for line in f:
+                    if line.strip().startswith("model ") or line.strip().startswith("model="):
+                        return line.split("=", 1)[1].strip().strip('"')
+        except OSError:
+            pass
+        return None
 
     def run(self, task):
         started = time.time()
         # The URL carries the match, seat and role, so no headers are needed; the instructions go first in the prompt.
+        # Nobody is there to approve anything: the duel tools are approved up front (codex asks before any tool not marked
+        # read-only, and with approvals off it refuses them instead), and the desktop app's notifier is off.
         command = [self.exe, "exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "-C", task.folder,
-                   "-c", f'mcp_servers.duel.url="{task.mcp_url}"', "-c", "mcp_servers.duel.tool_timeout_sec=240"]
+                   "-c", 'approval_policy="never"', "-c", "notify=[]",
+                   "-c", f'mcp_servers.duel.url="{task.mcp_url}"', "-c", 'mcp_servers.duel.default_tools_approval_mode="approve"',
+                   "-c", "mcp_servers.duel.tool_timeout_sec=240"]
         if task.model:
             command += ["-m", task.model]
         if task.effort:
@@ -239,6 +303,7 @@ class AntigravityAdapter(Adapter):
     """
     name = "antigravity"
     uses_cli = True
+    models = []
 
     def __init__(self):
         self.exe = os.environ.get("PLAYTEST_AGY") or shutil.which("agy")
@@ -287,22 +352,36 @@ class OpenAiCompatibleAdapter(Adapter):
     are shortened as the game goes on, so the conversation stays within the model's context.
     """
     name = "openai"
+    models = ["deepseek-flash", "deepseek-v4-pro"]
+    efforts = ["low", "high", "max"]
 
     def __init__(self, base=None, key_env=None, default_model=None, name=None):
         self.name = name or self.name
         self.base = (base or os.environ.get("PLAYTEST_OPENAI_BASE") or "https://api.deepseek.com").rstrip("/")
         self.key_env = key_env or os.environ.get("PLAYTEST_OPENAI_KEY_ENV") or "DEEPSEEK_API_KEY"
-        self.default_model = default_model or os.environ.get("PLAYTEST_OPENAI_MODEL") or "deepseek-chat"
+        self._default_model = default_model or os.environ.get("PLAYTEST_OPENAI_MODEL") or "deepseek-flash"
+
+    @property
+    def default_model(self):
+        return self._default_model
+
+    def _key(self):
+        """The API key: from its environment variable, or for DeepSeek from the settings file Claude Code uses with it."""
+        if os.environ.get(self.key_env):
+            return os.environ[self.key_env]
+        if "deepseek" in self.base:
+            return (deepseek_settings() or {}).get("env", {}).get("ANTHROPIC_AUTH_TOKEN")
+        return None
 
     def available(self):
-        return (True, None) if os.environ.get(self.key_env) else (False, f"no API key in the {self.key_env} environment variable")
+        return (True, None) if self._key() else (False, f"no API key in the {self.key_env} environment variable" + (f" or {deepseek_settings_path()}" if "deepseek" in self.base else ""))
 
     def _chat(self, model, messages, tools, effort):
         body = {"model": model, "messages": messages, "tools": tools, "tool_choice": "auto"}
-        if effort and "deepseek" not in self.base:
+        if effort:
             body["reasoning_effort"] = effort
         request = urllib.request.Request(f"{self.base}/chat/completions", data=json.dumps(body).encode("utf-8"), method="POST",
-                                         headers={"Content-Type": "application/json", "Authorization": f"Bearer {os.environ[self.key_env]}"})
+                                         headers={"Content-Type": "application/json", "Authorization": f"Bearer {self._key()}"})
         for attempt in range(6):
             try:
                 with urllib.request.urlopen(request, timeout=600) as response:
@@ -371,12 +450,68 @@ class OpenAiCompatibleAdapter(Adapter):
         return result
 
 
+def deepseek_settings_path():
+    return os.environ.get("PLAYTEST_DEEPSEEK_SETTINGS") or os.path.join(os.path.expanduser("~"), ".claude", "deepseek.json")
+
+
+def deepseek_settings():
+    """
+    The Claude Code settings that point it at DeepSeek's Anthropic-compatible API (what `claude-ds` launches with): its
+    env (base URL, the API key as the auth token, the models) and model. Read when a task runs, never copied or printed.
+    """
+    try:
+        with open(deepseek_settings_path(), encoding="utf-8") as f:
+            settings = json.load(f)
+        return settings if isinstance(settings, dict) else None
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+class DeepSeekAdapter(ClaudeCodeAdapter):
+    """
+    DeepSeek through Claude Code: the same headless CLI and MCP tools as claude-code, with the environment from the DeepSeek
+    settings file (~/.claude/deepseek.json, or PLAYTEST_DEEPSEEK_SETTINGS) pointing it at DeepSeek's Anthropic-compatible
+    API. The file holds the key; it's read at run time and only passed to the CLI's environment.
+    """
+    name = "deepseek"
+    models = ["deepseek-flash", "deepseek-v4-pro"]
+    efforts = ["low", "high", "max"]
+    prices_known = False
+
+    def available(self):
+        ok, why = super().available()
+        if not ok:
+            return ok, why
+        settings = deepseek_settings()
+        if not settings or not isinstance(settings.get("env"), dict) or not settings["env"].get("ANTHROPIC_BASE_URL"):
+            return False, f"no DeepSeek settings (env with ANTHROPIC_BASE_URL and the key) in {deepseek_settings_path()}"
+        return True, None
+
+    @property
+    def default_model(self):
+        settings = deepseek_settings() or {}
+        return settings.get("model") or settings.get("env", {}).get("ANTHROPIC_MODEL")
+
+    def environment(self):
+        env = dict(os.environ)
+        # The DeepSeek key is the auth token; an Anthropic key of the user's own mustn't go to DeepSeek or win over it.
+        env.pop("ANTHROPIC_API_KEY", None)
+        env.update({k: str(v) for k, v in ((deepseek_settings() or {}).get("env") or {}).items()})
+        return env
+
+    def run(self, task):
+        if not task.model:
+            task.model = self.default_model
+        return super().run(task)
+
+
 ADAPTERS = {
-    "harness": HarnessAdapter,
     "claude-code": ClaudeCodeAdapter,
     "codex": CodexAdapter,
+    "deepseek": DeepSeekAdapter,
+    "deepseek-api": lambda: OpenAiCompatibleAdapter(name="deepseek-api"),
+    "harness": HarnessAdapter,
     "antigravity": AntigravityAdapter,
-    "deepseek": lambda: OpenAiCompatibleAdapter(name="deepseek"),
     "openai": OpenAiCompatibleAdapter,
 }
 

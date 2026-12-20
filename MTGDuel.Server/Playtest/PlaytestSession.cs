@@ -29,6 +29,16 @@ public static class PlaytestProtocol
 /// <summary>A suspicion the playtester noted while playing, for the auditor: the log index it's about and a line.</summary>
 public sealed record PlaytestNote(int Game, int Turn, int LogIndex, string Text, DateTime AtUtc);
 
+/// <summary>The agent playing or auditing a seat, as the runner names it: its adapter (claude-code, codex, deepseek, …), model and effort.</summary>
+public sealed record PlaytestAgent(string Platform, string Model = null, string Effort = null);
+
+/// <summary>
+/// A playtested seat's settings, kept in the match's playtest folder (session-seatN.json) so a server restart resumes the
+/// seat as it was set up: lean stops stayed lean, the agents' names stay on their reports.
+/// </summary>
+public sealed record PlaytestSettings(string Auto = "trivial", bool AutoFileInvariants = false, int StretchTurns = 0, string Stops = "full",
+    PlaytestAgent Player = null, PlaytestAgent Auditor = null, string Run = null);
+
 /// <summary>Calls of one tool by one role, and the characters they returned (what a model reads: a proxy for its tokens).</summary>
 public sealed class ToolStats
 {
@@ -53,6 +63,14 @@ public sealed class PlaytestSession
     public PlaytestSession(string matchId, int seat, string folder)
     {
         (MatchId, Seat, Folder) = (matchId, seat, folder);
+        if (File.Exists(SettingsPath))
+            try
+            {
+                Settings = JsonSerializer.Deserialize<PlaytestSettings>(File.ReadAllText(SettingsPath), EventJson.Options) ?? Settings;
+            }
+            catch (Exception ex) when (ex is JsonException or IOException)
+            {
+            }
         var path = NotesPath;
         if (File.Exists(path))
             foreach (var line in File.ReadAllLines(path).Where(x => x.Length > 0))
@@ -73,17 +91,54 @@ public sealed class PlaytestSession
 
     string NotesPath => Path.Combine(Folder, $"notes-seat{Seat}.jsonl");
 
-    public AutoAnswerMode Auto { get; set; } = AutoAnswerMode.Trivial;
+    string SettingsPath => Path.Combine(Folder, $"session-seat{Seat}.json");
+
+    /// <summary>The seat's settings as last saved (<see cref="Save"/>), read back when the session is made again after a restart.</summary>
+    public PlaytestSettings Settings { get; private set; } = new();
+
+    /// <summary>Changes the seat's settings and keeps them in the match's folder.</summary>
+    public void Save(Func<PlaytestSettings, PlaytestSettings> change)
+    {
+        lock (_gate)
+        {
+            Settings = change(Settings);
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                File.WriteAllText(SettingsPath, JsonSerializer.Serialize(Settings, EventJson.Options), new UTF8Encoding(false));
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
+    public AutoAnswerMode Auto
+    {
+        get => Settings.Auto == "off" ? AutoAnswerMode.Off : AutoAnswerMode.Trivial;
+        set => Save(x => x with { Auto = value == AutoAnswerMode.Off ? "off" : "trivial" });
+    }
 
     /// <summary>Whether the invariant checks' high-confidence findings are filed as reports as they're found (source "invariant").</summary>
-    public bool AutoFileInvariants { get; set; }
+    public bool AutoFileInvariants
+    {
+        get => Settings.AutoFileInvariants;
+        set => Save(x => x with { AutoFileInvariants = value });
+    }
+
+    /// <summary>The agent of a role (play or audit), if the runner named it.</summary>
+    public PlaytestAgent AgentOf(string role) => role == PlaytestProtocol.Audit ? Settings.Auditor : role == PlaytestProtocol.Play ? Settings.Player : null;
 
     /// <summary>
     /// Turns of play per stretch (0: the whole game in one): when a stretch is done the playtester is told to stop, and the
     /// next call starts the next stretch with the whole board, so a fresh agent context can take it up (the runner starts
     /// one per stretch; an agent's context, and what each call costs, stays small).
     /// </summary>
-    public int StretchTurns { get; set; }
+    public int StretchTurns
+    {
+        get => Settings.StretchTurns;
+        set => Save(x => x with { StretchTurns = value });
+    }
 
     int _stretchFrom = -1;
 
@@ -227,6 +282,15 @@ public sealed class PlaytestSessions(DuelSettings settings)
     }
 
     public const string Source = "invariant";
+
+    /// <summary>
+    /// A playtested seat's stops. A playtester answers its own spells too (Psychatog pumped in response to its own Sickening
+    /// Dreams), so "full" asks after them; "lean" stops on the opponent's turn only when it puts something on the stack, and
+    /// not after the playtester's own spells.
+    /// </summary>
+    public static StopSettings StopsFor(StopSettings current, string stops) => stops == "lean"
+        ? current with { TheirTurn = [], AutoPassOwnSpells = true }
+        : current with { AutoPassOwnSpells = false };
 
     public void Forget(string matchId)
     {
