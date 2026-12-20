@@ -125,6 +125,21 @@ public sealed class VotingTests
         Assert.Equal(theirLife, game.State.Player(P1).Life);
     }
 
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(0, 0)]
+    public void Erestor_gives_an_opponent_who_voted_with_you_a_treasure(int theirVote, int theirTreasures)
+    {
+        var game = Started(new Votes(1), new Votes(theirVote));
+        Put(game, "Erestor of the Council", P0);
+
+        Resolve(game, "Tyrant's Choice");
+        game.ResolveStack();
+
+        Assert.Equal(theirTreasures, game.State.Battlefield.Count(x => game.State.Object(x.Id) is { Controller: var c, Card.Name: "Treasure" } && c == P1));
+        Assert.Equal(0, game.State.Battlefield.Count(x => game.State.Object(x.Id) is { Controller: var c, Card.Name: "Treasure" } && c == P0));
+    }
+
     [Fact]
     public void Each_sprout_and_harvest_vote_counts()
     {

@@ -118,6 +118,8 @@ public sealed partial class Lowerer
             {
                 PlayerSelector { Kind: PlayerKind.You } => null,
                 PlayerSelector or Reference => ctx.Subject,
+                // "Each opponent who voted for a choice you voted for creates a treasure token": players picked out by what they did.
+                ObjectSelector { Filter.Kinds: [{ Value: nameof(ObjectKind.Player) }] } => ctx.Subject,
                 _ => null,
             };
             var made = TokenOf(token, ctx, g.Token);

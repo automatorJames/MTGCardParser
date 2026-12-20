@@ -14,5 +14,5 @@ public class NumberOf : Glyph
     [Optional]
     [RegexPattern("differently named")]
     public bool? DifferentlyNamed { get; set; }
-    public OneOf<PartyCreatures, Permanents, CardsHandledThisTurn, CountersOn, PlayersCounters, VotesFor, CountersRemovedThisWay, AffectedThisWay, CardsExiledWithThis, OwnedCardsInZones, CardsInZone, DistinctKinds> Counted { get; set; }
+    public OneOf<PartyCreatures, Permanents, CardsHandledThisTurn, CountersOn, PlayerTally, CountersRemovedThisWay, AffectedThisWay, CardsExiledWithThis, OwnedCardsInZones, CardsInZone, DistinctKinds> Counted { get; set; }
 }

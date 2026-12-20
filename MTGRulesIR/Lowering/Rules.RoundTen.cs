@@ -169,6 +169,14 @@ public sealed partial class Lowerer
                     Kinds: [Kind("player")],
                     Qualifiers: g.Player.ToString().Contains("Opponent") ? [Q(G.PlayerIdentity.Opponent)] : null,
                     With: [PlayerRelativeOf(g.Which, ctx)])));
+        // "The number of opponents who voted for a choice you didn't vote for".
+        Rule<G.CountedPlayersWho>((g, ctx) =>
+            new ObjectSelector(
+                Quantifier.Each,
+                new ObjectFilter(
+                    Kinds: [Kind("player")],
+                    Qualifiers: (ctx.TextOf(g) ?? "").StartsWith("opponents", StringComparison.OrdinalIgnoreCase) ? [Q(G.PlayerIdentity.Opponent)] : null,
+                    With: [PlayerRelativeOf(g.Which, ctx)])));
         Rule<G.ThatsInCombat>((g, ctx) =>
         {
             Selector whom = g.Whom?.GetResolvedValue() switch
