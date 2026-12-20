@@ -522,7 +522,8 @@ public static class InterpreterSupport
             else if (standing.Instead is Sequence { Steps: [{ } bare, ..] })
                 replaced.Add(bare);
         }
-        if (standing is not null && (root is not StaticAbility { While: not null } && Game.IsStandingReplacement(standing) || Game.EntryPrice(standing) is not null))
+        // ("If you would gain life while you have 5 or less life": under its static's condition, which Game.Standing evaluates.)
+        if (standing is not null && (Game.IsStandingReplacement(standing) || Game.EntryPrice(standing) is not null))
             Read(standing);
         // "Until end of turn, if one or more tokens would be created under your control, …": the same, set up by an effect for the turn (Interpreter Replacement).
         foreach (var node in MTGRulesIR.Lowering.NodeWalker.Nodes(root))
