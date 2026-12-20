@@ -146,6 +146,11 @@ public sealed partial class Lowerer
                 g.Period is null ? null : DurationOf(Lower(g.Period, ctx)));
         });
         Rule<G.GetEmblem>((g, ctx) => new CreateEmblem(ctx.Subject ?? Actor(ctx), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)));
+        // "Whenever you create one or more creature tokens": tokens entering under your control.
+        Rule<G.YouCreateTokensTrigger>((g, ctx) =>
+            LowerAs<Selector>(g.Tokens, ctx) is ObjectSelector { Filter.Controller: null } tokens && tokens.Filter.Kinds.Any(x => x.Value == "Token")
+                ? new TriggeredAbility(new ObjectEvent(tokens with { Filter = tokens.Filter with { Controller = new Controlled(new PlayerSelector(PlayerKind.You)) } }, ["EntersTheBattlefield"], Only: g.FirstTime ? "FirstTimeEachTurn" : null), LowerAs<Effect>(g.Effect, ctx))
+                : Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.YouCreateTokensTrigger)));
         // "Whenever a player mills a nonland card": a card put into a graveyard from a library.
         Rule<G.PlayerMillsTrigger>((g, ctx) =>
             new TriggeredAbility(new ObjectEvent(LowerAs<Selector>(g.Cards, ctx), [nameof(G.CardZoneEvent.PutIntoAGraveyardFromALibrary)]), LowerAs<Effect>(g.Effect, ctx)));
