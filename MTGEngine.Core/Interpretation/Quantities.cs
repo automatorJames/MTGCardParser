@@ -442,6 +442,9 @@ public static class Quantities
                 }
                 return obj is null ? null : Filters.CharacteristicValue(characteristic.Characteristic, obj, Characteristics.Of(ctx.State, obj));
             }
+            // "For each {e} you've paid or lost this turn": the controller's energy that went down, paid or taken.
+            case Special { Kind: "EnergyPaidOrLostThisTurn" }:
+                return ctx.State.ThisTurnEventList.OfType<EnergyChanged>().Where(x => x.Player == ctx.Controller && x.Delta < 0).Sum(x => -x.Delta);
             // "Your starting life total".
             case Special { Kind: "StartingLifeTotal" }:
                 return ctx.State.StartingLife;

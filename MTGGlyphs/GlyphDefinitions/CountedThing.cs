@@ -31,5 +31,6 @@ public class CountedThing : GlyphOneOf
     public CountedPlayers CountedPlayers { get; set; }
     public DistinctKinds DistinctKinds { get; set; }
     public PointOfDamageOrLife PointOfDamageOrLife { get; set; }
+    public EnergyPaidOrLost EnergyPaidOrLost { get; set; }
     public CountedAspect? EveryAspect { get; set; }
 }

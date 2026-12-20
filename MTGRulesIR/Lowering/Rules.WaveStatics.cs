@@ -47,6 +47,11 @@ public sealed partial class Lowerer
         // with the condition last.
         Rule<G.WhileConditionAfter>((g, ctx) =>
             new StaticAbility((Effect)WithSubject(ctx, g.Subject, () => LowerAs<Effect>(g.Predicate, ctx)), LowerAs<Condition>(g.Condition, ctx)));
+        // "For each {e} you've paid or lost this turn", "if you've paid or lost four or more {e} this turn": the controller's
+        // energy that went down this turn (Quantities).
+        Rule<G.EnergyPaidOrLost>((g, ctx) => new Special("EnergyPaidOrLostThisTurn"));
+        Rule<G.EnergyPaidOrLostCondition>((g, ctx) =>
+            new CompareCount(new Special("EnergyPaidOrLostThisTurn"), Comparison.GreaterOrEqual, LowerAs<Quantity>(g.Count.Count, ctx)));
         // "Spend this mana only on costs that contain {x}" (ManaPayment.CostWithX).
         Rule<G.SpendOnlyOnXCosts>((g, ctx) => new ManaRestriction("OnlyFor", [new Playable("PayCostWithX", null)]));
         // "Creatures you control and creature cards in your graveyard": both groups as one.
