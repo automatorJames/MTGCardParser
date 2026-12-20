@@ -279,6 +279,9 @@ public enum CreatureType
 
     Mine,
 
+    [RegexPattern("mindless-one")]
+    MindlessOne,
+
     Minion,
 
     Minotaur,
