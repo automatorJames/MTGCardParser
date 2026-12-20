@@ -5964,6 +5964,18 @@ public static class Interpreter
             }
             if (kind == "OneOfYourOpponents")
                 kind = "Opponent";
+            // "Choose a player at random. That player exiles …": either player, chosen by no one.
+            if (kind == "RandomPlayer")
+            {
+                var everyone = state.PlayersInGame.ToImmutableList();
+                if (everyone.Count == 0)
+                    return ctx;
+                var drawn = everyone[game.Rng.Next(everyone.Count)];
+                game.Emit(new ChoiceMade(chooser, "Player", state.Player(drawn).Name));
+                if (ctx.Source is { } randomHolder)
+                    game.Emit(new ChoiceRecorded(randomHolder, "Player", drawn.Value.ToString()));
+                return ctx with { Last = [TargetRef.Of(drawn)] };
+            }
             if (kind is "Opponent" or "Player")
             {
                 // "Choose a player who cast one or more sorcery spells this turn": among those the selector names.

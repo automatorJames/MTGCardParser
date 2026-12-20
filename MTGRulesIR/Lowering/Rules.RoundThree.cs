@@ -61,6 +61,9 @@ public sealed partial class Lowerer
         // Effects.
         Rule<G.Choose>((g, ctx) =>
         {
+            // "Choose a player at random": either player, chosen by no one.
+            if (g.AtRandom == true && ctx.TextOf(g)?.Contains("choose a player at random") == true)
+                return new ChooseEffect(Actor(ctx), ["RandomPlayer"]);
             // "Choose an opponent at random": with two players, the one opponent; anything else chosen at random isn't read.
             if (g.AtRandom == true && ctx.TextOf(g)?.Contains("choose an opponent at random") != true)
                 return new OpaqueEffect(ctx.TextOf(g), nameof(G.Choose));
