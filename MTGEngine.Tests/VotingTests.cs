@@ -79,6 +79,20 @@ public sealed class VotingTests
     }
 
     [Fact]
+    public void Councils_judgment_exiles_the_permanents_voted_for_most()
+    {
+        var game = Started(new Votes(), new Votes());
+        var bears = Put(game, "Grizzly Bears", P1);
+        var mine = Put(game, "Grizzly Bears", P0);
+
+        Resolve(game, "Council's Judgment");
+
+        Assert.Equal(2, game.State.Votes.Count(x => x.Object == bears));
+        Assert.Equal(Zone.Exile, game.State.Object(bears).Zone);
+        Assert.Equal(Zone.Battlefield, game.State.Object(mine).Zone);
+    }
+
+    [Fact]
     public void Each_sprout_and_harvest_vote_counts()
     {
         var game = Started(new Votes(0), new Votes(1));

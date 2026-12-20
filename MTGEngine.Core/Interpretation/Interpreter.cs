@@ -3731,6 +3731,23 @@ public static class Interpreter
             }
 
             // "Starting with you, each player votes for time or money": the controller first, then each other player in turn.
+            // "Starting with you, each player votes for a nonland permanent you don't control": each voter picks one of them (as the
+            // controller sees them), the controller first; MostVoted reads the result.
+            case Vote { Candidates: { } candidates } objectVote:
+            {
+                var voters = state.PlayersInGame.OrderBy(p => p == ctx.Controller ? 0 : 1).ToList();
+                var votes = ImmutableList.CreateBuilder<VoteCast>();
+                foreach (var voter in voters)
+                {
+                    var times = 1 + Characteristics.ActiveStatics(state).Count(x => x.Source.Controller == voter && x.Effect is AdditionalVote);
+                    for (var i = 0; i < times; i++)
+                        foreach (var id in ChooseFromSelector(candidates, voter, ctx, objectVote.Secret ? "Vote (secretly)" : "Vote", mustControl: false).Take(1))
+                            votes.Add(new VoteCast(voter, game.State.Object(id)?.Card.Name ?? id.ToString(), id));
+                }
+                game.Emit(new VotesCast(votes.ToImmutable()));
+                return ctx;
+            }
+
             case Vote vote when vote.Options.Count > 0:
             {
                 var voters = state.PlayersInGame.OrderBy(p => p == ctx.Controller ? 0 : 1).ToList();

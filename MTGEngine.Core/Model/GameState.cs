@@ -129,7 +129,7 @@ public enum StackKind { Spell, Activated, Triggered }
 /// <summary>A pump or keyword grant that lasts until a turn ends (or forever, for one with no end).</summary>
 /// <remarks><see cref="KeywordCosts"/>: the keywords given with a cost of their own ("that card gains flashback {0} until end of turn").</remarks>
 /// <summary>One vote in a vote: who voted, and for which option.</summary>
-public sealed record VoteCast(PlayerId Voter, string Choice);
+public sealed record VoteCast(PlayerId Voter, string Choice, ObjectId? Object = null);
 
 public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, ImmutableList<string> Keywords, int? UntilEndOfTurn, StatsMod BaseStats = null, bool LosesAbilities = false, ImmutableList<string> Restrictions = null, ImmutableList<Ability> Abilities = null, bool DoesntUntap = false, TypeChange TypeChange = null, ImmutableList<CombatRule> CombatRules = null,
     Condition While = null, ObjectId? WhileSource = null, PlayerId? WhileController = null, int WhileSourceZoneChanges = -1, Event Until = null, bool Standing = false,

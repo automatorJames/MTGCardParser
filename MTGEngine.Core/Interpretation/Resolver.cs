@@ -373,6 +373,13 @@ public static class Resolver
                 return [];
             case Self:
                 return ctx.Source is { } self && state.Object(self) is not null && self != ctx.BlinkedSource ? [self] : [];
+            // "Each permanent with the most votes or tied for most votes".
+            case MostVoted:
+            {
+                var tally = (state.Votes ?? []).Where(x => x.Object is not null).GroupBy(x => x.Object.Value).Select(x => (Id: x.Key, Votes: x.Count())).ToList();
+                var most = tally.Select(x => x.Votes).DefaultIfEmpty(0).Max();
+                return most == 0 ? [] : tally.Where(x => x.Votes == most).Select(x => x.Id).ToImmutableList();
+            }
             // The card's name in an ability a token was created with: what made the token (noted on it as it was created).
             case Creator:
                 return ctx.Source is { } made && state.Object(made)?.Chosen("CreatedWith") is { } madeBy && int.TryParse(madeBy, out var maker) && state.Object(new ObjectId(maker)) is not null ? [new ObjectId(maker)] : [];

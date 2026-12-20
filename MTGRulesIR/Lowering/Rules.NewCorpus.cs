@@ -118,6 +118,10 @@ public sealed partial class Lowerer
                 ? new Vote([options.Groups[1].Value.Trim(), options.Groups[2].Value.Trim()], Secret: g.Secretly == true)
                 : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.PlayersVote)));
         Rule<G.StartingWithYou>((g, ctx) => LowerAs<Effect>(g.Vote, ctx));
+        // "Each player votes for a nonland permanent you don't control", and "exile each permanent with the most votes or tied
+        // for most votes".
+        Rule<G.PlayersVoteForObject>((g, ctx) => new Vote([], Secret: g.Secretly == true, Candidates: LowerAs<Selector>(g.Candidate, ctx)));
+        Rule<G.MostVotedEffect>((g, ctx) => g.Verb == G.MostVotedVerb.Destroy ? new Destroy(new MostVoted()) : new Exile(new MostVoted()));
         Rule<G.AdditionalVote>((g, ctx) => new StaticAbility(new AdditionalVote()));
         Rule<G.AdditionalVoteReminder>((g, ctx) => null);
         Rule<G.VoteOutcome>((g, ctx) => new VoteWon(Regex.Replace(ctx.TextOf(g) ?? "", @" gets more votes.*$", "").Trim(), g.OrTied == true));

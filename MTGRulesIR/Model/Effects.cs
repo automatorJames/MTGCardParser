@@ -328,7 +328,8 @@ public sealed record RedirectDamage(Quantity Amount, Selector From, Selector To,
 public sealed record ChooseModes(string Count, Selector Chooser = null, string Unchosen = null) : Effect;
 
 /// <summary>"Starting with you, each player votes for time or money": each player in turn, starting with the controller, votes for one of <paramref name="Options"/> ("secretly", all at once, where <paramref name="Secret"/>). The tally is read by <see cref="VoteCount"/> and <see cref="VoteWon"/>.</summary>
-public sealed record Vote(IReadOnlyList<string> Options, bool Secret = false) : Effect;
+/// <param name="Candidates">Where the vote is for objects ("each player votes for a nonland permanent you don't control"): what can be voted for, as the controller sees it. <see cref="MostVoted"/> reads the result.</param>
+public sealed record Vote(IReadOnlyList<string> Options, bool Secret = false, Selector Candidates = null) : Effect;
 
 /// <summary>"While voting, you may vote an additional time": a static giving its controller one more vote in each vote.</summary>
 public sealed record AdditionalVote : Effect;

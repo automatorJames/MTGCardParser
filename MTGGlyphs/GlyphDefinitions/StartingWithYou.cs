@@ -8,5 +8,5 @@ public class StartingWithYou : Glyph
     public override Nib[] Nibs => ["starting with you", ",", Prop(Voters), Prop(Vote)];
 
     public Subject Voters { get; set; }
-    public PlayersVote Vote { get; set; }
+    public OneOf<PlayersVote, PlayersVoteForObject> Vote { get; set; }
 }

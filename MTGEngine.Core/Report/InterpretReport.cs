@@ -186,7 +186,7 @@ public static class InterpreterSupport
 
     static readonly HashSet<Type> _selectors =
     [
-        typeof(Self), typeof(Creator), typeof(ObjectSelector), typeof(PlayerSelector), typeof(Reference), typeof(Union), typeof(SelfAbility), typeof(AbilitiesOf), typeof(AttackedBy),
+        typeof(Self), typeof(Creator), typeof(ObjectSelector), typeof(PlayerSelector), typeof(Reference), typeof(Union), typeof(SelfAbility), typeof(AbilitiesOf), typeof(AttackedBy), typeof(MostVoted),
     ];
 
     static readonly HashSet<Type> _quantities =
