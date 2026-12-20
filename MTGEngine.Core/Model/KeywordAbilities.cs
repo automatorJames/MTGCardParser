@@ -181,6 +181,9 @@ public static class KeywordAbilities
     /// </summary>
     public static string StandsFor(Ability ability) => _standsFor.TryGetValue(ability, out var keyword) ? keyword : null;
 
+    /// <summary>Undaunted in a two-player game, as "this spell costs {1} less to cast" lowers.</summary>
+    static readonly Ability _undaunted = IrJson.Deserialize<Ability>("""{"$kind":"SpellAbility","Effect":{"$kind":"CostModification","Spells":{"$kind":"Self"},"Amount":{"Symbols":["{1}"]},"Change":"Less","Action":"Cast","ColoredOnly":false}}""");
+
     /// <summary>Ravenous's two abilities, as "this creature enters with x +1/+1 counters on it" and "when this creature enters, if x is 5 or more, draw a card" lower.</summary>
     static readonly Ability[] _ravenous =
     [
@@ -376,6 +379,10 @@ public static class KeywordAbilities
             // Haunt on a creature: when it dies, exile it haunting target creature (a spell's is set off as it resolves; see Game).
             case "Haunt" when !spell:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), HauntCreature.AnyCreature());
+                break;
+            // Undaunted: this spell costs {1} less to cast for each opponent; with one opponent, {1} less.
+            case "Undaunted":
+                yield return _undaunted;
                 break;
             // Ravenous: this creature enters with X +1/+1 counters on it; if X is 5 or more, draw a card when it enters.
             case "Ravenous" when !spell:
