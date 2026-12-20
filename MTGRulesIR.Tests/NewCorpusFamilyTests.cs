@@ -285,6 +285,18 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
         Assert.Equal("YouBecomeTheMonarch", Assert.IsType<NamedEvent>(Assert.IsType<TriggeredAbility>(Assert.Single(line.Abilities)).Trigger).Kind);
     }
 
+    [Theory]
+    [InlineData("partner with pippin, warden of isengard (when this creature enters, target player may put pippin into their hand from their library, then shuffle.)", "pippin, warden of isengard")]
+    [InlineData("partner with will kenrith", "will kenrith")]
+    public void Partner_with_fetches_the_partner(string text, string partner)
+    {
+        var line = Only(text, "Creature");
+
+        var search = Assert.IsType<SearchLibrary>(Assert.IsType<TriggeredAbility>(Assert.Single(line.Abilities)).Effect);
+        Assert.Equal(PlayerKind.TargetPlayer, Assert.IsType<PlayerSelector>(search.Searcher).Kind);
+        Assert.Equal(partner, Assert.Single(line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Named>()).Name);
+    }
+
     [Fact]
     public void Convert_is_transform()
     {

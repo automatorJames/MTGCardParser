@@ -15,5 +15,17 @@ public sealed partial class Lowerer
         Rule<G.PartnerWithReminder>((g, ctx) => null);
         Rule<G.CommanderEligibility>((g, ctx) => null);
         Rule<G.CommanderRider>((g, ctx) => null);
+        // "Partner with X" is more than a pairing: when the creature enters, target player may search their library for X, put it
+        // into their hand, then shuffle. That half plays in any game.
+        Rule<G.PartnerWith>((g, ctx) =>
+        {
+            var text = ctx.TextOf(g) ?? "";
+            var name = text["partner with ".Length..].Split(" (")[0].Trim();
+            var player = new PlayerSelector(PlayerKind.TargetPlayer);
+            var found = new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("Card", "ObjectKind")], Qualifiers: [new Qualifier("Found", Vocabulary: "Provenance")]));
+            return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]),
+                new SearchLibrary(player, "Library", [new ObjectSelector(Quantifier.Count, new ObjectFilter(With: [new Named(name)], Zone: new ZoneRef("Library")), new Fixed(1))],
+                    Reveal: true, Placement: new ChangeZone(found, new ZoneRef("Hand")), Ending: new Shuffle(), Optional: true));
+        });
     }
 }
