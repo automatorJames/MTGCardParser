@@ -262,6 +262,8 @@ public sealed partial class Lowerer
             return new CombatRestriction(ctx.Subject ?? new Self(), actions, by, recipient, OrNull(modifiers), conditions.Count == 0 ? null : conditions.Count == 1 ? conditions[0] : new And(conditions), duration);
         });
 
+        // "Where x is the number of cards looked at while scrying this way": what the scry that triggered the ability looked at.
+        Rule<G.CardsLookedAtWhileScrying>((g, ctx) => new Special("ThatMany"));
         Rule<G.ForEach>((g, ctx) => Lower(g.Counted, ctx) is Quantity counted ? counted : new CountOf(LowerAs<Selector>(g.Counted, ctx)));
         Rule<G.EqualTo>((g, ctx) => LowerAs<Quantity>(g.Measure, ctx));
         Rule<G.NumberOf>((g, ctx) =>

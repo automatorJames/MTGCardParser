@@ -3154,9 +3154,10 @@ public sealed partial class Game
             // "Up to that many target permanents": as many as the event's amount.
             var slot = each.Selector is ObjectSelector { Count: Special { Kind: "ThatMany" } } && about is not null ? each with { Count = Math.Max(0, amount), UpTo = each.UpTo || amount <= 0 } : each;
             // "Tap x target creatures", "up to x target creatures, where x is your devotion to black": as many as x is
-            // (all there are where there are fewer; none where x is 0).
+            // (all there are where there are fewer; none where x is 0). "Where x is the number of cards looked at while scrying
+            // this way": the trigger's amount.
             var sizedBy = each.Sized is Variable ? xChosen ? x : (int?)null
-                : each.Sized is { } definition ? Quantities.Evaluate(definition, new EffectContext(this, judge, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x)) : null;
+                : each.Sized is { } definition ? Quantities.Evaluate(definition, new EffectContext(this, judge, source, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), x, LastAmount: amount)) : null;
             if (sizedBy is { } size)
             {
                 if (size <= 0)

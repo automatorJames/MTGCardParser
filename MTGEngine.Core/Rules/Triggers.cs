@@ -864,8 +864,9 @@ public static class Triggers
                 && (after.Object(dmgSrc) ?? after.LastKnownOf(dmgSrc)) is { } srcSpell:
                 return new Matched(PlayerIs(imodane.Player, srcSpell.Controller, source), TargetRef.Of(srcSpell.Controller), Amount: singleDmg.Amount);
 
+            // "Whenever you scry, … for each card looked at while scrying this way": "that many" is the cards looked at.
             case PlayerEvent { Event: "Scries" } onlyScries when evt is Scryed { Surveil: false } scried:
-                return new Matched(PlayerIs(onlyScries.Player, scried.Player, source), TargetRef.Of(scried.Player));
+                return new Matched(PlayerIs(onlyScries.Player, scried.Player, source), TargetRef.Of(scried.Player), Amount: scried.Top.Count + scried.Bottom.Count);
 
             case PlayerEvent { Event: "PutsCardsOnBottomWhileScrying" } bottomed when evt is Scryed { Surveil: false, Bottom.Count: > 0 } scryBottom:
                 return new Matched(PlayerIs(bottomed.Player, scryBottom.Player, source), TargetRef.Of(scryBottom.Player), Amount: scryBottom.Bottom.Count);
