@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
-import { DuelView, hubConnection, SignalRTransport, type DuelTransport } from './duel'
+import { DuelView, hubConnection, SignalRTransport, WatchTransport, type DuelTransport } from './duel'
 import { SetupScreen } from './app/SetupScreen'
 import { ReplayBrowser } from './app/Replays'
+import { PlaytestDashboard } from './app/Playtest'
 import { DeckBuilder } from './decks/DeckBuilder'
 
-type Route = { page: 'setup' } | { page: 'match'; id: string; seat: number } | { page: 'replays'; file?: string } | { page: 'decks'; id?: string }
+type Route = { page: 'setup' } | { page: 'match'; id: string; seat: number; watch?: boolean } | { page: 'replays'; file?: string } | { page: 'decks'; id?: string } | { page: 'playtest' }
 
 function parse(hash: string): Route {
-  const match = hash.match(/^#\/match\/([^/]+)\/(\d+)/)
-  if (match) return { page: 'match', id: match[1], seat: Number(match[2]) }
+  const match = hash.match(/^#\/(match|watch)\/([^/]+)\/(\d+)/)
+  if (match) return { page: 'match', id: match[2], seat: Number(match[3]), watch: match[1] === 'watch' }
+  if (hash.startsWith('#/playtest')) return { page: 'playtest' }
   const replay = hash.match(/^#\/replays(?:\/(.+))?/)
   if (replay) return { page: 'replays', file: replay[1] ? decodeURIComponent(replay[1]) : undefined }
   const decks = hash.match(/^#\/decks(?:\/(.+))?/)
@@ -28,22 +30,25 @@ export default function App() {
 
   switch (route.page) {
     case 'match':
-      return <LiveMatch key={`${route.id}/${route.seat}`} id={route.id} seat={route.seat} onExit={() => go('')} />
+      return <LiveMatch key={`${route.id}/${route.seat}/${route.watch}`} id={route.id} seat={route.seat} watch={route.watch} onExit={() => go(route.watch ? '#/playtest' : '')} />
+    case 'playtest':
+      return <PlaytestDashboard onExit={() => go('')} onWatch={(id) => go(`#/watch/${id}/0`)} />
     case 'decks':
       return <DeckBuilder deckId={route.id} onOpen={(id) => go(id ? `#/decks/${encodeURIComponent(id)}` : '#/decks')} onExit={() => go('')} />
     case 'replays':
       return <ReplayBrowser file={route.file} onOpen={(f) => go(`#/replays/${encodeURIComponent(f)}`)} onExit={() => go('')} />
     default:
-      return <SetupScreen onStart={(id, seat) => go(`#/match/${id}/${seat}`)} onReplays={() => go('#/replays')} onDecks={(id) => go(id ? `#/decks/${encodeURIComponent(id)}` : '#/decks')} />
+      return <SetupScreen onStart={(id, seat) => go(`#/match/${id}/${seat}`)} onReplays={() => go('#/replays')} onDecks={(id) => go(id ? `#/decks/${encodeURIComponent(id)}` : '#/decks')} onPlaytest={() => go('#/playtest')} />
   }
 }
 
-function LiveMatch({ id, seat, onExit }: { id: string; seat: number; onExit: () => void }) {
+/** A match played from this page, or (watch) one seat of it followed without playing: an AI playtest from the dashboard. */
+function LiveMatch({ id, seat, watch, onExit }: { id: string; seat: number; watch?: boolean; onExit: () => void }) {
   const [transport, setTransport] = useState<DuelTransport | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    hubConnection().then((c) => setTransport(new SignalRTransport(c, id, seat))).catch((e) => setError(String(e)))
-  }, [id, seat])
+    hubConnection().then((c) => setTransport(watch ? new WatchTransport(c, id, seat) : new SignalRTransport(c, id, seat))).catch((e) => setError(String(e)))
+  }, [id, seat, watch])
   if (error) return <div className="duel loading">{error}</div>
   if (!transport) return <div className="duel loading">Connecting…</div>
   return <DuelView transport={transport} seat={seat} onExit={() => { void transport.leave().catch(() => {}); onExit() }} />

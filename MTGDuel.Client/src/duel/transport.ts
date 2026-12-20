@@ -46,7 +46,7 @@ export interface DuelTransport {
 
 /** The live server: one hub connection, joined to one seat of one match. */
 export class SignalRTransport implements DuelTransport {
-  readonly interactive = true
+  readonly interactive: boolean = true
   private connection: signalR.HubConnection
   private matchId: string
   private seat: number
@@ -85,6 +85,25 @@ export class SignalRTransport implements DuelTransport {
   assistantPlaytest(mode: 'play' | 'pause' | 'stop') { return this.connection.invoke('AssistantPlaytest', this.matchId, this.seat, mode) }
   assistantModel(model: string) { return this.connection.invoke('AssistantModel', this.matchId, this.seat, model) }
   assistantCheckIns(on: boolean) { return this.connection.invoke('AssistantCheckIns', this.matchId, this.seat, on) }
+}
+
+/**
+ * Watching a seat of a live match without playing it (the playtest dashboard's Watch): its view, prompts and log arrive
+ * as for the player, but nothing is sent back - no answers, stops, undo or leaving (leaving would end the match).
+ */
+export class WatchTransport extends SignalRTransport {
+  override readonly interactive = false
+  override answer() { return Promise.resolve() }
+  override setStops() { return Promise.resolve() }
+  override setPassMode() { return Promise.resolve() }
+  override concede() { return Promise.resolve() }
+  override setRevealAll() { return Promise.resolve() }
+  override undo() { return Promise.resolve(false) }
+  override redo() { return Promise.resolve(false) }
+  override reorder() { return Promise.resolve(false) }
+  override submitDeck() { return Promise.resolve(null) }
+  override leave() { return Promise.resolve() }
+  override reportBug(): Promise<never> { return Promise.reject(new Error('Watching only.')) }
 }
 
 let shared: Promise<signalR.HubConnection> | null = null
