@@ -100,6 +100,13 @@ public sealed class PlaytestDashboardTests
         Assert.Equal(["m1"], stopped);
         Assert.Equal("stopped", now.Games.Single().Phase);
         Assert.Null(runs.Stop("no-such-run", now: true));
+
+        // A match its finished run left playing (the stop came while the server was resuming) is put away; one of a live run isn't.
+        Assert.True(runs.StopOrphan("m9", "r1"));
+        WriteRun(settings, "r3", "running", 0, games: 1, resume: true);
+        Assert.False(runs.StopOrphan("m10", "r3"));
+        Assert.False(runs.StopOrphan("m11", null));
+        Assert.Equal(["m1", "m9"], stopped);
         Assert.Null(runs.Get("../escape"));
     }
 

@@ -86,6 +86,7 @@ var app = builder.Build();
 // and the two together can take longer (a request meanwhile waits for the rules). As it stops, the matches' logs are
 // written out, which is what a resume replays.
 var registry = app.Services.GetRequiredService<MatchRegistry>();
+registry.ExpectRestore();
 app.Lifetime.ApplicationStarted.Register(() => Task.Run(() =>
 {
     app.Services.GetRequiredService<DeckCatalog>();

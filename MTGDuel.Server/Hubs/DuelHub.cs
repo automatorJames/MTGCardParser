@@ -15,7 +15,24 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
     /// <summary>How long a match saved but not played on is kept to be resumed: older, it's taken as left.</summary>
     public static readonly TimeSpan ResumeWithin = TimeSpan.FromHours(24);
 
-    public Match Get(string id) => _matches.TryGetValue(id, out var match) ? match : throw new HubException($"No match {id}");
+    readonly ManualResetEventSlim _restored = new(true);
+
+    /// <summary>
+    /// A match, or "No match". While the server is still resuming the matches it was playing (which replays their logs and
+    /// can take minutes after it starts listening), a match saved to be resumed is waited for, so a playtester's call
+    /// made during a restart finds its match rather than taking it for ended.
+    /// </summary>
+    public Match Get(string id)
+    {
+        if (_matches.TryGetValue(id, out var match))
+            return match;
+        if (!_restored.IsSet && !string.IsNullOrEmpty(id) && _store.Has(id) && _restored.Wait(TimeSpan.FromMinutes(5)) && _matches.TryGetValue(id, out match))
+            return match;
+        throw new HubException($"No match {id}");
+    }
+
+    /// <summary>Says matches are about to be resumed (<see cref="Restore"/>): until then, <see cref="Get"/> waits for a saved one.</summary>
+    public void ExpectRestore() => _restored.Reset();
 
     public IEnumerable<Match> All => _matches.Values;
 
@@ -41,6 +58,18 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
     /// gone), is forgotten. Returns how many were resumed.
     /// </summary>
     public int Restore()
+    {
+        try
+        {
+            return RestoreSaved();
+        }
+        finally
+        {
+            _restored.Set();
+        }
+    }
+
+    int RestoreSaved()
     {
         var resumed = 0;
         foreach (var record in _store.All().ToList())

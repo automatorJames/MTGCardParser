@@ -373,6 +373,18 @@ public sealed class PlaytestRuns
                 Cleanup(run.Id, run.Status == "stopping" ? "stopped" : "interrupted", "the runner ended without finishing (killed, or it crashed: see its log)");
     }
 
+    /// <summary>
+    /// A playtested match left playing by a run that has finished (its runner's stop came while the server was down or
+    /// resuming): stopped and put away, as the run would have. Returns whether it was one.
+    /// </summary>
+    public bool StopOrphan(string matchId, string runId)
+    {
+        if (string.IsNullOrEmpty(runId) || Get(runId) is not { IsLive: false })
+            return false;
+        stopMatch(matchId);
+        return true;
+    }
+
     /// <summary>The last lines of a run's log.</summary>
     public string LogTail(string id, int lines = 200)
     {

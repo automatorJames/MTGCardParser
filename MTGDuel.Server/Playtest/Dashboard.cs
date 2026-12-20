@@ -84,7 +84,7 @@ public static class Dashboard
                 engine = engine.Commit,
                 orchestrators = orchestrators.All(),
                 runs = all.Take(40).Select(x => RunView(x)).ToList(),
-                live = Live(all, matches, sessions),
+                live = Live(all, matches, sessions, runs),
                 adapters = list,
                 adaptersProblem = problem,
                 adaptersCheckedUtc = checkedAt,
@@ -196,7 +196,7 @@ public static class Dashboard
     };
 
     /// <summary>The games being played now: each live run's games in flight, and any other playtested match (one set up by hand or by a harness's own sub-agents).</summary>
-    static IReadOnlyList<object> Live(IReadOnlyList<RunState> runs, MatchRegistry matches, PlaytestSessions sessions)
+    static IReadOnlyList<object> Live(IReadOnlyList<RunState> runs, MatchRegistry matches, PlaytestSessions sessions, PlaytestRuns stopper)
     {
         var byId = matches.All.ToDictionary(x => x.Id);
         var shown = new HashSet<string>();
@@ -229,8 +229,9 @@ public static class Dashboard
                 if (game.Match is not null)
                     shown.Add(game.Match);
             }
-        foreach (var match in matches.All.Where(x => x.PlaytestSeats.Count > 0 && !shown.Contains(x.Id) && x.Status().Phase is "playing" or "starting"))
-            live.Add(Row(match.Id, "playing", null, null, null));
+        foreach (var match in matches.All.Where(x => x.PlaytestSeats.Count > 0 && !shown.Contains(x.Id) && x.Status().Phase is "playing" or "starting").ToList())
+            if (!stopper.StopOrphan(match.Id, sessions.Existing(match.Id, 0)?.Settings.Run))
+                live.Add(Row(match.Id, "playing", null, null, null));
         return live;
     }
 }

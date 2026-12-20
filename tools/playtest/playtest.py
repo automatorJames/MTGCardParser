@@ -182,6 +182,17 @@ def status_of(args, match):
     return next((x for x in call("GET", f"{args.duel}/api/matches") if x.get("id") == match), None)
 
 
+def status_or_lost(args, match):
+    """The match's status; a match the server doesn't list is waited for (after a restart it resumes its matches by
+    replaying their logs, which takes a while), then taken as lost: the game fails rather than being audited as played."""
+    deadline = time.time() + SERVER_WAIT
+    while (status := status_of(args, match)) is None:
+        if time.time() > deadline:
+            raise RuntimeError(f"the server lost match {match} (restarted without it)")
+        time.sleep(10)
+    return status
+
+
 def session_of(args, match):
     try:
         return call("GET", f"{args.duel}/api/matches/{match}/playtest/0")
@@ -359,8 +370,8 @@ def play_game(args, mine, theirs, say, run=None, number=None):
     # playing on (a crash, a turn limit) is started again a few times.
     stretches, stalled, shown = 1, 0, 0
     while stretches < args.max_stretches:
-        status = status_of(args, match)
-        if not status or status.get("phase") != "playing" or played.status == "unavailable":
+        status = status_or_lost(args, match)
+        if status.get("phase") != "playing" or played.status == "unavailable":
             break
         if run and run.stop_requested() == "now":
             break
@@ -378,7 +389,7 @@ def play_game(args, mine, theirs, say, run=None, number=None):
         played = merge(played, player.run(more))
         stretches += 1
     manifest["stretches"] = stretches
-    status = status_of(args, match) or {}
+    status = status_or_lost(args, match)
     manifest["play"] = usage(played)
     manifest["result"] = status.get("games")
     say(f"played: {status.get('phase')}, {played.status}, {played.seconds / 60:.1f} min, {played.total_input + played.output_tokens:,} tokens")
