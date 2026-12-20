@@ -1556,7 +1556,7 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
     /// <summary>Subtypes of permanents that aren't creature types (land types apart): what "loses all creature types" leaves.</summary>
     public static readonly ImmutableHashSet<string> OtherSubtypes =
     [
-        "Equipment", "Vehicle", "Fortification", "Food", "Treasure", "Clue", "Blood", "Gold", "Map", "Powerstone", "Junk", "Incubator", "Contraption", "Attraction", "Spacecraft",
+        "Equipment", "Vehicle", "Fortification", "Food", "Treasure", "Clue", "Blood", "Gold", "Map", "Powerstone", "Vibranium", "Junk", "Incubator", "Contraption", "Attraction", "Spacecraft",
         "Aura", "Saga", "Shrine", "Curse", "Role", "Class", "Case", "Room", "Cartouche", "Rune", "Background",
     ];
 

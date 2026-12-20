@@ -349,7 +349,7 @@ public static class InterpreterSupport
             // After an ability that adds mana (a mana ability of the card's own or one it grants, a trigger, a loyalty ability,
             // a spell's step: CardDefinition.FoldManaRestrictions ties it to that mana), after a powerstone's reminder text (the
             // token carries it), or right after adding mana in a sequence ("add {r}{r}{r}. spend this mana only to …").
-            static bool MakesMana(IrNode node) => MTGRulesIR.Lowering.NodeWalker.Nodes(node).Any(x => x is AddMana or AddNotedMana || x is TokenSpec { Predefined: "Powerstone" });
+            static bool MakesMana(IrNode node) => MTGRulesIR.Lowering.NodeWalker.Nodes(node).Any(x => x is AddMana or AddNotedMana || x is TokenSpec { Predefined: "Powerstone" or "Vibranium" });
             var kept = abilities[i] is StaticAbility { Effect: ManaRestriction } or SpellAbility { Effect: ManaRestriction } && i > 0 && MakesMana(abilities[i - 1])
                 || MTGRulesIR.Lowering.NodeWalker.Nodes(abilities[i]).OfType<Sequence>().Any(s => s.Steps.Zip(s.Steps.Skip(1)).Any(p => MakesMana(p.First) && p.Second is ManaRestriction))
                     && restrictions.Count == MTGRulesIR.Lowering.NodeWalker.Nodes(abilities[i]).OfType<Sequence>().Sum(s => s.Steps.Zip(s.Steps.Skip(1)).Count(p => MakesMana(p.First) && p.Second is ManaRestriction));

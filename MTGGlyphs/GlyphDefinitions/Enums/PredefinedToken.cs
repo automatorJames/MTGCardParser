@@ -17,6 +17,7 @@ public enum PredefinedToken
     Shard,
     Heartwood,
     Mutavault,
+    Vibranium,
 
     Walker
 }
