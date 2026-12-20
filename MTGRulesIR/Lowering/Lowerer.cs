@@ -54,6 +54,7 @@ public sealed partial class Lowerer
         RegisterCommander();
         RegisterPlanechase();
         RegisterNewCorpus();
+        RegisterWaveStatics();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>

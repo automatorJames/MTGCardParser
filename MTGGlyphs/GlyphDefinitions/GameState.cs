@@ -73,4 +73,6 @@ public class GameState : GlyphOneOf
     public HasTheInitiative HasTheInitiative { get; set; }
     public VoteOutcome VoteOutcome { get; set; }
     public HasFullParty HasFullParty { get; set; }
+    public CountersAmongCondition CountersAmongCondition { get; set; }
+    public AttachedCountCondition AttachedCountCondition { get; set; }
 }

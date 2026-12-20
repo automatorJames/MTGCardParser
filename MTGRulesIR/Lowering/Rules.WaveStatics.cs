@@ -1,0 +1,35 @@
+namespace MTGRulesIR.Lowering;
+
+/// <summary>
+/// Grammar added in the wave-1 statics pass (costs, conditions and other non-trigger sentences) that needed lowering rules of its own.
+/// </summary>
+public sealed partial class Lowerer
+{
+    void RegisterWaveStatics()
+    {
+        // "There are thirty or more counters among artifacts and creatures you control": every counter of the group's
+        // members together, as "the number of counters among …" counts them.
+        Rule<G.CountersAmongCondition>((g, ctx) =>
+            new CompareCount(
+                new CountOf(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("counter")], Qualifiers: g.CounterType is { } type ? [Q(PatternOf(type), "CounterKind")] : null,
+                    With: [new Related(Relation.On, LowerAs<Selector>(g.Group, ctx))]))),
+                Comparison.GreaterOrEqual,
+                g.Count.GetResolvedValue() switch
+                {
+                    G.AtLeastCount atLeast => LowerAs<Quantity>(atLeast.Count, ctx),
+                    G.AtLeastQuantity atLeast => LowerAs<Quantity>(atLeast.Count, ctx),
+                    _ => null,
+                }));
+        // "Two or more equipment are attached to it": the Auras or Equipment of that kind attached to the permanent.
+        Rule<G.AttachedCountCondition>((g, ctx) =>
+            new CountCondition(
+                new ObjectSelector(Quantifier.All, FilterOf(ctx, kinds: g.Kind) with { With = [new Related(Relation.AttachedTo, LowerAs<Selector>(g.Holder, ctx))] }),
+                Comparison.GreaterOrEqual,
+                g.Count.GetResolvedValue() switch
+                {
+                    G.AtLeastCount atLeast => LowerAs<Quantity>(atLeast.Count, ctx),
+                    G.AtLeastQuantity atLeast => LowerAs<Quantity>(atLeast.Count, ctx),
+                    _ => null,
+                }));
+    }
+}

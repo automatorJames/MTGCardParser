@@ -84,6 +84,10 @@ public enum Quantity
     [RegexPattern("20", "twenty")]
     Twenty,
 
+    // "if there are thirty or more counters among artifacts and creatures you control".
+    [RegexPattern("thirty")]
+    Thirty,
+
     [RegexPattern("[1-9][0-9]+")]
     LargerNumber,
 
