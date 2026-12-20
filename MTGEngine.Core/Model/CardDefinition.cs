@@ -645,6 +645,13 @@ public sealed record CardDefinition(
     {
         foreach (var ability in abilities)
         {
+            // "As long as this creature is attacking, for each creature you control, you may have that creature assign its combat
+            // damage as though it weren't blocked" (Siege Behemoth): the standing rule, for each of those creatures (Combat).
+            if (ability is StaticAbility { Effect: ForEachOf { Effect: Optional { Effect: AssignsDamageAsThoughUnblocked { Duration: null, Objects: Reference } each }, Count: CountOf { Of: ObjectSelector those } } } eachOf)
+            {
+                yield return eachOf with { Effect = each with { Objects = those } };
+                continue;
+            }
             // "Polukranos enters with six +1/+1 counters on it. It escapes with twelve +1/+1 counters on it instead": the
             // escape's entering, a replacement of its own that the plain one gives way to (Game.EntryEffects).
             if (ability is EffectLine { Effect: Instead { Effect: EntersBattlefield { States: { } states } escapes } } && states.Contains("Escapes"))
