@@ -153,6 +153,8 @@ public sealed partial class Lowerer
                 OrNull(LowerAll(g.Colors, ctx).OfType<ManaAmount>().SelectMany(x => x.Symbols).ToList())));
 
         // Conditions.
+        // "Flip a coin until you lose a flip": "for each flip you won" the amount after it.
+        Rule<G.MirrorMarchEffect>((g, ctx) => new FlipCoin(new PlayerSelector(PlayerKind.You), UntilLost: true));
         Rule<G.IfItTargets>((g, ctx) => new Targets(new Reference(null, "it"),
             Narrow(g.DealtDamageThisTurn == true ? Narrow(LowerAs<Selector>(g.Target, ctx), Q(DamageHistory.DealtDamageThisTurn), ctx) : LowerAs<Selector>(g.Target, ctx), Lower(g.Bound, ctx), ctx)));
         Rule<G.ManaWasSpent>((g, ctx) =>
