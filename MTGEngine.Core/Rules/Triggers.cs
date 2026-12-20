@@ -1382,8 +1382,9 @@ public static class Triggers
                     Subject(trigger, counteredSpell, source, after, before, judgedIn: Zone.Stack),
                 "Discarded" when evt is Discarded discarded && DiscardedBy(trigger, discarded, source, after) =>
                     Subject(trigger, discarded.Card, source, after, before),
+                // "Whenever one or more +1/+1 counters are put on Lonis, investigate that many times": "that many" is the counters put.
                 "CountersPut" when evt is CountersChanged { Delta: > 0 } put && CountersFit(trigger.Counters, put, after) =>
-                    Subject(trigger, put.Object, source, after, before),
+                    Subject(trigger, put.Object, source, after, before) is { Fires: true } putOn ? putOn with { Amount = putOn.Amount ?? put.Delta } : null,
                 // "Whenever one or more loyalty counters are removed from …": once, for that many; "whenever a +1/+1 counter is
                 // removed from this creature": once for each.
                 "CountersRemoved" when evt is CountersChanged { Delta: < 0 } taken && (trigger.Counters?.Kind is not { } removedKind || removedKind == taken.Kind) =>

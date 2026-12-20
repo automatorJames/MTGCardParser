@@ -11,6 +11,10 @@ public enum CopyRepetition
     [RegexPattern("x times")]
     XTimes,
 
+    // "Investigate that many times": as many as the trigger's amount.
+    [RegexPattern("that many times")]
+    ThatManyTimes,
+
     [RegexPattern("an additional time")]
     AnAdditionalTime
 }
