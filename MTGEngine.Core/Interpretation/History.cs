@@ -212,7 +212,8 @@ public static class History
                 if (action.Action is "LostLife" or "GainedLife" && action.Count is { } each && players.Count > 1
                     && action.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent })
                     return players.Any(p => Holds(events.OfType<LifeChanged>().Where(x => x.Player == p && (action.Action == "LostLife" ? x.Delta < 0 : x.Delta > 0)).Sum(x => Math.Abs(x.Delta)), each, ctx));
-                bool Is(ObjectId id, Zone zone, bool ignoreOther = false) => action.What is not ObjectSelector selector || state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
+                // ("During any turn you attacked with this creature": What is Self, only the ability's source.)
+                bool Is(ObjectId id, Zone zone, bool ignoreOther = false) => action.What is Self ? id == ctx.Source : action.What is not ObjectSelector selector ||state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
                 var resolvingId = ctx.Game?.ResolvingItem ?? -1;
                 // A spell asking about spells cast leaves itself out ("if you've cast another spell this turn"); a permanent's
                 // ability counts the spell it was (Village Ironsmith cast last turn: a spell was cast, it doesn't transform).

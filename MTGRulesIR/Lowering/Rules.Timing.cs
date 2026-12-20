@@ -1,0 +1,24 @@
+namespace MTGRulesIR.Lowering;
+
+/// <summary>
+/// Lowering for timing and one-shot trigger sentences: "during any turn you attacked with …", and the like.
+/// </summary>
+public sealed partial class Lowerer
+{
+    void RegisterTiming()
+    {
+        // "During any turn you attacked with this creature, you may play that card": the play lasts while the card stays exiled,
+        // and holds only in a turn you attacked with it (Happened, judged as the permission is used).
+        Rule<G.DuringAnyTurnYouAttackedWith>((g, ctx) =>
+        {
+            var attacked = new Happened(new PlayerAction(new PlayerSelector(PlayerKind.You), nameof(G.PastPlayerAction.AttackedWith), LowerAs<Selector>(g.What, ctx)), nameof(G.TurnSpan.ThisTurn));
+            var exiled = new While(new Did(new Remains(new ObjectSelector(Quantifier.Those, new ObjectFilter()), "Exiled")));
+            return WithSubject(ctx, g.Subject, () => LowerAs<Effect>(g.Predicate, ctx) switch
+            {
+                Optional { Effect: PlayCard play } may when play.Duration is null && play.If is null => may with { Effect = play with { Duration = exiled, If = attacked } },
+                PlayCard play when play.Duration is null && play.If is null => play with { Duration = exiled, If = attacked },
+                _ => Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.DuringAnyTurnYouAttackedWith)),
+            });
+        });
+    }
+}
