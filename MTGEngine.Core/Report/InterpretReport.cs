@@ -881,6 +881,8 @@ public static class InterpreterSupport
             RevealFirstDraw or Optional { Effect: RevealFirstDraw } => true,
             GameOutcome { Cant: true, Result: "Win" or "Lose" } => true,
             EntersBattlefield { Objects: ObjectSelector or Union, If: null, With.Count: > 0 } => true,
+            // "As long as this creature is tapped, other permanents enter tapped" (Archelos): another permanent's standing rule, under its condition (Game, entering tapped).
+            EntersBattlefield { Objects: ObjectSelector or Union, If: null, With: null or { Count: 0 }, Duration: null, States: ["Tapped"] or ["Untapped"] } => true,
             CombatRestriction { Duration: null } => true,
             // "Damage that would be dealt by this creature can't be prevented": read as damage is prevented (Game.IsUnpreventable).
             DamageCantBePrevented { Duration: null } => true,
