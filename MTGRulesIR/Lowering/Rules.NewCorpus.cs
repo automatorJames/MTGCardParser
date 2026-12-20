@@ -68,6 +68,13 @@ public sealed partial class Lowerer
         });
         // "Target opponent becomes the monarch": the keyword action, done by that player.
         Rule<G.BecomesTheMonarch>((g, ctx) => new KeywordAction([new KeywordInstance("BecomeTheMonarch")], Objects: ctx.Subject ?? Actor(ctx)));
+        // "If you have a full party": four creatures in the party (Quantities counts it, up to one each of cleric, rogue, warrior, wizard).
+        Rule<G.HasFullParty>((g, ctx) =>
+        {
+            var party = new CompareCount(new CountOf(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], With: [new Related(Relation.InPartyOf, Player(g.Player))]))),
+                Comparison.GreaterOrEqual, new Fixed(4));
+            return g.Dont == true ? new Not(party) : party;
+        });
         // "Whenever an opponent draws a card except the first one they draw in each of their draw steps" after "when this creature enters and".
         Rule<G.DrawTriggerEvent>((g, ctx) =>
         {

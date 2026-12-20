@@ -69,4 +69,5 @@ public class GameState : GlyphOneOf
     public IsYourRingBearer IsYourRingBearer { get; set; }
     public ControlRingBearer ControlRingBearer { get; set; }
     public IsTheMonarch IsTheMonarch { get; set; }
+    public HasFullParty HasFullParty { get; set; }
 }

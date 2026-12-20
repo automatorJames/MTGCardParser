@@ -334,6 +334,16 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
     }
 
     [Fact]
+    public void A_full_party_is_four_in_the_party()
+    {
+        var line = Only("at the beginning of combat on your turn, if you have a full party, put a +1/+1 counter on each creature you control and those creatures gain deathtouch until end of turn.", "Creature");
+
+        var full = line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<CompareCount>().First(x => x.Count is CountOf);
+        Assert.Equal(4, Assert.IsType<Fixed>(full.Threshold).Value);
+        Assert.Contains(Assert.IsType<ObjectSelector>(Assert.IsType<CountOf>(full.Count).Of).Filter.With!, x => x is Related { Relation: Relation.InPartyOf });
+    }
+
+    [Fact]
     public void Convert_is_transform()
     {
         var line = Only("whenever {this} deals combat damage to a player, convert it.", "Artifact");
