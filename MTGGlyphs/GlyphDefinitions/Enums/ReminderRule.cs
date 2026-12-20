@@ -40,5 +40,13 @@ public enum ReminderRule
     CanAttackThisTurn,
 
     [RegexPattern("count each ability only once")]
-    CountEachAbilityOnce
+    CountEachAbilityOnce,
+
+    // Living metal's reminder.
+    [RegexPattern("during your turn, this vehicle is also a creature")]
+    VehicleIsCreatureDuringYourTurn,
+
+    // More than meets the eye's reminder.
+    [RegexPattern(@"you may cast this card converted for (?:\{[^}]+\})+")]
+    CastConvertedForCost
 }

@@ -6,5 +6,5 @@
 [Dependent]
 public class TransformByFaceName : Glyph, IConjoinedPredicate, IPredicate
 {
-    public override Nib[] Nibs => ["transform", Pattern(@"(?!(?:this|it|him|her|them|target|that|all|each|any|up|enchanted|equipped)\b)[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3}")];
+    public override Nib[] Nibs => [Alt("transform", "convert"), Pattern(@"(?!(?:this|it|him|her|them|target|that|all|each|any|up|enchanted|equipped)\b)[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3}")];
 }

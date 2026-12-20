@@ -31,6 +31,9 @@ public sealed partial class Game
     /// <summary>The alternative index that marks casting a card from the graveyard transformed for its disturb cost.</summary>
     public const int DisturbCast = -25;
 
+    /// <summary>The alternative index that marks casting a card from the hand converted (its back face up) for its more-than-meets-the-eye cost.</summary>
+    public const int ConvertedCast = -39;
+
     /// <summary>The alternative index that marks casting a card from the graveyard for its mayhem cost, the turn it was discarded.</summary>
     public const int MayhemCast = -29;
 

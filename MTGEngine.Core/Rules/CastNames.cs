@@ -33,6 +33,7 @@ public sealed partial class Game
         PrototypeCast => "as a prototype",
         MiracleCast => "with miracle",
         DisturbCast => "with disturb",
+        ConvertedCast => "converted",
         PreparedCopyCast => "a copy of its spell",
         MayhemCast => "with mayhem",
         MutateCast => "with mutate",

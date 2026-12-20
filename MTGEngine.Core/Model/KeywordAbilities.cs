@@ -181,6 +181,9 @@ public static class KeywordAbilities
     /// </summary>
     public static string StandsFor(Ability ability) => _standsFor.TryGetValue(ability, out var keyword) ? keyword : null;
 
+    /// <summary>Living metal, as "as long as it's your turn, {this} is a creature in addition to its other types" lowers.</summary>
+    static readonly Ability _livingMetal = IrJson.Deserialize<Ability>("""{"$kind":"StaticAbility","Effect":{"$kind":"BecomesAspect","Objects":{"$kind":"Self"},"Aspects":[{"Value":"Creature","Vocabulary":"CardType"}],"InAddition":true,"Negated":false,"Verb":"IsA"},"While":{"$kind":"ItsPhase","Phase":{"Phase":"Turn","Whose":{"$kind":"PlayerSelector","Kind":"You"},"Next":false},"Negated":false,"First":false}}""");
+
     /// <summary>Undaunted in a two-player game, as "this spell costs {1} less to cast" lowers.</summary>
     static readonly Ability _undaunted = IrJson.Deserialize<Ability>("""{"$kind":"SpellAbility","Effect":{"$kind":"CostModification","Spells":{"$kind":"Self"},"Amount":{"Symbols":["{1}"]},"Change":"Less","Action":"Cast","ColoredOnly":false}}""");
 
@@ -385,6 +388,10 @@ public static class KeywordAbilities
                 yield return _undaunted;
                 break;
             // Ravenous: this creature enters with X +1/+1 counters on it; if X is 5 or more, draw a card when it enters.
+            // Living metal: during your turn, this vehicle is also a creature.
+            case "LivingMetal" when !spell:
+                yield return _livingMetal;
+                break;
             case "Ravenous" when !spell:
                 foreach (var ravenous in _ravenous)
                     yield return ravenous;

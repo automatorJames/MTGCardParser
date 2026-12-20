@@ -1380,6 +1380,14 @@ public sealed partial class Game
                 && (KeywordAbilities.CostOf(disturb) is not PayMana disturbMana
                     || ManaPayment.CanPay(state, player, CostToCast(Reducer.Apply(state, new Transformed(obj.Id)).Object(obj.Id) ?? obj, player, ManaCost.Parse(string.Concat(disturbMana.Symbols)), null), HasConvoke(obj, disturbed, player), new ManaPayment.Purpose(Spell: obj))))
                 actions.Add(new CastSpell(obj.Id, 0, Alternative: DisturbCast));
+            // More than meets the eye: the back face, cast from the hand for that cost, when the back face could be cast.
+            if (obj.Zone == Zone.Hand && KeywordCost(obj.Card, "MoreThanMeetsTheEye") is { } eye && obj.Card.Back is { } converted && !Forbidden(player, obj)
+                && !Characteristics.Of(state, obj).LostAbilities
+                && (converted.Keywords.Contains("Flash") || sorcerySpeed)
+                && AdditionalPayable(eye, player, obj.Id, 0) && TargetsAvailable(SpellSlots(converted), player, obj.Id)
+                && (KeywordAbilities.CostOf(eye) is not PayMana eyeMana
+                    || ManaPayment.CanPay(state, player, CostToCast(Reducer.Apply(state, new Transformed(obj.Id)).Object(obj.Id) ?? obj, player, ManaCost.Parse(string.Concat(eyeMana.Symbols)), null), HasConvoke(obj, converted, player), new ManaPayment.Purpose(Spell: obj))))
+                actions.Add(new CastSpell(obj.Id, 0, Alternative: ConvertedCast));
             actions.AddRange(GraveyardCastActions(obj, player, sorcerySpeed));
             actions.AddRange(GraveyardKeywordActions(obj, player, sorcerySpeed));
             actions.AddRange(AftermathActions(obj, player, sorcerySpeed));

@@ -139,14 +139,14 @@ public sealed record CardDefinition(
         return CardLayout.Modal;
     }
 
-    /// <summary>Whether the card's text turns it to another face: transforming, flipping, daybound, disturb.</summary>
+    /// <summary>Whether the card's text turns it to another face: transforming, flipping, daybound, disturb, more than meets the eye.</summary>
     public static bool Transforms(CardRules card) =>
-        card.Info?.Keywords?.Any(x => Normalize(x) is "Transform" or "Daybound" or "Nightbound" or "Disturb") == true
+        card.Info?.Keywords?.Any(x => Normalize(x) is "Transform" or "Daybound" or "Nightbound" or "Disturb" or "MoreThanMeetsTheEye") == true
         || card.Lines.SelectMany(x => x.Abilities).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(node => node switch
         {
             // "Transform {this}", "transform it"; not "transform all humans", which a one-faced card can say.
             Transform { Objects: Self or Reference } => true,
-            KeywordInstance keyword => Normalize(keyword.Keyword) is "Daybound" or "Disturb" or "Flip",
+            KeywordInstance keyword => Normalize(keyword.Keyword) is "Daybound" or "Disturb" or "Flip" or "MoreThanMeetsTheEye",
             _ => false,
         });
 
@@ -259,7 +259,7 @@ public sealed record CardDefinition(
     [
         "Flashback", "JumpStart", "Harmonize", "Overload", "Gift", "Awaken", "Storm", "Gravestorm", "Conspire", "Convoke", "Retrace", "Escape", "Replicate",
         "Splice", "Buyback", "Entwine", "Kicker", "Multikicker", "Cascade", "Delve", "Emerge", "Spectacle", "Surge", "Madness", "Miracle",
-        "Foretell", "Disturb", "Casualty", "Bargain", "Cleave", "Squad", "Plot", "Improvise", "Affinity", "Evoke", "Dash", "Blitz", "Prowl", "Freerunning", "Squad", "Rebound", "Suspend", "Fuse", "Aftermath", "Paradigm",
+        "Foretell", "Disturb", "Casualty", "Bargain", "Cleave", "Squad", "Plot", "Improvise", "Affinity", "Evoke", "Dash", "Blitz", "Prowl", "Freerunning", "MoreThanMeetsTheEye", "Squad", "Rebound", "Suspend", "Fuse", "Aftermath", "Paradigm",
     ];
 
     /// <summary>

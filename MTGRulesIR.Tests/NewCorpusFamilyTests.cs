@@ -148,6 +148,24 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
         Assert.Equal("Hand/Graveyard", Assert.IsType<ObjectSelector>(move.Objects).Filter.Zone.Zone);
     }
 
+    [Theory]
+    [InlineData("living metal (during your turn, this vehicle is also a creature.)", "LivingMetal")]
+    [InlineData("more than meets the eye {r}{w} (you may cast this card converted for {r}{w}.)", "MoreThanMeetsTheEye")]
+    public void Transformers_keywords_read_with_their_reminders(string text, string keyword)
+    {
+        var line = Only(text, "Artifact");
+
+        Assert.Equal(keyword, Assert.Single(Assert.IsType<KeywordLine>(Assert.Single(line.Abilities)).Keywords).Keyword);
+    }
+
+    [Fact]
+    public void Convert_is_transform()
+    {
+        var line = Only("whenever {this} deals combat damage to a player, convert it.", "Artifact");
+
+        Assert.IsType<Transform>(Assert.IsType<TriggeredAbility>(Assert.Single(line.Abilities)).Effect);
+    }
+
     [Fact]
     public void An_opponent_at_random_is_the_one_opponent()
     {

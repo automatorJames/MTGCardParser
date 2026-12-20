@@ -49,7 +49,7 @@ public sealed partial class Game
     {
         // Disturb casts the card transformed, and a modal, split, adventure or omen card may be cast as its back face:
         // it's the back face from here on, and front face up again if the cast falls through.
-        var turned = alternative is DisturbCast or BackFaceCast && State.Object(id) is { Transformed: false, Card.Back: not null };
+        var turned = alternative is DisturbCast or ConvertedCast or BackFaceCast && State.Object(id) is { Transformed: false, Card.Back: not null };
         if (turned)
             Emit(new Transformed(id));
         try
@@ -110,7 +110,7 @@ public sealed partial class Game
         // "X is the number of …": not a choice; cast without paying its mana cost, X is still that number.
         if (XCostOf(card).X > 0 && alternative is -1 && XRule(State, obj, player).Exact is { } stated)
             x = free ? stated : Math.Max(0, Math.Min(stated, maxX));
-        var mana = free || alternative >= 0 || alternative is Flashback or MadnessCast or ForetoldCast or PlottedCast or DisturbCast || KeywordCast(card, alternative) is not null || alternative == HarmonizeCast ? ManaCost.Free : card.ManaCost.WithX(x);
+        var mana = free || alternative >= 0 || alternative is Flashback or MadnessCast or ForetoldCast or PlottedCast or DisturbCast or ConvertedCast || KeywordCast(card, alternative) is not null || alternative == HarmonizeCast ? ManaCost.Free : card.ManaCost.WithX(x);
         var options = ImmutableHashSet.CreateBuilder<string>();
         CastingOptions = null;
         if (also is not null)
@@ -200,6 +200,14 @@ public sealed partial class Game
         {
             options.Add("Disturbed");
             if (!PlanAdditional(disturb, player, id, 0, ref mana, actions, options))
+                return;
+        }
+
+        // More than meets the eye: the card cast converted from the hand, for that cost instead of its mana cost.
+        if (alternative == ConvertedCast && obj.FrontFace is { } converted && KeywordCost(converted, "MoreThanMeetsTheEye") is { } eye)
+        {
+            options.Add("Converted");
+            if (!PlanAdditional(eye, player, id, 0, ref mana, actions, options))
                 return;
         }
 
