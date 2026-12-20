@@ -348,7 +348,14 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
                     text.AppendLine(oracle);
             }
         else
-            text.AppendLine($"{found.Rules.Name} | {found.Rules.Types}");
+            // A card the art catalog doesn't have: its text as the corpus has it, line by line.
+            foreach (var face in found.Rules.Faces)
+            {
+                var info = face.Info;
+                text.AppendLine($"{face.Name} {info?.ManaCost} | {face.Types}{(info?.Power is { } p ? $" | {p}/{info.Toughness}" : "")}{(info?.Loyalty is { } l ? $" | loyalty {l}" : "")}");
+                foreach (var line in face.Lines)
+                    text.AppendLine(line.Text);
+            }
         if (!found.Runnable)
             text.AppendLine("ENGINE: can't run this card (some line isn't understood):");
         foreach (var face in found.Rules.Faces)

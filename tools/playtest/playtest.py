@@ -148,8 +148,7 @@ def play_game(args, mine, theirs, say):
     played = player.run(task_for(args, "play", match, folder, mine, theirs, say))
     # Each stretch of play (--stretch turns) in a fresh context, until the game ends; a player that stopped early without
     # playing on (a crash, a turn limit) is started again a few times.
-    stretches, stalled = 1, 0
-    shown = (session_of(args, match) or {}).get("decisionsShown", 0)
+    stretches, stalled, shown = 1, 0, 0
     while stretches < args.max_stretches:
         status = status_of(args, match)
         if not status or status.get("phase") != "playing" or played.status == "unavailable":
