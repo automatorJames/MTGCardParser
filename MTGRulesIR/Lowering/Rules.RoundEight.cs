@@ -69,7 +69,9 @@ public sealed partial class Lowerer
                 g.ForEach is null ? null : LowerAs<Selector>(g.ForEach.Items, ctx)));
         Rule<G.DistributeCounters>((g, ctx) =>
             Lower(g.Counters, ctx) is CounterSpec counters
-                ? new DistributeCounters(counters, LowerAs<Selector>(g.Among, ctx), g.Range.ToString(), g.Targeted)
+                ? g.Other != true ? new DistributeCounters(counters, LowerAs<Selector>(g.Among, ctx), g.Range.ToString(), g.Targeted)
+                    : LowerAs<Selector>(g.Among, ctx) is ObjectSelector among ? new DistributeCounters(counters, among with { Other = true }, g.Range.ToString(), g.Targeted)
+                    : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.DistributeCounters))
                 : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.DistributeCounters)));
         Rule<G.GetsCounters>((g, ctx) =>
             Lower(g.Counters, ctx) is CounterSpec counters

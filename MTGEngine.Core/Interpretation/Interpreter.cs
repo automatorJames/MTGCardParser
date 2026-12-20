@@ -639,6 +639,9 @@ public static class Interpreter
                 // Skinripper): "that much" is how many.
                 if (holds.Value && conditional.If is Happened { Event: PlayerAction } && game.LastHappenedCount is { } happened)
                     ctx = ctx with { LastAmount = happened };
+                // "If you gained life this turn, distribute up to that many +1/+1 counters" (Lathiel, the Bounteous Dawn): the life gained.
+                if (holds.Value && conditional.If is Happened { Event: NamedEvent { Kind: "YouGainedLife" } })
+                    ctx = ctx with { LastAmount = state.Player(ctx.Controller).LifeGainedThisTurn };
                 if (holds.Value && conditional.Then is Optional)
                 {
                     // "You may put that card onto the battlefield if it's a permanent card with mana value 3 or less. Otherwise, put

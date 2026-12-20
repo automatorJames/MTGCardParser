@@ -8,6 +8,9 @@ public enum CopyRepetition
     [RegexPattern("three times")]
     ThreeTimes,
 
+    [RegexPattern("four times")]
+    FourTimes,
+
     [RegexPattern("x times")]
     XTimes,
 
