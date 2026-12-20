@@ -263,6 +263,8 @@ public sealed partial class Lowerer
             Fixed { Value: var count } => new PayMana(Enumerable.Repeat("{e}", count).ToList()),
             // "Any amount of {e}": as much as the payer says.
             Special { Kind: "AnyNumber" } => new PayAnyAmount("Energy"),
+            // "Pay x {e}": x chosen as the cost is paid.
+            Variable { Name: "X" } x => new PayEnergy(x),
             // "An amount of {e} equal to that permanent's mana value."
             Quantity amount and not (Special or OpaqueQuantity) when energy.GetResolvedValue() is G.EnergyEqualTo => new PayEnergy(amount),
             _ => (Cost)Opaque(typeof(Cost), ctx.TextOf(energy), nameof(G.EnergyAmount)),

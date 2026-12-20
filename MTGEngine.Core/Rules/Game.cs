@@ -2817,6 +2817,13 @@ public sealed partial class Game
             var most = Discardable(discardX, player, source).Count;
             x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, most, obj.Id)).Number, 0, most) : 0;
         }
+        // "{w}{u}{u}, {t}, pay x {e}: draw x cards": no more than the energy there is to pay.
+        else if (costsPaid.OfType<ActionCost>().Any(c => c.Action is PayCost { Cost: PayEnergy { Amount: Variable } }))
+        {
+            xInCost = true;
+            var most = Math.Max(0, State.Player(player).Energy);
+            x = most > 0 ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X (energy to pay)", 0, most, obj.Id)).Number, 0, most) : 0;
+        }
         var slots = TargetSlots.Of([effect]).ToList();
         var targets = ChooseTargetsFor(slots, player, source, x, xChosen: xInCost, flagbearers: true, cancelable: _takingAction);
         if (targets is null)

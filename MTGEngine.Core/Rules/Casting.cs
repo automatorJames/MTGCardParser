@@ -1729,6 +1729,9 @@ public sealed partial class Game
                 return Quantities.Evaluate(life.Amount, ctx) is var due && (due ?? 0) <= 0 || State.Player(player).Life >= (due ?? 0) && !CantPayLifeAsCost(player);
             case CompoundCost compound:
                 return compound.Parts.All(p => AdditionalPayable(p, player, spell, x));
+            // "Pay x {e}": that much energy (none when x is 0).
+            case PayEnergy energy:
+                return State.Player(player).Energy >= Math.Max(0, Quantities.Evaluate(energy.Amount, ctx) ?? 0);
             case CostChoice choice:
                 return choice.Options.Any(p => AdditionalPayable(p, player, spell, x));
             // Up to one target of each kind: none chosen, nothing to collect.
