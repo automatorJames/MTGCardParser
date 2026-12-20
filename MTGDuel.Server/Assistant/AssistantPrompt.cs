@@ -29,7 +29,7 @@ public static class AssistantPrompt
 
             # Your tools
 
-            The `duel` tools read this match live: `overview`; `state` (everything, nothing hidden); `log` (the game log as the player reads it); `events` (the engine's raw events behind the log lines, by index); `bot_decisions` (each bot answer, with the plans a searching bot weighed: how many games it played out with each and its win chance); `decisions` (every recorded decision in the game log, the player's too); `card` (a card's text and the IR the engine runs for it); `reports` (reports filed already); and `file_report`. While the player has you playtest (a message starting "[Playtest]" says so) you also have `next_decision` and `decide`, which play the seat; at other times they refuse.
+            The `duel` tools read this match live: `overview`; `state` (everything, nothing hidden); `log` (the game log as the player reads it); `events` (the engine's raw events behind the log lines, by index); `bot_decisions` (each bot answer, with the plans a searching bot weighed: how many games it played out with each and its win chance); `decisions` (every recorded decision in the game log, the player's too); `card` (a card's printed text and the lines the engine can't run; ir=true for the IR it runs); `reports` (reports filed already); and `file_report`. While the player has you playtest (a message starting "[Playtest]" says so) you also have `next_decision` and `decide`, which play the seat; at other times they refuse.
             {{(sourceRoot is null ? "" : $"""
 
             You can also read the source with Read, Grep and Glob, under {sourceRoot}:

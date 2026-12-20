@@ -27,6 +27,9 @@ public sealed class DuelSettings
     /// <summary>Where each match in progress is saved, so a restart of the server resumes it (Play/MatchRecord.cs).</summary>
     public string MatchesFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "matches");
 
+    /// <summary>The AI playtests' per-match folders (tools/playtest): the playtester's notes, the invariant checks' findings, the runner's working files.</summary>
+    public string PlaytestsFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "playtests");
+
     /// <summary>The debug assistant's working folders (one per match: its system prompt, MCP config and the CLI's sessions).</summary>
     public string AssistantFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTGDuel", "assistant");
 
@@ -58,6 +61,7 @@ public sealed class DuelSettings
         string Full(string path) => Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(root, path));
         (RulesPath, DecksFolder, AssetsRoot, LogsFolder) = (Full(RulesPath), Full(DecksFolder), Full(AssetsRoot), Full(LogsFolder));
         (UserDecksFolder, ReportsFolder, AssistantFolder, MatchesFolder) = (Full(UserDecksFolder), Full(ReportsFolder), Full(AssistantFolder), Full(MatchesFolder));
+        PlaytestsFolder = Full(PlaytestsFolder);
         SourceRoot = SourceRoot is null ? Repository(root) : Full(SourceRoot);
     }
 

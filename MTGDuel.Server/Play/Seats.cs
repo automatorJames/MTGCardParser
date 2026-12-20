@@ -37,7 +37,7 @@ public abstract class Seat(int index, string name) : IGameDecisionMaker
             Match.AfterDecision(game, this, decision, replayed, 0, wasAutomatic, replayed: true);
             return replayed;
         }
-        Match.BeforeDecision(game, this);
+        Match.BeforeDecision(game, this, decision);
         var watch = Stopwatch.StartNew();
         var (response, automatic) = Choose(game, decision);
         watch.Stop();

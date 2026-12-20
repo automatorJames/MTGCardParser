@@ -1,206 +1,141 @@
-"""Play a seat of a debug duel from the command line: the duel server's playtest tools (its /mcp endpoint) as commands.
+"""The duel server's playtest tools (its /mcp endpoint) as a command line, for agents with only a shell.
 
-For an agent with only a shell (a ClaudeApiHarness session started by run_game.py) to play a game and file reports. The
-match, seat and server come from DUEL_MATCH, DUEL_SEAT and DUEL_URL, or from a duel.env file (KEY=value lines) in the
-working folder, which run_game.py writes.
+A thin generic MCP client: the commands are the server's tools, listed live from it, so this can't drift from the
+protocol (PROTOCOL.md). The match, seat, role and server come from DUEL_URL, DUEL_MATCH, DUEL_SEAT and DUEL_ROLE, or
+from duel.env (KEY=value lines) in the working folder, which tools/playtest/playtest.py writes.
 
-    duel.py next [seconds]                 the board and your next decision (waits for it)
-    duel.py decide SEQ index=N             answer an action or choose decision
-    duel.py decide SEQ picks=1,3           targets, attackers, blockers, bottom (pick numbers as listed; picks= for none)
-    duel.py decide SEQ picks=0,1 at=1,0    attackers: what each pick attacks, as the "at" lines list (the player by default)
-    duel.py decide SEQ yes|no              yes/no, mulligan (yes keeps)
-    duel.py decide SEQ number=N            a number
-    duel.py decide SEQ cancel              back out of a spell's targets
-    duel.py decide SEQ name="Force of Will"  name any card where the choice takes any
-    duel.py overview | state               the match; the whole game as JSON
-    duel.py log [count] [from=N] [search=TEXT]
-    duel.py events FROM [count]            raw engine events
-    duel.py bot [count] [turn=N] [kind=K]  the bot's recent decisions and the plans it weighed
-    duel.py decisions [count] [seat=N]     decisions from the log file, both players'
-    duel.py card NAME                      a card's lines and the rules the engine has for them
-    duel.py reports [count]                reports already filed (check before filing)
-    duel.py report CATEGORY "TITLE" [DESCRIPTION_FILE]
-                                           file a bug report (engine, bot or interface); the description is read from
-                                           the file, or from standard input when no file is given
+    duel help                       the tools your role has, one line each
+    duel help TOOL                  a tool's description and arguments
+    duel TOOL [VALUE ...] [name=value ...]
+        Bare values fill the tool's arguments in order (the last text argument takes the rest: `duel card Lightning Bolt`);
+        name=value sets one by name. Lists are comma-separated (picks=0,2; picks= for none); a bare yes/no/cancel/full
+        sets that switch; name=@FILE reads the value from a file.
+    Short names: next (next_decision), bot (bot_decisions), report (file_report).
+
+    duel next                       your next decision (what changed, then the options)
+    duel decide 12 index=3          answer decision 12
+    duel decide 14 picks=0,2        targets / attackers / blockers
+    duel note "Bolt dealt 2, not 3" logIndex=345
 """
 import json
 import os
 import sys
-import urllib.error
-import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mcp_client import Mcp, McpError, read_env  # noqa: E402
+
+ALIASES = {"next": "next_decision", "bot": "bot_decisions", "report": "file_report"}
 
 
-def settings():
-    values = {}
-    if os.path.exists("duel.env"):
-        with open("duel.env", encoding="utf-8") as f:
-            for line in f:
-                if "=" in line and not line.lstrip().startswith("#"):
-                    key, value = line.strip().split("=", 1)
-                    values[key.strip()] = value.strip()
-    url = os.environ.get("DUEL_URL") or values.get("DUEL_URL") or "http://localhost:5385"
-    match = os.environ.get("DUEL_MATCH") or values.get("DUEL_MATCH")
-    seat = os.environ.get("DUEL_SEAT") or values.get("DUEL_SEAT") or "0"
-    if not match:
-        sys.exit("No match: set DUEL_MATCH or write it in duel.env.")
-    return url.rstrip("/") + "/mcp", match, seat
-
-
-class Mcp:
-    def __init__(self, url, match, seat):
-        self.url, self.session, self.next_id = url, None, 1
-        self.headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-                        "X-Duel-Match": match, "X-Duel-Seat": str(seat)}
-
-    def post(self, body, timeout=180):
-        headers = dict(self.headers)
-        if self.session:
-            headers["Mcp-Session-Id"] = self.session
-        request = urllib.request.Request(self.url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+def coerce(value, schema, name):
+    kind = schema.get("type")
+    if isinstance(kind, list):
+        kind = next((k for k in kind if k != "null"), "string")
+    if value.startswith("@") and kind == "string" and os.path.exists(value[1:]):
+        with open(value[1:], encoding="utf-8") as f:
+            return f.read().strip()
+    if kind == "integer":
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                self.session = response.headers.get("Mcp-Session-Id") or self.session
-                text = response.read().decode("utf-8")
-                kind = response.headers.get("Content-Type", "")
-        except urllib.error.HTTPError as e:
-            sys.exit(f"The duel server answered {e.code}: {e.read().decode('utf-8', 'replace')[:500]}")
-        except urllib.error.URLError as e:
-            sys.exit(f"Can't reach the duel server at {self.url}: {e.reason}")
-        if "id" not in body:
-            return None
-        # A streamed answer: the JSON-RPC response is the data of an event.
-        if "text/event-stream" in kind:
-            for line in text.splitlines():
-                if line.startswith("data:"):
-                    message = json.loads(line[5:].strip())
-                    if message.get("id") == body["id"]:
-                        return message
-            sys.exit("The duel server's answer had no response in it.")
-        return json.loads(text) if text.strip() else None
-
-    def request(self, method, params, timeout=180):
-        body = {"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params}
-        self.next_id += 1
-        return self.post(body, timeout)
-
-    def start(self):
-        self.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                    "clientInfo": {"name": "duel.py", "version": "1"}})
-        self.post({"jsonrpc": "2.0", "method": "notifications/initialized"})
-
-    def call(self, tool, arguments, timeout=180):
-        answer = self.request("tools/call", {"name": tool, "arguments": arguments}, timeout)
-        if answer is None:
-            sys.exit("No answer from the duel server.")
-        if "error" in answer:
-            sys.exit("Error: " + answer["error"].get("message", json.dumps(answer["error"])))
-        result = answer.get("result", {})
-        text = "\n".join(x.get("text", "") for x in result.get("content", []) if x.get("type") == "text")
-        if result.get("isError"):
-            sys.exit("Error: " + text)
-        return text
+            return int(value)
+        except ValueError:
+            sys.exit(f"{name} takes a whole number, not {value!r}.")
+    if kind == "number":
+        return float(value)
+    if kind == "boolean":
+        if value.lower() in ("true", "yes", "1", "y"):
+            return True
+        if value.lower() in ("false", "no", "0", "n"):
+            return False
+        sys.exit(f"{name} takes true or false, not {value!r}.")
+    if kind == "array":
+        items = [x for x in value.replace(" ", "").strip("[]()").split(",") if x != ""]
+        inner = schema.get("items", {}).get("type")
+        return [int(x) for x in items] if inner == "integer" else items
+    return value
 
 
-def options(args):
-    """key=value arguments as a dictionary (values kept as text). Only a single-word key makes an option: a report title
-    with "X=0" in it stays an argument."""
-    found, rest = {}, []
-    for arg in args:
-        if "=" in arg and arg.split("=", 1)[0].isidentifier():
-            key, value = arg.split("=", 1)
-            found[key] = value
+def arguments_for(tool, words):
+    properties = tool.get("inputSchema", {}).get("properties", {})
+    required = tool.get("inputSchema", {}).get("required", [])
+    order = required + [p for p in properties if p not in required]
+    named, bare = {}, []
+    for word in words:
+        key = word.split("=", 1)[0] if "=" in word else None
+        if key in properties:
+            named[key] = word.split("=", 1)[1]
+        elif word in ("yes", "no") and "yes" in properties and properties["yes"].get("type") != "string":
+            named["yes"] = "true" if word == "yes" else "false"
+        elif word in properties and _kind(properties[word]) == "boolean":
+            named[word] = "true"
         else:
-            rest.append(arg)
-    return found, rest
+            bare.append(word)
+    free = [p for p in order if p not in named]
+    while bare and free:
+        name = free.pop(0)
+        # The last text argument takes the rest of the words (a card name, a note).
+        if _kind(properties[name]) == "string" and not [p for p in free if p in required]:
+            later = [p for p in free if _kind(properties[p]) != "string"]
+            take = len(bare) - min(len(later), sum(1 for w in bare if w.lstrip("-").isdigit()))
+            named[name] = " ".join(bare[:max(1, take)])
+            bare = bare[max(1, take):]
+        else:
+            named[name] = bare.pop(0)
+    if bare:
+        sys.exit(f"{tool['name']}: don't know what {' '.join(bare)!r} is for. Run: duel help {tool['name']}")
+    missing = [p for p in required if p not in named]
+    if missing:
+        sys.exit(f"{tool['name']} needs {', '.join(missing)}. Run: duel help {tool['name']}")
+    return {k: coerce(v, properties[k], k) for k, v in named.items()}
+
+
+def _kind(schema):
+    kind = schema.get("type")
+    return next((k for k in kind if k != "null"), "string") if isinstance(kind, list) else kind
+
+
+def describe(tool):
+    lines = [f"{tool['name']}: {tool.get('description', '')}"]
+    properties = tool.get("inputSchema", {}).get("properties", {})
+    required = tool.get("inputSchema", {}).get("required", [])
+    for name, schema in properties.items():
+        lines.append(f"  {name} ({_kind(schema)}{', required' if name in required else ''}): {schema.get('description', '')}")
+    return "\n".join(lines)
 
 
 def main(argv):
+    env = read_env()
+    url = (env.get("DUEL_URL") or "http://localhost:5385").rstrip("/") + "/mcp"
+    if not env.get("DUEL_MATCH"):
+        sys.exit("No match: set DUEL_MATCH or write it in duel.env.")
+    client = Mcp(url, env.get("DUEL_MATCH"), env.get("DUEL_SEAT", "0"), env.get("DUEL_ROLE") or None)
+    try:
+        client.start()
+        tools = {t["name"]: t for t in client.list_tools()}
+    except McpError as e:
+        sys.exit(str(e))
     if not argv or argv[0] in ("-h", "--help", "help"):
-        print(__doc__)
-        return
-    command, args = argv[0], argv[1:]
-    named, rest = options(args)
-    number = lambda i, default=None: int(rest[i]) if len(rest) > i else default
-    if command == "next":
-        tool, arguments, wait = "next_decision", {"waitSeconds": number(0, 60)}, number(0, 60) + 30
-    elif command == "decide":
-        if not rest:
-            sys.exit("decide needs the decision's seq.")
-        arguments = {"seq": int(rest[0])}
-        flags = rest[1:]
-        if "index" in named:
-            arguments["index"] = int(named["index"])
-        if "picks" in named:
-            arguments["picks"] = [int(x) for x in named["picks"].replace(" ", "").strip("[]()").split(",") if x]
-        if "at" in named:
-            arguments["at"] = [int(x) for x in named["at"].replace(" ", "").strip("[]()").split(",") if x]
-        if "number" in named:
-            arguments["number"] = int(named["number"])
-        if "name" in named:
-            arguments["name"] = named["name"]
-        if "yes" in flags or named.get("yes") == "true":
-            arguments["yes"] = True
-        if "no" in flags or named.get("yes") == "false":
-            arguments["yes"] = False
-        if "cancel" in flags or named.get("cancel") == "true":
-            arguments["cancel"] = True
-        # An answer it doesn't understand would reach the server as no answer at all, which picks the first option:
-        # say so instead of choosing for the player.
-        unknown = [k for k in named if k not in ("index", "picks", "at", "number", "name", "yes", "cancel")] + [f for f in flags if f not in ("yes", "no", "cancel")]
-        if unknown or len(arguments) == 1:
-            sys.exit(f"decide: no answer understood{' (' + ', '.join(unknown) + ')' if unknown else ''}; use index=N, picks=1,3, yes, no, number=N, name='Card Name' or cancel.")
-        tool, wait = "decide", 150
-    elif command in ("overview", "state"):
-        tool, arguments, wait = command, {}, 60
-    elif command == "log":
-        arguments = {"count": number(0, 60)}
-        if "from" in named:
-            arguments["from"] = int(named["from"])
-        if "search" in named:
-            arguments["search"] = named["search"]
-        tool, wait = "log", 60
-    elif command == "events":
-        if not rest:
-            sys.exit("events needs the first event index.")
-        tool, arguments, wait = "events", {"from": number(0), "count": number(1, 30)}, 60
-    elif command == "bot":
-        arguments = {"count": number(0, 15)}
-        for key in ("turn", "plans"):
-            if key in named:
-                arguments[key] = int(named[key])
-        if "kind" in named:
-            arguments["kind"] = named["kind"]
-        tool, wait = "bot_decisions", 60
-    elif command == "decisions":
-        arguments = {"count": number(0, 20)}
-        if "seat" in named:
-            arguments["seat"] = int(named["seat"])
-        tool, wait = "decisions", 60
-    elif command == "card":
-        if not rest:
-            sys.exit("card needs a card name.")
-        tool, arguments, wait = "card", {"name": " ".join(rest)}, 60
-    elif command == "reports":
-        tool, arguments, wait = "reports", {"count": number(0, 25)}, 60
-    elif command == "report":
-        if len(rest) < 2:
-            sys.exit('report needs a category (engine, bot or interface) and a title; the description comes from a file or standard input.')
-        if len(rest) > 2:
-            with open(rest[2], encoding="utf-8") as f:
-                description = f.read()
-        else:
-            description = sys.stdin.read()
-        if not description.strip():
-            sys.exit("The report needs a description.")
-        tool, arguments, wait = "file_report", {"category": rest[0], "title": rest[1], "description": description.strip()}, 60
-    else:
-        sys.exit(f"Unknown command {command}. Run duel.py help.")
-    url, match, seat = settings()
-    mcp = Mcp(url, match, seat)
-    mcp.start()
-    print(mcp.call(tool, arguments, timeout=wait))
+        if len(argv) > 1:
+            name = ALIASES.get(argv[1], argv[1])
+            print(describe(tools[name]) if name in tools else f"No tool {argv[1]}. Tools: {', '.join(tools)}")
+            return 0
+        print(__doc__.split("\n\n")[0])
+        for tool in tools.values():
+            print(f"  {tool['name']}: {tool.get('description', '').split('. ')[0].rstrip('.')}.")
+        print("duel help TOOL for one tool's arguments.")
+        return 0
+    name, words = ALIASES.get(argv[0], argv[0]), argv[1:]
+    if name not in tools:
+        sys.exit(f"No tool {argv[0]} for this role. Tools: {', '.join(tools)}")
+    # The old filing form: report CATEGORY "TITLE" [DESCRIPTION_FILE].
+    if name == "file_report" and len(words) >= 2 and "=" not in words[0] and words[0] in ("engine", "bot", "interface"):
+        words = [f"category={words[0]}", f"title={words[1]}"] + ([f"description=@{words[2]}"] if len(words) > 2 and "=" not in words[2] else []) + [w for w in words[2:] if "=" in w]
+    arguments = arguments_for(tools[name], words)
+    wait = 200 if name in ("next_decision", "decide") else 120
+    text, failed = client.call(name, arguments, timeout=wait)
+    print(text)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

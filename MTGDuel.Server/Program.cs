@@ -46,7 +46,31 @@ builder.Services.AddSingleton<MatchRegistry>();
 builder.Services.AddSingleton(new MTGDuel.Server.Assistant.LocalAgent(new() { ClaudePath = settings.ClaudePath, Model = settings.AssistantModel, Effort = settings.AssistantEffort }));
 builder.Services.AddSingleton<MTGDuel.Server.Assistant.AssistantRegistry>();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddMcpServer().WithHttpTransport().WithTools<MTGDuel.Server.Assistant.DuelAssistantTools>();
+builder.Services.AddSingleton<MTGDuel.Server.Playtest.PlaytestSessions>();
+// The playtest protocol (tools/playtest/PROTOCOL.md): a client with a role is shown its role's tools only, and each tool
+// call's output is counted against the seat's session (what the agents read: GET /api/matches/{id}/playtest/{seat}).
+builder.Services.AddMcpServer().WithHttpTransport().WithTools<MTGDuel.Server.Assistant.DuelAssistantTools>()
+    .WithRequestFilters(filters =>
+    {
+        filters.AddListToolsFilter(next => async (context, cancel) =>
+        {
+            var result = await next(context, cancel);
+            var http = context.Services?.GetService<IHttpContextAccessor>()?.HttpContext;
+            if (MTGDuel.Server.Assistant.DuelAssistantTools.RoleOf(http) is { } role && MTGDuel.Server.Playtest.PlaytestProtocol.Tools.TryGetValue(role, out var shown))
+                result.Tools = result.Tools.Where(x => shown.Contains(x.Name)).ToList();
+            return result;
+        });
+        filters.AddCallToolFilter(next => async (context, cancel) =>
+        {
+            var result = await next(context, cancel);
+            var http = context.Services?.GetService<IHttpContextAccessor>()?.HttpContext;
+            var match = MTGDuel.Server.Assistant.DuelAssistantTools.Value(http, MTGDuel.Server.Assistant.DuelAssistantTools.MatchHeader, "match");
+            if (!string.IsNullOrEmpty(match) && int.TryParse(MTGDuel.Server.Assistant.DuelAssistantTools.Value(http, MTGDuel.Server.Assistant.DuelAssistantTools.SeatHeader, "seat"), out var seat))
+                context.Services.GetRequiredService<MTGDuel.Server.Playtest.PlaytestSessions>().For(match, seat).Count(MTGDuel.Server.Assistant.DuelAssistantTools.RoleOf(http), context.Params?.Name,
+                    result.Content?.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Sum(x => x.Text?.Length ?? 0) ?? 0);
+            return result;
+        });
+    });
 builder.Services.AddSignalR(o => o.MaximumReceiveMessageSize = 1 << 20)
     .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -70,6 +94,7 @@ app.Lifetime.ApplicationStarted.Register(() => Task.Run(() =>
             if (resumedMatch.Human(seat) is { } human)
                 human.Stops.Settings = human.Stops.Settings with { AutoPassOwnSpells = false };
             assistantRegistry.For(resumedMatch.Id, seat).Playtest("external");
+            app.Services.GetRequiredService<MTGDuel.Server.Playtest.PlaytestSessions>().Watch(resumedMatch, seat);
         }
     // The saved decks' summaries, after the matches are back: building the card pool and checking every deck takes several
     // seconds, which the setup screen's first deck list would otherwise wait for.
@@ -189,8 +214,14 @@ app.MapGet("/api/cards", (string[] name, CardCatalog cards) => cards.Lookup(name
 app.MapGet("/api/matches", (MatchRegistry matches) => matches.All.Select(x => x.Status()).ToList());
 // A match started over HTTP (by a script, or by the larger game when a battle begins); clients then join its seats on the hub.
 // A seat of a debug match played by an agent outside the server through the /mcp tools (mode "external"), or that
-// stopped ("stop"): tools/playtest/run_game.py starts a harness session for it.
-app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, string mode, MatchRegistry matches, MTGDuel.Server.Assistant.AssistantRegistry assistants) =>
+// stopped ("stop"): tools/playtest/playtest.py starts an agent for it. auto: "trivial" (the default) answers decisions with
+// one possible answer for the agent, "off" asks it everything; fileInvariants: file the invariant checks' high-confidence
+// findings as reports (otherwise they're kept for the auditor). stops: "full" (the default) stops where the duel screen's
+// default stops do and after the playtester's own spells; "lean" passes for it on the opponent's turn unless the opponent
+// puts something on the stack it can answer, and after its own spells (fewer decisions, so fewer model calls). stretch:
+// turns per stretch of play (0, the default: the whole game), after which the tools tell the playtester to stop.
+app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, string mode, string auto, bool? fileInvariants, string stops, int? stretch, MatchRegistry matches,
+    MTGDuel.Server.Assistant.AssistantRegistry assistants, MTGDuel.Server.Playtest.PlaytestSessions sessions) =>
 {
     MTGDuel.Server.Play.Match match;
     try
@@ -207,11 +238,58 @@ app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, strin
         return Results.BadRequest(new { error = "The mode is external or stop." });
     // A playtester answers its own spells too (Psychatog pumped in response to its own Sickening Dreams): priority isn't
     // passed for it after it casts.
+    if (stops is not (null or "full" or "lean"))
+        return Results.BadRequest(new { error = "stops is full or lean." });
     if (mode == "external" && match.Human(seat) is { } human)
-        human.Stops.Settings = human.Stops.Settings with { AutoPassOwnSpells = false };
+        human.Stops.Settings = stops == "lean"
+            ? human.Stops.Settings with { TheirTurn = [], AutoPassOwnSpells = true }
+            : human.Stops.Settings with { AutoPassOwnSpells = false };
+    if (auto is not (null or "trivial" or "off"))
+        return Results.BadRequest(new { error = "auto is trivial or off." });
     assistants.For(id, seat).Playtest(mode);
     match.MarkPlaytested(seat, mode == "external");
+    if (mode == "external")
+    {
+        var session = sessions.For(id, seat);
+        if (auto is not null)
+            session.Auto = auto == "off" ? MTGDuel.Server.Playtest.AutoAnswerMode.Off : MTGDuel.Server.Playtest.AutoAnswerMode.Trivial;
+        if (fileInvariants is bool file)
+            session.AutoFileInvariants = file;
+        if (stretch is int turns)
+            session.StretchTurns = Math.Max(0, turns);
+        sessions.Watch(match, seat);
+    }
     return Results.NoContent();
+});
+// A playtested seat's session: its settings, what was answered for it, its notes, the invariant findings and the tools'
+// use (calls and characters returned, by role and tool).
+app.MapGet("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, MatchRegistry matches, MTGDuel.Server.Playtest.PlaytestSessions sessions) =>
+{
+    if (sessions.Existing(id, seat) is not { } session)
+        return Results.NotFound(new { error = "No playtest session for that seat." });
+    MTGDuel.Server.Play.Match match = null;
+    try
+    {
+        match = matches.Get(id);
+    }
+    catch (Microsoft.AspNetCore.SignalR.HubException)
+    {
+    }
+    return Results.Ok(new
+    {
+        protocol = MTGDuel.Server.Playtest.PlaytestProtocol.Version,
+        auto = session.Auto.ToString().ToLowerInvariant(),
+        session.AutoFileInvariants,
+        session.StretchTurns,
+        session.AutoAnswered,
+        session.DecisionsShown,
+        notes = session.Notes,
+        invariants = match?.Invariants?.Findings ?? [],
+        logs = match?.Status().Games.Select(x => Path.GetFileName(x.LogPath)).ToList(),
+        currentLog = match?.FlushedLog() is { } log ? Path.GetFileName(log) : null,
+        seed = match?.Seed,
+        tools = session.Stats.ToDictionary(x => x.Key, x => new { x.Value.Calls, x.Value.Chars }),
+    });
 });
 app.MapPost("/api/matches", (MTGDuel.Server.Play.MatchSetup setup, MatchRegistry matches) =>
 {
