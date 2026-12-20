@@ -153,6 +153,8 @@ public sealed partial class Lowerer
                 OrNull(LowerAll(g.Colors, ctx).OfType<ManaAmount>().SelectMany(x => x.Symbols).ToList())));
 
         // Conditions.
+        // "Your life total can't change" ("until end of turn, …" holds it for the turn).
+        Rule<G.PlatinumEmperionRule>((g, ctx) => new PlayerCant(new PlayerSelector(PlayerKind.You), "ChangeLifeTotal"));
         // "Flip a coin until you lose a flip": "for each flip you won" the amount after it.
         Rule<G.MirrorMarchEffect>((g, ctx) => new FlipCoin(new PlayerSelector(PlayerKind.You), UntilLost: true));
         Rule<G.IfItTargets>((g, ctx) => new Targets(new Reference(null, "it"),
