@@ -141,6 +141,14 @@ public enum PermanentEvent
     [RegexPattern("deals combat damage to enchanted player")]
     DealsCombatDamageToEnchantedPlayer,
 
+    // "Whenever this creature attacks the player with the most life or tied for most life" (as dethrone's reminder says).
+    [RegexPattern("attacks the player with the most life or tied for most life")]
+    AttacksThePlayerWithTheMostLife,
+
+    // "Whenever equipped creature attacks the monarch".
+    [RegexPattern("attacks the monarch")]
+    AttacksTheMonarch,
+
     // "Whenever a creature attacks enchanted player": the player the curse is on.
     [RegexPattern("attacks enchanted player", "attack enchanted player")]
     AttacksEnchantedPlayer,

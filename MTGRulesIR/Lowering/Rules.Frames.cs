@@ -103,8 +103,14 @@ public sealed partial class Lowerer
             }
 
             var trigger = ObjectEventOf(g.Event, subject, under, only, whileCondition, ctx);
+            var effect = LowerAs<Effect>(g.Effect, ctx);
 
-            return new TriggeredAbility(trigger, LowerAs<Effect>(g.Effect, ctx));
+            // "Whenever equipped creature attacks the monarch, destroy target tapped nonland permanent that player controls":
+            // "that player" is the player attacked, who with two players is the defending player.
+            if (trigger is ObjectEvent { Events: var attacked } && attacked.Any(x => x is nameof(G.PermanentEvent.AttacksTheMonarch) or nameof(G.PermanentEvent.AttacksThePlayerWithTheMostLife) or nameof(G.PermanentEvent.AttacksEnchantedPlayer)))
+                effect = (Effect)SelfReferenceRepair.Rewrite(effect, node => node is Reference { Binding: null, Text: "that player" } ? new PlayerSelector(PlayerKind.DefendingPlayer) : node);
+
+            return new TriggeredAbility(trigger, effect);
         });
 
         Rule<G.PutIntoGraveyardEvent>((g, ctx) =>

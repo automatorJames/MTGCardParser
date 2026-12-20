@@ -1305,7 +1305,7 @@ public static class Triggers
                     name is "AttacksAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
                 // What each attacker attacks (508.1b): "whenever a creature attacks you", "attacks a player", "attacks a player alone",
                 // "attacks you or a planeswalker you control", "attacks a planeswalker", "attacks a battle".
-                "AttacksYou" or "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" or "AttacksEnchantedPlayer" when evt is AttackersDeclared attacking =>
+                "AttacksYou" or "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" or "AttacksEnchantedPlayer" or "AttacksThePlayerWithTheMostLife" or "AttacksTheMonarch" when evt is AttackersDeclared attacking =>
                     name is "AttacksAPlayerAlone" && attacking.Attackers.Count != 1 ? null
                         : AnySubject(trigger, attacking.Attackers.Where(id => AttacksAs(name, id, source, after)), source, after),
                 "Blocks" or "AttacksOrBlocks" or "BlocksOrBecomesBlocked" or "BlocksACreature" when evt is BlockersDeclared blockers =>
@@ -1531,6 +1531,10 @@ public static class Triggers
             "AttacksAPlayer" or "AttacksAPlayerAlone" => at.IsPlayer,
             // "Whenever a creature attacks enchanted player": the player the curse is attached to.
             "AttacksEnchantedPlayer" => at.IsPlayer && at.Player == source.AttachedToPlayer,
+            // "Whenever this creature attacks the player with the most life or tied for most life".
+            "AttacksThePlayerWithTheMostLife" => at.Player is { } attacked && after.PlayersInGame.All(p => after.Player(p).Life <= after.Player(attacked).Life),
+            // "Whenever equipped creature attacks the monarch".
+            "AttacksTheMonarch" => at.Player is { } crowned && after.Monarch == crowned,
             "AttacksYouOrAPlaneswalkerYouControl" => at.Player == source.Controller || OfType("Planeswalker", at, after) && after.Object(at.Object.Value).Controller == source.Controller,
             "AttacksAPlaneswalker" => OfType("Planeswalker", at, after),
             "AttacksABattle" => OfType("Battle", at, after),
