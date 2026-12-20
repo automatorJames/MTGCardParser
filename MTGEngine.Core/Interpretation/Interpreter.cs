@@ -2232,7 +2232,7 @@ public static class Interpreter
                 var controller = change.UnderControlOf is null ? (PlayerId?)null : Resolver.Players(change.UnderControlOf, ctx).FirstOrDefault(ctx.Controller);
                 // "Into its owner's library just beneath the top x cards of that library, where x is …": x cards above it (beneath
                 // them all with fewer).
-                var position = change.To.Position switch { nameof(Position.Top) => 0, "Second" => 1, "Third" => 2, "SeventhFromTheTop" => 6, nameof(Position.Bottom) => int.MaxValue, Game.BeneathTheTopX => Math.Max(0, ctx.X), _ => -1 };
+                var position = change.To.Position switch { nameof(Position.Top) => 0, "Second" => 1, "Third" => 2, "Fourth" => 3, "Fifth" => 4, "SeventhFromTheTop" => 6, nameof(Position.Bottom) => int.MaxValue, Game.BeneathTheTopX => Math.Max(0, ctx.X), _ => -1 };
                 // "Then put them back in any order" (Portent, Brainstorm's two): the player chooses the order, top first.
                 if (zone == Zone.Library && change.To.Order == "AnyOrder" && position is 0 or int.MaxValue && objects.Count > 1)
                     objects = InChosenLibraryOrder(game, ctx.Controller, objects, position == 0);
@@ -3893,6 +3893,19 @@ public static class Interpreter
                             if (state.Player(who).Life >= amount && game.Decide(new YesNo(who, Unless($"Pay {amount} life", unless, ctx)) { LifeCost = amount }).Yes)
                             {
                                 game.ChangeLife(who, -amount, "cost");
+                                paid = true;
+                            }
+                            break;
+                        }
+                        // "Sacrifice that token unless you pay an amount of {e} equal to its mana value" (Satya, Aetherflux Genius).
+                        case PayEnergy energy:
+                        {
+                            var amount = (Quantities.Evaluate(energy.Amount, ctx) ?? 0) * times;
+                            asked = $"{amount} energy";
+                            if (state.Player(who).Energy >= amount && game.Decide(new YesNo(who, Unless($"Pay {amount} energy", unless, ctx))).Yes)
+                            {
+                                if (amount > 0)
+                                    game.Emit(new EnergyChanged(who, -amount));
                                 paid = true;
                             }
                             break;
