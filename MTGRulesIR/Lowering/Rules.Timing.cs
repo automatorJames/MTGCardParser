@@ -20,5 +20,8 @@ public sealed partial class Lowerer
                 _ => Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.DuringAnyTurnYouAttackedWith)),
             });
         });
+        // "When you spend this mana to cast a dragon creature spell, you gain 2 life": a trigger the mana carries (Game.RidersOnCasting).
+        // ("… this turn" adds nothing: the mana is gone by the end of the step.)
+        Rule<G.ManaSpentTrigger>((g, ctx) => new ManaSpentRider(LowerAs<Selector>(g.Spell, ctx), LowerAs<Effect>(g.Effect, ctx), Trigger: true));
     }
 }
