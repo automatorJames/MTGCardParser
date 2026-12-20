@@ -78,6 +78,32 @@ public sealed class PlaytestSession
     /// <summary>Whether the invariant checks' high-confidence findings are filed as reports as they're found (source "invariant").</summary>
     public bool AutoFileInvariants { get; set; }
 
+    /// <summary>
+    /// Turns of play per stretch (0: the whole game in one): when a stretch is done the playtester is told to stop, and the
+    /// next call starts the next stretch with the whole board, so a fresh agent context can take it up (the runner starts
+    /// one per stretch; an agent's context, and what each call costs, stays small).
+    /// </summary>
+    public int StretchTurns { get; set; }
+
+    int _stretchFrom = -1;
+
+    /// <summary>Whether the stretch is done at this turn: true once, then the next stretch begins at the next call.</summary>
+    public bool StretchDone(int turn)
+    {
+        lock (_gate)
+        {
+            if (StretchTurns <= 0)
+                return false;
+            if (_stretchFrom < 0)
+                _stretchFrom = turn;
+            if (turn < _stretchFrom + StretchTurns)
+                return false;
+            // The next stretch's first decision shows the whole board, to a context that hasn't seen it.
+            (_stretchFrom, _lastView) = (-1, null);
+            return true;
+        }
+    }
+
     public int AutoAnswered { get; private set; }
     public int DecisionsShown { get; private set; }
 

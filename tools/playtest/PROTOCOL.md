@@ -15,8 +15,10 @@ How an AI agent plays a debug game against the duel server's bot, and how anothe
 ## Starting a playtest (HTTP)
 
 - `POST /api/matches` with `{"seats": [{"name":"Playtester","human":true,"deckId":…}, {"name":"Search","human":false,"bot":{"kind":"search","settings":{}},"deckId":…}], "bestOf":1, "debug":true, "seed": optional}`.
-- `POST /api/matches/{id}/playtest/{seat}?mode=external&auto=trivial|off&fileInvariants=true|false` puts the seat in external playtest mode; `mode=stop` ends it.
+- `POST /api/matches/{id}/playtest/{seat}?mode=external&auto=trivial|off&stops=full|lean&stretch=N&fileInvariants=true|false` puts the seat in external playtest mode; `mode=stop` ends it.
   - `auto=trivial` (default): the server answers decisions with only one possible answer (priority where passing is all the player can do, a choice of one, a number with one value, targets that must all be chosen and can't be backed out of, attacks or blocks with no creature able to). They're listed in the next result as `auto-answered for you: …`. `auto=off` asks the agent everything.
+  - `stops=lean`: no priority stops on the opponent's turn unless it puts something on the stack the player could answer, and none right after the player's own spells; `full` (default) keeps the duel screen's stops and asks after the player's own spells too. Lean means fewer decisions, so fewer model calls.
+  - `stretch=N`: after N turns the tools answer `STRETCH DONE: …` and the agent stops; the next call starts the next stretch with the whole board, so a fresh agent context can take over (the runner starts one per stretch). Each call's context stays small instead of growing with the whole game. `0` (default): the whole game in one.
   - `fileInvariants=true`: high-confidence invariant findings are filed as reports (source `invariant`) as they're found; otherwise they're only kept for the auditor.
 - `GET /api/matches/{id}/playtest/{seat}`: the session: protocol version, auto mode, decisions shown and auto-answered, notes, invariant findings, the game logs and seed, and per role and tool the calls made and the characters returned (a model-independent measure of what the agents read).
 
@@ -52,7 +54,7 @@ answer: index
   - `choose`: `index`, or `name` where any card may be named.
   - `number`: `number` within the range shown.
   - `mulligan`: `yes=true` keeps, `yes=false` mulligans. `yesno`: `yes`.
-- A wrong answer is refused with the reason, and nothing is chosen. The result `GAME OVER: …` ends play.
+- A wrong answer is refused with the reason, and nothing is chosen. The result `GAME OVER: …` ends play; `STRETCH DONE: …` ends this agent's stretch.
 - `note(text, logIndex)` records a suspicion in one line for the auditor (kept on the server in the match's playtest folder, `notes-seat0.jsonl`). The player doesn't investigate or file.
 
 ## Auditing (role `audit`)
@@ -79,5 +81,5 @@ Each game's log (`%LocalAppData%/MTGDuel/games/<stamp>-<match>-g<n>.jsonl`) hold
 
 ## Versions
 
-- 2.0 (2026-12-20): deltas between decisions, `board`, `note`/`notes`, `invariants`, `audit_bundle`, `protocol`, roles, URL-query identity, auto-answers, validated reports, compact `card`.
+- 2.0 (2026-12-20): deltas between decisions, `board`, `note`/`notes`, `invariants`, `audit_bundle`, `protocol`, roles, URL-query identity, auto-answers, lean stops, stretches, validated reports, compact `card`.
 - 1: the full board with every decision, reports with a free-text description only.

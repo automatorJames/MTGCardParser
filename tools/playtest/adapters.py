@@ -349,7 +349,7 @@ class OpenAiCompatibleAdapter(Adapter):
                 if not calls:
                     result.text = message.get("content") or ""
                     # A player that stops before the game ends is told to go on (a few times).
-                    if task.role == "play" and nudges < 3 and "GAME OVER" not in json.dumps(messages[-6:]):
+                    if task.role == "play" and nudges < 3 and not any(x in json.dumps(messages[-6:]) for x in ("GAME OVER", "STRETCH DONE")):
                         nudges += 1
                         messages.append({"role": "user", "content": "The game isn't over: call next_decision and keep playing until a tool says GAME OVER."})
                         continue

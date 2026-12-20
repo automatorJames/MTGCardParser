@@ -187,7 +187,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
 
     // ---- Playtesting: the seat played through these tools (DuelAssistant.Playtest; tools/playtest). ----
 
-    [McpServerTool(Name = "next_decision"), Description("Playtest: waits for your next decision and returns it. Output: what changed since your previous decision (new log lines \"#index text\", life and counts \"a->b\", permanents \"+\" entered, \"-\" left (-> zone), \"~\" changed (shown as now), your hand \"+card -card\", the stack), then \"DECISION seq=N kind: text\", numbered options and \"answer: field\". A permanent reads \"#id Name P/T [keywords] T(apped) sick dmgN counter:n atk blk#id on#id\". The first decision of a game shows the whole board. Mana is paid for you; decisions with one possible answer are answered for you and listed as auto-answered. Answer with decide.")]
+    [McpServerTool(Name = "next_decision"), Description("Playtest: waits for your next decision and returns it. Output: what changed since your previous decision (new log lines \"#index text\", life and counts \"a->b\", permanents \"+\" entered, \"-\" left (-> zone), \"~\" changed (shown as now), your hand \"+card -card\", the stack), then \"DECISION seq=N kind: text\", numbered options and \"answer: field\". A permanent reads \"#id Name P/T [keywords] T(apped) sick dmgN counter:n atk blk#id on#id\". The first decision of a game shows the whole board. Mana is paid for you; decisions with one possible answer are answered for you and listed as auto-answered. Answer with decide. Stop when a result says GAME OVER or STRETCH DONE.")]
     public async Task<string> NextDecision(
         [Description("How long to wait, in seconds (1-120).")] int waitSeconds = 60,
         [Description("Show the whole board instead of what changed.")] bool full = false)
@@ -312,6 +312,8 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
             {
                 if (assistant.StretchDone(view.Turn))
                     return PlaytestPrompt.StretchDone(view.Turn, assistant.CheckIns);
+                if (session.StretchDone(view.Turn))
+                    return $"STRETCH DONE: turn {view.Turn} has begun. Stop here and reply with one line; the game goes on in a new session.";
                 if (session.Auto == AutoAnswerMode.Trivial && AutoAnswer.Trivial(prompt) is { } auto)
                 {
                     human.Answer(auto.Answer);

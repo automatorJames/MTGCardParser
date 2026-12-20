@@ -55,8 +55,9 @@ def call(method, url, body=None, timeout=60):
 
 def library(args):
     """Playable library decks of 40+ cards, not Commander, Brawl or unknown format, filtered by --tag and --any-tag."""
-    query = "&".join([f"tag={urllib.parse.quote(t)}" for t in args.tag] + [f"any={urllib.parse.quote(t)}" for t in args.any_tag])
-    found = call("GET", f"{args.duel}/api/library" + (f"?{query}" if query else ""), timeout=300)
+    query = "&".join([f"tag={urllib.parse.quote(t)}" for t in args.tag] + [f"any={urllib.parse.quote(t)}" for t in args.any_tag] + ["playable=true"])
+    # (The server reads the library from the database on the first request after it starts: minutes, once.)
+    found = call("GET", f"{args.duel}/api/library?{query}", timeout=900)
     decks = found["decks"] if isinstance(found, dict) else found
     return sorted(d["id"] for d in decks if d.get("mainCount", 0) >= 40 and not d.get("problems")
                   and (d.get("format") or "None") not in ("commander", "brawl", "unknown", "None")
@@ -93,7 +94,7 @@ def setup_game(args, mine, theirs):
     if args.seed is not None:
         setup["seed"] = args.seed
     match = call("POST", f"{args.duel}/api/matches", setup)["id"]
-    query = f"mode=external&auto={args.auto}" + ("&fileInvariants=true" if args.file_invariants else "")
+    query = f"mode=external&auto={args.auto}&stops={args.stops}&stretch={args.stretch}" + ("&fileInvariants=true" if args.file_invariants else "")
     call("POST", f"{args.duel}/api/matches/{match}/playtest/0?{query}")
     folder = os.path.join(args.root, match)
     write_folder(args, os.path.join(folder, "play"), match, "play")
@@ -140,20 +141,33 @@ def play_game(args, mine, theirs, say):
     match, folder = setup_game(args, mine, theirs)
     say(f"match {match}: {mine} vs {theirs} (Search); folder {folder}")
     manifest = {"match": match, "duel": args.duel, "mine": mine, "theirs": theirs, "batch": args.batch, "player": args.player,
-                "playerModel": args.player_model, "auditor": None if args.no_audit else args.auditor, "auditorModel": args.auditor_model,
-                "auto": args.auto, "startedUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+                "playerModel": args.player_model, "playerEffort": args.player_effort, "auditor": None if args.no_audit else args.auditor,
+                "auditorModel": args.auditor_model, "auto": args.auto, "stops": args.stops, "stretch": args.stretch,
+                "startedUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     player = adapters.make(args.player)
     played = player.run(task_for(args, "play", match, folder, mine, theirs, say))
-    # A player that stopped before the game ended (a crash, a turn limit) goes on in a fresh context, a few times.
-    for attempt in range(args.retries):
+    # Each stretch of play (--stretch turns) in a fresh context, until the game ends; a player that stopped early without
+    # playing on (a crash, a turn limit) is started again a few times.
+    stretches, stalled = 1, 0
+    shown = (session_of(args, match) or {}).get("decisionsShown", 0)
+    while stretches < args.max_stretches:
         status = status_of(args, match)
         if not status or status.get("phase") != "playing" or played.status == "unavailable":
             break
-        say(f"the game isn't over ({played.status}{': ' + played.error if played.error else ''}); continuing ({attempt + 1})")
+        now = (session_of(args, match) or {}).get("decisionsShown", 0)
+        stalled = stalled + 1 if now == shown or played.status != "ok" else 0
+        shown = now
+        if stalled > args.retries:
+            say(f"the player stopped making progress ({played.status}{': ' + played.error if played.error else ''}); giving up on the game")
+            break
+        if stalled:
+            say(f"the game isn't over ({played.status}{': ' + played.error if played.error else ''}); starting the player again")
         more = task_for(args, "play", match, folder, mine, theirs, say)
-        more.prompt = "Continue the game you were playing: call next_decision with full=true to see the whole board, then play on to the end."
-        again = player.run(more)
-        played = merge(played, again)
+        more.prompt = (f"Continue the game: you're seat 0 with {mine} against the Search bot with {theirs}. Your notes so far are kept. "
+                       "Call next_decision: it shows the whole board, then play on.")
+        played = merge(played, player.run(more))
+        stretches += 1
+    manifest["stretches"] = stretches
     status = status_of(args, match) or {}
     manifest["play"] = usage(played)
     manifest["result"] = status.get("games")
@@ -218,7 +232,7 @@ def main():
     parser.add_argument("--parallel", type=int, default=0, help="games at once (default: all of them)")
     parser.add_argument("--player", default="claude-code", help=f"the playing agent's adapter: {', '.join(adapters.ADAPTERS)}")
     parser.add_argument("--player-model", default=None)
-    parser.add_argument("--player-effort", default=None)
+    parser.add_argument("--player-effort", default="low", help="the player's reasoning effort (playing well counts for nothing)")
     parser.add_argument("--auditor", default=None, help="the auditing agent's adapter (default: the player's)")
     parser.add_argument("--auditor-model", default=None)
     parser.add_argument("--auditor-effort", default=None)
@@ -227,7 +241,10 @@ def main():
     parser.add_argument("--file-invariants", action="store_true", help="file the invariant checks' high-confidence findings as reports as they're found")
     parser.add_argument("--max-turns", type=int, default=600)
     parser.add_argument("--timeout", type=int, default=5400, help="seconds per phase")
-    parser.add_argument("--retries", type=int, default=2, help="times a player that stopped mid-game is started again")
+    parser.add_argument("--retries", type=int, default=2, help="times a player that stopped mid-game without progress is started again")
+    parser.add_argument("--stretch", type=int, default=4, help="turns of play per agent context (0: the whole game in one; fresh contexts keep each call small)")
+    parser.add_argument("--max-stretches", type=int, default=80)
+    parser.add_argument("--stops", default="lean", choices=["lean", "full"], help="lean: no priority stops on the opponent's turn unless it puts something on the stack, none after your own spells; full: the duel screen's stops")
     parser.add_argument("--batch", type=int, default=None, help="seed for the deck choice (the playtest loop's batch number)")
     parser.add_argument("--seed", type=int, default=None, help="the match's seed (shuffles, who starts)")
     parser.add_argument("--mine", default=None)
@@ -256,7 +273,9 @@ def main():
         return
     if args.command == "setup":
         # Matches for agents the runner doesn't start (a harness's own sub-agents): each folder's PROMPT.md is the whole
-        # brief, for an agent with a shell; audit each game afterwards with `playtest.py audit MATCH`.
+        # brief, for an agent with a shell; audit each game afterwards with `playtest.py audit MATCH`. Such an agent plays
+        # the whole game in one context: no stretches.
+        args.stretch = 0
         for mine, theirs in pairings(args):
             match, folder = setup_game(args, mine, theirs)
             play = os.path.join(folder, "play")

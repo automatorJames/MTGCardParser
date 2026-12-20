@@ -216,8 +216,11 @@ app.MapGet("/api/matches", (MatchRegistry matches) => matches.All.Select(x => x.
 // A seat of a debug match played by an agent outside the server through the /mcp tools (mode "external"), or that
 // stopped ("stop"): tools/playtest/playtest.py starts an agent for it. auto: "trivial" (the default) answers decisions with
 // one possible answer for the agent, "off" asks it everything; fileInvariants: file the invariant checks' high-confidence
-// findings as reports (otherwise they're kept for the auditor).
-app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, string mode, string auto, bool? fileInvariants, MatchRegistry matches,
+// findings as reports (otherwise they're kept for the auditor). stops: "full" (the default) stops where the duel screen's
+// default stops do and after the playtester's own spells; "lean" passes for it on the opponent's turn unless the opponent
+// puts something on the stack it can answer, and after its own spells (fewer decisions, so fewer model calls). stretch:
+// turns per stretch of play (0, the default: the whole game), after which the tools tell the playtester to stop.
+app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, string mode, string auto, bool? fileInvariants, string stops, int? stretch, MatchRegistry matches,
     MTGDuel.Server.Assistant.AssistantRegistry assistants, MTGDuel.Server.Playtest.PlaytestSessions sessions) =>
 {
     MTGDuel.Server.Play.Match match;
@@ -235,8 +238,12 @@ app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, strin
         return Results.BadRequest(new { error = "The mode is external or stop." });
     // A playtester answers its own spells too (Psychatog pumped in response to its own Sickening Dreams): priority isn't
     // passed for it after it casts.
+    if (stops is not (null or "full" or "lean"))
+        return Results.BadRequest(new { error = "stops is full or lean." });
     if (mode == "external" && match.Human(seat) is { } human)
-        human.Stops.Settings = human.Stops.Settings with { AutoPassOwnSpells = false };
+        human.Stops.Settings = stops == "lean"
+            ? human.Stops.Settings with { TheirTurn = [], AutoPassOwnSpells = true }
+            : human.Stops.Settings with { AutoPassOwnSpells = false };
     if (auto is not (null or "trivial" or "off"))
         return Results.BadRequest(new { error = "auto is trivial or off." });
     assistants.For(id, seat).Playtest(mode);
@@ -248,6 +255,8 @@ app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, strin
             session.Auto = auto == "off" ? MTGDuel.Server.Playtest.AutoAnswerMode.Off : MTGDuel.Server.Playtest.AutoAnswerMode.Trivial;
         if (fileInvariants is bool file)
             session.AutoFileInvariants = file;
+        if (stretch is int turns)
+            session.StretchTurns = Math.Max(0, turns);
         sessions.Watch(match, seat);
     }
     return Results.NoContent();
@@ -271,6 +280,7 @@ app.MapGet("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, MatchR
         protocol = MTGDuel.Server.Playtest.PlaytestProtocol.Version,
         auto = session.Auto.ToString().ToLowerInvariant(),
         session.AutoFileInvariants,
+        session.StretchTurns,
         session.AutoAnswered,
         session.DecisionsShown,
         notes = session.Notes,

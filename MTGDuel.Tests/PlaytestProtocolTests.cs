@@ -69,6 +69,23 @@ public sealed class PlaytestProtocolTests
     }
 
     [Fact]
+    public void A_stretch_ends_after_its_turns_and_the_next_one_begins_with_the_whole_board()
+    {
+        var session = new PlaytestSession("m", 0, Path.Combine(Path.GetTempPath(), "MTGDuelTests", Guid.NewGuid().ToString("N"))) { StretchTurns = 2 };
+        var prompt = new PromptView(1, 0, "action", "Your main phase.", Actions: [new ActionOption(0, "pass", null, "Pass"), new ActionOption(1, "cast", 10, "Cast Shock")]);
+        var view = View(3, "Main1", [Player(0, "Me", 20), Player(1, "Bot", 20)]);
+        Assert.False(session.StretchDone(3));
+        session.Render(view, prompt, [], 1, full: false);
+        Assert.False(session.StretchDone(4));
+        Assert.StartsWith("t3", session.Render(view, prompt, [], 1, full: false));
+        Assert.True(session.StretchDone(5));
+        // The next stretch starts here, and its first decision shows the whole board.
+        Assert.False(session.StretchDone(5));
+        Assert.StartsWith("BOARD", session.Render(view, prompt, [], 1, full: false));
+        Assert.False(new PlaytestSession("m", 0, Path.GetTempPath()).StretchDone(99));
+    }
+
+    [Fact]
     public void Decisions_with_one_possible_answer_are_answered_for_the_playtester()
     {
         var pass = new ActionOption(0, "pass", null, "Pass");
