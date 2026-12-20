@@ -251,6 +251,40 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
         Assert.Contains(line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Special>(), x => x.Kind == "LastDieRoll");
     }
 
+    [Theory]
+    [InlineData("when this creature enters, you become the monarch.", "Creature", null)]
+    [InlineData("when this creature enters, target opponent becomes the monarch.", "Creature", PlayerKind.TargetOpponent)]
+    [InlineData("{4}, {t}, sacrifice this land: you become the monarch.", "Land", null)]
+    public void Becoming_the_monarch(string text, string types, PlayerKind? who)
+    {
+        var line = Only(text, types);
+
+        var action = Assert.Single(line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<KeywordAction>());
+        Assert.Equal("BecomeTheMonarch", Assert.Single(action.Actions).Keyword);
+        Assert.Equal(who, (action.Objects as PlayerSelector)?.Kind);
+    }
+
+    [Theory]
+    [InlineData("at the beginning of your end step, if you're the monarch, put a +1/+1 counter on this creature.", "Creature", false)]
+    [InlineData("at the beginning of your upkeep, if an opponent is the monarch, create a 1/1 black assassin creature token with deathtouch and haste.", "Enchantment", false)]
+    [InlineData("when {this} enters, if there is no monarch, you become the monarch.", "Creature", true)]
+    public void Is_the_monarch(string text, string types, bool negated)
+    {
+        var line = Only(text, types);
+
+        var nodes = line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).ToList();
+        Assert.Contains(nodes.OfType<HasDesignation>(), x => x.Designation == "Monarch");
+        Assert.Equal(negated, nodes.OfType<Not>().Any(x => x.Condition is HasDesignation));
+    }
+
+    [Fact]
+    public void Whenever_you_become_the_monarch()
+    {
+        var line = Only("whenever you become the monarch, target player sacrifices a creature of their choice.", "Creature");
+
+        Assert.Equal("YouBecomeTheMonarch", Assert.IsType<NamedEvent>(Assert.IsType<TriggeredAbility>(Assert.Single(line.Abilities)).Trigger).Kind);
+    }
+
     [Fact]
     public void Convert_is_transform()
     {

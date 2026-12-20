@@ -58,7 +58,7 @@ public sealed class CorpusLowering
     /// <summary><paramref name="ability"/> with <paramref name="next"/> done after its effect, for the abilities that have one; null for any other.</summary>
     /// <summary>The keywords that are something done ("scry 1", "investigate") and not something a card has.</summary>
     static readonly HashSet<string> _keywordActions =
-        ["Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt", "Learn", "Clash", "Incubate", "Earthbend", "Support", "Amass", "Empower", "Venture", "Discover", "ManifestDread", "TheRingTemptsYou", "TimeTravel"];
+        ["Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt", "Learn", "Clash", "Incubate", "Earthbend", "Support", "Amass", "Empower", "Venture", "Discover", "ManifestDread", "TheRingTemptsYou", "TimeTravel", "BecomeTheMonarch"];
 
     static Ability Continue(Ability ability, Effect next)
     {

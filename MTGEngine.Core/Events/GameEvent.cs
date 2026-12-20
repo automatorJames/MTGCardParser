@@ -173,6 +173,9 @@ public sealed record Unpaired(ObjectId Object) : GameEvent;
 
 /// <summary>A player gained a designation that lasts the rest of the game: the city's blessing (ascend).</summary>
 public sealed record DesignationGained(PlayerId Player, string Designation) : GameEvent;
+
+/// <summary>A player became the monarch ("you become the monarch"; or dealt the monarch combat damage), taking it from whoever had it.</summary>
+public sealed record BecameMonarch(PlayerId Player) : GameEvent;
 public sealed record LinkedExileCreated(LinkedExile Link) : GameEvent;
 public sealed record LinkedExileEnded(ObjectId Source) : GameEvent;
 public sealed record ZoneReplacementCreated(ZoneReplacement Replacement) : GameEvent;
@@ -700,6 +703,9 @@ public static class Reducer
 
             case ManaKept kept:
                 return state.WithPlayer(state.Player(kept.Player) with { ManaKeptUntilTurn = kept.UntilTurn });
+
+            case BecameMonarch crowned:
+                return state with { Monarch = crowned.Player };
 
             case RingTempted tempted:
                 return state.WithPlayer(state.Player(tempted.Player) with { RingTempted = state.Player(tempted.Player).RingTempted + 1, RingBearer = tempted.Bearer, RingBearerZoneChanges = tempted.BearerZoneChanges });

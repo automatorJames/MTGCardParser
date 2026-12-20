@@ -325,7 +325,8 @@ public sealed record GameState(
     ImmutableDictionary<ObjectId, ImmutableList<GameObject>> AttachedAsLeft = null,
     ImmutableList<EntryRider> EntryRiders = null,
     ImmutableDictionary<ObjectId, Characteristics> LastKnownTraits = null,
-    ImmutableDictionary<ObjectId, GameObject> Outside = null)
+    ImmutableDictionary<ObjectId, GameObject> Outside = null,
+    PlayerId? Monarch = null)
 {
     /// <summary>Where the ids of cards outside the game start: apart from the game's own, so a sideboard doesn't move them.</summary>
     public const int OutsideIds = 1_000_000;

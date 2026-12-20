@@ -221,7 +221,7 @@ public enum Comparison { Equal, Less, LessOrEqual, Greater, GreaterOrEqual, Odd,
 public enum ObjectKind { Card, Spell, Any, Counter, Token, Permanent, Player, CardName, ManaSpent, Source, Ability, Cost, Door, Pile, Target, Copy, Damage, Effect }
 
 /// <summary>Events the lowering names beyond the turn's: the last counter being removed.</summary>
-public enum EventKind { LastCounterRemoved, UnlockThisDoor, ClassBecomesLevel, Expend, DayNightChanged, RingTemptsYou, RingBearerChosen }
+public enum EventKind { LastCounterRemoved, UnlockThisDoor, ClassBecomesLevel, Expend, DayNightChanged, RingTemptsYou, RingBearerChosen, YouBecomeTheMonarch }
 
 /// <summary>Choices made while casting that the grammar names only in text: tribute not paid.</summary>
 public enum ChoiceWord { TributeNotPaid, RevealedCard }

@@ -915,6 +915,13 @@ public sealed partial class Game
                 Cleanup();
                 return;
 
+            // The monarch draws a card at the beginning of their end step (724.2), before the step's other triggers.
+            case Step.End:
+                if (State.Monarch == active)
+                    Draw(active, 1);
+                Priority();
+                return;
+
             case Step.Main1:
                 foreach (var saga in State.Battlefield.Where(x => x.Controller == active && CopiableCard(x).IsSaga).ToList())
                     Emit(new CountersChanged(saga.Id, "lore", 1));

@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Firebend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple", "ReduceSpeedByOneToMinOne", "TheRingTemptsYou", "TimeTravel", "Goad"];
+    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Firebend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple", "ReduceSpeedByOneToMinOne", "TheRingTemptsYou", "TimeTravel", "Goad", "BecomeTheMonarch"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
     static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
@@ -98,6 +98,11 @@ public static class KeywordActions
                 // "The Ring tempts you": the Ring's next ability, and a Ring-bearer chosen (Game.TemptWithRing).
                 case "TheRingTemptsYou":
                     game.TemptWithRing(ctx.Controller);
+                    break;
+                // "You become the monarch", "target opponent becomes the monarch" (Game.BecomeMonarch; the monarch's draw and its
+                // taking in combat are the game's).
+                case "BecomeTheMonarch":
+                    game.BecomeMonarch(action.Objects is null ? ctx.Controller : Resolver.Players(action.Objects, ctx).DefaultIfEmpty(ctx.Controller).First());
                     break;
                 // Amass [Zombies] N: N +1/+1 counters on an army you control, which is also of that type; a 0/0 black army token first if you control none.
                 case "Amass":

@@ -55,7 +55,8 @@ public static class ViewProjector
                 context.ClockOf(player.Id),
                 player.Speed,
                 player.CitysBlessing,
-                MayPlay(state, player.Id, viewer)));
+                MayPlay(state, player.Id, viewer),
+                state.Monarch == player.Id));
             foreach (var id in player.Hand.Concat(player.Graveyard).Concat(player.Exile).Concat(knownLibrary))
                 if (state.Object(id) is { } obj)
                     objects.Add(View(state, obj, viewer, context, revealAll));

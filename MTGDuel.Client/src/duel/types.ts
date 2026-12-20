@@ -31,6 +31,7 @@ export interface PlayerView {
   poison: number
   energy: number
   citysBlessing?: boolean
+  monarch?: boolean
   libraryCount: number
   hand: number[]
   graveyard: number[]

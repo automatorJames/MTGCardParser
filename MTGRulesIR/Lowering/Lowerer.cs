@@ -230,6 +230,8 @@ public sealed partial class Lowerer
             AlternativeCost alternative when typeof(T) == typeof(Effect) => (T)(IrNode)new AlternativeCostOffer(alternative),
             // "Whenever the ring tempts you": the keyword action, as what happens.
             KeywordLine { Keywords: [{ Keyword: "TheRingTemptsYou" }] } when typeof(T) == typeof(Event) => (T)(IrNode)new NamedEvent(nameof(EventKind.RingTemptsYou)),
+            // "Whenever you become the monarch".
+            KeywordLine { Keywords: [{ Keyword: "BecomeTheMonarch" }] } when typeof(T) == typeof(Event) => (T)(IrNode)new NamedEvent(nameof(EventKind.YouBecomeTheMonarch)),
             // An event is what happens, whoever does it ("whenever a player puts …").
             Effect effect when typeof(T) == typeof(Event) => (T)(IrNode)new EffectEvent(effect is PlayerDoes does ? does.Effect : effect),
             Holds holds when typeof(T) == typeof(Condition) => (T)(IrNode)holds.Condition,

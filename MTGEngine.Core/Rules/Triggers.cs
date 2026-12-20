@@ -598,6 +598,9 @@ public static class Triggers
             case NamedEvent { Kind: "RingTemptsYou" or "RingBearerChosen" } named when evt is RingTempted tempted && tempted.Player == source.Controller
                 && (named.Kind == "RingTemptsYou" || tempted.Bearer is not null):
                 return new Matched(true, TargetRef.Of(tempted.Player));
+            // "Whenever you become the monarch": the trigger's controller took it from someone else or from no one.
+            case NamedEvent { Kind: "YouBecomeTheMonarch" } when evt is BecameMonarch crowned && crowned.Player == source.Controller:
+                return new Matched(true, TargetRef.Of(crowned.Player));
             case NamedEvent { Kind: "DayNightChanged" } when evt is DayNightChanged && before.DayNight is not null && before.DayNight != after.DayNight:
                 return new Matched(true);
 

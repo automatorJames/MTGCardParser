@@ -917,6 +917,26 @@ public sealed partial class Game
         }
 
         // Combat damage is dealt all at once: one damage event.
+        var before = State.ThisTurnEventList.Count;
         DealDamageAtOnce(assignments, combat: true);
+        MonarchTaken(before);
+    }
+
+    /// <summary>A creature that deals combat damage to the monarch makes its controller the monarch (724.2).</summary>
+    void MonarchTaken(int from)
+    {
+        if (State.Monarch is null)
+            return;
+        foreach (var hit in State.ThisTurnEventList.Skip(from).OfType<DamageDealt>().ToList())
+            if (hit is { Combat: true, Amount: > 0, Source: { } dealer } && hit.Target.Player is { } struck && struck == State.Monarch
+                && State.Object(dealer) is { } creature && creature.Controller != struck)
+                BecomeMonarch(creature.Controller);
+    }
+
+    /// <summary>"You become the monarch": <paramref name="player"/> takes the monarch from whoever has it.</summary>
+    internal void BecomeMonarch(PlayerId player)
+    {
+        if (State.Monarch != player)
+            Emit(new BecameMonarch(player));
     }
 }

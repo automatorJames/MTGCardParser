@@ -56,6 +56,18 @@ public sealed partial class Lowerer
         Rule<G.ControlRingBearer>((g, ctx) => new Controls(new PlayerSelector(PlayerKind.You),
             new ObjectSelector(Quantifier.Any, new ObjectFilter(Qualifiers: [new Qualifier(RingBearer.Value, Vocabulary: RingBearer.Vocabulary)])), Negated: g.Dont == true));
         Rule<G.ChooseRingBearer>((g, ctx) => new NamedEvent(nameof(EventKind.RingBearerChosen)));
+        // The monarch: "if you're the monarch", "if an opponent is the monarch", "if there is no monarch" (Quantities reads who has it).
+        Rule<G.IsTheMonarch>((g, ctx) => g.Who switch
+        {
+            G.MonarchHolder.NotYou => new Not(Monarch(PlayerKind.You)),
+            G.MonarchHolder.AnOpponent => Monarch(PlayerKind.AnyOpponent),
+            G.MonarchHolder.DefendingPlayer => Monarch(PlayerKind.DefendingPlayer),
+            G.MonarchHolder.ThatPlayer => Monarch(PlayerKind.ThatPlayer),
+            G.MonarchHolder.NoOne => new Not(Monarch(PlayerKind.AnyPlayer)),
+            _ => Monarch(PlayerKind.You),
+        });
+        // "Target opponent becomes the monarch": the keyword action, done by that player.
+        Rule<G.BecomesTheMonarch>((g, ctx) => new KeywordAction([new KeywordInstance("BecomeTheMonarch")], Objects: ctx.Subject ?? Actor(ctx)));
         // "Whenever an opponent draws a card except the first one they draw in each of their draw steps" after "when this creature enters and".
         Rule<G.DrawTriggerEvent>((g, ctx) =>
         {
@@ -66,4 +78,6 @@ public sealed partial class Lowerer
 
     /// <summary>The Ring-bearer, as a permanent's designation (the engine reads it from the player's Ring).</summary>
     static readonly Term RingBearer = new("RingBearer", "PermanentDesignation");
+
+    static Condition Monarch(PlayerKind who) => new HasDesignation(new PlayerSelector(who), "Monarch");
 }

@@ -1365,6 +1365,9 @@ public static class Conditions
             case HasDesignation { Designation: "CitysBlessing" } blessing:
                 return Resolver.Players(blessing.Player ?? new PlayerSelector(PlayerKind.You), ctx).Any(p => state.Player(p).CitysBlessing);
             // "As long as you have an enduring story".
+            // "If you're the monarch", "if an opponent is the monarch", "if there is no monarch" (any player, negated).
+            case HasDesignation { Designation: "Monarch" } monarch:
+                return state.Monarch is { } crowned && Resolver.Players(monarch.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(crowned);
             case HasDesignation { Designation: "EnduringStory" } story:
                 return Resolver.Players(story.Player ?? new PlayerSelector(PlayerKind.You), ctx).Any(p => state.Player(p).EnduringStory);
             case SelfOnBattlefield:

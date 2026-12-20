@@ -517,6 +517,9 @@ public enum Keyword
     [RegexPattern("the ring tempts you")]
     TheRingTemptsYou,
 
+    [RegexPattern("you become the monarch")]
+    BecomeTheMonarch,
+
     CollectEvidence,
 
     Goad,

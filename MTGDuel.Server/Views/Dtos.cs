@@ -37,7 +37,8 @@ public sealed record PlayerView(
     ClockView Clock,
     int Speed = 0,
     bool CitysBlessing = false,
-    IReadOnlyList<MayPlayView> MayPlay = null);
+    IReadOnlyList<MayPlayView> MayPlay = null,
+    bool Monarch = false);
 
 /// <summary>
 /// A card in exile its player may play now (Clockwork Percussionist's, Painter's Studio's): the permanent whose permission
