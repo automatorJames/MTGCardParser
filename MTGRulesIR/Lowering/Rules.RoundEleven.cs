@@ -68,6 +68,21 @@ public sealed partial class Lowerer
             }
             return new Sequence(steps);
         });
+        // "Put a +1/+1 counter, a reach counter, and a deathtouch counter on target creature": each kind on the one place, those
+        // after the first on what the first went on.
+        Rule<G.PlaceCounterKinds>((g, ctx) =>
+        {
+            var objects = LowerAs<Selector>(g.Place.Permanent, ctx);
+            var again = objects is ObjectSelector { Binding: { } binding } ? new Reference(binding, "that permanent") : objects;
+            List<Effect> steps = [];
+            foreach (var kind in g.Kinds.Items)
+            {
+                if (Lower(kind, ctx) is not CounterSpec counters)
+                    return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.PlaceCounterKinds));
+                steps.Add(new PutCounters(steps.Count == 0 ? objects : again, counters));
+            }
+            return new Sequence(steps);
+        });
         Rule<G.ItIsOfType>((g, ctx) =>
         {
             var aspects = Lower(g.Kind, ctx) switch
