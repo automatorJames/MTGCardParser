@@ -426,7 +426,7 @@ public static class SelfReferenceRepair
     /// </summary>
     public static List<Ability> GrantedTail(List<Ability> abilities, string text)
     {
-        if (!text.TrimEnd().EndsWith('"'))
+        if (abilities.Count == 0 || !text.TrimEnd().EndsWith('"'))
             return abilities;
         // "… activate only during your turn.": the given ability's own limit, last in the quotes.
         var limits = abilities[^1] as ActivationLimits;

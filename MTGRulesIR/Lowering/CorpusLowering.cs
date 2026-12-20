@@ -56,6 +56,11 @@ public sealed class CorpusLowering
         LowerLineWithOrigins(document, types, line).Rules;
 
     /// <summary><paramref name="ability"/> with <paramref name="next"/> done after its effect, for the abilities that have one; null for any other.</summary>
+    /// <summary>Lines Commander-only from their first words (see the line's lowering).</summary>
+    static readonly System.Text.RegularExpressions.Regex _commanderOnlyLine = new(
+        @"^(?:commander creatures you own |(?:when|whenever) (?:your commander|you cast your commander|you attack with your commander)\b|lieutenant [—-] |when you cast this spell, copy it for each time you've cast your commander\b|when you cast this spell while you control your commander, copy this spell|.*: when you next cast .* copy it for each time you've cast your commander from the command zone this game)",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     /// <summary>The keywords that are something done ("scry 1", "investigate") and not something a card has.</summary>
     static readonly HashSet<string> _keywordActions =
         ["Scry", "Surveil", "Investigate", "Proliferate", "Fateseal", "Populate", "Bolster", "Explore", "Adapt", "Learn", "Clash", "Incubate", "Earthbend", "Support", "Amass", "Empower", "Venture", "Discover", "ManifestDread", "TheRingTemptsYou", "TimeTravel", "BecomeTheMonarch"];
@@ -252,6 +257,13 @@ public sealed class CorpusLowering
             abilities = QuotedLimits.Restore(written.Abilities.ToList(), line.SourceText.FormattedText);
             // A written line's "whenever …, if …" is an intervening if as a lowered one's is.
             abilities = InterveningIf.Restore(abilities, line.SourceText.FormattedText);
+            fromReminders = [];
+        }
+        // A line that opens with Commander-only text (CommanderOnlyText) is nothing to its end: the later sentences of a background's
+        // quoted ability, a trigger on your commander or a lieutenant ability, which would otherwise be read as the card's own.
+        if (line.SourceText.FormattedText is { } commanderLine && _commanderOnlyLine.IsMatch(commanderLine))
+        {
+            abilities = [];
             fromReminders = [];
         }
         // Reminder text restates rules the engine has: what of it stayed opaque or open is nothing the line lacks.

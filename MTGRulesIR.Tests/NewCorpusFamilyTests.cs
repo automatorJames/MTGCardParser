@@ -309,6 +309,20 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
         Assert.Equal(keyword, Assert.Single(Assert.Single(line.Abilities.OfType<KeywordLine>()).Keywords).Keyword);
     }
 
+    [Theory]
+    [InlineData("lieutenant — at the beginning of combat on your turn, if you control your commander, draw a card.", "Creature")]
+    [InlineData("commander creatures you own have \"at the beginning of your upkeep, exile the top card of your library. this creature gets +x/+0 until end of turn, where x is that card's mana value. you may play that card this turn.\"", "Enchantment")]
+    [InlineData("commander creatures you own have \"whenever this creature attacks, it gains double strike until end of turn.\"", "Enchantment")]
+    [InlineData("whenever your commander enters or attacks, you may pay {2}. if you do, return this card from your graveyard to your hand.", "Instant")]
+    [InlineData("when you cast this spell, copy it for each time you've cast your commander from the command zone this game.", "Sorcery")]
+    [InlineData("rulebreaker — a deck with this commander can have any land cards.", "Creature")]
+    public void Commander_only_text_is_nothing(string text, string types)
+    {
+        var line = Only(text, types);
+
+        Assert.Empty(line.Abilities);
+    }
+
     [Fact]
     public void Convert_is_transform()
     {

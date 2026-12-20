@@ -15,6 +15,7 @@ public sealed partial class Lowerer
         Rule<G.PartnerWithReminder>((g, ctx) => null);
         Rule<G.CommanderEligibility>((g, ctx) => null);
         Rule<G.CommanderRider>((g, ctx) => null);
+        Rule<G.CommanderOnlyText>((g, ctx) => null);
         // "Partner with X" is more than a pairing: when the creature enters, target player may search their library for X, put it
         // into their hand, then shuffle. That half plays in any game.
         Rule<G.PartnerWith>((g, ctx) =>
