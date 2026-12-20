@@ -23,6 +23,16 @@ public sealed partial class Lowerer
         // "When you spend this mana to cast a dragon creature spell, you gain 2 life": a trigger the mana carries (Game.RidersOnCasting).
         // ("… this turn" adds nothing: the mana is gone by the end of the step.)
         Rule<G.ManaSpentTrigger>((g, ctx) => new ManaSpentRider(LowerAs<Selector>(g.Spell, ctx), LowerAs<Effect>(g.Effect, ctx), Trigger: true));
+        // "Put two +1/+1 counters and a flying counter on target attacking creature": both on the one permanent, the second
+        // placement naming the first's target rather than targeting again.
+        Rule<G.PlaceTwoKindsOfCounters>((g, ctx) =>
+        {
+            if (g.Action != G.CounterAction.Put || Lower(g.First, ctx) is not CounterSpec first || Lower(g.Second, ctx) is not CounterSpec second)
+                return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.PlaceTwoKindsOfCounters));
+            var objects = LowerAs<Selector>(g.Place.Permanent, ctx);
+            var again = objects is ObjectSelector { Quantifier: Quantifier.Target, Binding: { } binding } ? new Reference(binding, ctx.TextOf(g.Place.Permanent)) : objects;
+            return new Sequence([new PutCounters(objects, first), new PutCounters(again, second)]);
+        });
         // "If no creatures died this turn", "if no permanents left the battlefield this turn" (anyone's): the event not having happened.
         Rule<G.NothingHappenedThisTurn>((g, ctx) => new Not(new Happened(g.Event switch
         {
