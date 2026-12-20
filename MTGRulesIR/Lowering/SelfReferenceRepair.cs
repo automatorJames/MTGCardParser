@@ -161,6 +161,9 @@ public static class SelfReferenceRepair
             _ => node,
         };
 
+    /// <summary>Keyword abilities with a number that a token can be made with ("crew 2", "toxic 1"), never something done.</summary>
+    static readonly HashSet<string> _tokenKeywords = ["Crew", "Toxic", "Annihilator", "Afflict", "Bushido", "Rampage", "Absorb", "Fading", "Vanishing", "Modular", "Renown", "Bloodthirst", "Backup", "Dethrone", "Frenzy"];
+
     static List<Effect> Repaired(IReadOnlyList<Effect> steps)
     {
         List<Effect> repaired = null;
@@ -171,6 +174,16 @@ public static class SelfReferenceRepair
         for (var i = 0; i < steps.Count; i++)
         {
             var step = steps[i];
+            // "Create a 3/3 … vehicle artifact token with flying and crew 2": the keyword after "and" is the token's, though it
+            // read as something done next.
+            if (i > 0 && step is KeywordAction { Objects: null, Actions: { Count: > 0 } had } && had.All(x => _tokenKeywords.Contains(x.Keyword))
+                && (repaired?[i - 1] ?? steps[i - 1]) is CreateTokens { Token: TokenSpec spec } creates)
+            {
+                repaired ??= [.. steps];
+                repaired[i - 1] = creates with { Token = spec with { Keywords = [.. spec.Keywords ?? [], .. had] } };
+                repaired[i] = null;
+                continue;
+            }
             // "Exile target instant or sorcery card from an opponent's graveyard. You may cast that card this turn": "that card" is what was exiled, not this.
             if (exiled)
                 // "Whenever another goblin you control dies, exile the top card of your library. You may play it …": likewise an
@@ -256,7 +269,7 @@ public static class SelfReferenceRepair
             exiled |= (repaired?[i] ?? steps[i]) is Exile { Objects: not (Self or null) };
             made = steps[i] is CreateTokens || steps[i] is KeywordAction { Actions: [{ Keyword: "Manifest" or "ManifestDread" or "Amass" }, ..] } || made && steps[i] is not (Reveal or LookAt or SearchLibrary);
         }
-        return repaired;
+        return repaired?.Where(x => x is not null).ToList();
     }
 
     /// <summary>The binding of the one target an effect names; null when it names none or several.</summary>

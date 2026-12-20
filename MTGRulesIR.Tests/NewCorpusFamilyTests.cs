@@ -232,6 +232,16 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
     }
 
     [Fact]
+    public void A_token_with_flying_and_crew_has_both()
+    {
+        var line = Only("create a 3/3 colorless vehicle artifact token with flying and crew 2.", "Sorcery");
+
+        var create = Assert.Single(line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<CreateTokens>());
+        Assert.Equal(["Flying", "Crew"], Assert.IsType<TokenSpec>(create.Token).Keywords.Select(x => x.Keyword));
+        Assert.Empty(line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<KeywordAction>());
+    }
+
+    [Fact]
     public void Convert_is_transform()
     {
         var line = Only("whenever {this} deals combat damage to a player, convert it.", "Artifact");
