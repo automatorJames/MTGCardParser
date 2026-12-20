@@ -344,28 +344,6 @@ public sealed partial class PlaytestStats(DuelSettings settings)
         }
     }
 
-    /// <summary>The invariant checks' latest findings across the playtest games, newest first.</summary>
-    public IReadOnlyList<object> RecentInvariants(int count = 15)
-    {
-        if (!Directory.Exists(settings.PlaytestsFolder))
-            return [];
-        var found = new List<(DateTime At, string Match, InvariantFinding Finding)>();
-        foreach (var file in Directory.EnumerateFiles(settings.PlaytestsFolder, "invariants.jsonl", SearchOption.AllDirectories)
-                     .Select(x => new FileInfo(x)).OrderByDescending(x => x.LastWriteTimeUtc).Take(count))
-            try
-            {
-                foreach (var line in File.ReadAllLines(file.FullName).Where(x => x.Length > 0))
-                    if (JsonSerializer.Deserialize<InvariantFinding>(line, EventJson.Options) is { } finding)
-                        found.Add((file.LastWriteTimeUtc, file.Directory!.Name, finding));
-            }
-            catch (Exception ex) when (ex is JsonException or IOException)
-            {
-            }
-        return found.OrderByDescending(x => x.At).Take(count)
-            .Select(x => (object)new { match = x.Match, atUtc = x.At, x.Finding.Check, x.Finding.Confidence, x.Finding.Turn, x.Finding.Step, x.Finding.LogIndex, x.Finding.Text, x.Finding.Cards })
-            .ToList();
-    }
-
     /// <summary>Per player and per auditor (adapter and model): games, minutes and tokens a game, tool output, cost, and reports a game.</summary>
     public static IReadOnlyList<object> Agents(IReadOnlyList<PlaytestGame> games, IReadOnlyList<JsonReport> reports)
     {

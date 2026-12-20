@@ -58,3 +58,8 @@ button.pt-danger:hover:not(:disabled) { border-color: var(--bad); }
 .pt-legend i.pt-round-key { width: 0; height: 12px; border-left: 1px dashed var(--muted); border-radius: 0; }
 .pt-legend button { margin-left: auto; }
 .pt-tooltip { font-size: 12px; min-height: 18px; }
+.pt-turn { white-space: nowrap; }
+.pt-card-link { color: var(--accent-2); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; cursor: pointer; }
+.pt-card-link:hover, .pt-card-link:focus { text-decoration-style: solid; outline: none; }
+.pt-card-preview { position: fixed; z-index: 1000; pointer-events: none; border-radius: 12px; overflow: hidden; background: var(--panel); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; }
+.pt-card-preview img { width: 100%; height: 100%; display: block; }

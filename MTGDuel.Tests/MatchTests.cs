@@ -176,6 +176,11 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
         WaitHandle.WaitAny([sink.Paused.WaitHandle, sink.Done.WaitHandle], TimeSpan.FromMinutes(2));
         Assert.True(sink.Paused.IsSet, $"the human was never asked enough: {sink.Prompts} prompts, {sink.Statuses.LastOrDefault()?.Phase} {sink.Statuses.LastOrDefault()?.Error}");
         var board = Board(match.Snapshot(0).View);
+        // Where the playtest dashboard says the game stands (from the live match, not its log): the turn and step it waits at.
+        var view = match.Snapshot(0).View;
+        Assert.NotNull(match.Progress);
+        Assert.Equal((view.Turn, view.Step.ToString()), (match.Progress.Turn, match.Progress.Step));
+        Assert.True(match.Progress.ChangedUtc <= match.Progress.LastDecisionUtc);
         match.FlushLog();
         // As the server stopping leaves it: the record (read before the match is closed, which forgets it).
         var record = Assert.Single(store.All(), x => x.Id == match.Id);
