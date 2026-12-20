@@ -223,6 +223,15 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
     }
 
     [Fact]
+    public void Untap_and_goad_untaps_that_creature()
+    {
+        var line = Only("untap and goad that creature.", "Sorcery");
+
+        var steps = Assert.IsType<Sequence>(Assert.IsType<SpellAbility>(Assert.Single(line.Abilities)).Effect).Steps;
+        Assert.IsType<Reference>(Assert.IsType<Untap>(steps[0]).Objects);
+    }
+
+    [Fact]
     public void Convert_is_transform()
     {
         var line = Only("whenever {this} deals combat damage to a player, convert it.", "Artifact");

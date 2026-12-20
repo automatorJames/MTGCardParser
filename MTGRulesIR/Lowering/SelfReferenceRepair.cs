@@ -192,6 +192,10 @@ public static class SelfReferenceRepair
             // down" (Klaw): the card looked at, not this creature.
             if (previous is not null && step is Exile { Objects: Self } exiling && FindsOtherCards(previous))
                 step = exiling with { Objects = _thoseCards };
+            // "Untap and goad that creature" (Besmirch), "tap and goad ...": the untap says no object of its own; it's the next step's.
+            if (step is KeywordAction { Actions: [{ Keyword: "Untap" or "Tap" } bare], Objects: null } && i + 1 < steps.Count
+                && steps[i + 1].GetType().GetProperty("Objects")?.GetValue(steps[i + 1]) is Selector { } shared and not Self)
+                step = bare.Keyword == "Untap" ? new Untap(shared) : new Tap(shared);
             // "Tap that creature and it doesn't untap …", "destroy that creature. it can't be regenerated": "it" is what was just tapped or destroyed.
             if (i > 0 && step is DoesntUntap { Objects: Self } held && steps[i - 1] is Tap { Objects: not (Self or null) } tapped)
                 step = held with { Objects = tapped.Objects };

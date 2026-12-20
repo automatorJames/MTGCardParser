@@ -29,6 +29,8 @@ public static class Keywords
         "Firebending",
         // Expanded into an enters trigger that makes a token and attaches (KeywordAbilities).
         "JobSelect", "LivingWeapon",
+        // Nothing to do with two players: myriad copies the attacker toward each other opponent, and there is none.
+        "Myriad",
     ];
 
     /// <summary>
