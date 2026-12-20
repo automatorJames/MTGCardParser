@@ -43,6 +43,10 @@ public sealed partial class Lowerer
                 _ => (Condition)Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.EnchantedByCount)),
             };
         });
+        // "This creature can block an additional creature each combat as long as you're the monarch": as WhileConditionStatic
+        // with the condition last.
+        Rule<G.WhileConditionAfter>((g, ctx) =>
+            new StaticAbility((Effect)WithSubject(ctx, g.Subject, () => LowerAs<Effect>(g.Predicate, ctx)), LowerAs<Condition>(g.Condition, ctx)));
         // "Spend this mana only on costs that contain {x}" (ManaPayment.CostWithX).
         Rule<G.SpendOnlyOnXCosts>((g, ctx) => new ManaRestriction("OnlyFor", [new Playable("PayCostWithX", null)]));
         // "Creatures you control and creature cards in your graveyard": both groups as one.
