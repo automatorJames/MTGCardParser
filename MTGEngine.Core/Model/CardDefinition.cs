@@ -1089,6 +1089,10 @@ public sealed record CardDefinition(
             // turn, you may activate equip abilities any time you could cast an instant" (Forge Anew): the permission while it's that phase.
             EffectLine { Effect: Lasting { Effect: Optional { Effect: CastAsThoughFlash or ActivateAnyTime, Chooser: null or PlayerSelector { Kind: PlayerKind.You } } permitted, Duration: DuringPhase { Phase: var permittedPhase } } }
                 => new StaticAbility(permitted.Effect, new ItsPhase(permittedPhase)),
+            // "During your turn, spells you cast from your hand with mana value x or less have cascade, where x is the total amount of
+            // life your opponents have lost this turn" (Abaddon): a keyword grant while it's your turn, x counted as each spell is checked.
+            EffectLine { Effect: LetVariable { Effect: Pump { Duration: DuringPhase { Phase: { Phase: "Turn" } grantPhase }, Keywords.Count: > 0, Power: null, Toughness: null, PerEach: null } granted, Name: { } grantName, Definition: { } grantX } }
+                => new StaticAbility((Effect)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(granted with { Duration = null }, x => x is Variable { Name: var used } && used == grantName ? grantX : x), new ItsPhase(grantPhase)),
             // "Your opponents can't cast spells during your turn", "players can't cast spells during combat" (Basandra).
             EffectLine { Effect: CantPlay { Duration: DuringPhase { Phase: { Phase: "Turn" or "CombatPhase" } phase } } cant } => new StaticAbility(cant with { Duration = null }, new ItsPhase(phase)),
             // "During your turn, your opponents can't cast spells or activate abilities of …", "during combat, players can't cast instant spells or …": likewise.

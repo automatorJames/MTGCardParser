@@ -81,6 +81,23 @@ public sealed class CastTimingTests
     static bool CanCast(Game game, ObjectId card) => game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card);
 
     [Theory]
+    [InlineData(3, true)]
+    [InlineData(1, false)]
+    public void Abaddon_gives_cascade_up_to_the_life_opponents_lost_this_turn(int lost, bool cascades)
+    {
+        var game = Started(new EagerAgent(), new PassiveAgent());
+        Lands(game, "Forest", "Forest");
+        Put(game, Cards.Named("Abaddon the Despoiler"), 0);
+        var elves = Put(game, Cards.Named("Llanowar Elves"), 0, Zone.Library);
+        var bears = Put(game, Cards.Named("Grizzly Bears"), 0, Zone.Hand);
+        game.Emit(new LifeChanged(P1, -lost, "test"));
+
+        Cast(game, bears);
+
+        Assert.Equal(cascades ? Zone.Battlefield : Zone.Library, game.State.Object(elves).Zone);
+    }
+
+    [Theory]
     [InlineData(Step.End, true)]
     [InlineData(Step.Upkeep, false)]
     public void Final_word_phantom_gives_flash_in_an_opponents_end_step(Step step, bool castable)

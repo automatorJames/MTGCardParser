@@ -20,7 +20,8 @@ public sealed partial class Game
         foreach (var (effect, source) in Characteristics.ActiveStatics(state))
             if (effect is Pump { Remove: false, Keywords: { Count: > 0 } given, Objects: ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each or Quantifier.Any, Filter: { Kinds: { } kinds } filter } } pump
                 && kinds.Any(x => x.Value == "Spell") && (pump.Duration is not DuringPhase during || Characteristics.PhaseHolds(during.Phase, state, source))
-                && Filters.Matches(state, filter, asSpell, source.Controller, source.Id))
+                // ("With mana value x or less, where x is …": a bound counted as the spell is checked.)
+                && Filters.Matches(state, filter, asSpell, source.Controller, source.Id, ctx: EffectContext.Snapshot(state, source.Controller, source.Id)))
                 foreach (var keyword in given)
                     yield return CostedFor(keyword, spell.Card);
     }
