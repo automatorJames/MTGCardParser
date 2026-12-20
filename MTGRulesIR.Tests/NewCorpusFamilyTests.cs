@@ -182,6 +182,17 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
     }
 
     [Fact]
+    public void Creating_tokens_plus_an_additional_one_is_a_replacement()
+    {
+        var line = Only("if you would create one or more tokens, instead create those tokens plus an additional food token.", "Creature");
+
+        var replacement = Assert.IsType<Replacement>(Assert.IsType<ReplacementAbility>(Assert.Single(line.Abilities)).Effect);
+        var steps = Assert.IsType<Sequence>(Assert.IsType<Instead>(replacement.Instead).Effect).Steps;
+        Assert.IsType<ThoseTokens>(Assert.IsType<CreateTokens>(steps[0]).Token);
+        Assert.Equal("Food", Assert.IsType<TokenSpec>(Assert.IsType<CreateTokens>(steps[1]).Token).Predefined);
+    }
+
+    [Fact]
     public void Convert_is_transform()
     {
         var line = Only("whenever {this} deals combat damage to a player, convert it.", "Artifact");

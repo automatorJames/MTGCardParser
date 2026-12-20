@@ -48,6 +48,18 @@ public sealed partial class Lowerer
                 _ => Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.TokenSubstitutionReplacement)),
             };
         });
+        // "If you would create one or more treasure tokens, instead create those tokens plus an additional treasure token".
+        Rule<G.TokenCreationReplacement>((g, ctx) =>
+        {
+            var made = g.Kind?.GetResolvedValue() switch
+            {
+                G.PredefinedToken predefined => new TokenSpec(Subtypes: [predefined.ToString()]),
+                G.CardType type => new TokenSpec(Types: [type.ToString()]),
+                _ => new TokenSpec(),
+            };
+            return new Replacement(new WouldHappen(new PlayerSelector(PlayerKind.You), new CreateTokens(made)),
+                new Instead(new Sequence([new CreateTokens(new ThoseTokens()), new CreateTokens(new TokenSpec(Predefined: g.Extra.ToString()), new Fixed(1))])));
+        });
         // "Cast this spell only before the combat damage step", "only after combat", "only before attackers are declared".
         // "Cast this spell only during the declare attackers step and only if you've been attacked this step": every timing must hold.
         Rule<G.CastRestriction>((g, ctx) =>
