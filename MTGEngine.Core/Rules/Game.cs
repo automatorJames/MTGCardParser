@@ -915,6 +915,13 @@ public sealed partial class Game
                 Cleanup();
                 return;
 
+            // The player who has the initiative ventures into Undercity at the beginning of their upkeep (725.2).
+            case Step.Upkeep:
+                if (State.Initiative == active)
+                    Venture(active, null, undercity: true);
+                Priority();
+                return;
+
             // The monarch draws a card at the beginning of their end step (724.2), before the step's other triggers.
             case Step.End:
                 if (State.Monarch == active)

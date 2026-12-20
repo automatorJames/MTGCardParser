@@ -920,6 +920,22 @@ public sealed partial class Game
         var before = State.ThisTurnEventList.Count;
         DealDamageAtOnce(assignments, combat: true);
         MonarchTaken(before);
+        InitiativeTaken(before);
+    }
+
+    /// <summary>
+    /// "Whenever one or more creatures a player controls deal combat damage to the player who has the initiative, that
+    /// creature's controller takes the initiative" (725.2).
+    /// </summary>
+    void InitiativeTaken(int from)
+    {
+        if (State.Initiative is not { } holder)
+            return;
+        var taker = State.ThisTurnEventList.Skip(from).OfType<DamageDealt>()
+            .Where(hit => hit is { Combat: true, Amount: > 0, Source: not null } && hit.Target.Player == holder)
+            .Select(hit => State.Object(hit.Source.Value)?.Controller).FirstOrDefault(x => x is not null && x != holder);
+        if (taker is { } took)
+            TakeInitiative(took, null);
     }
 
     /// <summary>A creature that deals combat damage to the monarch makes its controller the monarch (724.2).</summary>

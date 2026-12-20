@@ -176,6 +176,12 @@ public sealed record ManaSpent(Quantity Amount, Selector For, string Color = nul
 /// <summary>Whether a player has a designation: "you have the city's blessing".</summary>
 public sealed record HasDesignation(Selector Player, string Designation) : Condition;
 
+/// <summary>The number of votes <paramref name="Option"/> got in the last vote: "for each time vote", "the number of truth votes".</summary>
+public sealed record VoteCount(string Option) : Quantity;
+
+/// <summary>"If carnage gets more votes": <paramref name="Option"/> got more votes than each other option in the last vote ("or the vote is tied": at least as many, <paramref name="OrTied"/>).</summary>
+public sealed record VoteWon(string Option, bool OrTied = false) : Condition;
+
 /// <summary>Whether a choice was made while casting: "the gift was promised", "evidence was collected".</summary>
 public sealed record ChoiceMade(string Choice) : Condition;
 

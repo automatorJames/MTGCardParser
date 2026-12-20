@@ -497,6 +497,9 @@ public static class Quantities
             // How many times a squad cost was paid as the permanent was cast ("create that many tokens that are copies of it").
             case Special { Kind: "TimesSquadPaid" }:
                 return ctx.Source is { } squadSource ? ctx.State.Object(squadSource)?.CastWith?.Count(x => x.StartsWith("Squad", StringComparison.Ordinal)) ?? 0 : 0;
+            // "For each time vote", "the number of truth votes": the last vote's tally for that option.
+            case VoteCount votes:
+                return ctx.State.Votes?.Count(x => x.Choice == votes.Option) ?? 0;
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? (ctx.State.Object(kickedSpell)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "X" }:
@@ -1366,6 +1369,17 @@ public static class Conditions
                 return Resolver.Players(blessing.Player ?? new PlayerSelector(PlayerKind.You), ctx).Any(p => state.Player(p).CitysBlessing);
             // "As long as you have an enduring story".
             // "If you're the monarch", "if an opponent is the monarch", "if there is no monarch" (any player, negated).
+            // "If carnage gets more votes", "if homage gets more votes or the vote is tied".
+            case VoteWon won:
+            {
+                var votes = state.Votes ?? [];
+                var mine = votes.Count(x => x.Choice == won.Option);
+                var others = votes.Where(x => x.Choice != won.Option).GroupBy(x => x.Choice).Select(x => x.Count()).DefaultIfEmpty(0).Max();
+                return won.OrTied ? mine >= others : mine > others;
+            }
+            // "If you have the initiative", "if you or a player you're attacking has the initiative".
+            case HasDesignation { Designation: "Initiative" } initiative:
+                return state.Initiative is { } holder && Resolver.Players(initiative.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(holder);
             case HasDesignation { Designation: "Monarch" } monarch:
                 return state.Monarch is { } crowned && Resolver.Players(monarch.Player ?? new PlayerSelector(PlayerKind.You), ctx).Contains(crowned);
             case HasDesignation { Designation: "EnduringStory" } story:

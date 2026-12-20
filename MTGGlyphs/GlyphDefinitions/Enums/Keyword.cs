@@ -520,6 +520,9 @@ public enum Keyword
     [RegexPattern("you become the monarch")]
     BecomeTheMonarch,
 
+    [RegexPattern("you take the initiative")]
+    TakeTheInitiative,
+
     CollectEvidence,
 
     Goad,

@@ -327,6 +327,12 @@ public sealed record RedirectDamage(Quantity Amount, Selector From, Selector To,
 /// <summary>The head of a modal spell or ability: how many modes are chosen, and by whom when not the controller. The modes follow as <see cref="Mode"/> lines.</summary>
 public sealed record ChooseModes(string Count, Selector Chooser = null, string Unchosen = null) : Effect;
 
+/// <summary>"Starting with you, each player votes for time or money": each player in turn, starting with the controller, votes for one of <paramref name="Options"/> ("secretly", all at once, where <paramref name="Secret"/>). The tally is read by <see cref="VoteCount"/> and <see cref="VoteWon"/>.</summary>
+public sealed record Vote(IReadOnlyList<string> Options, bool Secret = false) : Effect;
+
+/// <summary>"While voting, you may vote an additional time": a static giving its controller one more vote in each vote.</summary>
+public sealed record AdditionalVote : Effect;
+
 /// <summary>A choice among effects: riot's "with your choice of a +1/+1 counter or haste".</summary>
 /// <param name="Manner">"AtRandom" where no one chooses ("choose one at random"): one of the options whose condition holds, if any.</param>
 /// <param name="Chooser">Who chooses when not the controller: "each opponent faces a villainous choice — they lose 5 life, or you draw a card". "They" and "that player" in the options are that player.</param>

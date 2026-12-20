@@ -9,6 +9,32 @@ public sealed partial class Game
 {
     public const string LostMineOfPhandelver = "Lost Mine of Phandelver";
     public const string TombOfAnnihilation = "Tomb of Annihilation";
+    public const string Undercity = "Undercity";
+
+    /// <summary>The rooms of Undercity by number, the dungeon of the initiative (it can be ventured into only by taking it or holding it).</summary>
+    static readonly (string Name, int[] Next)[] _undercity =
+    [
+        ("", []),
+        ("Secret Entrance", [2, 3]),
+        ("Forge", [4, 5]),
+        ("Lost Well", [5, 6]),
+        ("Trap!", [7]),
+        ("Arena", [7]),
+        ("Stash", [7]),
+        ("Archives", [8]),
+        ("Catacombs", [9]),
+        ("Throne of the Dead Three", []),
+    ];
+
+    static (string Name, int[] Next)[] RoomsOf(string dungeon) =>
+        dungeon == TombOfAnnihilation ? _tomb : dungeon == Undercity ? _undercity : _lostMine;
+
+    /// <summary>"You take the initiative": <paramref name="player"/> takes it from whoever has it, and ventures into Undercity (725.2, also when they had it).</summary>
+    internal void TakeInitiative(PlayerId player, EffectContext ctx)
+    {
+        Emit(new TookInitiative(player));
+        Venture(player, ctx, undercity: true);
+    }
 
     /// <summary>The rooms of Lost Mine of Phandelver by number: name, and the rooms it leads to (none from the last).</summary>
     static readonly (string Name, int[] Next)[] _lostMine =
@@ -36,21 +62,26 @@ public sealed partial class Game
 
     public static string DungeonRoomName(int room, string dungeon = null)
     {
-        var rooms = dungeon == TombOfAnnihilation ? _tomb : _lostMine;
+        var rooms = RoomsOf(dungeon);
         return room > 0 && room < rooms.Length ? rooms[room].Name : null;
     }
 
-    /// <summary>Ventures into the dungeon for <paramref name="player"/>: into the first room, or on to a next room of their choice, whose effect happens.</summary>
-    public void Venture(PlayerId player, EffectContext ctx)
+    /// <summary>
+    /// Ventures into the dungeon for <paramref name="player"/>: into the first room, or on to a next room of their choice, whose
+    /// effect happens. Venturing into Undercity (the initiative) enters it when not in a dungeon, and else goes on in the one
+    /// they're in.
+    /// </summary>
+    public void Venture(PlayerId player, EffectContext ctx, bool undercity = false)
     {
         if (Barred(player, "VentureMoreThanOne") && State.ThisTurnEventList.OfType<Ventured>().Any(x => x.Player == player))
             return;
         var p = State.Player(player);
         var current = p.DungeonRoom;
-        var dungeon = current == 0
+        var dungeon = current == 0 && undercity ? Undercity
+            : current == 0
             ? (Decide(new ChooseOne(player, "Choose a dungeon", [LostMineOfPhandelver, TombOfAnnihilation])).Index == 1 ? TombOfAnnihilation : LostMineOfPhandelver)
             : (p.Dungeon ?? LostMineOfPhandelver);
-        var rooms = dungeon == TombOfAnnihilation ? _tomb : _lostMine;
+        var rooms = RoomsOf(dungeon);
         var options = current == 0 ? [1] : rooms[current].Next;
         if (options.Length == 0)
             return;
@@ -62,11 +93,73 @@ public sealed partial class Game
         {
             if (dungeon == TombOfAnnihilation)
                 EnterTombRoom(player, room);
+            else if (dungeon == Undercity)
+                EnterUndercityRoom(player, room);
             else
                 EnterRoom(player, room, ctx);
         }
         if (rooms[room].Next.Length == 0)
             Emit(new DungeonCompleted(player, dungeon));
+    }
+
+    void EnterUndercityRoom(PlayerId player, int room)
+    {
+        switch (room)
+        {
+            case 1: // Secret Entrance: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.
+            {
+                var basics = State.Player(player).Library.Where(id => State.Object(id) is { } card && card.Card.IsLand && card.Card.Supertypes.Contains("Basic")).Select(TargetRef.Of).ToImmutableList();
+                if (basics.Count > 0 && Decide(new ChooseTargets(player, "Search for a basic land card (Secret Entrance)", basics, 0, 1)).FirstOffered(basics, basics[0]) is { IsObject: true } found)
+                    MoveToZone(found.Object.Value, Zone.Hand);
+                Shuffle(player);
+                break;
+            }
+            case 2: // Forge: Put two +1/+1 counters on target creature.
+                if (ChooseCreature(player, "Choose a target creature to put two +1/+1 counters on (Forge)") is { } forged)
+                    Emit(new CountersChanged(forged, "+1/+1", 2));
+                break;
+            case 3: // Lost Well: Scry 2.
+                KeywordActions.Scry(this, player, 2, toGraveyard: false);
+                break;
+            case 4: // Trap!: Target player loses 5 life.
+            {
+                var players = State.PlayersInGame.Select(TargetRef.Of).ToImmutableList();
+                var opponent = State.OpponentsOf(player).Select(TargetRef.Of).DefaultIfEmpty(players[0]).First();
+                if (Decide(new ChooseTargets(player, "Choose a target player to lose 5 life (Trap!)", players, 1, 1)).FirstOffered(players, opponent) is { IsPlayer: true } trapped)
+                    ChangeLife(trapped.Player.Value, -5, "Trap!");
+                break;
+            }
+            case 5: // Arena: Goad target creature.
+                if (ChooseCreature(player, "Choose a target creature to goad (Arena)") is { } goaded)
+                    Emit(new TemporaryEffectAdded(new TemporaryEffect(goaded, 0, 0, [], Interpreter.UntilNextTurnOf(player), Restrictions: ["MustAttack", "Goaded"])));
+                break;
+            case 6: // Stash: Create a Treasure token.
+                CreateToken(new TokenSpec(Predefined: "Treasure"), player);
+                break;
+            case 7: // Archives: Draw a card.
+                Draw(player, 1);
+                break;
+            case 8: // Catacombs: Create a 4/1 black Skeleton creature token with menace.
+                CreateToken(new TokenSpec(Types: ["Creature"], Subtypes: ["Skeleton"], Colors: ["Black"], Power: new Fixed(4), Toughness: new Fixed(1), Keywords: [new KeywordInstance("Menace")]), player);
+                break;
+            case 9: // Throne of the Dead Three: Reveal the top ten cards of your library. Put a creature card from among them onto the
+                    // battlefield with three +1/+1 counters on it. It gains hexproof until your next turn. Then shuffle.
+            {
+                var creatures = State.Player(player).Library.Take(10).Where(id => State.Object(id)?.Card.IsCreature == true).Select(TargetRef.Of).ToImmutableList();
+                if (creatures.Count > 0 && Decide(new ChooseTargets(player, "Put a creature card onto the battlefield (Throne of the Dead Three)", creatures, 1, 1)).FirstOffered(creatures, creatures[0]) is { IsObject: true } throned)
+                {
+                    var id = throned.Object.Value;
+                    MoveToZone(id, Zone.Battlefield, player);
+                    if (State.Object(id) is { Zone: Zone.Battlefield } entered)
+                    {
+                        Emit(new CountersChanged(entered.Id, "+1/+1", 3));
+                        Emit(new TemporaryEffectAdded(new TemporaryEffect(entered.Id, 0, 0, ["Hexproof"], Interpreter.UntilNextTurnOf(player))));
+                    }
+                }
+                Shuffle(player);
+                break;
+            }
+        }
     }
 
     void EnterTombRoom(PlayerId player, int room)

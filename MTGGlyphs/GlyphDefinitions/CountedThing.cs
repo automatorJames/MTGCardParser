@@ -10,6 +10,7 @@ public class CountedThing : GlyphOneOf
     public CountersRemovedThisWay CountersRemovedThisWay { get; set; }
     public CountersOn CountersOn { get; set; }
     public PlayersCounters PlayersCounters { get; set; }
+    public VotesFor VotesFor { get; set; }
     public BlockerBeyondFirst BlockerBeyondFirst { get; set; }
     public AttachedPermanents AttachedPermanents { get; set; }
     public CardsHandledThisTurn CardsHandledThisTurn { get; set; }

@@ -181,7 +181,7 @@ public static class InterpreterSupport
         typeof(FlipCoin), typeof(RevealFirstDraw), typeof(StateRuleExemption), typeof(CastTargetRestriction), typeof(DevotionIncrease), typeof(BecomeCrewed), typeof(KeywordDoesntTrigger), typeof(DestructionRemovesDamage), typeof(SharesKeywords), typeof(SpellCostFloor), typeof(RollDice), typeof(DamageDealtAsThough), typeof(CantTransform), typeof(CrewsUsingToughness), typeof(CantBeTurnedFaceUp), typeof(UnlockDoors), typeof(CastAsThoughFlash), typeof(MustBlock), typeof(MayNotUntap), typeof(Skip), typeof(TurnFace), typeof(Transform), typeof(SetDayNight),
         typeof(GainClassLevel), typeof(ControlPlayer), typeof(BecomeCopy), typeof(MayPlayFrom), typeof(ManaRestriction), typeof(ExtraLandPlays), typeof(SpendManaAsThough), typeof(ActivateAnyTime), typeof(ActivateTwice), typeof(ManaProductionChange), typeof(SpendOnlyManaFrom), typeof(DoubleMana), typeof(ManaDoesntEmpty), typeof(SeparateIntoPiles), typeof(Repeat), typeof(AddCounterOfEachKind), typeof(LoseUnspentMana), typeof(AttachableOnlyTo), typeof(PlayOnlyWhen), typeof(CantHaveKeywords), typeof(CantBeAttached), typeof(Tally), typeof(KeepUnspentMana), typeof(ManaBecomes), typeof(CantHaveCounters), typeof(CantEnterBattlefield), typeof(KeepsName), typeof(EndTheTurn), typeof(Exert), typeof(TributeChoice), typeof(BeginGameOnBattlefield), typeof(KeywordCostIsManaCost), typeof(PayToEnd), typeof(ChangeText), typeof(ChooseOption), typeof(AdditionalTriggers),
         typeof(AssignsDamageByToughness), typeof(DefenderAssignsCombatDamage), typeof(DamageSourcesColorless), typeof(ManaDrained), typeof(ExileHandWhenYouCouldMulligan), typeof(DividesCombatDamageAmongDefenders), typeof(StationsByToughness), typeof(AssignsDamageAsThoughPowerPositive), typeof(HealedByNewDamage), typeof(KeepsOneLoyalty), typeof(TransformsInsteadOfDying), typeof(ReturnInsteadOfLearning), typeof(ExilesInsteadOfPayingLife), typeof(ExhaustAgain), typeof(AttachToPlayerAsTransforms), typeof(AsThisTransforms), typeof(CasualtyCopy), typeof(IgnoreThisEffect), typeof(ExileFromGraveyardTotaling), typeof(RestartGame), typeof(ReselectTargetAtRandom), typeof(RevealContestChangesTargets), typeof(NoteCounters), typeof(ReturnExiledWithNotedCounters), typeof(NoteManaSpent), typeof(CastWhileSearchingLibrary), typeof(ColorWordsBecomeChosen), typeof(CastFaceDownWithinManaSpent), typeof(CommandPlay), typeof(BlockByRandomPiles), typeof(AddNotedMana), typeof(GuessWhether), typeof(LingersUntilEndOfTurn), typeof(MaximumHandSize), typeof(NoMaximumHandSize), typeof(LegendRuleOff), typeof(KeywordActionBonus), typeof(GainAbilitiesOf), typeof(HasCharacteristicsOf),typeof(ProtectionDoesntRemoveThis), typeof(AssignsDamageAsThoughUnblocked), typeof(PlayWithHandRevealed),
-        typeof(CountsAsNamed), typeof(KeepsColor),
+        typeof(CountsAsNamed), typeof(KeepsColor), typeof(Vote), typeof(AdditionalVote),
     ];
 
     static readonly HashSet<Type> _selectors =
@@ -192,12 +192,12 @@ public static class InterpreterSupport
     static readonly HashSet<Type> _quantities =
     [
         typeof(Fixed), typeof(Variable), typeof(CountOf), typeof(MostInCommon), typeof(TotalOf), typeof(LifeTotal), typeof(DamageOrLifeTotal), typeof(Negated), typeof(Product), typeof(Arithmetic), typeof(UnspentMana), typeof(Speed), typeof(UnlockedDoors), typeof(TurnsTaken),
-        typeof(Adjusted), typeof(Scaled), typeof(CharacteristicOf), typeof(Special), typeof(Bound), typeof(AnyOf), typeof(Extreme), typeof(DistinctCount), typeof(SpentToCast), typeof(Devotion), typeof(TimesAttacked), typeof(TimesKickedWith), typeof(DamageDealtByOneSpell), typeof(AmountThisWay), typeof(AmountOfManaSpent),
+        typeof(Adjusted), typeof(Scaled), typeof(CharacteristicOf), typeof(VoteCount), typeof(Special), typeof(Bound), typeof(AnyOf), typeof(Extreme), typeof(DistinctCount), typeof(SpentToCast), typeof(Devotion), typeof(TimesAttacked), typeof(TimesKickedWith), typeof(DamageDealtByOneSpell), typeof(AmountThisWay), typeof(AmountOfManaSpent),
     ];
 
     static readonly HashSet<Type> _conditions =
     [
-        typeof(And), typeof(Not), typeof(HasMaxSpeed), typeof(ItsAnExtraTurn), typeof(HasDesignation), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
+        typeof(And), typeof(Not), typeof(HasMaxSpeed), typeof(ItsAnExtraTurn), typeof(HasDesignation), typeof(VoteWon), typeof(IsPaired), typeof(Controls), typeof(CountCondition), typeof(CompareCount), typeof(ThereAre), typeof(IsKind), typeof(ObjectIs), typeof(AbilityResolvedNthTime), typeof(SelfOnBattlefield), typeof(MTGRulesIR.Model.ChoiceMade),
         typeof(DrawCircumstance), typeof(HasKeywordsCondition), typeof(HasAbility), typeof(HasCountersCondition), typeof(IsInZone), typeof(StartedTheTurnUntapped), typeof(ItsPhase), typeof(Did), typeof(OutcomeCondition), typeof(Happened),
         typeof(WasCastWith), typeof(Targets), typeof(HandSize), typeof(WasAffectedThisWay), typeof(WasCast), typeof(ManaSpent), typeof(CompareControl), typeof(Or), typeof(DayNight), typeof(MostCommonColor), typeof(SharesMostCommonColor), typeof(TiedForExtreme),
     ];
@@ -639,7 +639,7 @@ public static class InterpreterSupport
             PlayerCant cant when !Game.BarredActions.Contains(cant.Action) => $"PlayerCant.{cant.Action}",
             ExchangeZones zones when Interpreter.ExchangedZone(zones.First) is null || Interpreter.ExchangedZone(zones.Second) is null => "ExchangeZones.Zone",
             PlayerCant { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } barredFor when !Game.WhileThisRemains(barredFor.Duration) => $"PlayerCant.Duration[{Describe(barredFor.Duration)}]",
-            HasDesignation { Designation: not ("CitysBlessing" or "EnduringStory" or "Monarch") } designation => $"HasDesignation.{designation.Designation}",
+            HasDesignation { Designation: not ("CitysBlessing" or "EnduringStory" or "Monarch" or "Initiative") } designation => $"HasDesignation.{designation.Designation}",
             MTGRulesIR.Model.ChoiceMade { Choice: not ("GiftPromised" or "GiftNotPromised" or "EvidenceCollected" or "TributeNotPaid" or "TributePaid" or "RevealedCard") } made => $"ChoiceMade.{made.Choice}",
             // "Until this leaves the battlefield" is kept as a linked exile; other events aren't watched for.
             // Exiling "until" something other than this leaving the battlefield isn't linked to anything yet.
@@ -845,6 +845,8 @@ public static class InterpreterSupport
         effect switch
         {
             Pump { Duration: null } => true,
+            // "While voting, you may vote an additional time" (Interpreter, Vote).
+            AdditionalVote => true,
             // "While you're searching your library, you may cast this card from your library" (Game.CastWhileSearching).
             CastWhileSearchingLibrary => true,
             // "All instances of color words in the text of spells and permanents are changed to the chosen color word" (Game.ApplyStandingTextChanges).

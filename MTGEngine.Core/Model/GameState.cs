@@ -128,6 +128,9 @@ public enum StackKind { Spell, Activated, Triggered }
 
 /// <summary>A pump or keyword grant that lasts until a turn ends (or forever, for one with no end).</summary>
 /// <remarks><see cref="KeywordCosts"/>: the keywords given with a cost of their own ("that card gains flashback {0} until end of turn").</remarks>
+/// <summary>One vote in a vote: who voted, and for which option.</summary>
+public sealed record VoteCast(PlayerId Voter, string Choice);
+
 public sealed record TemporaryEffect(ObjectId Target, int Power, int Toughness, ImmutableList<string> Keywords, int? UntilEndOfTurn, StatsMod BaseStats = null, bool LosesAbilities = false, ImmutableList<string> Restrictions = null, ImmutableList<Ability> Abilities = null, bool DoesntUntap = false, TypeChange TypeChange = null, ImmutableList<CombatRule> CombatRules = null,
     Condition While = null, ObjectId? WhileSource = null, PlayerId? WhileController = null, int WhileSourceZoneChanges = -1, Event Until = null, bool Standing = false,
     ImmutableList<KeywordInstance> KeywordCosts = null, ImmutableList<string> LosesKeywords = null, bool KeepsManaAbilities = false, int Timestamp = 0)
@@ -331,7 +334,9 @@ public sealed record GameState(
     ImmutableList<EntryRider> EntryRiders = null,
     ImmutableDictionary<ObjectId, Characteristics> LastKnownTraits = null,
     ImmutableDictionary<ObjectId, GameObject> Outside = null,
-    PlayerId? Monarch = null)
+    PlayerId? Monarch = null,
+    PlayerId? Initiative = null,
+    ImmutableList<VoteCast> Votes = null)
 {
     /// <summary>Where the ids of cards outside the game start: apart from the game's own, so a sideboard doesn't move them.</summary>
     public const int OutsideIds = 1_000_000;

@@ -3730,6 +3730,25 @@ public static class Interpreter
                 return open.Count == 0 ? ctx : Execute(open[game.Rng.Next(open.Count)], ctx);
             }
 
+            // "Starting with you, each player votes for time or money": the controller first, then each other player in turn.
+            case Vote vote when vote.Options.Count > 0:
+            {
+                var voters = state.PlayersInGame.OrderBy(p => p == ctx.Controller ? 0 : 1).ToList();
+                var votes = ImmutableList.CreateBuilder<VoteCast>();
+                foreach (var voter in voters)
+                {
+                    // "While voting, you may vote an additional time" (Ballot Broker): one more vote for each such permanent.
+                    var times = 1 + Characteristics.ActiveStatics(state).Count(x => x.Source.Controller == voter && x.Effect is AdditionalVote);
+                    for (var i = 0; i < times; i++)
+                    {
+                        var pick = game.Decide(new ChooseOne(voter, vote.Secret ? "Vote (secretly)" : i == 0 ? "Vote" : "Vote again", vote.Options.ToImmutableList()));
+                        votes.Add(new VoteCast(voter, vote.Options[Math.Clamp(pick.Index, 0, vote.Options.Count - 1)]));
+                    }
+                }
+                game.Emit(new VotesCast(votes.ToImmutable()));
+                return ctx;
+            }
+
             // "Each opponent faces a villainous choice — that player sacrifices a creature, or you create a Dalek": each of
             // them picks, and "they" and "that player" in what they pick are them.
             case ChoiceOf { Chooser: { } chooserOf, Manner: null } faced:

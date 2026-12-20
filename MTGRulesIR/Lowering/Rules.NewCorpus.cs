@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace MTGRulesIR.Lowering;
 
 /// <summary>
@@ -98,6 +100,28 @@ public sealed partial class Lowerer
             G.MonarchHolder.NoOne => new Not(Monarch(PlayerKind.AnyPlayer)),
             _ => Monarch(PlayerKind.You),
         });
+        // The initiative: "if you have the initiative", "if you or a player you're attacking has the initiative" (Quantities
+        // reads who has it).
+        Rule<G.HasTheInitiative>((g, ctx) => g.Who switch
+        {
+            G.InitiativeHolder.NotYou => new Not(Initiative(PlayerKind.You)),
+            G.InitiativeHolder.AnOpponent => Initiative(PlayerKind.AnyOpponent),
+            G.InitiativeHolder.DefendingPlayer => Initiative(PlayerKind.DefendingPlayer),
+            G.InitiativeHolder.YouOrDefendingPlayer => new Or([Initiative(PlayerKind.You), Initiative(PlayerKind.DefendingPlayer)]),
+            G.InitiativeHolder.NoOne => new Not(Initiative(PlayerKind.AnyPlayer)),
+            _ => Initiative(PlayerKind.You),
+        });
+        // Voting: "starting with you, each player votes for death or torture" (Vote), "if death gets more votes" (VoteWon), "for
+        // each time vote" (VoteCount). An option is named by its own words.
+        Rule<G.PlayersVote>((g, ctx) =>
+            Regex.Match(ctx.TextOf(g) ?? "", @"votes for (.+?) or (.+?)(?:, then those votes are revealed)?$") is { Success: true } options
+                ? new Vote([options.Groups[1].Value.Trim(), options.Groups[2].Value.Trim()], Secret: g.Secretly == true)
+                : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.PlayersVote)));
+        Rule<G.StartingWithYou>((g, ctx) => LowerAs<Effect>(g.Vote, ctx));
+        Rule<G.AdditionalVote>((g, ctx) => new StaticAbility(new AdditionalVote()));
+        Rule<G.AdditionalVoteReminder>((g, ctx) => null);
+        Rule<G.VoteOutcome>((g, ctx) => new VoteWon(Regex.Replace(ctx.TextOf(g) ?? "", @" gets more votes.*$", "").Trim(), g.OrTied == true));
+        Rule<G.VotesFor>((g, ctx) => new VoteCount(Regex.Replace(ctx.TextOf(g) ?? "", @" votes?$", "").Trim()));
         // "Target opponent becomes the monarch": the keyword action, done by that player.
         Rule<G.BecomesTheMonarch>((g, ctx) => new KeywordAction([new KeywordInstance("BecomeTheMonarch")], Objects: ctx.Subject ?? Actor(ctx)));
         // "If you have a full party": four creatures in the party (Quantities counts it, up to one each of cleric, rogue, warrior, wizard).
@@ -119,4 +143,6 @@ public sealed partial class Lowerer
     static readonly Term RingBearer = new("RingBearer", "PermanentDesignation");
 
     static Condition Monarch(PlayerKind who) => new HasDesignation(new PlayerSelector(who), "Monarch");
+
+    static Condition Initiative(PlayerKind who) => new HasDesignation(new PlayerSelector(who), "Initiative");
 }

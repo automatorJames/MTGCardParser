@@ -178,6 +178,10 @@ public sealed record DesignationGained(PlayerId Player, string Designation) : Ga
 
 /// <summary>A player became the monarch ("you become the monarch"; or dealt the monarch combat damage), taking it from whoever had it.</summary>
 public sealed record BecameMonarch(PlayerId Player) : GameEvent;
+/// <summary>A player took the initiative (725), from whoever had it.</summary>
+public sealed record TookInitiative(PlayerId Player) : GameEvent;
+/// <summary>The players finished voting: the votes cast, read by what the vote's spell or ability does next.</summary>
+public sealed record VotesCast(ImmutableList<VoteCast> Votes) : GameEvent;
 public sealed record LinkedExileCreated(LinkedExile Link) : GameEvent;
 public sealed record LinkedExileEnded(ObjectId Source) : GameEvent;
 public sealed record ZoneReplacementCreated(ZoneReplacement Replacement) : GameEvent;
@@ -708,6 +712,10 @@ public static class Reducer
 
             case BecameMonarch crowned:
                 return state with { Monarch = crowned.Player };
+            case TookInitiative took:
+                return state with { Initiative = took.Player };
+            case VotesCast cast:
+                return state with { Votes = cast.Votes };
 
             case RingTempted tempted:
                 return state.WithPlayer(state.Player(tempted.Player) with { RingTempted = state.Player(tempted.Player).RingTempted + 1, RingBearer = tempted.Bearer, RingBearerZoneChanges = tempted.BearerZoneChanges });
