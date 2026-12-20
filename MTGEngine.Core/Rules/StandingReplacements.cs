@@ -73,6 +73,9 @@ public sealed partial class Game
             (CreateTokens { Token: TokenSpec }, CreateTokens { Token: ThoseTokens, Count: null, PerEach: null, Player: PlayerSelector }) => would.Subject is PlayerSelector,
             // "Those tokens plus a 1/1 white soldier creature token are created instead".
             (CreateTokens { Token: TokenSpec }, Sequence { Steps: [CreateTokens { Token: ThoseTokens }, CreateTokens { Token: TokenSpec }] }) => would.Subject is null or PlayerSelector,
+            // "If you would create a food token, instead create a food token and a treasure token": the same, the token named again.
+            (CreateTokens { Token: TokenSpec { Predefined: not null } wanted }, Sequence { Steps: [CreateTokens { Token: TokenSpec { Predefined: not null } again, Count: null or Fixed { Value: 1 } }, CreateTokens { Token: TokenSpec }] })
+                when again.Predefined == wanted.Predefined => would.Subject is null or PlayerSelector,
             // "If you would lose the game, instead exile this creature and your life total becomes equal to your starting life total" (Exquisite Archangel).
             (GameOutcome { Result: "Lose" }, _) => would.Subject is null or PlayerSelector,
             // "If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost" (Guile).
@@ -549,15 +552,21 @@ public sealed partial class Game
     {
         foreach (var (replacement, would, holder) in Standing<CreateTokens>().ToList())
         {
-            if (Unwrapped(replacement.Instead) is not Sequence { Steps: [CreateTokens { Token: ThoseTokens }, CreateTokens { Token: TokenSpec } extra] })
+            // ("If you would create a food token, instead create a food token and a treasure token": the further token for each food
+            // token made, the first step naming the token again.)
+            var predefined = ((CreateTokens)would.What).Token is TokenSpec { Predefined: { } named } ? named : null;
+            var eachToken = predefined is not null && Unwrapped(replacement.Instead) is Sequence { Steps: [CreateTokens { Token: TokenSpec { Predefined: var again } }, CreateTokens { Token: TokenSpec }] }
+                && again == predefined;
+            if (Unwrapped(replacement.Instead) is not Sequence { Steps: [CreateTokens { Token: ThoseTokens or TokenSpec }, CreateTokens { Token: TokenSpec } extra] }
+                || Unwrapped(replacement.Instead) is Sequence { Steps: [CreateTokens { Token: TokenSpec }, ..] } && !eachToken)
                 continue;
             var players = Resolver.Players(State, would.Subject as PlayerSelector ?? new PlayerSelector(PlayerKind.You), holder.Controller, holder.Id);
             var types = ((CreateTokens)would.What).Token is TokenSpec { Types: { Count: > 0 } wanted } ? wanted : null;
             // "One or more treasure tokens": the kind of token, by its subtype.
-            var subtypes = ((CreateTokens)would.What).Token is TokenSpec { Subtypes: { Count: > 0 } kinds } ? kinds : null;
+            var subtypes = ((CreateTokens)would.What).Token is TokenSpec { Subtypes: { Count: > 0 } kinds } ? kinds : predefined is not null ? [predefined] : null;
             bool Named(CardDefinition card) => card is not null && (types is null || types.All(card.Types.Contains)) && (subtypes is null || subtypes.All(card.Subtypes.Contains));
-            var controllers = created.Select(x => (Made: State.Object(x.Token), x.WouldBe)).Where(x => x.Made is not null && players.Contains(x.Made.Controller) && (Named(x.Made.Card) || Named(x.WouldBe)))
-                .Select(x => x.Made.Controller).Distinct().ToList();
+            var matching = created.Select(x => (Made: State.Object(x.Token), x.WouldBe)).Where(x => x.Made is not null && players.Contains(x.Made.Controller) && (Named(x.Made.Card) || Named(x.WouldBe))).ToList();
+            var controllers = eachToken ? matching.Select(x => x.Made.Controller).ToList() : matching.Select(x => x.Made.Controller).Distinct().ToList();
             foreach (var controller in controllers)
             {
                 _addingTokens = true;

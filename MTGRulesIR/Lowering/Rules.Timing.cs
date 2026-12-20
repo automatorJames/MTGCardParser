@@ -33,6 +33,21 @@ public sealed partial class Lowerer
             var again = objects is ObjectSelector { Quantifier: Quantifier.Target, Binding: { } binding } ? new Reference(binding, ctx.TextOf(g.Place.Permanent)) : objects;
             return new Sequence([new PutCounters(objects, first), new PutCounters(again, second)]);
         });
+        // "Create a 1/1 white human soldier creature token and a food token", "… a clue token, a food token, and a treasure token":
+        // each made in turn, by the clause's subject where it's another player ("enchanted opponent creates …").
+        Rule<G.CreateSeveralTokens>((g, ctx) =>
+        {
+            if (g.Tokens.Conjunction == Glyphotype.Conjunction.Or)
+                return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.CreateSeveralTokens));
+            var creator = ctx.Subject is PlayerSelector { Kind: PlayerKind.You } ? null : ctx.Subject is PlayerSelector or Reference ? ctx.Subject : null;
+            List<Effect> steps = [];
+            foreach (var item in g.Tokens.Items)
+            {
+                var token = Lower(item, ctx);
+                steps.Add(new CreateTokens(TokenOf(token, ctx, item), token is TokenSpecWithCount counted ? counted.Count : null, Player: creator));
+            }
+            return new Sequence(steps);
+        });
         // "If no creatures died this turn", "if no permanents left the battlefield this turn" (anyone's): the event not having happened.
         Rule<G.NothingHappenedThisTurn>((g, ctx) => new Not(new Happened(g.Event switch
         {
