@@ -81,6 +81,21 @@ public sealed class CastTimingTests
     static bool CanCast(Game game, ObjectId card) => game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card);
 
     [Theory]
+    [InlineData(Step.Main1, true)]
+    [InlineData(Step.DeclareAttackers, false)]
+    public void Basandra_stops_spells_during_combat(Step step, bool castable)
+    {
+        var game = Started(new EagerAgent(), new PassiveAgent());
+        Lands(game, "Forest");
+        Put(game, Cards.Named("Basandra, Battle Seraph"), 1);
+        var growth = Put(game, Cards.Named("Giant Growth"), 0, Zone.Hand);
+        Put(game, Cards.Basic("Forest") with { Name = "Bear", Types = ["Creature"], Power = 2, Toughness = 2 }, 0);
+        game.Emit(new StepBegan(step, P0));
+
+        Assert.Equal(castable, CanCast(game, growth));
+    }
+
+    [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]
     public void A_portal_fog_is_cast_only_while_you_are_being_attacked(bool attacked, bool castable)

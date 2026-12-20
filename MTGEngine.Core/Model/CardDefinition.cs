@@ -1078,7 +1078,8 @@ public sealed record CardDefinition(
             // "If you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead": a standing rule under its condition (Game.LifeLostToDamage).
             EffectLine { Effect: Conditional { If: var holds, Then: LifeTotalFloor floor, Else: null } } => new StaticAbility(floor, holds),
             // "Your opponents can't cast spells during your turn": the rule, while it's that turn (Game.RestrictionsOn).
-            EffectLine { Effect: CantPlay { Duration: DuringPhase { Phase: { Phase: "Turn" } phase } } cant } => new StaticAbility(cant with { Duration = null }, new ItsPhase(phase)),
+            // "Your opponents can't cast spells during your turn", "players can't cast spells during combat" (Basandra).
+            EffectLine { Effect: CantPlay { Duration: DuringPhase { Phase: { Phase: "Turn" or "CombatPhase" } phase } } cant } => new StaticAbility(cant with { Duration = null }, new ItsPhase(phase)),
             // "During your turn, your opponents can't cast spells or activate abilities of …", "during combat, players can't cast instant spells or …": likewise.
             EffectLine { Effect: Lasting { Effect: CantPlay { Duration: null } cant, Duration: DuringPhase { Phase: { Phase: "Turn" or "CombatPhase" } phase } } } => new StaticAbility(cant, new ItsPhase(phase)),
             // "Instant and sorcery spells you cast cost {x} less to cast, where x is this creature's power": a standing cost change with its x (Game.CostToCast, Game.AbilityCost).
