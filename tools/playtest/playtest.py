@@ -301,9 +301,14 @@ class Run:
     def heartbeat(self):
         while self.beating:
             time.sleep(20)
+            stop = self.stop_requested()
             if self.beating:
-                self.save()
-            if self.stop_requested() == "now":
+                with self.lock:
+                    # Asked to finish: shown as stopping (the server wrote that, but this process's state is what's saved).
+                    if stop == "finish" and self.state.get("status") == "running":
+                        self.state["status"] = "stopping"
+                    self.save()
+            if stop == "now":
                 # The server ends the process tree; if it couldn't, end here.
                 print("stopped at once (stop file)", flush=True)
                 os._exit(3)
