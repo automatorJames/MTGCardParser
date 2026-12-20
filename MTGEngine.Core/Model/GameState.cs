@@ -238,7 +238,10 @@ public sealed record PlayerState(
     int ManaSpentOnSpellsThisTurn = 0,
     bool CitysBlessing = false,
     bool EnduringStory = false,
-    int TurnsBegun = 0)
+    int TurnsBegun = 0,
+    int RingTempted = 0,
+    ObjectId? RingBearer = null,
+    int RingBearerZoneChanges = 0)
 {
     /// <summary>Mana in the pool that can be spent only on some things ("spend this mana only to cast creature spells"), apart from <see cref="Pool"/>.</summary>
     public ImmutableList<RestrictedMana> RestrictedList => Restricted ?? ImmutableList<RestrictedMana>.Empty;

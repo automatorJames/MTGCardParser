@@ -208,6 +208,9 @@ public sealed record ManaKept(PlayerId Player, int UntilTurn) : GameEvent;
 /// <summary>A player ventured into the dungeon: into room <see cref="Room"/> of <see cref="Dungeon"/> (see Game.DungeonRoomName).</summary>
 public sealed record Ventured(PlayerId Player, int Room, string Dungeon = null) : GameEvent;
 
+/// <summary>The Ring tempted a player, who chose <see cref="Bearer"/> (as it was, <see cref="BearerZoneChanges"/>) as their Ring-bearer, or no one when they control no creature (Game.TemptWithRing).</summary>
+public sealed record RingTempted(PlayerId Player, ObjectId? Bearer, int BearerZoneChanges = 0) : GameEvent;
+
 /// <summary>A keyword action was taken: a player explored (with a creature), clashed, proliferated, blighted ...; <see cref="Object"/> is what it was done with or to, when there is one.</summary>
 public sealed record KeywordActionTaken(string Keyword, PlayerId Player, ObjectId? Object = null, ObjectId? Other = null, int Amount = 0) : GameEvent;
 
@@ -697,6 +700,9 @@ public static class Reducer
 
             case ManaKept kept:
                 return state.WithPlayer(state.Player(kept.Player) with { ManaKeptUntilTurn = kept.UntilTurn });
+
+            case RingTempted tempted:
+                return state.WithPlayer(state.Player(tempted.Player) with { RingTempted = state.Player(tempted.Player).RingTempted + 1, RingBearer = tempted.Bearer, RingBearerZoneChanges = tempted.BearerZoneChanges });
 
             case Ventured ventured:
                 return state.WithPlayer(state.Player(ventured.Player) with { DungeonRoom = ventured.Room, Dungeon = ventured.Dungeon ?? state.Player(ventured.Player).Dungeon });

@@ -245,6 +245,12 @@ public sealed record Characteristics(
         var types = card.Types;
         var subtypes = card.Subtypes;
         var supertypes = card.Supertypes;
+        // A Ring-bearer is legendary and has the Ring's abilities so far (Game.TemptWithRing).
+        if (Game.RingLevel(state, obj) is > 0 and var ringLevel)
+        {
+            supertypes = supertypes.Add("Legendary");
+            abilities.AddRange(Game.RingAbilities(ringLevel));
+        }
         // Bestowed and attached, it's an aura, not a creature; when what it enchants leaves, it's a creature again.
         if (obj.Zone == Zone.Battlefield && obj.AttachedTo is not null && obj.WasCastWith("Bestowed"))
         {
@@ -1001,8 +1007,9 @@ public sealed record Characteristics(
         {
             if (source.FaceDown)
                 continue;
-            // Printed and temporarily granted statics; statics granted by other statics would recurse, so only those.
-            var abilities = source.Card.Abilities.Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? [])).ToList();
+            // Printed and temporarily granted statics, and a Ring-bearer's from the Ring; statics granted by other statics would recurse, so only those.
+            var abilities = source.Card.Abilities.Concat(state.Temporary.Where(x => x.Target == source.Id && x.ActiveIn(state)).SelectMany(x => x.Abilities ?? []))
+                .Concat(Game.RingLevel(state, source) is > 0 and var ringLevel ? Game.RingAbilities(ringLevel) : []).ToList();
             for (var i = 0; i < abilities.Count; i++)
             {
                 if (abilities[i] is not StaticAbility ability)
