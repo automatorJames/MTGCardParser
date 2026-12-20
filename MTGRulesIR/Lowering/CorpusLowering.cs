@@ -56,6 +56,18 @@ public sealed class CorpusLowering
         LowerLineWithOrigins(document, types, line).Rules;
 
     /// <summary><paramref name="ability"/> with <paramref name="next"/> done after its effect, for the abilities that have one; null for any other.</summary>
+    static readonly System.Text.RegularExpressions.Regex _opensWithWhen = new(@"^(?:[^—]*— )?(?:when|whenever) ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>A line opening "when/whenever …, a, then b" read as a delayed trigger for a followed by b: the trigger with both.</summary>
+    static Ability TriggerSplitByThen(Ability ability, string text) => ability switch
+    {
+        EffectLine { Effect: Sequence { Steps: [Delayed { When: not PhaseEvent and { } when, Effect: { } first }, ..] } split }
+            when _opensWithWhen.IsMatch(text ?? "") => new TriggeredAbility(when, new Sequence([first, .. split.Steps.Skip(1)])),
+        FlavorAbility flavor => flavor with { Ability = TriggerSplitByThen(flavor.Ability, text) },
+        LabeledAbility labeled => labeled with { Ability = TriggerSplitByThen(labeled.Ability, text) },
+        _ => ability,
+    };
+
     /// <summary>Lines Commander-only from their first words (see the line's lowering).</summary>
     static readonly System.Text.RegularExpressions.Regex _commanderOnlyLine = new(
         @"^(?:commander creatures you own |(?:when|whenever) (?:your commander|you cast your commander|you attack with your commander)\b|lieutenant [—-] |when you cast this spell, copy it for each time you've cast your commander\b|when you cast this spell while you control your commander, copy this spell|.*: when you next cast .* copy it for each time you've cast your commander from the command zone this game)",
@@ -203,6 +215,9 @@ public sealed class CorpusLowering
             }
         // "Tap target creature. It doesn't untap …": a sentence about what the ability before it targeted is that ability's (BoundStatics).
         BoundStatics.Restore(abilities, reminders);
+        // "Whenever you attack, draw a card, then discard a card": the "then" split the trigger's effect, leaving a delayed
+        // trigger for the first step and the rest done at once. All of it is the trigger's.
+        abilities = abilities.Select(x => TriggerSplitByThen(x, line.SourceText.FormattedText)).ToList();
         abilities = SelfReferenceRepair.RepairLine(abilities.Select(SelfReferenceRepair.Repair).ToList());
         abilities = SelfReferenceRepair.NamedSelf(abilities, document.Name);
         abilities = SelfReferenceRepair.DamageToIt(abilities, line.SourceText.FormattedText);
