@@ -144,7 +144,7 @@ public static class SelfReferenceRepair
             Related { Relation: Relation.Among, To: Self } among => among with { To = _thoseCards },
             // "You may have target creature block it this turn if able": "it" is this creature, not the blocker.
             MustBlock { Blockers: ObjectSelector { Binding: { } blockers }, Attacker: Reference { Binding: var it } } must when it == blockers => must with { Attacker = new Self() },
-            Sequence sequence when Repaired(sequence.Steps) is { } steps => new Sequence(steps),
+            Sequence sequence when Repaired(sequence.Steps) is { } steps => steps is [var only] ? only : new Sequence(steps),
             // A duration or condition said before steps that no sequence took up (see Lowerer.Coerce).
             LeadIn => new OpaqueEffect("until or if", nameof(LeadIn)),
             // "It has "this token's power and toughness are each equal to the number of fade counters on {this}"": a new
@@ -181,6 +181,19 @@ public static class SelfReferenceRepair
             {
                 repaired ??= [.. steps];
                 repaired[i - 1] = creates with { Token = spec with { Keywords = [.. spec.Keywords ?? [], .. had] } };
+                repaired[i] = null;
+                continue;
+            }
+            // "Enter as a copy of a creature you control, except it's a dragon in addition to its other types and it has flying"
+            // (Deceptive Frostkite): with no comma before "and", the last exception read as a step of its own, on the creature copied.
+            if (i > 0 && step is Pump { Objects: Reference { Text: "it" } } or Animate { Objects: Reference { Text: "it" } } or BecomesAspect { Objects: Reference { Text: "it" } }
+                && (repaired?[i - 1] ?? steps[i - 1]) is var entering && EntersAsCopy(entering) is { Exceptions.Count: > 0 } copy)
+            {
+                var exception = (Effect)step.GetType().GetMethod("<Clone>$")!.Invoke(step, null);
+                exception.GetType().GetProperty("Objects")!.SetValue(exception, new Reference(null, "it"));
+                var extended = copy with { Exceptions = [.. copy.Exceptions, exception] };
+                repaired ??= [.. steps];
+                repaired[i - 1] = entering is Optional optional ? optional with { Effect = extended } : extended;
                 repaired[i] = null;
                 continue;
             }
@@ -271,6 +284,15 @@ public static class SelfReferenceRepair
         }
         return repaired?.Where(x => x is not null).ToList();
     }
+
+    /// <summary>The "enter as a copy" a step is, optional or not; null for any other step.</summary>
+    static BecomeCopy EntersAsCopy(Effect step) =>
+        step switch
+        {
+            BecomeCopy { Verb: "EntersAs" } copy => copy,
+            Optional { Effect: BecomeCopy { Verb: "EntersAs" } copy } => copy,
+            _ => null,
+        };
 
     /// <summary>The binding of the one target an effect names; null when it names none or several.</summary>
     static string TargetOf(Effect effect)
