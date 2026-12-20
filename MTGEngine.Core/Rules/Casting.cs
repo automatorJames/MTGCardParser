@@ -325,6 +325,19 @@ public sealed partial class Game
             }
         }
 
+        // Squad {cost}: paid any number of times as an additional cost; each payment is another "Squad" ("Squad", "Squad2", …), and
+        // as the creature enters it makes that many token copies of itself (KeywordAbilities, TimesSquadPaid).
+        var squads = 0;
+        foreach (var squad in card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).Where(x => CardDefinition.Normalize(x.Keyword) == "Squad" && x.Cost is MTGRulesIR.Model.PayMana).ToList())
+        {
+            var squadCost = ManaCost.Parse(string.Concat(((MTGRulesIR.Model.PayMana)squad.Cost).Symbols).ToLowerInvariant());
+            for (var times = 0; ManaPayment.CanPay(State, player, CostToCast(obj, player, mana.Plus(squadCost), null)) && Decide(new YesNo(player, $"Pay squad {squadCost} (paid {times} times so far)?")).Yes; times++)
+            {
+                mana = mana.Plus(squadCost);
+                options.Add(++squads == 1 ? "Squad" : $"Squad{squads}");
+            }
+        }
+
         // Replicate: the replicate cost may be paid any number of times; the spell is copied once for each as it's cast (CastKeywordTriggers).
         // Replicate given to the spell ("each instant and sorcery spell you cast has replicate. the replicate cost is equal to its
         // mana cost") is an instance of its own, paid apart from the card's; the payments of all of them are counted together.

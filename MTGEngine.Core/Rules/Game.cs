@@ -622,6 +622,10 @@ public sealed partial class Game
 
     int _spellsLastTurn = -1;
 
+    /// <summary>The x a trigger knows: its own, or the x its source was cast with, if it's still that object ("when this creature enters, if x is 5 or more, …").</summary>
+    int TriggerX(PendingTrigger trigger) =>
+        trigger.X ?? (State.Object(trigger.Source.Id) is { Zone: Zone.Battlefield or Zone.Stack } cast && cast.ZoneChangeCount == trigger.Source.ZoneChangeCount ? cast.XPaid : 0);
+
     public void PlayTurn(PlayerId player, bool extra = false)
     {
         if (TurnSkipped(player))
@@ -4389,7 +4393,7 @@ public sealed partial class Game
         // An intervening "if" that doesn't hold: it doesn't trigger (rule 603.4), so it isn't offered to be ordered either
         // (Stormchaser's Talent's level 3 trigger was listed at level 1).
         triggered.RemoveAll(trigger => trigger.Ability.If is { } condition
-            && Conditions.Evaluate(condition, new EffectContext(this, trigger.Controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null)) != true);
+            && Conditions.Evaluate(condition, new EffectContext(this, trigger.Controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null)) != true);
 
         var any = false;
         // 702.179d: Start your engines! speed increase is an inherent triggered ability that uses the stack.
@@ -4412,7 +4416,7 @@ public sealed partial class Game
             {
                 if (trigger.Ability.If is { } condition)
                 {
-                    var check = new EffectContext(this, controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null);
+                    var check = new EffectContext(this, controller, trigger.Source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), X: TriggerX(trigger), TriggerSubject: trigger.Subject, Last: trigger.Subject is { } s ? [s] : null);
                     if (Conditions.Evaluate(condition, check) != true)
                         continue;
                 }
@@ -4480,7 +4484,7 @@ public sealed partial class Game
                 }
                 var slots = TargetSlots.Of([effect]).ToList();
                 // "When this creature enters, draw x cards", "tap x target creatures", "when you cast this spell, …": the x it was cast with.
-                var paidX = trigger.X ?? (State.Object(trigger.Source.Id) is { Zone: Zone.Battlefield or Zone.Stack } cast && cast.ZoneChangeCount == trigger.Source.ZoneChangeCount ? cast.XPaid : 0);
+                var paidX = TriggerX(trigger);
                 var targets = ChooseTargetsFor(slots, controller, trigger.Source.Id, paidX, about: trigger.Subject, amount: trigger.Amount ?? 0, xChosen: paidX > 0);
                 if (targets is null)
                     continue;

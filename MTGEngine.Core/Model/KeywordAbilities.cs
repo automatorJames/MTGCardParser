@@ -181,6 +181,13 @@ public static class KeywordAbilities
     /// </summary>
     public static string StandsFor(Ability ability) => _standsFor.TryGetValue(ability, out var keyword) ? keyword : null;
 
+    /// <summary>Ravenous's two abilities, as "this creature enters with x +1/+1 counters on it" and "when this creature enters, if x is 5 or more, draw a card" lower.</summary>
+    static readonly Ability[] _ravenous =
+    [
+        IrJson.Deserialize<Ability>("""{"$kind":"ReplacementAbility","Effect":{"$kind":"EntersBattlefield","Objects":{"$kind":"Self"},"With":[{"$kind":"PutCounters","Counters":{"Kind":"+1/+1","Count":{"$kind":"Variable","Name":"X"},"Additional":false}}],"NextTime":false}}"""),
+        IrJson.Deserialize<Ability>("""{"$kind":"TriggeredAbility","Trigger":{"$kind":"ObjectEvent","Subject":{"$kind":"Self"},"Events":["EntersTheBattlefield"]},"Effect":{"$kind":"Draw","Player":{"$kind":"PlayerSelector","Kind":"You"},"Count":{"$kind":"Fixed","Value":1}},"If":{"$kind":"CompareCount","Count":{"$kind":"Variable","Name":"X"},"Comparison":"GreaterOrEqual","Threshold":{"$kind":"Fixed","Value":5}}}"""),
+    ];
+
     static IEnumerable<Ability> Of(KeywordInstance keyword, bool spell, IReadOnlyList<Ability> following)
     {
         var name = CardDefinition.Normalize(keyword.Keyword);
@@ -369,6 +376,15 @@ public static class KeywordAbilities
             // Haunt on a creature: when it dies, exile it haunting target creature (a spell's is set off as it resolves; see Game).
             case "Haunt" when !spell:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]), HauntCreature.AnyCreature());
+                break;
+            // Ravenous: this creature enters with X +1/+1 counters on it; if X is 5 or more, draw a card when it enters.
+            case "Ravenous" when !spell:
+                foreach (var ravenous in _ravenous)
+                    yield return ravenous;
+                break;
+            // Squad: when this creature enters, create a token that's a copy of it for each time its squad cost was paid (Game casting).
+            case "Squad" when !spell:
+                yield return new TriggeredAbility(new ObjectEvent(new Self(), ["EntersTheBattlefield"]), new CreateTokens(new TokenCopy(new Self()), new Special("TimesSquadPaid")));
                 break;
             case "Afterlife" when keyword.Amount is Fixed:
                 yield return new TriggeredAbility(new ObjectEvent(new Self(), ["Dies"]),

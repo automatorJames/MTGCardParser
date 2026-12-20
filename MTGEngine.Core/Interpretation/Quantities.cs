@@ -494,6 +494,9 @@ public static class Quantities
             // "Four or more": as many as that at least (the choice of how many more is made where they're chosen, Resolver.ForEffect).
             case Special { Kind: var orMore } when AtLeast(orMore) is { } least:
                 return least;
+            // How many times a squad cost was paid as the permanent was cast ("create that many tokens that are copies of it").
+            case Special { Kind: "TimesSquadPaid" }:
+                return ctx.Source is { } squadSource ? ctx.State.Object(squadSource)?.CastWith?.Count(x => x.StartsWith("Squad", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "TimesKicked" }:
                 return ctx.Source is { } kickedSpell ? (ctx.State.Object(kickedSpell)?.CastWith ?? ctx.Game?.CastingOptions)?.Count(x => x.StartsWith("Kicked", StringComparison.Ordinal)) ?? 0 : 0;
             case Special { Kind: "X" }:
