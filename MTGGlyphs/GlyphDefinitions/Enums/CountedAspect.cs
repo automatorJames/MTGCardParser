@@ -16,5 +16,13 @@ public enum CountedAspect
     PermanentTypes,
 
     [RegexPattern("(?:different )?mana values?")]
-    ManaValues
+    ManaValues,
+
+    // "for each creature type among creatures you control", "the number of creature types among non-borg creatures you control".
+    [RegexPattern("creature types?")]
+    CreatureTypes,
+
+    // "the number of different powers among creatures you control".
+    [RegexPattern("different powers")]
+    Powers
 }
