@@ -117,9 +117,9 @@ public static class PlaytestText
         };
     }
 
-    static string Name(SeatView view, int id) => view.Objects.FirstOrDefault(x => x.Id == id) is { } o ? Short(o) : $"#{id}";
+    internal static string Name(SeatView view, int id) => view.Objects.FirstOrDefault(x => x.Id == id) is { } o ? Short(o) : $"#{id}";
 
-    static string Target(SeatView view, TargetView t) =>
+    internal static string Target(SeatView view, TargetView t) =>
         t.Player is { } p ? view.Players.FirstOrDefault(x => x.Id == p)?.Name ?? $"player {p}"
         // A target since gone from the game (a token): by the name it had.
         : t.Object is { } gone && t.Gone is { } had && view.Objects.All(x => x.Id != gone) ? $"{had} #{gone} (gone)"
@@ -131,13 +131,13 @@ public static class PlaytestText
     /// The permanent an ability is of, by name and number as the board shows it: with four Mishra's Factories, which one's
     /// "{1}: becomes a 2/2 Assembly-Worker" this is.
     /// </summary>
-    static string From(SeatView view, ActionOption action) =>
+    internal static string From(SeatView view, ActionOption action) =>
         action.Kind is "activate" or "mana" && action.Object is { } id
             ? view?.Objects.FirstOrDefault(x => x.Id == id) is { } source ? $" (of {source.Name ?? "a hidden card"} #{id})" : $" (of #{id})"
             : "";
 
     // A */N or N/* creature in hand (Tymaret, Chosen from Death: 2/*) has one stat null; show "*" instead of a blank.
-    static string Short(ObjectView o) => $"{(o.FaceDown ? "face-down " : "")}{o.Name ?? "a hidden card"} #{o.Id}"
+    internal static string Short(ObjectView o) => $"{(o.FaceDown ? "face-down " : "")}{o.Name ?? "a hidden card"} #{o.Id}"
         + (o.Power is not null || o.Toughness is not null ? $" {(o.Power is { } p ? p.ToString() : "*")}/{(o.Toughness is { } t ? t.ToString() : "*")}" : "");
 
     static string Permanent(SeatView view, ObjectView o)

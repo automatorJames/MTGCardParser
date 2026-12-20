@@ -604,9 +604,13 @@ public sealed class Match
 
     // ---- Called on the game's thread by the seats -------------------------------------------------------------
 
-    internal void BeforeDecision(Game game, Seat seat)
+    /// <summary>The invariant checks of a playtested match (Playtest/Invariants.cs), run at each decision; null otherwise.</summary>
+    public MTGDuel.Server.Playtest.InvariantMonitor Invariants { get; set; }
+
+    internal void BeforeDecision(Game game, Seat seat, Decision decision)
     {
         _game = game;
+        Invariants?.Inspect(game, decision, _gameNumber);
         Publish(game, seat);
     }
 
