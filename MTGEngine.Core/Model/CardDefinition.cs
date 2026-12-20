@@ -1093,6 +1093,8 @@ public sealed record CardDefinition(
                 => new StaticAbility(pump with { Power = new Fixed(power), Toughness = new Fixed(toughness), PerEach = x, Keywords = KeywordsWithX(pump.Keywords, x) }),
             // "Equipped creature has first strike and gets +x/+0, where x is …": each pump of the sequence likewise.
             EffectLine { Effect: LetVariable { Effect: Sequence } several } when PumpPerX(several) is { } pumps => new StaticAbility(pumps),
+            // "Equipped creature gets +x/+1, where x is the number of artifacts you control": +1/+0 for each, and +0/+1.
+            EffectLine { Effect: LetVariable { Effect: Pump } mixed } when PumpPerX(mixed) is { } mixedPumps => new StaticAbility(mixedPumps),
             // "As long as it's your turn …, this creature gets +x/+0, where x is the number of mountains you control": the same, under its condition.
             StaticAbility { Effect: LetVariable variable } conditional when PumpPerX(variable) is { } pumped => conditional with { Effect = pumped },
             // "Creatures can't attack you … unless their controller pays {x} for each of those creatures, where x is …": the tax, its x read as it is paid (Game.CombatTaxes).
@@ -1111,6 +1113,12 @@ public sealed record CardDefinition(
                 ? power == 0 && toughness == 0 ? pump : pump with { Power = new Fixed(power), Toughness = new Fixed(toughness), PerEach = let.Definition }
                 // "Has trample, attacks each combat if able, and gets +x/+0": the requirement stands beside the pumps.
                 : step is MustCombat { Period: null or "EachCombat", Objects: ObjectSelector } ? step
+                // "+x/+1": the x part per each of what x counts, the fixed part as it is.
+                : step is Pump { Duration: null, PerEach: null } mixed && (PerX(mixed.Power), PerX(mixed.Toughness)) is var (p, t) && (p is null) != (t is null)
+                    && (p is null ? mixed.Power : mixed.Toughness) is Fixed
+                    ? new Sequence([
+                        mixed with { Power = new Fixed(p ?? 0), Toughness = new Fixed(t ?? 0), PerEach = let.Definition },
+                        mixed with { Power = p is null ? mixed.Power : new Fixed(0), Toughness = t is null ? mixed.Toughness : new Fixed(0), Keywords = null }])
                 : null;
         switch (let.Effect)
         {
@@ -1120,7 +1128,7 @@ public sealed record CardDefinition(
             {
                 // "Enchanted creature has flying …, and it gets +x/+x": "it" is what the step before named.
                 List<Effect> read = [];
-                foreach (var step in steps.Select(Read))
+                foreach (var step in steps.Select(Read).SelectMany(x => x is Sequence split ? split.Steps : [x]))
                     read.Add(step is Pump { Objects: Reference { Binding: var binding } } pump && read.OfType<Pump>().LastOrDefault(x => x.Objects is ObjectSelector named && (binding is null || named.Binding == binding)) is { } before
                         ? pump with { Objects = before.Objects }
                         : step);
