@@ -264,6 +264,9 @@ public sealed partial class Lowerer
             Term { Vocabulary: nameof(G.DamageReference), Value: nameof(G.DamageReference.ThatDamage) or nameof(G.DamageReference.DamageDealt) } when typeof(T) == typeof(Quantity) => (T)(IrNode)new AmountThisWay("DamageDealt"),
             // "Copy that spell an additional time": once more, beside the copy another sentence makes.
             Term { Vocabulary: nameof(G.CopyRepetition), Value: nameof(G.CopyRepetition.AnAdditionalTime) } when typeof(T) == typeof(Quantity) => (T)(IrNode)new Fixed(1),
+            // "Copy that card three times", "twice", "x times", "that many times": as many copies as said.
+            Term { Vocabulary: nameof(G.CopyRepetition), Value: var times } when typeof(T) == typeof(Quantity) && times != nameof(G.CopyRepetition.AnAdditionalTime) =>
+                (T)(IrNode)(times switch { nameof(G.CopyRepetition.Twice) => new Fixed(2), nameof(G.CopyRepetition.ThreeTimes) => new Fixed(3), nameof(G.CopyRepetition.XTimes) => new Variable("X"), _ => new Special("ThatMany") }),
             Term term => (T)Opaque(typeof(T), ctx.TextOf(source) ?? term.Value, $"{source?.GetType().Name}→Term[{term.Vocabulary}] as {typeof(T).Name}"),
             _ => (T)Opaque(typeof(T), ctx.TextOf(source) ?? node.ToString(), $"{source?.GetType().Name}→{node.GetType().Name} as {typeof(T).Name}"),
         };
