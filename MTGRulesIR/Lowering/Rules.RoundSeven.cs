@@ -153,7 +153,8 @@ public sealed partial class Lowerer
                 OrNull(LowerAll(g.Colors, ctx).OfType<ManaAmount>().SelectMany(x => x.Symbols).ToList())));
 
         // Conditions.
-        Rule<G.IfItTargets>((g, ctx) => new Targets(new Reference(null, "it"), LowerAs<Selector>(g.Target, ctx)));
+        Rule<G.IfItTargets>((g, ctx) => new Targets(new Reference(null, "it"),
+            Narrow(g.DealtDamageThisTurn == true ? Narrow(LowerAs<Selector>(g.Target, ctx), Q(DamageHistory.DealtDamageThisTurn), ctx) : LowerAs<Selector>(g.Target, ctx), Lower(g.Bound, ctx), ctx)));
         Rule<G.ManaWasSpent>((g, ctx) =>
             g.Mana.GetResolvedValue() switch
             {
