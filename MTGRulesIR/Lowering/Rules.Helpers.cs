@@ -11,6 +11,8 @@ public sealed partial class Lowerer
 
     static Quantity QuantityOf(G.Quantity quantity) =>
         quantity == G.Quantity.X ? new Variable("X")
+        // "Those tokens plus an additional food token": one.
+        : quantity == G.Quantity.OneAdditional ? new Fixed(1)
         : _numberWords.TryGetValue(quantity.ToString(), out var number) ? new Fixed(number)
         : new Special(quantity.ToString());
 
