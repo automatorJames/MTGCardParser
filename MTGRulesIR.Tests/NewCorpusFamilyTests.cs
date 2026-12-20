@@ -210,6 +210,18 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
         Assert.Equal("TimeTravel", Assert.Single(action.Actions).Keyword);
     }
 
+    [Theory]
+    [InlineData("goad all creatures your opponents control. (until your next turn, those creatures attack each combat if able and attack a player other than you if able.)", "Sorcery", "All")]
+    [InlineData("whenever a creature you control deals combat damage to a player, goad each creature that player controls. (until your next turn, those creatures attack each combat if able and attack a player other than you if able.)", "Creature", "Each")]
+    public void Goad_takes_all_or_each_creature(string text, string types, string quantifier)
+    {
+        var line = Only(text, types);
+
+        var goad = Assert.Single(line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<KeywordAction>());
+        Assert.Equal("Goad", Assert.Single(goad.Actions).Keyword);
+        Assert.Equal(quantifier, Assert.IsType<ObjectSelector>(goad.Objects).Quantifier.ToString());
+    }
+
     [Fact]
     public void Convert_is_transform()
     {

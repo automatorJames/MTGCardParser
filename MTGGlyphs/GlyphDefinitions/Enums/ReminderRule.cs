@@ -46,6 +46,10 @@ public enum ReminderRule
     [RegexPattern("during your turn, this vehicle is also a creature")]
     VehicleIsCreatureDuringYourTurn,
 
+    // Goad's reminder, for one creature or several.
+    [RegexPattern("until your next turn, (?:that creature attacks|it attacks|those creatures attack|they attack|the goaded creatures attack) each combat if able and attacks? a player other than you if able")]
+    GoadRule,
+
     // Time travel's reminder ("then do it two more times" after "time travel three times").
     [RegexPattern("for each suspended card you own and each permanent you control with a time counter on it, you may add or remove a time counter")]
     TimeTravelRule,

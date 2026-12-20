@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Firebend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple", "ReduceSpeedByOneToMinOne", "TheRingTemptsYou", "TimeTravel"];
+    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Firebend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple", "ReduceSpeedByOneToMinOne", "TheRingTemptsYou", "TimeTravel", "Goad"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
     static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
@@ -628,6 +628,17 @@ public static class KeywordActions
                         actedOn = exerted[0];
                         ctx = ctx with { Last = exerted.Select(TargetRef.Of).ToImmutableList(), Affected = exerted.Select(TargetRef.Of).ToImmutableList() };
                     }
+                    break;
+                }
+                // Goad: until your next turn, the creature attacks each combat if able, and a player other than you if able (with two
+                // players, there is none, so it attacks each combat).
+                case "Goad" when action.Objects is { } goading:
+                {
+                    var goaded = Resolver.ForEffect(goading, ctx).Where(id => game.State.Object(id) is { Zone: Zone.Battlefield }).ToImmutableList();
+                    foreach (var id in goaded)
+                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, [], Interpreter.UntilNextTurnOf(ctx.Controller), Restrictions: ["MustAttack", "Goaded"])));
+                    if (goaded.Count > 0)
+                        ctx = ctx with { Last = goaded.Select(TargetRef.Of).ToImmutableList(), Affected = goaded.Select(TargetRef.Of).ToImmutableList() };
                     break;
                 }
                 // Suspect: a suspected creature has menace and can't block, for as long as it stays.

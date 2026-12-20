@@ -305,7 +305,7 @@ public static class Filters
             _ => spell.WasCastWith("From" + from),
         };
 
-    public static readonly ImmutableHashSet<string> Designations = ["RingBearer", "Equipped", "Fortified", "Enchanted", "Commander", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Harnessed", "Prepared", "Bargained", "Renowned", "Suspected", "Solved", "Warped", "Plotted"];
+    public static readonly ImmutableHashSet<string> Designations = ["RingBearer", "Equipped", "Fortified", "Enchanted", "Commander", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Harnessed", "Prepared", "Bargained", "Renowned", "Suspected", "Goaded", "Solved", "Warped", "Plotted"];
 
     public static bool Designated(GameState state, GameObject obj, string designation)
     {
@@ -338,6 +338,7 @@ public static class Filters
             // A warped card: exiled by warp's end-step trigger, castable from exile on a later turn (Game.ExileForLater).
             "Warped" => obj.Zone == Zone.Exile && obj.Chosen("CastableFromExileAfter") is not null,
             "Suspected" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Suspected") == true && x.ActiveIn(state)),
+            "Goaded" => state is not null && state.Temporary.Any(x => x.Target == obj.Id && x.Restrictions?.Contains("Goaded") == true && x.ActiveIn(state)),
             "Monstrous" => obj.CountersOf("monstrous") > 0,
             "Modified" => obj.CounterMap.Keys.Any(k => k is not ("regeneration-shield" or "deathtouch-damage" or "monstrous" or Game.DamageRemovalShield)) || Attached(x => x.Card.IsEquipment || x.Card.IsAura && x.Controller == obj.Controller),
             _ => false,
