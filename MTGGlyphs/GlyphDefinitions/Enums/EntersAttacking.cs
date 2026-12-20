@@ -8,6 +8,6 @@ public enum EntersAttacking
     [RegexPattern("that's tapped and attacking", "that are tapped and attacking", "that's tapped and attacking that player", "that are tapped and attacking that player", "that's tapped and attacking that opponent", "that are tapped and attacking that opponent")]
     TappedAndAttacking,
 
-    [RegexPattern("that's attacking", "that are attacking")]
+    [RegexPattern("that's attacking", "that are attacking", "that's attacking that player", "that are attacking that player", "that's attacking that opponent", "that are attacking that opponent")]
     Attacking
 }

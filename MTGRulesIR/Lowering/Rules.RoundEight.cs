@@ -119,6 +119,12 @@ public sealed partial class Lowerer
                 LowerAs<Effect>(g.Effect, ctx)));
         Rule<G.DamageWouldBeDealt>((g, ctx) =>
             new WouldHappen(null, new DealDamage(null, [new DamagePortion(null, LowerAs<Selector>(g.Recipient, ctx))], Kind: g.Combat ? nameof(G.DamageKind.Combat) : null), g.While is null ? null : LowerAs<Condition>(g.While, ctx)));
+        // "Whenever two or more creatures you control attack a player": you attack with them; "whenever two or more creatures
+        // attack": anyone does.
+        Rule<G.CreaturesAttackTogether>((g, ctx) =>
+            LowerAs<Selector>(g.Attackers, ctx) is var attackers && attackers is ObjectSelector { Filter.Controller: { Relation: "Control", Negated: false, Player: PlayerSelector { Kind: PlayerKind.You } } }
+                ? new PlayerAction(new PlayerSelector(PlayerKind.You), nameof(G.PastPlayerAction.AttackedWith), attackers)
+                : new PlayerAction(new PlayerSelector(PlayerKind.AnyPlayer), nameof(G.PastPlayerAction.AttackedWith), attackers));
         Rule<G.PlayerAttacksWith>((g, ctx) =>
             // "Whenever a player attacks enchanted player with one or more creatures": the curse's player is attacked.
             g.Defender == G.AttackedDefender.EnchantedPlayer && g.Attackers.GetResolvedValue() is G.OneOrMorePermanents

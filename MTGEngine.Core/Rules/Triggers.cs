@@ -722,6 +722,16 @@ public static class Triggers
                     ? new Matched(true, defender, Amount: declaredAtPlayer.Attackers.Count) : null;
             }
 
+            // "Whenever a player attacks one of your opponents": one or more creatures attack an opponent of the trigger's
+            // controller; "that opponent" is the one attacked, "that attacking player" whose turn it is.
+            case PlayerEvent { Event: "AttacksOneOfYourOpponents" } attacksOpponent when evt is AttackersDeclared { Attackers.Count: > 0 } declaredAtOpponent:
+            {
+                var attackedOpponent = declaredAtOpponent.Attackers.Select(id => Game.AttackTargetOf(after, after.Object(id)))
+                    .FirstOrDefault(x => x is { IsPlayer: true, Player: { } attackedOne } && attackedOne != source.Controller);
+                return attackedOpponent is { } opponent && PlayerIs(attacksOpponent.Player, declaredAtOpponent.Player, source)
+                    ? new Matched(true, opponent, Amount: declaredAtOpponent.Attackers.Count) : null;
+            }
+
             // "Whenever enchanted player is attacked", "whenever a player attacks enchanted player with one or more creatures":
             // one or more creatures attack that player; "that player" is the one attacked.
             case PlayerEvent { Event: "IsAttacked" } isAttacked when evt is AttackersDeclared { Attackers.Count: > 0 } declaredAgainst:
