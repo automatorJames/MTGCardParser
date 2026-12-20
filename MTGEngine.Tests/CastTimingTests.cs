@@ -81,6 +81,23 @@ public sealed class CastTimingTests
     static bool CanCast(Game game, ObjectId card) => game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card);
 
     [Theory]
+    [InlineData(Zone.Graveyard, 3)]
+    [InlineData(Zone.Hand, 1)]
+    public void Alex_wilder_gets_two_power_when_cast_from_anywhere_but_your_hand(Zone from, int power)
+    {
+        var game = Started(new EagerAgent(), new PassiveAgent());
+        Lands(game, "Mountain", "Mountain", "Mountain");
+        var alex = Put(game, Cards.Named("Alex Wilder, Runaway"), 0, from);
+        foreach (var _ in Enumerable.Range(0, 3))
+            Put(game, Cards.Basic("Forest"), 0, Zone.Graveyard);
+
+        Cast(game, alex);
+
+        Assert.Equal(Zone.Battlefield, game.State.Object(alex).Zone);
+        Assert.Equal(power, Characteristics.Of(game.State, game.State.Object(alex)).Power);
+    }
+
+    [Theory]
     [InlineData(3, true)]
     [InlineData(1, false)]
     public void Abaddon_gives_cascade_up_to_the_life_opponents_lost_this_turn(int lost, bool cascades)
