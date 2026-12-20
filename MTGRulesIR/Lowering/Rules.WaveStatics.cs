@@ -52,6 +52,8 @@ public sealed partial class Lowerer
         Rule<G.EnergyPaidOrLost>((g, ctx) => new Special("EnergyPaidOrLostThisTurn"));
         Rule<G.EnergyPaidOrLostCondition>((g, ctx) =>
             new CompareCount(new Special("EnergyPaidOrLostThisTurn"), Comparison.GreaterOrEqual, LowerAs<Quantity>(g.Count.Count, ctx)));
+        // "Each creature you control with a mana ability" (Filters, AbilityPresence).
+        Rule<G.WithManaAbility>((g, ctx) => Q("ManaAbility", "AbilityPresence"));
         // "Spend this mana only on costs that contain {x}" (ManaPayment.CostWithX).
         Rule<G.SpendOnlyOnXCosts>((g, ctx) => new ManaRestriction("OnlyFor", [new Playable("PayCostWithX", null)]));
         // "Creatures you control and creature cards in your graveyard": both groups as one.
