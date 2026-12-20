@@ -5074,7 +5074,9 @@ public sealed partial class Game
                 continue;
             var library = State.Player(player).Library;
             var drawn = library.Count > 0 ? library[0] : (ObjectId?)null;
-            Emit(new Drew(player, drawn));
+            Emit(new Drew(player, drawn, _drawStepDraw));
+            // Only the first card is the draw step's own; any more it draws ("that many cards plus one") aren't.
+            _drawStepDraw = false;
             if (drawn is { } card)
             {
                 RevealFirstDraw(card, player);

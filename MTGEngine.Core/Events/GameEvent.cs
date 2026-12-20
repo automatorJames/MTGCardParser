@@ -17,7 +17,8 @@ public sealed record ObjectCreated(GameObject Object, ImmutableList<ObjectId> Li
 public sealed record ZoneMoved(ObjectId Object, Zone From, Zone To, PlayerId Controller, bool Tapped = false, int Position = -1, bool Attached = false, ObjectId? AttachTo = null, PlayerId? LeftController = null, PlayerId? AttachToPlayer = null, bool WhileCrafting = false, bool FaceDown = false, ImmutableDictionary<string, string> EntryChoices = null, bool Transformed = false) : GameEvent;
 public sealed record ObjectCeased(ObjectId Object) : GameEvent;
 public sealed record LibraryShuffled(PlayerId Player, ImmutableList<ObjectId> Order) : GameEvent;
-public sealed record Drew(PlayerId Player, ObjectId? Card) : GameEvent;
+/// <summary>A card drawn; <see cref="DrawStep"/> when it is the first card drawn in its player's draw step (the turn's normal draw).</summary>
+public sealed record Drew(PlayerId Player, ObjectId? Card, bool DrawStep = false) : GameEvent;
 public sealed record Tapped(ObjectId Object, PlayerId? By = null) : GameEvent;
 /// <summary>A creature was tapped to crew a vehicle or saddle a mount.</summary>
 public sealed record Crewed(ObjectId Creature, ObjectId Vehicle, bool Saddle = false) : GameEvent;

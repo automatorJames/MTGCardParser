@@ -25,8 +25,8 @@ public sealed record Optional(Effect Effect, Selector Chooser = null) : Effect;
 /// <summary>An effect put off to a later point in the turn ("destroy it at the beginning of the next end step").</summary>
 public sealed record Delayed(Event When, Effect Effect) : Effect;
 
-/// <summary>Drawing cards; as a trigger's event, <see cref="Filter"/> is what the drawn card must be ("draws a card with the chosen name").</summary>
-public sealed record Draw(Selector Player, Quantity Count, bool UpTo = false, bool Additional = false, ObjectFilter Filter = null) : Effect;
+/// <summary>Drawing cards; as a trigger's event, <see cref="Filter"/> is what the drawn card must be ("draws a card with the chosen name"), and <see cref="ExceptFirstDraw"/> leaves out the first card drawn in each draw step ("except the first one they draw in each of their draw steps").</summary>
+public sealed record Draw(Selector Player, Quantity Count, bool UpTo = false, bool Additional = false, ObjectFilter Filter = null, bool? ExceptFirstDraw = null) : Effect;
 
 public sealed record Discard(Selector Player, Quantity Count, ObjectFilter Filter = null, bool AtRandom = false, bool UpTo = false) : Effect;
 

@@ -77,7 +77,7 @@ public sealed partial class Game
 
     /// <summary>
     /// Whether a keyword cost's condition holds: surge once you've cast another spell this turn, spectacle once an opponent has
-    /// lost life, prowl once a creature you control sharing a creature type with the card has dealt combat damage to a player.
+    /// lost life, prowl once a creature you control sharing a creature type with the card has dealt combat damage to a player, freerunning once an assassin you control has.
     /// </summary>
     bool KeywordCastAllowed(int index, PlayerId player, CardDefinition card = null) =>
         index switch
@@ -86,6 +86,8 @@ public sealed partial class Game
             SpectacleCast => State.ThisTurnEventList.OfType<LifeChanged>().Any(x => x.Delta < 0 && x.Player != player),
             ProwlCast => card is not null && State.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Combat && x.Target.IsPlayer && x.Source is { } dealer
                 && (State.Object(dealer) ?? State.LastKnownOf(dealer)) is { } by && by.Controller == player && card.Subtypes.Any(Characteristics.Of(State, by).Subtypes.Contains)),
+            FreerunningCast => State.ThisTurnEventList.OfType<DamageDealt>().Any(x => x.Combat && x.Target.IsPlayer && x.Source is { } runner
+                && (State.Object(runner) ?? State.LastKnownOf(runner)) is { } by && by.Controller == player && Characteristics.Of(State, by).Subtypes.Contains("Assassin")),
             _ => true,
         };
 

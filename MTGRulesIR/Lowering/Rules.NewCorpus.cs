@@ -45,5 +45,11 @@ public sealed partial class Lowerer
                 new ActivationLimits([new Timing(nameof(TimingKind.OnceEachTurn))], ForCasting: true),
             ]);
         });
+        // "Whenever an opponent draws a card except the first one they draw in each of their draw steps" after "when this creature enters and".
+        Rule<G.DrawTriggerEvent>((g, ctx) =>
+        {
+            var player = Lower(g.Player, ctx) as Selector ?? new PlayerSelector(PlayerKind.AnyPlayer);
+            return new EffectEvent(new Draw(player, new Fixed(1), ExceptFirstDraw: g.ExceptFirst is null ? null : true));
+        });
     }
 }

@@ -1081,6 +1081,9 @@ public static class Triggers
                 return new Matched(outcome.Player is null || PlayerIs(outcome.Player, lost.Player, source), TargetRef.Of(lost.Player));
 
             case EffectEvent { Effect: Draw draw } when evt is Drew { Card: not null } drew:
+                // "Whenever an opponent draws a card except the first one they draw in each of their draw steps".
+                if (draw.ExceptFirstDraw == true && drew.DrawStep)
+                    return null;
                 // "When the chosen player draws a card with the chosen name": the card drawn, as it is in hand.
                 if (draw.Filter is { } drawnFilter && (after.Object(drew.Card.Value) is not { } drawnCard
                     || !Filters.Matches(after, drawnFilter with { Zone = null }, drawnCard, source.Controller, source.Id)))

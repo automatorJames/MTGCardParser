@@ -52,6 +52,7 @@ public sealed partial class Lowerer
         RegisterRoundThirtyOne();
         RegisterRoundThirtyTwo();
         RegisterCommander();
+        RegisterPlanechase();
         RegisterNewCorpus();
     }
 

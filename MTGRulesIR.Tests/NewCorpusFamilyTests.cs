@@ -96,4 +96,45 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
             },
             x => Assert.Equal("OnceEachTurn", Assert.Single(Assert.IsType<ActivationLimits>(x).Timings).Kind));
     }
+
+    [Fact]
+    public void A_draw_trigger_can_leave_out_the_draw_steps_own_draw()
+    {
+        var line = Only("whenever an opponent draws a card except the first one they draw in each of their draw steps, create a 1/1 green snake creature token.", "Creature");
+
+        var draw = Assert.IsType<Draw>(Assert.IsType<EffectEvent>(Assert.IsType<TriggeredAbility>(Assert.Single(line.Abilities)).Trigger).Effect);
+        Assert.True(draw.ExceptFirstDraw);
+    }
+
+    // Orcish Bowmasters: one effect on entering and on the opponent's extra draws.
+    [Fact]
+    public void Entering_and_an_opponents_extra_draw_trigger_one_effect()
+    {
+        var line = Only("when this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. then amass orcs 1.", "Creature");
+
+        var either = Assert.IsType<EitherEvent>(Assert.IsType<TriggeredAbility>(Assert.Single(line.Abilities)).Trigger);
+        Assert.Collection(either.Events,
+            x => Assert.IsType<ObjectEvent>(x),
+            x => Assert.True(Assert.IsType<Draw>(Assert.IsType<EffectEvent>(x).Effect).ExceptFirstDraw));
+    }
+
+    // "With an assassin or commander": there are no commanders, so it's prowl's condition with an assassin.
+    [Fact]
+    public void Freerunning_with_its_reminder_is_the_keyword()
+    {
+        var line = Only("freerunning {1}{u} (you may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an assassin or commander.)", "Sorcery");
+
+        Assert.Equal("Freerunning", Assert.Single(Assert.IsType<KeywordLine>(Assert.Single(line.Abilities)).Keywords).Keyword);
+    }
+
+    [Theory]
+    [InlineData("will of the planeswalkers — starting with you, each player votes for planeswalk or chaos. if planeswalk gets more votes, planeswalk. if chaos gets more votes or the vote is tied, chaos ensues.")]
+    [InlineData("you may planeswalk.")]
+    public void Planechase_text_lowers_to_nothing(string text)
+    {
+        var line = Only(text, "Sorcery");
+
+        Assert.True(line.FullyLowered);
+        Assert.Empty(line.Abilities);
+    }
 }

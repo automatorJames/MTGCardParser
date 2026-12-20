@@ -22,7 +22,7 @@ public sealed partial class Lowerer
             var count = LowerAs<Quantity>(g.Quantity, ctx);
 
             if (g.CardVerb == G.CardVerb.Draw)
-                return new Draw(Actor(ctx), count, g.UpTo == true, g.Additional == true);
+                return new Draw(Actor(ctx), count, g.UpTo == true, g.Additional == true, ExceptFirstDraw: g.ExceptFirst is null ? null : true);
 
             var filter = g.Qualifier is null && g.Chosen is null ? null : FilterOf(ctx, qualifiers: g.Qualifier, narrowing: [g.Chosen]);
             return new Discard(Actor(ctx), count, filter, g.AtRandom, g.UpTo == true);

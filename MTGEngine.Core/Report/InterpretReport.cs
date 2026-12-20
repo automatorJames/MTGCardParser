@@ -254,7 +254,7 @@ public static class InterpreterSupport
     /// <summary>The ways of casting the engine records on a spell (Casting.CastFace), which "if this spell was cast using …" reads.</summary>
     static readonly HashSet<string> _castOptions =
     [
-        "Cast", "Kicked", "AdditionalCost", "AdditionalCostPaid", "Bargained", "Madness", "Foretell", "Surge", "Spectacle", "Sneak", "Mayhem", "Warped", "Prowl", "WebSlinging", "Teamwork", "Casualty", "Conspired", "Flashback", "Buyback", "Offspring", "ManaFromTreasure", "Alternative", "Escaped", "Embalmed",
+        "Cast", "Kicked", "AdditionalCost", "AdditionalCostPaid", "Bargained", "Madness", "Foretell", "Surge", "Spectacle", "Sneak", "Mayhem", "Warped", "Prowl", "Freerunning", "WebSlinging", "Teamwork", "Casualty", "Conspired", "Flashback", "Buyback", "Offspring", "ManaFromTreasure", "Alternative", "Escaped", "Embalmed",
     ];
 
     static readonly HashSet<string> _kindVocabularies =

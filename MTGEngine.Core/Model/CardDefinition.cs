@@ -259,7 +259,7 @@ public sealed record CardDefinition(
     [
         "Flashback", "JumpStart", "Harmonize", "Overload", "Gift", "Awaken", "Storm", "Gravestorm", "Conspire", "Convoke", "Retrace", "Escape", "Replicate",
         "Splice", "Buyback", "Entwine", "Kicker", "Multikicker", "Cascade", "Delve", "Emerge", "Spectacle", "Surge", "Madness", "Miracle",
-        "Foretell", "Disturb", "Casualty", "Bargain", "Cleave", "Squad", "Plot", "Improvise", "Affinity", "Evoke", "Dash", "Blitz", "Prowl", "Rebound", "Suspend", "Fuse", "Aftermath", "Paradigm",
+        "Foretell", "Disturb", "Casualty", "Bargain", "Cleave", "Squad", "Plot", "Improvise", "Affinity", "Evoke", "Dash", "Blitz", "Prowl", "Freerunning", "Rebound", "Suspend", "Fuse", "Aftermath", "Paradigm",
     ];
 
     /// <summary>

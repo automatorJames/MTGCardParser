@@ -39,6 +39,7 @@ public sealed partial class Game
         EmergeCast => "with emerge",
         HarmonizeCast => "with harmonize",
         ProwlCast => "with prowl",
+        FreerunningCast => "with freerunning",
         WebSlingingCast => "with web-slinging",
         ImpendingCast => "with impending",
         CleaveCast => "with cleave",
