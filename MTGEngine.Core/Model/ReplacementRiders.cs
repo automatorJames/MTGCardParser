@@ -25,6 +25,17 @@ public static class ReplacementRiders
         for (var i = 1; i < (list ?? abilities).Count; i++)
         {
             var current = list ?? abilities;
+            // "Once during each of your turns, you may cast an instant or sorcery spell from your graveyard. If a spell cast this way
+            // would be put into your graveyard, exile it instead" (Kess): the permanent's own permission keeps standing, and the
+            // rider stands beside it for what it lets be cast (Permissions.HeldRider).
+            if (current[i] is ReplacementAbility { Effect: Replacement standingSaid } && SpellRiderOf(standingSaid) is { } standingRider
+                && current.Take(i).LastOrDefault(x => x is not ActivationLimits) is StaticAbility { Effect: MayPlayFrom { From.Zone: "Graveyard" or "Exile", Duration: null or DuringPhase, Plays: { Count: > 0 } standingPlays } } permits
+                && standingPlays.All(p => p.What is ObjectSelector))
+            {
+                list ??= current.ToList();
+                list[i] = new RiddenAbility(permits, standingRider);
+                continue;
+            }
             var folded = Destination(current[i]) is { } instead ? Countering(current[i - 1], instead.Spell, instead.To)
                 : Rider(current[i]) is { } rider ? WithRider(current[i - 1], rider)
                 : current[i] is ReplacementAbility { Effect: Replacement said } && SpellRiderOf(said) is { } spellRider ? Riding(current[i - 1], spellRider)

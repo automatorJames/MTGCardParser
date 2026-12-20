@@ -80,6 +80,22 @@ public sealed class CastTimingTests
 
     static bool CanCast(Game game, ObjectId card) => game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card);
 
+    [Fact]
+    public void Kess_casts_one_instant_from_the_graveyard_a_turn_and_exiles_it()
+    {
+        var game = Started(new EagerAgent(), new PassiveAgent());
+        Lands(game, "Mountain", "Mountain");
+        Put(game, Cards.Named("Kess, Dissident Mage"), 0);
+        var first = Put(game, Cards.Named("Shock"), 0, Zone.Graveyard);
+        var second = Put(game, Cards.Named("Shock"), 0, Zone.Graveyard);
+        Assert.True(CanCast(game, first));
+
+        Cast(game, first);
+
+        Assert.Equal(Zone.Exile, game.State.Object(first).Zone);
+        Assert.False(CanCast(game, second));
+    }
+
     [Theory]
     [InlineData(Zone.Graveyard, 3)]
     [InlineData(Zone.Hand, 1)]
