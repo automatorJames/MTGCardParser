@@ -48,6 +48,16 @@ public sealed partial class Lowerer
             }
             return new Sequence(steps);
         });
+        // "If you put a counter on a creature this turn": by you (the counters' placer); "if a counter was put on {this} this turn": by anyone.
+        Rule<G.CounterPutThisTurn>((g, ctx) =>
+        {
+            var who = LowerAs<Selector>(g.Who, ctx);
+            if (g.Placer == G.CounterPutBy.YouPut)
+                return who is ObjectSelector onto
+                    ? new Happened(new EffectEvent(new PutCounters(onto, new CounterSpec(null, null))), g.Turn.ToString())
+                    : Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.CounterPutThisTurn));
+            return new Happened(new ObjectEvent(who, [nameof(ObjectEventKind.CountersPut)]), g.Turn.ToString());
+        });
         // "If no creatures died this turn", "if no permanents left the battlefield this turn" (anyone's): the event not having happened.
         Rule<G.NothingHappenedThisTurn>((g, ctx) => new Not(new Happened(g.Event switch
         {
