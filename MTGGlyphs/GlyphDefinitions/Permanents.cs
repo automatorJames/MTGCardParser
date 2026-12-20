@@ -18,7 +18,7 @@ public class Permanents : Glyph
     [Plural]
     public OneOf<PluralKindsAndOr, ManyOf<PluralKind>, PluralKind> Kind { get; set; }
     [Optional]
-    public OneOf<ChosenAspect?, NamedThis> PreNarrowed { get; set; }
+    public OneOf<ChosenAspect?, NamedThis, WithCharacteristicBound> PreNarrowed { get; set; }
     [Optional]
     public OneOf<ControlledBy, OnTheBattlefield, KeywordedControlledBy> Controller { get; set; }
     [Optional]
