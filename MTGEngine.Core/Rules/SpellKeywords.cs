@@ -164,6 +164,12 @@ public sealed partial class Game
         // Replicate: "copy it for each time you paid its replicate cost" (the payments are "Replicated", "Replicated2", …).
         if (spell.CastWith?.Count(x => x.StartsWith("Replicated")) is > 0 and var replicated)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Replicate"), new CopySpell(new Self(), new Fixed(replicated), NewTargets: true)), null, controller);
+        // Demonstrate: "when you cast this spell, you may copy it. if you do, choose an opponent to also copy it. players may choose
+        // new targets for their copies" — with one opponent, that opponent.
+        if (spell.Card.Keywords.Contains("Demonstrate"))
+            yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Demonstrate"), new Optional(new Sequence([
+                new CopySpell(new Self(), new Fixed(1), NewTargets: true),
+                new CopySpell(new Self(), new Fixed(1), NewTargets: true, Controller: new PlayerSelector(PlayerKind.EachOpponent))]), _you)), null, controller);
         for (var cascades = (spell.Card.Keywords.Contains("Cascade") ? 1 : 0) + granted.Count(x => x.Keyword == "Cascade"); cascades > 0; cascades--)
             yield return new PendingTrigger(spell, new TriggeredAbility(new NamedEvent("Cascade"),
                 new KeywordAction([new KeywordInstance("Cascade", Amount: new Fixed(spell.ManaValue - 1))])), null, controller);
