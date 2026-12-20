@@ -168,6 +168,34 @@ public sealed class VotingTests
         Assert.Equal(theirAsks, theirs.YesNos);
     }
 
+    static void Chapter(Game game, string saga, int chapter)
+    {
+        var ctx = new EffectContext(game, P0, null, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
+        Interpreter.Execute(Cards.Named(saga).Abilities.OfType<ChapterAbility>().Single(x => x.Chapters.Contains(chapter)).Effect, ctx);
+    }
+
+    [Fact]
+    public void Vault_11_destroys_the_creature_voted_for_most()
+    {
+        var game = Started(new Votes(), new Votes());
+        var bears = Put(game, "Grizzly Bears", P1);
+
+        Chapter(game, "Vault 11: Voter's Dilemma", 2);
+
+        Assert.Equal(Zone.Graveyard, game.State.Object(bears).Zone);
+    }
+
+    [Fact]
+    public void Vault_11_with_no_votes_has_each_player_draw()
+    {
+        var game = Started(new Votes(), new Votes());
+        var hands = new[] { P0, P1 }.Select(p => game.State.Player(p).Hand.Count).ToArray();
+
+        Chapter(game, "Vault 11: Voter's Dilemma", 3);
+
+        Assert.Equal(hands.Select(x => x + 1), new[] { P0, P1 }.Select(p => game.State.Player(p).Hand.Count));
+    }
+
     [Fact]
     public void Each_sprout_and_harvest_vote_counts()
     {
