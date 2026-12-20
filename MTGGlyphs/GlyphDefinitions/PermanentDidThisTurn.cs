@@ -6,11 +6,14 @@
 [Dependent]
 public class PermanentDidThisTurn : Glyph
 {
-    public override Nib[] Nibs => [Prop(Who), Prop(Event), Prop(UnderYourControl), Prop(Turn)];
+    public override Nib[] Nibs => [Prop(Who), Prop(Event), Prop(UnderYourControl), Prop(UnderAnOpponentsControl), Prop(Turn)];
 
     public Subject Who { get; set; }
     public PastPermanentEvent Event { get; set; }
     [RegexPattern("under your control")]
     public bool UnderYourControl { get; set; }
+    /// <summary>"If a creature entered the battlefield under an opponent's control this turn".</summary>
+    [RegexPattern("under an opponent's control")]
+    public bool UnderAnOpponentsControl { get; set; }
     public TurnSpan Turn { get; set; }
 }
