@@ -140,6 +140,34 @@ public sealed class VotingTests
         Assert.Equal(0, game.State.Battlefield.Count(x => game.State.Object(x.Id) is { Controller: var c, Card.Name: "Treasure" } && c == P0));
     }
 
+    sealed class Asked(params int[] picks) : IDecisionMaker
+    {
+        readonly Votes _votes = new(picks);
+        public int YesNos { get; private set; }
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (decision is YesNo)
+                YesNos++;
+            return _votes.Decide(state, decision);
+        }
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(0, 0)]
+    public void Model_of_unity_lets_an_opponent_who_voted_with_you_scry(int theirVote, int theirAsks)
+    {
+        var theirs = new Asked(theirVote);
+        var game = Started(new Votes(1), theirs);
+        Put(game, "Model of Unity", P0);
+
+        Resolve(game, "Tyrant's Choice");
+        game.ResolveStack();
+
+        Assert.Equal(theirAsks, theirs.YesNos);
+    }
+
     [Fact]
     public void Each_sprout_and_harvest_vote_counts()
     {
