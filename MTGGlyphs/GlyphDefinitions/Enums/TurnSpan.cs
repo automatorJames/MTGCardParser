@@ -16,5 +16,9 @@ public enum TurnSpan
     DuringYourLastTurn,
 
     [RegexPattern("during its controller's last turn")]
-    DuringItsControllersLastTurn
+    DuringItsControllersLastTurn,
+
+    // "if a player attacked you during their last turn": the most recent turn of the player asked about.
+    [RegexPattern("during their last turn")]
+    DuringTheirLastTurn
 }

@@ -46,5 +46,9 @@ public enum TurnEvent
     YouScriedOrSurveilled,
 
     [RegexPattern("a spell was warped")]
-    SpellWasWarped
+    SpellWasWarped,
+
+    // "activate only if you created a token this turn", "if you created a token this turn, draw a card".
+    [RegexPattern("you created a token", "you've created a token", "you created one or more tokens", "you've created one or more tokens")]
+    YouCreatedTokens
 }

@@ -216,8 +216,10 @@ public sealed partial class Lowerer
             var what = LowerAs<Selector>(g.What, ctx);
             if (what is ObjectSelector objects)
                 what = objects with { Quantifier = Quantifier.Count, Count = new Bound(QuantityOf(g.Amount), Comparison.GreaterOrEqual) };
-            var under = g.Event == G.ObjectTurnEvent.EnteredUnderYourControl ? new PlayerSelector(PlayerKind.You) : null;
-            return new Happened(new ObjectEvent(what, [g.Event.ToString()], under), g.Turn.ToString());
+            var under = g.Event is G.ObjectTurnEvent.EnteredUnderYourControl or G.ObjectTurnEvent.DiedUnderYourControl ? new PlayerSelector(PlayerKind.You) : null;
+            // "Two or more creatures died under your control this turn": deaths, of creatures you controlled.
+            var happened = g.Event == G.ObjectTurnEvent.DiedUnderYourControl ? nameof(G.ObjectTurnEvent.Died) : g.Event.ToString();
+            return new Happened(new ObjectEvent(what, [happened], under), g.Turn.ToString());
         });
 
         // Triggers.

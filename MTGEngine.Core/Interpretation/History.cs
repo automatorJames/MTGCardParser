@@ -27,7 +27,7 @@ public static class History
     public static readonly ImmutableHashSet<string> PlayerActions =
     [
         "Cast", "DidntCast", "Discarded", "Drew", "Cycled", "Sacrificed", "GainedLife", "LostLife", "WasDealtDamage", "WasDealtNoncombatDamage", "WasDealtCombatDamage", "AttackedWith", "CompletedADungeon",
-        "Attacked", "Played", "SearchedLibrary", "CardsLeftGraveyard", "WasDealtDamageAmount", "WasDealtCombatDamageAmount", "TappedForMana", "ActivatedLoyaltyAbility",
+        "Attacked", "Played", "SearchedLibrary", "CardsLeftGraveyard", "WasDealtDamageAmount", "WasDealtCombatDamageAmount", "TappedForMana", "ActivatedLoyaltyAbility", "AttackedYou",
     ];
 
     public static readonly ImmutableHashSet<string> ObjectEvents =
@@ -54,7 +54,8 @@ public static class History
     public static bool Supported(Happened happened) =>
         happened is { Span: "ThisWay", Event: PlayerAction { Action: var thisWay } } && ThisWayActions.Contains(thisWay) ||
         happened is { Span: "ThisWay", Event: ObjectEvent { ByController: null, Events: var wayEvents } } && wayEvents.All(ThisWayObjectEvents.Contains) ||
-        (happened.Span is "ThisTurn" or "LastTurn" or "ThisCombat" or "DuringYourLastTurn" or "DuringItsControllersLastTurn" or null || GameSpans.Contains(happened.Span)) && happened.Event switch
+        (happened.Span is "ThisTurn" or "LastTurn" or "ThisCombat" or "DuringYourLastTurn" or "DuringItsControllersLastTurn" or null || GameSpans.Contains(happened.Span)
+            || happened is { Span: "DuringTheirLastTurn", Event: PlayerAction }) && happened.Event switch
         {
             NamedEvent named => NamedEvents.Contains(named.Kind),
             PlayerAction action => PlayerActions.Contains(action.Action) && (!action.FromHand || action.Action is "Cast" or "DidntCast"),
@@ -76,6 +77,10 @@ public static class History
         {
             "LastTurn" => state.LastTurnEventList,
             "DuringYourLastTurn" => state.LastTurnEventsOf(ctx.Controller),
+            // "If a player attacked you during their last turn": each player asked about, in their own most recent turn.
+            "DuringTheirLastTurn" => happened.Event is PlayerAction { Player: var whose }
+                ? (whose is null ? state.PlayersInGame.ToImmutableList() : Resolver.Players(whose, ctx)).SelectMany(state.LastTurnEventsOf).ToImmutableList()
+                : ImmutableList<GameEvent>.Empty,
             "DuringItsControllersLastTurn" => happened.Event is ObjectEvent { Subject: var its } && Subjects(its, ctx).FirstOrDefault() is { } about && state.Object(about) is { } whose ? state.LastTurnEventsOf(whose.Controller) : ImmutableList<GameEvent>.Empty,
             "SinceYourLastUpkeep" => SinceLastUpkeep(state, ctx.Controller),
             "SinceYourLastTurnEnded" => SinceLastTurnEnded(state, ctx.Controller),
@@ -227,6 +232,8 @@ public static class History
                         && Is(spell, Zone.Stack, ignoreOther: happened.Span == "ThisGame" && resolvingId >= 0)
                         && (!action.FromHand || events.OfType<CastOptionsChosen>().Any(o => o.Spell == spell && o.Options.Contains("FromHand")))),
                     "Attacked" => events.OfType<AttackersDeclared>().Count(x => players.Contains(x.Player) && x.Attackers.Count > 0),
+                    // "If a player attacked you during their last turn": a creature declared attacking you (not a planeswalker of yours).
+                    "AttackedYou" => events.OfType<AttackersDeclared>().Count(x => players.Contains(x.Player) && x.Targets is { } at && at.Values.Any(t => t.IsPlayer && t.Player == you)),
                     "Played" => events.OfType<LandPlayed>().Count(x => players.Contains(x.Player) && Is(x.Land, Zone.Battlefield)),
                     "SearchedLibrary" => events.OfType<LibrarySearched>().Count(x => players.Contains(x.Player)),
                     // "Each player who tapped a land for mana this turn": a permanent the filter names, tapped for its mana by that player.
