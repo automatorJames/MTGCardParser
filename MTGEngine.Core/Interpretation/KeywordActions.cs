@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Firebend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple", "ReduceSpeedByOneToMinOne", "TheRingTemptsYou"];
+    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Firebend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple", "ReduceSpeedByOneToMinOne", "TheRingTemptsYou", "TimeTravel"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
     static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
@@ -155,6 +155,20 @@ public static class KeywordActions
                     var chosen = candidates.Count == 1 ? candidates[0] : game.Decide(new ChooseTargets(ctx.Controller, "Bolster", candidates, 1, 1)).FirstOffered(candidates, candidates[0]);
                     if (chosen.IsObject)
                         game.Emit(new CountersChanged(chosen.Object.Value, "+1/+1", amount));
+                    break;
+                }
+                // Time travel: "for each suspended card you own and each permanent you control with a time counter on it, you may add
+                // or remove a time counter" ("time travel three times": that many times). The last counter off a suspended card casts it (Suspend).
+                case "TimeTravel":
+                {
+                    for (var times = keyword.Amount is null ? 1 : amount; times > 0; times--)
+                        foreach (var obj in game.State.InZone(Zone.Exile).Where(x => x.Owner == ctx.Controller && Game.IsSuspended(game.State, x))
+                            .Concat(game.State.Battlefield.Where(x => x.Controller == ctx.Controller && x.CountersOf("time") > 0)).ToList())
+                        {
+                            var choice = game.Decide(new ChooseOne(ctx.Controller, $"Time travel: {obj.Card.Name}", ImmutableList.Create("Add a time counter", "Remove a time counter", "Leave it"))).Index;
+                            if (choice is 0 or 1 && game.State.Object(obj.Id) is { } still && still.ZoneChangeCount == obj.ZoneChangeCount)
+                                game.Emit(new CountersChanged(obj.Id, "time", choice == 0 ? 1 : -1));
+                        }
                     break;
                 }
                 case "Proliferate":

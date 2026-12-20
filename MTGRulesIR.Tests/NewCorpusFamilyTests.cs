@@ -202,6 +202,15 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
     }
 
     [Fact]
+    public void Time_travel_is_a_keyword_action_with_its_reminder()
+    {
+        var line = Only("whenever {this} deals combat damage to a player, time travel. (for each suspended card you own and each permanent you control with a time counter on it, you may add or remove a time counter.)", "Creature");
+
+        var action = Assert.IsType<KeywordAction>(Assert.IsType<TriggeredAbility>(Assert.Single(line.Abilities)).Effect);
+        Assert.Equal("TimeTravel", Assert.Single(action.Actions).Keyword);
+    }
+
+    [Fact]
     public void Convert_is_transform()
     {
         var line = Only("whenever {this} deals combat damage to a player, convert it.", "Artifact");

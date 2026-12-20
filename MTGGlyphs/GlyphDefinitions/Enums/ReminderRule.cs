@@ -46,6 +46,13 @@ public enum ReminderRule
     [RegexPattern("during your turn, this vehicle is also a creature")]
     VehicleIsCreatureDuringYourTurn,
 
+    // Time travel's reminder ("then do it two more times" after "time travel three times").
+    [RegexPattern("for each suspended card you own and each permanent you control with a time counter on it, you may add or remove a time counter")]
+    TimeTravelRule,
+
+    [RegexPattern("then do it (?:one|two) more times?")]
+    DoItMoreTimes,
+
     // More than meets the eye's reminder.
     [RegexPattern(@"you may cast this card converted for (?:\{[^}]+\})+")]
     CastConvertedForCost
