@@ -3703,6 +3703,19 @@ public static class Interpreter
                 return open.Count == 0 ? ctx : Execute(open[game.Rng.Next(open.Count)], ctx);
             }
 
+            // "Each opponent faces a villainous choice — that player sacrifices a creature, or you create a Dalek": each of
+            // them picks, and "they" and "that player" in what they pick are them.
+            case ChoiceOf { Chooser: { } chooserOf, Manner: null } faced:
+            {
+                foreach (var player in Resolver.Players(chooserOf, ctx))
+                {
+                    var own = ctx with { Last = [TargetRef.Of(player)], Acting = player };
+                    var pick = game.Decide(new ChooseOne(player, "Choose one", ChoiceLabels(faced, faced.Options, own)));
+                    ctx = Execute(faced.Options[Math.Clamp(pick.Index, 0, faced.Options.Count - 1)], own);
+                }
+                return ctx;
+            }
+
             case ChoiceOf choice:
             {
                 // Fabricate with the creature gone ("put three +1/+1 counters on it or create three Servos", Marionette Master

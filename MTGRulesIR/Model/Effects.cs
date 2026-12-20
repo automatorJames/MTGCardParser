@@ -329,7 +329,8 @@ public sealed record ChooseModes(string Count, Selector Chooser = null, string U
 
 /// <summary>A choice among effects: riot's "with your choice of a +1/+1 counter or haste".</summary>
 /// <param name="Manner">"AtRandom" where no one chooses ("choose one at random"): one of the options whose condition holds, if any.</param>
-public sealed record ChoiceOf(IReadOnlyList<Effect> Options, string Manner = null) : Effect;
+/// <param name="Chooser">Who chooses when not the controller: "each opponent faces a villainous choice — they lose 5 life, or you draw a card". "They" and "that player" in the options are that player.</param>
+public sealed record ChoiceOf(IReadOnlyList<Effect> Options, string Manner = null, Selector Chooser = null) : Effect;
 
 /// <summary>How a permanent enters the battlefield: tapped, with counters, with an ability, under a condition.</summary>
 /// <param name="NextTime">"The next time one or more enchantment creatures you control enter this turn, each enters with …": once, not for the whole duration.</param>

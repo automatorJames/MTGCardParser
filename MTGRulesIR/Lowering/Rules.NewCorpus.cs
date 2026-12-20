@@ -17,6 +17,28 @@ public sealed partial class Lowerer
         // "Enters with a number of +1/+1 counters on it equal to the amount of mana spent to cast it": counters it enters with, counted after.
         Rule<G.EntersWithNumberOfCounters>((g, ctx) =>
             new PutCounters(null, new CounterSpec(PatternOf(g.Kind), LowerAs<Quantity>(g.Amount, ctx), g.Additional)));
+        // "Each opponent faces a villainous choice — that player sacrifices a creature, or you create a Dalek": the clause's
+        // subject picks one (ChoiceOf's Chooser); each option has its own subject, or none (the controller's).
+        Rule<G.FacesVillainousChoice>((g, ctx) =>
+        {
+            // ("Target creature's owner shuffles it into their library, then faces a villainous choice": with no subject of its
+            // own, the player the sentence was about.)
+            var chooser = ctx.Subject ?? new Reference(null, "that player");
+            Effect Option(G.Subject subject, object predicate)
+            {
+                var previous = ctx.Subject;
+                ctx.Subject = subject is null ? null : LowerAs<Selector>(subject, ctx);
+                try
+                {
+                    return LowerAs<Effect>(predicate, ctx);
+                }
+                finally
+                {
+                    ctx.Subject = previous;
+                }
+            }
+            return new ChoiceOf([Option(g.FirstSubject, g.First), Option(g.SecondSubject, g.Second)], Chooser: chooser);
+        });
         // Walker tokens' reminder text: the token is spelled out where it's created (see PredefinedTokens).
         Rule<G.WalkerReminder>((g, ctx) => null);
         // "Unless you have two or more opponents" (the Battlebond lands): never, two-player, but counted rather than assumed.
