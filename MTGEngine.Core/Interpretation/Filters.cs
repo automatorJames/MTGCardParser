@@ -305,7 +305,7 @@ public static class Filters
             _ => spell.WasCastWith("From" + from),
         };
 
-    public static readonly ImmutableHashSet<string> Designations = ["Equipped", "Fortified", "Enchanted", "Commander", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Harnessed", "Prepared", "Bargained", "Renowned", "Suspected", "Solved", "Warped", "Plotted"];
+    public static readonly ImmutableHashSet<string> Designations = ["RingBearer", "Equipped", "Fortified", "Enchanted", "Commander", "FaceDown", "FaceUp", "Transformed", "Monstrous", "Modified", "Saddled", "Harnessed", "Prepared", "Bargained", "Renowned", "Suspected", "Solved", "Warped", "Plotted"];
 
     public static bool Designated(GameState state, GameObject obj, string designation)
     {
@@ -326,6 +326,8 @@ public static class Filters
             "Transformed" => obj.Transformed,
             "Saddled" => state is not null && obj.Chosen("SaddledTurn") == state.Turn.ToString(),
             "Prepared" => Game.IsPrepared(obj),
+            // Its controller's Ring-bearer (Game.TemptWithRing).
+            "RingBearer" => state is not null && Game.RingLevel(state, obj) > 0,
             "Renowned" => obj.CountersOf("renowned") > 0 || obj.Chosen("Renowned") == "true",
             // A Case that has been solved: recorded on the permanent as it's solved.
             "Solved" => obj.Chosen("Solved") == "true",

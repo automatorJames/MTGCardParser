@@ -137,4 +137,25 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
         Assert.True(line.FullyLowered);
         Assert.Empty(line.Abilities);
     }
+
+    [Fact]
+    public void The_ring_tempting_you_is_an_event_and_the_ring_bearer_a_designation()
+    {
+        var line = Only("whenever the ring tempts you, if you chose a creature other than {this} as your ring-bearer, draw a card.", "Creature");
+
+        var trigger = Assert.IsType<TriggeredAbility>(Assert.Single(line.Abilities));
+        Assert.Equal("RingTemptsYou", Assert.IsType<NamedEvent>(trigger.Trigger).Kind);
+        var notBearer = Assert.IsType<ObjectIs>(trigger.If);
+        Assert.True(notBearer.Negated);
+        Assert.Equal("RingBearer", Assert.Single(notBearer.Aspects).Value);
+    }
+
+    [Fact]
+    public void The_ring_tempts_you_after_an_ability_is_part_of_its_effect()
+    {
+        var line = Only("sacrifice {this}: creatures you control gain indestructible until end of turn. the ring tempts you.", "Creature");
+
+        var effect = Assert.IsType<Sequence>(Assert.IsType<ActivatedAbility>(Assert.Single(line.Abilities)).Effect);
+        Assert.Equal("TheRingTemptsYou", Assert.Single(Assert.IsType<KeywordAction>(effect.Steps[^1]).Actions).Keyword);
+    }
 }

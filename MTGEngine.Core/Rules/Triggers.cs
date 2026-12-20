@@ -594,6 +594,10 @@ public static class Triggers
                 return new Matched(true, TargetRef.Of(castSpell.Controller));
 
             // "Whenever day becomes night or night becomes day": not the first day or night of the game.
+            // "Whenever the ring tempts you", "whenever you choose a creature as your ring-bearer": the trigger's controller tempted.
+            case NamedEvent { Kind: "RingTemptsYou" or "RingBearerChosen" } named when evt is RingTempted tempted && tempted.Player == source.Controller
+                && (named.Kind == "RingTemptsYou" || tempted.Bearer is not null):
+                return new Matched(true, TargetRef.Of(tempted.Player));
             case NamedEvent { Kind: "DayNightChanged" } when evt is DayNightChanged && before.DayNight is not null && before.DayNight != after.DayNight:
                 return new Matched(true);
 

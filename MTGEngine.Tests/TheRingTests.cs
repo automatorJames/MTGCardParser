@@ -115,4 +115,53 @@ public sealed class TheRingTests
         game.TemptWithRing(P0);
         Assert.Equal(2, Characteristics.Of(game.State, game.State.Object(later)).Abilities.Count - game.State.Object(later).Card.Abilities.Count);
     }
+
+    // "Whenever the ring tempts you, if you chose a creature other than gandalf as your ring-bearer, draw a card."
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void Gandalf_draws_when_another_creature_becomes_the_ring_bearer(bool another, int drawn)
+    {
+        var game = Started();
+        var gandalf = Put(game, Cards.Named("Gandalf, Friend of the Shire"), P0);
+        if (another)
+            Put(game, Creature("Hobbit", 1, 1), P0);
+        Settle(game);
+        var hand = game.State.Player(P0).Hand.Count;
+
+        game.TemptWithRing(P0);
+        Settle(game);
+
+        Assert.Equal(another, Game.RingBearerOf(game.State, P0)?.Id != gandalf);
+        Assert.Equal(hand + drawn, game.State.Player(P0).Hand.Count);
+    }
+
+    // "When the ring tempts you, return this card from your graveyard to your hand."
+    [Fact]
+    public void Ringwraiths_return_from_the_graveyard_when_the_ring_tempts()
+    {
+        var game = Started();
+        var wraiths = Put(game, Cards.Named("Ringwraiths"), P0, Zone.Graveyard);
+        Settle(game);
+
+        game.TemptWithRing(P0);
+        Settle(game);
+
+        Assert.Equal(Zone.Hand, game.State.Object(wraiths).Zone);
+    }
+
+    // "Landfall — whenever a land you control enters, if you don't control a ring-bearer, the ring tempts you."
+    [Fact]
+    public void Dunedain_rangers_tempt_only_without_a_ring_bearer()
+    {
+        var game = Started();
+        Put(game, Cards.Named("Dúnedain Rangers"), P0);
+        Put(game, Cards.Basic("Plains"), P0);
+        Settle(game);
+        Assert.Equal(1, game.State.Player(P0).RingTempted);
+
+        Put(game, Cards.Basic("Plains"), P0);
+        Settle(game);
+        Assert.Equal(1, game.State.Player(P0).RingTempted);
+    }
 }

@@ -45,7 +45,7 @@ public sealed partial class Game
 
     /// <summary>
     /// "The Ring tempts you": the Ring gains its next ability, and the player chooses a creature they control as their
-    /// Ring-bearer (their Ring-bearer, if they have one, offered first; then legendary creatures).
+    /// Ring-bearer (their Ring-bearer, if they have one, offered first; then creatures that aren't legendary, as a legend's Ring card often rewards choosing another).
     /// </summary>
     public void TemptWithRing(PlayerId player)
     {
@@ -53,7 +53,7 @@ public sealed partial class Game
             return;
         var current = RingBearerOf(State, player);
         var creatures = State.Battlefield.Where(x => x.Controller == player && Characteristics.Of(State, x).Types.Contains("Creature"))
-            .OrderByDescending(x => x.Id == current?.Id).ThenByDescending(x => x.Card.Supertypes.Contains("Legendary")).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
+            .OrderByDescending(x => x.Id == current?.Id).ThenBy(x => x.Card.Supertypes.Contains("Legendary")).Select(x => TargetRef.Of(x.Id)).ToImmutableList();
         ObjectId? bearer = null;
         if (creatures.Count > 0)
             bearer = Decide(new ChooseTargets(player, "The Ring tempts you: choose your Ring-bearer", creatures, 1, 1)).FirstOffered(creatures, creatures[0]).Object;

@@ -66,4 +66,6 @@ public class GameState : GlyphOneOf
     public OthersAlsoInCombat OthersAlsoInCombat { get; set; }
     public PlayerHadPermanentsEnter PlayerHadPermanentsEnter { get; set; }
     public XThreshold XThreshold { get; set; }
+    public IsYourRingBearer IsYourRingBearer { get; set; }
+    public ControlRingBearer ControlRingBearer { get; set; }
 }

@@ -45,6 +45,13 @@ public sealed partial class Lowerer
                 new ActivationLimits([new Timing(nameof(TimingKind.OnceEachTurn))], ForCasting: true),
             ]);
         });
+        // The Ring: "if you chose a creature other than {this} as your ring-bearer" (so it isn't the Ring-bearer), "if you don't control a
+        // ring-bearer", "as long as {this} is your ring-bearer", "whenever you choose a creature as your ring-bearer".
+        Rule<G.ChoseOtherRingBearer>((g, ctx) => new ObjectIs(new Self(), [RingBearer], Negated: true));
+        Rule<G.IsYourRingBearer>((g, ctx) => new ObjectIs(new Self(), [RingBearer]));
+        Rule<G.ControlRingBearer>((g, ctx) => new Controls(new PlayerSelector(PlayerKind.You),
+            new ObjectSelector(Quantifier.Any, new ObjectFilter(Qualifiers: [new Qualifier(RingBearer.Value, Vocabulary: RingBearer.Vocabulary)])), Negated: g.Dont == true));
+        Rule<G.ChooseRingBearer>((g, ctx) => new NamedEvent(nameof(EventKind.RingBearerChosen)));
         // "Whenever an opponent draws a card except the first one they draw in each of their draw steps" after "when this creature enters and".
         Rule<G.DrawTriggerEvent>((g, ctx) =>
         {
@@ -52,4 +59,7 @@ public sealed partial class Lowerer
             return new EffectEvent(new Draw(player, new Fixed(1), ExceptFirstDraw: g.ExceptFirst is null ? null : true));
         });
     }
+
+    /// <summary>The Ring-bearer, as a permanent's designation (the engine reads it from the player's Ring).</summary>
+    static readonly Term RingBearer = new("RingBearer", "PermanentDesignation");
 }
