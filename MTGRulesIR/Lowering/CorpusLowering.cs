@@ -63,6 +63,11 @@ public sealed class CorpusLowering
     {
         EffectLine { Effect: Sequence { Steps: [Delayed { When: not PhaseEvent and { } when, Effect: { } first }, ..] } split }
             when _opensWithWhen.IsMatch(text ?? "") => new TriggeredAbility(when, new Sequence([first, .. split.Steps.Skip(1)])),
+        // "Whenever you sacrifice a food, target creature you control gets +x/+x …, where x is …": the "where x is" around the trigger.
+        EffectLine { Effect: LetVariable { Effect: Delayed { When: not PhaseEvent and { } letWhen, Effect: { } letEffect } } let }
+            when _opensWithWhen.IsMatch(text ?? "") => new TriggeredAbility(letWhen, let with { Effect = letEffect }),
+        EffectLine { Effect: Delayed { When: not PhaseEvent and { } onlyWhen, Effect: { } onlyEffect } }
+            when _opensWithWhen.IsMatch(text ?? "") => new TriggeredAbility(onlyWhen, onlyEffect),
         FlavorAbility flavor => flavor with { Ability = TriggerSplitByThen(flavor.Ability, text) },
         LabeledAbility labeled => labeled with { Ability = TriggerSplitByThen(labeled.Ability, text) },
         _ => ability,

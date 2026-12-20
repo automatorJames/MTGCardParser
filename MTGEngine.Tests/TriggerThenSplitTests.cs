@@ -18,6 +18,15 @@ public sealed class TriggerThenSplitTests
         Assert.DoesNotContain(Cards.Named(card).Abilities, x => x is EffectLine);
     }
 
+    [Theory]
+    [InlineData("Sierra, Nuka's Biggest Fan")]
+    [InlineData("Curse of Vengeance")]
+    public void A_where_x_is_trigger_is_a_trigger_not_a_line(string card)
+    {
+        Assert.Contains(Cards.Named(card).Abilities, x => x is TriggeredAbility { Effect: LetVariable });
+        Assert.DoesNotContain(Cards.Named(card).Abilities, x => x is EffectLine);
+    }
+
     [Fact]
     public void Champions_from_beyond_scries_then_draws_when_four_attack()
     {
