@@ -17,6 +17,7 @@ public class Amount : GlyphOneOf
     public GreatestAmong Greatest { get; set; }
     public LargestSharedTypeCount LargestSharedType { get; set; }
     public TotalOf Total { get; set; }
+    public RollResult RollResult { get; set; }
     public LifeTotalOf LifeTotal { get; set; }
     public LifeTotalValue? LifeTotalValue { get; set; }
     public ManaSpentAmount ManaSpent { get; set; }

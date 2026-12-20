@@ -241,6 +241,16 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
         Assert.Empty(line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<KeywordAction>());
     }
 
+    [Theory]
+    [InlineData("whenever this creature deals combat damage to a player, roll a d20. draw cards equal to the result.", "Creature")]
+    [InlineData("at the beginning of your upkeep, roll a d4. scry x, where x is the result.", "Enchantment")]
+    public void The_result_is_the_die_roll(string text, string types)
+    {
+        var line = Only(text, types);
+
+        Assert.Contains(line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Special>(), x => x.Kind == "LastDieRoll");
+    }
+
     [Fact]
     public void Convert_is_transform()
     {

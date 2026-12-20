@@ -76,6 +76,8 @@ public sealed partial class Lowerer
         Rule<G.FlavorWordAbility>((g, ctx) => ctx.TextOf(g)?.Split('—')[0].Trim() is "to solve"
             ? LowerAs<Condition>(g.Ability, ctx) is { } solves and not IOpaque ? ToSolve(solves) : new FlavorAbility("to solve", new OpaqueAbility(ctx.TextOf(g.Ability), "ToSolve"))
             : new FlavorAbility(ctx.TextOf(g)?.Split('—')[0].Trim(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)));
+        // "The result": what the die just rolled came up.
+        Rule<G.RollResult>((g, ctx) => new Special("LastDieRoll"));
         Rule<G.WhereXIs>((g, ctx) => new LetVariable(LowerAs<Effect>(g.Effect, ctx), "X", LowerAs<Quantity>(g.Definition, ctx)));
         Rule<G.DurationFirstEffect>((g, ctx) => WithSubject(ctx, g.Subject, () => Lasting(LowerAs<Effect>(g.Predicate, ctx), DurationOf(Lower(g.Duration, ctx)))));
         Rule<G.EffectIfCondition>((g, ctx) => WithSubject(ctx, g.Subject, () => new Conditional(LowerAs<Condition>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx))));
