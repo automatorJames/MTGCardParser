@@ -30,6 +30,8 @@ public enum PermanentEvent
 
     IsPutIntoAGraveyard,
 
+    // "Whenever a creature is exiled from the battlefield" (the older "is put into exile from the battlefield").
+    [RegexPattern("is put into exile from the battlefield", "are put into exile from the battlefield", "is exiled from the battlefield", "are exiled from the battlefield")]
     IsPutIntoExileFromTheBattlefield,
 
     [RegexPattern("is returned to your hand from the battlefield")]
