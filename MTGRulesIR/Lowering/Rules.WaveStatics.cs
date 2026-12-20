@@ -32,6 +32,17 @@ public sealed partial class Lowerer
                     G.AtLeastQuantity atLeast => LowerAs<Quantity>(atLeast.Count, ctx),
                     _ => null,
                 }));
+        // "This creature is enchanted by exactly two auras", "… by three or more auras": the auras attached to it.
+        Rule<G.EnchantedByCount>((g, ctx) =>
+        {
+            var auras = new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term("Aura", "EnchantmentType")], With: [new Related(Relation.AttachedTo, LowerAs<Selector>(g.Holder, ctx))]));
+            return g.Count.GetResolvedValue() switch
+            {
+                G.AtLeastCount atLeast => new CountCondition(auras, Comparison.GreaterOrEqual, LowerAs<Quantity>(atLeast.Count, ctx)),
+                G.Quantity count => new CountCondition(auras, g.Exactly == true ? Comparison.Equal : Comparison.GreaterOrEqual, QuantityOf(count)),
+                _ => (Condition)Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.EnchantedByCount)),
+            };
+        });
         // "Spend this mana only on costs that contain {x}" (ManaPayment.CostWithX).
         Rule<G.SpendOnlyOnXCosts>((g, ctx) => new ManaRestriction("OnlyFor", [new Playable("PayCostWithX", null)]));
         // "Creatures you control and creature cards in your graveyard": both groups as one.

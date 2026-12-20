@@ -76,4 +76,5 @@ public class GameState : GlyphOneOf
     public CountersAmongCondition CountersAmongCondition { get; set; }
     public AttachedCountCondition AttachedCountCondition { get; set; }
     public ControlsSharingCondition ControlsSharingCondition { get; set; }
+    public EnchantedByCount EnchantedByCount { get; set; }
 }
