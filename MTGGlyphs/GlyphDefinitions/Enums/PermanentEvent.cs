@@ -137,7 +137,7 @@ public enum PermanentEvent
     [RegexPattern("deals combat damage to one of your opponents", "deal combat damage to one of your opponents")]
     DealsCombatDamageToOneOfYourOpponents,
 
-    [RegexPattern("deals combat damage to you")]
+    [RegexPattern("deals combat damage to you", "deal combat damage to you")]
     DealsCombatDamageToYou,
 
     [RegexPattern("deals combat damage to enchanted player")]
