@@ -20,6 +20,10 @@ public sealed partial class Lowerer
                     G.AtLeastQuantity atLeast => LowerAs<Quantity>(atLeast.Count, ctx),
                     _ => null,
                 }));
+        // "Spend this mana only on costs that contain {x}" (ManaPayment.CostWithX).
+        Rule<G.SpendOnlyOnXCosts>((g, ctx) => new ManaRestriction("OnlyFor", [new Playable("PayCostWithX", null)]));
+        // "Creatures you control and creature cards in your graveyard": both groups as one.
+        Rule<G.PermanentsAndCards>((g, ctx) => new Union([LowerAs<Selector>(g.Permanents, ctx), LowerAs<Selector>(g.Cards, ctx)]));
         // "Two or more equipment are attached to it": the Auras or Equipment of that kind attached to the permanent.
         Rule<G.AttachedCountCondition>((g, ctx) =>
             new CountCondition(

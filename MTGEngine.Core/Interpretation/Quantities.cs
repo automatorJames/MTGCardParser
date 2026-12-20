@@ -702,7 +702,8 @@ public static class Quantities
             }
             case Extreme extreme:
             {
-                var values = Resolver.Objects(extreme.Among, ctx).Select(ctx.State.Object).Where(x => x is not null).Select(x => Filters.CharacteristicValue(extreme.Characteristic, x, Characteristics.Of(ctx.State, x))).ToList();
+                // "The greatest power among other dragons you control and dragon cards in your graveyard": not this one.
+                var values = Resolver.Objects(extreme.Among, ctx).Where(id => !extreme.Other || id != ctx.Source).Select(ctx.State.Object).Where(x => x is not null).Select(x => Filters.CharacteristicValue(extreme.Characteristic, x, Characteristics.Of(ctx.State, x))).ToList();
                 if (values.Count == 0)
                     return 0;
                 return extreme.Which == "Least" ? values.Min() : values.Max();

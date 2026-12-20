@@ -243,6 +243,10 @@ public sealed record CardDefinition(
                 case StaticAbility { Effect: GrantAbility grant } granting when MakesMana(grant.Ability):
                     list[i] = granting with { Effect = grant with { Ability = list[i] } };
                     continue;
+                // "Strategic coordinator — basic lands you control have '{t}: add {c}{c}. spend this mana only …'": the same, under an ability word.
+                case FlavorAbility { Ability: StaticAbility { Effect: GrantAbility flavoredGrant } flavoredGranting } when MakesMana(flavoredGrant.Ability):
+                    list[i] = flavoredGranting with { Effect = flavoredGrant with { Ability = list[i] } };
+                    continue;
                 case var before when MTGRulesIR.Lowering.NodeWalker.Nodes(before).OfType<TokenSpec>().Any(x => x.Predefined == "Powerstone"):
                     break;
                 default:
