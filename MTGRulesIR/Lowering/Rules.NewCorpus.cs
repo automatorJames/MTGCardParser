@@ -7,6 +7,8 @@ public sealed partial class Lowerer
 {
     void RegisterNewCorpus()
     {
+        // "Creatures with no abilities": neither abilities nor keywords (Filters, AbilityPresence).
+        Rule<G.WithNoAbilities>((g, ctx) => Q("NoAbilities", "AbilityPresence", negated: g.No != true));
         // "The "legend rule" doesn't apply to tokens you control": those permanents are exempt (Game.LegendRule).
         Rule<G.LegendRuleExemption>((g, ctx) => new StaticAbility(new LegendRuleOff(Group(g.Permanents, Quantifier.All, ctx))));
         // "Only if you've been attacked this step" (the Portal fogs): two-player, so an opponent controls an attacking creature.

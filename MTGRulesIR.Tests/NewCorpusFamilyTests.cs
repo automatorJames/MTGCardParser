@@ -169,6 +169,18 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
         Assert.Equal(kind, Assert.Single(Assert.IsType<ObjectSelector>(off.Objects).Filter.Kinds).Value);
     }
 
+    [Theory]
+    [InlineData("creatures you control with no abilities get +1/+1.", false)]
+    [InlineData("creatures you control with abilities get +1/+1.", true)]
+    public void With_no_abilities_is_a_qualifier(string text, bool negated)
+    {
+        var line = Only(text, "Creature");
+
+        var pump = Assert.IsType<Pump>(Assert.IsType<StaticAbility>(Assert.Single(line.Abilities)).Effect);
+        var qualifier = Assert.Single(Assert.IsType<ObjectSelector>(pump.Objects).Filter.Qualifiers);
+        Assert.Equal(("NoAbilities", "AbilityPresence", negated), (qualifier.Quality, qualifier.Vocabulary, qualifier.Negated));
+    }
+
     [Fact]
     public void Convert_is_transform()
     {
