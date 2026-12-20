@@ -141,6 +141,10 @@ public enum PermanentEvent
     [RegexPattern("deals combat damage to enchanted player")]
     DealsCombatDamageToEnchantedPlayer,
 
+    // "Whenever a creature attacks enchanted player": the player the curse is on.
+    [RegexPattern("attacks enchanted player", "attack enchanted player")]
+    AttacksEnchantedPlayer,
+
     [RegexPattern("deals combat damage to a creature")]
     DealsCombatDamageToACreature,
 

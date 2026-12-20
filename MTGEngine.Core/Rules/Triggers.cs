@@ -556,6 +556,8 @@ public static class Triggers
             PlayerSelector { Kind: PlayerKind.You } => player == source.Controller,
             PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } => player != source.Controller,
             PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.AnyPlayer or PlayerKind.Players } => true,
+            // "Whenever enchanted player is attacked": the player the curse is attached to.
+            PlayerSelector { Kind: PlayerKind.EnchantedPlayer } => source.AttachedToPlayer == player,
             // "When the chosen player draws a card": the player chosen as this entered.
             PlayerSelector { Kind: PlayerKind.Chosen } => source.Chosen("Player") is { } picked && int.TryParse(picked, out var number) && new PlayerId(number) == player,
             _ => false,
@@ -711,6 +713,23 @@ public static class Triggers
 
             case PlayerEvent { Event: "Attacks" } attacks when evt is AttackersDeclared { Attackers.Count: > 0 } declared:
                 return new Matched(PlayerIs(attacks.Player, declared.Player, source), TargetRef.Of(declared.Player), Amount: declared.Attackers.Count);
+
+            // "Whenever you attack a player": one or more creatures attack a player; "that player" is the one attacked.
+            case PlayerEvent { Event: "AttacksAPlayer" } attacksPlayer when evt is AttackersDeclared { Attackers.Count: > 0 } declaredAtPlayer:
+            {
+                var attackedPlayer = declaredAtPlayer.Attackers.Select(id => Game.AttackTargetOf(after, after.Object(id))).FirstOrDefault(x => x is { IsPlayer: true });
+                return attackedPlayer is { } defender && PlayerIs(attacksPlayer.Player, declaredAtPlayer.Player, source)
+                    ? new Matched(true, defender, Amount: declaredAtPlayer.Attackers.Count) : null;
+            }
+
+            // "Whenever enchanted player is attacked", "whenever a player attacks enchanted player with one or more creatures":
+            // one or more creatures attack that player; "that player" is the one attacked.
+            case PlayerEvent { Event: "IsAttacked" } isAttacked when evt is AttackersDeclared { Attackers.Count: > 0 } declaredAgainst:
+            {
+                var attacked = declaredAgainst.Attackers.Select(id => Game.AttackTargetOf(after, after.Object(id)))
+                    .FirstOrDefault(x => x is { IsPlayer: true, Player: { } attackedOne } && PlayerIs(isAttacked.Player, attackedOne, source));
+                return attacked is { } victim ? new Matched(true, victim) : null;
+            }
 
             case PlayerEvent { Event: "DiscardsACard" or "CyclesOrDiscardsACard" } discards when evt is Discarded discarded:
                 // One event for each card: "whenever you discard one or more cards, create that many" makes one for each.
@@ -1286,7 +1305,7 @@ public static class Triggers
                     name is "AttacksAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
                 // What each attacker attacks (508.1b): "whenever a creature attacks you", "attacks a player", "attacks a player alone",
                 // "attacks you or a planeswalker you control", "attacks a planeswalker", "attacks a battle".
-                "AttacksYou" or "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" when evt is AttackersDeclared attacking =>
+                "AttacksYou" or "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" or "AttacksEnchantedPlayer" when evt is AttackersDeclared attacking =>
                     name is "AttacksAPlayerAlone" && attacking.Attackers.Count != 1 ? null
                         : AnySubject(trigger, attacking.Attackers.Where(id => AttacksAs(name, id, source, after)), source, after),
                 "Blocks" or "AttacksOrBlocks" or "BlocksOrBecomesBlocked" or "BlocksACreature" when evt is BlockersDeclared blockers =>
@@ -1510,6 +1529,8 @@ public static class Triggers
             "AttacksYou" => at.Player == source.Controller,
             "AttacksAnOpponent" => at.IsPlayer && at.Player != source.Controller,
             "AttacksAPlayer" or "AttacksAPlayerAlone" => at.IsPlayer,
+            // "Whenever a creature attacks enchanted player": the player the curse is attached to.
+            "AttacksEnchantedPlayer" => at.IsPlayer && at.Player == source.AttachedToPlayer,
             "AttacksYouOrAPlaneswalkerYouControl" => at.Player == source.Controller || OfType("Planeswalker", at, after) && after.Object(at.Object.Value).Controller == source.Controller,
             "AttacksAPlaneswalker" => OfType("Planeswalker", at, after),
             "AttacksABattle" => OfType("Battle", at, after),

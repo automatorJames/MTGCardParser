@@ -48,6 +48,14 @@ public enum PlayerEventKind
     [RegexPattern("commits? a crime")]
     CommitsACrime,
 
+    // "Whenever enchanted player is attacked": one or more creatures attack that player.
+    [RegexPattern("is attacked")]
+    IsAttacked,
+
+    // "Whenever you attack a player": one or more of the creatures attack a player (not only planeswalkers or battles).
+    [RegexPattern("attacks? a player")]
+    AttacksAPlayer,
+
     [RegexPattern("attacks?")]
     Attacks,
 

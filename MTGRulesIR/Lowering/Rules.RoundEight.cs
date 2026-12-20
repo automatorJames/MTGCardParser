@@ -120,7 +120,10 @@ public sealed partial class Lowerer
         Rule<G.DamageWouldBeDealt>((g, ctx) =>
             new WouldHappen(null, new DealDamage(null, [new DamagePortion(null, LowerAs<Selector>(g.Recipient, ctx))], Kind: g.Combat ? nameof(G.DamageKind.Combat) : null), g.While is null ? null : LowerAs<Condition>(g.While, ctx)));
         Rule<G.PlayerAttacksWith>((g, ctx) =>
-            new PlayerAction(Player(g.Player), nameof(G.PastPlayerAction.AttackedWith), LowerAs<Selector>(g.Attackers, ctx)));
+            // "Whenever a player attacks enchanted player with one or more creatures": the curse's player is attacked.
+            g.Defender == G.AttackedDefender.EnchantedPlayer && g.Attackers.GetResolvedValue() is G.OneOrMorePermanents
+                ? new PlayerEvent(new PlayerSelector(PlayerKind.EnchantedPlayer), nameof(G.PlayerEventKind.IsAttacked))
+                : new PlayerAction(Player(g.Player), nameof(G.PastPlayerAction.AttackedWith), LowerAs<Selector>(g.Attackers, ctx)));
         Rule<G.NOrMorePermanents>((g, ctx) => Group(g.Permanents, Quantifier.Count, ctx, count: new Bound(QuantityOf(g.Count), Comparison.GreaterOrEqual)));
 
         // Selectors and predicates.

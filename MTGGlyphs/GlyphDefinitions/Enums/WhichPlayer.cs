@@ -43,7 +43,7 @@ public enum WhichPlayer
     [RegexPattern("defending player")]
     DefendingPlayer,
 
-    [RegexPattern("attacking player", "the attacking player")]
+    [RegexPattern("attacking player", "the attacking player", "that attacking player")]
     AttackingPlayer,
 
     [RegexPattern("enchanted player")]
