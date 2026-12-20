@@ -51,6 +51,7 @@ public class GameState : GlyphOneOf
     public PlayerHasDesignation PlayerHasDesignation { get; set; }
     public PlayerIsPoisoned PlayerIsPoisoned { get; set; }
     public PlayerPoisonCount PlayerPoisonCount { get; set; }
+    public PlayerHasCounters PlayerHasCounters { get; set; }
     public CompletedDungeon CompletedDungeon { get; set; }
     public CastByPlayerFrom CastByPlayerFrom { get; set; }
     public CastThisSpellDuring CastThisSpellDuring { get; set; }

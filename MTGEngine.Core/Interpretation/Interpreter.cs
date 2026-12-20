@@ -1385,6 +1385,8 @@ public static class Interpreter
                             game.Emit(new PoisonChanged(on.Player.Value, 1));
                         if (state.Player(on.Player.Value).Energy > 0)
                             game.Emit(new EnergyChanged(on.Player.Value, 1));
+                        foreach (var kind in state.Player(on.Player.Value).Counters?.Where(x => x.Value > 0).Select(x => x.Key).ToList() ?? [])
+                            game.Emit(new PlayerCountersChanged(on.Player.Value, kind, 1));
                     }
                     else if (on.IsObject && state.Object(on.Object.Value) is { Zone: Zone.Battlefield } holder)
                         foreach (var kind in holder.CounterMap.Where(x => x.Value > 0 && !Game.IsMarkerCounter(x.Key)).Select(x => x.Key).ToList())
@@ -1426,6 +1428,9 @@ public static class Interpreter
                             game.Emit(new PoisonChanged(player.Player.Value, count));
                         else if (kind is "energy" or "e")
                             game.Emit(new EnergyChanged(player.Player.Value, count));
+                        // "You get an experience counter", "each opponent gets two rad counters".
+                        else
+                            game.Emit(new PlayerCountersChanged(player.Player.Value, kind, count));
                     return ctx with { Last = players.ToImmutableList() };
                 }
                 var objects = put.Objects is null ? (ctx.Source is { } s ? [s] : []) : Resolver.ForEffect(put.Objects, ctx);
@@ -1457,6 +1462,28 @@ public static class Interpreter
                         game.Emit(new EnergyChanged(player, -energy));
                         lost += energy;
                     }
+                }
+                return ctx with { LastAmount = lost };
+            }
+
+            // "Target player loses all rad counters", "you lose an experience counter": a player's counters of a kind.
+            case RemoveCounters { Counters.Kind: { } playerKind, Objects: PlayerSelector or Reference } playerLoses
+                when Resolver.Targets(playerLoses.Objects, ctx).Where(x => x.IsPlayer).Select(x => x.Player.Value).ToList() is { Count: > 0 } losers:
+            {
+                var lost = 0;
+                foreach (var player in losers)
+                {
+                    var have = game.State.Player(player).CountersOf(playerKind);
+                    var take = Math.Min(have, playerLoses.Counters.Count is Special { Kind: "All" } ? have : Quantities.Evaluate(playerLoses.Counters.Count, ctx) ?? 1);
+                    if (take <= 0)
+                        continue;
+                    game.Emit(playerKind switch
+                    {
+                        "poison" => new PoisonChanged(player, -take),
+                        "energy" or "e" => new EnergyChanged(player, -take),
+                        _ => new PlayerCountersChanged(player, playerKind, -take),
+                    });
+                    lost += take;
                 }
                 return ctx with { LastAmount = lost };
             }

@@ -925,6 +925,7 @@ public sealed partial class Game
             case Step.Main1:
                 foreach (var saga in State.Battlefield.Where(x => x.Controller == active && CopiableCard(x).IsSaga).ToList())
                     Emit(new CountersChanged(saga.Id, "lore", 1));
+                Rads(active);
                 Priority();
                 return;
 
@@ -932,6 +933,30 @@ public sealed partial class Game
                 Priority();
                 return;
         }
+    }
+
+    /// <summary>
+    /// Rad counters: "at the beginning of your precombat main phase, if you have one or more rad counters, mill that many
+    /// cards. For each nonland card milled this way, you lose 1 life and a rad counter."
+    /// </summary>
+    void Rads(PlayerId active)
+    {
+        var rads = State.Player(active).CountersOf("rad");
+        // (Once a turn, in the first main phase: not again in an additional one.)
+        if (rads <= 0 || _turnSteps is not null && _stepIndex > 0 && _turnSteps.Take(_stepIndex).Contains(Step.Main1))
+            return;
+        var nonland = 0;
+        foreach (var id in State.Player(active).Library.Take(MillInstead(active, rads)).ToList())
+        {
+            Emit(new Milled(active, id));
+            if (!State.Object(id).Card.IsLand)
+                nonland++;
+            MoveToZone(id, Zone.Graveyard);
+        }
+        if (nonland == 0)
+            return;
+        ChangeLife(active, -nonland, "lose");
+        Emit(new PlayerCountersChanged(active, "rad", -nonland));
     }
 
     /// <summary>How many lands <paramref name="player"/> may play this turn: one, plus "you may play an additional land on each of your turns" and "… this turn".</summary>

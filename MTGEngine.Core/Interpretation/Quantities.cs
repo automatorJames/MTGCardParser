@@ -121,7 +121,7 @@ public static class Quantities
                 IEnumerable<PlayerId> players = havers is Self
                     ? (ctx.TriggerSubject is { IsPlayer: true } about ? [about.Player.Value] : ctx.Last?.Where(x => x.IsPlayer).Select(x => x.Player.Value) ?? [])
                     : Resolver.Players(havers, ctx);
-                return players.Distinct().Sum(p => kind switch { "poison" => ctx.State.Player(p).Poison, "energy" => ctx.State.Player(p).Energy, _ => 0 });
+                return players.Distinct().Sum(p => ctx.State.Player(p).CountersOf(kind));
             }
             // "For each storage counter removed this way", "the number of aim counters removed this way": what the cost or the step took.
             // "For each +1/+1 counter you've put on creatures under your control this turn": the counters put this turn, on what
@@ -146,7 +146,7 @@ public static class Quantities
                 var on = counters.Filter.With?.OfType<Related>().FirstOrDefault(r => r.Relation == Relation.On)?.To;
                 // "The number of poison counters on that player": a player's counters.
                 if (on is PlayerSelector having)
-                    return Resolver.Players(having, ctx).Distinct().Sum(p => kind switch { "poison" => ctx.State.Player(p).Poison, "energy" => ctx.State.Player(p).Energy, _ => 0 });
+                    return Resolver.Players(having, ctx).Distinct().Sum(p => ctx.State.Player(p).CountersOf(kind));
                 var holders =on is null ? ctx.State.Battlefield.Select(x => x.Id).ToImmutableList() : Resolver.Objects(on, ctx);
                 // (Of a token that died, which has ceased to exist: as it last was.)
                 if (holders.Count == 0 && on is Self && ctx.Source is { } ceased && ctx.State.LastKnownOf(ceased) is not null)
@@ -1193,7 +1193,7 @@ public static class Conditions
                         obj = known;
                     var amount = counters.Counters.Kind is not { } kind
                         ? holder.IsObject ? obj?.CounterMap.Values.Sum() ?? 0 : state.Player(holder.Player.Value).Poison
-                        : holder.IsObject ? obj?.CountersOf(kind) ?? 0 : kind == "poison" ? state.Player(holder.Player.Value).Poison : 0;
+                        : holder.IsObject ? obj?.CountersOf(kind) ?? 0 : state.Player(holder.Player.Value).CountersOf(kind);
                     // "Fewer than three" (Runaway Steam-Kin), "exactly four" (Ayara's Oathsworn), and suffix bounds.
                     var comparison = (counters.Counters.Prefix, counters.Counters.Bound) switch
                     {

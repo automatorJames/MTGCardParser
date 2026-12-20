@@ -161,6 +161,8 @@ public sealed record ExiledWith(ExileLink Link) : GameEvent;
 public sealed record EntryRiderAdded(EntryRider Rider) : GameEvent;
 public sealed record PlayRestricted(PlayRestriction Restriction) : GameEvent;
 public sealed record EnergyChanged(PlayerId Player, int Delta) : GameEvent;
+/// <summary>A player's counters of another kind (experience, rad) changing by <paramref name="Delta"/>.</summary>
+public sealed record PlayerCountersChanged(PlayerId Player, string Kind, int Delta) : GameEvent;
 
 /// <summary>Mutate: a creature merged with the card of a mutating spell (now exiled, the merge noted on it).</summary>
 public sealed record Mutated(ObjectId Object, ObjectId Card) : GameEvent;
@@ -939,6 +941,13 @@ public static class Reducer
                 return state.WithPlayer(state.Player(gained.Player) with { CitysBlessing = true });
             case DesignationGained gained when gained.Designation == "EnduringStory":
                 return state.WithPlayer(state.Player(gained.Player) with { EnduringStory = true });
+            case PlayerCountersChanged changed:
+            {
+                var player = state.Player(changed.Player);
+                var now = Math.Max(0, player.CountersOf(changed.Kind) + changed.Delta);
+                var counters = player.Counters ?? ImmutableDictionary<string, int>.Empty;
+                return state.WithPlayer(player with { Counters = now == 0 ? counters.Remove(changed.Kind) : counters.SetItem(changed.Kind, now) });
+            }
             case EnergyChanged energy:
             {
                 var player = state.Player(energy.Player);

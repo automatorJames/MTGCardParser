@@ -39,6 +39,16 @@ public sealed partial class Lowerer
             }
             return new ChoiceOf([Option(g.FirstSubject, g.First), Option(g.SecondSubject, g.Second)], Chooser: chooser);
         });
+        // "Defending player has a rad counter", "you have three or more experience counters": a player's counters of a kind
+        // ("a" is one or more; the engine's HasCountersCondition reads a player's counters by kind).
+        Rule<G.PlayerHasCounters>((g, ctx) =>
+            new HasCountersCondition(
+                g.Player.GetResolvedValue() is G.WhichPlayer which ? Player(which) : LowerAs<Selector>(g.Player, ctx),
+                new CounterSpec(PatternOf(g.Kind), g.Count.GetResolvedValue() is G.AtLeastCount atLeast
+                    ? new Bound(QuantityOf(atLeast.Count), Comparison.GreaterOrEqual)
+                    : QuantityOf((G.Quantity)g.Count.GetResolvedValue()))));
+        // "Target player loses all rad counters".
+        Rule<G.LosesAllCountersOfKind>((g, ctx) => new RemoveCounters(ctx.Subject ?? Actor(ctx), new CounterSpec(PatternOf(g.Kind), new Special("All"))));
         // Walker tokens' reminder text: the token is spelled out where it's created (see PredefinedTokens).
         Rule<G.WalkerReminder>((g, ctx) => null);
         // "Unless you have two or more opponents" (the Battlebond lands): never, two-player, but counted rather than assumed.
