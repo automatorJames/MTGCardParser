@@ -188,6 +188,10 @@ public static class SelfReferenceRepair
             // "… reveal it, then shuffle and put the card on top": a shuffle between doesn't change what "it" is.
             if (previous is not null && step is ChangeZone { Objects: Self } move && (FindsOtherCards(previous) || found && previous is Shuffle))
                 step = move with { Objects = _thoseCards };
+            // "Whenever {this} deals combat damage to a player, look at the top card of that player's library, then exile it face
+            // down" (Klaw): the card looked at, not this creature.
+            if (previous is not null && step is Exile { Objects: Self } exiling && FindsOtherCards(previous))
+                step = exiling with { Objects = _thoseCards };
             // "Tap that creature and it doesn't untap …", "destroy that creature. it can't be regenerated": "it" is what was just tapped or destroyed.
             if (i > 0 && step is DoesntUntap { Objects: Self } held && steps[i - 1] is Tap { Objects: not (Self or null) } tapped)
                 step = held with { Objects = tapped.Objects };
@@ -245,7 +249,7 @@ public static class SelfReferenceRepair
                 repaired[i] = step;
             }
             found |= FindsOtherCards(steps[i]);
-            exiled |= steps[i] is Exile { Objects: not (Self or null) };
+            exiled |= (repaired?[i] ?? steps[i]) is Exile { Objects: not (Self or null) };
             made = steps[i] is CreateTokens || steps[i] is KeywordAction { Actions: [{ Keyword: "Manifest" or "ManifestDread" or "Amass" }, ..] } || made && steps[i] is not (Reveal or LookAt or SearchLibrary);
         }
         return repaired;

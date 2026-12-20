@@ -193,6 +193,15 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
     }
 
     [Fact]
+    public void Exiling_it_after_looking_at_the_top_card_exiles_that_card()
+    {
+        var line = Only("whenever {this} deals combat damage to a player, look at the top card of that player's library, then exile it face down.", "Creature");
+
+        var steps = Assert.IsType<Sequence>(Assert.IsType<TriggeredAbility>(Assert.Single(line.Abilities)).Effect).Steps;
+        Assert.IsType<ObjectSelector>(Assert.IsType<Exile>(steps[1]).Objects);
+    }
+
+    [Fact]
     public void Convert_is_transform()
     {
         var line = Only("whenever {this} deals combat damage to a player, convert it.", "Artifact");
