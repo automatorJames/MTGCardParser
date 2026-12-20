@@ -52,6 +52,7 @@ public sealed partial class Lowerer
         Rule<G.NothingHappenedThisTurn>((g, ctx) => new Not(new Happened(g.Event switch
         {
             G.NegatedTurnEvent.NoCreaturesDied => new NamedEvent(nameof(G.TurnEvent.CreatureDied)),
+            G.NegatedTurnEvent.NoCreaturesAttacked => new ObjectEvent(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")])), ["Attacked"]),
             _ => new ObjectEvent(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Permanent", "CardType")])), ["LeftTheBattlefield"]),
         }, g.Turn.ToString())));
     }
