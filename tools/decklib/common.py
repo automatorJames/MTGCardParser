@@ -316,14 +316,20 @@ class Fetcher:
             if wait > 0:
                 time.sleep(wait)
             request = urllib.request.Request(url, data=data, headers={"User-Agent": self.agent})
-            for attempt in range(4):
+            for attempt in range(6):
                 try:
                     with urllib.request.urlopen(request, timeout=60) as r:
                         data = r.read()
                     break
                 except urllib.error.HTTPError as e:
-                    if e.code in (429, 500, 502, 503, 504) and attempt < 3:
+                    if e.code in (429, 500, 502, 503, 504) and attempt < 5:
                         time.sleep(10 * (attempt + 1))
+                        continue
+                    raise
+                # A dropped or reset connection (the site closes them now and then on long crawls): wait and try again.
+                except (urllib.error.URLError, ConnectionError, TimeoutError):
+                    if attempt < 5:
+                        time.sleep(30 * (attempt + 1))
                         continue
                     raise
                 finally:
