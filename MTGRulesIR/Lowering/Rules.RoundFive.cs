@@ -146,6 +146,9 @@ public sealed partial class Lowerer
                 g.Period is null ? null : DurationOf(Lower(g.Period, ctx)));
         });
         Rule<G.GetEmblem>((g, ctx) => new CreateEmblem(ctx.Subject ?? Actor(ctx), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)));
+        // "Whenever a player mills a nonland card": a card put into a graveyard from a library.
+        Rule<G.PlayerMillsTrigger>((g, ctx) =>
+            new TriggeredAbility(new ObjectEvent(LowerAs<Selector>(g.Cards, ctx), [nameof(G.CardZoneEvent.PutIntoAGraveyardFromALibrary)]), LowerAs<Effect>(g.Effect, ctx)));
         Rule<G.CardZoneTrigger>((g, ctx) =>
         {
             List<IrNode> rest = [];
