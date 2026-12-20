@@ -39,4 +39,20 @@ public sealed class GoadTests
 
         Assert.Equal(18, game.State.Player(P0).Life);
     }
+
+    [Fact]
+    public void Enchanted_creature_that_is_goaded_attacks()
+    {
+        var game = GameExtensions.Started(Cards.DeckOf("A", (Cards.Basic("Plains"), 30)), Cards.DeckOf("B", (Cards.Basic("Forest"), 30)), new PassiveAgent(), new PassiveAgent(), 0);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        var theirs = Put(game, Cards.Named("Grizzly Bears"), P1);
+        var impetus = Put(game, Cards.Named("Shiny Impetus"), P0);
+        game.Emit(new Attached(impetus, theirs));
+        game.Emit(new SummoningSicknessCleared(P1));
+
+        // Shiny Impetus: enchanted creature gets +2/+2 and is goaded.
+        game.PlayTurn(P1);
+
+        Assert.Equal(16, game.State.Player(P0).Life);
+    }
 }

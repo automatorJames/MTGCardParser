@@ -323,6 +323,16 @@ public sealed class NewCorpusFamilyTests(GrammarFixture fixture)
         Assert.Empty(line.Abilities);
     }
 
+    [Theory]
+    [InlineData("enchanted creature gets +2/+2 and is goaded. (it attacks each combat if able and attacks a player other than you if able.)")]
+    [InlineData("enchanted creature has indestructible and is goaded.")]
+    public void Is_goaded_attacks_each_combat(string text)
+    {
+        var line = Only(text, "Enchantment");
+
+        Assert.Contains(line.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MustCombat>(), x => x.Actions.SequenceEqual(["Attack"]));
+    }
+
     [Fact]
     public void Convert_is_transform()
     {

@@ -129,6 +129,8 @@ public sealed partial class Lowerer
         Rule<G.GetEnergy>((g, ctx) => new GetEnergy(Actor(ctx), Multiply(LowerAs<Quantity>(g.Amount, ctx), g.Multiplier is null ? null : LowerAs<Quantity>(g.Multiplier, ctx))));
         Rule<G.AttacksIfAble>((g, ctx) =>
             new MustCombat(ctx.Subject ?? new Self(), g.OrBlocks ? [g.Action.ToString(), "Block"] : [g.Action.ToString()], g.Period?.ToString()));
+        // "… and is goaded": attacks each combat if able (a player other than you, with two players, there is none).
+        Rule<G.IsGoaded>((g, ctx) => new MustCombat(ctx.Subject ?? new Self(), ["Attack"], null));
         Rule<G.CanAttackAsThough>((g, ctx) =>
             new CanAsThough(
                 ctx.Subject ?? new Self(),
