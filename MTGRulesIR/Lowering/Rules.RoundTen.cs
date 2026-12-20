@@ -326,6 +326,7 @@ public sealed partial class Lowerer
             G.HasPoisonCounters poison => new Satisfying(new HasCountersCondition(who, new CounterSpec("poison", new Bound(QuantityOf(poison.Count.Count), Comparison.GreaterOrEqual)))),
             G.LifeChangedThisTurn life => new Satisfying(new Happened(new PlayerEvent(who, life.Change == G.LifeChange.Gained ? nameof(G.PlayerEventKind.GainsLife) : nameof(G.PlayerEventKind.LosesLife)), life.Turn.ToString())),
             G.PastActionThisTurn past => new Satisfying(new Happened(new PlayerAction(who, past.Action.ToString(), past.What is null ? null : LowerAs<Selector>(past.What, ctx), past.FromHand), past.Turn.ToString())),
+            G.VotedLikeYou voted => new Satisfying(new VotedLikeYou(who, voted.Agreement == G.VoteAgreement.Agreed)),
             G.SearchedThisWay => new Satisfying(new Happened(new PlayerAction(who, nameof(G.PastPlayerAction.SearchedLibrary)), nameof(EventSpan.ThisWay))),
             // "Each opponent who has more cards in hand than you", "who has one or fewer cards in hand".
             G.HoldsHandSize hand when Lower(hand.Size, ctx) is Quantity size => new Satisfying(new HandSize(who, size, Verb: hand.Verb.ToString())),

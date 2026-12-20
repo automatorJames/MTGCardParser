@@ -956,6 +956,13 @@ public static class Conditions
                     var named => Resolver.Objects(named, ctx).Any(id => pool.Any(x => x.Id == id)),
                 };
             }
+            case VotedLikeYou voted:
+            {
+                var votes = state.Votes ?? [];
+                var mine = votes.Where(x => x.Voter == ctx.Controller).Select(x => x.Object?.ToString() ?? x.Choice).ToHashSet();
+                return Resolver.Players(voted.Player, ctx).Any(p => votes.Where(x => x.Voter == p).Select(x => x.Object?.ToString() ?? x.Choice)
+                    .Any(choice => mine.Contains(choice) == voted.Agreed));
+            }
             case HandSize hand:
             {
                 var players = Resolver.Players(hand.Player, ctx);

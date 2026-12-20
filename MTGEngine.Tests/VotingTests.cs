@@ -110,6 +110,21 @@ public sealed class VotingTests
         Assert.Single(new[] { first, second }, x => game.State.Object(x).Zone == Zone.Graveyard);
     }
 
+    [Theory]
+    // I vote torture: their death vote ties it (torture, 4 life) and differs from mine (2 more); a torture vote agrees.
+    [InlineData(0, 14)]
+    [InlineData(1, 16)]
+    public void Grudge_keeper_punishes_an_opponent_who_voted_otherwise(int theirVote, int theirLife)
+    {
+        var game = Started(new Votes(1), new Votes(theirVote));
+        Put(game, "Grudge Keeper", P0);
+
+        Resolve(game, "Tyrant's Choice");
+        game.ResolveStack();
+
+        Assert.Equal(theirLife, game.State.Player(P1).Life);
+    }
+
     [Fact]
     public void Each_sprout_and_harvest_vote_counts()
     {

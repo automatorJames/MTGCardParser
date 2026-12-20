@@ -176,6 +176,9 @@ public sealed record ManaSpent(Quantity Amount, Selector For, string Color = nul
 /// <summary>Whether a player has a designation: "you have the city's blessing".</summary>
 public sealed record HasDesignation(Selector Player, string Designation) : Condition;
 
+/// <summary>"Each opponent who voted for a choice you voted for" (<paramref name="Agreed"/>), "who voted for a choice you didn't vote for": the player's votes in the last vote against the controller's.</summary>
+public sealed record VotedLikeYou(Selector Player, bool Agreed) : Condition;
+
 /// <summary>"A number from 0 to 5 chosen at random": a whole number from <paramref name="Min"/> to <paramref name="Max"/>, chosen as it's read.</summary>
 public sealed record RandomNumber(Quantity Min, Quantity Max) : Quantity;
 

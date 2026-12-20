@@ -12,5 +12,6 @@ public class PlayerRelative : GlyphOneOf
     public LifeChangedThisTurn LifeChanged { get; set; }
     public PastActionThisTurn PastAction { get; set; }
     public SearchedThisWay Searched { get; set; }
+    public VotedLikeYou Voted { get; set; }
     public PlayerResponse? Response { get; set; }
 }

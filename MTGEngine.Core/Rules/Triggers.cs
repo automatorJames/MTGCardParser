@@ -601,6 +601,9 @@ public static class Triggers
             // "Whenever you become the monarch": the trigger's controller took it from someone else or from no one.
             case NamedEvent { Kind: "YouBecomeTheMonarch" } when evt is BecameMonarch crowned && crowned.Player == source.Controller:
                 return new Matched(true, TargetRef.Of(crowned.Player));
+            // "Whenever players finish voting": each vote, once all its votes are cast.
+            case NamedEvent { Kind: "PlayersFinishVoting" } when evt is VotesCast { Votes.Count: > 0 }:
+                return new Matched(true, TargetRef.Of(source.Controller));
             case NamedEvent { Kind: "DayNightChanged" } when evt is DayNightChanged && before.DayNight is not null && before.DayNight != after.DayNight:
                 return new Matched(true);
 
