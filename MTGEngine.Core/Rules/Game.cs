@@ -4898,6 +4898,10 @@ public sealed partial class Game
     /// "If you don't, this land enters tapped" after an "as this land enters, you may reveal …": the rest of the condition
     /// besides not revealing (none, or "and you don't control a dragon"); null when the card has no such line.
     /// </summary>
+    /// <summary>"… If you do, it enters tapped": the land enters tapped when what it offers as it enters is done.</summary>
+    public static bool TappedIfDone(CardDefinition card) =>
+        card.Abilities.OfType<EffectLine>().Any(line => line.Effect is Conditional { Then: EntersBattlefield { Objects: null or Self, States: { } states }, Else: null, If: OutcomeCondition { Result: "Did" } } && states.Contains("Tapped"));
+
     public static IReadOnlyList<Condition> RevealOrTapped(CardDefinition card)
     {
         foreach (var line in card.Abilities.OfType<EffectLine>())
@@ -4993,16 +4997,18 @@ public sealed partial class Game
                 // reveal is offered now, before the land is on the battlefield, as whether it enters tapped turns on it ("… and
                 // you don't control a dragon": the rest of the condition too).
                 // "As this land enters, you may pay 2 life. If you don't, it enters tapped": likewise, the life paid or not.
+                // "As this land enters, you may get two rad counters. If you do, it enters tapped": tapped when it's done instead.
                 case AsEventHappens { When: ObjectEvent { Subject: Self or null, Events: ["Enters" or "EntersTheBattlefield"] }, Effect: Optional offered }
-                    when source.Id == obj.Id && RevealOrTapped(obj.Card) is { } rest:
+                    when source.Id == obj.Id && (RevealOrTapped(obj.Card) is not null || TappedIfDone(obj.Card)):
                 {
+                    var rest = RevealOrTapped(obj.Card);
                     var before = _log.Count;
                     var asking = new EffectContext(this, controller, obj.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                     // "You may behold a jace": only if there's one to behold.
                     var beholdable = offered.Effect is not KeywordAction { Actions: [{ Keyword: "Behold" }], Objects: ObjectSelector beheld } || KeywordActions.Beholdable(beheld, asking).Count > 0;
                     Interpreter.Execute(offered, asking);
                     var done = offered.Effect is Reveal ? _log.Skip(before).Any(x => x is Revealed { Objects.Count: > 0 }) : LastOptionalTaken && beholdable;
-                    if (!done && rest.All(x => Conditions.Evaluate(x, EffectContext.Snapshot(State, controller, obj.Id)) == true))
+                    if (rest is null ? done : !done && rest.All(x => Conditions.Evaluate(x, EffectContext.Snapshot(State, controller, obj.Id)) == true))
                         tapped = true;
                     return;
                 }
