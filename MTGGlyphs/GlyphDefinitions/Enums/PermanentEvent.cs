@@ -30,6 +30,8 @@ public enum PermanentEvent
 
     IsPutIntoAGraveyard,
 
+    // "Whenever a creature is exiled from the battlefield" (the older "is put into exile from the battlefield").
+    [RegexPattern("is put into exile from the battlefield", "are put into exile from the battlefield", "is exiled from the battlefield", "are exiled from the battlefield")]
     IsPutIntoExileFromTheBattlefield,
 
     [RegexPattern("is returned to your hand from the battlefield")]
@@ -135,11 +137,23 @@ public enum PermanentEvent
     [RegexPattern("deals combat damage to one of your opponents", "deal combat damage to one of your opponents")]
     DealsCombatDamageToOneOfYourOpponents,
 
-    [RegexPattern("deals combat damage to you")]
+    [RegexPattern("deals combat damage to you", "deal combat damage to you")]
     DealsCombatDamageToYou,
 
     [RegexPattern("deals combat damage to enchanted player")]
     DealsCombatDamageToEnchantedPlayer,
+
+    // "Whenever this creature attacks the player with the most life or tied for most life" (as dethrone's reminder says).
+    [RegexPattern("attacks the player with the most life or tied for most life")]
+    AttacksThePlayerWithTheMostLife,
+
+    // "Whenever equipped creature attacks the monarch".
+    [RegexPattern("attacks the monarch")]
+    AttacksTheMonarch,
+
+    // "Whenever a creature attacks enchanted player": the player the curse is on.
+    [RegexPattern("attacks enchanted player", "attack enchanted player")]
+    AttacksEnchantedPlayer,
 
     [RegexPattern("deals combat damage to a creature")]
     DealsCombatDamageToACreature,

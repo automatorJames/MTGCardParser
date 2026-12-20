@@ -21,6 +21,9 @@ public enum CardZoneEvent
     [RegexPattern("(is|are) put into your graveyard from your library")]
     PutIntoYourGraveyardFromYourLibrary,
 
+    // "Whenever one or more nonland cards are milled": put into a graveyard from a library, anyone's.
+    [RegexPattern("(is|are) milled")]
+    PutIntoAGraveyardFromALibrary,
     [RegexPattern("(is|are) put into an opponent's graveyard from their library")]
     PutIntoAnOpponentsGraveyardFromTheirLibrary,
 

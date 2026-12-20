@@ -7,5 +7,9 @@ public enum AttackedDefender
     PlayerOrPlaneswalker,
 
     [RegexPattern("a player")]
-    Player
+    Player,
+
+    // "A player attacks enchanted player with one or more creatures": the player the curse is on.
+    [RegexPattern("enchanted player")]
+    EnchantedPlayer
 }

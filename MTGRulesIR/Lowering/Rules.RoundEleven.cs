@@ -54,6 +54,7 @@ public sealed partial class Lowerer
                 G.CopyRepetition.Twice => new Fixed(2),
                 G.CopyRepetition.ThreeTimes => new Fixed(3),
                 G.CopyRepetition.XTimes => new Variable("X"),
+                G.CopyRepetition.ThatManyTimes => new Special("ThatMany"),
                 _ => new Fixed(1),
             }));
         Rule<G.PlaceSeveralCounters>((g, ctx) =>

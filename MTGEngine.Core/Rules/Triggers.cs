@@ -556,6 +556,8 @@ public static class Triggers
             PlayerSelector { Kind: PlayerKind.You } => player == source.Controller,
             PlayerSelector { Kind: PlayerKind.EachOpponent or PlayerKind.AnyOpponent or PlayerKind.YourOpponents } => player != source.Controller,
             PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.AnyPlayer or PlayerKind.Players } => true,
+            // "Whenever enchanted player is attacked": the player the curse is attached to.
+            PlayerSelector { Kind: PlayerKind.EnchantedPlayer } => source.AttachedToPlayer == player,
             // "When the chosen player draws a card": the player chosen as this entered.
             PlayerSelector { Kind: PlayerKind.Chosen } => source.Chosen("Player") is { } picked && int.TryParse(picked, out var number) && new PlayerId(number) == player,
             _ => false,
@@ -712,6 +714,33 @@ public static class Triggers
             case PlayerEvent { Event: "Attacks" } attacks when evt is AttackersDeclared { Attackers.Count: > 0 } declared:
                 return new Matched(PlayerIs(attacks.Player, declared.Player, source), TargetRef.Of(declared.Player), Amount: declared.Attackers.Count);
 
+            // "Whenever you attack a player": one or more creatures attack a player; "that player" is the one attacked.
+            case PlayerEvent { Event: "AttacksAPlayer" } attacksPlayer when evt is AttackersDeclared { Attackers.Count: > 0 } declaredAtPlayer:
+            {
+                var attackedPlayer = declaredAtPlayer.Attackers.Select(id => Game.AttackTargetOf(after, after.Object(id))).FirstOrDefault(x => x is { IsPlayer: true });
+                return attackedPlayer is { } defender && PlayerIs(attacksPlayer.Player, declaredAtPlayer.Player, source)
+                    ? new Matched(true, defender, Amount: declaredAtPlayer.Attackers.Count) : null;
+            }
+
+            // "Whenever a player attacks one of your opponents": one or more creatures attack an opponent of the trigger's
+            // controller; "that opponent" is the one attacked, "that attacking player" whose turn it is.
+            case PlayerEvent { Event: "AttacksOneOfYourOpponents" } attacksOpponent when evt is AttackersDeclared { Attackers.Count: > 0 } declaredAtOpponent:
+            {
+                var attackedOpponent = declaredAtOpponent.Attackers.Select(id => Game.AttackTargetOf(after, after.Object(id)))
+                    .FirstOrDefault(x => x is { IsPlayer: true, Player: { } attackedOne } && attackedOne != source.Controller);
+                return attackedOpponent is { } opponent && PlayerIs(attacksOpponent.Player, declaredAtOpponent.Player, source)
+                    ? new Matched(true, opponent, Amount: declaredAtOpponent.Attackers.Count) : null;
+            }
+
+            // "Whenever enchanted player is attacked", "whenever a player attacks enchanted player with one or more creatures":
+            // one or more creatures attack that player; "that player" is the one attacked.
+            case PlayerEvent { Event: "IsAttacked" } isAttacked when evt is AttackersDeclared { Attackers.Count: > 0 } declaredAgainst:
+            {
+                var attacked = declaredAgainst.Attackers.Select(id => Game.AttackTargetOf(after, after.Object(id)))
+                    .FirstOrDefault(x => x is { IsPlayer: true, Player: { } attackedOne } && PlayerIs(isAttacked.Player, attackedOne, source));
+                return attacked is { } victim ? new Matched(true, victim) : null;
+            }
+
             case PlayerEvent { Event: "DiscardsACard" or "CyclesOrDiscardsACard" } discards when evt is Discarded discarded:
                 // One event for each card: "whenever you discard one or more cards, create that many" makes one for each.
                 return new Matched(PlayerIs(discards.Player, discarded.Player, source) && (discards.Event == "DiscardsACard" || discarded.Card != source.Id), TargetRef.Of(discarded.Player), Bound: discarded.Card, Amount: 1);
@@ -845,8 +874,9 @@ public static class Triggers
                 && (after.Object(dmgSrc) ?? after.LastKnownOf(dmgSrc)) is { } srcSpell:
                 return new Matched(PlayerIs(imodane.Player, srcSpell.Controller, source), TargetRef.Of(srcSpell.Controller), Amount: singleDmg.Amount);
 
+            // "Whenever you scry, … for each card looked at while scrying this way": "that many" is the cards looked at.
             case PlayerEvent { Event: "Scries" } onlyScries when evt is Scryed { Surveil: false } scried:
-                return new Matched(PlayerIs(onlyScries.Player, scried.Player, source), TargetRef.Of(scried.Player));
+                return new Matched(PlayerIs(onlyScries.Player, scried.Player, source), TargetRef.Of(scried.Player), Amount: scried.Top.Count + scried.Bottom.Count);
 
             case PlayerEvent { Event: "PutsCardsOnBottomWhileScrying" } bottomed when evt is Scryed { Surveil: false, Bottom.Count: > 0 } scryBottom:
                 return new Matched(PlayerIs(bottomed.Player, scryBottom.Player, source), TargetRef.Of(scryBottom.Player), Amount: scryBottom.Bottom.Count);
@@ -1286,7 +1316,7 @@ public static class Triggers
                     name is "AttacksAlone" && attackers.Attackers.Count != 1 ? null : AnySubject(trigger, attackers.Attackers, source, after),
                 // What each attacker attacks (508.1b): "whenever a creature attacks you", "attacks a player", "attacks a player alone",
                 // "attacks you or a planeswalker you control", "attacks a planeswalker", "attacks a battle".
-                "AttacksYou" or "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" when evt is AttackersDeclared attacking =>
+                "AttacksYou" or "AttacksAnOpponent" or "AttacksAPlayer" or "AttacksAPlayerAlone" or "AttacksYouOrAPlaneswalkerYouControl" or "AttacksAPlaneswalker" or "AttacksABattle" or "AttacksEnchantedPlayer" or "AttacksThePlayerWithTheMostLife" or "AttacksTheMonarch" when evt is AttackersDeclared attacking =>
                     name is "AttacksAPlayerAlone" && attacking.Attackers.Count != 1 ? null
                         : AnySubject(trigger, attacking.Attackers.Where(id => AttacksAs(name, id, source, after)), source, after),
                 "Blocks" or "AttacksOrBlocks" or "BlocksOrBecomesBlocked" or "BlocksACreature" when evt is BlockersDeclared blockers =>
@@ -1362,8 +1392,9 @@ public static class Triggers
                     Subject(trigger, counteredSpell, source, after, before, judgedIn: Zone.Stack),
                 "Discarded" when evt is Discarded discarded && DiscardedBy(trigger, discarded, source, after) =>
                     Subject(trigger, discarded.Card, source, after, before),
+                // "Whenever one or more +1/+1 counters are put on Lonis, investigate that many times": "that many" is the counters put.
                 "CountersPut" when evt is CountersChanged { Delta: > 0 } put && CountersFit(trigger.Counters, put, after) =>
-                    Subject(trigger, put.Object, source, after, before),
+                    Subject(trigger, put.Object, source, after, before) is { Fires: true } putOn ? putOn with { Amount = putOn.Amount ?? put.Delta } : null,
                 // "Whenever one or more loyalty counters are removed from …": once, for that many; "whenever a +1/+1 counter is
                 // removed from this creature": once for each.
                 "CountersRemoved" when evt is CountersChanged { Delta: < 0 } taken && (trigger.Counters?.Kind is not { } removedKind || removedKind == taken.Kind) =>
@@ -1510,6 +1541,12 @@ public static class Triggers
             "AttacksYou" => at.Player == source.Controller,
             "AttacksAnOpponent" => at.IsPlayer && at.Player != source.Controller,
             "AttacksAPlayer" or "AttacksAPlayerAlone" => at.IsPlayer,
+            // "Whenever a creature attacks enchanted player": the player the curse is attached to.
+            "AttacksEnchantedPlayer" => at.IsPlayer && at.Player == source.AttachedToPlayer,
+            // "Whenever this creature attacks the player with the most life or tied for most life".
+            "AttacksThePlayerWithTheMostLife" => at.Player is { } attacked && after.PlayersInGame.All(p => after.Player(p).Life <= after.Player(attacked).Life),
+            // "Whenever equipped creature attacks the monarch".
+            "AttacksTheMonarch" => at.Player is { } crowned && after.Monarch == crowned,
             "AttacksYouOrAPlaneswalkerYouControl" => at.Player == source.Controller || OfType("Planeswalker", at, after) && after.Object(at.Object.Value).Controller == source.Controller,
             "AttacksAPlaneswalker" => OfType("Planeswalker", at, after),
             "AttacksABattle" => OfType("Battle", at, after),
