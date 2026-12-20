@@ -83,6 +83,13 @@ public sealed class MatchRegistry(DeckCatalog catalog, DuelSettings settings, IH
             match.Close();
     }
 
+    /// <summary>A match closed and its saved record deleted, so a restart doesn't take it up again (a stopped playtest's).</summary>
+    public void Discard(string id)
+    {
+        Remove(id);
+        _store.Delete(id);
+    }
+
     /// <summary>Sends a match's updates to the groups of connections watching each seat ("id:seat") and the match ("id").</summary>
     sealed class HubSink(IHubContext<DuelHub> hub) : IMatchSink
     {

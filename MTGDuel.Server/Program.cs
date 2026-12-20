@@ -47,6 +47,11 @@ builder.Services.AddSingleton(new MTGDuel.Server.Assistant.LocalAgent(new() { Cl
 builder.Services.AddSingleton<MTGDuel.Server.Assistant.AssistantRegistry>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<MTGDuel.Server.Playtest.PlaytestSessions>();
+// The playtest dashboard (#/playtest): runs started and stopped from it, orchestrators' heartbeats, and the counts it shows.
+builder.Services.AddSingleton<MTGDuel.Server.Playtest.PlaytestRuns>();
+builder.Services.AddSingleton<MTGDuel.Server.Playtest.Orchestrators>();
+builder.Services.AddSingleton<MTGDuel.Server.Playtest.PlaytestStats>();
+builder.Services.AddSingleton<MTGDuel.Server.Playtest.AdapterCheck>();
 // The playtest protocol (tools/playtest/PROTOCOL.md): a client with a role is shown its role's tools only, and each tool
 // call's output is counted against the seat's session (what the agents read: GET /api/matches/{id}/playtest/{seat}).
 builder.Services.AddMcpServer().WithHttpTransport().WithTools<MTGDuel.Server.Assistant.DuelAssistantTools>()
@@ -86,19 +91,35 @@ app.Lifetime.ApplicationStarted.Register(() => Task.Run(() =>
     app.Services.GetRequiredService<DeckCatalog>();
     if (registry.Restore() is > 0 and var resumed)
         Console.WriteLine($"Resumed {resumed} match{(resumed == 1 ? "" : "es")} from {settings.MatchesFolder}");
-    // A resumed playtest is played as before: by its external playtester, seeing what its seat may see.
+    // A resumed playtest is played as before: by its external playtester, seeing what its seat may see, with the stops
+    // it was set up with (its session's settings are kept in its folder: lean stops were lost on a resume).
     var assistantRegistry = app.Services.GetRequiredService<MTGDuel.Server.Assistant.AssistantRegistry>();
+    var playtestSessions = app.Services.GetRequiredService<MTGDuel.Server.Playtest.PlaytestSessions>();
     foreach (var resumedMatch in registry.All)
         foreach (var seat in resumedMatch.PlaytestSeats)
         {
             if (resumedMatch.Human(seat) is { } human)
-                human.Stops.Settings = human.Stops.Settings with { AutoPassOwnSpells = false };
+                human.Stops.Settings = MTGDuel.Server.Playtest.PlaytestSessions.StopsFor(human.Stops.Settings, playtestSessions.For(resumedMatch.Id, seat).Settings.Stops);
             assistantRegistry.For(resumedMatch.Id, seat).Playtest("external");
-            app.Services.GetRequiredService<MTGDuel.Server.Playtest.PlaytestSessions>().Watch(resumedMatch, seat);
+            playtestSessions.Watch(resumedMatch, seat);
         }
+    // Playtest runs the restart orphaned: resumed or marked interrupted, their matches stopped (Playtest/PlaytestRuns.cs).
+    var runs = app.Services.GetRequiredService<MTGDuel.Server.Playtest.PlaytestRuns>();
+    runs.SelfUrl = SelfUrl(app);
+    foreach (var line in runs.Recover())
+        Console.WriteLine($"Playtest run {line}");
     // The saved decks' summaries, after the matches are back: building the card pool and checking every deck takes several
     // seconds, which the setup screen's first deck list would otherwise wait for.
     app.Services.GetRequiredService<UserDecks>().All(bots: false);
+    // The deck library too (the playtest runner's first call), so it's ready before anyone asks.
+    try
+    {
+        app.Services.GetRequiredService<DeckLibrary>().Find([], [], playable: true);
+    }
+    catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
+    {
+        Console.WriteLine($"The deck library couldn't be read: {ex.Message}");
+    }
 }));
 app.Lifetime.ApplicationStopping.Register(registry.FlushAll);
 
@@ -220,8 +241,10 @@ app.MapGet("/api/matches", (MatchRegistry matches) => matches.All.Select(x => x.
 // default stops do and after the playtester's own spells; "lean" passes for it on the opponent's turn unless the opponent
 // puts something on the stack it can answer, and after its own spells (fewer decisions, so fewer model calls). stretch:
 // turns per stretch of play (0, the default: the whole game), after which the tools tell the playtester to stop.
+// player, playerModel, playerEffort, auditor, auditorModel, auditorEffort: the agents the runner plays and audits the seat
+// with (their reports say so); run: the runner's run id.
 app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, string mode, string auto, bool? fileInvariants, string stops, int? stretch, MatchRegistry matches,
-    MTGDuel.Server.Assistant.AssistantRegistry assistants, MTGDuel.Server.Playtest.PlaytestSessions sessions) =>
+    MTGDuel.Server.Assistant.AssistantRegistry assistants, MTGDuel.Server.Playtest.PlaytestSessions sessions, HttpRequest request) =>
 {
     MTGDuel.Server.Play.Match match;
     try
@@ -241,9 +264,7 @@ app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, strin
     if (stops is not (null or "full" or "lean"))
         return Results.BadRequest(new { error = "stops is full or lean." });
     if (mode == "external" && match.Human(seat) is { } human)
-        human.Stops.Settings = stops == "lean"
-            ? human.Stops.Settings with { TheirTurn = [], AutoPassOwnSpells = true }
-            : human.Stops.Settings with { AutoPassOwnSpells = false };
+        human.Stops.Settings = MTGDuel.Server.Playtest.PlaytestSessions.StopsFor(human.Stops.Settings, stops ?? "full");
     if (auto is not (null or "trivial" or "off"))
         return Results.BadRequest(new { error = "auto is trivial or off." });
     assistants.For(id, seat).Playtest(mode);
@@ -257,6 +278,14 @@ app.MapPost("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, strin
             session.AutoFileInvariants = file;
         if (stretch is int turns)
             session.StretchTurns = Math.Max(0, turns);
+        MTGDuel.Server.Playtest.PlaytestAgent Agent(string role) => request.Query[role].ToString() is { Length: > 0 } platform
+            ? new(platform, request.Query[role + "Model"].ToString() is { Length: > 0 } m ? m : null, request.Query[role + "Effort"].ToString() is { Length: > 0 } e ? e : null)
+            : null;
+        session.Save(x => x with
+        {
+            Stops = stops ?? "full", Player = Agent("player") ?? x.Player, Auditor = Agent("auditor") ?? x.Auditor,
+            Run = request.Query["run"].ToString() is { Length: > 0 } run ? run : x.Run,
+        });
         sessions.Watch(match, seat);
     }
     return Results.NoContent();
@@ -281,6 +310,10 @@ app.MapGet("/api/matches/{id}/playtest/{seat:int}", (string id, int seat, MatchR
         auto = session.Auto.ToString().ToLowerInvariant(),
         session.AutoFileInvariants,
         session.StretchTurns,
+        session.Settings.Stops,
+        session.Settings.Player,
+        session.Settings.Auditor,
+        session.Settings.Run,
         session.AutoAnswered,
         session.DecisionsShown,
         notes = session.Notes,
@@ -336,9 +369,19 @@ app.MapGet("/api/build", (HttpContext http) =>
     http.Response.Headers.CacheControl = "no-store";
     return new { build };
 });
+MTGDuel.Server.Playtest.Dashboard.Map(app);
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+// The address this server listens on, as a runner it starts should call it.
+static string SelfUrl(WebApplication app)
+{
+    var addresses = app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features
+        .Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()?.Addresses ?? [];
+    var url = addresses.FirstOrDefault(x => x.StartsWith("http://", StringComparison.Ordinal)) ?? addresses.FirstOrDefault();
+    return url?.Replace("://[::]", "://localhost").Replace("://+", "://localhost").Replace("://*", "://localhost").Replace("://0.0.0.0", "://localhost").TrimEnd('/');
+}
 
 static IResult SaveDeck(UserDecks mine, string id, UserDeckInput input)
 {

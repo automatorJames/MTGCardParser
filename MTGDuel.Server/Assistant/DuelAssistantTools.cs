@@ -414,9 +414,24 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
             chat = assistants.Existing(match.Id, seat)?.Transcript(),
         }, Json);
         var source = role == PlaytestProtocol.Audit ? MTGDuel.Server.Audit.GameAuditor.Source : playtesting ? DuelAssistant.PlaytestSource : null;
+        // Who filed it: the agent the runner named for the role (its platform, model and effort), or the duel screen's assistant.
+        var agent = role is null ? null : sessions.Existing(match.Id, seat)?.AgentOf(role);
+        var extra = new JsonObject
+        {
+            ["agent"] = agent is not null ? new JsonObject { ["platform"] = agent.Platform, ["model"] = agent.Model, ["effort"] = agent.Effort, ["role"] = role }
+                : role is null ? new JsonObject { ["platform"] = "claude-code", ["model"] = assistants.Existing(match.Id, seat)?.State().Model, ["role"] = "assistant" } : null,
+        };
+        // An auditor reads the finished game: its report is bound to the log line it cites, not to the game's end.
+        ReportPosition boundTo = null;
+        if (role == PlaytestProtocol.Audit && logIndex is int cited && match.FlushedLog() is { } log && File.Exists(log))
+        {
+            var (_, _, lines) = match.Snapshot(seat);
+            if (lines.LastOrDefault(x => x.Index <= cited) is { } line)
+                boundTo = new ReportPosition(cited, line.Turn, line.Step, cited + 1, BugReports.DecisionsBefore(log, cited));
+        }
         try
         {
-            var saved = match.ReportBug(seat, new BugReportInput(title, words.ToString().TrimEnd(), kind, client), source);
+            var saved = match.ReportBug(seat, new BugReportInput(title, words.ToString().TrimEnd(), kind, client), source, boundTo, extra);
             return $"Filed: {saved.File}";
         }
         catch (ArgumentException ex)
