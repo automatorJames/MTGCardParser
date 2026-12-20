@@ -1078,6 +1078,10 @@ public sealed record CardDefinition(
             // "If you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead": a standing rule under its condition (Game.LifeLostToDamage).
             EffectLine { Effect: Conditional { If: var holds, Then: LifeTotalFloor floor, Else: null } } => new StaticAbility(floor, holds),
             // "Your opponents can't cast spells during your turn": the rule, while it's that turn (Game.RestrictionsOn).
+            // "During each opponent's end step, you may cast spells as though they had flash" (Final-Word Phantom), "during your
+            // turn, you may activate equip abilities any time you could cast an instant" (Forge Anew): the permission while it's that phase.
+            EffectLine { Effect: Lasting { Effect: Optional { Effect: CastAsThoughFlash or ActivateAnyTime, Chooser: null or PlayerSelector { Kind: PlayerKind.You } } permitted, Duration: DuringPhase { Phase: var permittedPhase } } }
+                => new StaticAbility(permitted.Effect, new ItsPhase(permittedPhase)),
             // "Your opponents can't cast spells during your turn", "players can't cast spells during combat" (Basandra).
             EffectLine { Effect: CantPlay { Duration: DuringPhase { Phase: { Phase: "Turn" or "CombatPhase" } phase } } cant } => new StaticAbility(cant with { Duration = null }, new ItsPhase(phase)),
             // "During your turn, your opponents can't cast spells or activate abilities of …", "during combat, players can't cast instant spells or …": likewise.

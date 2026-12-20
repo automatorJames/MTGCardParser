@@ -81,6 +81,21 @@ public sealed class CastTimingTests
     static bool CanCast(Game game, ObjectId card) => game.LegalActions(P0).OfType<CastSpell>().Any(x => x.Card == card);
 
     [Theory]
+    [InlineData(Step.End, true)]
+    [InlineData(Step.Upkeep, false)]
+    public void Final_word_phantom_gives_flash_in_an_opponents_end_step(Step step, bool castable)
+    {
+        var game = Started(new EagerAgent(), new PassiveAgent());
+        Lands(game, "Forest", "Forest");
+        Put(game, Cards.Named("Final-Word Phantom"), 0);
+        var bears = Put(game, Cards.Named("Grizzly Bears"), 0, Zone.Hand);
+        game.Emit(new TurnBegan(2, P1));
+        game.Emit(new StepBegan(step, P0));
+
+        Assert.Equal(castable, CanCast(game, bears));
+    }
+
+    [Theory]
     [InlineData(Step.Main1, true)]
     [InlineData(Step.DeclareAttackers, false)]
     public void Basandra_stops_spells_during_combat(Step step, bool castable)
