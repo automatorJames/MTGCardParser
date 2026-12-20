@@ -374,9 +374,12 @@ public static class Resolver
             case Self:
                 return ctx.Source is { } self && state.Object(self) is not null && self != ctx.BlinkedSource ? [self] : [];
             // "Each permanent with the most votes or tied for most votes".
-            case MostVoted:
+            case MostVoted voted:
             {
                 var tally = (state.Votes ?? []).Where(x => x.Object is not null).GroupBy(x => x.Object.Value).Select(x => (Id: x.Key, Votes: x.Count())).ToList();
+                // "Each creature with one or more votes".
+                if (voted.AnyVotes)
+                    return tally.Select(x => x.Id).ToImmutableList();
                 var most = tally.Select(x => x.Votes).DefaultIfEmpty(0).Max();
                 return most == 0 ? [] : tally.Where(x => x.Votes == most).Select(x => x.Id).ToImmutableList();
             }

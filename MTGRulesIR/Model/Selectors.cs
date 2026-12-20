@@ -8,8 +8,8 @@ public sealed record OpaqueSelector(string Text, string Glyph) : Selector, IOpaq
 /// <summary>The card itself: "{this}", "this creature", "this spell".</summary>
 public sealed record Self : Selector;
 
-/// <summary>"Each permanent with the most votes or tied for most votes": the objects voted for most in the last vote.</summary>
-public sealed record MostVoted : Selector;
+/// <summary>"Each permanent with the most votes or tied for most votes": the objects voted for most in the last vote; with <paramref name="AnyVotes"/>, "each creature with one or more votes".</summary>
+public sealed record MostVoted(bool AnyVotes = false) : Selector;
 
 /// <summary>The card's name in an ability a token was created with ("the number of fade counters on {this}"): the permanent that made the token.</summary>
 public sealed record Creator : Selector;

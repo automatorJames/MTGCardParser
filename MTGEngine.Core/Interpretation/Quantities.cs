@@ -497,6 +497,12 @@ public static class Quantities
             // How many times a squad cost was paid as the permanent was cast ("create that many tokens that are copies of it").
             case Special { Kind: "TimesSquadPaid" }:
                 return ctx.Source is { } squadSource ? ctx.State.Object(squadSource)?.CastWith?.Count(x => x.StartsWith("Squad", StringComparison.Ordinal)) ?? 0 : 0;
+            // "Put that many stun counters on it": the votes it got.
+            case VotesOn on:
+            {
+                var voted = Resolver.Objects(on.Object, ctx);
+                return (ctx.State.Votes ?? []).Count(x => x.Object is { } id && voted.Contains(id));
+            }
             // "Where x is a number from 0 to 5 chosen at random" (read once, as X is let); with no game to draw from, the middle.
             case RandomNumber random when Evaluate(random.Min, ctx) is { } low && Evaluate(random.Max, ctx) is { } high:
                 return high <= low ? low : ctx.Game?.Rng.Next(low, high + 1) ?? (low + high) / 2;

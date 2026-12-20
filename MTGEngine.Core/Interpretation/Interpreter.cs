@@ -3628,6 +3628,14 @@ public static class Interpreter
                 return ctx with { Affected = all, Last = all, Chosen = all };
             }
 
+            // "For each creature with one or more votes, put that many stun counters on it, then tap it": each in turn as "it".
+            case ForEachOf { Count: CountOf { Of: MostVoted voted } } forEachVoted:
+            {
+                foreach (var item in Resolver.Objects(voted, ctx).Select(TargetRef.Of).ToList())
+                    ctx = Execute(forEachVoted.Effect, ctx with { Last = [item], TriggerSubject = item }) with { TriggerSubject = ctx.TriggerSubject };
+                return ctx;
+            }
+
             case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
             {
                 // "For each opponent, …": each player; otherwise each object.

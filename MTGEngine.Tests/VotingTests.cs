@@ -197,6 +197,19 @@ public sealed class VotingTests
     }
 
     [Fact]
+    public void Trap_the_trespassers_stuns_by_votes()
+    {
+        var game = Started(new Votes(), new Votes());
+        var bears = Put(game, "Grizzly Bears", P1);
+
+        Resolve(game, "Trap the Trespassers");
+
+        var trapped = game.State.Object(bears);
+        Assert.True(trapped.Tapped);
+        Assert.Equal(2, trapped.Counters.GetValueOrDefault("stun"));
+    }
+
+    [Fact]
     public void Each_sprout_and_harvest_vote_counts()
     {
         var game = Started(new Votes(0), new Votes(1));

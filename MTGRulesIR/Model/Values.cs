@@ -179,6 +179,9 @@ public sealed record HasDesignation(Selector Player, string Designation) : Condi
 /// <summary>"Each opponent who voted for a choice you voted for" (<paramref name="Agreed"/>), "who voted for a choice you didn't vote for": the player's votes in the last vote against the controller's.</summary>
 public sealed record VotedLikeYou(Selector Player, bool Agreed) : Condition;
 
+/// <summary>"Put that many stun counters on it" after "for each creature with one or more votes": the votes the object got in the last vote.</summary>
+public sealed record VotesOn(Selector Object) : Quantity;
+
 /// <summary>"A number from 0 to 5 chosen at random": a whole number from <paramref name="Min"/> to <paramref name="Max"/>, chosen as it's read.</summary>
 public sealed record RandomNumber(Quantity Min, Quantity Max) : Quantity;
 
