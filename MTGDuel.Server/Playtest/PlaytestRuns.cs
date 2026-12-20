@@ -18,7 +18,7 @@ public sealed record RunSettings(int Games = 1, int Parallel = 1, string Player 
     string Auditor = null, string AuditorModel = null, string AuditorEffort = null, bool NoAudit = false, int? Batch = null, string Stops = "lean", int Stretch = 4,
     bool Resume = true, IReadOnlyList<string> Tags = null);
 
-/// <summary>A game of a run. <see cref="Phase"/>: setup, playing, auditing, done, failed, stopped, interrupted.</summary>
+/// <summary>A game of a run. <see cref="Phase"/>: setup, playing, auditing, done, failed, stopped, interrupted; a bulk audit's games start queued.</summary>
 public sealed record RunGame(int Number, string Match = null, string Mine = null, string Theirs = null, string Phase = "setup", DateTime? StartedUtc = null,
     DateTime? FinishedUtc = null, int Reports = 0, string Error = null)
 {
@@ -26,6 +26,10 @@ public sealed record RunGame(int Number, string Match = null, string Mine = null
 
     [JsonIgnore]
     public bool Active => InFlight.Contains(Phase);
+
+    /// <summary>Not finished: in flight, or waiting its turn in a bulk audit.</summary>
+    [JsonIgnore]
+    public bool Pending => Active || Phase == "queued";
 }
 
 /// <summary>Something that happened to a run, said on the dashboard (a restart it survived or didn't, a stop).</summary>
@@ -35,11 +39,17 @@ public sealed record RunEvent(DateTime AtUtc, string Text);
 /// A playtest run as its state file says: the runner (tools/playtest/playtest.py) writes it as it goes, in the runs folder
 /// (<see cref="DuelSettings.PlaytestRunsFolder"/>), and the server only writes it while no runner is alive (to mark what a
 /// restart or a stop interrupted). <see cref="Status"/>: running, stopping (no more games are started), done, stopped,
-/// interrupted, failed.
+/// interrupted, failed. <see cref="Kind"/>: "play" (null in older files: games played, and audited unless NoAudit) or "audit"
+/// (a bulk audit of games played already: <c>playtest.py audit-run</c>, its games listed by the server as it starts).
 /// </summary>
 public sealed record RunState(string Id, int Pid, string Duel, RunStarter StartedBy, RunSettings Settings, string Status, DateTime StartedUtc, DateTime UpdatedUtc,
-    DateTime? FinishedUtc = null, IReadOnlyList<RunGame> Games = null, IReadOnlyList<RunEvent> Events = null, string Log = null)
+    DateTime? FinishedUtc = null, IReadOnlyList<RunGame> Games = null, IReadOnlyList<RunEvent> Events = null, string Log = null, string Kind = null, string Root = null)
 {
+    public const string AuditKind = "audit";
+
+    [JsonIgnore]
+    public bool IsAudit => Kind == AuditKind;
+
     public static readonly IReadOnlySet<string> Live = new HashSet<string> { "running", "stopping" };
 
     [JsonIgnore]
@@ -170,9 +180,7 @@ public sealed class PlaytestRuns
             throw new InvalidOperationException(problem);
         if (run.Games < 0 || run.Parallel is < 1 or > 16)
             throw new ArgumentException("Games is 0 (until stopped) or more; parallel is 1 to 16.");
-        foreach (var value in new[] { run.Player, run.PlayerModel, run.PlayerEffort, run.Auditor, run.AuditorModel, run.AuditorEffort, run.Stops })
-            if (value is not null && !value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or '[' or ']' or ':' or '/'))
-                throw new ArgumentException($"Not a valid setting: {value}");
+        Validate(run.Player, run.PlayerModel, run.PlayerEffort, run.Auditor, run.AuditorModel, run.AuditorEffort, run.Stops);
         var id = resumeId ?? $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..4]}";
         Directory.CreateDirectory(Folder);
         var log = Path.Combine(Folder, id + ".log");
@@ -217,6 +225,55 @@ public sealed class PlaytestRuns
         }
         return Get(id);
     }
+
+    static void Validate(params string[] values)
+    {
+        foreach (var value in values)
+            if (value is not null && !value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or '[' or ']' or ':' or '/'))
+                throw new ArgumentException($"Not a valid setting: {value}");
+    }
+
+    /// <summary>A game a bulk audit is to audit: its match and decks.</summary>
+    public sealed record AuditTarget(string Match, string Mine, string Theirs);
+
+    /// <summary>
+    /// Starts a bulk audit (<c>playtest.py audit-run</c>): a run of kind "audit" whose games, each queued, are the
+    /// <paramref name="targets"/>, audited <see cref="RunSettings.Parallel"/> at a time with the settings' auditor.
+    /// </summary>
+    public RunState StartAudit(IReadOnlyList<AuditTarget> targets, string auditor, string model, string effort, int parallel, RunStarter by)
+    {
+        var (python, runner, problem) = Runner();
+        if (problem is not null)
+            throw new InvalidOperationException(problem);
+        if (targets.Count == 0)
+            throw new ArgumentException("There are no games to audit.");
+        if (parallel is < 1 or > 8)
+            throw new ArgumentException("Parallel is 1 to 8.");
+        if (string.IsNullOrWhiteSpace(auditor))
+            throw new ArgumentException("Name the auditor's adapter.");
+        Validate(auditor, model, effort);
+        var id = $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-a{Guid.NewGuid().ToString("N")[..3]}";
+        Directory.CreateDirectory(Folder);
+        var log = Path.Combine(Folder, id + ".log");
+        var settingsOf = new RunSettings(Games: targets.Count, Parallel: parallel, Player: null, PlayerEffort: null, Auditor: auditor, AuditorModel: NullIfBlank(model),
+            AuditorEffort: NullIfBlank(effort), Resume: false);
+        var games = targets.Select((x, i) => new RunGame(i + 1, x.Match, x.Mine, x.Theirs, "queued")).ToList();
+        Write(new RunState(id, 0, SelfUrl, by, settingsOf, "running", DateTime.UtcNow, DateTime.UtcNow, Games: games,
+            Events: [new RunEvent(DateTime.UtcNow, $"bulk audit of {targets.Count} game{(targets.Count == 1 ? "" : "s")} started by {Describe(by)}")], Log: log,
+            Kind: RunState.AuditKind, Root: settings.PlaytestsFolder));
+        var start = new ProcessStartInfo(python) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(runner)! };
+        foreach (var arg in new[] { "-I", "-X", "utf8", runner, "audit-run", "--run-id", id, "--runs", Folder, "--root", settings.PlaytestsFolder, "--log", log, "--duel", SelfUrl ?? "http://localhost:5385" })
+            start.ArgumentList.Add(arg);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("The runner didn't start.");
+        lock (_lock)
+        {
+            if (Get(id) is { Pid: 0 } written)
+                Write(written with { Pid = process.Id });
+        }
+        return Get(id);
+    }
+
+    static string NullIfBlank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     static string Describe(RunStarter by) => by.Kind switch
     {
@@ -290,10 +347,11 @@ public sealed class PlaytestRuns
         var lost = 0;
         var games = run.Games.Select(game =>
         {
-            if (!game.Active)
+            if (!game.Pending)
                 return game;
             lost++;
-            if (game.Match is { } match)
+            // A bulk audit's matches were played already: kept, so they can still be audited.
+            if (game.Match is { } match && !run.IsAudit)
                 stopMatch(match);
             return game with { Phase = phase, FinishedUtc = DateTime.UtcNow, Error = why };
         }).ToList();
@@ -340,7 +398,8 @@ public sealed class PlaytestRuns
                 said.Add($"{run.Id}: its runner outlived the restart");
                 continue;
             }
-            var owes = run.Status == "running" && run.Settings?.Resume != false && (run.Settings?.Games is 0 or null || run.Done < run.Settings.Games) && !File.Exists(StopPath(run.Id));
+            // A bulk audit isn't resumed: the finished matches it audits aren't restored by a restart.
+            var owes = !run.IsAudit && run.Status == "running" && run.Settings?.Resume != false && (run.Settings?.Games is 0 or null || run.Done < run.Settings.Games) && !File.Exists(StopPath(run.Id));
             if (owes)
             {
                 Cleanup(run.Id, "interrupted", "the server restarted and the runner was gone");

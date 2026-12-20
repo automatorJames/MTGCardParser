@@ -4,8 +4,6 @@
 .pt-auto { display: flex; align-items: center; gap: 4px; }
 .pt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .pt-grid > .pt-wide { grid-column: 1 / -1; }
-.pt-grid > section:nth-of-type(2) { grid-column: span 1; }
-.pt-grid > section:nth-of-type(3) { grid-column: span 2; }
 .playtest h2 { display: flex; align-items: center; gap: 10px; }
 .pt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .pt-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
@@ -63,3 +61,18 @@ button.pt-danger:hover:not(:disabled) { border-color: var(--bad); }
 .pt-card-link:hover, .pt-card-link:focus { text-decoration-style: solid; outline: none; }
 .pt-card-preview { position: fixed; z-index: 1000; pointer-events: none; border-radius: 12px; overflow: hidden; background: var(--panel); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; }
 .pt-card-preview img { width: 100%; height: 100%; display: block; }
+/* Costs: an estimate (tokens at list prices) is italic and marked ~; a platform-reported one is plain. */
+.pt-est { font-style: italic; color: var(--muted); }
+.pt-audit { font-size: 12px; white-space: nowrap; }
+.pt-audit-audited { color: var(--good); }
+.pt-audit-failed { color: var(--bad); }
+.pt-audit-none, .pt-warn { color: var(--accent); }
+.pt-audit-auditing, .pt-audit-queued, .pt-audit-pending { color: var(--muted); }
+.pt-warn { font-size: 12px; }
+.pt-expand { padding: 0 2px; min-width: 1em; }
+.pt-table tr.pt-games-row > td { padding: 2px 0 10px 24px; background: rgba(255, 255, 255, 0.02); }
+.pt-table tr.pt-past.pt-games-row td, .pt-subtable td { color: inherit; }
+.pt-subtable { font-size: 12px; }
+.pt-error-line { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-form .pt-note { padding-left: 12px; font-size: 11px; margin-bottom: 4px; }
+.pt-audit-line { margin: 6px 0; font-size: 13px; }

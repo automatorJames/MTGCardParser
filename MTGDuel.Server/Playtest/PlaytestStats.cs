@@ -18,10 +18,16 @@ public sealed record BugRow(string File, string Title, string Category, string S
 /// <summary>
 /// A playtest game: a match the AI playtests played (a folder in the playtests folder). From the runner's game.json when it
 /// wrote one (adapters, models, tokens, times), otherwise from the game's log alone (older games, played by sub-agents).
+/// <see cref="AuditStatus"/>: the audit's status as the runner recorded it (ok, error), or null when it wasn't audited;
+/// <see cref="Cost"/>: what its player and auditor cost (<see cref="PlaytestCosts"/>); both only for the runner's games.
 /// </summary>
 public sealed record PlaytestGame(string Match, DateTime FinishedUtc, bool Ended, string Commit, string Run, int? Batch, string Player, string PlayerModel, string PlayerEffort,
     string Auditor, string AuditorModel, string AuditorEffort, double? PlayMinutes, double? AuditMinutes, long? PlayTokens, long? AuditTokens, long? ToolChars,
-    double? CostUsd, string Mine, string Theirs);
+    double? CostUsd, string Mine, string Theirs, DateTime? StartedUtc = null, string AuditStatus = null, GameCost Cost = null)
+{
+    /// <summary>Whether its audit finished (false: never audited, or the audit failed or was cut short).</summary>
+    public bool Audited => AuditStatus == "ok";
+}
 
 /// <summary>A bucket of the bugs-per-game trend: the games finished in it and the reports they produced, by who filed them.</summary>
 public sealed record TrendBucket(string Label, DateTime StartUtc, DateTime EndUtc, int Games, int Playtest, int Audit, int Invariant, IReadOnlyList<string> Commits);
@@ -111,21 +117,71 @@ public sealed partial class PlaytestStats(DuelSettings settings)
         }
     }
 
-    /// <summary>The runner's game.json of a match, if it wrote one.</summary>
-    static JsonElement? Manifest(string folder)
+    readonly ConcurrentDictionary<string, (DateTime Written, long Length, JsonElement? Manifest)> _manifests = new();
+
+    /// <summary>The runner's game.json of a match, if it wrote one (read again only when it changes).</summary>
+    JsonElement? Manifest(string folder)
     {
         var path = Path.Combine(folder, "game.json");
-        if (!File.Exists(path))
+        var info = new FileInfo(path);
+        if (!info.Exists)
             return null;
+        if (_manifests.TryGetValue(path, out var cached) && cached.Written == info.LastWriteTimeUtc && cached.Length == info.Length)
+            return cached.Manifest;
+        JsonElement? manifest = null;
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(path));
-            return document.RootElement.Clone();
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var document = JsonDocument.Parse(stream);
+            manifest = document.RootElement.Clone();
         }
         catch (Exception ex) when (ex is JsonException or IOException)
         {
-            return null;
         }
+        _manifests[path] = (info.LastWriteTimeUtc, info.Length, manifest);
+        return manifest;
+    }
+
+    /// <summary>
+    /// The runner's games (those with a game.json), by match, without reading the game logs: what the dashboard shows of
+    /// each game of a run (its cost and whether it was audited) every few seconds.
+    /// </summary>
+    public IReadOnlyDictionary<string, PlaytestGame> RunnerGames()
+    {
+        var folder = settings.PlaytestsFolder;
+        var games = new Dictionary<string, PlaytestGame>();
+        if (!Directory.Exists(folder))
+            return games;
+        foreach (var game in Directory.EnumerateDirectories(folder))
+            if (Manifest(game) is { } manifest && FromManifest(Path.GetFileName(game), manifest, null) is { } read)
+                games[read.Match] = read;
+        return games;
+    }
+
+    /// <summary>A game from its game.json (null if the runner hadn't finished with it).</summary>
+    static PlaytestGame FromManifest(string match, JsonElement manifest, LogFacts facts)
+    {
+        static DateTime? Date(JsonElement e, string name) => Obj(e, name) is { ValueKind: JsonValueKind.String } f && f.TryGetDateTime(out var at) ? at.ToUniversalTime() : null;
+        if (Date(manifest, "finishedUtc") is not { } finished)
+            return null;
+        var started = Date(manifest, "startedUtc");
+        var play = Obj(manifest, "play");
+        var audit = Obj(manifest, "audit");
+        static double? Minutes(JsonElement usage) => Obj(usage, "seconds") is { ValueKind: JsonValueKind.Number } s ? s.GetDouble() / 60 : null;
+        long? chars = Obj(Obj(manifest, "server"), "tools") is { ValueKind: JsonValueKind.Object } tools
+            ? tools.EnumerateObject().Sum(x => Obj(x.Value, "chars") is { ValueKind: JsonValueKind.Number } n ? n.GetInt64() : 0) : null;
+        // The play is priced at the hour it started; the audit at the hour it ended (it ran last).
+        var playCost = PlaytestCosts.Of(play, Str(manifest, "playerModel"), started ?? finished);
+        var auditCost = PlaytestCosts.Of(audit, Str(manifest, "auditorModel"), finished);
+        var cost = new GameCost(playCost, auditCost, Cost.Sum(playCost, auditCost), PlaytestCosts.Tokens(play), PlaytestCosts.Tokens(audit),
+            Str(play, "model") ?? Str(manifest, "playerModel"), Str(audit, "model") ?? Str(manifest, "auditorModel"));
+        var reported = Obj(play, "costUsd") is { ValueKind: JsonValueKind.Number } || Obj(audit, "costUsd") is { ValueKind: JsonValueKind.Number };
+        return new PlaytestGame(match, finished, facts?.Ended ?? false, facts?.Commit, Str(manifest, "run"),
+            Obj(manifest, "batch") is { ValueKind: JsonValueKind.Number } b ? b.GetInt32() : null,
+            Str(manifest, "player"), Str(manifest, "playerModel"), Str(manifest, "playerEffort"), Str(manifest, "auditor"), Str(manifest, "auditorModel"),
+            Str(manifest, "auditorEffort"), Minutes(play), Minutes(audit), PlaytestCosts.Tokens(play), PlaytestCosts.Tokens(audit), chars,
+            reported ? cost.Total?.Usd : null, Str(manifest, "mine"), Str(manifest, "theirs"), started,
+            audit.ValueKind == JsonValueKind.Object ? Str(audit, "status") ?? "ok" : null, cost);
     }
 
     [GeneratedRegex(@"^\d{8}-\d{6}-(?<match>[0-9a-f]+)-g\d+\.jsonl$")]
@@ -183,22 +239,8 @@ public sealed partial class PlaytestStats(DuelSettings settings)
             var facts = log is null ? null : Facts(log);
             if (Manifest(game) is { } manifest)
             {
-                var finished = Obj(manifest, "finishedUtc") is { ValueKind: JsonValueKind.String } f && f.TryGetDateTime(out var at) ? at.ToUniversalTime() : (DateTime?)null;
-                if (finished is null)
-                    continue;
-                var play = Obj(manifest, "play");
-                var audit = Obj(manifest, "audit");
-                static long? Tokens(JsonElement usage) => usage.ValueKind != JsonValueKind.Object ? null
-                    : new[] { "inputTokens", "cacheReadTokens", "cacheWriteTokens", "outputTokens" }.Sum(k => Obj(usage, k) is { ValueKind: JsonValueKind.Number } n ? n.GetInt64() : 0);
-                static double? Minutes(JsonElement usage) => Obj(usage, "seconds") is { ValueKind: JsonValueKind.Number } s ? s.GetDouble() / 60 : null;
-                static double? Cost(JsonElement usage) => Obj(usage, "costUsd") is { ValueKind: JsonValueKind.Number } c ? c.GetDouble() : null;
-                long? chars = Obj(Obj(manifest, "server"), "tools") is { ValueKind: JsonValueKind.Object } tools
-                    ? tools.EnumerateObject().Sum(x => Obj(x.Value, "chars") is { ValueKind: JsonValueKind.Number } n ? n.GetInt64() : 0) : null;
-                var cost = Cost(play) is null && Cost(audit) is null ? (double?)null : (Cost(play) ?? 0) + (Cost(audit) ?? 0);
-                games.Add(new PlaytestGame(match, finished.Value, facts?.Ended ?? false, facts?.Commit, Str(manifest, "run"),
-                    Obj(manifest, "batch") is { ValueKind: JsonValueKind.Number } b ? b.GetInt32() : null,
-                    Str(manifest, "player"), Str(manifest, "playerModel"), Str(manifest, "playerEffort"), Str(manifest, "auditor"), Str(manifest, "auditorModel"),
-                    Str(manifest, "auditorEffort"), Minutes(play), Minutes(audit), Tokens(play), Tokens(audit), chars, cost, Str(manifest, "mine"), Str(manifest, "theirs")));
+                if (FromManifest(match, manifest, facts) is { } read)
+                    games.Add(read);
             }
             else if (facts is { Ended: true })
                 games.Add(new PlaytestGame(match, File.GetLastWriteTimeUtc(log), true, facts.Commit, null, null, null, null, null, null, null, null, null, null, null, null, null,
@@ -344,22 +386,25 @@ public sealed partial class PlaytestStats(DuelSettings settings)
         }
     }
 
-    /// <summary>Per player and per auditor (adapter and model): games, minutes and tokens a game, tool output, cost, and reports a game.</summary>
+    /// <summary>Per player and per auditor (adapter and model): games, minutes and tokens a game, tool output, cost a game (reported or estimated), and reports a game.</summary>
     public static IReadOnlyList<object> Agents(IReadOnlyList<PlaytestGame> games, IReadOnlyList<JsonReport> reports)
     {
         var byMatch = reports.Where(x => x.MatchId is not null).ToLookup(x => x.MatchId);
+        // A cost a game: over the games whose cost is known (reported or estimated).
+        static double? AvgCost(IEnumerable<Cost> costs) => costs.Where(x => x is not null).Select(x => x.Usd).DefaultIfEmpty(double.NaN).Average() is var a && double.IsNaN(a) ? null : Math.Round(a, 4);
         static double? Avg(IEnumerable<double?> values) => values.Where(x => x is not null).Select(x => x!.Value).DefaultIfEmpty(double.NaN).Average() is var a && double.IsNaN(a) ? null : Math.Round(a, 1);
         var players = games.Where(x => x.Player is not null).GroupBy(x => (x.Player, Model: x.PlayerModel ?? "default", Effort: x.PlayerEffort ?? "default")).Select(g => (object)new
         {
             role = "player", adapter = g.Key.Player, model = g.Key.Model, effort = g.Key.Effort, games = g.Count(), ended = g.Count(x => x.Ended),
             minutes = Avg(g.Select(x => x.PlayMinutes)), tokens = Avg(g.Select(x => (double?)x.PlayTokens)), toolChars = Avg(g.Select(x => (double?)x.ToolChars)),
-            costUsd = Avg(g.Select(x => x.CostUsd)),
+            costUsd = AvgCost(g.Select(x => x.Cost?.Play)), costEstimated = g.Any(x => x.Cost?.Play is { Estimated: true }),
             reportsPerGame = Math.Round(g.Sum(x => byMatch[x.Match].Count(r => r.Source is Assistant.DuelAssistant.PlaytestSource or Audit.GameAuditor.Source)) / (double)g.Count(), 2),
         });
         var auditors = games.Where(x => x.Auditor is not null).GroupBy(x => (x.Auditor, Model: x.AuditorModel ?? "default", Effort: x.AuditorEffort ?? "default")).Select(g => (object)new
         {
             role = "auditor", adapter = g.Key.Auditor, model = g.Key.Model, effort = g.Key.Effort, games = g.Count(), ended = g.Count(x => x.Ended),
-            minutes = Avg(g.Select(x => x.AuditMinutes)), tokens = Avg(g.Select(x => (double?)x.AuditTokens)), toolChars = (double?)null, costUsd = (double?)null,
+            minutes = Avg(g.Select(x => x.AuditMinutes)), tokens = Avg(g.Select(x => (double?)x.AuditTokens)), toolChars = (double?)null,
+            costUsd = AvgCost(g.Select(x => x.Cost?.Audit)), costEstimated = g.Any(x => x.Cost?.Audit is { Estimated: true }),
             reportsPerGame = Math.Round(g.Sum(x => byMatch[x.Match].Count(r => r.Source == Audit.GameAuditor.Source)) / (double)g.Count(), 2),
         });
         return players.Concat(auditors).ToList();

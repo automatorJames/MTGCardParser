@@ -58,7 +58,8 @@ class Result:
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
     output_tokens: int = 0
-    cost_usd: float = None
+    cost_usd: float = None     # what the platform said it cost (None: it didn't say; the dashboard estimates from the tokens)
+    model: str = None          # the model the platform says it ran on, when it says (Claude Code's modelUsage)
     turns: int = 0
     seconds: float = 0
     error: str = None
@@ -72,6 +73,13 @@ CLI_HINT = ("The duel tools are commands in your working folder: run `./duel hel
             "`./duel decide 12 index=3`, `./duel decide 14 picks=0,2`, `./duel note \"text\" logIndex=345`. One command per shell call; "
             "`./duel help TOOL` shows a tool's arguments.")
 
+# DeepSeek's reasoning efforts (api-docs.deepseek.com/guides/thinking_mode, December 2026): the OpenAI format's
+# reasoning_effort and the Anthropic format's output_config.effort both take low, high and max, and high is the default.
+# Other names are accepted but mapped onto those three: minimal → low, medium → high, xhigh → high, ultra → max. So
+# "medium" is left out on purpose: it would run exactly as "high".
+DEEPSEEK_EFFORTS = ["low", "high", "max"]
+DEEPSEEK_EFFORT_NOTE = "DeepSeek has three efforts: low, high (its default) and max. It takes medium and xhigh too, but runs them as high."
+
 
 class Adapter:
     name = "?"
@@ -79,6 +87,8 @@ class Adapter:
     # What the dashboard suggests for this adapter (any model the platform takes can be typed in).
     models = []
     efforts = ["low", "medium", "high"]
+    # A word on the efforts, shown beside the dashboard's effort choice (None: nothing to say).
+    effort_note = None
 
     def available(self):
         return True, None
@@ -207,6 +217,10 @@ class ClaudeCodeAdapter(Adapter):
         result.cache_write_tokens = usage.get("cache_creation_input_tokens") or 0
         result.output_tokens = usage.get("output_tokens") or 0
         result.cost_usd = data.get("total_cost_usd") if self.prices_known else None
+        # modelUsage: the models used, each with its tokens and cost; the main one is the one that cost (or wrote) most.
+        used = data.get("modelUsage") or {}
+        if isinstance(used, dict) and used:
+            result.model = max(used, key=lambda m: ((used[m] or {}).get("costUSD") or 0, (used[m] or {}).get("outputTokens") or 0))
         result.turns = data.get("num_turns") or 0
         if code != 0 or data.get("is_error"):
             result.status, result.error = "error", (data.get("subtype") or "") + " " + (err.strip()[-500:] or out.strip()[-500:])
@@ -353,7 +367,8 @@ class OpenAiCompatibleAdapter(Adapter):
     """
     name = "openai"
     models = ["deepseek-flash", "deepseek-v4-pro"]
-    efforts = ["low", "high", "max"]
+    efforts = DEEPSEEK_EFFORTS
+    effort_note = DEEPSEEK_EFFORT_NOTE
 
     def __init__(self, base=None, key_env=None, default_model=None, name=None):
         self.name = name or self.name
@@ -475,7 +490,9 @@ class DeepSeekAdapter(ClaudeCodeAdapter):
     """
     name = "deepseek"
     models = ["deepseek-flash", "deepseek-v4-pro"]
-    efforts = ["low", "high", "max"]
+    # Claude Code passes --effort on as the Anthropic format's output_config.effort, which DeepSeek maps the same way.
+    efforts = DEEPSEEK_EFFORTS
+    effort_note = DEEPSEEK_EFFORT_NOTE
     prices_known = False
 
     def available(self):

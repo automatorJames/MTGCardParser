@@ -14,12 +14,22 @@ interface RunSettings {
   auditor?: string | null; auditorModel?: string | null; auditorEffort?: string | null; noAudit: boolean; batch?: number | null
   stops: string; stretch: number; resume: boolean
 }
-interface RunGame { number: number; match?: string | null; mine?: string | null; theirs?: string | null; phase: string; startedUtc?: string; finishedUtc?: string | null; reports: number; error?: string | null }
+/** A cost in dollars: as the platform reported it, or estimated from the tokens at list prices. */
+interface Cost { usd: number; estimated: boolean }
+interface GameCost { play?: Cost | null; audit?: Cost | null; total?: Cost | null; playTokens?: number | null; auditTokens?: number | null; playModel?: string | null; auditModel?: string | null }
+/** audited, failed, none (played without one), auditing, queued, pending (its run audits it once played), or null (never finished). */
+type AuditState = 'audited' | 'failed' | 'none' | 'auditing' | 'queued' | 'pending' | null
+interface RunGame {
+  number: number; match?: string | null; mine?: string | null; theirs?: string | null; phase: string; startedUtc?: string; finishedUtc?: string | null; reports: number; error?: string | null
+  audit?: AuditState; cost?: GameCost | null
+}
 interface RunEvent { atUtc: string; text: string }
 interface Run {
-  id: string; status: string; startedBy: Starter; settings: RunSettings; startedUtc: string; updatedUtc: string; finishedUtc?: string | null
-  pid: number; alive: boolean; done: number; failed: number; lost: number; active: number; reports: number; games: RunGame[]; events: RunEvent[]
+  id: string; kind?: string | null; status: string; startedBy: Starter; settings: RunSettings; startedUtc: string; updatedUtc: string; finishedUtc?: string | null
+  pid: number; alive: boolean; done: number; failed: number; lost: number; active: number; queued: number; reports: number; games: RunGame[]; events: RunEvent[]
+  cost?: Cost | null; audited: number; unaudited: number
 }
+interface Audits { auditable: number; gone: number; running: number; games: { match: string; mine?: string | null; theirs?: string | null; finishedUtc: string; run?: string | null; failed: boolean }[] }
 interface LiveGame {
   match?: string | null; run?: string | null; number?: number | null; phase: string; startedUtc?: string | null; matchPhase?: string | null; turn?: number | null
   step?: string | null; activeSeat?: number | null; activeName?: string | null; stepSinceUtc?: string | null; lastDecisionUtc?: string | null
@@ -27,15 +37,15 @@ interface LiveGame {
   notes?: number | null; decisions?: number | null; invariants?: number | null; log?: string | null
 }
 interface Orchestrator { name: string; platform?: string | null; model?: string | null; activity?: string | null; firstSeenUtc: string; lastSeenUtc: string; staleAfterSeconds: number; signedOffUtc?: string | null; state: string; recent?: RunEvent[] }
-interface AdapterInfo { name: string; available: boolean; why?: string | null; models: string[]; efforts: string[]; defaultModel?: string | null }
+interface AdapterInfo { name: string; available: boolean; why?: string | null; models: string[]; efforts: string[]; defaultModel?: string | null; effortNote?: string | null }
 interface DashboardData {
-  nowUtc: string; engine: string; orchestrators: Orchestrator[]; runs: Run[]; live: LiveGame[]
+  nowUtc: string; engine: string; orchestrators: Orchestrator[]; runs: Run[]; live: LiveGame[]; audits?: Audits | null
   adapters: AdapterInfo[]; adaptersProblem?: string | null; adaptersCheckedUtc?: string | null; runnerProblem?: string | null
 }
 interface Bug { file: string; title: string; category: string; status: string; source?: string | null; createdUtc: string; matchId?: string | null; turn: number; cards: string[]; agent: string; summary: string; logCopy?: string | null }
 interface Bucket { label: string; startUtc: string; endUtc: string; games: number; playtest: number; audit: number; invariant: number; commits: string[] }
 interface RoundMark { round: number; commit: string; atUtc: string }
-interface AgentRow { role: string; adapter: string; model: string; effort: string; games: number; ended: number; minutes?: number | null; tokens?: number | null; toolChars?: number | null; costUsd?: number | null; reportsPerGame: number }
+interface AgentRow { role: string; adapter: string; model: string; effort: string; games: number; ended: number; minutes?: number | null; tokens?: number | null; toolChars?: number | null; costUsd?: number | null; costEstimated?: boolean; reportsPerGame: number }
 interface Stats {
   range: string; trend: Bucket[]; rounds: RoundMark[]
   totals: { games: number; gamesEnded: number; gamesAllTime: number; playtest: number; audit: number; invariant: number; bugsPerGame?: number | null; filed: number; filedByHumans: number; botReports: number; open: number; reopened: number; closedInRange: number; addressedAllTime: number; notABugAllTime: number }
@@ -77,6 +87,41 @@ const deckName = (id?: string | null) => (id ?? '').replace(/^lib\//, '')
 const startedByText = (s?: Starter | null) => (!s ? 'not a run (set up by hand or a harness)' : s.kind === 'human' ? 'you (dashboard)' : s.kind === 'orchestrator' ? `🤖 ${s.name ?? 'orchestrator'}` : `command line${s.name ? ` (${s.name})` : ''}`)
 const sourceText = (s?: string | null) => (s === 'ai-playtest' ? 'playtest' : s === 'ai-audit' ? 'audit' : s === 'invariant' ? 'invariant' : 'human')
 const SETTINGS = 'mtgduel.playtestForm'
+const AUDITOR = 'mtgduel.playtestAuditor'
+
+/** Dollars: "$0.42" ("$0.0031" for a small sum); an estimate (from tokens at list prices) as "~$0.42". */
+const money = (c?: Cost | null) => (!c ? '' : `${c.estimated ? '~' : ''}$${c.usd.toFixed(c.usd > 0 && c.usd < 0.01 ? 4 : 2)}`)
+const tokens = (n?: number | null) => (n == null ? '' : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n))
+
+/** A cost cell: the platform's own figure plain, an estimate as "~$" in italics, the tokens alone when there's no price; the title says which. */
+function CostCell({ cost, used, model }: { cost?: Cost | null; used?: number | null; model?: string | null }) {
+  const tip = cost
+    ? cost.estimated ? `Estimated: ${used?.toLocaleString() ?? '?'} tokens at ${model ?? 'the model'}'s list prices` : 'As the platform reported it'
+    : used ? `${used.toLocaleString()} tokens; no price is known for ${model ?? 'the model'}` : undefined
+  return (
+    <td className="num" title={tip}>
+      {cost ? <span className={cost.estimated ? 'pt-est' : ''}>{money(cost)}</span> : used ? <span className="hint">{tokens(used)} tok</span> : ''}
+    </td>
+  )
+}
+
+/** The auditor and when it runs, set in the Auditor settings panel and used by both the start form and "Audit all". */
+interface AuditorSettings { auditor: string; auditorModel: string; auditorEffort: string; auditEach: boolean; parallel: number }
+const defaultAuditor: AuditorSettings = { auditor: 'claude-code', auditorModel: '', auditorEffort: 'medium', auditEach: true, parallel: 2 }
+const loadAuditor = (): AuditorSettings => {
+  try {
+    const saved = localStorage.getItem(AUDITOR)
+    if (saved) return { ...defaultAuditor, ...JSON.parse(saved) }
+    // Before the panel, the start form kept them.
+    const form = JSON.parse(localStorage.getItem(SETTINGS) ?? '{}')
+    return {
+      ...defaultAuditor, ...(form.auditor ? { auditor: form.auditor } : {}), ...(form.auditorModel ? { auditorModel: form.auditorModel } : {}),
+      ...(form.auditorEffort !== undefined ? { auditorEffort: form.auditorEffort } : {}), auditEach: form.noAudit !== true,
+    }
+  } catch {
+    return defaultAuditor
+  }
+}
 
 // The trend's three series: the categorical slots 1-3 of the dark palette (validated on dark surfaces).
 const SERIES = [
@@ -99,6 +144,9 @@ export function PlaytestDashboard({ onExit, onWatch }: { onExit: () => void; onW
   const [bucket, setBucket] = useState(() => localStorage.getItem('mtgduel.playtestBucket') ?? 'day')
   const [now, setNow] = useState(() => Date.now())
   const [logOf, setLogOf] = useState<string | null>(null)
+  const [auditor, setAuditor] = useState<AuditorSettings>(loadAuditor)
+  useEffect(() => { localStorage.setItem(AUDITOR, JSON.stringify(auditor)) }, [auditor])
+  const [auditError, setAuditError] = useState<string | null>(null)
 
   const refresh = useCallback(() => {
     json<DashboardData>('/api/playtest/dashboard').then((d) => { setData(d); setError(null) }).catch((e) => setError(String(e)))
@@ -128,6 +176,21 @@ export function PlaytestDashboard({ onExit, onWatch }: { onExit: () => void; onW
     refresh()
   }
 
+  const auditable = data?.audits?.auditable ?? 0
+  const auditAll = async () => {
+    if (!window.confirm(`Audit ${auditable} game${auditable === 1 ? '' : 's'} with ${agentText({ platform: auditor.auditor, model: auditor.auditorModel || null, effort: auditor.auditorEffort || null })}, ${auditor.parallel} at a time? Each audit spends the auditor's tokens.`)) return
+    setAuditError(null)
+    try {
+      await json('/api/playtest/audits', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ auditor: auditor.auditor, auditorModel: auditor.auditorModel || null, auditorEffort: auditor.auditorEffort || null, parallel: auditor.parallel, startedBy: { kind: 'human' } }),
+      })
+    } catch (e) {
+      setAuditError(String(e).replace(/^Error: /, ''))
+    }
+    refresh()
+  }
+
   const liveRuns = data?.runs.filter((r) => r.status === 'running' || r.status === 'stopping') ?? []
   const orchestrator = data?.orchestrators.find((o) => o.state === 'active') ?? data?.orchestrators.find((o) => o.state === 'stale')
 
@@ -151,20 +214,32 @@ export function PlaytestDashboard({ onExit, onWatch }: { onExit: () => void; onW
         </section>
 
         <section className="setup-panel">
-          <h2>Orchestrator</h2>
-          <Orchestrators list={data?.orchestrators ?? []} now={now} />
+          <h2>Start playtest games</h2>
+          <SpawnForm adapters={data?.adapters ?? []} auditor={auditor} problem={data?.runnerProblem ?? data?.adaptersProblem ?? null} checked={data?.adaptersCheckedUtc} onStarted={refresh} />
         </section>
 
         <section className="setup-panel">
-          <h2>Start playtest games</h2>
-          <SpawnForm adapters={data?.adapters ?? []} problem={data?.runnerProblem ?? data?.adaptersProblem ?? null} checked={data?.adaptersCheckedUtc} onStarted={refresh} />
+          <h2>Auditor settings</h2>
+          <AuditorPanel adapters={data?.adapters ?? []} settings={auditor} onChange={(patch) => setAuditor((a) => ({ ...a, ...patch }))} />
+        </section>
+
+        <section className="setup-panel">
+          <h2>Orchestrator</h2>
+          <Orchestrators list={data?.orchestrators ?? []} now={now} />
         </section>
 
         <section className="setup-panel pt-wide">
           <h2>
             Runs <span className="hint">{liveRuns.length} running</span>
             {liveRuns.length > 0 ? <button className="pt-danger" onClick={stopAll}>■ Stop all now</button> : null}
+            {auditable > 0 ? (
+              <span className="tip-wrap" title={data?.runnerProblem ?? `Audit every finished game not audited yet, with the auditor in Auditor settings${data?.audits?.games.length ? `:\n${data.audits.games.map((g) => `${g.match} ${deckName(g.mine)} vs ${deckName(g.theirs)}${g.failed ? ' (its audit failed)' : ''}`).join('\n')}` : ''}`}>
+                <button onClick={auditAll} disabled={!!data?.runnerProblem}>Audit all ({auditable}) unaudited game{auditable === 1 ? '' : 's'}</button>
+              </span>
+            ) : null}
+            {data?.audits?.gone ? <span className="hint" title="An audit reads the game's match on the server, and a finished match doesn't outlive a server restart (a publish)">{data.audits.gone} unaudited game{data.audits.gone === 1 ? '' : 's'} can't be audited any more</span> : null}
           </h2>
+          {auditError ? <div className="error-text">{auditError}</div> : null}
           <RunsTable runs={data?.runs ?? []} now={now} onStop={stop} onLog={setLogOf} />
           {logOf ? <RunLog id={logOf} onClose={() => setLogOf(null)} /> : null}
         </section>
@@ -282,17 +357,60 @@ function Orchestrators({ list, now }: { list: Orchestrator[]; now: number }) {
   )
 }
 
-interface Form { games: number; infinite: boolean; parallel: number; player: string; playerModel: string; playerEffort: string; auditor: string; auditorModel: string; auditorEffort: string; noAudit: boolean; stops: string; stretch: number; resume: boolean; batch: string }
-const defaultForm: Form = { games: 5, infinite: false, parallel: 3, player: 'claude-code', playerModel: '', playerEffort: 'low', auditor: 'claude-code', auditorModel: '', auditorEffort: 'medium', noAudit: false, stops: 'lean', stretch: 4, resume: true, batch: '' }
+interface Form { games: number; infinite: boolean; parallel: number; player: string; playerModel: string; playerEffort: string; stops: string; stretch: number; resume: boolean; batch: string }
+const defaultForm: Form = { games: 5, infinite: false, parallel: 3, player: 'claude-code', playerModel: '', playerEffort: 'low', stops: 'lean', stretch: 4, resume: true, batch: '' }
 
-function SpawnForm({ adapters, problem, checked, onStarted }: { adapters: AdapterInfo[]; problem: string | null; checked?: string | null; onStarted: () => void }) {
+/** An agent's adapter (those that can run here), model (suggested, or typed) and effort (the adapter's, with its note). */
+function AgentPicker({ label, adapters, adapter, model, effort, list, onChange }: {
+  label: string; adapters: AdapterInfo[]; adapter: string; model: string; effort: string; list: string
+  onChange: (patch: { adapter?: string; model?: string; effort?: string }) => void
+}) {
+  const available = adapters.filter((a) => a.available)
+  const info = adapters.find((a) => a.name === adapter)
+  return (
+    <>
+      <label>{label}
+        <select value={adapter} onChange={(e) => onChange({ adapter: e.target.value, model: '' })}>
+          {available.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
+          {available.some((a) => a.name === adapter) ? null : <option value={adapter}>{adapter}{adapters.length === 0 ? ' (checking…)' : ' (unavailable)'}</option>}
+        </select>
+      </label>
+      <label className="sub">model
+        <input list={list} value={model} placeholder={info?.defaultModel ?? 'default'} onChange={(e) => onChange({ model: e.target.value })} />
+        <datalist id={list}>{(info?.models ?? []).map((m) => <option key={m} value={m} />)}</datalist>
+      </label>
+      <label className="sub" title={info?.effortNote ?? 'The efforts this adapter takes (adapters.py)'}>effort
+        <select value={effort} onChange={(e) => onChange({ effort: e.target.value })}>
+          <option value="">default</option>
+          {(info?.efforts ?? ['low', 'medium', 'high']).map((x) => <option key={x} value={x}>{x}</option>)}
+          {effort && info && !info.efforts.includes(effort) ? <option value={effort}>{effort} (not listed)</option> : null}
+        </select>
+      </label>
+      {info?.effortNote ? <div className="hint pt-note">{info.effortNote}</div> : null}
+    </>
+  )
+}
+
+/** Who audits (adapter, model, effort), whether the start form's games are audited as they finish, and how many audits "Audit all" runs at once. */
+function AuditorPanel({ adapters, settings, onChange }: { adapters: AdapterInfo[]; settings: AuditorSettings; onChange: (patch: Partial<AuditorSettings>) => void }) {
+  return (
+    <div className="pt-form">
+      <AgentPicker label="Auditor" adapters={adapters} adapter={settings.auditor} model={settings.auditorModel} effort={settings.auditorEffort} list="pt-auditor-models"
+        onChange={(p) => onChange({ ...(p.adapter !== undefined ? { auditor: p.adapter } : {}), ...(p.model !== undefined ? { auditorModel: p.model } : {}), ...(p.effort !== undefined ? { auditorEffort: p.effort } : {}) })} />
+      <label title="A separate agent reads each finished game and files the reports"><span><input type="checkbox" checked={settings.auditEach} onChange={(e) => onChange({ auditEach: e.target.checked })} /> Audit each game as it finishes</span></label>
+      <label title="How many games “Audit all” audits at once">Bulk audits at once <input type="number" min={1} max={8} value={settings.parallel} onChange={(e) => onChange({ parallel: Math.min(8, Math.max(1, Number(e.target.value))) })} /></label>
+      <p className="hint">Used by “Start playtest games” and by the Runs pane’s “Audit all”. The auditor is where a stronger model pays.</p>
+    </div>
+  )
+}
+
+function SpawnForm({ adapters, auditor, problem, checked, onStarted }: { adapters: AdapterInfo[]; auditor: AuditorSettings; problem: string | null; checked?: string | null; onStarted: () => void }) {
   const [form, setForm] = useState<Form>(() => { try { return { ...defaultForm, ...JSON.parse(localStorage.getItem(SETTINGS) ?? '{}') } } catch { return defaultForm } })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { localStorage.setItem(SETTINGS, JSON.stringify(form)) }, [form])
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }))
   const available = adapters.filter((a) => a.available)
-  const of = (name: string) => adapters.find((a) => a.name === name)
 
   const start = async () => {
     setBusy(true); setError(null)
@@ -302,7 +420,7 @@ function SpawnForm({ adapters, problem, checked, onStarted }: { adapters: Adapte
         body: JSON.stringify({
           settings: {
             games: form.infinite ? 0 : form.games, parallel: form.parallel, player: form.player, playerModel: form.playerModel || null, playerEffort: form.playerEffort || null,
-            auditor: form.auditor, auditorModel: form.auditorModel || null, auditorEffort: form.auditorEffort || null, noAudit: form.noAudit, stops: form.stops,
+            auditor: auditor.auditor, auditorModel: auditor.auditorModel || null, auditorEffort: auditor.auditorEffort || null, noAudit: !auditor.auditEach, stops: form.stops,
             stretch: form.stretch, resume: form.resume, batch: form.batch ? Number(form.batch) : null,
           },
           startedBy: { kind: 'human' },
@@ -316,27 +434,6 @@ function SpawnForm({ adapters, problem, checked, onStarted }: { adapters: Adapte
     }
   }
 
-  const role = (label: string, adapter: string, model: string, effort: string, onAdapter: (v: string) => void, onModel: (v: string) => void, onEffort: (v: string) => void, list: string) => (
-    <>
-      <label>{label}
-        <select value={adapter} onChange={(e) => onAdapter(e.target.value)}>
-          {available.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
-          {available.some((a) => a.name === adapter) ? null : <option value={adapter}>{adapter}{adapters.length === 0 ? ' (checking…)' : ' (unavailable)'}</option>}
-        </select>
-      </label>
-      <label className="sub">model
-        <input list={list} value={model} placeholder={of(adapter)?.defaultModel ?? 'default'} onChange={(e) => onModel(e.target.value)} />
-        <datalist id={list}>{(of(adapter)?.models ?? []).map((m) => <option key={m} value={m} />)}</datalist>
-      </label>
-      <label className="sub">effort
-        <select value={effort} onChange={(e) => onEffort(e.target.value)}>
-          <option value="">default</option>
-          {(of(adapter)?.efforts ?? ['low', 'medium', 'high']).map((x) => <option key={x} value={x}>{x}</option>)}
-        </select>
-      </label>
-    </>
-  )
-
   return (
     <div className="pt-form">
       <label>Games
@@ -346,9 +443,13 @@ function SpawnForm({ adapters, problem, checked, onStarted }: { adapters: Adapte
         </span>
       </label>
       <label>At once <input type="number" min={1} max={16} value={form.parallel} onChange={(e) => set({ parallel: Math.min(16, Math.max(1, Number(e.target.value))) })} /></label>
-      {role('Player', form.player, form.playerModel, form.playerEffort, (v) => set({ player: v, playerModel: '' }), (v) => set({ playerModel: v }), (v) => set({ playerEffort: v }), 'pt-player-models')}
-      <label title="A separate agent reads the finished game and files the reports"><span><input type="checkbox" checked={!form.noAudit} onChange={(e) => set({ noAudit: !e.target.checked })} /> Audit each game</span></label>
-      {form.noAudit ? null : role('Auditor', form.auditor, form.auditorModel, form.auditorEffort, (v) => set({ auditor: v, auditorModel: '' }), (v) => set({ auditorModel: v }), (v) => set({ auditorEffort: v }), 'pt-auditor-models')}
+      <AgentPicker label="Player" adapters={adapters} adapter={form.player} model={form.playerModel} effort={form.playerEffort} list="pt-player-models"
+        onChange={(p) => set({ ...(p.adapter !== undefined ? { player: p.adapter } : {}), ...(p.model !== undefined ? { playerModel: p.model } : {}), ...(p.effort !== undefined ? { playerEffort: p.effort } : {}) })} />
+      <div className="pt-audit-line" title="Set in Auditor settings">
+        {auditor.auditEach
+          ? <>Audited by <b>{agentText({ platform: auditor.auditor, model: auditor.auditorModel || null, effort: auditor.auditorEffort || null })}</b></>
+          : <>Not audited as they finish (Auditor settings); audit them later with “Audit all”</>}
+      </div>
       <details>
         <summary className="hint">More</summary>
         <label title="lean: no priority stops on the opponent's turn unless it puts something on the stack">Stops
@@ -363,24 +464,43 @@ function SpawnForm({ adapters, problem, checked, onStarted }: { adapters: Adapte
       </span>
       {error ? <div className="error-text">{error}</div> : null}
       {problem ? <div className="error-text">{problem}</div> : null}
-      <p className="hint">Only the adapters the runner can use here are offered{checked ? ` (checked ${new Date(checked).toLocaleTimeString()})` : ''}. Playing well counts for nothing; the auditor is where a stronger model pays.</p>
+      <p className="hint">Only the adapters the runner can use here are offered{checked ? ` (checked ${new Date(checked).toLocaleTimeString()})` : ''}. Playing well counts for nothing.</p>
     </div>
   )
 }
 
+const AUDIT_TEXT: Record<string, string> = { audited: '✓ audited', failed: 'audit failed', none: 'not audited', auditing: 'auditing…', queued: 'queued for audit', pending: 'to be audited' }
+const AUDIT_TIP: Record<string, string> = {
+  audited: 'Its audit finished', failed: 'Its audit errored or was cut short: “Audit all” audits it again', none: 'Played without an audit: “Audit all” audits it',
+  auditing: 'Being audited now', queued: 'A bulk audit will audit it', pending: 'Its run audits it once it’s played',
+}
+function AuditBadge({ state }: { state?: AuditState }) {
+  if (!state) return <span className="hint">—</span>
+  return <span className={`pt-audit pt-audit-${state}`} title={AUDIT_TIP[state]}>{AUDIT_TEXT[state] ?? state}</span>
+}
+
 function RunsTable({ runs, now, onStop, onLog }: { runs: Run[]; now: number; onStop: (id: string, now: boolean) => void; onLog: (id: string) => void }) {
+  const [open, setOpen] = useState<Record<string, boolean>>({})
   if (runs.length === 0) return <p className="hint">No runs yet.</p>
+  const columns = 12
   return (
     <table className="pt-table">
-      <thead><tr><th>Run</th><th>Status</th><th>Progress</th><th>Player</th><th>Auditor</th><th>Started by</th><th>Started</th><th className="num">Duration</th><th className="num">Reports</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Run</th><th>Status</th><th>Progress</th><th>Player</th><th>Auditor</th><th>Audited</th><th>Started by</th><th>Started</th><th className="num">Duration</th><th className="num" title="Its games’ cost: as the platforms reported it, or ~estimated from tokens at list prices">Cost</th><th className="num">Reports</th><th>Actions</th></tr></thead>
       <tbody>
         {runs.map((r) => {
           const live = r.status === 'running' || r.status === 'stopping'
+          const audit = r.kind === 'audit'
           const total = r.settings.games
           const last = r.events[r.events.length - 1]
-          return (
+          const finished = r.games.filter((g) => g.audit && g.audit !== 'pending').length
+          return [
             <tr key={r.id} className={live ? '' : 'pt-past'}>
-              <td>{r.id}</td>
+              <td>
+                <button className="link pt-expand" onClick={() => setOpen((o) => ({ ...o, [r.id]: !o[r.id] }))} title={open[r.id] ? 'Hide its games' : 'Show its games'} disabled={r.games.length === 0}>
+                  {open[r.id] ? '▾' : '▸'}
+                </button> {r.id}
+                {audit ? <div className="hint">bulk audit</div> : null}
+              </td>
               <td>
                 <span className={`pt-badge pt-${r.status}`}>{r.status}</span>
                 {live && !r.alive && r.pid > 0 ? <span className="pt-bad" title="The runner process isn't running"> (runner gone)</span> : null}
@@ -388,19 +508,65 @@ function RunsTable({ runs, now, onStop, onLog }: { runs: Run[]; now: number; onS
               </td>
               <td>
                 <Progress done={r.done} active={r.active} total={total} />
-                <div className="hint">{r.done} done{total ? ` of ${total}` : ' (until stopped)'}{r.active ? `, ${r.active} in flight` : ''}{r.failed ? `, ${r.failed} failed` : ''}{r.lost ? `, ${r.lost} lost` : ''}</div>
+                <div className="hint">
+                  {r.done} {audit ? 'audited' : 'done'}{total ? ` of ${total}` : ' (until stopped)'}{r.active ? `, ${r.active} in flight` : ''}{r.queued ? `, ${r.queued} queued` : ''}
+                  {r.failed ? `, ${r.failed} failed` : ''}{r.lost ? `, ${r.lost} lost` : ''}
+                </div>
               </td>
-              <td>{agentText({ platform: r.settings.player, model: r.settings.playerModel, effort: r.settings.playerEffort })}</td>
+              <td>{audit ? <span className="hint">—</span> : agentText({ platform: r.settings.player, model: r.settings.playerModel, effort: r.settings.playerEffort })}</td>
               <td>{r.settings.noAudit ? 'none' : agentText({ platform: r.settings.auditor ?? r.settings.player, model: r.settings.auditorModel, effort: r.settings.auditorEffort })}</td>
+              <td title="Its games audited, of those finished">
+                {finished ? <>{r.audited} of {finished}{r.unaudited ? <div className="pt-warn">{r.unaudited} not audited</div> : null}</> : <span className="hint">—</span>}
+              </td>
               <td>{startedByText(r.startedBy)}</td>
               <td title={when(r.startedUtc)}>{shortWhen(r.startedUtc)}</td>
               <td className="num" title={live ? 'Running' : `Ended ${when(r.finishedUtc ?? r.updatedUtc)}`}>{span((live ? now : Date.parse(r.finishedUtc ?? r.updatedUtc)) - Date.parse(r.startedUtc))}</td>
+              <td className="num" title={r.cost ? (r.cost.estimated ? 'Some of it estimated from tokens at list prices' : 'As the platforms reported it') : 'No cost known (yet)'}>{r.cost ? <span className={r.cost.estimated ? 'pt-est' : ''}>{money(r.cost)}</span> : ''}</td>
               <td className="num">{r.reports}</td>
               <td className="pt-links">
-                {live && r.status !== 'stopping' ? <button onClick={() => onStop(r.id, false)} title="Finish the games in flight, start no more">Stop</button> : null}
-                {live ? <button className="pt-danger" onClick={() => onStop(r.id, true)} title="End the run now: its runner and agents, and its matches">■ Now</button> : null}
+                {live && r.status !== 'stopping' ? <button onClick={() => onStop(r.id, false)} title={audit ? 'Finish the audits under way, start no more' : 'Finish the games in flight, start no more'}>Stop</button> : null}
+                {live ? <button className="pt-danger" onClick={() => onStop(r.id, true)} title={audit ? 'End the audit now (the games stay auditable)' : 'End the run now: its runner and agents, and its matches'}>■ Now</button> : null}
                 <button className="link" onClick={() => onLog(r.id)}>Log</button>
               </td>
+            </tr>,
+            open[r.id] && r.games.length > 0 ? (
+              <tr key={`${r.id}-games`} className="pt-games-row">
+                <td colSpan={columns}><RunGames games={r.games} now={now} /></td>
+              </tr>
+            ) : null,
+          ]
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+/** A run's games: each one's decks, phase, start and duration, whether it was audited, and what its player and auditor cost. */
+function RunGames({ games, now }: { games: RunGame[]; now: number }) {
+  return (
+    <table className="pt-table pt-subtable">
+      <thead>
+        <tr>
+          <th className="num">#</th><th>Match</th><th>Decks</th><th>Phase</th><th>Started</th><th className="num">Duration</th><th>Audit</th>
+          <th className="num" title="The player's cost">Player</th><th className="num" title="The auditor's cost">Auditor</th><th className="num">Total</th><th className="num">Reports</th>
+        </tr>
+      </thead>
+      <tbody>
+        {games.map((g) => {
+          const running = !g.finishedUtc && g.phase !== 'queued'
+          return (
+            <tr key={g.number}>
+              <td className="num">{g.number}</td>
+              <td>{g.match ?? '…'}</td>
+              <td>{deckName(g.mine)}<span className="hint"> vs {deckName(g.theirs)}</span></td>
+              <td><span className={`pt-phase pt-${g.phase}`}>{g.phase}</span>{g.error ? <div className="hint pt-error-line" title={g.error}>{g.error}</div> : null}</td>
+              <td title={when(g.startedUtc)}>{g.phase === 'queued' ? '' : shortWhen(g.startedUtc)}</td>
+              <td className="num">{g.startedUtc && g.phase !== 'queued' ? span((running ? now : Date.parse(g.finishedUtc ?? g.startedUtc)) - Date.parse(g.startedUtc)) : ''}</td>
+              <td><AuditBadge state={g.audit} /></td>
+              <CostCell cost={g.cost?.play} used={g.cost?.playTokens} model={g.cost?.playModel} />
+              <CostCell cost={g.cost?.audit} used={g.cost?.auditTokens} model={g.cost?.auditModel} />
+              <td className="num">{g.cost?.total ? <b className={g.cost.total.estimated ? 'pt-est' : ''}>{money(g.cost.total)}</b> : ''}</td>
+              <td className="num">{g.reports}</td>
             </tr>
           )
         })}
@@ -588,7 +754,7 @@ function AgentsTable({ rows }: { rows: AgentRow[] }) {
         {rows.map((r) => (
           <tr key={`${r.role}-${r.adapter}-${r.model}-${r.effort}`}>
             <td>{r.role}</td><td>{r.adapter}</td><td>{r.model}</td><td>{r.effort}</td><td className="num">{r.games}</td><td className="num">{r.ended}</td>
-            <td className="num">{n(r.minutes, 1)}</td><td className="num">{n(r.tokens)}</td><td className="num">{n(r.toolChars)}</td><td className="num">{r.costUsd == null ? '—' : `$${r.costUsd.toFixed(2)}`}</td><td className="num">{r.reportsPerGame}</td>
+            <td className="num">{n(r.minutes, 1)}</td><td className="num">{n(r.tokens)}</td><td className="num">{n(r.toolChars)}</td><td className="num" title={r.costEstimated ? 'Some games estimated from tokens at list prices' : undefined}>{r.costUsd == null ? '—' : <span className={r.costEstimated ? 'pt-est' : ''}>{money({ usd: r.costUsd, estimated: !!r.costEstimated })}</span>}</td><td className="num">{r.reportsPerGame}</td>
           </tr>
         ))}
       </tbody>

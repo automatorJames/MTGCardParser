@@ -13,6 +13,7 @@ reports filed) in the game's folder and prints a summary line.
                     [--orchestrator NAME] ...      --games 0 plays until stopped
     playtest.py setup [--mine LIB_ID --theirs LIB_ID]     a match and its folder, as JSON (to play by hand or by a sub-agent)
     playtest.py audit MATCH [--auditor ...]               audit a game played already
+    playtest.py audit-run --run-id ID                     audit the games a bulk-audit state file lists (the dashboard's "Audit all")
     playtest.py stop MATCH                                end a match's external playtest
     playtest.py stop-run RUN_ID [--now]                   a run finishes its games and stops (--now: the server ends it at once)
     playtest.py adapters [--json]                         which adapters can run here
@@ -214,7 +215,7 @@ def usage(result):
     return None if result is None else {"status": result.status, "error": result.error, "seconds": round(result.seconds), "turns": result.turns,
                                         "inputTokens": result.input_tokens, "cacheReadTokens": result.cache_read_tokens,
                                         "cacheWriteTokens": result.cache_write_tokens, "outputTokens": result.output_tokens,
-                                        "costUsd": result.cost_usd, "text": (result.text or "")[-1500:]}
+                                        "costUsd": result.cost_usd, "model": result.model, "text": (result.text or "")[-1500:]}
 
 
 def reports_for(args, match):
@@ -416,7 +417,7 @@ def merge(a, b):
     return adapters.Result(b.status, b.text or a.text, a.input_tokens + b.input_tokens, a.cache_read_tokens + b.cache_read_tokens,
                            a.cache_write_tokens + b.cache_write_tokens, a.output_tokens + b.output_tokens,
                            None if a.cost_usd is None and b.cost_usd is None else (a.cost_usd or 0) + (b.cost_usd or 0),
-                           a.turns + b.turns, a.seconds + b.seconds, b.error)
+                           b.model or a.model, a.turns + b.turns, a.seconds + b.seconds, b.error)
 
 
 def finish(args, match, folder, manifest, say):
@@ -437,14 +438,23 @@ def finish(args, match, folder, manifest, say):
 
 
 def audit_only(args):
-    status = status_of(args, args.match)
+    try:
+        audit_match(args, args.match, print)
+    except LookupError as error:
+        raise SystemExit(str(error))
+
+
+def audit_match(args, match, say):
+    """Audits a game played already (its match still loaded on the server) and rewrites its game.json; the audit's Result.
+    LookupError: the server doesn't have the match."""
+    status = status_of(args, match)
     if status is None:
-        raise SystemExit(f"No match {args.match} on {args.duel} (an audit needs the match still loaded: the bot's plans live there).")
-    folder = os.path.join(args.root, args.match)
-    write_folder(args, os.path.join(folder, "audit"), args.match, "audit")
+        raise LookupError(f"No match {match} on {args.duel} (an audit needs the match still loaded: the bot's plans live there).")
+    folder = os.path.join(args.root, match)
+    write_folder(args, os.path.join(folder, "audit"), match, "audit")
     seats = status["seats"]
     manifest_path = os.path.join(folder, "game.json")
-    manifest = json.load(open(manifest_path, encoding="utf-8")) if os.path.exists(manifest_path) else {"match": args.match, "duel": args.duel}
+    manifest = json.load(open(manifest_path, encoding="utf-8")) if os.path.exists(manifest_path) else {"match": match, "duel": args.duel}
     # Name the auditor on the session, so its reports say who filed them.
     query = {"mode": "external", "auditor": args.auditor}
     if model_of(args.auditor, args.auditor_model):
@@ -452,14 +462,87 @@ def audit_only(args):
     if args.auditor_effort:
         query["auditorEffort"] = args.auditor_effort
     try:
-        call("POST", f"{args.duel}/api/matches/{args.match}/playtest/0?{urllib.parse.urlencode(query)}")
+        call("POST", f"{args.duel}/api/matches/{match}/playtest/0?{urllib.parse.urlencode(query)}")
     except RuntimeError:
         pass
-    result = adapters.make(args.auditor).run(task_for(args, "audit", args.match, folder, seats[0]["deckId"], seats[1]["deckId"], print))
+    result = adapters.make(args.auditor).run(task_for(args, "audit", match, folder, seats[0]["deckId"], seats[1]["deckId"], say))
     manifest["audit"] = usage(result)
     manifest["auditor"], manifest["auditorModel"], manifest["auditorEffort"] = args.auditor, model_of(args.auditor, args.auditor_model), args.auditor_effort
-    print(f"audited: {result.status}{': ' + result.error if result.error else ''}, {result.seconds / 60:.1f} min")
-    finish(args, args.match, folder, manifest, print)
+    say(f"audited: {result.status}{': ' + result.error if result.error else ''}, {result.seconds / 60:.1f} min")
+    finish(args, match, folder, manifest, say)
+    return result, manifest
+
+
+def audit_run(args):
+    """
+    A bulk audit the dashboard started: its state file (written by the server, kind "audit") lists the games to audit,
+    each "queued"; they're audited `parallel` at a time with the run's auditor, each game's phase kept in the state file
+    as a play run's are, until all are done or the stop file says stop. Not resumed after a server restart: the matches
+    an audit needs don't outlive one.
+    """
+    with open(os.path.join(args.runs, f"{args.run_id}.json"), encoding="utf-8") as f:
+        state = json.load(f)
+    settings = state.get("settings") or {}
+    args.auditor = settings.get("auditor") or args.auditor
+    args.auditor_model, args.auditor_effort = settings.get("auditorModel"), settings.get("auditorEffort")
+    args.root = state.get("root") or args.root
+    state.update({"pid": os.getpid(), "status": "running", "finishedUtc": None})
+    run = Run(args, state)
+    run.save()
+    threading.Thread(target=run.heartbeat, daemon=True).start()
+    queue = [g for g in state.get("games") or [] if g.get("phase") == "queued"]
+    ok, why = adapters.make(args.auditor).available()
+    if not ok:
+        run.event(f"the {args.auditor} adapter can't run here: {why}")
+        for game in queue:
+            run.update_game(game["number"], phase="failed", error=why)
+        run.finish("failed")
+        return
+    lock = threading.Lock()
+    failures = [0]
+    print(f"audit run {args.run_id}: {len(queue)} game(s), {settings.get('parallel') or 1} at a time; auditor {args.auditor} "
+          f"{model_of(args.auditor, args.auditor_model) or ''} {args.auditor_effort or ''}", flush=True)
+
+    def take():
+        with lock:
+            if not queue or run.stop_requested() or failures[0] >= args.max_failures:
+                return None
+            return queue.pop(0)
+
+    def worker(slot):
+        time.sleep(2 * slot)
+        while (game := take()) is not None:
+            number, match = game["number"], game["match"]
+
+            def say(text=""):
+                with lock:
+                    for line in str(text).splitlines() or [""]:
+                        print(f"[{number} {match}] {line}", flush=True)
+            run.update_game(number, phase="auditing", startedUtc=now_utc())
+            try:
+                result, manifest = audit_match(args, match, say)
+                filed = sum(1 for r in manifest.get("reports") or [] if r.get("source") == "ai-audit")
+                run.update_game(number, phase="done" if result.status == "ok" else "failed", reports=filed, error=result.error)
+                failures[0] = 0 if result.status == "ok" else failures[0] + 1
+            except Exception as error:  # one game's failure doesn't end the audit
+                say(f"audit failed: {error!r}")
+                failures[0] += 1
+                run.update_game(number, phase="failed", error=repr(error)[:500])
+
+    threads = [threading.Thread(target=worker, args=(slot,), daemon=True) for slot in range(max(1, settings.get("parallel") or 1))]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    stop = run.stop_requested()
+    for game in queue:  # not reached: stopped, or too many failures
+        run.update_game(game["number"], phase="stopped", error="the audit run stopped before it")
+    status = "failed" if failures[0] >= args.max_failures else "stopped" if stop else "done"
+    if status == "failed":
+        run.event(f"{failures[0]} audits failed in a row: the run gave up")
+    games = state["games"]
+    run.finish(status)
+    print(f"audit run {status}: {sum(1 for g in games if g['phase'] == 'done')} of {len(games)} audited, {sum(g.get('reports') or 0 for g in games)} report(s).", flush=True)
 
 
 def adapters_listing(as_json):
@@ -469,7 +552,7 @@ def adapters_listing(as_json):
         ok, why = adapter.available()
         default = adapter.default_model if ok else None
         models = ([default] if default else []) + [m for m in adapter.models if m != default]
-        found.append({"name": name, "available": ok, "why": why, "models": models, "efforts": adapter.efforts, "defaultModel": default})
+        found.append({"name": name, "available": ok, "why": why, "models": models, "efforts": adapter.efforts, "effortNote": adapter.effort_note, "defaultModel": default})
     if as_json:
         print(json.dumps(found))
     else:
@@ -550,7 +633,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["run", "setup", "audit", "stop", "stop-run", "adapters", "orchestrator"])
+    parser.add_argument("command", choices=["run", "setup", "audit", "audit-run", "stop", "stop-run", "adapters", "orchestrator"])
     parser.add_argument("match", nargs="?")
     parser.add_argument("--games", type=int, default=1, help="games to play (0: until stopped)")
     parser.add_argument("--parallel", type=int, default=0, help="games at once (default: all of them)")
@@ -636,6 +719,11 @@ def main():
         if not args.match:
             raise SystemExit("audit needs the match id.")
         audit_only(args)
+        return
+    if args.command == "audit-run":
+        if not args.run_id:
+            raise SystemExit("audit-run needs --run-id (a state file the dashboard wrote).")
+        audit_run(args)
         return
     if args.command == "setup":
         # Matches for agents the runner doesn't start (a harness's own sub-agents): each folder's PROMPT.md is the whole
