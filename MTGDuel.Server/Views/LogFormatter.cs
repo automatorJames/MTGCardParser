@@ -146,6 +146,9 @@ public static class LogFormatter
             TurnBegan t => ("turn", $"Turn {t.Turn}: {state.Player(t.Player).Name}", null),
             DesignationGained { Designation: "CitysBlessing" } blessing => ("designation", $"{P(blessing.Player)} got the city's blessing", null),
             BecameMonarch crowned => ("designation", $"{P(crowned.Player)} became the monarch", null),
+            TookInitiative took => ("designation", $"{P(took.Player)} took the initiative", null),
+            VotesCast { Votes.Count: > 0 } votes => ("choice", "Votes: " + string.Join(", ", votes.Votes.Select(v => $"{P(v.Voter)} for {(v.Object is { } voted ? Obj(voted) : v.Choice)}")), votes.Votes.Where(v => v.Object is not null).Select(v => v.Object.Value.Value).Distinct().ToList()),
+            PlayerCountersChanged { Delta: not 0 } counted => ("counter", $"{P(counted.Player)} {(counted.Delta > 0 ? "got" : "lost")} {Math.Abs(counted.Delta)} {counted.Kind.ToLowerInvariant()} counter{(Math.Abs(counted.Delta) == 1 ? "" : "s")}", null),
             LandPlayed l => ("play", $"{P(l.Player)} played {Obj(l.Land)}", Ids(l.Land)),
             // "You get an emblem with …" (Jace, Unraveler of Secrets): its getting was never logged.
             ObjectCreated { Object: { Zone: Zone.Command } emblem } => ("zone", $"{P(emblem.Controller)} got {(emblem.Card.Name == "Emblem" ? "an emblem" : ("AEIOUaeiou".Contains(emblem.Card.Name[0]) ? "an " : "a ") + emblem.Card.Name)}{(emblem.Chosen(Interpreter.EmblemTextKey) is { } said ? $": \"{said}\"" : "")}", Ids(emblem.Id)),

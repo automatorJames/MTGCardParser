@@ -54,6 +54,14 @@ export function PlayerPanel({ player, me }: { player: PlayerView; me: boolean })
       <div className="player-name">{player.name}</div>
       {player.citysBlessing ? <div className="player-emblems"><span className="emblem">City's blessing</span></div> : null}
       {player.monarch ? <div className="player-emblems"><span className="emblem" title="Draws a card at the beginning of their end step; combat damage to them takes it">The monarch</span></div> : null}
+      {player.initiative ? <div className="player-emblems"><span className="emblem" title="Ventures into Undercity at the beginning of their upkeep; combat damage to them takes it">The initiative</span></div> : null}
+      {player.counters && Object.keys(player.counters).length > 0 ? (
+        <div className="player-emblems">
+          {Object.entries(player.counters).map(([kind, count]) => (
+            <span key={kind} className="emblem" title={`${kind} counters`}>{count} {kind.toLowerCase()}</span>
+          ))}
+        </div>
+      ) : null}
       {/* Emblems the player has: in the command zone, with no card to show, so named with their text on hover. */}
       {view?.objects.some((o) => o.zone === 'Command' && o.controller === player.id) ? (
         <div className="player-emblems">

@@ -56,7 +56,10 @@ public static class ViewProjector
                 player.Speed,
                 player.CitysBlessing,
                 MayPlay(state, player.Id, viewer),
-                state.Monarch == player.Id));
+                state.Monarch == player.Id,
+                state.Initiative == player.Id,
+                // Counters a player has beyond poison and energy (experience, rad, ...).
+                player.Counters is { Count: > 0 } counters ? counters.Where(x => x.Value > 0).ToDictionary(x => x.Key, x => x.Value) : null));
             foreach (var id in player.Hand.Concat(player.Graveyard).Concat(player.Exile).Concat(knownLibrary))
                 if (state.Object(id) is { } obj)
                     objects.Add(View(state, obj, viewer, context, revealAll));

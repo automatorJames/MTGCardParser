@@ -17,7 +17,7 @@ public static class PlaytestText
         foreach (var p in view.Players)
         {
             var you = p.Id == view.Viewer;
-            text.AppendLine($"{p.Name}{(you ? " (you)" : "")}: {p.Life} life{(p.Poison > 0 ? $", {p.Poison} poison" : "")}{(p.Energy > 0 ? $", {p.Energy} energy" : "")}{(p.Speed > 0 ? $", speed {p.Speed}{(p.Speed >= 4 ? " (max)" : "")}" : "")}{(p.CitysBlessing ? ", city's blessing" : "")}{(p.Monarch ? ", the monarch" : "")}, library {p.LibraryCount}, " +
+            text.AppendLine($"{p.Name}{(you ? " (you)" : "")}: {p.Life} life{(p.Poison > 0 ? $", {p.Poison} poison" : "")}{(p.Energy > 0 ? $", {p.Energy} energy" : "")}{(p.Speed > 0 ? $", speed {p.Speed}{(p.Speed >= 4 ? " (max)" : "")}" : "")}{(p.CitysBlessing ? ", city's blessing" : "")}{(p.Monarch ? ", the monarch" : "")}{(p.Initiative ? ", has the initiative" : "")}{(p.Counters is { Count: > 0 } held ? string.Concat(held.Select(x => $", {x.Value} {x.Key.ToLowerInvariant()} counter{(x.Value == 1 ? "" : "s")}")) : "")}, library {p.LibraryCount}, " +
                 (you ? $"hand: {string.Join("; ", p.Hand.Select(Name))}" : $"{p.Hand.Count} cards in hand") +
                 (p.Graveyard.Count > 0 ? $"; graveyard: {string.Join(", ", p.Graveyard.Select(id => view.Objects.FirstOrDefault(x => x.Id == id)?.Name ?? "?"))}" : ""));
             var permanents = view.Objects.Where(x => x.Zone == "Battlefield" && x.Controller == p.Id).ToList();

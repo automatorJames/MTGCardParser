@@ -32,6 +32,8 @@ export interface PlayerView {
   energy: number
   citysBlessing?: boolean
   monarch?: boolean
+  initiative?: boolean
+  counters?: Record<string, number> | null
   libraryCount: number
   hand: number[]
   graveyard: number[]

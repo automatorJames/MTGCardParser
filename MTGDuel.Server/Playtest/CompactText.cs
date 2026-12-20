@@ -58,7 +58,8 @@ public static class CompactText
 
     static string Status(PlayerView p, bool you) =>
         $"{(you ? "you" : "opp")} {p.Life} life" + (p.Poison > 0 ? $", {p.Poison} poison" : "") + (p.Energy > 0 ? $", {p.Energy} energy" : "")
-        + (p.Speed > 0 ? $", speed {p.Speed}" : "") + (p.CitysBlessing ? ", city's blessing" : "") + (p.Monarch ? ", monarch" : "")
+        + (p.Speed > 0 ? $", speed {p.Speed}" : "") + (p.CitysBlessing ? ", city's blessing" : "") + (p.Monarch ? ", monarch" : "") + (p.Initiative ? ", initiative" : "")
+        + (p.Counters is { Count: > 0 } counters ? string.Concat(counters.Select(x => $", {x.Value} {x.Key.ToLowerInvariant()}")) : "")
         + $", hand {p.Hand.Count}, library {p.LibraryCount}, graveyard {p.Graveyard.Count}" + (p.Exile.Count > 0 ? $", exile {p.Exile.Count}" : "");
 
     static string Heading(SeatView view) =>
@@ -139,6 +140,8 @@ public static class CompactText
                     Count("hand", was.Hand.Count, p.Hand.Count);
                 if (was.Monarch != p.Monarch)
                     changes.Add(p.Monarch ? "became the monarch" : "no longer the monarch");
+                if (was.Initiative != p.Initiative)
+                    changes.Add(p.Initiative ? "took the initiative" : "lost the initiative");
             }
             if (changes.Count > 0)
                 text.AppendLine($"{(you ? "you" : "opp")}: {string.Join(", ", changes)}");
