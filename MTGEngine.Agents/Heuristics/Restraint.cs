@@ -1164,6 +1164,15 @@ public static class Restraint
         // and loses the game (Search cast Beseech the Mirror).
         if (CastLifeLoss(state, me) is > 0 and var lost && lost >= state.Player(me).Life)
             return true;
+        // An instant or sorcery that only digs in its caster's library (Spoils of the Vault's "reveal cards from the top of your
+        // library until you reveal a card with that name", a tutor), with the library empty: it finds nothing (the bot cast
+        // Spoils of the Vault twice after Ad Nauseam had emptied its library).
+        if ((card.IsInstant || card.IsSorcery) && state.Player(me).Library.Count == 0
+            && card.Abilities.OfType<SpellAbility>().ToList() is [{ Effect: var dig }]
+            && (dig is Sequence { Steps: var steps } ? steps : [dig]) is var parts
+            && parts.Any(s => s is RevealUntil { Library.Owner: PlayerSelector { Kind: PlayerKind.You } } or SearchLibrary { Searcher: PlayerSelector { Kind: PlayerKind.You } })
+            && parts.All(s => s is ChooseEffect or RevealUntil or SearchLibrary or ChangeZone or Exile or LoseLife or Shuffle))
+            return true;
         // A noncreature permanent that is only an enters trigger destroying or exiling a target permanent (Seal Away's "exile
         // target tapped creature an opponent controls"), with nothing of an opponent's to hit: cast, it sits there having done
         // nothing (the bot cast Seal Away after the only tapped attackers were exiled).
