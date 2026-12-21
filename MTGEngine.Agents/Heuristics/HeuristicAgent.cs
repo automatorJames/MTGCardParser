@@ -630,6 +630,12 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         else if (targets.Prompt.StartsWith("Choose a target", StringComparison.OrdinalIgnoreCase))
             // Unknown effect: the opponents' things, the more valuable first, as most targeted effects are hostile.
             score = x => Restraint.WardUnaffordable(state, me, x, targets.Source, targets.Slot) ? -3 : Mine(state, x, me) ? -1 - Worth(state, x) : 1 + Worth(state, x);
+        else if (targets.Prompt.StartsWith("Legend rule", StringComparison.Ordinal))
+            // Which of two copies to keep: the untapped one, which can still be used this turn (Search kept its tapped Nykthos
+            // over the one it had just played), then the one with more counters on it and less damage.
+            score = x => state.Object(x.Object.Value) is { } copy
+                ? (copy.Tapped ? 0 : 10) + (copy.Counters?.Values.Sum() ?? 0) - 0.1 * copy.Damage + 0.01 * Worth(state, x)
+                : 0;
         else if (IsLoss(targets.Prompt) || OwnHandExiled(state, targets))
             // Discarding, sacrificing, tapping for a cost: its least valuable things first. (So too a card exiled from its
             // own hand for an effect: Forsaken City's upkeep, which took the only land.)
@@ -655,6 +661,12 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         else
             // Searching, choosing cards, choosing for its own effect: its own things, the most valuable first.
             score = x => (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x));
+        // Equipping the creature it's on already does nothing (Search paid {3} to re-equip Accorder's Shield where it was).
+        if (targets.Prompt == "Choose a target" && targets.Candidates.Any(x => TargetIntent.AlreadyAttachedTo(state, targets, x)))
+        {
+            var attaching = score;
+            score = x => TargetIntent.AlreadyAttachedTo(state, targets, x) ? -10 : attaching(x);
+        }
         // Karn's "becomes an artifact creature with power and toughness each equal to its mana value": a mana value 0 artifact
         // dies as a 0/0, a loss of its own (Search animated its Mox Sapphire and Lotus Petal) and a kill of the opponent's.
         if (targets.Prompt == "Choose a target" && targets.Candidates.Any(x => TargetIntent.AnimatedToDie(state, targets, x) is not null))

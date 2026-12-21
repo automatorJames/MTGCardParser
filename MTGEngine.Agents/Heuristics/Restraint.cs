@@ -613,6 +613,9 @@ public static class Restraint
         }
     }
 
+    static int ManaOf(ActivatedAbility ability) =>
+        ability.Costs.OfType<PayMana>().Sum(x => ManaCost.Parse(string.Concat(x.Symbols)).ManaValue);
+
     public static bool Pointless(GameState state, PlayerId me, ActivateAbility action)
     {
         if (state.Object(action.Source) is not { } source)
@@ -689,6 +692,11 @@ public static class Restraint
         // A card discarded to pump a creature that isn't in a fight (Wild Mongrel discarding Counterspell while only a flier it
         // can't block attacks), or to give it a keyword it has, or evasion with no untapped blocker to evade (Putrid Imp).
         if (DiscardsForNothing(state, me, source, ability))
+            return true;
+        // An equip ability while a cheaper one of the same equipment can be paid (Cathar's Shield's equip {3} beside Puresteel
+        // Paladin's metalcraft equip {0}).
+        if (effect is Attach { Attachment: Self } && ManaOf(ability) is var paying
+            && abilities.OfType<ActivatedAbility>().Any(other => !ReferenceEquals(other, ability) && other.Effect is Attach { Attachment: Self } && ManaOf(other) < paying))
             return true;
         // A fetch land with nothing left to find (Scalding Tarn with no Island or Mountain card in the library): a land and a
         // life for nothing. (Its own library's contents, not their order, are what a player knows of it.)

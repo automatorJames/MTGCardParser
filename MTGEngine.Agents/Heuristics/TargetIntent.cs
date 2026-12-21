@@ -140,6 +140,11 @@ public static class TargetIntent
             ? target.Object is { } id && state.Object(id) is { } obj && obj.ManaValue == 0
             : null;
 
+    /// <summary>Whether the target is what the equipment or aura attaching itself is attached to already ("equip": attaching it there again does nothing).</summary>
+    public static bool AlreadyAttachedTo(GameState state, ChooseTargets decision, TargetRef target) =>
+        decision.Source is { } source && state.Object(source) is { AttachedTo: { } host } && target.Object == host
+        && EffectOf(state, decision) is Attach { Attachment: Self };
+
     static Effect EffectOf(GameState state, ChooseTargets decision)
     {
         if (decision.Slot is not { } slot || decision.Source is not { } source)

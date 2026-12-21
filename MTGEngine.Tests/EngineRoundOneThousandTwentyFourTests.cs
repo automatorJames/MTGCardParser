@@ -607,4 +607,49 @@ public sealed class EngineRoundOneThousandTwentyFourTests
 
         Assert.Equal(nothing, MTGEngine.Agents.Heuristics.Restraint.FindsNothing(game.State, P0, cast));
     }
+
+    // Batch 1024: on the legend rule Search kept its tapped Nykthos over the untapped one it had just played.
+    [Fact]
+    public void Bot_keeps_the_untapped_copy_on_the_legend_rule()
+    {
+        var game = Start();
+        var tapped = Put(game, Cards.Named("Nykthos, Shrine to Nyx"), P0, Zone.Battlefield);
+        game.Tap(tapped, P0);
+        var fresh = Put(game, Cards.Named("Nykthos, Shrine to Nyx"), P0, Zone.Battlefield);
+        var bot = new MTGEngine.Agents.Heuristics.HeuristicAgent(0);
+        var prompt = new ChooseTargets(P0, "Legend rule: keep one", [TargetRef.Of(tapped), TargetRef.Of(fresh)], 1, 1);
+
+        Assert.Equal(TargetRef.Of(fresh), Assert.Single(bot.Decide(game.State, prompt).Targets));
+    }
+
+    // Batch 1024: Search re-equipped Accorder's Shield onto the creature it was on, and paid equip {3} beside Puresteel
+    // Paladin's metalcraft equip {0}.
+    [Fact]
+    public void Bot_equips_neither_where_it_is_nor_for_more_than_it_must()
+    {
+        var game = Start();
+        for (var n = 0; n < 3; n++)
+            Put(game, Cards.Basic("Plains"), P0, Zone.Battlefield);
+        var bear = Put(game, Cards.Named("Grizzly Bears"), P0, Zone.Battlefield);
+        var other = Put(game, Cards.Named("Grizzly Bears"), P0, Zone.Battlefield);
+        var shield = Put(game, Cards.Named("Accorder's Shield"), P0, Zone.Battlefield);
+        game.Emit(new Attached(shield, bear));
+
+        var equip = game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == shield);
+        var slot = game.State.Object(shield).Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Attach>().FirstOrDefault()?.To
+            ?? Characteristics.AbilitiesOf(game.State, game.State.Object(shield)).OfType<ActivatedAbility>().Select(x => x.Effect).OfType<Attach>().First().To;
+        var prompt = new ChooseTargets(P0, "Choose a target", [TargetRef.Of(bear), TargetRef.Of(other)], 1, 1, shield, slot);
+        var ranked = MTGEngine.Agents.Heuristics.HeuristicAgent.Rank(game.State, prompt).ToDictionary(x => x.Target, x => x.Score);
+        Assert.True(ranked[TargetRef.Of(bear)] < 0);
+        Assert.True(ranked[TargetRef.Of(other)] > 0);
+        Assert.False(MTGEngine.Agents.Heuristics.Restraint.Pointless(game.State, P0, equip));
+
+        // With metalcraft's equip {0} as well, the equip {3} is pointless.
+        Put(game, Cards.Named("Puresteel Paladin"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Mind Stone"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Mind Stone"), P0, Zone.Battlefield);
+        var equips = game.LegalActions(P0).OfType<ActivateAbility>().Where(x => x.Source == shield).ToList();
+        Assert.Equal(2, equips.Count);
+        Assert.Single(equips, x => MTGEngine.Agents.Heuristics.Restraint.Pointless(game.State, P0, x));
+    }
 }
