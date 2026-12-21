@@ -83,4 +83,20 @@ public sealed class EngineRoundOneThousandTwentyNineTests
         game.Emit(new PriorityGiven(P0));
         Assert.Contains(game.LegalActions(P0), x => x is CastSpell { Card: var c } && c == top);
     }
+
+    // Batch 1029: Maelstrom of the Spirit Dragon's "spend this mana only to cast a Dragon spell or an Omen spell" paid for
+    // Burst Lightning: the restriction's union of two spell kinds counted as any spell.
+    [Fact]
+    public void Mana_only_for_dragon_or_omen_spells_doesnt_pay_for_other_spells()
+    {
+        var game = Start();
+        var maelstrom = Put(game, Cards.Named("Maelstrom of the Spirit Dragon"), P0, Zone.Battlefield);
+        var bolt = Put(game, Cards.Named("Lightning Bolt"), P0, Zone.Hand);
+        var dragon = Put(game, Cards.Named("Shivan Dragon"), P0, Zone.Hand);
+        var restriction = game.State.Object(maelstrom).Card.Abilities.OfType<StaticAbility>().Select(x => x.Effect).OfType<ManaRestriction>().Single();
+
+        Assert.False(ManaPayment.Allows(restriction, new ManaPayment.Purpose(game.State.Object(bolt)), game.State, P0, maelstrom));
+        Assert.True(ManaPayment.Allows(restriction, new ManaPayment.Purpose(game.State.Object(dragon)), game.State, P0, maelstrom));
+        Assert.DoesNotContain(game.LegalActions(P0), x => x is CastSpell { Card: var c } && c == bolt);
+    }
 }

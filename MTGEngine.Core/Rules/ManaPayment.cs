@@ -41,9 +41,16 @@ public static class ManaPayment
 
     public static bool Allows(ManaRestriction restriction, Purpose purpose, GameState state, PlayerId controller, ObjectId sourceId)
     {
+        // "To cast a Dragon spell or an Omen spell" (Maelstrom of the Spirit Dragon): either; a union had counted as any spell.
+        bool Spell(Selector what, GameObject spell) => what switch
+        {
+            ObjectSelector { Filter: var filter } => Filters.Matches(state, (filter ?? new ObjectFilter()) with { Zone = null }, spell with { Zone = Zone.Stack }, controller, sourceId),
+            Union { Members: var members } => members.Any(m => Spell(m, spell)),
+            _ => true,
+        };
         bool Use(Playable use) => use.Verb switch
         {
-            "Cast" => purpose?.Spell is { } spell && (use.What is not ObjectSelector { Filter: var filter } || Filters.Matches(state, filter with { Zone = null }, spell with { Zone = Zone.Stack }, controller, sourceId)),
+            "Cast" => purpose?.Spell is { } spell && Spell(use.What, spell),
             // "Activate an ability of an elemental": the ability's source fits.
             "PayKeywordCost" => purpose?.Special is { } special && special == KeywordPaid(use),
             // "To turn creatures face up": the permanent turned up fits.
