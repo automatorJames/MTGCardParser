@@ -52,6 +52,8 @@ public sealed partial class Lowerer
             {
                 null => new CountCondition(cards, Comparison.GreaterOrEqual, new Fixed(1)),
                 G.AtLeastCount atLeast => new CountCondition(cards, Comparison.GreaterOrEqual, LowerAs<Quantity>(atLeast.Count, ctx)),
+                // "there are at least three zombie creature cards in your graveyard".
+                G.AtLeastQuantity atLeast => new CountCondition(cards, Comparison.GreaterOrEqual, LowerAs<Quantity>(atLeast.Count, ctx)),
                 G.NoneCount => new CountCondition(cards, Comparison.Equal, new Fixed(0)),
                 G.FewerThanCount fewer => new CountCondition(cards, Comparison.Less, LowerAs<Quantity>(Property(fewer, "Count"), ctx)),
                 var other => (Condition)Opaque(typeof(Condition), ctx.TextOf(g), other.GetType().Name),

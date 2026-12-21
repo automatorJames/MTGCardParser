@@ -201,6 +201,7 @@ public sealed partial class Lowerer
             : g.AsAnInstant ? new Timing("InstantSpeed")
             : g.OnlyIf is not null ? new Timing("If", If: LowerAs<Condition>(g.OnlyIf, ctx))
             : g.OnlyIfState is not null ? new Timing("If", If: LowerAs<Condition>(g.OnlyIfState, ctx))
+            : g.OnlyDuring is not null ? (PhaseRefOf(g.OnlyDuring.During, ctx) is { } onlyDuring ? new Timing(nameof(TimingKind.During), onlyDuring) : new OpaqueNode(ctx.TextOf(g), nameof(G.ActivationTiming)))
             : new OpaqueNode(ctx.TextOf(g), nameof(G.ActivationTiming)));
 
         Rule<G.DelayedEffect>((g, ctx) =>

@@ -276,6 +276,15 @@ public sealed partial class Lowerer
             // "With your choice of a reach counter or a vigilance counter on it": one of them, chosen as it enters.
             if (g.Counters.GetResolvedValue() is G.ChoiceOfCounters choice && WrappedItems(choice.Options).Select(x => Lower(x, ctx)).ToList() is { Count: > 1 } kinds && kinds.All(x => x is CounterSpec))
                 return new ChoiceOf([.. kinds.Select(x => (Effect)new PutCounters(null, (CounterSpec)x))]);
+            // "With a +1/+1 counter, a flying counter, a deathtouch counter, and a shield counter on it": each of them.
+            // ("With two +1/+1 counters and a trample counter on it and with haste": the keyword as well.)
+            if (g.Counters.GetResolvedValue() is ManyOf<G.Counters> several && g.PerEach is null
+                && several.Items.Select(x => Lower(x, ctx)).ToList() is { Count: > 1 } specs && specs.All(x => x is CounterSpec))
+                return g.AlsoWith is null
+                    ? new Sequence([.. specs.Select(x => (Effect)new PutCounters(null, (CounterSpec)x))])
+                    : Lower(g.AlsoWith.With, ctx) is HasKeywords { Keywords.Count: > 0 } alsoKeywords
+                    ? new Sequence([.. specs.Select(x => (Effect)new PutCounters(null, (CounterSpec)x)), new Pump(new Self(), Keywords: alsoKeywords.Keywords.Select(x => new KeywordInstance(x)).ToList())])
+                    : new OpaqueEffect(ctx.TextOf(g), nameof(G.EntersWithCounters));
             if (Lower(g.Counters, ctx) is not CounterSpec spec)
                 return new OpaqueEffect(ctx.TextOf(g), nameof(G.EntersWithCounters));
             var counters = new PutCounters(null, spec with { Count = Multiply(spec.Count, g.PerEach is null ? null : LowerAs<Quantity>(g.PerEach, ctx)) });

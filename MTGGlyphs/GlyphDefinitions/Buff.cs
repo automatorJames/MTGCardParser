@@ -20,5 +20,6 @@ public class Buff : GlyphOneOf
     public KeywordWithCost KeywordWithCost { get; set; }
     public AffinityFor Affinity { get; set; }
     public ChosenTypeLandwalk ChosenTypeLandwalk { get; set; }
+    public QualifiedLandwalk QualifiedLandwalk { get; set; }
     public Keyword? Keyword { get; set; }
 }

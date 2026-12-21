@@ -18,4 +18,5 @@ public class ActivationTiming : GlyphOneOf
     public bool AsAnInstant { get; set; }
     public IfState OnlyIf { get; set; }
     public IfGameState OnlyIfState { get; set; }
+    public OnlyDuring OnlyDuring { get; set; }
 }

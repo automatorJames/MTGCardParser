@@ -257,6 +257,9 @@ public static class Quantities
             // "The greatest number of creatures a player controls": the most of them that share a controller.
             case MostInCommon { Aspect: "Controller" } mostControlled:
                 return Resolver.Objects(mostControlled.Of, ctx).Select(ctx.State.Object).Where(x => x is not null).GroupBy(x => x.Controller).Select(x => x.Count()).DefaultIfEmpty(0).Max();
+            // "Three or more lands with the same name": the most of them that share a name.
+            case MostInCommon { Aspect: "Name" } sameName:
+                return Resolver.Objects(sameName.Of, ctx).Select(ctx.State.Object).Where(x => x is not null).SelectMany(x => Filters.NamesOf(x).Distinct(StringComparer.OrdinalIgnoreCase)).GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Select(x => x.Count()).DefaultIfEmpty(0).Max();
             case MostInCommon most:
             {
                 var traits = Resolver.Objects(most.Of, ctx).Select(ctx.State.Object).Where(x => x is not null).Select(x => Characteristics.Of(ctx.State, x)).ToList();
@@ -439,6 +442,9 @@ public static class Quantities
                 }
                 return obj is null ? null : Filters.CharacteristicValue(characteristic.Characteristic, obj, Characteristics.Of(ctx.State, obj));
             }
+            // "For each {e} you've paid or lost this turn": the controller's energy that went down, paid or taken.
+            case Special { Kind: "EnergyPaidOrLostThisTurn" }:
+                return ctx.State.ThisTurnEventList.OfType<EnergyChanged>().Where(x => x.Player == ctx.Controller && x.Delta < 0).Sum(x => -x.Delta);
             // "Your starting life total".
             case Special { Kind: "StartingLifeTotal" }:
                 return ctx.State.StartingLife;
@@ -702,7 +708,8 @@ public static class Quantities
             }
             case Extreme extreme:
             {
-                var values = Resolver.Objects(extreme.Among, ctx).Select(ctx.State.Object).Where(x => x is not null).Select(x => Filters.CharacteristicValue(extreme.Characteristic, x, Characteristics.Of(ctx.State, x))).ToList();
+                // "The greatest power among other dragons you control and dragon cards in your graveyard": not this one.
+                var values = Resolver.Objects(extreme.Among, ctx).Where(id => !extreme.Other || id != ctx.Source).Select(ctx.State.Object).Where(x => x is not null).Select(x => Filters.CharacteristicValue(extreme.Characteristic, x, Characteristics.Of(ctx.State, x))).ToList();
                 if (values.Count == 0)
                     return 0;
                 return extreme.Which == "Least" ? values.Min() : values.Max();

@@ -42,6 +42,10 @@ public enum PastPlayerAction
     [RegexPattern("attacked with")]
     AttackedWith,
 
+    // "if a player attacked you during their last turn": declared attackers at you.
+    [RegexPattern("attacked you")]
+    AttackedYou,
+
     [RegexPattern("attacked")]
     Attacked
 }

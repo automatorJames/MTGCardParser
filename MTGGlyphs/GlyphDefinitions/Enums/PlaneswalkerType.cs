@@ -4,6 +4,7 @@
 public enum PlaneswalkerType
 {
     Ajani,
+    Angrath,
     Ashiok,
     Basri,
     Bolas,
@@ -47,5 +48,7 @@ public enum PlaneswalkerType
     Vivien,
     Vraska,
     Will,
-    Wrenn
+    Wrenn,
+    Yanggu,
+    Yanling
 }

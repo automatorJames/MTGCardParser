@@ -16,6 +16,7 @@ public class CountedThing : GlyphOneOf
     public CardsHandledThisTurn CardsHandledThisTurn { get; set; }
     public CardsExiledWithThis CardsExiledWithThis { get; set; }
     public CountedObjectsPair CountedObjectsPair { get; set; }
+    public OwnedCardsInZones OwnedCardsInZones { get; set; }
     public CountedObjects CountedObjects { get; set; }
     public ColorOfManaSpent ColorOfManaSpent { get; set; }
     public ManaSpent ManaSpent { get; set; }
@@ -32,5 +33,6 @@ public class CountedThing : GlyphOneOf
     public CountedPlayers CountedPlayers { get; set; }
     public DistinctKinds DistinctKinds { get; set; }
     public PointOfDamageOrLife PointOfDamageOrLife { get; set; }
+    public EnergyPaidOrLost EnergyPaidOrLost { get; set; }
     public CountedAspect? EveryAspect { get; set; }
 }
