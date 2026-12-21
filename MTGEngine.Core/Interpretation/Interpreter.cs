@@ -5125,7 +5125,8 @@ public static class Interpreter
         // "You may cast that card from exile": only where it is.
         if (play.From is { } from && Enum.TryParse<Zone>(from, out var fromZone))
             cards = cards.Where(id => state.Object(id)?.Zone == fromZone).ToImmutableList();
-        if (play.Duration is not UntilPhase { Phase.Phase: "AnotherExiledWithThis" } && UntilTurn(play.Duration, state, ctx.Controller) is null)
+        if (play.Duration is not (UntilPhase { Phase.Phase: "AnotherExiledWithThis" } or DuringPhase { Phase: { Phase: "Turn", Next: true, Whose: null or PlayerSelector { Kind: PlayerKind.You } } })
+            && UntilTurn(play.Duration, state, ctx.Controller) is null)
             return Skipped(game, play, "play duration", ctx);
         // "Each player may play the cards they exiled this way": each player the cards they own.
         if (play.Player is PlayerSelector { Kind: PlayerKind.EachPlayer or PlayerKind.Players })
