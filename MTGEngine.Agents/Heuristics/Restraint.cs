@@ -737,6 +737,12 @@ public static class Restraint
         var ability = abilities[action.Index] switch { ActivatedAbility a => a, ZoneAbility z => z.Ability, _ => null };
         if (ability?.Effect is not { } effect)
             return false;
+        // "{T}, pay 2 life: add {c}. If that mana is spent on an instant or sorcery spell, …" (Boseiju, Who Shelters All) activated
+        // on its own: the mana empties unspent and the life is gone (Search paid 4 life over two turns); the payer taps it when
+        // a spell needs it.
+        if ((effect is AddMana || effect is Sequence { Steps: var manaSteps } && manaSteps.All(s => s is AddMana or ManaSpentRider) && manaSteps.Any(s => s is AddMana))
+            && ability.Costs.Any(c => c is ActionCost { Action: PayCost { Cost: PayLife } }))
+            return true;
         // "Choose a card name, then reveal a card at random from your hand. If that card has the chosen name, …" (Cursed Scroll)
         // with an empty hand: nothing to reveal, nothing done (Search activated two Scrolls with Ancient Tomb at 7 life).
         if (RevealsOwnHandForName(effect) && state.Player(me).Hand.Count == 0)
@@ -1186,6 +1192,23 @@ public static class Restraint
     {
         if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card })
             return false;
+        // A bite ("target creature you control deals damage equal to its power to target creature or planeswalker you don't
+        // control", Hard-Hitting Question) where none of its creatures has the power to kill any of theirs: the damage wears
+        // off (Search's 3-power Surge Engine into a 4/5 Tyrant of Kher Ridges).
+        if (!card.IsPermanentCard && card.Abilities.OfType<SpellAbility>().ToList() is [{ Effect: DealDamage { Source: ObjectSelector { Quantifier: Quantifier.Target, Binding: { } biter },
+                Portions: [{ Amount: CharacteristicOf { Of: Reference { Binding: var of }, Characteristic: "Power" }, To: ObjectSelector { Quantifier: Quantifier.Target } }] } }]
+            && of == biter)
+        {
+            var mine = state.Battlefield.Where(x => x.Controller == me).Select(x => Characteristics.Of(state, x)).Where(c => c.IsCreature && c.Power > 0).ToList();
+            var theirs = state.Battlefield.Where(x => x.Controller != me).Select(x => (Object: x, Traits: Characteristics.Of(state, x)))
+                .Where(x => x.Traits.IsCreature || x.Traits.Types.Contains("Planeswalker")).ToList();
+            bool Kills(Characteristics biting, (GameObject Object, Characteristics Traits) victim) =>
+                victim.Traits.IsCreature && (biting.HasKeyword("Deathtouch") || biting.Power >= victim.Traits.Toughness - victim.Object.Damage)
+                // (Damage to a planeswalker stays: any of it is worth dealing.)
+                || !victim.Traits.IsCreature;
+            if (theirs.Count > 0 && !mine.Any(m => theirs.Any(t => Kills(m, t))))
+                return true;
+        }
         // "Whenever you cast a spell, you lose 1 life" (Treacherous Blessing) at 1 life: the trigger resolves before the spell,
         // and loses the game (Search cast Beseech the Mirror).
         if (CastLifeLoss(state, me) is > 0 and var lost && lost >= state.Player(me).Life)

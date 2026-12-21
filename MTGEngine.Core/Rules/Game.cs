@@ -4680,6 +4680,10 @@ public sealed partial class Game
                 if (targets is null)
                     continue;
                 var targetCounts = _lastTargetCounts;
+                // 603.4: the intervening "if" is checked again as it resolves (one Ichorid's trigger exiled the other from the
+                // graveyard, and the other's "if this card is in your graveyard" still returned it from exile).
+                if (trigger.Ability.If is IsInZone { Object: Self } inZone)
+                    effect = new Conditional(inZone, effect);
                 var item = new StackItem(State.NextStackId, controller, trigger.Source.Zone == Zone.Command && trigger.Source.Chosen(ParadigmCard) is null ? null : trigger.Source.Id, StackKind.Triggered, [effect], targets, paidX,
                     Description: $"{trigger.Source.Card.Name} trigger", Subject: trigger.Subject, Bindings: bindings, DelayedId: trigger.Delayed?.Id, AbilityIndex: trigger.AbilityIndex, TargetCounts: targetCounts, Amount: trigger.Amount,
                     // (As it was on the battlefield when the event happened, if it has left since: Kaldra Compleat's victim, dead by now.)
