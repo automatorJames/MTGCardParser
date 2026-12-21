@@ -331,6 +331,9 @@ public sealed record ChooseModes(string Count, Selector Chooser = null, string U
 /// <param name="Candidates">Where the vote is for objects ("each player votes for a nonland permanent you don't control"): what can be voted for, as the controller sees it. <see cref="MostVoted"/> reads the result.</param>
 public sealed record Vote(IReadOnlyList<string> Options, bool Secret = false, Selector Candidates = null) : Effect;
 
+/// <summary>Join forces: "starting with you, each player may pay any amount of mana". Each player in turn order, the controller first, pays as much as they choose; the total is "the total amount of mana paid this way".</summary>
+public sealed record EachPlayerPaysAnyMana() : Effect;
+
 /// <summary>"While voting, you may vote an additional time": a static giving its controller one more vote in each vote.</summary>
 public sealed record AdditionalVote : Effect;
 

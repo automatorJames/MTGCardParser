@@ -17,6 +17,19 @@ public sealed partial class Lowerer
     /// What a search is for: each wanted card in turn, or where the wording joins them with "or" ("search your library for a basic
     /// land card or a desert card", Spinewoods Armadillo), one union of alternatives, each up to its count.
     /// </summary>
+    /// <summary>A library search as <paramref name="g"/> reads, the count of what's wanted given after it where it is ("for a number of basic land cards equal to the other result").</summary>
+    SearchLibrary SearchOf(G.SearchLibrary g, LoweringContext ctx) =>
+        new SearchLibrary(
+            g.Searcher is null ? Actor(ctx) : LowerAs<Selector>(g.Searcher.Player, ctx),
+            g.Zones.ToString(),
+            g.WantedCount is { } wantedCount && Wanted(g.Wanted, ctx) is [ObjectSelector counted]
+                ? [counted with { Count = LowerAs<Quantity>(wantedCount, ctx) }]
+                : Wanted(g.Wanted, ctx),
+            g.Revealed,
+            g.Placement is null ? null : LowerAs<Effect>(g.Placement, ctx),
+            g.Ending is null ? null : LowerAs<Effect>(g.Ending, ctx),
+            g.Searcher?.May == true);
+
     List<Selector> Wanted(object wanted, LoweringContext ctx)
     {
         var each = LowerAllAs<Selector>(wanted, ctx);
@@ -159,17 +172,7 @@ public sealed partial class Lowerer
             var move = ToBattlefield(LowerAs<Selector>(g.Returned, ctx), g.Destination, ctx);
             return g.AndThen is null ? move : Seq(move, LowerAs<Effect>(g.AndThen, ctx));
         });
-        Rule<G.SearchLibrary>((g, ctx) =>
-            new SearchLibrary(
-                g.Searcher is null ? Actor(ctx) : LowerAs<Selector>(g.Searcher.Player, ctx),
-                g.Zones.ToString(),
-                g.WantedCount is { } wantedCount && Wanted(g.Wanted, ctx) is [ObjectSelector counted]
-                    ? [counted with { Count = LowerAs<Quantity>(wantedCount, ctx) }]
-                    : Wanted(g.Wanted, ctx),
-                g.Revealed,
-                g.Placement is null ? null : LowerAs<Effect>(g.Placement, ctx),
-                g.Ending is null ? null : LowerAs<Effect>(g.Ending, ctx),
-                g.Searcher?.May == true));
+        Rule<G.SearchLibrary>((g, ctx) => SearchOf(g, ctx));
         Rule<G.WantedCards>((g, ctx) =>
             new ObjectSelector(
                 Quantifier.Count,

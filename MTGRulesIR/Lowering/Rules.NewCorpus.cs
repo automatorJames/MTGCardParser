@@ -118,6 +118,7 @@ public sealed partial class Lowerer
                 ? new Vote([options.Groups[1].Value.Trim(), options.Groups[2].Value.Trim()], Secret: g.Secretly == true)
                 : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.PlayersVote)));
         Rule<G.StartingWithYou>((g, ctx) => LowerAs<Effect>(g.Vote, ctx));
+        Rule<G.EachPlayerPaysAnyMana>((g, ctx) => new EachPlayerPaysAnyMana());
         Rule<G.EachPlayerVotes>((g, ctx) => LowerAs<Effect>(g.Vote, ctx));
         // "…, then those votes are revealed": a secret vote's votes are known once cast; nothing more happens.
         Rule<G.VotesAreRevealed>((g, ctx) => new Sequence([]));

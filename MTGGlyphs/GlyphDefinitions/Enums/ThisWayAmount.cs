@@ -13,5 +13,9 @@ public enum ThisWayAmount
     DamagePrevented,
 
     [RegexPattern("damage dealt")]
-    DamageDealt
+    DamageDealt,
+
+    /// <summary>"Where x is the total amount of mana paid this way" (join forces: every player's payment together).</summary>
+    [RegexPattern("total amount of mana paid")]
+    ManaPaid
 }
