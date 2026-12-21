@@ -726,6 +726,12 @@ public static class Interpreter
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(rulesCard, 0, 0, [], anyTimeUntil == -1 ? null : anyTimeUntil, Abilities: [new StaticAbility(anyTime)], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
 
+            // "Each opponent can't block with more than one creature this combat" (Mirri, Weatherlight Duelist): the limit, held by
+            // the card that made it for its time (Game.CombatantLimitFor).
+            case Lasting { Effect: CombatantLimit limit } lasting when ctx.Source is { } limiter && UntilTurn(lasting.Duration, state, ctx.Controller) is { } limitUntil:
+                game.Emit(new TemporaryEffectAdded(Hold(new TemporaryEffect(limiter, 0, 0, [], limitUntil == -1 ? null : limitUntil, Abilities: [new StaticAbility(limit)], WhileController: ctx.Controller, Standing: true), lasting, ctx)));
+                return ctx;
+
             // "Until end of turn, you don't lose unspent red mana as steps and phases end": the rule, held for the turn (Game.UnspentKept).
             case Lasting { Effect: KeepUnspentMana keeps } keeping when ctx.Source is { } keeper && UntilTurn(keeping.Duration, state, ctx.Controller) is { } keptUntil:
                 game.Emit(new TemporaryEffectAdded(new TemporaryEffect(keeper, 0, 0, [], keptUntil == -1 ? null : keptUntil, Abilities: [new StaticAbility(keeps)], WhileController: ctx.Controller, Standing: true)));
