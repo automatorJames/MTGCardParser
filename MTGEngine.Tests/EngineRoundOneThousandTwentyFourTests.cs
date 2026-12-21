@@ -121,4 +121,45 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         // Negative case: nothing is still attacking once the step is over.
         Assert.DoesNotContain(game.State.Battlefield, x => x.Attacking);
     }
+
+    sealed class TakesAll(bool reveal) : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision switch
+            {
+                YesNo => new DecisionResponse(Yes: reveal),
+                ChooseTargets targets => DecisionResponse.Of(reveal ? targets.Candidates.Take(targets.Max) : targets.Candidates.Take(targets.Min)),
+                ChooseAction => DecisionResponse.Pass,
+                _ => new DecisionResponse(),
+            };
+    }
+
+    // Batch 1024: with four of the five cards revealed and taken, the fifth stayed on top (Lead the Stampede).
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Lead_the_stampede_puts_the_unrevealed_card_on_the_bottom(bool reveal)
+    {
+        var game = Start(new TakesAll(reveal));
+        ObjectId OnTop(CardDefinition card)
+        {
+            var id = new ObjectId(game.State.NextObjectId);
+            game.Emit(new ObjectCreated(new GameObject(id, card, P0, P0, Zone.Hand)));
+            game.MoveToZone(id, Zone.Library, P0, position: 0);
+            return id;
+        }
+        var spare = OnTop(Cards.Named("Lead the Stampede"));
+        var bears = Enumerable.Range(0, 4).Select(_ => OnTop(Cards.Vanilla("Bear", "{1}{G}", 2, 2))).ToList();
+        game.Emit(new ObjectCreated(new GameObject(new ObjectId(game.State.NextObjectId), Cards.Basic("Forest"), P0, P0, Zone.Hand)));
+        var spell = Put(game, Cards.Named("Lead the Stampede"), P0, Zone.Hand);
+        for (var n = 0; n < 3; n++)
+            Put(game, Cards.Basic("Forest"), P0, Zone.Battlefield);
+
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == spell), P0);
+        Settle(game);
+
+        var library = game.State.Player(P0).Library;
+        Assert.Equal(reveal ? Zone.Hand : Zone.Library, game.State.Object(bears[0]).Zone);
+        Assert.DoesNotContain(library.Take(library.Count - 5), x => x == spare || bears.Contains(x));
+    }
 }

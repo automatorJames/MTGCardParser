@@ -548,7 +548,10 @@ public static class Resolver
     public const string CostPrompt = "Choose to pay the cost";
 
     static ImmutableList<ObjectId> Leftovers(EffectContext ctx) =>
-        (ctx.Rest ?? (ctx.Bindings?.TryGetValue("#rest", out var rest) == true ? rest : null) ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
+        (ctx.Rest ?? (ctx.Bindings?.TryGetValue("#rest", out var rest) == true ? rest : null)
+            // "You may reveal … from among them …. Put the rest on the bottom" with the reveal declined: the cards looked at, still in the library.
+            ?? (ctx.Bindings?.TryGetValue("#looked", out var looked) == true ? looked.Where(x => x.IsObject && ctx.State.Object(x.Object.Value)?.Zone == Zone.Library).ToImmutableList() : null)
+            ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
 
     /// <summary>
     /// "Then put all cards revealed this way that weren't put onto the battlefield on the bottom of your library", "then that

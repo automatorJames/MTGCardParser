@@ -2908,6 +2908,10 @@ public static class Interpreter
                 var seen = Resolver.Objects(look.What, ctx).Select(TargetRef.Of).ToImmutableList();
                 if (seen.Count > 0)
                     game.Emit(new Revealed(seen.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList(), ctx.Controller));
+                // "Look at the top five cards of your library. You may reveal any number of creature cards from among them …. Put
+                // the rest on the bottom" (Lead the Stampede): when no step says what's left, the cards looked at still there (Resolver.Leftovers).
+                if (seen.Count > 0)
+                    ctx.Binds["#looked"] = seen;
                 return seen.Count == 0 ? ctx : ctx with { Last = seen, Affected = seen };
             }
 
@@ -2942,7 +2946,10 @@ public static class Interpreter
                 // (Sanity Grinding, after a Mill step) still finds them without disturbing Rest for "the rest" cards.
                 if (shown.Count > 0)
                     ctx.Binds["#revealed"] = shown;
-                return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown, LastAmount = shown.Count, Rest = null };
+                // Revealed from among the cards looked at: the ones not revealed are the rest.
+                var notShown = reveal.What is ObjectSelector { Filter.With: { } amongShown } && amongShown.Any(x => x is Related { Relation: Relation.Among }) && (ctx.Rest ?? ctx.Bindings?.GetValueOrDefault("#looked")) is { Count: > 0 } lookedAt
+                    ? lookedAt.Where(x => !shown.Contains(x)).ToImmutableList() : null;
+                return shown.Count == 0 ? ctx : ctx with { Last = shown, Affected = shown, LastAmount = shown.Count, Rest = notShown };
             }
 
             case RevealUntil until when until.Until is PlayerAction { What: ObjectSelector wanted }:
