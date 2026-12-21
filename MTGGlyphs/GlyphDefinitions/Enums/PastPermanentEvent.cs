@@ -15,6 +15,10 @@ public enum PastPermanentEvent
     [RegexPattern("left the battlefield")]
     LeftTheBattlefield,
 
+    /// <summary>"Each creature you control that didn't attack or enter this turn": neither attacked nor entered.</summary>
+    [RegexPattern("didn't attack or enter")]
+    DidntAttackOrEnter,
+
     [RegexPattern("didn't attack")]
     DidntAttack,
 
