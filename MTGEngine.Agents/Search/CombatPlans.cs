@@ -234,6 +234,19 @@ public static class CombatPlans
         // (Arcbound Ravager: Search at 11 blocked the 1/1 Ravager, and the other grew to 7/7 beside Thought-Knot Seer's 4).
         incoming += SacrificeGrowth(state, attackers);
         var chump = incoming >= state.Player(me).Life ? Assign((_, _) => true).ToImmutableList() : null;
+        // Still lethal through a trampler: the blockers left over go onto it, the one with the most past its blockers first, while
+        // that keeps damage off (Search at 3 blocked a 4/4 trampling Arrogant Wurm with one 2/2, Kitchen Finks and Anafenza idle).
+        if (chump is not null)
+            while (Through(state, me, chump) >= state.Player(me).Life)
+            {
+                var spare = blockers.Where(b => !chump.Any(x => x.Item1 == b.Object.Id)).ToList();
+                var tramplers = attackers.Where(a => a.Traits.HasKeyword("Trample") && chump.Any(x => x.Item2 == a.Object.Id))
+                    .OrderByDescending(a => Dealt(a.Traits) - chump.Where(x => x.Item2 == a.Object.Id).Sum(x => state.Object(x.Item1) is { } c ? Math.Max(0, Characteristics.Of(state, c).Toughness - c.Damage) : 0));
+                var added = tramplers.SelectMany(a => spare.Where(b => CanBlock(state, (b.Object, b.Traits), a)).Select(b => (b.Object.Id, a.Object.Id))).FirstOrDefault();
+                if (added == default || Through(state, me, chump.Add(added)) >= Through(state, me, chump))
+                    break;
+                chump = chump.Add(added);
+            }
         // Guarding a planeswalker of its own an attacker would kill: a blocker that keeps enough of the damage off it (Search
         // didn't block Treetop Village's 3 trample attacking Jace at 3 loyalty with its animated Faerie Conclave), added to
         // the good blocks with what they leave unused.
@@ -331,6 +344,29 @@ public static class CombatPlans
                 through += attacker.Traits.Power * (attacker.Traits.HasKeyword("DoubleStrike") ? 2 : 1);
         }
         return through >= life;
+    }
+
+    /// <summary>
+    /// The attack with attackers held back, the sturdiest first, until it no longer leaves the player dead to the swing back;
+    /// as it is when it could win now, when it isn't dead anyway, or when holding everything back wouldn't save it
+    /// (Search at 3 life sent both Tarmogoyfs, leaving Noble Hierarch against three Slivers).
+    /// </summary>
+    public static ImmutableHashSet<ObjectId> KeepBlockers(GameState state, PlayerId me, ImmutableHashSet<ObjectId> attack)
+    {
+        if (attack.Count == 0 || !DeadOnTheSwingBack(state, me, attack))
+            return attack;
+        var theirLife = state.OpponentsOf(me).Select(x => state.Player(x).Life).DefaultIfEmpty(0).Min();
+        if (attack.Sum(x => state.Object(x) is { } o ? Math.Max(0, Characteristics.Of(state, o).Power) : 0) >= theirLife
+            || DeadOnTheSwingBack(state, me, []))
+            return attack;
+        var kept = attack;
+        foreach (var id in attack.OrderByDescending(x => state.Object(x) is { } o ? Characteristics.Of(state, o).Toughness : 0))
+        {
+            kept = kept.Remove(id);
+            if (!DeadOnTheSwingBack(state, me, kept))
+                return kept;
+        }
+        return kept;
     }
 
     /// <summary>The most damage a blocker can deal an attacker: its power, twice with double strike; with deathtouch, enough to kill anything.</summary>

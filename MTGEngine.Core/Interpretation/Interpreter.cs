@@ -1281,11 +1281,8 @@ public static class Interpreter
                 var objects = destroy is { Manner: "AtRandom", Objects: ObjectSelector { Quantifier: Quantifier.Count } random }
                     ? AtRandom(random, ctx)
                     : Resolver.ForEffect(destroy.Objects, ctx);
-                List<TargetRef> affected = [];
                 var unregenerable = destroy.Manner == "CantBeRegenerated" || RegenerationBarredAfter(game, destroy);
-                foreach (var id in objects)
-                    if (game.Destroy(id, unregenerable))
-                        affected.Add(TargetRef.Of(id));
+                var affected = game.DestroyTogether(objects.ToList(), unregenerable).Select(TargetRef.Of).ToList();
                 return ctx with { Affected = affected.ToImmutableList(), Last = objects.Select(TargetRef.Of).ToImmutableList() };
             }
 

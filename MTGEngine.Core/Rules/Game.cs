@@ -5579,6 +5579,25 @@ public sealed partial class Game
     /// <summary>A shield of "the next time it would be destroyed this turn, remove all damage marked on it instead", gone with the turn.</summary>
     public const string DamageRemovalShield = "damage-removal-shield";
 
+    /// <summary>
+    /// Destroys these at once: a replacement one of them has still applies to the others as they die together (Kalitas,
+    /// Traitor of Ghet destroyed by Damnation with the opponent's creatures exiles them). The ones destroyed.
+    /// </summary>
+    public List<ObjectId> DestroyTogether(IReadOnlyList<ObjectId> ids, bool cantBeRegenerated = false)
+    {
+        var outer = _diesTogether;
+        if (ids.Count > 1)
+            _diesTogether = [.. outer ?? [], .. ids.Select(State.Object).Where(x => x is { Zone: Zone.Battlefield })];
+        try
+        {
+            return ids.Where(id => Destroy(id, cantBeRegenerated)).ToList();
+        }
+        finally
+        {
+            _diesTogether = outer;
+        }
+    }
+
     public bool Destroy(ObjectId id, bool cantBeRegenerated = false)
     {
         var obj = State.Object(id);

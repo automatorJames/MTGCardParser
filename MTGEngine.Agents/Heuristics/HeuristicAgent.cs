@@ -1397,6 +1397,13 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
 
     IEnumerable<ObjectId> Attack(GameState state, ChooseAttackers attackers)
     {
+        var chosen = Attacking(state, attackers).ToImmutableHashSet();
+        var kept = CombatPlans.KeepBlockers(state, attackers.Player, chosen);
+        return attackers.Candidates.Where(kept.Contains).ToList();
+    }
+
+    IEnumerable<ObjectId> Attacking(GameState state, ChooseAttackers attackers)
+    {
         var plan = CombatPlans.SensibleAttack(state, attackers.Player, attackers.Candidates);
         // Random extra attackers must still pass the search's combat checks (Innkeeper into Greasefang); and none beside an
         // attacker exalted rewards for attacking alone (Search's 0/1 Noble Hierarchs joined Qasali Pridemage's attack).
