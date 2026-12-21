@@ -820,8 +820,9 @@ public static class InterpreterSupport
             KeywordLine line when line.Other is { Count: > 0 } && !line.Other.All(KeywordAbilities.OtherHandled) => "KeywordLine.Other",
             KeywordLine line when line.Keywords.FirstOrDefault(x => !Keywords.Handles(x.Keyword)) is { } keyword => $"Keyword.{CardDefinition.Normalize(keyword.Keyword)}",
             KeywordLine line when line.Keywords.Any(x => CardDefinition.Normalize(x.Keyword) == "Suspend" && !Game.Suspendable(x)) => "Keyword.Suspend.X",
-            // Squad paid with something other than mana ("squad—exile four cards from your graveyard") isn't offered (Game casting).
-            KeywordLine line when line.Keywords.Any(x => CardDefinition.Normalize(x.Keyword) == "Squad" && x.Cost is not PayMana) => "Keyword.Squad.Cost",
+            // Squad paid with something other than mana is offered when its parts can be counted over (Game casting: "squad—exile
+            // four cards from your graveyard", "squad—{1}, discard a card"); other kinds aren't.
+            KeywordLine line when line.Keywords.Any(x => CardDefinition.Normalize(x.Keyword) == "Squad" && x.Cost is not PayMana && !Game.SquadCostCounted(x.Cost)) => "Keyword.Squad.Cost",
             KeywordLine line when line.Keywords.Any(x => CardDefinition.Normalize(x.Keyword) is "Vanishing" or "Fading" && x.Amount is not Fixed { Value: > 0 } && !(CardDefinition.Normalize(x.Keyword) == "Vanishing" && x.Amount is null)) => "Keyword.Vanishing.Amount",
             KeywordLine line when line.Keywords.Any(x => CardDefinition.Normalize(x.Keyword) == "Foretell" && x.Cost is not PayMana) => "Keyword.Foretell.Cost",
             KeywordLine line when line.Keywords.Any(x => CardDefinition.Normalize(x.Keyword) == "Typecycling" && string.IsNullOrEmpty(x.Parameter)) => "Keyword.Typecycling.Type",

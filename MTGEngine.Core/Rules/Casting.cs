@@ -346,6 +346,24 @@ public sealed partial class Game
             }
         }
 
+        // "Squad—{1}, discard a card", "squad—exile four cards from your graveyard": a squad cost that isn't only mana, paid again
+        // only while that many payments together can be (two discards, eight cards exiled); each payment's action is carried
+        // out as the spell is cast, as a non-mana kicker's is.
+        foreach (var squad in card.Abilities.OfType<KeywordLine>().SelectMany(x => x.Keywords).Where(x => CardDefinition.Normalize(x.Keyword) == "Squad" && x.Cost is not (null or MTGRulesIR.Model.PayMana)).ToList())
+            for (var times = 0; times < 20; times++)
+            {
+                var trial = mana;
+                var planned = new List<Effect>();
+                if (SquadTimes(squad.Cost, times + 1) is not { } together || !AdditionalPayable(together, player, id, 0)
+                    || !PlanAdditional(squad.Cost, player, id, 0, ref trial, planned, ImmutableHashSet.CreateBuilder<string>())
+                    || !ManaPayment.CanPay(State, player, CostToCast(obj, player, trial, null))
+                    || !Decide(new YesNo(player, $"Pay squad: {Interpreter.Describe(squad.Cost)} (paid {times} times so far)?")).Yes)
+                    break;
+                mana = trial;
+                actions.AddRange(planned);
+                options.Add(++squads == 1 ? "Squad" : $"Squad{squads}");
+            }
+
         // Replicate: the replicate cost may be paid any number of times; the spell is copied once for each as it's cast (CastKeywordTriggers).
         // Replicate given to the spell ("each instant and sorcery spell you cast has replicate. the replicate cost is equal to its
         // mana cost") is an instance of its own, paid apart from the card's; the payments of all of them are counted together.
@@ -1695,6 +1713,20 @@ public sealed partial class Game
                 return true;
         }
     }
+
+    /// <summary>A squad cost paid <paramref name="times"/> times over, to judge whether that many payments can be made together; null for a cost not counted that way.</summary>
+    /// <summary>Whether a squad cost that isn't only mana is one the engine can pay any number of times (mana, discards, exiles of a fixed count).</summary>
+    public static bool SquadCostCounted(Cost cost) => SquadTimes(cost, 1) is not null;
+
+    static Cost SquadTimes(Cost cost, int times) =>
+        cost switch
+        {
+            MTGRulesIR.Model.PayMana mana => new MTGRulesIR.Model.PayMana([.. Enumerable.Repeat(mana.Symbols, times).SelectMany(x => x)]),
+            CompoundCost compound => compound.Parts.Select(part => SquadTimes(part, times)).ToList() is var parts && parts.All(x => x is not null) ? new CompoundCost(parts) : null,
+            ActionCost { Action: Discard { Count: Fixed { Value: var discards } } discard } => new ActionCost(discard with { Count = new Fixed(discards * times) }),
+            ActionCost { Action: Exile { Objects: ObjectSelector { Count: Fixed { Value: var exiles } } chosen } exile } => new ActionCost(exile with { Objects = chosen with { Count = new Fixed(exiles * times) } }),
+            _ => null,
+        };
 
     bool PlanChoice(IReadOnlyList<Cost> choices, PlayerId player, ObjectId spell, int x, ref ManaCost mana, List<Effect> actions, ImmutableHashSet<string>.Builder options)
     {
