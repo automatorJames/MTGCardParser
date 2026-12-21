@@ -957,7 +957,9 @@ public static class Restraint
         var castable = state.Player(me).Hand.Where(x => x != spending).Select(state.Object)
             // (Not one that only turns mana into other mana and a card, Manamorphose: the ritual's mana still goes unused.)
             .Any(x => x is { Card: var other } && !other.IsLand && !ManaFilter(other) && Needs(other.ManaCost.ManaValue)
-                && (sorcerySpeed || other.IsInstant || other.Keywords.Contains("Flash")));
+                && (sorcerySpeed || other.IsInstant || other.Keywords.Contains("Flash"))
+                // (Not one it would hold anyway: an Infernal Tutor with nothing to find, Search cast Dark Ritual for.)
+                && !FindsNothing(state, me, new CastSpell(x.Id)));
         // An ability that costs mana and does more than make mana, that the mana would let it be activated now (Cephalid
         // Coliseum's draw-and-discard only with threshold).
         var abilities = state.Battlefield.Where(x => x.Controller == me).Any(x =>

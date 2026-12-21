@@ -648,6 +648,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
                 // A card in hand or library: a spell by what it costs (the costlier, the bigger the threat), a land least.
                 ? card.Card.IsLand ? 0.5 : 1 + 0.1 * card.Card.ManaCost.ManaValue
                 : 1 + Worth(state, x);
+        else if (targets.Prompt.StartsWith("Search") && RitualThatCasts(state, me, targets) is { } ritual)
+            // A ritual found with the mana there is lets it cast the spell in hand it can't yet (Dark Petition's spell mastery
+            // {b}{b}{b} and a Dark Ritual for Ad Nauseam; Search fetched a Polluted Delta, and the mana went unused).
+            score = x => x == ritual ? 100 : (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x));
         else if (fetchLands && targets.Prompt.StartsWith("Search") && LandScorer(state, me, true, animateLands) is var land)
             // Searching (a fetch land, a tutor): its own most valuable cards, and of lands, the one that adds the colours it needs.
             score = x => (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x))
@@ -700,6 +704,45 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         if (!resolving.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ChangeZone>().Any(x => x.To?.Zone is "Hand" or "Library" or "Graveyard"))
             return (false, null);
         return (true, targets.Source ?? resolving.Source);
+    }
+
+    /// <summary>
+    /// Of the cards a library search offers, a ritual (an instant or sorcery that only adds mana) that, cast with the mana it
+    /// will have once the searching spell resolves (its untapped sources, its pool, and mana the spell adds after the search),
+    /// leaves enough for a spell in hand it can't cast without it.
+    /// </summary>
+    static TargetRef? RitualThatCasts(GameState state, PlayerId me, ChooseTargets targets)
+    {
+        if (state.Stack.Count == 0 || state.Stack[^1] is not { Controller: var owner } resolving || owner != me)
+            return null;
+        var ctx = EffectContext.Snapshot(state, me, resolving.Source ?? default);
+        var pending = 0;
+        foreach (var effect in resolving.Effects)
+            if (effect is AddMana added)
+                pending += added.Options.OfType<ManaAmount>().Select(x => x.Symbols.Count).DefaultIfEmpty(0).Max();
+            else if (effect is Conditional { Then: AddMana then, If: { } when } && Conditions.Evaluate(when, ctx) == true)
+                pending += then.Options.OfType<ManaAmount>().Select(x => x.Symbols.Count).DefaultIfEmpty(0).Max();
+        var available = ManaPayment.Sources(state, me).Sum(x => x.Total) + state.Player(me).Pool.Total + pending;
+        var sorcerySpeed = state.IsMainPhase && state.ActivePlayer == me && state.Stack.Count == 1;
+        bool Timely(CardDefinition card) => sorcerySpeed || card.IsInstant || card.Keywords.Contains("Flash");
+        var wanted = state.Player(me).Hand.Select(state.Object).Where(x => x is { Card: { IsLand: false } card } && Timely(card) && card.ManaCost.ManaValue > available)
+            .Select(x => x.Card.ManaCost.ManaValue).DefaultIfEmpty(int.MaxValue).Min();
+        if (wanted == int.MaxValue)
+            return null;
+        foreach (var candidate in targets.Candidates)
+        {
+            if (candidate.Object is not { } id || state.Object(id) is not { Zone: Core.Zone.Library, Card: var card, Owner: var cardOwner } || cardOwner != me
+                || !(card.IsInstant || card.IsSorcery) || !Timely(card))
+                continue;
+            var effects = card.Abilities.OfType<SpellAbility>().Select(x => x.Effect).ToList();
+            if (effects.Count == 0 || !effects.All(x => x is AddMana))
+                continue;
+            var made = effects.OfType<AddMana>().Sum(x => x.Options.OfType<ManaAmount>().Select(o => o.Symbols.Count).DefaultIfEmpty(0).Max());
+            var cost = card.ManaCost.ManaValue;
+            if (cost <= available && available - cost + made >= wanted)
+                return candidate;
+        }
+        return null;
     }
 
     /// <summary>Whether the choice is of its own permanents the resolving ability exiles to return later (a blink).</summary>

@@ -430,11 +430,11 @@ public sealed record GameState(
     public PlayerState Player(PlayerId id) => Players[id.Value];
 
     /// <summary>
-    /// The key an ability's resolutions this turn are counted under: its source and which of its abilities it is (the effect,
-    /// the same object each time the ability goes on the stack).
+    /// The key an ability's resolutions this turn are counted under: its source and which of its abilities it is (by its
+    /// index, or failing one its description: never an object's identity, which a copied game doesn't share).
     /// </summary>
     public static string ResolutionKey(StackItem item) =>
-        $"{item.Source?.Value}:{(item.Effects is { Count: > 0 } effects ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(effects[0]) : 0)}";
+        item.AbilityIndex >= 0 ? $"{item.Source?.Value}:#{item.AbilityIndex}" : $"{item.Source?.Value}:{item.Description}";
 
     public GameObject Object(ObjectId id) => Objects.TryGetValue(id, out var found) ? found : Outside is not null && Outside.TryGetValue(id, out var outside) ? outside : null;
 

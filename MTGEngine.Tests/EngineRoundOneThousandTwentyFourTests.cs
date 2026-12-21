@@ -736,4 +736,93 @@ public sealed class EngineRoundOneThousandTwentyFourTests
 
         Assert.Equal(nothing, MTGEngine.Agents.Heuristics.Restraint.FindsNothing(game.State, P0, cast));
     }
+
+    // Batch 1024: Search cast Find with no targets while Hydroid Krasis was in its graveyard.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Bot_finds_the_creature_in_its_graveyard(bool search)
+    {
+        var game = Start(search
+            ? new MTGEngine.Agents.Search.SearchAgent(new MTGEngine.Agents.Heuristics.HeuristicAgent(0), new MTGEngine.Agents.Search.SearchOptions(Rollouts: 2, Seed: 1, Parallelism: 1))
+            : new MTGEngine.Agents.Heuristics.HeuristicAgent(0));
+        Put(game, Cards.Basic("Swamp"), P0, Zone.Battlefield);
+        Put(game, Cards.Basic("Swamp"), P0, Zone.Battlefield);
+        var krasis = Put(game, Cards.Named("Hydroid Krasis"), P0, Zone.Graveyard);
+        var find = Put(game, Cards.Named("Find // Finality"), P0, Zone.Hand);
+        var cast = game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == find);
+        game.Take(cast, P0);
+        Settle(game);
+
+        Assert.Equal(Zone.Hand, game.State.Object(krasis).Zone);
+    }
+
+    // Batch 1024: Search cast Dark Ritual (and Cabal Ritual) then passed with the mana floating instead of casting Ad Nauseam.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Bot_follows_its_ritual_with_ad_nauseam(bool search)
+    {
+        var game = Start(new MTGEngine.Agents.Heuristics.HeuristicAgent(0));
+        for (var n = 0; n < 3; n++)
+            Put(game, Cards.Basic("Swamp"), P0, Zone.Battlefield);
+        var ritual = Put(game, Cards.Named("Dark Ritual"), P0, Zone.Hand);
+        var nauseam = Put(game, Cards.Named("Ad Nauseam"), P0, Zone.Hand);
+        foreach (var _ in Enumerable.Range(0, 10)) Put(game, Cards.Basic("Swamp"), P0, Zone.Library);
+        var searcher = new MTGEngine.Agents.Search.SearchAgent(new MTGEngine.Agents.Heuristics.HeuristicAgent(0), new MTGEngine.Agents.Search.SearchOptions(Rollouts: 8, Seed: 1, Parallelism: 1));
+        var heuristic = new MTGEngine.Agents.Heuristics.HeuristicAgent(0);
+        for (var n = 0; n < 6 && game.State.Object(nauseam).Zone == Zone.Hand; n++)
+        {
+            var actions = game.LegalActions(P0);
+            var prompt = new ChooseAction(P0, actions);
+            var chosen = actions[(search ? searcher.Decide(game, prompt) : heuristic.Decide(game.State, prompt)).Index];
+            if (chosen is PassPriority) break;
+            game.Take(chosen, P0);
+            game.ResolveStack();
+        }
+
+        Assert.NotEqual(Zone.Hand, game.State.Object(ritual).Zone);
+        Assert.NotEqual(Zone.Hand, game.State.Object(nauseam).Zone);
+    }
+
+    // Batch 1024: after Infernal Tutor Search cast Dark Ritual for a second Infernal Tutor that had nothing to find, and
+    // passed with the mana floating.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Bot_casts_no_ritual_for_a_tutor_with_nothing_to_find(bool copyLeft, bool forNothing)
+    {
+        var game = Start();
+        Put(game, Cards.Basic("Swamp"), P0, Zone.Battlefield);
+        var ritual = Put(game, Cards.Named("Dark Ritual"), P0, Zone.Hand);
+        Put(game, Cards.Named("Infernal Tutor"), P0, Zone.Hand);
+        Put(game, Cards.Named("Ad Nauseam"), P0, Zone.Hand);
+        if (copyLeft)
+            Put(game, Cards.Named("Ad Nauseam"), P0, Zone.Library);
+        var cast = game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == ritual);
+
+        Assert.Equal(forNothing, MTGEngine.Agents.Heuristics.Restraint.RitualForNothing(game.State, P0, cast));
+    }
+
+    // Batch 1024: Dark Petition with spell mastery fetched Polluted Delta, not the Dark Ritual that would have cast Ad Nauseam.
+    [Fact]
+    public void Bot_petitions_for_the_ritual_that_casts_ad_nauseam()
+    {
+        var game = Start(new MTGEngine.Agents.Heuristics.HeuristicAgent(0));
+        for (var n = 0; n < 5; n++)
+            Put(game, Cards.Basic("Swamp"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Gitaxian Probe"), P0, Zone.Graveyard);
+        Put(game, Cards.Named("Gitaxian Probe"), P0, Zone.Graveyard);
+        Put(game, Cards.Named("Ad Nauseam"), P0, Zone.Hand);
+        var petition = Put(game, Cards.Named("Dark Petition"), P0, Zone.Hand);
+        Put(game, Cards.Named("Polluted Delta"), P0, Zone.Library);
+        var ritual = Put(game, Cards.Named("Dark Ritual"), P0, Zone.Library);
+        Put(game, Cards.Named("Polluted Delta"), P0, Zone.Library);
+        // (A card worth more on its own, which it can't cast this turn.)
+        Put(game, Cards.Named("Hydroid Krasis"), P0, Zone.Library);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == petition), P0);
+        game.ResolveStack();
+
+        Assert.Equal(Zone.Hand, game.State.Object(ritual).Zone);
+    }
 }
