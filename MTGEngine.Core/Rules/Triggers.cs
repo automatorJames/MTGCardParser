@@ -555,7 +555,7 @@ public static class Triggers
             : null;
 
     /// <summary>Whether <paramref name="player"/> is who a trigger's player selector names, from <paramref name="source"/>'s controller's side.</summary>
-    static bool PlayerIs(Selector selector, PlayerId player, GameObject source) =>
+    internal static bool PlayerIs(Selector selector, PlayerId player, GameObject source) =>
         selector switch
         {
             null => true,
