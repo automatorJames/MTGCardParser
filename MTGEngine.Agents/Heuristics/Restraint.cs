@@ -333,9 +333,14 @@ public static class Restraint
     /// </summary>
     public static bool SpendsLifeSaver(GameState state, PlayerId me, LegalAction action)
     {
-        if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card } || card.IsInstant || card.IsCreature || card.IsLand
+        if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card } || card.IsInstant || card.IsLand
             || state.ActivePlayer != me || !state.IsMainPhase)
             return false;
+        // An instant that keeps the attack from coming at all: Cryptic Command's "tap all creatures your opponents control"
+        // (Search tapped out for Tasigur with it in hand, at 5 life against 9 power, and died).
+        static bool StopsAttack(CardDefinition c) => c.Abilities.SelectMany(NodeWalker.Nodes).OfType<Tap>()
+            .Any(t => t.Objects is ObjectSelector { Quantifier: Quantifier.All, Filter: { Controller.Player: PlayerSelector { Kind: PlayerKind.YourOpponents or PlayerKind.EachOpponent or PlayerKind.AnyOpponent } } tapped }
+                && tapped.Kinds?.Any(k => k.Value == "Creature") == true);
         // (A mode's too: Dromar's Charm's "you gain 5 life".)
         static int FixedGain(CardDefinition c) => c.Abilities.SelectMany(NodeWalker.Nodes)
             .OfType<GainLife>().Where(g => g.Player is PlayerSelector { Kind: PlayerKind.You } && g.Amount is Fixed).Select(g => ((Fixed)g.Amount).Value).DefaultIfEmpty(0).Max();
@@ -343,11 +348,16 @@ public static class Restraint
             return false;
         var life = state.Player(me).Life;
         var incoming = Incoming(state, me);
+        // A creature cast blocks one of the attackers it can reach, the biggest.
+        if (card.IsCreature)
+            incoming -= state.Battlefield.Where(x => x.Controller != me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } a && !a.Cant("Attack")
+                    && (!a.HasKeyword("Flying") || card.Keywords.Contains("Flying") || card.Keywords.Contains("Reach")))
+                .Select(x => Characteristics.Of(state, x).Power).DefaultIfEmpty(0).Max();
         if (incoming < life)
             return false;
         var cost = card.ManaCost;
         var savers = state.Player(me).Hand.Where(id => id != cast.Card).Select(state.Object)
-            .Where(x => x is not null && (x.Card.IsInstant || x.Card.Keywords.Contains("Flash")) && life + FixedGain(x.Card) > incoming
+            .Where(x => x is not null && (x.Card.IsInstant || x.Card.Keywords.Contains("Flash")) && (life + FixedGain(x.Card) > incoming || StopsAttack(x.Card))
                 && ManaPayment.CanPay(state, me, x.Card.ManaCost))
             .ToList();
         return savers.Count > 0 && !savers.Any(x => ManaPayment.CanPay(state, me, cost.Plus(x.Card.ManaCost)));
@@ -1180,6 +1190,21 @@ public static class Restraint
         // and loses the game (Search cast Beseech the Mirror).
         if (CastLifeLoss(state, me) is > 0 and var lost && lost >= state.Player(me).Life)
             return true;
+        // A pact ("at the beginning of your next upkeep, pay {2}{g}{g}. If you don't, you lose the game") whose cost its lands and
+        // other mana permanents can't make next upkeep, all untapped by then: cast, it loses the game (Search cast Summoner's
+        // Pact with one land and lost at 17 life).
+        // (On an instant the line is a delayed trigger of the spell's.)
+        if (card.Abilities.SelectMany(NodeWalker.Nodes).OfType<Sequence>().FirstOrDefault(s => s.Steps.OfType<Conditional>().Any(c => c is { If: OutcomeCondition { Result: "DidNot" }, Then: GameOutcome { Result: "Lose", Cant: false } }))
+                is { Steps: var pactSteps }
+            && pactSteps.SelectMany(NodeWalker.Nodes).OfType<PayMana>().FirstOrDefault() is { Symbols: { Count: > 0 } pactSymbols })
+        {
+            var due = ManaCost.Parse(string.Concat(pactSymbols));
+            var lands = state.Battlefield.Where(x => x.Controller == me && x.Card.IsLand && HeuristicAgent.LandColors(x.Card).MakesMana).ToList();
+            var others = state.Battlefield.Count(x => x.Controller == me && !x.Card.IsLand && Characteristics.AbilitiesOf(state, x).OfType<ActivatedAbility>().Any(a => NodeWalker.Nodes(a.Effect).OfType<AddMana>().Any()));
+            var colored = due.Colored.All(c => lands.Count(l => HeuristicAgent.LandColors(l.Card).Colors.Contains(c.Key)) + others >= c.Value);
+            if (lands.Count + others < due.ManaValue || !colored)
+                return true;
+        }
         // An instant or sorcery that only digs in its caster's library (Spoils of the Vault's "reveal cards from the top of your
         // library until you reveal a card with that name", a tutor), with the library empty: it finds nothing (the bot cast
         // Spoils of the Vault twice after Ad Nauseam had emptied its library).

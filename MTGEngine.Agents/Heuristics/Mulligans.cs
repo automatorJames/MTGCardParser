@@ -45,8 +45,10 @@ public static class Mulligans
     /// </summary>
     public static IEnumerable<TargetRef> Bottom(GameState state, ChooseTargets choice)
     {
+        // A modal double-faced card with a land back face counts as that land (Search bottomed Turntimber Symbiosis, a mana
+        // value 7 sorcery on its front, from a two-land hand and was stuck on one land).
         var cards = choice.Candidates.Where(x => x.Object is { } id && state.Object(id) is not null)
-            .Select(x => (Target: x, Card: state.Object(x.Object.Value).Card)).ToList();
+            .Select(x => (Target: x, Card: state.Object(x.Object.Value).Card is var c && LandBack(c) is { } land ? land : c)).ToList();
         var bottom = new List<TargetRef>();
         static IEnumerable<Color> Makes(CardDefinition land) => HeuristicAgent.LandColors(land).Colors.Concat(HeuristicAgent.FetchColors(land)).Distinct();
         for (var i = 0; i < choice.Max; i++)
