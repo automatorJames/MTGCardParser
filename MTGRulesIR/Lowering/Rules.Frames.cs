@@ -137,8 +137,10 @@ public sealed partial class Lowerer
         Rule<G.IndefiniteSpell>((g, ctx) =>
             new ObjectSelector(Quantifier.Any, FilterOf(ctx, kinds: null, qualifiers: g.Qualifiers, narrowing: [g.With]) with { Kinds = [Kind("spell")] }, Other: g.Determiner == G.IndefiniteDeterminer.Another));
 
+        // "Whenever you attack while creatures you control have total power 8 or greater": the condition is checked as it
+        // triggers, and read as an intervening "if".
         Rule<G.TriggeredAbility>((g, ctx) =>
-            new TriggeredAbility(LowerAs<Event>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx)));
+            new TriggeredAbility(LowerAs<Event>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx), g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx)));
 
         // "if X would happen, Y" is a replacement effect; any other condition is a conditional one.
         Rule<G.ConditionalEffect>((g, ctx) =>

@@ -60,6 +60,10 @@ public enum PlayerEventKind
     [RegexPattern("attacks? a player")]
     AttacksAPlayer,
 
+    // "Whenever an opponent attacks you": one or more of their creatures attack you (not only your planeswalkers or battles).
+    [RegexPattern("attacks? you")]
+    AttacksYou,
+
     [RegexPattern("attacks?")]
     Attacks,
 
