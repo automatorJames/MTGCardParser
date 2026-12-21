@@ -122,6 +122,15 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             if (fading >= 0)
                 return fading;
         }
+        // One that moves its own source away resolves last (Bridge from Below's "exile this card" before its "create a 2/2
+        // zombie", both needing it in the graveyard, made no Zombie).
+        if (order.TriggerEffects is { } own)
+        {
+            static bool MovesSelf(Effect effect) => MTGRulesIR.Lowering.NodeWalker.Nodes(effect).Any(n => n is Exile { Objects: Self } or Sacrifice { Objects: Self } or ChangeZone { Objects: Self });
+            var staying = Enumerable.Range(0, own.Count).Where(i => !MovesSelf(own[i])).ToList();
+            if (staying.Count > 0 && staying.Count < own.Count)
+                return staying[^1];
+        }
         return order.Options.Count - 1;
     }
 
@@ -987,7 +996,12 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return purpose.Saves && Restraint.Threatened(state, me, target) ? 2 + worth : -5 - worth;
         }
         // Tapping what's tapped already does nothing (Rishadan Port at a land tapped on its owner's turn).
-        if (purpose.Taps && target.IsObject && state.Object(target.Object.Value) is { Tapped: true })
+        if (purpose.Taps && !purpose.Locks && target.IsObject && state.Object(target.Object.Value) is { Tapped: true })
+            return -0.5;
+        // Nor tapping what has nothing tapping stops: not a creature, and no {T} ability (a planeswalker: Frost Titan tapped
+        // Karn, the Great Creator, which used its +1 anyway).
+        if (purpose.Taps && target.IsObject && state.Object(target.Object.Value) is { } untapping && Characteristics.Of(state, untapping) is { IsCreature: false } still && !still.Types.Contains("Land")
+            && !still.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.Any(c => c is TapSelf)))
             return -0.5;
         // A creature its own damage already on the stack will kill (Archangel of Wrath's second kicker trigger at the 1/1 the
         // first is aimed at): nothing left to do there.

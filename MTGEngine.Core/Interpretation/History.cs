@@ -225,6 +225,13 @@ public static class History
                 // A spell asking about spells cast leaves itself out ("if you've cast another spell this turn"); a permanent's
                 // ability counts the spell it was (Village Ironsmith cast last turn: a spell was cast, it doesn't transform).
                 bool ExcludesItself() => action.What is ObjectSelector { Other: true } || ctx.Source is not { } source || state.Object(source) is not { Zone: not Zone.Stack };
+                // "If a player cast two or more spells last turn" (the werewolves' transforming back): one player's spells, not
+                // everyone's added up (Moonscarred Werewolf transformed with one spell cast by each player).
+                if (action.Action == "Cast" && action.Count is { } eachCast && players.Count > 1 && happened.Span != "ThisGame"
+                    && action.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent })
+                    return players.Any(p => Holds(events.OfType<SpellCast>().Count(x => x.Item.Controller == p && x.Item.Spell is { } spell
+                        && (spell != ctx.Source || !ExcludesItself()) && Is(spell, Zone.Stack)
+                        && (!action.FromHand || events.OfType<CastOptionsChosen>().Any(o => o.Spell == spell && o.Options.Contains("FromHand")))), eachCast, ctx));
                 var count = action.Action switch
                 {
                     // "If you haven't cast a spell from your hand this turn": the cast's options say where it was cast from.

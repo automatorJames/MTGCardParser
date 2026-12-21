@@ -12,7 +12,7 @@ public enum Intent { Unknown, Harm, Help }
 /// harm that rescues one's own permanent from what's aimed at it (returning it to its owner's hand). <paramref name="Taps"/>:
 /// the harm is tapping it, which does nothing to what's tapped already.
 /// </summary>
-public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false, bool Taps = false, bool Untaps = false)
+public sealed record TargetPurpose(Intent Intent, int? Damage = null, bool Saves = false, bool Evades = false, bool Taps = false, bool Untaps = false, bool Locks = false)
 {
     public static readonly TargetPurpose Unknown = new(Intent.Unknown);
 }
@@ -28,8 +28,19 @@ public static class TargetIntent
 {
     public static TargetPurpose Of(GameState state, ChooseTargets decision) =>
         EffectOf(state, decision) is { } effect
-            ? Classify(effect, decision.Slot, decision.TriggerAmount) is { Intent: Intent.Unknown } unknown && LaterHarms(state, decision) ? new(Intent.Harm) : Classify(effect, decision.Slot, decision.TriggerAmount)
+            ? Classify(effect, decision.Slot, decision.TriggerAmount) is { Intent: Intent.Unknown } unknown && LaterHarms(state, decision) ? new(Intent.Harm)
+                : Classify(effect, decision.Slot, decision.TriggerAmount) is { Taps: true } taps && Locked(state, decision) ? taps with { Locks = true }
+                : Classify(effect, decision.Slot, decision.TriggerAmount)
             : AuraPurpose(state, decision);
+
+    /// <summary>
+    /// A tap whose target "doesn't untap during its controller's next untap step" too (Frost Titan): one tapped already is
+    /// kept tapped, no waste (Search tapped a Karn over the tapped The One Ring).
+    /// </summary>
+    static bool Locked(GameState state, ChooseTargets decision) =>
+        decision.Slot is ObjectSelector { Binding: { } binding } && decision.Source is { } source && (state.Object(source) ?? state.LastKnownOf(source)) is { } obj
+        && Characteristics.AbilitiesOf(state, obj).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes)
+            .Any(n => n is DoesntUntap { Objects: Reference { Binding: var locked } } && locked == binding);
 
     /// <summary>
     /// A target player the spell's later sentences make discard or lose cards, by its binding ("target player reveals their
@@ -208,6 +219,8 @@ public static class TargetIntent
             // "Can't be blocked": evasion, a help; every other restriction (can't attack, can't block) harms.
             CombatRestriction { Cant: { Count: > 0 } cant } when cant.All(x => x.StartsWith("BeBlocked", StringComparison.Ordinal)) => new(Intent.Help, Evades: true),
             Tap => new(Intent.Harm, Taps: true),
+            // "Tap or untap target permanent" (Pestermite): read as a tap of theirs.
+            TapOrUntap => new(Intent.Harm, Taps: true),
             Destroy or Exile or CounterSpell or Sacrifice or LoseAllAbilities or CombatRestriction or GainControl or LoseLife or Discard or Mill
                 or DoesntUntap or RemoveFromCombat or ExchangeControl => new(Intent.Harm),
             // "Return up to two target creature cards from your graveyard to your hand" (Soul Salvage) is a return, not a bounce:

@@ -1506,6 +1506,19 @@ public static class ManaPayment
 
     public static bool CanPay(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null) => Plan(state, player, cost, convoke, purpose) is not null;
 
+    /// <summary>
+    /// The life paying <paramref name="cost"/> the way payment would costs the player: each source's life cost and "whenever this
+    /// becomes tapped, it deals 1 damage to you" once, and the rider of each painful color it makes (0 when it can't be paid).
+    /// </summary>
+    public static int LeastPain(GameState state, PlayerId player, ManaCost cost)
+    {
+        if (Plan(state, player, cost) is not { } plan)
+            return 0;
+        var once = plan.Select(x => x.Source).DistinctBy(x => x.Id).Sum(x => x.LifeCost + x.TapPain);
+        var riders = plan.Sum(x => x.Source.RiderFor(x.Color) is { } rider ? Hurt([(x.Color, rider)]) : 0);
+        return once + riders;
+    }
+
     /// <summary>Whether the cost of what <paramref name="purpose"/> is for is better paid from untapped sources than from the pool: an ability that works on the pool ("double the amount of each type of unspent mana you have").</summary>
     public static bool PaysFromSources(Purpose purpose) => purpose?.Ability is DoubleMana;
 

@@ -1192,6 +1192,17 @@ public static class Restraint
     {
         if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card })
             return false;
+        // Paying for it would kill the player: a pain mana base at 2 life (Search flashed back Faithless Looting with Mana
+        // Confluence and Cephalid Coliseum and lost).
+        if (!cast.Free && state.Object(cast.Card) is { } castObj)
+        {
+            var flashback = castObj.Zone == Core.Zone.Graveyard
+                ? card.Abilities.OfType<KeywordLine>().SelectMany(k => k.Keywords).FirstOrDefault(k => k.Keyword == "Flashback")?.Cost as PayMana : null;
+            var toPay = flashback is { Symbols: var symbols } ? ManaCost.Parse(string.Concat(symbols))
+                : (cast.Alternative == Game.BackFaceCast && card.Back is not null ? card.Back : card).ManaCost.WithX(0);
+            if (ManaPayment.LeastPain(state, me, toPay) is > 0 and var pain && pain >= state.Player(me).Life)
+                return true;
+        }
         // A bite ("target creature you control deals damage equal to its power to target creature or planeswalker you don't
         // control", Hard-Hitting Question) where none of its creatures has the power to kill any of theirs: the damage wears
         // off (Search's 3-power Surge Engine into a 4/5 Tyrant of Kher Ridges).
