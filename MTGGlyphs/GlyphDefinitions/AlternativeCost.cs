@@ -5,8 +5,11 @@
 /// <examplecapture>you may sacrifice two mountains rather than pay this spell's mana cost</examplecapture>
 public class AlternativeCost : Glyph
 {
-    public override Nib[] Nibs => [Opt("you may"), Opt("pay"), Prop(Cost), Prop(AdditionalCost), Alt("rather than pay", "rather than paying"), Prop(Replaced), Prop(Provided)];
+    public override Nib[] Nibs => [Prop(Once), Opt("you may"), Opt("pay"), Prop(Cost), Prop(AdditionalCost), Alt("rather than pay", "rather than paying"), Prop(Replaced), Prop(Provided)];
 
+    /// <summary>"Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand"; "once during each of your turns, …" (only on your turns).</summary>
+    [Optional]
+    public OncePerTurnWindow? Once { get; set; }
     public Cost Cost { get; set; }
     [Optional]
     public AndCost AdditionalCost { get; set; }

@@ -779,7 +779,7 @@ public sealed partial class Game
                     continue;
                 var ctx = new EffectContext(this, holder.Controller, holder.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance));
                 if (granted is { Replaces: "Mana" or "ItsManaCost", Spells: ObjectSelector { Filter: var spells } }
-                    && Filters.Matches(State, (spells ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player }, holder.Controller, holder.Id, ctx: ctx))
+                    && Filters.Matches(State, (spells ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Stack, Controller = player, CastWith = obj.Zone == Zone.Stack ? obj.CastWith : (obj.CastWith ?? ImmutableHashSet<string>.Empty).Add("From" + obj.Zone) }, holder.Controller, holder.Id, ctx: ctx))
                     yield return (index, granted with { Replaces = "ThisSpellsManaCost", Spells = null }, holder, once);
             }
         }

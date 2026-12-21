@@ -18,6 +18,7 @@ public class KeywordAbility : GlyphOneOf
     public KeywordWithCostAndStats WithCostAndStats { get; set; }
     public KeywordWithCost WithCost { get; set; }
     public KeywordWithAmount WithAmount { get; set; }
+    public DevourKind DevourKind { get; set; }
     public QualifiedLandwalk QualifiedLandwalk { get; set; }
     public Keyword? Keyword { get; set; }
 }

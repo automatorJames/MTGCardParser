@@ -112,6 +112,8 @@ public sealed partial class Lowerer
         Rule<G.TapSymbol>((symbol, ctx) => symbol == G.TapSymbol.Tap ? new TapSelf() : new UntapSelf());
 
         Rule<G.KeywordWithAmount>((g, ctx) => new KeywordInstance(g.Keyword.ToString(), QuantityOf(g.Amount)));
+        // "Devour food 3": devour sacrificing that kind rather than creatures (KeywordAbilities Devour reads the parameter).
+        Rule<G.DevourKind>((g, ctx) => new KeywordInstance(nameof(G.Keyword.Devour), QuantityOf(g.Amount), Parameter: g.Devoured.ToString()));
 
         Rule<G.KeywordWithCost>((g, ctx) =>
             new KeywordInstance(g.Keyword.ToString(), Cost: new PayMana(g.Cost.Items.Select(SymbolText).ToList()),

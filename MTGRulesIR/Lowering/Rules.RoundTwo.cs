@@ -17,6 +17,19 @@ public sealed partial class Lowerer
     /// What a search is for: each wanted card in turn, or where the wording joins them with "or" ("search your library for a basic
     /// land card or a desert card", Spinewoods Armadillo), one union of alternatives, each up to its count.
     /// </summary>
+    /// <summary>A library search as <paramref name="g"/> reads, the count of what's wanted given after it where it is ("for a number of basic land cards equal to the other result").</summary>
+    SearchLibrary SearchOf(G.SearchLibrary g, LoweringContext ctx) =>
+        new SearchLibrary(
+            g.Searcher is null ? Actor(ctx) : LowerAs<Selector>(g.Searcher.Player, ctx),
+            g.Zones.ToString(),
+            g.WantedCount is { } wantedCount && Wanted(g.Wanted, ctx) is [ObjectSelector counted]
+                ? [counted with { Count = LowerAs<Quantity>(wantedCount, ctx) }]
+                : Wanted(g.Wanted, ctx),
+            g.Revealed,
+            g.Placement is null ? null : LowerAs<Effect>(g.Placement, ctx),
+            g.Ending is null ? null : LowerAs<Effect>(g.Ending, ctx),
+            g.Searcher?.May == true);
+
     List<Selector> Wanted(object wanted, LoweringContext ctx)
     {
         var each = LowerAllAs<Selector>(wanted, ctx);
@@ -77,7 +90,7 @@ public sealed partial class Lowerer
             ? LowerAs<Condition>(g.Ability, ctx) is { } solves and not IOpaque ? ToSolve(solves) : new FlavorAbility("to solve", new OpaqueAbility(ctx.TextOf(g.Ability), "ToSolve"))
             : new FlavorAbility(ctx.TextOf(g)?.Split('—')[0].Trim(), AsAbility(Lower(g.Ability, ctx), ctx, g.Ability)));
         // "The result": what the die just rolled came up.
-        Rule<G.RollResult>((g, ctx) => new Special("LastDieRoll"));
+        Rule<G.RollResult>((g, ctx) => new Special(g.Other == true ? "OtherDieRoll" : "LastDieRoll"));
         Rule<G.WhereXIs>((g, ctx) => new LetVariable(LowerAs<Effect>(g.Effect, ctx), "X", LowerAs<Quantity>(g.Definition, ctx)));
         Rule<G.DurationFirstEffect>((g, ctx) => WithSubject(ctx, g.Subject, () => Lasting(LowerAs<Effect>(g.Predicate, ctx), DurationOf(Lower(g.Duration, ctx)))));
         Rule<G.EffectIfCondition>((g, ctx) => WithSubject(ctx, g.Subject, () => new Conditional(LowerAs<Condition>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx))));
@@ -159,20 +172,14 @@ public sealed partial class Lowerer
             var move = ToBattlefield(LowerAs<Selector>(g.Returned, ctx), g.Destination, ctx);
             return g.AndThen is null ? move : Seq(move, LowerAs<Effect>(g.AndThen, ctx));
         });
-        Rule<G.SearchLibrary>((g, ctx) =>
-            new SearchLibrary(
-                g.Searcher is null ? Actor(ctx) : LowerAs<Selector>(g.Searcher.Player, ctx),
-                g.Zones.ToString(),
-                Wanted(g.Wanted, ctx),
-                g.Revealed,
-                g.Placement is null ? null : LowerAs<Effect>(g.Placement, ctx),
-                g.Ending is null ? null : LowerAs<Effect>(g.Ending, ctx),
-                g.Searcher?.May == true));
+        Rule<G.SearchLibrary>((g, ctx) => SearchOf(g, ctx));
         Rule<G.WantedCards>((g, ctx) =>
             new ObjectSelector(
                 Quantifier.Count,
                 FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, narrowing: [g.OrKind, g.Named, g.Limit]) with { Zone = new ZoneRef("Library") },
-                Count: QuantityOf(g.Quantity),
+                // ("For a number of basic land cards equal to the other result": the count is SearchLibrary's.)
+                Count: g.Quantity.GetResolvedValue() is G.Quantity quantity ? QuantityOf(quantity)
+                    : (Quantity)Opaque(typeof(Quantity), ctx.TextOf(g), nameof(G.WantedCards)),
                 UpTo: ctx.TextOf(g)?.StartsWith("up to") == true));
         Rule<G.PutFoundCards>((g, ctx) =>
         {

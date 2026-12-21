@@ -2998,6 +2998,14 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Target player skips all combat phases of their next turn": every combat of the next turn that player begins.
+            case Skip { Event: "AllCombatPhasesOfNextTurn" } skipCombats:
+            {
+                foreach (var player in skipCombats.Player is null ? [ctx.Controller] : Resolver.Players(skipCombats.Player, ctx))
+                    game.CombatsSkippedAfter[player] = state.Turn;
+                return ctx;
+            }
+
             // "That player skips that draw": the draw being replaced just doesn't happen (Game.ReplaceDraw).
             case Skip { Event: "ThatDraw" }:
                 return ctx;
@@ -3453,6 +3461,15 @@ public static class Interpreter
                 var ignored = game.DiceIgnored(ctx.Controller);
                 var rolls = Enumerable.Range(0, count + ignored).Select(_ => game.Rng.Next(1, Math.Max(2, roll.Faces) + 1)).OrderByDescending(x => x).ToList();
                 var total = rolls.Take(count).Sum();
+                // "Roll two d8 and choose one result. Draw cards equal to that result. Then … the other result": the roller keeps
+                // one of the dice as the result; the rest is "the other result".
+                if (roll.ChooseOne && count > 1)
+                {
+                    var kept = rolls.Take(count).ToList();
+                    var pick = Math.Clamp(game.Decide(new ChooseOne(ctx.Controller, "Choose one result", kept.Select(x => x.ToString()).ToImmutableList())).Index, 0, kept.Count - 1);
+                    total = kept[pick];
+                    game.OtherDieRoll = kept.Where((_, i) => i != pick).Sum();
+                }
                 // "Roll a d20 and subtract the number of cards in your hand": the result is the roll modified.
                 if (roll.Modifier is { } modifier)
                     total += Quantities.Evaluate(modifier, ctx) ?? 0;
@@ -3759,6 +3776,22 @@ public static class Interpreter
             // "Starting with you, each player votes for time or money": the controller first, then each other player in turn.
             // "Starting with you, each player votes for a nonland permanent you don't control": each voter picks one of them (as the
             // controller sees them), the controller first; MostVoted reads the result.
+            // Join forces: "starting with you, each player may pay any amount of mana. Each player draws x cards, where x is the
+            // total amount of mana paid this way": each in turn pays what they choose, the total is what follows reads.
+            case EachPlayerPaysAnyMana:
+            {
+                var open = ManaCost.Parse("{X}");
+                var total = 0;
+                foreach (var payer in state.TurnOrderFrom(ctx.Controller).ToList())
+                {
+                    var most = ManaPayment.MaxX(game.State, payer, open);
+                    var amount = most > 0 ? Math.Clamp(game.Decide(new ChooseNumber(payer, "Join forces: pay how much mana?", 0, most) { Source = ctx.Source }).Number, 0, most) : 0;
+                    if (amount > 0 && game.PayMana(payer, open.WithX(amount)))
+                        total += amount;
+                }
+                return ctx with { LastAmount = total };
+            }
+
             case Vote { Candidates: { } candidates } objectVote:
             {
                 var voters = state.PlayersInGame.OrderBy(p => p == ctx.Controller ? 0 : 1).ToList();

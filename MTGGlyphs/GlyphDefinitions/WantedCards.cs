@@ -8,7 +8,8 @@ public class WantedCards : Glyph
 {
     public override Nib[] Nibs => [Opt("up to"), Prop(Quantity), Prop(Qualifiers), Prop(Kind), Plural("card"), Prop(OrKind), Prop(Named), Prop(Limit)];
 
-    public Quantity Quantity { get; set; }
+    /// <summary>A count, or "a number of" with the count given after the cards (SearchLibrary.EqualTo: "a number of basic land cards equal to the other result").</summary>
+    public OneOf<Quantity?, TopCardCount?> Quantity { get; set; }
     [Optional]
     public QualifierWords Qualifiers { get; set; }
     [Optional]

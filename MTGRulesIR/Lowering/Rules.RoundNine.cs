@@ -46,7 +46,7 @@ public sealed partial class Lowerer
                 : [LowerAs<Selector>(g.Exchanged, ctx)]));
         Rule<G.RemoveFromCombat>((g, ctx) => new RemoveFromCombat(LowerAs<Selector>(g.Removed, ctx)));
         Rule<G.CantGainLife>((g, ctx) => new CantGainLife(ctx.Subject ?? Actor(ctx), DurationOf(Lower(g.Duration, ctx)), g.RestOfGame));
-        Rule<G.RollDie>((g, ctx) => new RollDice(Actor(ctx), QuantityOf(g.Count), g.Die.Faces));
+        Rule<G.RollDie>((g, ctx) => new RollDice(Actor(ctx), QuantityOf(g.Count), g.Die.Faces, ChooseOne: g.ChooseOne == true));
         Rule<G.ChangeTarget>((g, ctx) =>
         {
             var spell = LowerAs<Selector>(g.Retargeted, ctx);

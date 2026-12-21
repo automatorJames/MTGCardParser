@@ -19,13 +19,22 @@ public sealed partial class Lowerer
                     ? new ObjectIs(LowerAs<Selector>(g.Subject, ctx), aspects, g.Assertion is G.Assertion.Isnt or G.Assertion.Wasnt, g.Assertion is G.Assertion.Was or G.Assertion.Wasnt ? "Was" : "Is")
                     : (Condition)Opaque(typeof(Condition), ctx.TextOf(g.Aspect), nameof(G.AsLongAs))));
         Rule<G.AlternativeCost>((g, ctx) =>
-            Lower(g.Replaced, ctx) switch
+        {
+            var alternative = Lower(g.Replaced, ctx) switch
             {
                 Term replaced => new AlternativeCost(LowerAs<Cost>(g.Cost, ctx), replaced.Value, g.AdditionalCost is null ? null : CostOf(Lower(g.AdditionalCost, ctx), g.AdditionalCost, ctx), g.Provided is null ? null : LowerAs<Condition>(g.Provided, ctx)),
                 // "Rather than pay the mana cost for spells you cast", "rather than pay cycling costs": a cost replaced on other spells or abilities.
                 AlternativeCost forOthers => forOthers with { Cost = LowerAs<Cost>(g.Cost, ctx), Additional = g.AdditionalCost is null ? null : CostOf(Lower(g.AdditionalCost, ctx), g.AdditionalCost, ctx), If = g.Provided is null ? null : LowerAs<Condition>(g.Provided, ctx) },
                 _ => Opaque(typeof(Ability), ctx.TextOf(g), nameof(G.AlternativeCost)),
-            });
+            };
+            // "Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand": the
+            // permanent's alternative, usable once a turn ("once during each of your turns": and only on yours).
+            if (g.Once is not { } once || alternative is not AlternativeCost { Spells: not null } granted)
+                return alternative;
+            if (once == G.OncePerTurnWindow.EachOfYourTurns)
+                granted = granted with { If = new ItsPhase(new PhaseRef("Turn", Whose: new PlayerSelector(PlayerKind.You))) };
+            return new AbilityGroup([granted, new ActivationLimits([new Timing(nameof(TimingKind.OnceEachTurn))], ForCasting: true)]);
+        });
         Rule<G.BecomesTargetTrigger>((g, ctx) =>
             new TriggeredAbility(
                 new ObjectEvent(LowerAs<Selector>(g.Subject, ctx), ["BecomesTarget"], Only: g.FirstTime ? "FirstTimeEachTurn" : null, By: Lower(g.Source, ctx) is Term source ? source.Value : null, ByController: Lower(g.Controller, ctx) as Controlled),
@@ -136,7 +145,13 @@ public sealed partial class Lowerer
         Rule<G.AttacksIfAble>((g, ctx) =>
             new MustCombat(ctx.Subject ?? new Self(), g.OrBlocks ? [g.Action.ToString(), "Block"] : [g.Action.ToString()], g.Period?.ToString()));
         // "… and is goaded": attacks each combat if able (a player other than you, with two players, there is none).
-        Rule<G.IsGoaded>((g, ctx) => new MustCombat(ctx.Subject ?? new Self(), ["Attack"], null));
+        Rule<G.IsGoaded>((g, ctx) => g.RestOfGame == true
+            // "The tokens are goaded for the rest of the game": goaded now, for good.
+            ? (IrNode)new KeywordAction([new KeywordInstance("Goad", Parameter: "RestOfGame")], Objects: ctx.Subject ?? new Self())
+            // ("Creatures your opponents control with power less than baeloth's power are goaded": not read as a static yet; a
+            // creature goaded that way would have to count as goaded for "whenever a goaded attacking creature dies".)
+            : ctx.TextOf(g)?.StartsWith("are") == true ? Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.IsGoaded))
+            : new MustCombat(ctx.Subject ?? new Self(), ["Attack"], null));
         Rule<G.CanAttackAsThough>((g, ctx) =>
             new CanAsThough(
                 ctx.Subject ?? new Self(),
