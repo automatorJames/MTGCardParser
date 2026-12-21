@@ -733,7 +733,7 @@ public static class KeywordAbilities
                     new PutCounters(new Self(), new CounterSpec("charge", new CharacteristicOf(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Qualifiers: [new Qualifier("Tapped", Vocabulary: "ThisWayAction")])), StationPower))));
                 yield return new ActivationLimits([new Timing(nameof(TimingKind.SorcerySpeed))]);
                 break;
-            // Riot: it enters with a +1/+1 counter or with haste (haste matters only the turn it enters).
+            // Riot: it enters with a +1/+1 counter or with haste (kept: it matters again if control changes).
             case "Riot":
                 yield return new ReplacementAbility(new EntersBattlefield(new Self(), With: [RiotChoice()]));
                 break;
@@ -905,9 +905,10 @@ public static class KeywordAbilities
     public static ChoiceOf RiotChoice()
     {
         var counter = new PutCounters(new Self(), new CounterSpec("+1/+1", new Fixed(1)));
-        var haste = new Pump(new Self(), Keywords: [new KeywordInstance("Haste")], Duration: EndOfTurn);
+        // "If you don't, it gains haste" (702.136a): for as long as it's on the battlefield, not until end of turn.
+        var haste = new Pump(new Self(), Keywords: [new KeywordInstance("Haste")]);
         Interpreter.AbilityText.AddOrUpdate(counter, "Enter with a +1/+1 counter");
-        Interpreter.AbilityText.AddOrUpdate(haste, "Gain haste until end of turn");
+        Interpreter.AbilityText.AddOrUpdate(haste, "Enter with haste");
         return new ChoiceOf([counter, haste]);
     }
 }

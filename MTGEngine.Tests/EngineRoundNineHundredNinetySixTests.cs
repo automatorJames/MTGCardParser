@@ -83,7 +83,7 @@ public sealed class EngineRoundNineHundredNinetySixTests
     public void Riots_options_read_as_what_they_do()
     {
         var choice = Cards.Named("Burning-Tree Vandal").Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<MTGRulesIR.Model.ChoiceOf>().Single();
-        Assert.Equal(["Enter with a +1/+1 counter", "Gain haste until end of turn"], choice.Options.Select(Interpreter.Describe));
+        Assert.Equal(["Enter with a +1/+1 counter", "Enter with haste"], choice.Options.Select(Interpreter.Describe));
         // Negative case: a plain counter effect isn't given riot's words.
         Assert.NotEqual("Enter with a +1/+1 counter", Interpreter.Describe(new MTGRulesIR.Model.PutCounters(new MTGRulesIR.Model.Self(), new MTGRulesIR.Model.CounterSpec("+1/+1", new MTGRulesIR.Model.Fixed(1)))));
     }

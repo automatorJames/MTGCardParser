@@ -800,6 +800,9 @@ public sealed partial class Game
 
     void BeginStep(Step step)
     {
+        // The end of combat step is over: creatures leave combat now (511.3), not as it began.
+        if (State.Step == Step.EndCombat && step != Step.EndCombat)
+            Emit(new CombatEnded());
         var active = State.ActivePlayer;
 
         // "Skips all combat phases of their next turn": that player's first turn after it was said.
@@ -919,8 +922,9 @@ public sealed partial class Game
                 Priority();
                 return;
 
+            // Creatures stay attacking and blocking through the end of combat step, so "activate only during the end of combat
+            // step" can still target an attacking creature (Desert); they leave combat as the step ends (511.3, BeginStep).
             case Step.EndCombat:
-                Emit(new CombatEnded());
                 Priority();
                 return;
 

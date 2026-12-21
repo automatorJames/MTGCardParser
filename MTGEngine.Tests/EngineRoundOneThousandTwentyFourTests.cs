@@ -1,0 +1,124 @@
+using System.Collections.Immutable;
+
+namespace MTGEngine.Tests;
+
+public sealed class EngineRoundOneThousandTwentyFourTests
+{
+    static readonly PlayerId P0 = new(0), P1 = new(1);
+
+    static ObjectId Put(Game game, CardDefinition card, PlayerId owner, Zone zone)
+    {
+        var id = new ObjectId(game.State.NextObjectId);
+        game.Emit(new ObjectCreated(new GameObject(id, card, owner, owner, Zone.Hand)));
+        if (zone != Zone.Hand)
+            game.MoveToZone(id, zone, owner);
+        return id;
+    }
+
+    static Game Start(IDecisionMaker first = null)
+    {
+        var deck = Cards.DeckOf("A", (Cards.Basic("Mountain"), 30));
+        var game = GameExtensions.Started(deck, deck, first ?? new PassiveAgent(), new PassiveAgent(), 0);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        return game;
+    }
+
+    static void Settle(Game game)
+    {
+        game.CheckStateAndTriggers();
+        while (game.State.Stack.Count > 0)
+        {
+            game.ResolveStack();
+            game.CheckStateAndTriggers();
+        }
+    }
+
+    sealed class Picks(int option) : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision switch
+            {
+                ChooseOne => DecisionResponse.Choose(option),
+                YesNo => new DecisionResponse(Yes: true),
+                ChooseAction => DecisionResponse.Pass,
+                _ => new DecisionResponse(),
+            };
+    }
+
+    // Batch 1024: riot's haste lasted only until end of turn (Ghor-Clan Wrecker); "if you don't, it gains haste" keeps it.
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    public void Riots_haste_outlasts_the_turn(int option, bool haste)
+    {
+        var game = Start(new Picks(option));
+        for (var n = 0; n < 3; n++)
+            Put(game, Cards.Basic("Mountain"), P0, Zone.Battlefield);
+        var vandal = Put(game, Cards.Named("Burning-Tree Vandal"), P0, Zone.Hand);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == vandal), P0);
+        Settle(game);
+        game.PlayTurn(P1);
+
+        var traits = Characteristics.Of(game.State, game.State.Object(vandal));
+        Assert.Equal(haste, traits.Keywords.Contains("Haste"));
+        // Negative case: the counter instead.
+        Assert.Equal(haste ? 0 : 1, game.State.Object(vandal).CountersOf("+1/+1"));
+    }
+
+    sealed class Combat : IDecisionMaker
+    {
+        public ObjectId? Attacker;
+        public ObjectId? Desert;
+        public Step ActivateIn = Step.EndCombat;
+        public bool Offered;
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            switch (decision)
+            {
+                case ChooseAttackers attackers:
+                    return new DecisionResponse(Objects: attackers.Candidates.Where(x => x == Attacker).ToImmutableList());
+                case ChooseBlockers:
+                    return new DecisionResponse(Blocks: []);
+                case ChooseTargets targets:
+                    return DecisionResponse.Of(targets.Candidates.Take(1));
+                case ChooseAction act:
+                {
+                    var i = act.Options.FindIndex(x => x is ActivateAbility a && a.Source == Desert && a.Text.Contains("damage"));
+                    if (i >= 0 && state.Step == ActivateIn && !Offered)
+                    {
+                        Offered = true;
+                        return DecisionResponse.Choose(i);
+                    }
+                    return DecisionResponse.Pass;
+                }
+                default:
+                    return new DecisionResponse();
+            }
+        }
+    }
+
+    // Batch 1024: combat ended as the end of combat step began, so Desert ("activate only during the end of combat step")
+    // had no attacking creature to target. Creatures leave combat as that step ends (511.3).
+    [Fact]
+    public void Desert_shoots_an_attacker_during_the_end_of_combat_step()
+    {
+        var us = new Combat();
+        var them = new Combat();
+        var deck = Cards.DeckOf("A", (Cards.Basic("Mountain"), 30));
+        var game = GameExtensions.Started(deck, deck, us, them, 0);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        us.Desert = Put(game, Cards.Named("Desert"), P0, Zone.Battlefield);
+        var squirrel = Put(game, Cards.Vanilla("Squirrel", "{G}", 1, 1), P1, Zone.Battlefield);
+        game.Emit(new SummoningSicknessCleared(P1));
+        them.Attacker = squirrel;
+
+        game.PlayTurn(P1);
+
+        Assert.True(us.Offered);
+        Assert.Equal(Zone.Graveyard, game.State.Object(squirrel).Zone);
+        Assert.Equal(19, game.State.Player(P0).Life);
+        // Negative case: nothing is still attacking once the step is over.
+        Assert.DoesNotContain(game.State.Battlefield, x => x.Attacking);
+    }
+}
