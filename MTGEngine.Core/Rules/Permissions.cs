@@ -36,6 +36,9 @@ public sealed partial class Game
 
     /// <param name="must">"The player casts it without paying its mana cost if able": cast whenever it can be, not asked.</param>
     /// <param name="rider">"If that spell would be put into your graveyard, exile it instead": set up on each spell cast under the play.</param>
+    /// <summary>Set while a "you may cast … without paying its mana cost" already answered yes is carried out.</summary>
+    internal bool FreeCastAgreed;
+
     public void GrantPlay(PlayCard play, IReadOnlyList<ObjectId> cards, PlayerId player, EffectContext ctx, bool indefinite = false, bool must = false, SpellRider rider = null, bool asAdventure = false, bool oneOf = false)
     {
         // "Copy that card. You may cast the copy": a copy of a card is cast now, as the effect resolves, or not at all (rule 707.12).
@@ -55,9 +58,34 @@ public sealed partial class Game
                 if (obj is null || obj.Card.IsLand || obj.Zone is Zone.Battlefield or Zone.Stack)
                     continue;
                 // Unable: no legal targets, or a rule that forbids casting it ("can't cast creature spells").
-                if (!TargetsAvailable(SpellSlots(obj.Card), player, id) || must && Forbidden(player, obj) || !must && !Decide(new YesNo(player, $"Cast {obj.Card.Name} without paying its mana cost?")).Yes)
+                var front = TargetsAvailable(SpellSlots(obj.Card), player, id) && !(must && Forbidden(player, obj));
+                // "You may cast that card without paying its mana cost" of a modal double-faced card (Bring to Light finding
+                // Selfless Glyphweaver // Deadly Vanity): either face may be cast (rule 712.11b).
+                var back = obj.Card is { BackCastableFromHand: true, Back: { IsLand: false } backFace } && !obj.Transformed && obj.Card.Layout != CardLayout.Split
+                    && !Forbidden(player, AsBackFace(obj)) && TargetsAvailable(SpellSlots(backFace), player, id);
+                if (!front && !back)
                     continue;
-                Cast(id, player, 0, free: true);
+                // (The "you may" before it already asked whether to: Interpreter's Optional sets FreeCastAgreed.)
+                var agreed = must || FreeCastAgreed && cards.Count == 1;
+                var asBack = false;
+                if (front && back)
+                {
+                    List<string> faces = [obj.Card.Name, obj.Card.Back.Name];
+                    if (!agreed)
+                        faces.Add("Don't cast");
+                    var pick = Math.Clamp(Decide(new ChooseOne(player, "Cast which face without paying its mana cost?", faces.ToImmutableList())).Index, 0, faces.Count - 1);
+                    if (pick == 2)
+                        continue;
+                    asBack = pick == 1;
+                }
+                else
+                {
+                    asBack = back;
+                    var name = asBack ? obj.Card.Back.Name : obj.Card.Name;
+                    if (!agreed && !Decide(new YesNo(player, $"Cast {name} without paying its mana cost?")).Yes)
+                        continue;
+                }
+                Cast(id, player, 0, free: true, alternative: asBack ? BackFaceCast : -1);
                 RideSpell(id, player, rider, ctx.Source);
                 // "You may cast one of those two cards without paying its mana cost": the first taken, no more.
                 if (oneOf)

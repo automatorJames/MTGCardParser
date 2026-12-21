@@ -599,8 +599,21 @@ public static class Interpreter
                 if (optional.Effect is CopySpell { Controller: null } copying && taker != ctx.Controller)
                     ctx = Execute(copying with { Controller = new PlayerSelector(PlayerKind.ThatPlayer) }, ctx with { Last = [TargetRef.Of(taker.Value)] });
                 else
-                    // "Any player may have this deal 6 damage to them", "its controller may pay 1 life. If they do, they draw a card": "they" is whoever took it up.
-                    ctx = Execute(optional.Effect, optional.Chooser is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(taker.Value)], Acting = taker.Value } : ctx);
+                {
+                    // "You may cast that card without paying its mana cost": answered once, here (Game.GrantPlay doesn't ask again).
+                    var agreed = optional.Effect is PlayCard { Free: true, Duration: null } or RiddenPlay { Play: { Free: true, Duration: null } };
+                    var wasAgreed = game.FreeCastAgreed;
+                    game.FreeCastAgreed = agreed || wasAgreed;
+                    try
+                    {
+                        // "Any player may have this deal 6 damage to them", "its controller may pay 1 life. If they do, they draw a card": "they" is whoever took it up.
+                        ctx = Execute(optional.Effect, optional.Chooser is PlayerSelector { Kind: not PlayerKind.You } ? ctx with { Last = [TargetRef.Of(taker.Value)], Acting = taker.Value } : ctx);
+                    }
+                    finally
+                    {
+                        game.FreeCastAgreed = wasAgreed;
+                    }
+                }
                 // "You may choose a creature card in your graveyard. If you do, return it": choosing one, which logs nothing, is doing it.
                 game.LastOptionalTaken = game.Log.Count > before || optional.Effect is ChooseCards && ctx.Affected is { Count: > 0 };
                 game.LastOptionalTaker = taker;

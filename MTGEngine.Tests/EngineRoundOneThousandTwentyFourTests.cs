@@ -285,4 +285,45 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         Assert.Equal(24, game.State.Player(P0).Life);
         Assert.Equal(0, game.State.Player(P0).Pool.Total);
     }
+
+    sealed class Records(int option) : IDecisionMaker
+    {
+        public readonly List<Decision> Asked = [];
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            Asked.Add(decision);
+            return decision switch
+            {
+                ChooseOne => DecisionResponse.Choose(option),
+                YesNo => new DecisionResponse(Yes: true),
+                ChooseAction => DecisionResponse.Pass,
+                _ => new DecisionResponse(),
+            };
+        }
+    }
+
+    // Batch 1024: Bring to Light asked twice whether to cast the card it found, and never offered Deadly Vanity, the back face of
+    // Selfless Glyphweaver.
+    [Theory]
+    [InlineData(1, Zone.Graveyard)]
+    [InlineData(0, Zone.Battlefield)]
+    public void Bring_to_light_asks_once_and_offers_either_face(int option, Zone ends)
+    {
+        var agent = new Records(option);
+        var game = Start(agent);
+        foreach (var land in new[] { "Forest", "Island", "Plains", "Plains", "Plains" })
+            Put(game, Cards.Basic(land), P0, Zone.Battlefield);
+        var weaver = Put(game, Cards.Named("Selfless Glyphweaver // Deadly Vanity"), P0, Zone.Library);
+        var bring = Put(game, Cards.Named("Bring to Light"), P0, Zone.Hand);
+
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == bring), P0);
+        game.ResolveStack();
+
+        // Deadly Vanity resolves into the graveyard; Selfless Glyphweaver onto the battlefield.
+        Assert.Equal(ends, game.State.Object(weaver).Zone);
+        // One "you may cast" question, then which face: no second "cast it without paying its mana cost?".
+        Assert.Single(agent.Asked.OfType<YesNo>(), x => x.Prompt.Contains("cast", StringComparison.OrdinalIgnoreCase));
+        Assert.Single(agent.Asked.OfType<ChooseOne>(), x => x.Prompt.Contains("face", StringComparison.OrdinalIgnoreCase));
+    }
 }
