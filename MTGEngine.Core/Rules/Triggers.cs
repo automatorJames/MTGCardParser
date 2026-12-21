@@ -217,6 +217,10 @@ public static class Triggers
                             : matched is { Subject.IsPlayer: true, Bound: { } dealer } ? [TargetRef.Of(dealer)]
                             : matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
                         Activated = matched.Activated,
+                        // "Whenever you cast your first spell with {x} in its mana cost each turn, put x +1/+1 counters on nev": the X
+                        // is the spell's, not the permanent's.
+                        X = ability.Trigger is SpellCastEvent && evt is SpellCast { Item.Spell: { } castX } && castX != source.Id
+                            && after.Object(castX) is { Card.ManaCost.X: > 0 } withX ? withX.XPaid : null,
                     };
                     // "Whenever a creature you control attacks": once for each that did (an ability limited to once each turn, once).
                     if (!together && matched.Others is { Count: > 0 } others && !(index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits once && once.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))))

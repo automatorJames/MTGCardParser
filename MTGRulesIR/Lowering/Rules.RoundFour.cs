@@ -118,7 +118,9 @@ public sealed partial class Lowerer
         Rule<G.NthSpellThisTurn>((g, ctx) =>
         {
             var filter = FilterOf(ctx, qualifiers: g.Qualifiers) with { Kinds = [Kind("spell")] };
-            return new ObjectSelector(Quantifier.Any, filter with { Qualifiers = [.. filter.Qualifiers ?? [], Q(g.Ordinal), Q(g.Period)] });
+            var nth = new ObjectSelector(Quantifier.Any, filter with { Qualifiers = [.. filter.Qualifiers ?? [], Q(g.Ordinal), Q(g.Period)] });
+            // "Your first spell with {x} in its mana cost each turn": the spells counted are those the narrowing fits too.
+            return g.Narrowed is null ? nth : Narrow(nth, Lower(g.Narrowed, ctx), ctx, g.Narrowed);
         });
         Rule<G.CopiedSpell>((copied, ctx) =>
             copied == G.CopiedSpell.ThisSpell ? new Self() : new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(copied)])));
