@@ -68,6 +68,22 @@ public sealed class PlaytestProtocolTests
         Assert.StartsWith("BOARD", session.Render(second, prompt with { Seq = 3 }, [], 1, full: true));
     }
 
+    // Batch 1028: two playtesters lost to the opponent's combat damage, auto-passed through, and read "GAME OVER" with no cause.
+    [Fact]
+    public void The_end_of_a_game_shows_the_log_lines_not_seen_yet()
+    {
+        var session = new PlaytestSession("m", 0, Path.Combine(Path.GetTempPath(), "MTGDuelTests", Guid.NewGuid().ToString("N")));
+        var prompt = new PromptView(1, 0, "action", "Your main phase.", Actions: [new ActionOption(0, "pass", null, "Pass")]);
+        var seen = new LogLine(1, 9, "cast", "You cast Shock.");
+        session.Render(View(9, "Main1", [Player(0, "Me", 7), Player(1, "Bot", 20)]), prompt, [seen], 1, full: false);
+
+        var final = session.Final([seen, new LogLine(2, 10, "damage", "Goblin Guide deals 7 damage to you."), new LogLine(3, 10, "lose", "You lose the game.")], 1);
+
+        Assert.Contains("#2 Goblin Guide deals 7 damage to you.", final);
+        Assert.Contains("#3 You lose the game.", final);
+        Assert.DoesNotContain("Shock", final);
+    }
+
     [Fact]
     public void A_stretch_ends_after_its_turns_and_the_next_one_begins_with_the_whole_board()
     {

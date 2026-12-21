@@ -307,7 +307,7 @@ public sealed class DuelAssistantTools(IHttpContextAccessor http, MatchRegistry 
                 return "The player paused you. Stop here: say in a sentence where things stand, and wait.";
             var status = match.Status();
             if (status.Phase != "playing")
-                return $"GAME OVER: the match is {status.Phase}" + (status.Games.LastOrDefault() is { } g ? $" (game {g.GameNumber}: {(g.WinnerSeat == seat ? "you won" : g.WinnerSeat is null ? "drawn" : "you lost")}, {g.Reason})" : "") + ". Stop here.";
+                return session.Final(match.Snapshot(seat).Item3, status.GameNumber) + $"GAME OVER: the match is {status.Phase}" + (status.Games.LastOrDefault() is { } g ? $" (game {g.GameNumber}: {(g.WinnerSeat == seat ? "you won" : g.WinnerSeat is null ? "drawn" : "you lost")}, {g.Reason})" : "") + ". Stop here.";
             // A playtester plays from what its player may see.
             if (human?.Pending is { } prompt && match.PlayerView(seat) is { } view)
             {

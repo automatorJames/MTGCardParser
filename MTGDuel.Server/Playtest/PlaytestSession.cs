@@ -209,6 +209,23 @@ public sealed class PlaytestSession
         }
     }
 
+    /// <summary>
+    /// The log lines since the decision the playtester saw last, for the end of a game: playtesters lost on the opponent's
+    /// turn, the damage auto-passed through, and read "GAME OVER" with no cause in sight ("nothing visible should have killed me").
+    /// </summary>
+    public string Final(IReadOnlyList<LogLine> lines, int game)
+    {
+        lock (_gate)
+        {
+            var unseen = _lastGame == game && lines.Count >= _lastLines ? lines.Skip(_lastLines).ToList() : lines.TakeLast(15).ToList();
+            _lastLines = lines.Count;
+            var text = new StringBuilder();
+            foreach (var line in unseen.TakeLast(30))
+                text.AppendLine($"#{line.Index} {line.Text}");
+            return text.ToString();
+        }
+    }
+
     public PlaytestNote Note(int game, int turn, int logIndex, string text)
     {
         var note = new PlaytestNote(game, turn, logIndex, text.Trim(), DateTime.UtcNow);
