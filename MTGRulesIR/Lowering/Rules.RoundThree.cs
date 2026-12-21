@@ -64,6 +64,9 @@ public sealed partial class Lowerer
             // "Choose a player at random": either player, chosen by no one.
             if (g.AtRandom == true && ctx.TextOf(g)?.Contains("choose a player at random") == true)
                 return new ChooseEffect(Actor(ctx), ["RandomPlayer"]);
+            // "Choose a creature at random": one of the objects named, by lot.
+            if (g.AtRandom == true && LowerAll(g.Choices, ctx) is [ObjectSelector randomFrom])
+                return new ChooseEffect(Actor(ctx), ["RandomObject"], [randomFrom]);
             // "Choose an opponent at random": with two players, the one opponent; anything else chosen at random isn't read.
             if (g.AtRandom == true && ctx.TextOf(g)?.Contains("choose an opponent at random") != true)
                 return new OpaqueEffect(ctx.TextOf(g), nameof(G.Choose));

@@ -5893,11 +5893,27 @@ public static class Interpreter
     static string CounterKindOf(string kind, EffectContext ctx) =>
         kind != OfTheChosenKind ? kind : ctx.Source is { } source ? (ctx.State.Object(source) ?? ctx.State.LastKnownOf(source))?.Chosen(ChosenCounterKind) : null;
 
+    /// <summary>The choice kind of "choose a creature at random": one of the objects its selector names, by lot.</summary>
+    public const string RandomObject = "RandomObject";
+
     static EffectContext Choose(ChooseEffect choose, EffectContext ctx)
     {
         var game = ctx.Game;
         var state = ctx.State;
         var chooser = Resolver.Players(choose.Chooser, ctx).FirstOrDefault(ctx.Controller);
+
+        // "Choose a creature at random, then destroy the rest": one of them by lot, chosen by no one; "the rest" are the others.
+        if (choose is { Kinds: [RandomObject], From: [ObjectSelector lotFrom] })
+        {
+            var pool = Resolver.Objects(lotFrom with { Quantifier = Quantifier.All, Count = null, Binding = null }, ctx).Select(TargetRef.Of).ToImmutableList();
+            if (pool.Count == 0)
+                return ctx with { Last = [], Affected = [], Chosen = [], Rest = [] };
+            var drawn = pool[game.Rng.Next(pool.Count)];
+            ImmutableList<TargetRef> picked = [drawn];
+            if (lotFrom.Binding is { } binding)
+                ctx.Binds[binding] = picked;
+            return ctx with { Last = picked, Affected = picked, Chosen = picked, Rest = pool.Remove(drawn) };
+        }
 
         // "Choose a land type and a basic land type. Each land of the first chosen type becomes the second chosen type":
         // the two in order, recorded as the first and the second (as "choose two basic land types" is).
