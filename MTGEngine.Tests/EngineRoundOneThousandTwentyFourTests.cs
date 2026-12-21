@@ -434,4 +434,65 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         Assert.Equal(Zone.Hand, game.State.Object(land).Zone);
         Assert.Equal(20, game.State.Player(P1).Life);
     }
+
+    sealed class SeesSearch : IDecisionMaker
+    {
+        public readonly List<ChooseTargets> Asked = [];
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (decision is ChooseTargets choose)
+                Asked.Add(choose);
+            return decision switch
+            {
+                ChooseNumber number => new DecisionResponse(Number: number.Max),
+                ChooseAction => DecisionResponse.Pass,
+                _ => new DecisionResponse(),
+            };
+        }
+    }
+
+    // Batch 1024: Green Sun's Zenith didn't offer Dryad Arbor, a green creature card with mana value 0.
+    [Fact]
+    public void Green_suns_zenith_offers_dryad_arbor()
+    {
+        var agent = new SeesSearch();
+        var game = Start(agent);
+        for (var n = 0; n < 3; n++)
+            Put(game, Cards.Basic("Forest"), P0, Zone.Battlefield);
+        var arbor = Put(game, Cards.Named("Dryad Arbor"), P0, Zone.Library);
+        var zenith = Put(game, Cards.Named("Green Sun's Zenith"), P0, Zone.Hand);
+
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == zenith), P0);
+        Settle(game);
+
+        Assert.Contains(agent.Asked, x => x.Candidates.Contains(TargetRef.Of(arbor)));
+    }
+
+    // Batch 1024: Chancellor of the Annex revealed from the opening hand never countered the opponent's first spell.
+    [Fact]
+    public void Chancellor_revealed_from_the_opening_hand_taxes_the_first_spell()
+    {
+        var game = Start();
+        var chancellor = Put(game, Cards.Named("Chancellor of the Annex"), P0, Zone.Hand);
+        var reveal = game.State.Object(chancellor).Card.Abilities.OfType<EffectLine>().Select(x => x.Effect).OfType<Conditional>().First();
+        Interpreter.Execute(reveal.Then, new EffectContext(game, P0, chancellor, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance), 0, new Dictionary<string, ImmutableList<TargetRef>>()));
+
+        game.Emit(new TurnBegan(2, P1));
+        game.Emit(new StepBegan(Step.Main1, P1));
+        Put(game, Cards.Basic("Island"), P1, Zone.Battlefield);
+        var opt = Put(game, Cards.Named("Opt"), P1, Zone.Hand);
+        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == opt), P1);
+        game.CheckStateAndTriggers();
+
+        Assert.Equal(2, game.State.Stack.Count);
+        Settle(game);
+
+        // Negative case: only the first spell of the game.
+        Put(game, Cards.Basic("Island"), P1, Zone.Battlefield);
+        var second = Put(game, Cards.Named("Opt"), P1, Zone.Hand);
+        game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == second), P1);
+        game.CheckStateAndTriggers();
+        Assert.Single(game.State.Stack);
+    }
 }

@@ -4382,7 +4382,10 @@ public static class Interpreter
                     || delayed.When is EitherEvent { Events: var either } && either.Any(x => x is SpellCastEvent { NextThisTurn: true }) ? state.Turn : (int?)null;
                 // What the trigger is about: what its effect names by a binding, else what was just affected, else what set it off.
                 // "Exile up to one target creature. return that card at the beginning of the next end step" with nothing exiled sets up nothing.
-                var named = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.Effect).OfType<Reference>().Select(r => r.Binding).Where(b => b is not null).Distinct().ToList();
+                // ("When each opponent casts their first spell of the game, counter that spell" (Chancellor of the Annex): "that
+                // spell" is bound by the event when it happens, not by anything now.)
+                var boundByEvent = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.When).OfType<ObjectSelector>().Where(x => x.Quantifier != Quantifier.Target).Select(x => x.Binding).Where(b => b is not null).ToHashSet();
+                var named = MTGRulesIR.Lowering.NodeWalker.Nodes(delayed.Effect).OfType<Reference>().Select(r => r.Binding).Where(b => b is not null && !boundByEvent.Contains(b)).Distinct().ToList();
                 var bound = named.Select(b => ctx.Binds.TryGetValue(b, out var found) ? found : null).FirstOrDefault(x => x is { Count: > 0 });
                 // "When that creature dies this turn": what the trigger itself names comes first; named but not chosen
                 // (an illegal target, "up to one" with none), it sets up nothing.
