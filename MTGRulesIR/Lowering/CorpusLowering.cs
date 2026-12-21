@@ -187,6 +187,16 @@ public sealed class CorpusLowering
                             abilities[^1] = joined;
                             continue;
                         }
+                        // "Whenever …, exile up to one target nonland permanent. For as long as that card remains exiled, its owner
+                        // may cast it": the permission is the ability's last step, held while the card stays exiled.
+                        if (ability is StaticAbility { While: Did { Effect: Remains { State: "Exiled" } } held, Effect: Optional { Effect: PlayCard } or PlayCard } permitted
+                            && abilities.Count > 0 && reminders[^1] == reminder && !reminder && abilities[^1] is ActivatedAbility or TriggeredAbility or LoyaltyAbility
+                            && Continue(abilities[^1], new Lasting(permitted.Effect, new While(held))) is { } held2)
+                        {
+                            ctx.Record(held2, glyph);
+                            abilities[^1] = held2;
+                            continue;
+                        }
                         // "Create a … token. It has '…'", "tap target creature. It doesn't untap during its controller's next
                         // untap step", "… at the beginning of the next end step, sacrifice it": sentences about what the ability
                         // before them did are its steps, not abilities of the card's own (Continuations).
