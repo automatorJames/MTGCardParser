@@ -4,13 +4,13 @@ One of the workstreams in this repository (see `AGENTS.md` for the others). Agen
 
 ## Current state
 
-- **Last round:** 1027 (parts 1–3), committed and published. Nothing is running.
-- **Next:** start batch 1028, which feeds engine round 1028. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyEightTests.cs`.
+- **Last round:** 1028 (parts 1–2), committed and published. Nothing is running.
+- **Next:** start batch 1029, which feeds engine round 1029. Its tests go in `MTGEngine.Tests/EngineRoundOneThousandTwentyNineTests.cs`.
 - **Numbering:** batch N's reports become round N. (Through round 1017 a batch took the number of the round just committed, so round N came from batch N−1; batch number 1017 was skipped to switch.)
 - **Next checkpoint:** round 1030, compared against round 1020 (see Checkpoints).
 - **Corpus grew (2026-12-19):** lower-r15 now holds 31,937 cards, 29,498 executable. The card table was completed from the printings table and 5,709 cards from commander products, Modern Horizons, Lord of the Rings and the like joined the corpus (`tools/carddb/complete_cards.py --corpus`); 3,287 of them run. So the pool, the library's playable decks and the checkpoint counts all grow: compare the 1030 checkpoint's old cards against r1020 and treat the new cards as new. The pre-growth files are `lower-r15/*-before-new-cards.*`. The new cards' blocked lines are worked by override batches (from 664) in `forge-study/lower-r16`; the game is two-player traditional Magic, so Commander-only text that does nothing here (partner and the other pairing abilities, "{this} can be your commander", "if you control a commander …" riders) is read by the grammar (`CommanderPairing`, `PartnerWithReminder`, `CommanderEligibility`, `CommanderRider`) and lowers to nothing, while lines that would need Commander or multiplayer rules (your commander's actions, the command zone, lieutenant, monarch, initiative, goad, voting, …) stay blocked.
 - **Outstanding bugs:** "Open items" at the end of this file, and the open rows of `SWEEP-BACKLOG.md`.
-- **Suite sizes:** about 7,200 engine, 265 duel and 199 lowering tests. The corpus runs 30,740 of 31,926 cards (after override wave 4, files 980–1016); the next free override file is 1020.
+- **Suite sizes:** about 7,205 engine, 266 duel and 199 lowering tests. The corpus runs 30,752 of 31,938 cards (twelve vanilla-creature adventures joined in round 1028) (after override wave 4, files 980–1016); the next free override file is 1020.
 - **Game logs record attack targets** from round 1024 (part 17): a log written before it replays attacks at a planeswalker as attacks at its controller, and logs from before round 1024's Tangle Wire fix (part 8) diverge where Tangle Wire taps.
 
 Keep this section current: rewrite it at the end of each round.
@@ -102,6 +102,6 @@ Compare each with its `-r1020` counterpart, and look into any regressions. On ot
 - **Engine and bot reports still open:** three bot reports from batch 1024 that need the search to weigh more than its candidate filters give it. Wild Ride on Slickshot Show-Off for exact lethal (`20261220-170803-dea628f0b8`: Search doesn't weigh main-phase pump spells toward a lethal attack). Phyrexian Revoker kept home into an empty board (`20261220-165113-196583de38`) didn't reproduce on any built board, and its log no longer replays past Tangle Wire.
 - **Seen but unfiled:** Mixed Zoraline attack triggers can be hard to distinguish in the ordering prompt (6426ff5dfd).
 - **Sibling sweep:** Dance of Many's separate printed leave triggers still need to bind to the Illusion it created and the specific enchantment that made it.
-- **Bot reports left open as judgement calls:** Search casting Karn, the Great Creator without using an ability. Gerrard's Verdict cast at 3 life with Caves of Koilos, its only white source, leaving Dromar's Charm's 5 life uncastable against a lethal Griselbrand (`20261221-091422-36e4173421`): holding mana for an instant that survives the next attack needs the search to look ahead to the opponent's combat. (Skymarch Bloodletter, Drown in the Loch on its own token and Pernicious Deed at X=0 were fixed in round 1024.)
+- **Bot reports left open as judgement calls:** Search casting Karn, the Great Creator without using an ability. (Skymarch Bloodletter, Drown in the Loch on its own token and Pernicious Deed at X=0 were fixed in round 1024.)
 - **User interface request** (`20261218-145231-7cb3d3e383-g1-t12.json`): graphical ordering for simultaneous triggers, with a default order and a way to rewind and change it.
 - **Waiting on the user's OK** (don't do these unasked): color indicators from the Scryfall bulk file (Dryad Arbor, Green Sun's Zenith), and battles' defense from the same file (the card database has no defense column, so Sieges enter with no counters).
