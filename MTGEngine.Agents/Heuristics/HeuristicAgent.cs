@@ -83,6 +83,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             // Its own triggered abilities that triggered together (603.3b gives the choice): the last noticed resolves
             // first, as the engine stacked them before it asked; a random order might undo a pump before a fight.
             ChooseOne order when order.Prompt == Game.TriggerOrderPrompt => DecisionResponse.Choose(TriggerOrder(order)),
+            // Riot: haste only before its own combat, when it can still attack; else the +1/+1 counter (Search cast Ghor-Clan
+            // Wrecker in its second main phase and took haste).
+            ChooseOne riot when riot.Options is ["Enter with a +1/+1 counter", "Enter with haste"]
+                => DecisionResponse.Choose(state.ActivePlayer == decision.Player && state.Step is Step.Upkeep or Step.Draw or Step.Main1 or Step.BeginCombat ? 1 : 0),
             // Cards put back on top in any order (Ponder): the one it most wants to draw first.
             ChooseOne top when top.Prompt is "Choose the card to put on top of the library" or "Choose the card to put under that one" && top.Options.Count > 0
                 && LibraryTopByName(state, top.Player, top.Options) is { } cards => DecisionResponse.Choose(Enumerable.Range(0, cards.Count).MaxBy(i => DrawValue(state, top.Player, cards[i]))),
@@ -1288,7 +1292,10 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     IEnumerable<ObjectId> Attack(GameState state, ChooseAttackers attackers)
     {
         var plan = CombatPlans.SensibleAttack(state, attackers.Player, attackers.Candidates);
-        // Random extra attackers must still pass the search's combat checks (Innkeeper into Greasefang).
+        // Random extra attackers must still pass the search's combat checks (Innkeeper into Greasefang); and none beside an
+        // attacker exalted rewards for attacking alone (Search's 0/1 Noble Hierarchs joined Qasali Pridemage's attack).
+        if (plan.Count > 0 && state.Battlefield.Any(x => x.Controller == attackers.Player && Characteristics.Of(state, x).HasKeyword("Exalted")))
+            return attackers.Candidates.Where(plan.Contains).ToList();
         List<ImmutableHashSet<ObjectId>> extras = null;
         return attackers.Candidates.Where(id => plan.Contains(id)
             || _rng.NextDouble() < extraAttackerChance && (extras ??= CombatPlans.Attacks(state, attackers.Player)).Any(p => p.Contains(id))).ToList();

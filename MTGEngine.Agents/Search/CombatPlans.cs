@@ -235,6 +235,16 @@ public static class CombatPlans
             var ordinary = attackers.Where(x => WorthAttacking(x.Traits)).ToList();
             attackers = ordinary.Count > 0 ? ordinary : [attackers[0]];
         }
+        // With no blockers, one attacker alone with each exalted trigger's +1/+1 against them all (Noble Hierarchs x2: Qasali
+        // Pridemage alone deals 5 where the three of them dealt 2).
+        if (exalted && attackers.Count > 1 && blockers.Count == 0)
+        {
+            var triggers = state.Battlefield.Count(x => x.Controller == me && Characteristics.Of(state, x).HasKeyword("Exalted"));
+            var best = attackers.MaxBy(x => Damage(x.Traits));
+            var alone = (Math.Max(0, best.Traits.Power) + triggers) * (best.Traits.HasKeyword("DoubleStrike") ? 2 : 1);
+            if (alone >= attackers.Sum(x => Damage(x.Traits)))
+                attackers = [best];
+        }
         var blockable = attackers.Where(x => !Evasive(x.Traits)).Select(x => Damage(x.Traits)).OrderByDescending(x => x).ToList();
         var through = attackers.Where(x => Evasive(x.Traits)).Sum(x => Damage(x.Traits)) + blockable.Skip(blockers.Count).Sum();
         if (through >= life)

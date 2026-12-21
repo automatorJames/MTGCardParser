@@ -900,4 +900,74 @@ public sealed class EngineRoundOneThousandTwentyFourTests
 
         Assert.True(chosen is ActivateAbility { Source: var source } && source == sneak, $"chose {chosen}");
     }
+
+    // Batch 1024: Search kept Phyrexian Revoker (and Ghor-Clan Wrecker) home with no creature of the opponent's able to block.
+    [Theory]
+    [InlineData("Phyrexian Revoker")]
+    [InlineData("Ghor-Clan Wrecker")]
+    public void Bot_attacks_into_no_blockers(string name)
+    {
+        var game = Start();
+        var attacker = Put(game, Cards.Named(name), P0, Zone.Battlefield);
+        game.Emit(new SummoningSicknessCleared(P0));
+        var tapped = Put(game, Cards.Named("Grizzly Bears"), P1, Zone.Battlefield);
+        game.Tap(tapped, P1);
+        var bot = new MTGEngine.Agents.Heuristics.HeuristicAgent(0);
+        var prompt = new ChooseAttackers(P0, [attacker], [TargetRef.Of(P1)]);
+
+        Assert.Contains(attacker, bot.Decide(game.State, prompt).Objects ?? []);
+    }
+
+    // Batch 1024: Search (at 17) kept Phyrexian Revoker home four turns with the opponent at 3, no creatures and its lands tapped.
+    [Fact]
+    public void Search_attacks_with_revoker_into_an_empty_board()
+    {
+        var game = Start();
+        var revoker = Put(game, Cards.Named("Phyrexian Revoker"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Tangle Wire"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Chalice of the Void"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Sphere of Resistance"), P0, Zone.Battlefield);
+        var golem = Put(game, Cards.Named("Lodestone Golem"), P0, Zone.Battlefield);
+        game.Emit(new SummoningSicknessCleared(P0));
+        game.Tap(golem, P0);
+        for (var n = 0; n < 7; n++)
+            Put(game, Cards.Basic("Swamp"), P1, Zone.Hand);
+        game.Emit(new LifeChanged(P1, 3 - game.State.Player(P1).Life, "test"));
+        var search = new MTGEngine.Agents.Search.SearchAgent(new MTGEngine.Agents.Heuristics.HeuristicAgent(0), new MTGEngine.Agents.Search.SearchOptions(Rollouts: 8, Seed: 1, Parallelism: 1));
+        var prompt = new ChooseAttackers(P0, [revoker], [TargetRef.Of(P1)]);
+
+        Assert.Contains(revoker, search.Decide(game, prompt).Objects ?? []);
+    }
+
+    // Batch 1024: Search attacked with two 0/1 Noble Hierarchs beside Qasali Pridemage into an empty board, losing exalted.
+    [Fact]
+    public void Bot_attacks_alone_for_exalted()
+    {
+        var game = Start();
+        var hierarchs = new[] { Put(game, Cards.Named("Noble Hierarch"), P0, Zone.Battlefield), Put(game, Cards.Named("Noble Hierarch"), P0, Zone.Battlefield) };
+        var pridemage = Put(game, Cards.Named("Qasali Pridemage"), P0, Zone.Battlefield);
+        var bears = Put(game, Cards.Named("Grizzly Bears"), P0, Zone.Battlefield);
+        game.Emit(new SummoningSicknessCleared(P0));
+        var prompt = new ChooseAttackers(P0, [.. hierarchs, pridemage, bears], [TargetRef.Of(P1)]);
+        for (var seed = 0; seed < 8; seed++)
+        {
+            var chosen = new MTGEngine.Agents.Heuristics.HeuristicAgent(seed).Decide(game.State, prompt).Objects ?? [];
+            // Pridemage (2/2, exalted itself) alone with three exalted triggers deals 5; with the Bears, 4.
+            Assert.Equal([pridemage], chosen);
+        }
+    }
+
+    // Batch 1024: Search cast Ghor-Clan Wrecker in its second main phase and chose haste for riot.
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void Bot_riots_for_haste_only_before_combat(bool precombat, int expected)
+    {
+        var game = Start();
+        if (!precombat)
+            game.Emit(new StepBegan(Step.Main2, P0));
+        var prompt = new ChooseOne(P0, "Riot", ["Enter with a +1/+1 counter", "Enter with haste"]);
+
+        Assert.Equal(expected, new MTGEngine.Agents.Heuristics.HeuristicAgent(0).Decide(game.State, prompt).Index);
+    }
 }
