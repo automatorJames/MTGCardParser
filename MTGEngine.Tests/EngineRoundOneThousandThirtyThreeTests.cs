@@ -84,4 +84,54 @@ public sealed class EngineRoundOneThousandThirtyThreeTests
         Assert.False(Filters.Matches(game.State, wanted.Filter, game.State.Object(cam), P0, null));
         Assert.True(Filters.Matches(game.State, wanted.Filter, game.State.Object(mox), P0, null));
     }
+
+    /// <summary>Picks the most X offered, and the first of everything else, noting the most X offered.</summary>
+    sealed class Greedy : IDecisionMaker
+    {
+        public int MostX = -1;
+        readonly PassiveAgent _rest = new();
+
+        public DecisionResponse Decide(GameState state, Decision decision)
+        {
+            if (decision is ChooseNumber { Prompt: "Choose X" } number)
+            {
+                MostX = number.Max;
+                return new DecisionResponse(Number: number.Max);
+            }
+            if (decision is ChooseTargets targets)
+                return DecisionResponse.Of(targets.Candidates.Take(targets.Max));
+            return _rest.Decide(state, decision);
+        }
+    }
+
+    // Batch 1033: Search cast Indomitable Creativity with X=4 at two targets (601.2c), and only its own exiled card was put
+    // onto the battlefield: the opponent's Mystic Enforcer stayed in exile ("those" named the last player's alone).
+    [Fact]
+    public void Indomitable_creativity_takes_x_up_to_its_targets_and_puts_every_exiled_card_in()
+    {
+        var greedy = new Greedy();
+        var game = Start(greedy);
+        for (var n = 0; n < 7; n++)
+            Put(game, Cards.Basic("Mountain"), P0, Zone.Battlefield);
+        var creativity = Put(game, Cards.Named("Indomitable Creativity"), P0, Zone.Hand);
+        var bears = Put(game, Cards.Named("Grizzly Bears"), P1, Zone.Battlefield);
+        var mine = Put(game, Cards.Named("Grizzly Bears"), P0, Zone.Battlefield);
+        var enforcer = Put(game, Cards.Named("Mystic Enforcer"), P1, Zone.Library);
+        game.MoveToZone(enforcer, Zone.Library);
+        var gearhulk = Put(game, Cards.Named("Torrential Gearhulk"), P0, Zone.Library);
+        foreach (var p in new[] { P0, P1 })
+            foreach (var id in game.State.Player(p).Library.Where(id => id != enforcer && id != gearhulk).ToList())
+                game.MoveToZone(id, Zone.Exile);
+        game.Emit(new PriorityGiven(P0));
+
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == creativity), P0);
+        Settle(game);
+
+        Assert.Equal(2, greedy.MostX);
+        Assert.Equal(Zone.Graveyard, game.State.Object(bears).Zone);
+        Assert.Equal(Zone.Graveyard, game.State.Object(mine).Zone);
+        Assert.Equal(Zone.Battlefield, game.State.Object(enforcer).Zone);
+        Assert.Equal(P1, game.State.Object(enforcer).Controller);
+        Assert.Equal(Zone.Battlefield, game.State.Object(gearhulk).Zone);
+    }
 }

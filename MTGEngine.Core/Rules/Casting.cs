@@ -104,6 +104,14 @@ public sealed partial class Game
         var obj = State.Object(id);
         // With what a permanent gives it where it is ("each instant and sorcery card in your hand has miracle {2}"), whose cost may be what's paid.
         var card = WithGranted(obj);
+        // 601.2c: "destroy x target artifacts and/or creatures" can't have X more than there are targets for it to choose (the
+        // bot cast Indomitable Creativity with X=4 at two). Not where the targets hang on another target chosen first (Suffer the
+        // Past's "x target cards from target player's graveyard").
+        if (maxX > 0)
+            foreach (var slot in TargetSlots.Of(card.Abilities.OfType<SpellAbility>().Select(a => a.Effect).Where(e => e is not null).ToList()))
+                if (slot is { Sized: Variable { Name: "X" }, UpTo: false }
+                    && !MTGRulesIR.Lowering.NodeWalker.Nodes(slot.Selector).Any(n => n is PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } or Reference or ObjectSelector { Quantifier: Quantifier.Target } && !ReferenceEquals(n, slot.Selector)))
+                    maxX = Math.Min(maxX, TargetSlots.Candidates(slot with { Count = 1, Sized = null }, this, player, obj.Id).Count);
         var x = maxX > 0 && ((XCostOf(card).X > 0 || XInAdditionalCost(card) || KickerX(card) is not null) && alternative is -1 or BackFaceCast || alternative == CleaveCast) ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 0, maxX, obj.Id)).Number, 0, maxX) :
             // A flashback cost naming X: chosen as the cost can be paid, and not 0.
             maxX > 0 && alternative == Flashback ? Math.Clamp(Decide(new ChooseNumber(player, "Choose X", 1, maxX)).Number, 1, maxX) : 0;
