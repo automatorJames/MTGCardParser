@@ -708,7 +708,13 @@ public static class Filters
                 return Bounded(bound, obj, traits, value => several.Values.OfType<Fixed>().Any(x => Compare(value, bound.Comparison, x.Value)));
             case CharacteristicBound bound when ctx is not null:
             {
-                var threshold = Quantities.Evaluate(bound.Value, ctx);
+                // "Target creature with mana value less than or equal to the number of cards in its controller's graveyard"
+                // (Drown in the Loch): "its" is the creature weighed, not the spell's controller (it was never castable).
+                var value = bound.Value;
+                if (MTGRulesIR.Lowering.NodeWalker.Nodes(value).Any(n => n is Reference { Binding: null, Text: "its" }))
+                    value = (Quantity)MTGRulesIR.Lowering.SelfReferenceRepair.Rewrite(value,
+                        n => n is Reference { Binding: null, Text: "its" } ? new PinnedTargets([TargetRef.Of(obj.Id)]) : n);
+                var threshold = Quantities.Evaluate(value, ctx);
                 if (threshold is null)
                     return false;
                 return Bounded(bound, obj, traits, value => Compare(value, bound.Comparison, threshold.Value));
