@@ -12,11 +12,11 @@ described below.
 
 - **Goal (user, 2026-12-21): 100% of cards executable, excluding the excluded cards.** The playtest/bugfix loop
   (`PLAYTEST-LOOP.md`) is paused at round 1046 until this is done.
-- **State on 2026-12-21:** 31,938 cards in the corpus. 30,786 are executable (96.4%); 61,266 lines, of which 59,979
-  are closed. 1,152 cards are still blocked:
+- **State on 2026-12-21:** 31,938 cards in the corpus. 30,788 are executable (96.4%); 61,266 lines, of which 59,981
+  are closed. 1,150 cards are still blocked:
   - **144 are excluded** (see below);
-  - **1,008 are to do,** with 1,119 blocked lines. 900 of these cards have a single blocked line.
-- Nine serial units have landed since the coverage playbook was introduced. Run the regression net after one more.
+  - **1,006 are to do,** with 1,117 blocked lines. 898 of these cards have a single blocked line.
+- Ten serial units have landed since the coverage playbook was introduced (regression net checkpoint due now).
 - The big families were taken by earlier waves. What's left is mostly one-off lines. Expect hand-written overrides and
   small glyphs, plus an engine feature now and then.
 
@@ -119,7 +119,7 @@ Take only what you can do **correctly**: a wrong card counted as executable is w
    - Engine behavior gets a test with a negative case; helpers to copy are in `MTGEngine.Tests/CastTimingTests.cs`
      and the `EngineRound*Tests.cs` classes.
    - Pure override batches need no tests beyond `check_overrides` and a read of the IR.
-   - Run `dotnet test MTGEngine.Tests -c Debug` (about a minute; 7,334 at the last commit) before each commit, and
+   - Run `dotnet test MTGEngine.Tests -c Debug` (about a minute; 7,336 at the last commit) before each commit, and
      `dotnet test MTGRulesIR.Tests -c Debug` (about 2.5 minutes; 199) when `MTGRulesIR` changed.
 4. Commit straight to master, one unwrapped paragraph in house style ending with the counts:
    `<What>: "<phrase>" now means <...>. <Cards> play. (<executable> executable)`. Push. Never leave anything staged.

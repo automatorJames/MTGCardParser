@@ -417,6 +417,8 @@ public static class SelfReferenceRepair
         {
             EffectLine line => line with { Effect = Shared(line.Effect) },
             StaticAbility { Effect: Effect stated } standing => standing with { Effect = Shared(stated) },
+            FlavorAbility { Ability: EffectLine line } flavored => flavored with { Ability = line with { Effect = Shared(line.Effect) } },
+            FlavorAbility { Ability: StaticAbility { Effect: Effect stated } standing } flavored => flavored with { Ability = standing with { Effect = Shared(stated) } },
             _ => x,
         }).ToList();
     }
