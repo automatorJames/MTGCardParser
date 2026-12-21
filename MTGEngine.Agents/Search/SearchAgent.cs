@@ -639,6 +639,10 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 continue;
             if ((landToPlay || lethalCombatPump || hasteInMain1) && options[i] is PassPriority)
                 continue;
+            // With a land to play, nothing that has it discard first: the land goes down, then the cards are looted (Search
+            // used Dack Fayden's +1 and discarded both its lands with no land played that turn).
+            if (landToPlay && DiscardsOwnCards(state, options[i]))
+                continue;
             if (ownPermanentOnStack && options[i] is CastSpell resp && CastFace(state, resp) is { } respCard
                 && !respCard.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(n => n is MTGRulesIR.Model.CopySpell))
                 continue;
@@ -701,6 +705,20 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 return true;
         }
         return false;
+    }
+
+    /// <summary>Whether the action has its player discard (a looting spell, Dack Fayden's "draw two cards, then discard two").</summary>
+    static bool DiscardsOwnCards(GameState state, LegalAction action)
+    {
+        IEnumerable<MTGRulesIR.Model.IrNode> nodes = action switch
+        {
+            CastSpell cast when CastFace(state, cast) is { } card => card.Abilities.OfType<MTGRulesIR.Model.SpellAbility>().SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes),
+            ActivateAbility activate when state.Object(activate.Source) is { } source && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(activate.Index) is { } ability
+                => MTGRulesIR.Lowering.NodeWalker.Nodes(ability),
+            _ => [],
+        };
+        // ("Target player draws two cards, then discards two cards": the bot's own looting as much as "you".)
+        return nodes.OfType<MTGRulesIR.Model.Discard>().Any(d => d.Player is MTGRulesIR.Model.PlayerSelector { Kind: MTGRulesIR.Model.PlayerKind.You or MTGRulesIR.Model.PlayerKind.TargetPlayer or MTGRulesIR.Model.PlayerKind.ThatPlayer });
     }
 
     static CardDefinition CastFace(GameState state, CastSpell cast) =>

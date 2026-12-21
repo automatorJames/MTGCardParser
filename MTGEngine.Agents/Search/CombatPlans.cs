@@ -217,6 +217,19 @@ public static class CombatPlans
         var kill = Assign((a, b) => Kills(state, (b.Object, b.Traits), a)).ToImmutableList();
         var incoming = attackers.Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
         var chump = incoming >= state.Player(me).Life ? Assign((_, _) => true).ToImmutableList() : null;
+        // Guarding a planeswalker of its own an attacker would kill: a blocker that keeps enough of the damage off it (Search
+        // didn't block Treetop Village's 3 trample attacking Jace at 3 loyalty with its animated Faerie Conclave), added to
+        // the good blocks with what they leave unused.
+        int Loyalty((GameObject Object, Characteristics Traits) a) =>
+            Game.AttackTargetOf(state, a.Object) is { Object: { } walkerId } && state.Object(walkerId) is { } walker && walker.Controller == me ? walker.CountersOf("loyalty") : 0;
+        int Dealt(Characteristics a) => Math.Max(0, a.Power) * (a.HasKeyword("DoubleStrike") ? 2 : 1);
+        var guard = Assign((a, b) => Loyalty(a) is var loyalty and > 0 && Dealt(a.Traits) >= loyalty
+            && (a.Traits.HasKeyword("Trample") ? Math.Max(0, Dealt(a.Traits) - Math.Max(0, b.Traits.Toughness - b.Object.Damage)) : 0) < loyalty);
+        if (guard.Count > 0)
+        {
+            var taken = good.SelectMany(x => new[] { x.Item1, x.Item2 }).ToHashSet();
+            good = good.AddRange(guard.Where(x => !taken.Contains(x.Item1) && !taken.Contains(x.Item2)));
+        }
         return (good, kill, chump);
     }
 

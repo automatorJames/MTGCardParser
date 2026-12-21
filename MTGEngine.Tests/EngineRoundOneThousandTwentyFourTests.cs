@@ -988,4 +988,35 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         var plans = MTGEngine.Agents.Search.CombatPlans.Attacks(game.State, P0);
         Assert.Equal(attacks, plans.Any(x => x.Contains(bloodletter)));
     }
+
+    // Batch 1024: Search used Dack Fayden's +1 before its land drop and discarded both lands in hand.
+    [Fact]
+    public void Search_plays_its_land_before_looting()
+    {
+        var game = Start();
+        var dack = Put(game, Cards.Named("Dack Fayden"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Wasteland"), P0, Zone.Hand);
+        Put(game, Cards.Named("Serra Angel"), P0, Zone.Hand);
+        var search = new MTGEngine.Agents.Search.SearchAgent(new MTGEngine.Agents.Heuristics.HeuristicAgent(0), new MTGEngine.Agents.Search.SearchOptions(Rollouts: 4, Seed: 1, Parallelism: 1));
+        var options = game.LegalActions(P0);
+        var loot = options.FindIndex(x => x is ActivateAbility { Source: var s } && s == dack && game.State.Object(dack).Card.Abilities[((ActivateAbility)x).Index] is LoyaltyAbility { Effect: var e } && MTGRulesIR.Lowering.NodeWalker.Nodes(e).OfType<Discard>().Any());
+        Assert.True(loot >= 0);
+
+        Assert.DoesNotContain(loot, search.Candidates(game.State, options));
+        Assert.Contains(search.Candidates(game.State, options), i => options[i] is PlayLand);
+    }
+
+    // Batch 1024: Search didn't block a 3-power attacker at its Jace (3 loyalty) with its untapped creature, and lost Jace.
+    [Fact]
+    public void Bot_blocks_to_save_its_planeswalker()
+    {
+        var game = Start();
+        var jace = Put(game, Cards.Named("Jace, the Mind Sculptor"), P1, Zone.Battlefield);
+        var bears = Put(game, Cards.Named("Grizzly Bears"), P1, Zone.Battlefield);
+        var giant = Put(game, Cards.Named("Hill Giant"), P0, Zone.Battlefield);
+        Assert.Equal(3, game.State.Object(jace).CountersOf("loyalty"));
+        game.Emit(new AttackersDeclared(P0, [giant], ImmutableDictionary<ObjectId, TargetRef>.Empty.Add(giant, TargetRef.Of(jace))));
+
+        Assert.Contains((bears, giant), MTGEngine.Agents.Search.CombatPlans.Sensible(game.State, P1));
+    }
 }
