@@ -1,4 +1,4 @@
-namespace MTGRulesIR.Lowering;
+﻿namespace MTGRulesIR.Lowering;
 
 /// <summary>
 /// The twenty-first round: mana from a kind of permanent spent to cast a spell, attackers that become blocked, abilities
@@ -15,7 +15,11 @@ public sealed partial class Lowerer
         // "Target unblocked attacking creature becomes blocked", "attacking creatures become blocked".
         Rule<G.BecomeBlocked>((g, ctx) => new BecomeBlocked(ctx.Subject ?? new Self()));
         // "Target activated ability from an artifact source": the ability of a permanent of that type.
-        Rule<G.FromSourceOfType>((g, ctx) => new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(g.Kind.ToString(), nameof(G.CardType))])));
+        // "From an artifact source"; "from a noncreature source" (Emerald Dragon's Dissonant Wave): any source without the type.
+        Rule<G.FromSourceOfType>((g, ctx) =>
+            g.Kind.GetResolvedValue() is G.CardType type
+                ? new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(type.ToString(), nameof(G.CardType))]))
+                : new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Any), nameof(ObjectKind))], Qualifiers: [LowerAs<Qualifier>(g.Kind, ctx)])));
         // "When you lose control of this enchantment, …" is an ability of the permanent; "when you lose control of the
         // creature, tap it" after an effect that took control of one is a trigger that effect sets up, and "unattach
         // it" there is said of what was lost.
