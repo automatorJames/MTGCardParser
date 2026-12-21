@@ -16,7 +16,8 @@ public sealed record GameHeader(int Version, string MatchId, int GameNumber, int
     IReadOnlyList<int> TapsForManaByHand = null);
 
 /// <summary>An engine response exactly as given, so a replay can give it again.</summary>
-public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> Targets = null, IReadOnlyList<int> Objects = null, IReadOnlyList<BlockOption> Blocks = null, bool Yes = false, int Number = 0, bool Cancel = false, string Text = null)
+public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> Targets = null, IReadOnlyList<int> Objects = null, IReadOnlyList<BlockOption> Blocks = null, bool Yes = false, int Number = 0, bool Cancel = false, string Text = null,
+    IReadOnlyList<RecordedAttack> Attacks = null)
 {
     public static RecordedResponse From(DecisionResponse r) => new(
         r.Index,
@@ -26,7 +27,9 @@ public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> T
         r.Yes,
         r.Number,
         r.Cancel,
-        r.Text);
+        r.Text,
+        // Each attacker with what it attacks: without them a replay sent attacks at a planeswalker at its controller.
+        r.Attacks?.Select(x => new RecordedAttack(x.Attacker.Value, ViewProjector.Target(x.Defender))).ToList());
 
     public DecisionResponse ToResponse() => new(
         Index,
@@ -35,9 +38,15 @@ public sealed record RecordedResponse(int Index = 0, IReadOnlyList<TargetView> T
         Blocks?.Select(x => (new ObjectId(x.Blocker), new ObjectId(x.Attacker))).ToImmutableList(),
         Yes,
         Number,
+        Attacks: Attacks?.Select(x => (new ObjectId(x.Attacker), Ref(x.Defender))).ToImmutableList(),
         Cancel: Cancel,
         Text: Text);
+
+    static TargetRef Ref(TargetView x) => new(x.Object is { } o ? new ObjectId(o) : null, x.Player is { } p ? new PlayerId(p) : null, x.Ability);
 }
+
+/// <summary>An attacker and what it attacks (a player, planeswalker or battle), as a response declared them.</summary>
+public sealed record RecordedAttack(int Attacker, TargetView Defender);
 
 /// <summary>
 /// One game's log, a JSON object a line: "game" (the <see cref="GameHeader"/>), then as the game goes "events" (the

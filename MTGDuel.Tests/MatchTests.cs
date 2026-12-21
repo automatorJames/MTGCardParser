@@ -373,4 +373,15 @@ public sealed class MatchTests(Corpus corpus, ITestOutputHelper output) : IClass
             try { Directory.Delete(folder, true); } catch (IOException) { }
         }
     }
+
+    // Batch 1024: an audit digest replayed attacks at a planeswalker as attacks at its controller: the log kept no attack targets.
+    [Fact]
+    public void Recorded_response_keeps_what_each_attacker_attacks()
+    {
+        var response = new MTGEngine.Core.DecisionResponse(Attacks: [(new MTGEngine.Core.ObjectId(7), MTGEngine.Core.TargetRef.Of(new MTGEngine.Core.ObjectId(12))), (new MTGEngine.Core.ObjectId(8), MTGEngine.Core.TargetRef.Of(new MTGEngine.Core.PlayerId(1)))]);
+        var json = System.Text.Json.JsonSerializer.Serialize(RecordedResponse.From(response), EventJson.Options);
+        var back = System.Text.Json.JsonSerializer.Deserialize<RecordedResponse>(json, EventJson.Options).ToResponse();
+
+        Assert.Equal(response.Attacks, back.Attacks);
+    }
 }
