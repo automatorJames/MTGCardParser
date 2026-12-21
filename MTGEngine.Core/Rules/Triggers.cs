@@ -1087,6 +1087,9 @@ public static class Triggers
                 {
                     null or Self => dealerId == source.Id,
                     // "Is dealt 3 or more damage", "by a single source": whatever dealt it.
+                    // "Whenever a source you control deals 5 or more damage to a player": a source of that controller's.
+                    ObjectSelector { Filter: { Kinds: [{ Value: "Source" }], Controller: { Player: PlayerSelector { Kind: PlayerKind.You }, Relation: "Control", Negated: false } } } =>
+                        (before?.Object(dealerId) ?? dealer)?.Controller == source.Controller,
                     ObjectSelector { Filter.Kinds: [{ Value: "Source" }] } => true,
                     ObjectSelector selector => dealer is not null && Filters.Matches(after, selector.Filter, dealer, source.Controller, source.Id, selector.Other ? source.Id : null),
                     _ => false,
@@ -1267,7 +1270,10 @@ public static class Triggers
                     Subject(trigger, fromLibrary.Object, source, after, before, judgedIn: Zone.Graveyard),
                 "PutIntoAnOpponentsGraveyardFromAnywhere" when evt is ZoneMoved { To: Zone.Graveyard } intoTheirs && after.Object(intoTheirs.Object) is { } theirCard && theirCard.Owner != source.Controller =>
                     Subject(trigger, intoTheirs.Object, source, after, before, judgedIn: Zone.Graveyard) is { Fires: true } theirs ? theirs with { Subject = TargetRef.Of(theirCard.Owner), Bound = intoTheirs.Object } : null,
-                "LeavesTheBattlefield" or "LeaveTheBattlefield" or "LeavesTheBattlefieldWithoutDying" when evt is ZoneMoved { From: Zone.Battlefield } leaves =>
+                // "Leaves the battlefield without dying", "… leaves the battlefield, if it didn't die": not to a graveyard (the subjects
+                // are creatures, for which going there from the battlefield is dying).
+                "LeavesTheBattlefield" or "LeaveTheBattlefield" or "LeavesTheBattlefieldWithoutDying" when evt is ZoneMoved { From: Zone.Battlefield } leaves
+                    && (name != "LeavesTheBattlefieldWithoutDying" || leaves.To != Zone.Graveyard) =>
                     Subject(trigger, leaves.Object, source, after, before),
                 // "Until it leaves exile": a lasting effect of an exiled card ending as it's no longer there.
                 "LeavesExile" when evt is ZoneMoved { From: Zone.Exile } leftExile => Subject(trigger, leftExile.Object, source, after, before),
