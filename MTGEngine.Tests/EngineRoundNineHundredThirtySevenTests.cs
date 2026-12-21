@@ -103,6 +103,8 @@ public sealed class EngineRoundNineHundredThirtySevenTests
         foreach (var _ in Enumerable.Range(0, 6))
             Put(game, Cards.Basic("Mountain"), P0);
         var fetch = Put(game, Cards.Named("Wooded Foothills"), P0);
+        // (A Mountain left to find: with none, the fetch is pointless at any life.)
+        Put(game, Cards.Basic("Mountain"), P0, Zone.Library);
         game.Emit(new LifeChanged(P0, life - game.State.Player(P0).Life, "test"));
         var crack = game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == fetch);
         Assert.Equal(pointless, Restraint.Pointless(game.State, P0, crack));

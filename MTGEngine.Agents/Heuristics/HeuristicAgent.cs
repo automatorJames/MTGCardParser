@@ -655,6 +655,13 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         else
             // Searching, choosing cards, choosing for its own effect: its own things, the most valuable first.
             score = x => (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x));
+        // Karn's "becomes an artifact creature with power and toughness each equal to its mana value": a mana value 0 artifact
+        // dies as a 0/0, a loss of its own (Search animated its Mox Sapphire and Lotus Petal) and a kill of the opponent's.
+        if (targets.Prompt == "Choose a target" && targets.Candidates.Any(x => TargetIntent.AnimatedToDie(state, targets, x) is not null))
+        {
+            var plain = score;
+            score = x => TargetIntent.AnimatedToDie(state, targets, x) == true ? (Mine(state, x, me) ? -10 - Worth(state, x) : 5 + Worth(state, x)) : plain(x);
+        }
         return score;
     }
 

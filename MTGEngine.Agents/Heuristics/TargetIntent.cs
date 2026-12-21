@@ -130,6 +130,16 @@ public static class TargetIntent
     }
 
     /// <summary>The innermost effect, in the rules of the prompt's source, holding the target's selector; null if not found.</summary>
+    /// <summary>
+    /// For "target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value"
+    /// (Karn, Silver Golem; Karn, the Great Creator): a target of mana value 0 dies as a 0/0. True for such a target; null when
+    /// the effect isn't that.
+    /// </summary>
+    public static bool? AnimatedToDie(GameState state, ChooseTargets decision, TargetRef target) =>
+        EffectOf(state, decision) is Animate { BaseStats.Toughness: CharacteristicOf { Characteristic: "ManaValue" } }
+            ? target.Object is { } id && state.Object(id) is { } obj && obj.ManaValue == 0
+            : null;
+
     static Effect EffectOf(GameState state, ChooseTargets decision)
     {
         if (decision.Slot is not { } slot || decision.Source is not { } source)

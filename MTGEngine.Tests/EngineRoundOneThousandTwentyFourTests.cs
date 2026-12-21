@@ -552,4 +552,59 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         var other = bot.Decide(game.State, new ChooseOne(P0, "Name a nonland card name", options)).Index;
         Assert.Equal("Blastoderm", options[other]);
     }
+
+    // Batch 1024: Search's Karn animated its own Mox Sapphire and Lotus Petal (mana value 0), which died as 0/0s.
+    [Fact]
+    public void Bot_karn_animates_no_artifact_of_its_own_that_would_die()
+    {
+        var game = Start();
+        var karn = Put(game, Cards.Named("Karn, the Great Creator"), P0, Zone.Battlefield);
+        var mox = Put(game, Cards.Named("Mox Sapphire"), P0, Zone.Battlefield);
+        var stone = Put(game, Cards.Named("Mind Stone"), P0, Zone.Battlefield);
+        var theirs = Put(game, Cards.Named("Mox Sapphire"), P1, Zone.Battlefield);
+        var slot = game.State.Object(karn).Card.Abilities.OfType<LoyaltyAbility>().Select(x => x.Effect).OfType<Animate>().First().Objects;
+        var prompt = new ChooseTargets(P0, "Choose a target", [TargetRef.Of(mox), TargetRef.Of(stone), TargetRef.Of(theirs)], 0, 1, karn, slot);
+
+        var ranked = MTGEngine.Agents.Heuristics.HeuristicAgent.Rank(game.State, prompt).ToDictionary(x => x.Target, x => x.Score);
+
+        Assert.True(ranked[TargetRef.Of(mox)] < 0);
+        // Negative cases: the opponent's Mox dies (the best), its own Mind Stone survives as a 2/2.
+        Assert.True(ranked[TargetRef.Of(theirs)] > ranked[TargetRef.Of(stone)]);
+        Assert.True(ranked[TargetRef.Of(stone)] > ranked[TargetRef.Of(mox)]);
+    }
+
+    // Batch 1024: Search cracked Scalding Tarn with no Island or Mountain left in its library.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Bot_doesnt_crack_a_fetch_land_with_nothing_to_find(bool islandLeft, bool pointless)
+    {
+        var deck = Cards.DeckOf("A", (Cards.Basic("Forest"), 30));
+        var game = GameExtensions.Started(deck, deck, new PassiveAgent(), new PassiveAgent(), 0);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        var tarn = Put(game, Cards.Named("Scalding Tarn"), P0, Zone.Battlefield);
+        if (islandLeft)
+            Put(game, Cards.Basic("Island"), P0, Zone.Library);
+        var crack = game.LegalActions(P0).OfType<ActivateAbility>().First(x => x.Source == tarn);
+
+        Assert.Equal(pointless, MTGEngine.Agents.Heuristics.Restraint.Pointless(game.State, P0, crack));
+    }
+
+    // Batch 1024: Search cast Hurkyl's Recall at an opponent who controlled no artifacts.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Bot_holds_hurkyls_recall_with_no_opposing_artifact(bool theyHaveOne, bool nothing)
+    {
+        var game = Start();
+        Put(game, Cards.Basic("Island"), P0, Zone.Battlefield);
+        Put(game, Cards.Basic("Island"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Mind Stone"), P0, Zone.Battlefield);
+        if (theyHaveOne)
+            Put(game, Cards.Named("Mox Sapphire"), P1, Zone.Battlefield);
+        var recall = Put(game, Cards.Named("Hurkyl's Recall"), P0, Zone.Hand);
+        var cast = game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == recall);
+
+        Assert.Equal(nothing, MTGEngine.Agents.Heuristics.Restraint.FindsNothing(game.State, P0, cast));
+    }
 }

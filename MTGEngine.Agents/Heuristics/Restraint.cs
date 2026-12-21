@@ -690,6 +690,12 @@ public static class Restraint
         // can't block attacks), or to give it a keyword it has, or evasion with no untapped blocker to evade (Putrid Imp).
         if (DiscardsForNothing(state, me, source, ability))
             return true;
+        // A fetch land with nothing left to find (Scalding Tarn with no Island or Mountain card in the library): a land and a
+        // life for nothing. (Its own library's contents, not their order, are what a player knows of it.)
+        if (SpendsItself(ability) && effect is SearchLibrary { Searcher: PlayerSelector { Kind: PlayerKind.You }, Wanted: { Count: > 0 } fetched }
+            && fetched.All(w => w is ObjectSelector { Filter: not null })
+            && !state.Player(me).Library.Select(state.Object).Any(card => card is not null && fetched.Cast<ObjectSelector>().Any(w => Filters.Matches(state, w.Filter, card, me, source.Id))))
+            return true;
         // A fetch land cracked for life it can't spare with mana enough already (Wooded Foothills at 4 life, six Mountains,
         // against Cursed Scroll): at 6 life or less, only while a card in hand wants more lands.
         if (ability.Costs.SelectMany(NodeWalker.Nodes).Any(c => c is PayLife) && NodeWalker.Nodes(effect).OfType<SearchLibrary>().Any() && state.Player(me).Life <= 6)
@@ -1030,6 +1036,13 @@ public static class Restraint
         {
             var bare = sacrificed with { Controller = null, With = sacrificed.With?.Where(p => p is not ChosenBy).ToList() };
             return !state.Battlefield.Any(x => (edicted.Kind == PlayerKind.EachPlayer || x.Controller != me) && Filters.Matches(state, bare, x, me, cast.Card));
+        }
+        // "Return all artifacts target player owns to their hand" (Hurkyl's Recall) with no opponent owning one: Search cast it
+        // at an opponent with no artifacts.
+        if (first is ChangeZone or Destroy or Exile && selector is { Quantifier: Quantifier.All or Quantifier.Each, Filter: { Zone: null, Controller.Player: PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } } everyOf })
+        {
+            var anyones = everyOf with { Controller = null };
+            return !state.Battlefield.Any(x => x.Owner != me && x.Controller != me && Filters.Matches(state, anyones, x, me, cast.Card));
         }
         if (selector?.Filter is not { Zone: { Zone: "Graveyard" or "Hand" } zone } filter)
             return false;
