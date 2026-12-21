@@ -283,6 +283,42 @@ public static class Restraint
         && state.Battlefield.Any(x => x.Controller == me && x.Card.Name == card.Name && Characteristics.Of(state, x).Supertypes.Contains("Legendary"));
 
     /// <summary>
+    /// A spell cast at sorcery speed that leaves no mana for an instant in hand whose life gain would survive the opponent's
+    /// next attack, when that attack is otherwise lethal (Search cast Gerrard's Verdict at 3 life with Caves of Koilos, its
+    /// only white source, and couldn't cast Dromar's Charm's 5 life against a lethal Griselbrand).
+    /// </summary>
+    public static bool SpendsLifeSaver(GameState state, PlayerId me, LegalAction action)
+    {
+        if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card } || card.IsInstant || card.IsCreature || card.IsLand
+            || state.ActivePlayer != me || !state.IsMainPhase)
+            return false;
+        // (A mode's too: Dromar's Charm's "you gain 5 life".)
+        static int FixedGain(CardDefinition c) => c.Abilities.SelectMany(NodeWalker.Nodes)
+            .OfType<GainLife>().Where(g => g.Player is PlayerSelector { Kind: PlayerKind.You } && g.Amount is Fixed).Select(g => ((Fixed)g.Amount).Value).DefaultIfEmpty(0).Max();
+        if (FixedGain(card) > 0)
+            return false;
+        var life = state.Player(me).Life;
+        var attackers = state.Battlefield.Where(x => x.Controller != me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } t && !t.Cant("Attack") && t.Power > 0)
+            .Select(x => (Obj: x, Traits: Characteristics.Of(state, x))).OrderByDescending(x => x.Traits.Power).ToList();
+        foreach (var blocker in state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } b && !b.Cant("Block")))
+        {
+            var blocks = Characteristics.Of(state, blocker);
+            var stopped = attackers.FirstOrDefault(a => !a.Traits.HasKeyword("Flying") || blocks.HasKeyword("Flying") || blocks.HasKeyword("Reach"));
+            if (stopped.Obj is not null)
+                attackers.Remove(stopped);
+        }
+        var incoming = attackers.Sum(a => a.Traits.Power);
+        if (incoming < life)
+            return false;
+        var cost = card.ManaCost;
+        var savers = state.Player(me).Hand.Where(id => id != cast.Card).Select(state.Object)
+            .Where(x => x is not null && (x.Card.IsInstant || x.Card.Keywords.Contains("Flash")) && life + FixedGain(x.Card) > incoming
+                && ManaPayment.CanPay(state, me, x.Card.ManaCost))
+            .ToList();
+        return savers.Count > 0 && !savers.Any(x => ManaPayment.CanPay(state, me, cost.Plus(x.Card.ManaCost)));
+    }
+
+    /// <summary>
     /// An aura that helps the creature it enchants ("gets +1/+1 and has first strike"), cast with no creature of its own to put it
     /// on: it can only go on an opponent's creature (Ethereal Armor and Hyena Umbra made a Zombie token a 9/9 first striker).
     /// </summary>

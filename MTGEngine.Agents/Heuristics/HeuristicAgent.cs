@@ -132,7 +132,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         {
             PassPriority => true,
             ActivateAbility a when Restraint.Pointless(state, me, a) => false,
-            var x => !Restraint.SacrificesForLife(state, me, x) && !Restraint.DuplicateLegend(state, me, x) && !Restraint.FogForNothing(state, me, x) && !Restraint.ExpiresUnused(state, me, x) && !Restraint.FindsNothing(state, me, x) && !Restraint.ReturnsOnlyItself(state, me, x) && !Restraint.RitualForNothing(state, me, x) && !Restraint.HelpsOnlyThem(state, me, x) && !Restraint.CountersNothing(state, me, x) && !Restraint.CounteredOnCast(state, me, x),
+            var x => !Restraint.SacrificesForLife(state, me, x) && !Restraint.SpendsLifeSaver(state, me, x) && !Restraint.DuplicateLegend(state, me, x) && !Restraint.FogForNothing(state, me, x) && !Restraint.ExpiresUnused(state, me, x) && !Restraint.FindsNothing(state, me, x) && !Restraint.ReturnsOnlyItself(state, me, x) && !Restraint.RitualForNothing(state, me, x) && !Restraint.HelpsOnlyThem(state, me, x) && !Restraint.CountersNothing(state, me, x) && !Restraint.CounteredOnCast(state, me, x),
         }).ToList();
         if (kept.Count == action.Options.Count || kept.Count == 0)
             return Act(state, action);
