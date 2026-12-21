@@ -4569,6 +4569,13 @@ public static class Interpreter
                 // "Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them"
                 // (Unmoored Ego): the ending moves them from where they were found. Put into the hand first, a card found in the
                 // library was "exiled from their hand this way", and its owner drew for it.
+                // "Search your library for up to four cards with different names and reveal them. Target opponent chooses two of those
+                // cards. Put the chosen cards into your graveyard and the rest into your hand" (Gifts Ungiven, Intuition): the found
+                // cards stay in the library, revealed, until the spell puts them where the choice says.
+                else if (search.Ending is Reveal && game.ResolvingItem is { } choosingId && state.Stack.FirstOrDefault(x => x.Id == choosingId) is { } choosingItem
+                    && choosingItem.Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).Any(x => x is ChooseEffect { From: [ObjectSelector { Filter.With: { } amongFound }] } && amongFound.Any(r => r is Related { Relation: Relation.Among })))
+                {
+                }
                 else if (search.Ending is not (Exile or ChangeZone))
                     foreach (var card in found)
                         game.MoveToZone(card.Object.Value, Zone.Hand);

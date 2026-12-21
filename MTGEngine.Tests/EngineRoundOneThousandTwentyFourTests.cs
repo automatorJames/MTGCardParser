@@ -162,4 +162,29 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         Assert.Equal(reveal ? Zone.Hand : Zone.Library, game.State.Object(bears[0]).Zone);
         Assert.DoesNotContain(library.Take(library.Count - 5), x => x == spare || bears.Contains(x));
     }
+
+    // Batch 1024: Gifts Ungiven put all four found cards into the hand, then the opponent's two from the hand into the
+    // graveyard; they go from the library to the graveyard, the rest to the hand.
+    [Fact]
+    public void Gifts_ungiven_puts_the_chosen_cards_into_the_graveyard_from_the_library()
+    {
+        var deck = Cards.DeckOf("A", (Cards.Basic("Island"), 30));
+        var game = GameExtensions.Started(deck, deck, new TakesAll(true), new TakesAll(true), 0);
+        game.Emit(new StepBegan(Step.Main1, P0));
+        var names = new[] { "Ant", "Bat", "Cat", "Dog" };
+        var found = names.Select(n => Put(game, Cards.Vanilla(n, "{1}{G}", 1, 1), P0, Zone.Library)).ToList();
+        for (var n = 0; n < 4; n++)
+            Put(game, Cards.Basic("Island"), P0, Zone.Battlefield);
+        var gifts = Put(game, Cards.Named("Gifts Ungiven"), P0, Zone.Hand);
+
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == gifts), P0);
+        Settle(game);
+
+        var start = game.Log.ToList().FindIndex(x => x is SpellCast);
+        var moves = game.Log.Skip(start).OfType<ZoneMoved>().Where(x => x.Object != gifts).ToList();
+        Assert.Equal(2, moves.Count(x => x is { From: Zone.Library, To: Zone.Graveyard }));
+        Assert.Equal(2, moves.Count(x => x is { From: Zone.Library, To: Zone.Hand }));
+        // Negative case: nothing went on from the hand to the graveyard.
+        Assert.DoesNotContain(moves, x => x is { From: Zone.Hand, To: Zone.Graveyard });
+    }
 }
