@@ -9,6 +9,23 @@ public sealed partial class Lowerer
 {
     void RegisterNewCorpus()
     {
+        // "For each opponent dealt damage": in a duel there is exactly one when the trigger fires,
+        // even if multiple members of the group dealt damage together.
+        Rule<G.OpponentsDealtDamage>((g, ctx) =>
+        {
+            var you = new PlayerSelector(PlayerKind.You);
+            var dealers = new ObjectSelector(Quantifier.Any,
+                new ObjectFilter(Kinds: [Kind(g.Kind)], Controller: new Controlled(you)), new Special("OneOrMore"));
+            var trigger = new ObjectEvent(dealers, [g.Combat ? "DealsCombatDamageToAnOpponent" : "DealsDamageToAnOpponent"]);
+            Effect benefit = g.Benefit switch
+            {
+                G.DamageBenefit.Treasure => new CreateTokens(new TokenSpec(Predefined: "Treasure"), new Fixed(1)),
+                G.DamageBenefit.ExileTop => new Exile(TopOfLibrary(new Fixed(1), new PlayerSelector(PlayerKind.ThatPlayer))),
+                G.DamageBenefit.Draw => new Optional(new Draw(you, new Fixed(1)), you),
+                _ => throw new ArgumentOutOfRangeException()
+            };
+            return new TriggeredAbility(trigger, benefit);
+        });
         // "Creatures with no abilities": neither abilities nor keywords (Filters, AbilityPresence).
         Rule<G.WithNoAbilities>((g, ctx) => Q("NoAbilities", "AbilityPresence", negated: g.No != true));
         // "The "legend rule" doesn't apply to tokens you control": those permanents are exempt (Game.LegendRule).
