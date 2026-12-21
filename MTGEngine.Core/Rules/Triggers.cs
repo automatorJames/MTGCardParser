@@ -409,7 +409,9 @@ public static class Triggers
                 // "At the beginning of your next upkeep, if you haven't played it, put it into its owner's graveyard": "it" is the card the trigger was set up for, not the player whose upkeep it is.
                 var about = watchesSource || delayed.Subject is { IsObject: true } && matched.Subject is null or { IsPlayer: true } ? delayed.Subject : matched.Subject ?? delayed.Subject;
                 var together = delayed.When is ObjectEvent { Subject: ObjectSelector { Count: Special { Kind: "OneOrMore" } } };
-                yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), about, delayed.Controller, delayed, Amount: matched.Amount)
+                // "This turn, whenever an attacking creature deals combat damage to you, it deals that much damage to its controller"
+                // (Harsh Justice): "it" is the creature that dealt the damage, bound as an ordinary trigger's is.
+                yield return new PendingTrigger(source, new TriggeredAbility(delayed.When, delayed.Effect), about, delayed.Controller, delayed, Bound: matched.Bound, Amount: matched.Amount)
                 {
                     Group = delayed.Repeats && together && matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
                     // "When you next … activate a loyalty ability this turn, copy that … ability": the ability that set it off.
