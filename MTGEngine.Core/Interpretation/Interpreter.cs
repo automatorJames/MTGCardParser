@@ -4332,8 +4332,9 @@ public static class Interpreter
             // "Permanents enter tapped this turn" from a spell: its card holds the replacement for the turn, wherever it goes (Game.EntryReplacements).
             // ("The next time one or more creatures or planeswalkers enter this turn, they enter as copies of the chosen creature": what
             // the spell chose is fixed now, Pinned.)
-            case EntersBattlefield { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }, Objects: ObjectSelector or Union } lasting when ctx.Source is { } spellHolding:
-                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(spellHolding, 0, 0, [], state.Turn, Abilities: [new ReplacementAbility(Pinned(lasting with { Duration = null }, ctx))], WhileController: ctx.Controller, Standing: true)));
+            // ("Until your next turn, creatures your opponents control enter tapped" (Cone of Cold) likewise, until that turn begins.)
+            case EntersBattlefield { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" } or UntilPhase { Phase: { Phase: "Turn", Next: true, Whose: null or PlayerSelector { Kind: PlayerKind.You } } }, Objects: ObjectSelector or Union } lasting when ctx.Source is { } spellHolding:
+                game.Emit(new TemporaryEffectAdded(new TemporaryEffect(spellHolding, 0, 0, [], UntilTurn(lasting.Duration, state, ctx.Controller) is { } heldThrough and >= 0 ? heldThrough : state.Turn, Abilities: [new ReplacementAbility(Pinned(lasting with { Duration = null }, ctx))], WhileController: ctx.Controller, Standing: true)));
                 return ctx;
 
             // "If a creature enters this way, it enters with an additional +1/+1 counter on it": a step after the move, so the

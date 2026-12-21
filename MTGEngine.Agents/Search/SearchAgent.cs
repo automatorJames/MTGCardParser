@@ -665,6 +665,9 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var lethalCombatPump = state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Priority == state.ActivePlayer && HasLethalCombatPump(state, state.Priority, options);
         // A pump spell that makes this turn's attack lethal, before combat: not held as a trick, and passing isn't a candidate.
         var lethalMainPump = LethalMainPump(state, state.Priority, options);
+        // Short of lands with none in hand, what finds one (Expedition Map, cast and then cracked) comes first; its worth too
+        // shows only past the horizon.
+        var landFinders = LandFinders(state, state.Priority, options);
         // A castable haste creature (Reality Smasher) in Main1 with no instants or flash spells in hand to hold mana for
         // shouldn't pass Main1 only to cast the creature in Main2 and forfeit its hasty attack.
         // Responding to one's own permanent spell on the stack (Lightning Bolt in response to Young Pyromancer) forfeits
@@ -682,6 +685,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             if (_options.Prune && options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
                 continue;
             if ((landToPlay || lethalCombatPump || hasteInMain1 || lethalMainPump.Count > 0) && options[i] is PassPriority)
+                continue;
+            if (landFinders.Count > 0 && !landFinders.Contains(i))
                 continue;
             // With a land to play, nothing that has it discard first: the land goes down, then the cards are looted (Search
             // used Dack Fayden's +1 and discarded both its lands with no land played that turn).
@@ -728,6 +733,36 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             .Take(_options.MaxCandidates)
             .OrderBy(i => i)
             .ToList();
+    }
+
+    /// <summary>
+    /// On its own main phase with the stack empty, fewer than five lands and none in hand or a land drop to make, the options
+    /// that find a land: a spell or ability that searches the library for one, or a permanent cast whose ability does. A
+    /// bot stuck on two Urza lands held Expedition Map for four turns, its plays all scored alike, and cast Relic of
+    /// Progenitus and Chromatic Sphere instead.
+    /// </summary>
+    public static List<int> LandFinders(GameState state, PlayerId me, ImmutableList<LegalAction> options)
+    {
+        var found = new List<int>();
+        var you = state.Player(me);
+        if (state.ActivePlayer != me || !state.IsMainPhase || !state.StackIsEmpty || you.Hand.Select(state.Object).Any(x => x?.Card.IsLand == true)
+            || state.Battlefield.Count(x => x.Controller == me && Characteristics.Of(state, x).Types.Contains("Land")) >= 5)
+            return found;
+        static bool FindsLand(IEnumerable<MTGRulesIR.Model.IrNode> nodes) => nodes.OfType<MTGRulesIR.Model.SearchLibrary>().Any(s => s.Wanted.OfType<MTGRulesIR.Model.ObjectSelector>()
+            .Any(w => w.Filter is { } f && ((f.Kinds ?? []).Any(k => k.Value == "Land") || (f.Qualifiers ?? []).Any(q => !q.Negated && (q.Quality == "Land" || q.Vocabulary == "LandType")))));
+        for (var i = 0; i < options.Count; i++)
+        {
+            var nodes = options[i] switch
+            {
+                CastSpell cast when CastFace(state, cast) is { } face => face.Abilities.Where(a => a is MTGRulesIR.Model.SpellAbility or MTGRulesIR.Model.ActivatedAbility).SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes),
+                ActivateAbility activate when state.Object(activate.Source) is { } source && Characteristics.AbilitiesOf(state, source).ElementAtOrDefault(activate.Index) is { } ability
+                    => MTGRulesIR.Lowering.NodeWalker.Nodes(ability),
+                _ => [],
+            };
+            if (FindsLand(nodes) && !Heuristics.Restraint.FindsNothing(state, me, options[i]))
+                found.Add(i);
+        }
+        return found;
     }
 
     /// <summary>

@@ -931,6 +931,15 @@ public static class Restraint
     /// its next draw step.
     /// </summary>
     /// <summary>
+    /// Whether an opponent's punisher ("any opponent may sacrifice a creature. If a player does, tap this creature and put a
+    /// +1/+1 counter on it": Desecration Demon) would only feed it: it's already tapped, so the sacrifice taps nothing and
+    /// only grows it. The bot sacrificed its Knight to a tapped Demon on its own turn rather than attack Vraska with it.
+    /// </summary>
+    public static bool FeedsTappedPunisher(GameState state, PlayerId me, ObjectId source, string prompt) =>
+        state.Object(source) is { Zone: Zone.Battlefield, Tapped: true } punisher && punisher.Controller != me
+        && prompt.Contains("sacrifice", StringComparison.OrdinalIgnoreCase) && prompt.Contains("tap this", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Whether a "you may … when you do, destroy target room" of the source would only hit the player's own permanents
     /// (Anthropede with the bot's Defaced Gallery the only room): paying for it then is a loss, so the bot declines.
     /// </summary>

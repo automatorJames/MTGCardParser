@@ -234,7 +234,8 @@ class Store:
         if entries:
             cur.fast_executemany = True
             cur.executemany("insert into DeckCard (DeckId, Section, Position, CardId, Name, Count, Printing, IsCommander) values (?, ?, ?, ?, ?, ?, ?, ?)", entries)
-        tags = sorted({t for t in deck.get("tags") or [] if t})
+        # (Tag is nvarchar(100): a longer one, an event name a site ran together, is cut to fit.)
+        tags = sorted({t[:100].rstrip() for t in deck.get("tags") or [] if t})
         if tags:
             cur.executemany("insert into DeckTag (DeckId, Tag) values (?, ?)", [(deck_id, t) for t in tags])
         if commit:

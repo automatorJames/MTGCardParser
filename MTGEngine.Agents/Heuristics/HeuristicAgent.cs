@@ -61,6 +61,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             YesNo powder when powder.Prompt.StartsWith("Exile your hand with Serum Powder", StringComparison.Ordinal)
                 && Mulligans.KeepBazaarHand(state, powder.Player) => new DecisionResponse(Yes: false),
             YesNo { Source: { } asking } when Restraint.ReflexOnlyAtOwn(state, decision.Player, asking) => new DecisionResponse(Yes: false),
+            YesNo { Source: { } fed } feeding when Restraint.FeedsTappedPunisher(state, decision.Player, fed, feeding.Prompt) => new DecisionResponse(Yes: false),
             // Life it can't spare: paying 4 life for Sylvan Library's second card at 4 life loses the game.
             YesNo { LifeCost: > 0 } paying when paying.LifeCost >= state.Player(decision.Player).Life => new DecisionResponse(Yes: false),
             // Nor down to 2 or less for something optional: 2 life at 4 for Watery Grave to enter untapped (4 at 8 for Sylvan
