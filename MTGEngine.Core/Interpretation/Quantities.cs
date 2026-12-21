@@ -1448,12 +1448,13 @@ public static class Conditions
         {
             "MainPhase" or "FirstMainPhase" or "SecondMainPhase" or "PrecombatMainPhase" or "PostcombatMainPhase" => spell.WasCastWith("DuringMainPhase"),
             "Turn" => during.Whose is PlayerSelector { Kind: PlayerKind.You } ? spell.WasCastWith("DuringYourTurn") : spell.WasCastWith("DuringOpponentsTurn"),
+            "Combat" => spell.WasCastWith("DuringCombat"),
             _ => false,
         };
 
     /// <summary>The phases <see cref="CastDuringHolds"/> can judge.</summary>
     public static bool CastDuringSupported(PhaseRef during) =>
-        during.Phase is "MainPhase" or "FirstMainPhase" or "SecondMainPhase" or "PrecombatMainPhase" or "PostcombatMainPhase"
+        during.Phase is "Combat" or "MainPhase" or "FirstMainPhase" or "SecondMainPhase" or "PrecombatMainPhase" or "PostcombatMainPhase"
         || during.Phase == "Turn" && during.Whose is PlayerSelector { Kind: PlayerKind.You or PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.YourOpponents };
 
     public static Step? StepOf(string phase) =>

@@ -82,6 +82,8 @@ public enum PermanentEvent
     [RegexPattern("blocks", "block")]
     Blocks,
 
+    // "Whenever one or more creatures you control become blocked".
+    [RegexPattern("becomes blocked", "become blocked")]
     BecomesBlocked,
 
     [RegexPattern("fights", "fight")]
@@ -119,6 +121,9 @@ public enum PermanentEvent
     IsTappedForMana,
 
     IsDealtCombatDamage,
+
+    // "Whenever Smaug is dealt noncombat damage".
+    IsDealtNoncombatDamage,
 
     IsDealtDamage,
 

@@ -159,6 +159,9 @@ public sealed partial class Game
         options.Add(State.ActivePlayer == player ? "DuringYourTurn" : "DuringOpponentsTurn");
         if (State.ActivePlayer == player && State.Step is Step.Main1 or Step.Main2)
             options.Add("DuringMainPhase");
+        // "Whenever you cast a spell during combat".
+        if (IsCombatStep(State.Step))
+            options.Add("DuringCombat");
         List<Effect> actions = [];
         if (lifeInstead > 0 && !PlanAdditional(new PayLife(new Fixed(lifeInstead)), player, id, 0, ref mana, actions, options))
             return;

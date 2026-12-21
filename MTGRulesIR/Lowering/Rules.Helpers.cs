@@ -451,6 +451,9 @@ public sealed partial class Lowerer
         var filter = objects.Filter ?? new ObjectFilter();
         return narrowing is Qualifier qualifier
             ? objects with { Filter = filter with { Qualifiers = [.. filter.Qualifiers ?? [], qualifier] } }
+            // "Other than your first spell each turn": qualifiers only (an ordinal and its period).
+            : narrowing is ObjectFilter { Kinds: null, Controller: null, With: null, Zone: null, Qualifiers: { } more }
+            ? objects with { Filter = filter with { Qualifiers = [.. filter.Qualifiers ?? [], .. more] } }
             : objects with { Filter = filter with { With = [.. filter.With ?? [], PredicateOf(narrowing, ctx, source)] } };
     }
 
