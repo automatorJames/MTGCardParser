@@ -663,6 +663,8 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var discarding = state.Step == Step.End && state.StackIsEmpty && state.Priority == state.ActivePlayer && state.Player(state.Priority).Hand.Count > 7
             && options.Any(x => x is CastSpell cast && state.Object(cast.Card)?.Zone == Zone.Hand);
         var lethalCombatPump = state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Priority == state.ActivePlayer && HasLethalCombatPump(state, state.Priority, options);
+        // A pump spell that makes this turn's attack lethal, before combat: not held as a trick, and passing isn't a candidate.
+        var lethalMainPump = LethalMainPump(state, state.Priority, options);
         // A castable haste creature (Reality Smasher) in Main1 with no instants or flash spells in hand to hold mana for
         // shouldn't pass Main1 only to cast the creature in Main2 and forfeit its hasty attack.
         // Responding to one's own permanent spell on the stack (Lightning Bolt in response to Young Pyromancer) forfeits
@@ -679,7 +681,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             // doesn't use (sacrifice this, {1}: add, mana by a count), whose mana is had only by activating them.
             if (_options.Prune && options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
                 continue;
-            if ((landToPlay || lethalCombatPump || hasteInMain1) && options[i] is PassPriority)
+            if ((landToPlay || lethalCombatPump || hasteInMain1 || lethalMainPump.Count > 0) && options[i] is PassPriority)
                 continue;
             // With a land to play, nothing that has it discard first: the land goes down, then the cards are looted (Search
             // used Dack Fayden's +1 and discarded both its lands with no land played that turn).
@@ -704,7 +706,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
                 continue;
             if (holdLand && options[i] is PlayLand)
                 continue;
-            if (holdTricks && i != _preferred && IsTrick(state, options[i]))
+            if (holdTricks && i != _preferred && IsTrick(state, options[i]) && !lethalMainPump.Contains(i))
                 continue;
             // (Not a ritual: its mana is for the sorcery-speed spells only the main phase allows. Search held Dark Ritual with one
             // Swamp and Animate Dead in hand for six turns; RitualForNothing above still holds one with nothing to pay for.)
@@ -726,6 +728,61 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             .Take(_options.MaxCandidates)
             .OrderBy(i => i)
             .ToList();
+    }
+
+    /// <summary>
+    /// Before combat on its own turn, the pump spells (by option index) that make the attack lethal: the creatures no
+    /// untapped opposing creature can block (a flier with no flier or reach against it), plus the spell's +N on one of
+    /// them, once for each permanent of its own that copies a spell cast, and its cast triggers ("whenever you cast a
+    /// noncreature spell, this creature gets +2/+0", prowess); a creature that couldn't attack counts if the spell gives it
+    /// haste. Search held Wild Ride as a trick and passed, with Slickshot Show-Off and Leyline of Resonance making it lethal.
+    /// </summary>
+    public static List<int> LethalMainPump(GameState state, PlayerId me, ImmutableList<LegalAction> options)
+    {
+        var found = new List<int>();
+        if (state.ActivePlayer != me || state.Step != Step.Main1 || !state.StackIsEmpty || !state.OpponentsOf(me).Any())
+            return found;
+        var opponent = state.OpponentsOf(me).First();
+        var life = state.Player(opponent).Life;
+        var blockers = state.Battlefield.Where(x => x.Controller == opponent && !x.Tapped && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } b && !b.Cant("Block"))
+            .Select(x => Characteristics.Of(state, x)).ToList();
+        bool Evasive(Characteristics traits) => traits.HasKeyword("Flying") ? !blockers.Any(b => b.HasKeyword("Flying") || b.HasKeyword("Reach")) : blockers.Count == 0;
+        bool Able(GameObject x, Characteristics traits) => !x.Tapped && !traits.Cant("Attack") && !traits.HasKeyword("Defender") && (!x.EnteredThisTurn || traits.HasKeyword("Haste"));
+        var mine = state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x).IsCreature).Select(x => (Obj: x, Traits: Characteristics.Of(state, x))).ToList();
+        var through = mine.Where(x => Evasive(x.Traits) && Able(x.Obj, x.Traits)).Sum(x => Math.Max(0, x.Traits.Power));
+        var copies = state.Battlefield.Count(x => x.Controller == me && Characteristics.AbilitiesOf(state, x).OfType<MTGRulesIR.Model.TriggeredAbility>()
+            .Any(t => t.Trigger is MTGRulesIR.Model.SpellCastEvent && MTGRulesIR.Lowering.NodeWalker.Nodes(t.Effect).OfType<MTGRulesIR.Model.CopySpell>().Any()));
+        int CastBonus(Characteristics traits) => traits.Keywords.Count(k => k == "Prowess")
+            + traits.Abilities.OfType<MTGRulesIR.Model.TriggeredAbility>().Where(t => t.Trigger is MTGRulesIR.Model.SpellCastEvent { Caster: MTGRulesIR.Model.PlayerSelector { Kind: MTGRulesIR.Model.PlayerKind.You } })
+                .Sum(t => t.Effect is MTGRulesIR.Model.Pump { Objects: MTGRulesIR.Model.Self, Power: MTGRulesIR.Model.Fixed { Value: var q } } ? q : 0);
+        for (var i = 0; i < options.Count; i++)
+        {
+            if (options[i] is not CastSpell cast || CastFace(state, cast) is not { IsCreature: false } face)
+                continue;
+            var pumps = face.Abilities.OfType<MTGRulesIR.Model.SpellAbility>().SelectMany(a => MTGRulesIR.Lowering.NodeWalker.Nodes(a.Effect)).OfType<MTGRulesIR.Model.Pump>()
+                .Where(x => x.Objects is MTGRulesIR.Model.ObjectSelector { Quantifier: MTGRulesIR.Model.Quantifier.Target } && !x.Remove).ToList();
+            var power = pumps.Sum(x => x.Power is MTGRulesIR.Model.Fixed { Value: > 0 and var n } ? n : 0);
+            if (power == 0)
+                continue;
+            var haste = pumps.Any(x => x.Keywords?.Any(k => k.Keyword == "Haste") == true);
+            foreach (var (obj, traits) in mine)
+            {
+                if (!Evasive(traits) || traits.Cant("Attack") || obj.Tapped)
+                    continue;
+                var able = Able(obj, traits);
+                if (!able && !haste)
+                    continue;
+                // (Other evasive attackers with cast triggers grow too.)
+                var others = mine.Where(x => x.Obj != obj && Evasive(x.Traits) && Able(x.Obj, x.Traits)).Sum(x => CastBonus(x.Traits));
+                var total = through + (able ? 0 : Math.Max(0, traits.Power)) + power * (1 + copies) + CastBonus(traits) + others;
+                if (total >= life)
+                {
+                    found.Add(i);
+                    break;
+                }
+            }
+        }
+        return found;
     }
 
     /// <summary>Whether an unblocked attacker can activate a pump ability (Atog) to make combat damage lethal right now.</summary>
