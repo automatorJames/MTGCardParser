@@ -11,4 +11,5 @@ public class ChoiceOption : GlyphOneOf
     public LandType? LandType { get; set; }
     public CardType? CardType { get; set; }
     public CreatureType? CreatureType { get; set; }
+    public ChoiceWord? Word { get; set; }
 }
