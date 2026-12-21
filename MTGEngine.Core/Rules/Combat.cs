@@ -395,9 +395,13 @@ public sealed partial class Game
         (at is { } one ? [one] : AttackTargets()).All(target =>
             (target.IsPlayer && Barred(target.Player.Value, "BeAttackedUnlessActiveLastTurn") && !WasActiveOnLastTurn(target.Player.Value))
             || traits.Rules.Any(r => r.Cant == "Attack" && r.Modifiers is not { Count: > 0 } && r.By is null
-                && RecipientCovers(r.Recipient, r.Controller, target, among ?? State)
+                && (r.Recipient == "APlayerItAttackedThisTurn" ? AttackedThisTurn(creature, target) : RecipientCovers(r.Recipient, r.Controller, target, among ?? State))
                 && (among is not null || !AboutThisCombat(r.If))
                 && RuleHolds(r, creature, among)));
+
+    /// <summary>"Can't attack a player it has already attacked this turn": whether <paramref name="creature"/> was declared attacking <paramref name="target"/>, a player, earlier this turn (the real state's, never a provisional declaration).</summary>
+    bool AttackedThisTurn(ObjectId creature, TargetRef target) =>
+        target.IsPlayer && State.ThisTurnEventList.OfType<AttackersDeclared>().Any(x => x.Targets?.GetValueOrDefault(creature) is { IsPlayer: true } at && at.Player == target.Player);
 
     bool WasActiveOnLastTurn(PlayerId player) =>
         State.LastTurnEventsOf(player).Any(e =>

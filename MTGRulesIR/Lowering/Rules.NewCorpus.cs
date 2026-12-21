@@ -119,6 +119,8 @@ public sealed partial class Lowerer
                 : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.PlayersVote)));
         Rule<G.StartingWithYou>((g, ctx) => LowerAs<Effect>(g.Vote, ctx));
         Rule<G.EachPlayerPaysAnyMana>((g, ctx) => new EachPlayerPaysAnyMana());
+        // "This creature can't attack a player it has already attacked this turn" (Combat.AttackForbidden reads the turn's attacks).
+        Rule<G.CantAttackSamePlayer>((g, ctx) => new StaticAbility(new CombatRestriction(new Self(), ["Attack"], Recipient: "APlayerItAttackedThisTurn")));
         Rule<G.EachPlayerVotes>((g, ctx) => LowerAs<Effect>(g.Vote, ctx));
         // "…, then those votes are revealed": a secret vote's votes are known once cast; nothing more happens.
         Rule<G.VotesAreRevealed>((g, ctx) => new Sequence([]));
