@@ -3,7 +3,7 @@ namespace MTGEngine.Core;
 /// <summary>Keyword actions as effects: scry, surveil, investigate, bolster, proliferate, explore, adapt, monstrosity, populate.</summary>
 public static class KeywordActions
 {
-    public static readonly HashSet<string> Supported = ["Paradigm", "Airbend", "Firebend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple", "ReduceSpeedByOneToMinOne", "TheRingTemptsYou", "TimeTravel", "Goad", "BecomeTheMonarch", "TakeTheInitiative"];
+    public static readonly HashSet<string> Supported = ["Paradigm", "VentureIntoUndercity", "Airbend", "Firebend", "Forage", "Scry", "Surveil", "Investigate", "Bolster", "Proliferate", "Explore", "Adapt", "Monstrosity", "Populate", "Fateseal", "Connive", "Learn", "Venture", "Amass", "Clash", "Discover", "Manifest", "Cloak", "ManifestDread", "Cascade", "Detain", "Incubate", "Transform", "Earthbend", "Behold", "Flip", "Blight", "Recruit", "Endure", "Suspect", "Exert", "CollectEvidence", "Exploit", "Support", "Cipher", "Empower", "Ripple", "ReduceSpeedByOneToMinOne", "TheRingTemptsYou", "TimeTravel", "Goad", "BecomeTheMonarch", "TakeTheInitiative"];
 
     /// <summary>The Jace token empower makes when its controller has no Jace: a blue planeswalker with "[-1]: surveil 1" and "[-3]: draw a card".</summary>
     static readonly TokenSpec _jaceToken = new(Types: ["Planeswalker"], Subtypes: ["Jace"], Colors: ["Blue"],
@@ -99,6 +99,10 @@ public static class KeywordActions
                 // "Venture into the dungeon": the first room or the next, chosen; one dungeon is modelled (Game.Venture).
                 case "Venture":
                     game.Venture(ctx.Controller, ctx);
+                    break;
+                // The initiative's upkeep trigger (725.2, Game.RunStep).
+                case "VentureIntoUndercity":
+                    game.Venture(ctx.Controller, ctx, undercity: true);
                     break;
                 // "The Ring tempts you": the Ring's next ability, and a Ring-bearer chosen (Game.TemptWithRing).
                 case "TheRingTemptsYou":

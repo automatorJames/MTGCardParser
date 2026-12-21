@@ -495,4 +495,24 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         game.CheckStateAndTriggers();
         Assert.Single(game.State.Stack);
     }
+
+    // Batch 1024: the initiative's upkeep venture happened without a trigger on the stack, Arena offered no choice of exit, and
+    // Archives led on to Catacombs instead of Throne of the Dead Three.
+    [Theory]
+    [InlineData(5, 1, 8)]
+    [InlineData(5, 0, 7)]
+    [InlineData(7, 0, 9)]
+    [InlineData(6, 0, 8)]
+    public void Undercity_follows_its_map_from_a_trigger_on_the_stack(int from, int option, int to)
+    {
+        var game = Start(new Picks(option));
+        game.Emit(new TookInitiative(P0));
+        game.Emit(new Ventured(P0, from, Game.Undercity));
+
+        game.PlayTurn(P0);
+
+        // (Throne of the Dead Three, the last room, completes the dungeon.)
+        Assert.Equal(to, game.Log.OfType<Ventured>().Last().Room);
+        Assert.Contains(game.Log, x => x is Triggered { Item.Description: var said } && said.Contains("initiative", StringComparison.OrdinalIgnoreCase));
+    }
 }

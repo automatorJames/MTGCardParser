@@ -932,10 +932,12 @@ public sealed partial class Game
                 Cleanup();
                 return;
 
-            // The player who has the initiative ventures into Undercity at the beginning of their upkeep (725.2).
+            // The player who has the initiative ventures into Undercity at the beginning of their upkeep (725.2): a triggered
+            // ability, on the stack with the step's others, which players may respond to.
             case Step.Upkeep:
                 if (State.Initiative == active)
-                    Venture(active, null, undercity: true);
+                    Emit(new Triggered(new StackItem(State.NextStackId, active, null, StackKind.Triggered,
+                        [new KeywordAction([new KeywordInstance("VentureIntoUndercity")])], ImmutableList<TargetRef>.Empty, Description: "The initiative (venture into Undercity)")));
                 Priority();
                 return;
 

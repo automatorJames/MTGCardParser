@@ -19,9 +19,9 @@ public sealed partial class Game
         ("Forge", [4, 5]),
         ("Lost Well", [5, 6]),
         ("Trap!", [7]),
-        ("Arena", [7]),
-        ("Stash", [7]),
-        ("Archives", [8]),
+        ("Arena", [7, 8]),
+        ("Stash", [8]),
+        ("Archives", [9]),
         ("Catacombs", [9]),
         ("Throne of the Dead Three", []),
     ];
