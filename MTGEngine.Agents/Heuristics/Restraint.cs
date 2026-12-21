@@ -713,8 +713,9 @@ public static class Restraint
         if (DiscardsForNothing(state, me, source, ability))
             return true;
         // "{2}{b}: Sacrifice this enchantment" (Hopeless Nightmare) with an activation of it on the stack already: it can be
-        // sacrificed only once, so a second does nothing (Search paid for it again, with a Treasure).
-        if (effect is Sacrifice { Objects: Self } && state.Stack.Any(x => x.Source == source.Id && x.Kind == StackKind.Activated && x.Effects.Contains(effect)))
+        // sacrificed only once, so a second does nothing (Search paid for it again, with a Treasure); and "{3}{r}: destroy this
+        // enchantment" likewise (Search paid for Experimental Frenzy's twice, and the other Frenzy stayed).
+        if (effect is Sacrifice { Objects: Self } or Destroy { Objects: Self } && state.Stack.Any(x => x.Source == source.Id && x.Kind == StackKind.Activated && x.Effects.Contains(effect)))
             return true;
         // "{x}, sacrifice this enchantment: destroy each artifact, creature, and enchantment with mana value x or less"
         // (Pernicious Deed) for little: at the most x it can pay, what it would destroy of the opponent's against its own

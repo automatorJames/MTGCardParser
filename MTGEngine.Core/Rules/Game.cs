@@ -1325,7 +1325,10 @@ public sealed partial class Game
             // "Players can't cast spells with the same name as the exiled card", "… as a nontoken permanent": what the
             // name is compared with is read for the restriction's source, so the filter is matched with a context of its own.
             // ("Cards": any card, as the land or spell it's played as.)
+            // (Any card and nothing more, Experimental Frenzy's "you can't play lands or cast spells from your hand": forbidden as it
+            // is. Matched as an empty filter, a spell on the stack failed it, and Search cast from its hand under a Frenzy.)
             if (restriction.What is not ObjectSelector { Filter: var filter }
+                || filter is { Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Controller: null } && filter.Kinds?.All(k => k is { Value: "Card", Vocabulary: "ObjectKind" }) != false
                 || Filters.Matches(State, filter with { Zone = null, Kinds = filter.Kinds?.Where(k => k is not { Value: "Card", Vocabulary: "ObjectKind" }).ToList() is { Count: > 0 } kinds ? kinds : null },
                     asCast, restriction.Controller, restriction.Source, ctx: readFor))
                 return true;
@@ -3620,7 +3623,11 @@ public sealed partial class Game
     /// <summary>The restriction on the mana <paramref name="obj"/>'s ability makes <paramref name="color"/> with, if it has one.</summary>
     ManaRestriction RestrictionOfMana(GameObject obj, Color? color, int abilityIndex)
     {
+        // Which ability made the mana, when the payment doesn't say: restricted only if every ability that could have made it
+        // is (Eldrazi Temple's plain {c} took the Eldrazi-only restriction of its {c}{c}, and Mishra's Factory's animation went
+        // unpaid).
         var abilities = Characteristics.AbilitiesOf(State, obj);
+        ManaRestriction found = null;
         for (var i = 0; i < abilities.Count; i++)
         {
             if (abilityIndex >= 0 && i != abilityIndex || abilities[i] is not ActivatedAbility { Effect: var effect })
@@ -3628,12 +3635,14 @@ public sealed partial class Game
             var add = effect as AddMana ?? (effect as Sequence)?.Steps.FirstOrDefault() as AddMana;
             if (add is null || !add.Options.Any(o => o is ManaChoice || o is ManaAmount { Symbols: var symbols } && symbols.Any(x => SymbolColor(x) == color)))
                 continue;
-            if (effect is Sequence { Steps: [AddMana, ManaRestriction within] })
-                return within;
-            if (i + 1 < abilities.Count && abilities[i + 1] is StaticAbility { Effect: ManaRestriction following })
-                return following;
+            var restriction = effect is Sequence { Steps: [AddMana, ManaRestriction within] } ? within
+                : i + 1 < abilities.Count && abilities[i + 1] is StaticAbility { Effect: ManaRestriction following } ? following
+                : null;
+            if (restriction is null)
+                return null;
+            found ??= restriction;
         }
-        return null;
+        return found;
 
         static Color? SymbolColor(string symbol) => symbol.ToLowerInvariant() switch
         {

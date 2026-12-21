@@ -5340,6 +5340,9 @@ public static class Interpreter
         : node is Untap ? "Untap"
         : node is Tap ? "Tap"
         : node is Destroy ? "Destroy"
+        // "Exile the top card of your library" (Thought Lash's cumulative upkeep), not just "Exile".
+        : node is Exile { Objects: ObjectSelector { Filter: { Qualifiers: [{ Quality: "Top" }], Zone: { Zone: "Library", Owner: PlayerSelector { Kind: PlayerKind.You } } }, Count: var topCount } }
+            ? (topCount is null or Fixed { Value: 1 } ? "Exile the top card of your library" : topCount is Fixed { Value: var top } ? $"Exile the top {top} cards of your library" : "Exile cards from the top of your library")
         : node is Exile ? "Exile"
         : node is Sacrifice ? "Sacrifice"
         // ChoiceOf options choosing from different zones (Agonizing Remorse: nonland card from hand vs card from graveyard).
@@ -5538,6 +5541,13 @@ public static class Interpreter
     /// </summary>
     static string Unless(string offer, UnlessPaid unless, EffectContext ctx)
     {
+        // Cumulative upkeep: what paying is and that not paying sacrifices the permanent (Thought Lash asked "Exile to prevent:
+        // sacrifice?", which read as yes meaning sacrifice).
+        if (IsCumulativeUpkeep(unless))
+        {
+            var name = ctx.Source is { } aged && (ctx.State.Object(aged) ?? ctx.State.LastKnownOf(aged)) is { } permanent ? permanent.Card.Name : "this permanent";
+            return $"Pay {name}'s cumulative upkeep ({offer.ToLowerInvariant()})? If you don't, {name} is sacrificed.";
+        }
         if (unless.Effect is CounterSpell counter && CounteredName(counter, ctx) is { } countered)
             return WardOf(unless, ctx) is { } holder
                 ? $"{offer} for {holder}'s ward? If you don't, {countered} is countered."
