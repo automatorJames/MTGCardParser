@@ -658,6 +658,15 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             score = x => -Worth(state, x, discarding: true)
                 - (asking is { } from && x.Object == from ? 10 : 0)
                 + (x.Object is { } id && state.Object(id) is { Tapped: true, Card.IsLand: true } && state.ActivePlayer == me && state.Player(me).LandsPlayedThisTurn == 0 ? 0.5 : 0);
+        else if (BlinksOwn(state, targets))
+            // "Exile any number of other nonland permanents you own and control. Return those cards …" (Yorion): a token exiled is
+            // gone for good (Search exiled its Knight tokens), and an aura or equipment returns unattached; its other permanents
+            // come back, an enters ability again.
+            score = x => state.Object(x.Object.Value) is { } blinked
+                ? blinked.IsToken || blinked.AttachedTo is not null || blinked.Card.IsLand ? -1 - Worth(state, x)
+                : blinked.Card.Abilities.OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Subject: Self, Events: var events } && events.Contains("EntersTheBattlefield")) ? 1 + Worth(state, x)
+                : -0.5
+                : 0;
         else
             // Searching, choosing cards, choosing for its own effect: its own things, the most valuable first.
             score = x => (Mine(state, x, me) ? 1 : -1) * (1 + Worth(state, x));
@@ -692,6 +701,13 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             return (false, null);
         return (true, targets.Source ?? resolving.Source);
     }
+
+    /// <summary>Whether the choice is of its own permanents the resolving ability exiles to return later (a blink).</summary>
+    static bool BlinksOwn(GameState state, ChooseTargets targets) =>
+        !targets.Prompt.StartsWith("Choose a target", StringComparison.OrdinalIgnoreCase) && state.Stack.Count > 0 && targets.Candidates.Count > 0
+        && targets.Candidates.All(x => x.Object is { } id && state.Object(id) is { Zone: Core.Zone.Battlefield } obj && obj.Controller == targets.Player)
+        && state.Stack[^1].Effects.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).ToList() is var nodes
+        && nodes.OfType<Exile>().Any() && nodes.OfType<Delayed>().Any(d => d.Effect is ChangeZone { To.Zone: "Battlefield" });
 
     static bool OwnHandExiled(GameState state, ChooseTargets targets) =>
         state.Stack.Count > 0 && targets.Candidates.Count > 0

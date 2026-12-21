@@ -1003,10 +1003,20 @@ public static class Restraint
         return false;
     }
 
+    /// <summary>The life its own permanents' "whenever you cast a spell, you lose n life" triggers take for a spell cast.</summary>
+    static int CastLifeLoss(GameState state, PlayerId me) =>
+        state.Battlefield.Where(x => x.Controller == me).SelectMany(x => Characteristics.AbilitiesOf(state, x).OfType<TriggeredAbility>())
+            .Where(t => t is { Trigger: SpellCastEvent { Caster: PlayerSelector { Kind: PlayerKind.You } }, Effect: LoseLife { Player: PlayerSelector { Kind: PlayerKind.You }, Amount: Fixed } })
+            .Sum(t => ((Fixed)((LoseLife)t.Effect).Amount).Value);
+
     public static bool FindsNothing(GameState state, PlayerId me, LegalAction action)
     {
         if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card })
             return false;
+        // "Whenever you cast a spell, you lose 1 life" (Treacherous Blessing) at 1 life: the trigger resolves before the spell,
+        // and loses the game (Search cast Beseech the Mirror).
+        if (CastLifeLoss(state, me) is > 0 and var lost && lost >= state.Player(me).Life)
+            return true;
         // An X spell with X at 0 (Death Grasp for nothing).
         if (card.ManaCost.X > 0 && cast.MaxX <= 0 && cast.Alternative < 0 && !cast.Free)
             return true;

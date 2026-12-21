@@ -652,4 +652,36 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         Assert.Equal(2, equips.Count);
         Assert.Single(equips, x => MTGEngine.Agents.Heuristics.Restraint.Pointless(game.State, P0, x));
     }
+
+    // Batch 1024: Search at 1 life cast a spell under its own Treacherous Blessing and lost to the life-loss trigger.
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void Bot_doesnt_cast_into_its_own_lethal_cast_trigger(int life, bool lethal)
+    {
+        var game = Start();
+        Put(game, Cards.Named("Treacherous Blessing"), P0, Zone.Battlefield);
+        Put(game, Cards.Basic("Mountain"), P0, Zone.Battlefield);
+        var bolt = Put(game, Cards.Named("Lightning Bolt"), P0, Zone.Hand);
+        game.Emit(new LifeChanged(P0, life - game.State.Player(P0).Life, "test"));
+        var cast = game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == bolt);
+
+        Assert.Equal(lethal, MTGEngine.Agents.Heuristics.Restraint.FindsNothing(game.State, P0, cast));
+    }
+
+    // Batch 1024: Search's Yorion exiled its own Knight tokens with its enters trigger, losing them for good.
+    [Fact]
+    public void Bot_yorion_blinks_no_token()
+    {
+        var game = Start(new MTGEngine.Agents.Heuristics.HeuristicAgent(0));
+        game.CreateToken(new TokenSpec(Predefined: "Food"), P0);
+        var token = game.State.Battlefield.Single(x => x.IsToken).Id;
+        var wall = Put(game, Cards.Named("Wall of Omens"), P0, Zone.Battlefield);
+        var yorion = Put(game, Cards.Named("Yorion, Sky Nomad"), P0, Zone.Battlefield);
+        Settle(game);
+
+        Assert.Equal(Zone.Battlefield, game.State.Object(token)?.Zone);
+        // Negative case: a permanent with an enters ability is blinked.
+        Assert.NotEqual(Zone.Battlefield, game.State.Object(wall).Zone);
+    }
 }
