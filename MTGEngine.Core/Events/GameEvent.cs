@@ -378,7 +378,7 @@ public static class Reducer
                     AttackedThisTurn = ImmutableList<ObjectId>.Empty,
                     DiedThisTurn = ImmutableList<ObjectId>.Empty,
                     ActivationsThisTurn = ImmutableDictionary<string, int>.Empty,
-                    AbilityResolutionsThisTurn = ImmutableDictionary<ObjectId, int>.Empty,
+                    AbilityResolutionsThisTurn = ImmutableDictionary<string, int>.Empty,
                     // "You control target player during that player's next turn": through this turn where it's theirs; a turn's control ends with it.
                     PlayerControls = state.PlayerControls is { Count: > 0 } controls
                         ? controls.Where(x => !x.Active).Select(x => x.Period == "Turn" && x.Player == turn.Player ? x with { Active = true } : x).ToImmutableList()
@@ -1079,11 +1079,13 @@ public static class Reducer
             case PhaseChanged phase:
                 return state.Object(phase.Object) is { } phased ? state.WithObject(phased with { PhasedOut = phase.Out, Attacking = phase.Out ? false : phased.Attacking, Blocking = phase.Out ? null : phased.Blocking }) : state;
 
-            // "If this is the second time this ability has resolved this turn": abilities' resolutions this turn, by source.
-            case ResolutionBegan began when state.Stack.FirstOrDefault(x => x.Id == began.StackId) is { Kind: not StackKind.Spell, Source: { } resolving }:
+            // "If this is the second time this ability has resolved this turn": abilities' resolutions this turn, by source and
+            // ability (Omnath, Locus of Creation's draw as it entered isn't its landfall ability).
+            case ResolutionBegan began when state.Stack.FirstOrDefault(x => x.Id == began.StackId) is { Kind: not StackKind.Spell, Source: not null } resolvingItem:
             {
-                var counts = state.AbilityResolutionsThisTurn ?? ImmutableDictionary<ObjectId, int>.Empty;
-                return state with { AbilityResolutionsThisTurn = counts.SetItem(resolving, counts.GetValueOrDefault(resolving) + 1) };
+                var counts = state.AbilityResolutionsThisTurn ?? ImmutableDictionary<string, int>.Empty;
+                var key = GameState.ResolutionKey(resolvingItem);
+                return state with { AbilityResolutionsThisTurn = counts.SetItem(key, counts.GetValueOrDefault(key) + 1) };
             }
 
             case PlayerControlGained control:

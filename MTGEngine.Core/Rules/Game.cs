@@ -5048,11 +5048,37 @@ public sealed partial class Game
     }
 
     /// <summary>Counters another permanent's replacement puts on what enters, their number counted as that permanent sees it.</summary>
-    Effect CountedBy(Effect effect, GameObject source) =>
-        effect is PutCounters { Counters.Count: CountOf count } put
-            && Quantities.Evaluate(count, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } counted
-            ? put with { Counters = put.Counters with { Count = new Fixed(counted) } }
-            : effect;
+    Effect CountedBy(Effect effect, GameObject source, GameObject entering = null)
+    {
+        if (effect is PutCounters { Counters.Count: CountOf count } put
+            && Quantities.Evaluate(count, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } counted)
+            return put with { Counters = put.Counters with { Count = new Fixed(counted) } };
+        // "Each other angel you control enters with an additional +1/+1 counter on it for each angel you already control" (Giada,
+        // Font of Hope): counted before it enters, so neither it nor what enters together with it (Kayla's Reconstruction's
+        // angels) is one already controlled.
+        if (entering is not null && effect is PutCounters { Counters.Count: Arithmetic { Left: CountOf { Of: ObjectSelector selector } already, Operator: "Minus", Right: Fixed { Value: var less } } } alreadyPut
+            && Quantities.Evaluate(already, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } before)
+        {
+            var itself = Filters.Matches(State, selector.Filter, entering, source.Controller, source.Id) ? 1 : 0;
+            var together = EnteringTogether().Count(x => State.Object(x) is { } other && Filters.Matches(State, selector.Filter, other, source.Controller, source.Id));
+            return alreadyPut with { Counters = alreadyPut.Counters with { Count = new Fixed(Math.Max(0, before + itself - less - together)) } };
+        }
+        return effect;
+    }
+
+    /// <summary>The permanents put onto the battlefield just before this one, in the same run of moves (rule 603.6a's together).</summary>
+    List<ObjectId> EnteringTogether()
+    {
+        List<ObjectId> together = [];
+        for (var i = _log.Count - 1; i >= 0; i--)
+        {
+            if (_log[i] is ZoneMoved { To: Zone.Battlefield } moved)
+                together.Add(moved.Object);
+            else if (_log[i] is not (CountersChanged or BecameCopy or TemporaryEffectAdded))
+                break;
+        }
+        return together;
+    }
 
     bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry, bool tapped = false, bool ownOnly = false)
     {
@@ -5112,7 +5138,7 @@ public sealed partial class Game
                         onEntry.Add(new BecomesAspect(new Self(), [new Term("Prepared", "PermanentDesignation")], Verb: "Becomes"));
                     // "Each other creature you control enters with an additional x +1/+1 counters on it, where x is the number of +1/+1
                     // counters on this creature": "this creature" is the replacement's holder, counted as the other one enters.
-                    onEntry.AddRange((enters.With ?? []).Select(with => self ? with : CountedBy(with, source)));
+                    onEntry.AddRange((enters.With ?? []).Select(with => self ? with : CountedBy(with, source, entering)));
                     return;
                 }
                 // "As this land enters, you may reveal an elf card from your hand. If you don't, this land enters tapped": the

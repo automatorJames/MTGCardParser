@@ -89,6 +89,20 @@ public static class Quantities
         _ => null,
     };
 
+    /// <summary>How many times the ability resolving now has resolved this turn, this time included (by its source otherwise).</summary>
+    internal static int TimesResolved(EffectContext ctx)
+    {
+        if (ctx.Source is not { } source)
+            return 0;
+        var counts = ctx.State.AbilityResolutionsThisTurn;
+        if (counts is null)
+            return 0;
+        if (ctx.Game is { } game && ctx.State.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem) is { Source: { } itemSource } item && itemSource == source)
+            return counts.GetValueOrDefault(GameState.ResolutionKey(item));
+        var prefix = $"{source.Value}:";
+        return counts.Where(x => x.Key.StartsWith(prefix, StringComparison.Ordinal)).Sum(x => x.Value);
+    }
+
     public static int? Evaluate(Quantity quantity, EffectContext ctx)
     {
         switch (quantity)
@@ -572,7 +586,7 @@ public static class Quantities
             case Special { Kind: "LowestAmongPlayers" }:
                 return ctx.State.PlayersInGame.Min(p => ctx.State.Player(p).Life);
             case Special { Kind: "TimesResolvedThisTurn" }:
-                return ctx.Source is { } resolving ? (ctx.State.AbilityResolutionsThisTurn?.GetValueOrDefault(resolving) ?? 0) : 0;
+                return TimesResolved(ctx);
             // "Where x is the number of creatures that were exiled under your opponents' control this turn": each move from the
             // battlefield to exile this turn of a creature an opponent controlled as it left.
             // "If it's the first time counters have been put on that creature this turn" (1), "… +1/+1 counters …": how many
@@ -879,7 +893,7 @@ public static class Conditions
             case IsSolved:
                 return ctx.Source is { } solvable && (ctx.State.Object(solvable) is not { Zone: Zone.Battlefield } theCase || Filters.Designated(ctx.State, theCase, "Solved"));
             case AbilityResolvedNthTime nth when Ordinal(nth.Ordinal) is { } wanted:
-                return ctx.Source is { } resolving && (ctx.State.AbilityResolutionsThisTurn?.GetValueOrDefault(resolving) ?? 0) == wanted;
+                return ctx.Source is not null && Quantities.TimesResolved(ctx) == wanted;
             case Evolves:
             {
                 if (ctx.Source is not { } evolving || state.Object(evolving) is not { } self || ctx.TriggerSubject is not { IsObject: true } entered || state.Object(entered.Object.Value) is not { } other)

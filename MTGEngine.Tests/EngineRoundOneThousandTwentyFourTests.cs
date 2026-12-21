@@ -241,4 +241,48 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         // Negative case: it can't pay for {1} of anything but an artifact spell.
         Assert.False(ManaPayment.CanPay(game.State, P0, ManaCost.Parse("{1}"), purpose: new ManaPayment.Purpose(Activating: game.State.Object(sphere))));
     }
+
+    // Batch 1024: Giada, Font of Hope counted an angel entering together with another (Kayla's Reconstruction) as one already
+    // controlled, so the second got three counters instead of two.
+    [Fact]
+    public void Giada_doesnt_count_angels_entering_together()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Giada, Font of Hope"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Serra Angel"), P0, Zone.Battlefield);
+        var first = Put(game, Cards.Named("Serra Angel"), P0, Zone.Hand);
+        var second = Put(game, Cards.Named("Serra Angel"), P0, Zone.Hand);
+
+        game.MoveToZone(first, Zone.Battlefield, P0);
+        game.MoveToZone(second, Zone.Battlefield, P0);
+
+        Assert.Equal(2, game.State.Object(first).Counters.GetValueOrDefault("+1/+1"));
+        Assert.Equal(2, game.State.Object(second).Counters.GetValueOrDefault("+1/+1"));
+
+        // Negative case: one entering after the other resolved apart sees it.
+        var third = Put(game, Cards.Named("Serra Angel"), P0, Zone.Hand);
+        game.MoveToZone(third, Zone.Battlefield, P0);
+        Assert.Equal(4, game.State.Object(third).Counters.GetValueOrDefault("+1/+1"));
+    }
+
+    // Batch 1024: Omnath, Locus of Creation's first landfall added {r}{g}{w}{u}: the draw as it entered counted as a resolution of
+    // its landfall ability.
+    [Fact]
+    public void Omnaths_first_landfall_gains_life_after_its_enter_draw()
+    {
+        var game = Start();
+        foreach (var land in new[] { "Mountain", "Forest", "Plains", "Island" })
+            Put(game, Cards.Basic(land), P0, Zone.Battlefield);
+        var omnath = Put(game, Cards.Named("Omnath, Locus of Creation"), P0, Zone.Hand);
+        var plains = Put(game, Cards.Basic("Plains"), P0, Zone.Hand);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == omnath), P0);
+        Settle(game);
+        Assert.Equal(Zone.Battlefield, game.State.Object(omnath).Zone);
+
+        game.Take(game.LegalActions(P0).OfType<PlayLand>().First(x => x.Card == plains), P0);
+        Settle(game);
+
+        Assert.Equal(24, game.State.Player(P0).Life);
+        Assert.Equal(0, game.State.Player(P0).Pool.Total);
+    }
 }

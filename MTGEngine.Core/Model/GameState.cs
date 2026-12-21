@@ -305,7 +305,7 @@ public sealed record GameState(
     ImmutableList<ObjectId> DiedThisTurn = null,
     ImmutableDictionary<string, int> ActivationsThisTurn = null,
     ImmutableList<DelayedTrigger> Delayed = null,
-    ImmutableDictionary<ObjectId, int> AbilityResolutionsThisTurn = null,
+    ImmutableDictionary<string, int> AbilityResolutionsThisTurn = null,
     int NextDelayedId = 1,
     ImmutableList<PreventionShield> Shields = null,
     int NextShieldId = 1,
@@ -428,6 +428,13 @@ public sealed record GameState(
     public ImmutableList<DelayedTrigger> DelayedTriggers => Delayed ?? ImmutableList<DelayedTrigger>.Empty;
 
     public PlayerState Player(PlayerId id) => Players[id.Value];
+
+    /// <summary>
+    /// The key an ability's resolutions this turn are counted under: its source and which of its abilities it is (the effect,
+    /// the same object each time the ability goes on the stack).
+    /// </summary>
+    public static string ResolutionKey(StackItem item) =>
+        $"{item.Source?.Value}:{(item.Effects is { Count: > 0 } effects ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(effects[0]) : 0)}";
 
     public GameObject Object(ObjectId id) => Objects.TryGetValue(id, out var found) ? found : Outside is not null && Outside.TryGetValue(id, out var outside) ? outside : null;
 
