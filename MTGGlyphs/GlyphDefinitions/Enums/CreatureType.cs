@@ -111,6 +111,9 @@ public enum CreatureType
 
     Dinosaur,
 
+    // "This land enters tapped unless you control a dimension" (Temple of Khonshu).
+    Dimension,
+
     Djinn,
 
     Dog,
