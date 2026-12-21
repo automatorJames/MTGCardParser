@@ -575,6 +575,14 @@ public sealed partial class Game
             || name is "IsPutIntoAGraveyard" or "IsPutIntoAGraveyardFromAnywhere" && obj.Zone is Zone.Battlefield or Zone.Stack
                 && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Graveyard }, you, source, other);
 
+        // "If this creature would enter and it wasn't cast or no mana was spent to cast it, exile it instead" (Primeval Spawn):
+        // the entering card's own replacement, judged before it's on the battlefield.
+        if (zone == Zone.Battlefield && obj.Zone != Zone.Battlefield)
+            foreach (var own in obj.Card.Abilities.Select(CardDefinition.Unwrap).OfType<ReplacementAbility>())
+                if (own.Effect is Replacement { Would: ObjectEvent { Subject: Self, Events: ["EntersTheBattlefield" or "Enters"], While: var unless }, Instead: Exile { Objects: Self } }
+                    && (unless is null || Conditions.Evaluate(unless, EffectContext.Snapshot(State, obj.Controller, obj.Id)) == true))
+                    return new Redirection(Zone.Exile);
+
         foreach (var replacement in State.ZoneReplacementList)
             if (replacement.To != zone && Fits(replacement.Event) && (replacement.Owner is null || replacement.Owner == obj.Owner)
                 && (replacement.Objects.Contains((obj.Id, obj.ZoneChangeCount)) || replacement.Any is { } any && Named(any, replacement.Event, replacement.Controller ?? obj.Controller, null, null)))
