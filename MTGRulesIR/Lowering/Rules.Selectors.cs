@@ -22,7 +22,7 @@ public sealed partial class Lowerer
         Rule<G.CountedTargets>((g, ctx) =>
             new ObjectSelector(
                 Quantifier.Target,
-                FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.With, g.Sharing, g.Suffix]),
+                FilterOf(ctx, kinds: g.Kind, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.With, g.Sharing, g.Suffix, g.Happened]),
                 Count: LowerAs<Quantity>(g.Count, ctx),
                 UpTo: g.UpTo));
 
