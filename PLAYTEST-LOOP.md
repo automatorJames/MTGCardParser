@@ -100,7 +100,6 @@ Compare each with its `-r1030` counterpart, and look into any regressions. On ot
 ## Open items
 
 - **Engine and bot reports still open:** a bot report from batch 1024 that needs the search to weigh more than its candidate filters give it. Phyrexian Revoker kept home into an empty board (`20261220-165113-196583de38`) didn't reproduce on any built board, and its log no longer replays past Tangle Wire.
-- **Seen but unfiled:** Mixed Zoraline attack triggers can be hard to distinguish in the ordering prompt (6426ff5dfd).
 - **Bot reports left open as judgement calls:** none. (Karn, the Great Creator cast and never used was fixed in round 1032; Skymarch Bloodletter, Drown in the Loch on its own token and Pernicious Deed at X=0 in round 1024.)
 - **User interface request** (`20261218-145231-7cb3d3e383-g1-t12.json`): graphical ordering for simultaneous triggers, with a default order and a way to rewind and change it.
 - **Waiting on the user's OK** (don't do these unasked): color indicators from the Scryfall bulk file (Dryad Arbor, Green Sun's Zenith), and battles' defense from the same file (the card database has no defense column, so Sieges enter with no counters).

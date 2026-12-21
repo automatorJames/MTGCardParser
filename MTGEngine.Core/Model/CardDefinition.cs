@@ -414,12 +414,13 @@ public sealed record CardDefinition(
             if (dash >= 0 && dash < 30)
                 text = text[(dash + 3)..];
             // Each sentence that's a trigger, "When …," up to its comma: one for each triggered ability on the line, in order
-            // ("When Kroxa enters, sacrifice it unless it escaped. Whenever Kroxa enters or attacks, …").
-            var clauses = System.Text.RegularExpressions.Regex.Matches(text, @"(?:^|(?<=[.!]\s))(?:When|Whenever|At)\b[^,.]*(?=,)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            // ("When Kroxa enters, sacrifice it unless it escaped. Whenever Kroxa enters or attacks, …"). A reflexive "When you do,"
+            // isn't one (Zoraline, Cosmos Caller's "… you may pay {W}{B} and 2 life. When you do, return …" went unnamed).
+            var clauses = System.Text.RegularExpressions.Regex.Matches(text, @"(?:^|(?<=[.!]\s))(?:When|Whenever|At)\b(?!\s+(?:you|they|that player) do\b)[^,.]*(?=,)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
                 .Select(m => char.ToUpperInvariant(m.Value[0]) + m.Value[1..]).ToList();
             if (clauses.Count != triggered.Count)
                 continue;
-            var sentences = System.Text.RegularExpressions.Regex.Matches(text, @"(?:^|(?<=[.!]\s))(?:When|Whenever|At)\b[^.]*", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            var sentences = System.Text.RegularExpressions.Regex.Matches(text, @"(?:^|(?<=[.!]\s))(?:When|Whenever|At)\b(?!\s+(?:you|they|that player) do\b)[^.]*", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
                 .Select(m => char.ToUpperInvariant(m.Value[0]) + m.Value[1..]).Select(x => x.Length > 90 ? x[..87].TrimEnd() + "…" : x).ToList();
             read.Add((triggered, clauses, sentences.Count == clauses.Count ? sentences : clauses));
         }

@@ -148,4 +148,16 @@ public sealed class EngineRoundOneThousandThirtyTwoTests
 
         Assert.Equal(nothing, MTGEngine.Agents.Heuristics.Restraint.FindsNothing(game.State, P1, cast));
     }
+
+    // Open item (6426ff5dfd): Zoraline, Cosmos Caller's "whenever Zoraline enters or attacks, you may pay {W}{B} and 2 life.
+    // When you do, …" was offered in the ordering prompt as "(ability 3)": the reflexive "When you do" read as a second trigger.
+    [Fact]
+    public void Zoralines_enters_or_attacks_trigger_is_named_as_printed()
+    {
+        var zoraline = Cards.Named("Zoraline, Cosmos Caller");
+        var labels = zoraline.Abilities.OfType<TriggeredAbility>()
+            .Select(t => Interpreter.TriggerText.TryGetValue(t.Effect, out var text) ? text : null).ToList();
+
+        Assert.Contains("Whenever Zoraline enters or attacks", labels);
+    }
 }
