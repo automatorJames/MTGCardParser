@@ -3509,6 +3509,10 @@ public sealed partial class Game
             // "Add {r}{g}": each kind it makes; otherwise as many of the color it was tapped for as it makes.
             foreach (var made in source.Own(color).GroupBy(x => x))
                 Emit(new ManaAdded(player, made.Key, made.Count(), source.Id));
+            // "Add {c}{c}{c}. Spend this mana only to cast artifact spells" (Mishra's Workshop): what this payment doesn't spend
+            // keeps its restriction in the pool.
+            if (!source.Convoke && State.Object(source.Id) is { } maker && RestrictionOfMana(maker, color, source.AbilityIndex) is { } restriction)
+                RestrictRecentMana(player, restriction, source.Id);
             if (!source.Convoke)
                 Emit(new ManaAbilityResolved(source.Id, source.Own(color).Count()));
             // "This land deals 1 damage to you": what else the ability that made this color does.
@@ -3600,6 +3604,30 @@ public sealed partial class Game
     /// <summary>The mana of both pools together.</summary>
     static ManaPool With(ManaPool pool, ManaPool more) =>
         new(Colors.All.Where(c => pool.Of(c) + more.Of(c) > 0).ToImmutableDictionary(c => c, c => pool.Of(c) + more.Of(c)), pool.Colorless + more.Colorless);
+
+    /// <summary>The restriction on the mana <paramref name="obj"/>'s ability makes <paramref name="color"/> with, if it has one.</summary>
+    ManaRestriction RestrictionOfMana(GameObject obj, Color? color, int abilityIndex)
+    {
+        var abilities = Characteristics.AbilitiesOf(State, obj);
+        for (var i = 0; i < abilities.Count; i++)
+        {
+            if (abilityIndex >= 0 && i != abilityIndex || abilities[i] is not ActivatedAbility { Effect: var effect })
+                continue;
+            var add = effect as AddMana ?? (effect as Sequence)?.Steps.FirstOrDefault() as AddMana;
+            if (add is null || !add.Options.Any(o => o is ManaChoice || o is ManaAmount { Symbols: var symbols } && symbols.Any(x => SymbolColor(x) == color)))
+                continue;
+            if (effect is Sequence { Steps: [AddMana, ManaRestriction within] })
+                return within;
+            if (i + 1 < abilities.Count && abilities[i + 1] is StaticAbility { Effect: ManaRestriction following })
+                return following;
+        }
+        return null;
+
+        static Color? SymbolColor(string symbol) => symbol.ToLowerInvariant() switch
+        {
+            "{w}" => Color.White, "{u}" => Color.Blue, "{b}" => Color.Black, "{r}" => Color.Red, "{g}" => Color.Green, _ => null,
+        };
+    }
 
     /// <summary>
     /// Restricts the mana <paramref name="player"/> was just given ("add {r}{r}{r}. spend this mana only to cast artifact

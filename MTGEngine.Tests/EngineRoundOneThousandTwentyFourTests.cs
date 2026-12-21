@@ -222,4 +222,23 @@ public sealed class EngineRoundOneThousandTwentyFourTests
 
         Assert.Equal(1, game.LegalActions(P0).OfType<CastSpell>().Single(x => x.Card == creativity).MaxX);
     }
+
+    // Batch 1024: the Workshop mana Sphere of Resistance didn't need stayed in the pool without its restriction and paid for
+    // Inventors' Fair's ability.
+    [Fact]
+    public void Leftover_workshop_mana_keeps_its_restriction()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Mishra's Workshop"), P0, Zone.Battlefield);
+        var sphere = Put(game, Cards.Named("Sphere of Resistance"), P0, Zone.Hand);
+
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == sphere), P0);
+
+        var you = game.State.Player(P0);
+        Assert.Equal(0, you.Pool.Colorless);
+        var left = Assert.Single(you.RestrictedList);
+        Assert.Equal(1, left.Amount);
+        // Negative case: it can't pay for {1} of anything but an artifact spell.
+        Assert.False(ManaPayment.CanPay(game.State, P0, ManaCost.Parse("{1}"), purpose: new ManaPayment.Purpose(Activating: game.State.Object(sphere))));
+    }
 }
