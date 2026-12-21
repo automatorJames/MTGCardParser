@@ -270,7 +270,8 @@ public sealed partial class Lowerer
         Rule<G.PermanentOrPlayer>((g, ctx) => new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [Kind("permanent"), Kind("player")])));
         Rule<G.YouAndEach>((g, ctx) => new Union([new PlayerSelector(PlayerKind.You), LowerAs<Selector>(g.Each, ctx)]));
         Rule<G.TargetAndEach>((g, ctx) => new Union([LowerAs<Selector>(g.Target, ctx), LowerAs<Selector>(g.Each, ctx)]));
-        Rule<G.TargetSpellOrPermanent>((g, ctx) => new ObjectSelector(Quantifier.Target, FilterOf(ctx, narrowing: [g.With]) with { Kinds = [Kind("spell"), Kind(g.Kind)] }));
+        // "Target spell or nonland permanent an opponent controls": the qualifiers and the controller narrow both kinds.
+        Rule<G.TargetSpellOrPermanent>((g, ctx) => new ObjectSelector(Quantifier.Target, FilterOf(ctx, qualifiers: g.Qualifiers, controller: g.Controller, narrowing: [g.With]) with { Kinds = [Kind("spell"), Kind(g.Kind)] }));
         Rule<G.ControlledByWho>((g, ctx) => new Controlled(Player(g.Controller)));
         Rule<G.TargetingObjects>((g, ctx) =>
         {

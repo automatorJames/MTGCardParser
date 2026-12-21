@@ -8,7 +8,7 @@ public class PlaceCounters : Glyph, IConjoinedPredicate, IPredicate
     public override Nib[] Nibs => [Prop(Action), Prop(Counters), Prop(Place)];
 
     public CounterAction Action { get; set; }
-    public OneOf<Counters, ChoiceOfCounters> Counters { get; set; }
+    public OneOf<Counters, ChoiceOfCounters, ChoiceOfCounterKinds> Counters { get; set; }
     [Optional]
     public CounterPlace Place { get; set; }
 }

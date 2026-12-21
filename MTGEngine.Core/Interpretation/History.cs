@@ -37,7 +37,7 @@ public static class History
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
         "SaddlesAMount", "Countered", "Destroyed", "Sacrificed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack", "WasDealtExcessDamage", "AttackedABattle",
-        "DidntAttackOrEnter",
+        "DidntAttackOrEnter", "Milled",
     ];
 
     /// <summary>
@@ -362,6 +362,9 @@ public static class History
                     // "Cards in your graveyard that were put there (from the battlefield) this turn": arrived in the zone they're in now.
                     "PutThere" => events.OfType<ZoneMoved>().Count(x => state.Object(x.Object) is { } arrived && x.To == arrived.Zone && about(x.Object, arrived.Zone)),
                     "PutThereFromTheBattlefield" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Battlefield && state.Object(x.Object) is { } arrived && x.To == arrived.Zone && about(x.Object, arrived.Zone)),
+                    // "Target land card in a graveyard that was milled this turn": milled, and in the graveyard it was milled into since.
+                    "Milled" => events.Select((x, i) => (x, i)).Count(m => m.x is Milled milled && state.Object(milled.Card) is { Zone: Zone.Graveyard } && about(milled.Card, Zone.Graveyard)
+                        && !events.Skip(m.i + 1).OfType<ZoneMoved>().Any(x => x.Object == milled.Card && x.From == Zone.Graveyard)),
                     "Attacked" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield))),
                     // "As long as it attacked a battle this turn": declared attacking one.
                     "AttackedABattle" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield)

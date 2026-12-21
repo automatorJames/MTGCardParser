@@ -92,6 +92,10 @@ public sealed partial class Lowerer
             if (g.Action != G.CounterAction.Remove && g.Counters.GetResolvedValue() is G.ChoiceOfCounters choice
                 && WrappedItems(choice.Options).Select(x => Lower(x, ctx)).ToList() is { Count: > 1 } kinds && kinds.All(x => x is CounterSpec))
                 return new ChoiceOf([.. kinds.Select(x => (Effect)new PutCounters(objects, (CounterSpec)x))]);
+            // "Put your choice of a reach, menace, trample, or haste counter on target dinosaur": the same, the kinds named once.
+            if (g.Action != G.CounterAction.Remove && g.Counters.GetResolvedValue() is G.ChoiceOfCounterKinds named
+                && named.Kinds.Items.OfType<G.CounterType>().ToList() is { Count: > 1 } named2)
+                return new ChoiceOf([.. named2.Select(x => (Effect)new PutCounters(objects, new CounterSpec(PatternOf(x), new Fixed(1), false, null, null)))]);
             if (Lower(g.Counters, ctx) is not CounterSpec counters)
                 return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.PlaceCounters));
             return g.Action == G.CounterAction.Remove ? new RemoveCounters(objects, counters) : new PutCounters(objects, counters);
