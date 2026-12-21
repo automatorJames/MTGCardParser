@@ -284,6 +284,8 @@ public sealed class CorpusLowering
         // "When you next cast an instant or sorcery spell this turn, …" standing alone: the delayed trigger of the spell
         // or of the ability before it (NextCast). It joins abilities, so not where some are told apart as reminder text.
         abilities = NextCast.Restore(abilities, merge: fromReminders.Count == 0);
+        if (fromReminders.Count == 0)
+            abilities = ExiledPlayMana.Restore(abilities);
         if (_overrides.TryGet(document.Name, line.SourceText.FormattedText, out var written))
         {
             abilities = QuotedLimits.Restore(written.Abilities.ToList(), line.SourceText.FormattedText);
