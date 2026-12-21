@@ -99,4 +99,26 @@ public sealed class EngineRoundOneThousandThirtyOneTests
         Assert.False(game.State.Object(bears).Tapped);
         Assert.DoesNotContain(game.Log.Skip(before), x => x is EffectSkipped);
     }
+
+    // Open item: Dance of Many's "exile the token" and "when the token leaves the battlefield, sacrifice this enchantment"
+    // named the token its enters trigger made, from abilities of their own, and found nothing.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Dance_of_many_and_its_token_leave_together(bool danceLeaves)
+    {
+        var game = Start(new TakesAll());
+        var bears = Put(game, Cards.Named("Grizzly Bears"), P1, Zone.Battlefield);
+        var dance = Put(game, Cards.Named("Dance of Many"), P0, Zone.Hand);
+        game.MoveToZone(dance, Zone.Battlefield);
+        Settle(game);
+        var token = game.State.Battlefield.Single(x => x.IsToken && x.Controller == P0).Id;
+
+        game.MoveToZone(danceLeaves ? dance : token, Zone.Graveyard);
+        Settle(game);
+
+        Assert.DoesNotContain(game.State.Battlefield, x => x.Id == token);
+        Assert.NotEqual(Zone.Battlefield, game.State.Object(dance).Zone);
+        Assert.Equal(Zone.Battlefield, game.State.Object(bears).Zone);
+    }
 }
