@@ -698,6 +698,17 @@ public static class Restraint
             && (by == 0 || !state.Battlefield.Any(x => x.Controller != me && Characteristics.Of(state, x) is { IsCreature: true } traits
                 && traits.Toughness - x.Damage <= by && Filters.Matches(state, shrunk.Filter, x, me, source.Id))))
             return true;
+        // "{X}: you may choose a creature card in your hand … cast that card face down" (Illusionary Mask) with no creature card
+        // in hand: nothing to cast (the r1030 simulate saw it resolve 82 times for nothing).
+        if (effect is CastFaceDownWithinManaSpent && !state.Player(me).Hand.Select(state.Object).Any(x => x is { Card.IsCreature: true }))
+            return true;
+        // "Choose a card exiled with this artifact. You may play that card this turn" (Muse Vessel) with none exiled with it that
+        // it may not play already (38 times for nothing).
+        if (effect is Sequence { Steps: [ChooseEffect { From: [ObjectSelector { Filter.With: { } exiledWith }] }, ..] }
+            && exiledWith.Any(w => w is Related { Relation: Relation.ExiledWith, To: Self })
+            && !state.ExileLinkList.Any(x => x.Source == source.Id && state.Object(x.Card) is { Zone: Zone.Exile } card && card.ZoneChangeCount == x.CardZoneChanges
+                && !state.PermissionList.Any(p => p.Card == card.Id && p.Player == me && p.ZoneChangeCount == card.ZoneChangeCount)))
+            return true;
         // "Tap target artifact, creature, or land" (Icy Manipulator) in its own second main phase or end step: whatever it taps
         // untaps before it could matter (Search tapped the opponent's Watery Grave in its main 2).
         if (effect is Tap { Objects: ObjectSelector { Quantifier: Quantifier.Target } } && state.ActivePlayer == me && state.Step is Step.Main2 or Step.End)
