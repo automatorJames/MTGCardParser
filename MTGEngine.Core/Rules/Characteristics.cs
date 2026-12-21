@@ -1649,6 +1649,9 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
         var types = (animate.Types ?? []).Select(CardDefinition.Normalize).ToImmutableList();
         if (animate.Still is { } still)
             types = types.Add(CardDefinition.Normalize(still));
-        return new TypeChange(types, animate.Subtypes?.ToImmutableList(), colors is { Count: > 0 } ? colors : null, keep);
+        // "Is a colorless forest land", "becomes a colorless 2/2 creature": colorless sets its colors to none.
+        if (colors is not { Count: > 0 } && animate.Colors?.Any(x => string.Equals(x, "Colorless", StringComparison.OrdinalIgnoreCase)) == true)
+            colors = [];
+        return new TypeChange(types, animate.Subtypes?.ToImmutableList(), colors is { Count: > 0 } || colors is [] && !keep ? colors : null, keep);
     }
 }
