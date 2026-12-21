@@ -46,6 +46,7 @@ DECISION seq=12 action: Your main phase.
 answer: index
 ```
 
+- `decide(seq, index=3, expect="Cast Shock")`: `expect` is the start of the chosen option's text. If the option at that index now says something else, the answer is refused with an error, so a stale index (from a list that changed after a land was played) can't pick another option.
 - The first decision of a game, `full=true`, and the `board` tool show the whole board instead: `BOARD …`, each player's line (`you 20 life, hand 7, library 33, graveyard 0`), your hand, every permanent one per line, graveyards and exile by name, the stack.
 - A permanent: `#id Name P/T [keywords] T sick dmgN counter:n atk(#target) blk#id on#id (limits) owner <who>`. `you` and `opp` are the two players.
 - Decision kinds and the field each answer takes (the `answer:` line names it):

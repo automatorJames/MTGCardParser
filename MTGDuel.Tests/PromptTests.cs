@@ -466,6 +466,19 @@ public sealed class PromptTests(Corpus corpus) : IClassFixture<Corpus>
         Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, null, [], null, null, cancel: true));
     }
 
+    // Batch 1026: after a land was played, a playtester's index 2 (meant for "Cast Mulldrifter", then for the Synthesizer's
+    // ability) picked the option that had moved there; expect= names what was meant, and a mismatch is refused.
+    [Fact]
+    public void A_decide_whose_expected_text_doesnt_match_the_index_is_refused()
+    {
+        var prompt = new PromptView(7, 0, "action", "Play a land or cast a spell, or pass",
+            Actions: [new ActionOption(0, "pass", null, "Pass"), new ActionOption(1, "cast", 34, "Cast Mulldrifter"), new ActionOption(2, "cast", 34, "Cast Mulldrifter with evoke")]);
+        Assert.Throws<ArgumentException>(() => MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, 2, null, null, null, false, expect: "Pass"));
+        Assert.Equal(1, MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, 1, null, null, null, false, expect: "cast mulldrifter").Index);
+        // Negative case: without expect= the index is taken as it is.
+        Assert.Equal(2, MTGDuel.Server.Assistant.PlaytestText.Answer(prompt, 2, null, null, null, false).Index);
+    }
+
     // Engine round 1007 (batch 1006): "index=0" on an attackers decision was read as no attackers, and the attack was skipped.
     [Fact]
     public void An_index_on_a_picks_decision_is_refused()

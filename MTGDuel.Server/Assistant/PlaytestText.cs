@@ -92,9 +92,17 @@ public static class PlaytestText
     }
 
     /// <summary>The answer <c>decide</c>'s arguments make for this prompt.</summary>
-    public static PromptAnswer Answer(PromptView prompt, int? index, IReadOnlyList<int> picks, bool? yes, int? number, bool cancel, string name = null, IReadOnlyList<int> at = null)
+    public static PromptAnswer Answer(PromptView prompt, int? index, IReadOnlyList<int> picks, bool? yes, int? number, bool cancel, string name = null, IReadOnlyList<int> at = null, string expect = null)
     {
         picks ??= [];
+        // The option's text, or its start, as the player read it: refused when the index now names something else (a land
+        // played shifted the list, and index 2, meant for "{2}{r}, sacrifice this artifact", tapped a Plains for mana).
+        if (!string.IsNullOrWhiteSpace(expect) && index is { } meant && prompt.Kind is "action" or "choose")
+        {
+            var listed = prompt.Kind == "action" ? prompt.Actions?.FirstOrDefault(x => x.Index == meant)?.Text : prompt.Choices is { } choices && meant >= 0 && meant < choices.Count ? choices[meant] : null;
+            if (listed is null || !listed.StartsWith(expect.Trim(), StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"index {meant} is \"{listed ?? "nothing"}\", not \"{expect.Trim()}\": the options changed, so read them again");
+        }
         // Only a choice that can be backed out of takes a cancel: elsewhere it would be an empty answer (a sacrifice cost unpaid).
         if (cancel && !prompt.Cancelable)
             throw new ArgumentException("this choice can't be cancelled: pick from the listed options");
