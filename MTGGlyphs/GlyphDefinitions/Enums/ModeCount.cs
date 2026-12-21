@@ -41,5 +41,9 @@ public enum ModeCount
 
     Four,
 
+    Five,
+
+    X,
+
     Both
 }

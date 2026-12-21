@@ -325,7 +325,7 @@ public sealed record Skip(Selector Player = null, PhaseRef Phase = null, string 
 public sealed record RedirectDamage(Quantity Amount, Selector From, Selector To, Selector Source = null, bool Combat = false, bool ToAndBy = false, Duration Duration = null) : Effect;
 
 /// <summary>The head of a modal spell or ability: how many modes are chosen, and by whom when not the controller. The modes follow as <see cref="Mode"/> lines.</summary>
-public sealed record ChooseModes(string Count, Selector Chooser = null, string Unchosen = null) : Effect;
+public sealed record ChooseModes(string Count, Selector Chooser = null, string Unchosen = null, bool? Repeatable = null) : Effect;
 
 /// <summary>"Starting with you, each player votes for time or money": each player in turn, starting with the controller, votes for one of <paramref name="Options"/> ("secretly", all at once, where <paramref name="Secret"/>). The tally is read by <see cref="VoteCount"/> and <see cref="VoteWon"/>.</summary>
 /// <param name="Candidates">Where the vote is for objects ("each player votes for a nonland permanent you don't control"): what can be voted for, as the controller sees it. <see cref="MostVoted"/> reads the result.</param>

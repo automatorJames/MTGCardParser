@@ -4,7 +4,7 @@ namespace MTGEngine.Core;
 /// <param name="Unchosen">"Choose one that hasn't been chosen —": "NeverChosen", or "NotChosenThisTurn" where only this turn's choices are spent.</param>
 /// <param name="Chooser">"An opponent chooses one —": who chooses, where it isn't the controller.</param>
 /// <param name="Texts">Each mode's printed text, where every one is known: what a player choosing a mode is shown.</param>
-public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes, Condition InsteadIf = null, string InsteadCount = null, string Unchosen = null, ImmutableList<string> Texts = null, Selector Chooser = null) : Effect;
+public sealed record ModalEffect(string Count, ImmutableList<Mode> Modes, Condition InsteadIf = null, string InsteadCount = null, string Unchosen = null, ImmutableList<string> Texts = null, Selector Chooser = null, bool Repeatable = false) : Effect;
 
 public static class Modal
 {
@@ -108,7 +108,7 @@ public static class Modal
                         LineText.AddOrUpdate(modes[m], said);
                 }
             var texts = TextsOf(modes);
-            var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes), instead?.If, instead?.Count, choose.Unchosen, texts, choose.Chooser);
+            var modal = new ModalEffect(choose.Count, WithDistinctBindings(modes), instead?.If, instead?.Count, choose.Unchosen, texts, choose.Chooser, choose.Repeatable == true);
             yield return WithEffect(ability, modal);
             if (limits is not null)
                 yield return limits;
@@ -151,6 +151,7 @@ public static class Modal
             ObjectSelector { Binding: { } bound } selector => selector with { Binding = prefix + bound },
             ObjectSelector { Quantifier: Quantifier.Target, Binding: null } selector => selector with { Binding = $"{prefix}t{++unnamed}" },
             PlayerSelector { Binding: { } bound } selector => selector with { Binding = prefix + bound },
+            PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } player => player with { Binding = $"{prefix}t{++unnamed}" },
             Reference { Binding: { } bound } reference => reference with { Binding = prefix + bound },
             _ => node,
         });

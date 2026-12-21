@@ -1729,15 +1729,19 @@ public sealed partial class Game
             "Two" or "Both" => (2, 2),
             "Three" => (3, 3),
             "Four" => (4, 4),
+            "Five" => (5, 5),
+            "X" => (x, x),
+            "UpToFour" => (0, 4),
             "OneOrBoth" or "UpToTwo" => (count == "OneOrBoth" ? 1 : 0, 2),
             "OneOrMore" => (1, modal.Modes.Count),
             "UpToX" => (0, xLimit ?? modal.Modes.Count),
             // "When you pay this cost one or more times, choose up to that many" (Tranquil Frillback): the times paid.
             "UpToThatMany" => (0, thatMany ?? modal.Modes.Count),
-            "AnyNumber" or "UpToFour" => (0, modal.Modes.Count),
+            "AnyNumber" => (0, modal.Modes.Count),
             _ => (1, 1),
         };
-        max = Math.Min(max, modal.Modes.Count);
+        if (!modal.Repeatable)
+            max = Math.Min(max, modal.Modes.Count);
 
         List<int> chosen = [];
         // "Choose one that hasn't been chosen [this turn]": the modes this permanent's choices have spent, since it
@@ -1749,6 +1753,10 @@ public sealed partial class Game
         // "An opponent chooses one —": the opponent chooses the mode (two players: the one opponent).
         var modeChooser = modal.Chooser is PlayerSelector { Kind: PlayerKind.AnyOpponent or PlayerKind.EachOpponent or PlayerKind.TargetOpponent } && State.OpponentsOf(player).Select(x => (PlayerId?)x).FirstOrDefault() is { } other ? other : player;
         var options = modal.Texts is { } printed && printed.Count == modal.Modes.Count ? printed : modal.Modes.Select(m => Interpreter.Describe(m.Effect)).ToImmutableList();
+        // "You may choose the same mode more than once": resolve in printed order with independent targets per choice.
+        List<Effect> RepeatedSteps(List<int> picks) => picks.Order().GroupBy(m => m)
+            .SelectMany(g => g.Select((m, n) => n == 0 ? modal.Modes[m].Effect : Modal.Again(modal.Modes[m], n + 1).Effect)).ToList();
+
         // "Choose up to five {p} worth of modes. You may choose the same mode more than once": modes while the pawprints
         // last, done in the order printed, one chosen again done again with targets of its own.
         if (count == "UpToFivePawprints")
@@ -1768,7 +1776,7 @@ public sealed partial class Game
             Emit(new ModesChosen(player, picked.ToImmutableList(), null));
             castOptions?.Add(ModesChosenPrefix + picked.Count);
             _modeCost = ManaCost.Free;
-            var worth = picked.Order().GroupBy(m => m).SelectMany(g => g.Select((m, n) => n == 0 ? modal.Modes[m].Effect : Modal.Again(modal.Modes[m], n + 1).Effect)).ToList();
+            var worth = RepeatedSteps(picked);
             return (worth.Count == 1 ? worth[0] : new Sequence(worth), null);
         }
         var entwined = entwine is not null && Decide(new YesNo(player, $"Pay entwine {entwine}?")).Yes;
@@ -1777,7 +1785,7 @@ public sealed partial class Game
             chosen.AddRange(Enumerable.Range(0, modal.Modes.Count));
         for (var i = 0; i < max && !entwined; i++)
         {
-            var remaining = Enumerable.Range(0, modal.Modes.Count).Where(m => !chosen.Contains(m) && !spent.Contains(m)).ToList();
+            var remaining = Enumerable.Range(0, modal.Modes.Count).Where(m => (modal.Repeatable || !chosen.Contains(m)) && !spent.Contains(m)).ToList();
             // A mode can be chosen only if its targets can be ("counter target spell" with nothing on the stack can't), with the X
             // announced (Profane Command's "creature card with mana value x or less" at X 4).
             var possible = remaining.Where(m => ModePossible(modal.Modes[m].Effect, player, source, x)).ToList();
@@ -1817,7 +1825,7 @@ public sealed partial class Game
             for (var extra = 1; extra < chosen.Count; extra++)
                 _modeCost = _modeCost.Plus(ManaCost.Parse(string.Concat(escalate.Symbols)));
         _modeActions = actionEscalate is { Action: var escalated } && chosen.Count > 1 ? [.. Enumerable.Repeat(escalated, chosen.Count - 1)] : [];
-        var steps = chosen.Select(m => modal.Modes[m].Effect).ToList();
+        var steps = modal.Repeatable ? RepeatedSteps(chosen) : chosen.Select(m => modal.Modes[m].Effect).ToList();
         return (steps.Count == 1 ? steps[0] : new Sequence(steps), null);
     }
 
@@ -1843,7 +1851,18 @@ public sealed partial class Game
     /// <summary>Whether a modal spell has enough modes whose targets can be chosen ("choose one —" with each mode's target missing can't be cast).</summary>
     bool ModesAvailable(CardDefinition card, PlayerId player, ObjectId source) =>
         card.SpellEffects.OfType<ModalEffect>().All(modal =>
-            modal.Modes.Count(m => TargetsAvailable(TargetSlots.Of([m.Effect]).ToList(), player, source)) >= (modal.Count is "AnyNumber" or "UpToOne" or "UpToTwo" or "UpToFour" or "UpToX" or "UpToThatMany" or "UpToFivePawprints" ? 0 : modal.Count is "Two" or "Both" ? 2 : modal.Count == "Three" ? 3 : modal.Count == "Four" ? 4 : 1));
+            modal.Modes.Count(m => TargetsAvailable(TargetSlots.Of([m.Effect]).ToList(), player, source)) >= MinimumDistinctModes(modal));
+
+    static int MinimumDistinctModes(ModalEffect modal) => modal.Count switch
+    {
+        "AnyNumber" or "UpToOne" or "UpToTwo" or "UpToFour" or "UpToX" or "UpToThatMany" or "UpToFivePawprints" or "X" => 0,
+        _ when modal.Repeatable => 1,
+        "Two" or "Both" => 2,
+        "Three" => 3,
+        "Four" => 4,
+        "Five" => 5,
+        _ => 1
+    };
 
     /// <summary>The largest X up to <paramref name="max"/> the spell's additional costs allow too ("as an additional cost, discard x cards").</summary>
     /// <summary>The largest X the spell can be cast for, within what its text allows (0 when its text fixes an X that can't be paid).</summary>
