@@ -4955,6 +4955,13 @@ public sealed partial class Game
         Entered(id, obj.Controller, onEntry);
     }
 
+    /// <summary>Counters another permanent's replacement puts on what enters, their number counted as that permanent sees it.</summary>
+    Effect CountedBy(Effect effect, GameObject source) =>
+        effect is PutCounters { Counters.Count: CountOf count } put
+            && Quantities.Evaluate(count, new EffectContext(this, source.Controller, source.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) is { } counted
+            ? put with { Counters = put.Counters with { Count = new Fixed(counted) } }
+            : effect;
+
     bool EntryReplacements(GameObject obj, PlayerId controller, List<Effect> onEntry, bool tapped = false, bool ownOnly = false)
     {
         // 708.2: what enters face down (manifested, cloaked, a face-down spell resolving) has no text of its own: "this land enters
@@ -5011,7 +5018,9 @@ public sealed partial class Game
                     // "Enters prepared": the designation is recorded once it's on the battlefield.
                     if (enters.States?.Contains("Prepared") == true)
                         onEntry.Add(new BecomesAspect(new Self(), [new Term("Prepared", "PermanentDesignation")], Verb: "Becomes"));
-                    onEntry.AddRange(enters.With ?? []);
+                    // "Each other creature you control enters with an additional x +1/+1 counters on it, where x is the number of +1/+1
+                    // counters on this creature": "this creature" is the replacement's holder, counted as the other one enters.
+                    onEntry.AddRange((enters.With ?? []).Select(with => self ? with : CountedBy(with, source)));
                     return;
                 }
                 // "As this land enters, you may reveal an elf card from your hand. If you don't, this land enters tapped": the
