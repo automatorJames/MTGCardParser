@@ -668,6 +668,12 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         // Short of lands with none in hand, what finds one (Expedition Map, cast and then cracked) comes first; its worth too
         // shows only past the horizon.
         var landFinders = LandFinders(state, state.Priority, options);
+        // A loyalty ability that adds loyalty is all but always worth its once a turn, and a planeswalker's loyalty is worth
+        // little in rollouts: with one to use, passing isn't a candidate (Search cast Karn, the Great Creator and never used it).
+        var plusLoyalty = state.StackIsEmpty && state.Priority == state.ActivePlayer && state.IsMainPhase
+            && options.Any(x => x is ActivateAbility plus && state.Object(plus.Source) is { } walker && walker.Controller == state.Priority
+                && Characteristics.AbilitiesOf(state, walker).ElementAtOrDefault(plus.Index) is MTGRulesIR.Model.LoyaltyAbility { Change: MTGRulesIR.Model.Fixed { Value: > 0 } }
+                && !Heuristics.Restraint.Pointless(state, state.Priority, plus));
         // A castable haste creature (Reality Smasher) in Main1 with no instants or flash spells in hand to hold mana for
         // shouldn't pass Main1 only to cast the creature in Main2 and forfeit its hasty attack.
         // Responding to one's own permanent spell on the stack (Lightning Bolt in response to Young Pyromancer) forfeits
@@ -684,7 +690,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             // doesn't use (sacrifice this, {1}: add, mana by a count), whose mana is had only by activating them.
             if (_options.Prune && options[i] is ActivateAbility ability && PaidAutomatically(state, ability))
                 continue;
-            if ((landToPlay || lethalCombatPump || hasteInMain1 || lethalMainPump.Count > 0) && options[i] is PassPriority)
+            if ((landToPlay || lethalCombatPump || hasteInMain1 || lethalMainPump.Count > 0 || plusLoyalty) && options[i] is PassPriority)
                 continue;
             if (landFinders.Count > 0 && !landFinders.Contains(i))
                 continue;
