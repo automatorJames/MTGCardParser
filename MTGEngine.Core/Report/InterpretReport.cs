@@ -746,9 +746,9 @@ public static class InterpreterSupport
             EntersBattlefield enters when enters.States?.Any(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking" or Game.UnderAnOpponentsControl)) == true => $"EntersBattlefield.{enters.States.First(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking" or Game.UnderAnOpponentsControl))}",
             EntersBattlefield { Duration: not null } lasting when lasting is not { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }, Objects: ObjectSelector or Union } => "EntersBattlefield.Duration",
             ReplacementAbility { Effect: not (EntersBattlefield or AsEventHappens or Replacement) } replacement when Game.StatedShield(replacement.Effect) is null && !(replacement.Effect is LetVariable scaling && Game.StatedModifier(scaling)) => $"ReplacementAbility[{replacement.Effect.GetType().Name}]",
-            Replacement replacement when Game.DamageReplacement(replacement) is null && Game.ZoneReplacementOf(replacement) is null && Game.DamageModifier(replacement) is null && !Game.IsDrawReplacement(replacement) && !Game.IsStandingReplacement(replacement) && !Game.IsEnterControlReplacement(replacement) && !Game.IsStepSkipReplacement(replacement) => $"Replacement[{replacement.Would?.GetType().Name}{(replacement.Would is WouldHappen { What: var what } ? "." + what?.GetType().Name : "")}]",
+            Replacement replacement when !KeywordActions.IsScryAsDraw(replacement) && Game.DamageReplacement(replacement) is null && Game.ZoneReplacementOf(replacement) is null && Game.DamageModifier(replacement) is null && !Game.IsDrawReplacement(replacement) && !Game.IsStandingReplacement(replacement) && !Game.IsEnterControlReplacement(replacement) && !Game.IsStepSkipReplacement(replacement) => $"Replacement[{replacement.Would?.GetType().Name}{(replacement.Would is WouldHappen { What: var what } ? "." + what?.GetType().Name : "")}]",
             Replacement { Duration: { } duration } when !Keeps(duration) => $"Replacement.Duration[{Describe(duration)}]",
-            WouldHappen { What: not (DealDamage or Draw or GameOutcome or CounterSpell) } would => $"WouldHappen.{would.What?.GetType().Name}",
+            WouldHappen { What: not (DealDamage or Draw or GameOutcome or CounterSpell or KeywordAction { Actions: [{ Keyword: "Scry" }], Objects: null }) } would => $"WouldHappen.{would.What?.GetType().Name}",
             WouldHappen { What: Draw, Subject: not (null or PlayerSelector) } => "WouldHappen.Draw.Subject",
             Qualifier { Vocabulary: "DamageHistory", Quality: not ("DealtDamageThisWay" or "DealtDamageThisTurn" or "DealtDamageThisTurnByYou" or Resolver.LastToDamageYou) } history => $"Qualifier[DamageHistory.{history.Quality}]",
             ReplacementAbility { Effect: AsEventHappens { When: not ObjectEvent } } => "AsEventHappens.When",
@@ -1005,7 +1005,7 @@ public static class InterpreterSupport
             // Read by the legend rule (Game.LegendRule).
             LegendRuleOff => true,
             // Read as the action is taken (KeywordActions.Bonus).
-            KeywordActionBonus { Action: "Surveil" } => true,
+            KeywordActionBonus { Action: "Surveil" or "Scry" } => true,
             GainAbilitiesOf { Duration: null, Category: "Activated" or "Loyalty" or "Triggered" or Characteristics.ActivatedOnceEachTurn } => true,
             // "Has the power, toughness, and creature types of the last creature card exiled with it" (Characteristics.TakenFrom).
             HasCharacteristicsOf { From: ObjectSelector, Characteristics: { Count: > 0 } taken } when taken.All(x => x is "Power" or "Toughness" or "CreatureTypes") => true,

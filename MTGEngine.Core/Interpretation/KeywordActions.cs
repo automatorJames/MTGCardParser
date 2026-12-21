@@ -70,8 +70,13 @@ public static class KeywordActions
                 // Firebend: nothing beyond the event, for "whenever you firebend" (the firebending trigger's mana is its own step).
                 case "Firebend":
                     break;
+                // "If you would scry a number of cards, draw that many cards instead" (Eligeth, Crossroads Augur).
+                case "Scry" when ScriesAsDraws(game, ctx.Controller):
+                    game.Draw(ctx.Controller, amount + Bonus(game, ctx, "Scry"));
+                    break;
+                // "If you would scry a number of cards, scry that many cards plus one instead" (Kenessos, Priest of Thassa).
                 case "Scry":
-                    Scry(game, ctx.Controller, amount, toGraveyard: false);
+                    Scry(game, ctx.Controller, amount + Bonus(game, ctx, "Scry"), toGraveyard: false);
                     break;
                 // Airbend: exile it; while it's exiled, its owner may cast it for {2} rather than its mana cost.
                 case "Airbend" when action.Objects is { } airbent:
@@ -678,6 +683,15 @@ public static class KeywordActions
     }
 
     /// <summary>"You may look at an additional two cards each time you surveil": what the controller's permanents add to an action's amount.</summary>
+    /// <summary>"If you would scry a number of cards, draw that many cards instead": the replacement as a permanent states it.</summary>
+    public static bool IsScryAsDraw(Replacement replacement) =>
+        replacement is { Would: WouldHappen { Subject: PlayerSelector { Kind: PlayerKind.You }, What: KeywordAction { Actions: [{ Keyword: "Scry" }], Objects: null } },
+            Instead: Instead { Effect: Draw { Player: PlayerSelector { Kind: PlayerKind.You }, Count: Special { Kind: "ThatMany" } } } };
+
+    static bool ScriesAsDraws(Game game, PlayerId player) =>
+        game.State.Battlefield.Any(x => x.Controller == player
+            && Characteristics.AbilitiesOf(game.State, x).Any(a => a is ReplacementAbility { Effect: Replacement replacement } && IsScryAsDraw(replacement)));
+
     static int Bonus(Game game, EffectContext ctx, string action) =>
         Characteristics.ActiveStatics(game.State).Where(x => x.Source.Controller == ctx.Controller)
             .SelectMany(x => (x.Effect is Sequence sequence ? sequence.Steps : [x.Effect]).OfType<KeywordActionBonus>().Where(b => b.Action == action)
