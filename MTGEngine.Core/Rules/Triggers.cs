@@ -645,7 +645,8 @@ public static class Triggers
             }
 
             // "Whenever you cast or copy an instant or sorcery spell": the copy counts as the cast does.
-            case SpellCastEvent cast when evt is SpellCast || cast.OrCopy && evt is SpellCopied:
+            // "Whenever you copy a spell": the copy only.
+            case SpellCastEvent cast when evt is SpellCast && cast.CopyOnly != true || (cast.OrCopy || cast.CopyOnly == true) && evt is SpellCopied:
             {
                 var castItem = evt is SpellCast { Item: var wasCast } ? wasCast : ((SpellCopied)evt).Item;
                 var caster = cast.Caster switch

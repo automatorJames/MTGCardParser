@@ -198,7 +198,8 @@ public sealed partial class Lowerer
             new SpellCastEvent(
                 Player(g.Caster),
                 g.Narrowed is null ? LowerAs<Selector>(g.Spell, ctx) : Narrow(LowerAs<Selector>(g.Spell, ctx), Lower(g.Narrowed, ctx), ctx, g.Narrowed),
-                g.Verb == G.CastVerb.CastOrCopy));
+                g.Verb == G.CastVerb.CastOrCopy,
+                CopyOnly: g.Verb == G.CastVerb.Copy ? true : null));
         Rule<G.ExpendEvent>((g, ctx) => new NamedEvent(nameof(EventKind.Expend), new Fixed(g.Amount)));
         Rule<G.DayNightChanges>((g, ctx) => new NamedEvent(nameof(EventKind.DayNightChanged)));
         Rule<G.HauntTrigger>((g, ctx) =>
