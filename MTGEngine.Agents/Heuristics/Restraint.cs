@@ -800,6 +800,13 @@ public static class Restraint
             && (fighting.All(k => Characteristics.Of(state, source).HasKeyword(k.Keyword))
                 || state.Step is not (Step.DeclareAttackers or Step.DeclareBlockers) || !source.Attacking && source.Blocking is null))
             return true;
+        // A keyword for the turn at a target creature when each of its own it could give it to has it already (Heliod,
+        // Sun-Crowned's "another target creature gains lifelink until end of turn", activated three times at Elite Spellbinder).
+        if (effect is Pump { Objects: ObjectSelector { Quantifier: Quantifier.Target } aimed, Power: null, Toughness: null, Remove: false, Keywords: { Count: > 0 } given }
+            && given.All(k => k.Amount is null)
+            && state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && (!aimed.Other || x.Id != source.Id) && Characteristics.Of(state, x).IsCreature)
+                .All(x => given.All(k => Characteristics.Of(state, x).HasKeyword(k.Keyword))))
+            return true;
         // A pump for the turn with no creature it could reach in a fight (Mishra's Factory, animated and left home, tapped to
         // give an Assembly-Worker +1/+1 while only another creature attacks): the boost does nothing, and the creature is tapped.
         if (effect is Pump { Remove: false, Keywords: null or { Count: 0 }, Duration: not null } boost && (Sign(boost.Power) > 0 || Sign(boost.Toughness) > 0)

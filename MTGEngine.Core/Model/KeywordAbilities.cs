@@ -816,6 +816,9 @@ public static class KeywordAbilities
                 new ActionCost(new PutCounters(new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term("Creature", "CardType")], Controller: new Controlled(You))), new CounterSpec("-1/-1", blighted.Keyword.Amount))),
             KeywordCost { Keyword: { Keyword: "CollectEvidence", Amount: Fixed { Value: var evidence } } } => new ActionCost(new CollectEvidence(evidence)),
             ActionCost { Action: ExileFromGraveyardTotaling totaling } => new ActionCost(new CollectEvidence(totaling.Total, totaling.Filter, totaling.Measure)),
+            // "Ward—pay 7 life" (Sire of Seven Deaths): the cost paid, as itself, so its payer is asked "Pay 7 life" and knows
+            // the life it costs (the bot paid 7 at 8 life, asked only "pay cost").
+            ActionCost { Action: PayCost { Cost: PayLife inner, Player: null, PerEach: null, Plus: null, Times: null, More: null } } => inner,
             // Echo's upkeep payment: the echo cost itself.
             KeywordCost { Keyword: { Keyword: "Echo", Cost: { } echo } } => echo,
             // Waterbend {n}: paid in mana (tapping artifacts and creatures to help pay isn't offered yet, a narrower but legal payment).
