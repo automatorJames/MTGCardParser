@@ -382,4 +382,56 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         game.Emit(new ChoiceRecorded(revoker, "CardName", "Blastoderm"));
         Assert.Contains(game.LegalActions(P0).OfType<ActivateAbility>(), x => x.Source == tusker);
     }
+
+    // Batch 1024: Fable of the Mirror-Breaker returned to its owner's hand with chapter III on the stack was exiled from the hand
+    // and returned transformed; the card in the hand is a new object the ability can't find.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Fable_chapter_three_cant_find_the_saga_once_bounced(bool bounced)
+    {
+        var game = Start();
+        var fable = Put(game, Cards.Named("Fable of the Mirror-Breaker // Reflection of Kiki-Jiki"), P0, Zone.Battlefield);
+        Settle(game);
+        game.Emit(new CountersChanged(fable, "lore", 2));
+        game.CheckStateAndTriggers();
+        if (bounced)
+            game.MoveToZone(fable, Zone.Hand);
+        Settle(game);
+
+        var card = game.State.Object(fable);
+        Assert.Equal(bounced ? Zone.Hand : Zone.Battlefield, card.Zone);
+        Assert.Equal(!bounced, card.Transformed);
+    }
+
+    sealed class TargetsOpponent : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) =>
+            decision switch
+            {
+                ChooseTargets choose when choose.Candidates.Contains(TargetRef.Of(P1)) => new DecisionResponse(Targets: [TargetRef.Of(P1)]),
+                ChooseAction => DecisionResponse.Pass,
+                _ => new DecisionResponse(),
+            };
+    }
+
+    // Batch 1024: Sirocco discarded only the first of two blue instants the player didn't pay 4 life for.
+    [Fact]
+    public void Sirocco_discards_each_unpaid_blue_instant()
+    {
+        var game = Start(new TargetsOpponent());
+        Put(game, Cards.Basic("Mountain"), P0, Zone.Battlefield);
+        Put(game, Cards.Basic("Mountain"), P0, Zone.Battlefield);
+        var sirocco = Put(game, Cards.Named("Sirocco"), P0, Zone.Hand);
+        var pierces = new[] { Put(game, Cards.Named("Spell Pierce"), P1, Zone.Hand), Put(game, Cards.Named("Spell Pierce"), P1, Zone.Hand) };
+        var land = Put(game, Cards.Basic("Mountain"), P1, Zone.Hand);
+
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == sirocco), P0);
+        Settle(game);
+
+        Assert.All(pierces, x => Assert.Equal(Zone.Graveyard, game.State.Object(x).Zone));
+        // Negative case: what isn't a blue instant stays.
+        Assert.Equal(Zone.Hand, game.State.Object(land).Zone);
+        Assert.Equal(20, game.State.Player(P1).Life);
+    }
 }

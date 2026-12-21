@@ -1263,7 +1263,7 @@ public static class Interpreter
 
             case Exile exile:
             {
-                var objects = Resolver.ForEffect(exile.Objects, ctx).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj)).ToImmutableList();
+                var objects = Resolver.ForEffect(exile.Objects, ctx).Where(id => state.Object(id) is not { } obj || !MovedSinceTriggered(game, state, obj) && !SourceHidden(game, state, obj)).ToImmutableList();
                 var fromHand = objects.Where(id => state.Object(id) is { Zone: Zone.Hand }).ToImmutableHashSet();
                 foreach (var id in objects)
                     game.MoveToZone(id, Zone.Exile);
@@ -2263,7 +2263,7 @@ public static class Interpreter
             {
                 if (!Enum.TryParse<Zone>(change.To?.Zone, out var zone))
                     return Skipped(game, change, $"zone {change.To?.Zone}", ctx);
-                var objects = Resolver.ForEffect(change.Objects, ctx);
+                var objects = Resolver.ForEffect(change.Objects, ctx).Where(id => state.Object(id) is not { } obj || !SourceHidden(game, state, obj)).ToImmutableList();
                 var controller = change.UnderControlOf is null ? (PlayerId?)null : Resolver.Players(change.UnderControlOf, ctx).FirstOrDefault(ctx.Controller);
                 // "Into its owner's library just beneath the top x cards of that library, where x is …": x cards above it (beneath
                 // them all with fewer).
@@ -3702,6 +3702,18 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "For each blue instant card revealed this way, that player discards that card unless they pay 4 life" (Sirocco): "that
+            // card" is each in turn.
+            case ForEachOf { Count: CountOf { Of: ObjectSelector { Quantifier: Quantifier.Those } eachThose } } forEachThose
+                when eachThose.Filter?.Kinds is not [{ Value: nameof(ObjectKind.Player) }]
+                    && MTGRulesIR.Lowering.NodeWalker.Nodes(forEachThose.Effect).Any(n => n is ObjectSelector { Quantifier: Quantifier.Those, Filter: null or { Kinds: null or [] } })
+                    && !MTGRulesIR.Lowering.NodeWalker.Nodes(forEachThose.Effect).OfType<Reference>().Any(r => r.Binding is null):
+            {
+                foreach (var item in Resolver.Objects(eachThose, ctx).Select(TargetRef.Of).ToList())
+                    ctx = Execute(forEachThose.Effect, ctx with { Last = [item], Affected = [item] });
+                return ctx;
+            }
+
             case ForEachOf { Count: CountOf { Of: ObjectSelector each } } forEach when MTGRulesIR.Lowering.NodeWalker.Nodes(forEach.Effect).OfType<Reference>().Any(r => r.Binding is null || r.Binding == each.Binding):
             {
                 // "For each opponent, …": each player; otherwise each object.
@@ -4979,6 +4991,16 @@ public static class Interpreter
     static bool MovedSinceTriggered(Game game, GameState state, GameObject obj) =>
         state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem) is { Kind: StackKind.Triggered, Subject: { IsObject: true } about, SubjectZoneChanges: >= 0 and var then }
         && about.Object == obj.Id && obj.ZoneChangeCount != then && obj.Zone != Zone.Stack && !game.MovedWhileResolving(obj.Id);
+
+    /// <summary>
+    /// Whether <paramref name="obj"/> is the resolving trigger's source, since put into a hand or library: a new object there (rule
+    /// 400.7), which "exile this saga, then return it to the battlefield transformed" can't find (Fable of the Mirror-Breaker's
+    /// chapter III after Capsize returned it to its owner's hand).
+    /// </summary>
+    static bool SourceHidden(Game game, GameState state, GameObject obj) =>
+        obj.Zone is Zone.Hand or Zone.Library
+        && state.Stack.FirstOrDefault(x => x.Id == game.ResolvingItem) is { Kind: StackKind.Triggered, Source: { } source, SourceZoneChanges: >= 0 and var then }
+        && source == obj.Id && obj.ZoneChangeCount != then && !game.MovedWhileResolving(obj.Id);
 
     static EffectContext Skipped(Game game, IrNode node, string why, EffectContext ctx)
     {
