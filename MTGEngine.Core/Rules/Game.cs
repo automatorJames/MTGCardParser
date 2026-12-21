@@ -4235,17 +4235,49 @@ public sealed partial class Game
                             yield return trigger;
                     continue;
                 }
+                // "If a player drawing a card causes …" (Krang), "if you gaining life causes …" (Dr. Beverly Crusher): the player whose event it is.
+                if (more.Cause is PlayerSelector who)
+                {
+                    PlayerId? actor = (more.Event, evt) switch
+                    {
+                        ("Drawing", Drew drew) => drew.Player,
+                        ("GainingLife", LifeChanged { Delta: > 0 } gained) => gained.Player,
+                        _ => null,
+                    };
+                    if (actor is { } acting && Triggers.PlayerIs(who, acting, holder))
+                        foreach (var trigger in fromEvent)
+                            if (trigger.Delayed is null && trigger.Source.Zone == Zone.Battlefield && TriggersAgainFor(more.Source, trigger.Source, holder, after, ctx))
+                                yield return trigger;
+                    continue;
+                }
                 // The objects whose entering, dying or attacking this event is.
                 ImmutableList<ObjectId> causes = (more.Event, evt) switch
                 {
-                    ("Entering", ZoneMoved { To: Zone.Battlefield } entered) => [entered.Object],
+                    ("Entering" or "EnteringOrLeaving", ZoneMoved { To: Zone.Battlefield } entered) => [entered.Object],
                     ("Dying", ZoneMoved { From: Zone.Battlefield, To: Zone.Graveyard } died) => [died.Object],
+                    // "A legendary permanent or an artifact entering or leaving the battlefield" (Gandalf the White).
+                    ("EnteringOrLeaving", ZoneMoved { From: Zone.Battlefield } left) => [left.Object],
                     ("Attacking", AttackersDeclared attacked) => attacked.Attackers,
+                    // "A creature you control dealing combat damage to a player" (Felix Five-Boots): the source of that damage.
+                    ("DealingCombatDamageToAPlayer", DamageDealt { Combat: true, Target.IsPlayer: true, Source: { } dealer }) => [dealer],
+                    // "A creature you control being dealt damage" (Wayta, Trainer Prodigy): what was dealt it.
+                    ("BeingDealtDamage", DamageDealt { Target.IsObject: true, Amount: > 0 } dealt) => [dealt.Target.Object.Value],
+                    // "Turning a face-down permanent face up" (Panoptic Projektor).
+                    ("TurningFaceUp", TurnedFace { FaceDown: false } turned) => [turned.Object],
+                    // "You casting or copying an instant or sorcery spell" (Veyran, Voice of Duality): the spell.
+                    ("CastingOrCopying", SpellCast { Item.Spell: { } cast }) => [cast],
+                    ("CastingOrCopying", SpellCopied { Item.Spell: { } copy }) => [copy],
                     _ => [],
                 };
+                // "A legendary permanent or an artifact entering …" (Gandalf the White): either kind of cause.
+                bool CauseIs(Selector wanted, GameObject cause) => wanted switch
+                {
+                    ObjectSelector { Filter: var filter } => Filters.Matches(after, filter with { Zone = null }, cause with { Zone = Zone.Battlefield }, holder.Controller, holder.Id, ctx: ctx),
+                    Union { Conjunction: Connective.Or } either => either.Members.Any(x => CauseIs(x, cause)),
+                    _ => true,
+                };
                 bool Caused(ObjectId id) =>
-                    (after.Object(id) ?? after.LastKnownOf(id)) is { } cause
-                    && (more.Cause is not ObjectSelector { Filter: var wanted } || Filters.Matches(after, wanted with { Zone = null }, cause with { Zone = Zone.Battlefield }, holder.Controller, holder.Id, ctx: ctx));
+                    (after.Object(id) ?? after.LastKnownOf(id)) is { } cause && CauseIs(more.Cause, cause);
                 var caused = causes.Where(Caused).ToList();
                 if (caused.Count == 0)
                     continue;

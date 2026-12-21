@@ -321,8 +321,12 @@ public static class KeywordActions
                     if (tokens.Count == 0)
                         break;
                     var chosen = tokens.Count == 1 ? tokens[0] : game.Decide(new ChooseTargets(ctx.Controller, "Populate", tokens, 1, 1)).FirstOffered(tokens, tokens[0]);
+                    // "Populate. The token created this way gains haste" (Determined Iteration): the new token is what was affected.
                     if (chosen.IsObject && ctx.State.Object(chosen.Object.Value) is { } original)
-                        game.CreateCopyToken(original.Card, ctx.Controller);
+                    {
+                        var made = TargetRef.Of(game.CreateCopyToken(original.Card, ctx.Controller));
+                        ctx = ctx with { Last = [made], Affected = [made] };
+                    }
                     break;
                 }
                 case "Fateseal":

@@ -636,7 +636,7 @@ public static class InterpreterSupport
             ZoneRef zone when zone.Zone is null || zone.Zone.Split('/').Any(x => x != "OutsideTheGame" && !Enum.TryParse<Zone>(x, out _)) => $"ZoneRef.{zone.Zone}",
             ZoneRef { Position: not (null or "Top" or "Second" or "Third" or "Fourth" or "Fifth" or "SeventhFromTheTop" or "Bottom" or "TopOrBottom" or "SecondFromTheTopOrBottom" or Game.BeneathTheTopX) } zone => $"ZoneRef.Position.{zone.Position}",
             CastDuring during when !Conditions.CastDuringSupported(during.Phase) => $"CastDuring.{during.Phase}",
-            AdditionalTriggers { Event: not (null or "Entering" or "Dying" or "Attacking" or "DungeonRoom") } or AdditionalTriggers { Event: null, Cause: not null } => $"AdditionalTriggers.{((AdditionalTriggers)node).Event}",
+            AdditionalTriggers { Event: not (null or "Entering" or "Dying" or "Attacking" or "DungeonRoom" or "EnteringOrLeaving" or "DealingCombatDamageToAPlayer" or "BeingDealtDamage" or "TurningFaceUp" or "CastingOrCopying" or "Drawing" or "GainingLife") } or AdditionalTriggers { Event: null, Cause: not null } => $"AdditionalTriggers.{((AdditionalTriggers)node).Event}",
             PlayerCant cant when !Game.BarredActions.Contains(cant.Action) => $"PlayerCant.{cant.Action}",
             ExchangeZones zones when Interpreter.ExchangedZone(zones.First) is null || Interpreter.ExchangedZone(zones.Second) is null => "ExchangeZones.Zone",
             PlayerCant { Duration: not (null or ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }) } barredFor when !Game.WhileThisRemains(barredFor.Duration) => $"PlayerCant.Duration[{Describe(barredFor.Duration)}]",
@@ -746,7 +746,7 @@ public static class InterpreterSupport
             EntersBattlefield enters when enters.States?.Any(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking" or Game.UnderAnOpponentsControl)) == true => $"EntersBattlefield.{enters.States.First(x => x is not ("Tapped" or "Untapped" or "Escapes" or "Prepared" or "TappedAndAttacking" or Game.UnderAnOpponentsControl))}",
             EntersBattlefield { Duration: not null } lasting when lasting is not { Duration: ThisTurn or UntilPhase { Phase.Phase: "EndOfTurn" }, Objects: ObjectSelector or Union } => "EntersBattlefield.Duration",
             ReplacementAbility { Effect: not (EntersBattlefield or AsEventHappens or Replacement) } replacement when Game.StatedShield(replacement.Effect) is null && !(replacement.Effect is LetVariable scaling && Game.StatedModifier(scaling)) => $"ReplacementAbility[{replacement.Effect.GetType().Name}]",
-            Replacement replacement when !KeywordActions.IsScryAsDraw(replacement) && Game.DamageReplacement(replacement) is null && Game.ZoneReplacementOf(replacement) is null && Game.DamageModifier(replacement) is null && !Game.IsDrawReplacement(replacement) && !Game.IsStandingReplacement(replacement) && !Game.IsEnterControlReplacement(replacement) && !Game.IsStepSkipReplacement(replacement) => $"Replacement[{replacement.Would?.GetType().Name}{(replacement.Would is WouldHappen { What: var what } ? "." + what?.GetType().Name : "")}]",
+            Replacement replacement when !KeywordActions.IsScryAsDraw(replacement) && Game.DamageReplacement(replacement) is null && Game.ZoneReplacementOf(replacement) is null && Game.DamageModifier(replacement) is null && !Game.IsDrawReplacement(replacement) && !Game.IsStandingReplacement(replacement) && !Game.IsEnterControlReplacement(replacement) && !Game.IsStepSkipReplacement(replacement) && !Game.IsSelfEnterExile(replacement) => $"Replacement[{replacement.Would?.GetType().Name}{(replacement.Would is WouldHappen { What: var what } ? "." + what?.GetType().Name : "")}]",
             Replacement { Duration: { } duration } when !Keeps(duration) => $"Replacement.Duration[{Describe(duration)}]",
             WouldHappen { What: not (DealDamage or Draw or GameOutcome or CounterSpell or KeywordAction { Actions: [{ Keyword: "Scry" }], Objects: null }) } would => $"WouldHappen.{would.What?.GetType().Name}",
             WouldHappen { What: Draw, Subject: not (null or PlayerSelector) } => "WouldHappen.Draw.Subject",
@@ -954,7 +954,9 @@ public static class InterpreterSupport
             // "You may begin the game with it on the battlefield": read as the game starts (Game.OpeningHands).
             BeginGameOnBattlefield => true,
             // Panharmonicon: read as triggers go on the stack (Game.AdditionalTriggersFor).
-            AdditionalTriggers { Event: "Entering" or "Dying" or "Attacking" or "DungeonRoom", Cause: null or ObjectSelector, Source: null or ObjectSelector or Self or Union } => true,
+            AdditionalTriggers { Event: "Entering" or "Dying" or "Attacking" or "DungeonRoom" or "EnteringOrLeaving" or "DealingCombatDamageToAPlayer" or "BeingDealtDamage" or "TurningFaceUp" or "CastingOrCopying", Cause: null or ObjectSelector or Union { Conjunction: Connective.Or }, Source: null or ObjectSelector or Self or Union } => true,
+            // "If a player drawing a card causes …" (Krang), "if you gaining life causes …" (Dr. Beverly Crusher): a player's event.
+            AdditionalTriggers { Event: "Drawing" or "GainingLife", Cause: PlayerSelector { Kind: PlayerKind.You or PlayerKind.AnyPlayer or PlayerKind.AnyOpponent }, Source: null or ObjectSelector or Self or Union } => true,
             // "If a triggered ability of another elemental you control triggers, it triggers an additional time."
             AdditionalTriggers { Event: null, Cause: null, Source: null or Self or ObjectSelector or Union } => true,
             // "Players can't cycle cards": read where the action happens (Game.Barred).

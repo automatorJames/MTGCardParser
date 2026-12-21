@@ -548,6 +548,11 @@ public sealed partial class Game
     /// <summary>Where a move to <paramref name="zone"/> really goes, after the replacements that apply: one-shot ones for this object and static ones on permanents.</summary>
     Zone Redirect(GameObject obj, Zone zone, bool countered) => RedirectWith(obj, zone, countered).Zone;
 
+    /// <summary>"If this creature would enter and it wasn't cast or no mana was spent to cast it, exile it instead": a card's
+    /// replacement of its own entering, read from the entering card (RedirectWith).</summary>
+    public static bool IsSelfEnterExile(Replacement replacement) =>
+        replacement is { Would: ObjectEvent { Subject: Self, Events: ["EntersTheBattlefield" or "Enters"] }, Instead: Exile { Objects: Self }, Duration: null, NextTime: false };
+
     /// <summary>The creatures state-based actions are destroying together, as they were (Game.CheckStateBasedActions).</summary>
     List<GameObject> _diesTogether;
 
@@ -574,6 +579,14 @@ public sealed partial class Game
             Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, Judged(name), you, source, other)
             || name is "IsPutIntoAGraveyard" or "IsPutIntoAGraveyardFromAnywhere" && obj.Zone is Zone.Battlefield or Zone.Stack
                 && Filters.Matches(State, (filter ?? new ObjectFilter()) with { Zone = null }, obj with { Zone = Zone.Graveyard }, you, source, other);
+
+        // "If this creature would enter and it wasn't cast or no mana was spent to cast it, exile it instead" (Primeval Spawn):
+        // the entering card's own replacement, judged before it's on the battlefield.
+        if (zone == Zone.Battlefield && obj.Zone != Zone.Battlefield)
+            foreach (var own in obj.Card.Abilities.Select(CardDefinition.Unwrap).OfType<ReplacementAbility>())
+                if (own.Effect is Replacement { Would: ObjectEvent { While: var unless } } self && IsSelfEnterExile(self)
+                    && (unless is null || Conditions.Evaluate(unless, EffectContext.Snapshot(State, obj.Controller, obj.Id)) == true))
+                    return new Redirection(Zone.Exile);
 
         foreach (var replacement in State.ZoneReplacementList)
             if (replacement.To != zone && Fits(replacement.Event) && (replacement.Owner is null || replacement.Owner == obj.Owner)

@@ -136,7 +136,8 @@ public sealed partial class Lowerer
             new AssignsDamageAsThoughUnblocked(ctx.Subject ?? new Self(), g.Duration is null ? null : new ThisTurn(g.Duration.Period.ToString())));
         Rule<G.PlayerCantAct>((g, ctx) => new PlayerCant(ctx.Subject ?? Actor(ctx), g.Action.ToString(), g.Duration is null ? null : DurationOf(Lower(g.Duration, ctx))));
         Rule<G.TransformByFaceName>((g, ctx) => new Transform(new Self()));
-        Rule<G.AdditionalTrigger>((g, ctx) => new AdditionalTriggers(LowerAs<Selector>(g.Cause, ctx), g.Event.ToString(), LowerAs<Selector>(g.Source, ctx)));
+        Rule<G.AdditionalTrigger>((g, ctx) => new AdditionalTriggers(
+            g.Cause.GetResolvedValue() is G.WhichPlayer player ? Player(player) : LowerAs<Selector>(g.Cause, ctx), g.Event.ToString(), LowerAs<Selector>(g.Source, ctx)));
         Rule<G.CounterIncreaseReplacement>((g, ctx) =>
         {
             if (Lower(g.Counters, ctx) is not CounterSpec counters)
