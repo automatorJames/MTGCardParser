@@ -190,6 +190,8 @@ public sealed partial class Lowerer
                 (G.InCombatStatus.AttackingOrBlocking, null) => new QualifierChoice([Q(G.CombatState.Attacking), Q(G.CombatState.Blocking)]),
                 (G.InCombatStatus.Attacking, null) => new Qualifier(nameof(G.CombatState.Attacking), Vocabulary: nameof(G.CombatState)),
                 (G.InCombatStatus.Blocking, null) => new Qualifier(nameof(G.CombatState.Blocking), Vocabulary: nameof(G.CombatState)),
+                // "Target creature that's attacking alone".
+                (G.InCombatStatus.AttackingAlone, null) => new Qualifier(nameof(G.CombatState.AttackingAlone), Vocabulary: nameof(G.CombatState)),
                 (G.InCombatStatus.Attacking, _) => new InCombatWith(whom, nameof(CombatRelation.Attacking)),
                 (G.InCombatStatus.Blocking, _) => new InCombatWith(whom, nameof(CombatRelation.Blocking)),
                 _ => (IrNode)new OpaquePredicate(ctx.TextOf(g), nameof(G.ThatsInCombat)),
@@ -199,7 +201,9 @@ public sealed partial class Lowerer
             new CharacteristicBound(
                 [g.Characteristic.ToString()],
                 LowerAs<Quantity>(g.Count, ctx),
-                g.Comparison == G.Comparison.Less ? Comparison.LessOrEqual : Comparison.GreaterOrEqual));
+                // Without "or equal to" ("with power greater than the number of cards in your hand"), the strict comparison.
+                g.OrEqual != true ? g.Comparison == G.Comparison.Less ? Comparison.Less : Comparison.Greater
+                : g.Comparison == G.Comparison.Less ? Comparison.LessOrEqual : Comparison.GreaterOrEqual));
         Rule<G.WithName>((g, ctx) => new OfChosen(nameof(ChosenCharacteristic.Name)));
         Rule<G.WithChosenName>((g, ctx) => new OfChosen(nameof(ChosenCharacteristic.Name)));
         Rule<G.OrdinalSpellCast>((g, ctx) =>
