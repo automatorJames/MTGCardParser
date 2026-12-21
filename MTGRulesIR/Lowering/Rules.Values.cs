@@ -111,7 +111,7 @@ public sealed partial class Lowerer
 
         Rule<G.TapSymbol>((symbol, ctx) => symbol == G.TapSymbol.Tap ? new TapSelf() : new UntapSelf());
 
-        Rule<G.KeywordWithAmount>((g, ctx) => new KeywordInstance(g.Keyword.ToString(), QuantityOf(g.Amount)));
+        Rule<G.KeywordWithAmount>((g, ctx) => new KeywordInstance(g.Keyword.ToString(), QuantityOf(g.Amount), Parameter: g.Keyword == G.Keyword.Amass ? AmassedKind(ctx.TextOf(g)) : null));
         // "Devour food 3": devour sacrificing that kind rather than creatures (KeywordAbilities Devour reads the parameter).
         Rule<G.DevourKind>((g, ctx) => new KeywordInstance(nameof(G.Keyword.Devour), QuantityOf(g.Amount), Parameter: g.Devoured.ToString()));
 
@@ -125,6 +125,12 @@ public sealed partial class Lowerer
         Rule<G.CombatEncounter>((g, ctx) =>
             new CombatEncounterEvent(null, g.Encounter.ToString(), LowerAs<Selector>(g.Other, ctx)));
     }
+
+    /// <summary>"Amass orcs 2": the kind the army is also (KeywordActions reads it; with none it's a zombie).</summary>
+    static string AmassedKind(string text) =>
+        System.Text.RegularExpressions.Regex.Match(text ?? "", @"\bamass(?:es)?\s+(orcs|zombies|goblins)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } match
+            ? char.ToUpperInvariant(match.Groups[1].Value[0]) + match.Groups[1].Value[1..].ToLowerInvariant()
+            : null;
 
     /// <summary>The type a typecycling keyword searches for: "basic land" in "basic landcycling {1}", "sliver" in "slivercycling {3}".</summary>
     static string CycledType(string text) =>

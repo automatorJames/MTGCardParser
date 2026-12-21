@@ -59,7 +59,7 @@ public sealed partial class Lowerer
                 g.Which?.ToString(),
                 g.Dealt is null ? null : LowerAs<Selector>(g.Dealt.Source, ctx),
                 g.Turn switch { G.TurnSpan.ThisTurn => new ThisTurn(), G.TurnSpan.ThisCombat => new ThisTurn(nameof(G.TurnPeriod.Combat)), _ => null }));
-        Rule<G.KeywordActionAmount>((g, ctx) => new KeywordAction([new KeywordInstance(g.Action.ToString(), QuantityOf(g.Amount))]));
+        Rule<G.KeywordActionAmount>((g, ctx) => new KeywordAction([new KeywordInstance(g.Action.ToString(), QuantityOf(g.Amount), Parameter: g.Action == G.Keyword.Amass ? AmassedKind(ctx.TextOf(g)) : null)]));
         Rule<G.KeywordActionCost>((g, ctx) =>
             new KeywordCost(new KeywordInstance(g.Action.ToString(), Cost: g.Payment is null ? null : new PayMana(g.Payment.Items.Select(SymbolText).ToList()))));
         Rule<G.Behold>((g, ctx) => new KeywordAction([new KeywordInstance(nameof(KeywordWord.Behold))], Objects: LowerAs<Selector>(g.What, ctx)));
