@@ -161,6 +161,10 @@ public sealed partial class Lowerer
             new BecomesAspect(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind(ObjectKind.Copy)])), [new Term("Legendary", nameof(G.Supertype))], InAddition: false, Negated: true)));
         // "{4}: put this card from your hand onto the battlefield": an ability activated from the hand, moving the card itself.
         Rule<G.UrbanRetreatEffect>((g, ctx) => new ChangeZone(new Self(), new ZoneRef(nameof(Zone.Battlefield))));
+        // "Counter all other spells": every spell on the stack but this one.
+        Rule<G.SwiftSilenceRule>((g, ctx) => new CounterSpell(new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Spell), nameof(ObjectKind))]), Other: true)));
+        // "Switch each creature's power and toughness until end of turn".
+        Rule<G.MannichiTheFeveredDreamEffect>((g, ctx) => new SwitchStats(new ObjectSelector(Quantifier.Each, new ObjectFilter(Kinds: [new Term(nameof(G.CardType.Creature), nameof(G.CardType))])), new UntilPhase(new PhaseRef("EndOfTurn"))));
         // "Flip a coin until you lose a flip": "for each flip you won" the amount after it.
         Rule<G.MirrorMarchEffect>((g, ctx) => new FlipCoin(new PlayerSelector(PlayerKind.You), UntilLost: true));
         Rule<G.IfItTargets>((g, ctx) => new Targets(new Reference(null, "it"),
