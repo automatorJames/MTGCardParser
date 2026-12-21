@@ -10,5 +10,16 @@ public class PlayPermission : Glyph
 
     [Optional]
     public PlayVerb? Verb { get; set; }
-    public OneOf<ThisCreature, ThatCard, PlayableCards, PluralKind> What { get; set; }
+    public OneOf<ThisCreature, ThatCard, PlayableCards, PluralKind, PlayableLands> What { get; set; }
+}
+
+/// <summary>Lands restricted by a qualifier in a play permission.</summary>
+/// <exampledoc>Isu the Abominable</exampledoc>
+/// <examplecapture>snow lands</examplecapture>
+[Dependent]
+public class PlayableLands : Glyph
+{
+    public override Nib[] Nibs => [Prop(Qualifier), "lands"];
+
+    public TargetQualifier Qualifier { get; set; }
 }

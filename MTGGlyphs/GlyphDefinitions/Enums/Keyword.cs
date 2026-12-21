@@ -39,6 +39,8 @@ public enum Keyword
 
     Forestwalk,
 
+    Desertwalk,
+
     Lifelink,
 
     Protection,

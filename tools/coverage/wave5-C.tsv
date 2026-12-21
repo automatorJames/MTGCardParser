@@ -83,7 +83,6 @@ Thundermane Dragon	you may cast creature spells with power 4 or greater from the
 Noctis, Heir Apparent	warp-strike — {3}: exile noctis. return it to the battlefield under its owner's control tapped and attacking at the beginning of that player's next declare attackers step. it can't be blocked that combat.
 Welcome to . . . // Jurassic Park	each dinosaur card in your graveyard has escape. the escape cost is equal to the card's mana cost plus exile three other cards from your graveyard. (you may cast cards from your graveyard for their escape cost.)
 Mob Verdict	secret council — each player secretly votes for another player, then those votes are revealed. for each vote an opponent received, {this} deals 2 damage to that player and each creature that player controls. for each vote you received, draw a card.
-Isu the Abominable	you may play snow lands and cast snow spells from the top of your library.
 Carth the Lion	planeswalkers' loyalty abilities you activate cost an additional [+1] to activate.
 Saw in Half	destroy target creature. if that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness. round up each time.
 Revival Experiment	for each permanent type, return up to one card of that type from your graveyard to the battlefield. you lose 3 life for each card returned this way. exile {this}.
@@ -413,7 +412,6 @@ Fear of Sleep Paralysis	stun counters can't be removed from permanents your oppo
 Power Struggle	during each player's upkeep, that player exchanges control of random target artifact, creature or land he or she controls, for control of random target permanent of the same type that a random opponent controls.
 Evendo Brushrazer	during your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with this creature.
 Abstract Performance	exile the top four cards of your library in a face-down pile, then exile the top four cards of your library in a face-up pile. an opponent chooses one of those piles. put that pile into your graveyard. look at the cards in the other pile. you may cast a spell from among them without paying its mana cost. put the rest into your hand.
-Crystal Skull, Isu Spyglass	you may play historic lands and cast historic spells from the top of your library. (artifacts, legendaries, and sagas are historic.)
 Lethal Throwdown	destroy target creature or planeswalker. if the modified creature was sacrificed, draw a card.
 Shadow the Hedgehog	chaos control — each spell you cast has split second if mana from an artifact was spent to cast it. (as long as it's on the stack, players can't cast spells or activate abilities that aren't mana abilities.)
 Thromok the Insatiable	devour x, where x is the number of creatures devoured this way (as this creature enters, you may sacrifice any number of creatures. it enters with x +1/+1 counters on it for each of those creatures.)
@@ -440,8 +438,6 @@ Vault 101: Birthday Party	ii, iii — you may put an aura or equipment card from
 Illusion of Choice	you choose how each player votes this turn.
 Wurmquake	corrupted — create an x/x green phyrexian wurm creature token with trample and toxic 1, where x is the amount of mana spent to cast this spell. then for each opponent with three or more poison counters, you create another one of those tokens.
 Ent's Fury	put a +1/+1 counter on target creature you control if its power is 4 or greater. then that creature gets +1/+1 until end of turn and fights target creature you don't control.
-Hazezon, Shaper of Sand	desertwalk (this creature can't be blocked as long as defending player controls a desert.)
-Hazezon, Shaper of Sand	you may play desert lands from your graveyard.
 Marooned	enchanted permanent doesn't untap during its controller's untap step and can't be beamed up.
 The Eleventh Hour	iii — create a token that's a copy of target creature, except it's a legendary alien named prisoner zero.
 Teferi's Talent	enchanted planeswalker has "[−12]: you get an emblem with 'you may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.'"

@@ -34,7 +34,10 @@ def main(rules, prefix):
     excluded = 0
     for raw in open(rules, encoding="utf-8"):
         card = json.loads(raw)
-        if card.get("EngineClosed") or card["Name"] in PINNED:
+        if card.get("EngineClosed"):
+            continue
+        if card["Name"] in PINNED:
+            excluded += 1
             continue
         faces = [card["Lines"]] + ([card["Back"]["Lines"]] if card.get("Back") else [])
         blocked = [line["Text"] for lines in faces for line in lines if not line.get("EngineClosed")]

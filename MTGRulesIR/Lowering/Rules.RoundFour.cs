@@ -24,6 +24,8 @@ public sealed partial class Lowerer
         });
         Rule<G.PutThemBack>((g, ctx) =>
             new ChangeZone(new ObjectSelector(Quantifier.Those, new ObjectFilter(Kinds: [Kind("card")])), new ZoneRef("Library", Position: nameof(Position.Top), Order: nameof(G.LibraryOrder.AnyOrder))));
+        Rule<G.PlayableLands>((g, ctx) =>
+            new ObjectSelector(Quantifier.All, FilterOf(ctx, qualifiers: g.Qualifier) with { Kinds = [Kind(G.CardType.Land)] }));
         Rule<G.PlayPermission>((g, ctx) => new Playable(g.Verb?.ToString(), LowerAs<Selector>(g.What, ctx)));
         Rule<G.TopOfLibrary>((g, ctx) => new ZoneRef("Library", LowerAs<Selector>(g.Owner, ctx), "Top"));
         Rule<G.CardsInPlayersZone>((g, ctx) => new ObjectSelector(Quantifier.All, new ObjectFilter(Kinds: [Kind("card")], Zone: ZoneOf(g.Zone, ctx))));
