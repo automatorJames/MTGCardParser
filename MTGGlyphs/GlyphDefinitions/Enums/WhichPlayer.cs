@@ -46,6 +46,7 @@ public enum WhichPlayer
     [RegexPattern("attacking player", "the attacking player", "that attacking player")]
     AttackingPlayer,
 
-    [RegexPattern("enchanted player")]
+    // "Enchanted opponent creates a clue token" (an aura with enchant opponent): the player it's on.
+    [RegexPattern("enchanted player", "enchanted opponent")]
     EnchantedPlayer
 }

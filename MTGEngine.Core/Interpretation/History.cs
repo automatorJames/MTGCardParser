@@ -37,6 +37,7 @@ public static class History
         "Attacks", "Blocks", "Cast", "DidntDealCombatDamageToACreature", "WasntDealtDamage", "DidntEnter", "EnteredFromYourGraveyard", "EntersFromYourGraveyard", "EntersFromYourLibrary",
         "DealsCombatDamageToAnOpponent", "DealtCombatDamageToAPlayer", "IsPutIntoExile", "BlockedOrWasBlockedBy", "WasBlockedBy", "PutIntoZone", "PutIntoZoneFromTheBattlefield", "SourceDealtDamage", "CrewsAVehicle",
         "SaddlesAMount", "Countered", "Destroyed", "Sacrificed", "Exerted", "Regenerated", "SourceDealtDamageToYou", "CouldAttack", "WasDealtExcessDamage", "AttackedABattle",
+        "DidntAttackOrEnter",
     ];
 
     /// <summary>
@@ -371,6 +372,9 @@ public static class History
                     "Blocked" => events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "AttackedOrBlocked" => events.OfType<AttackersDeclared>().Sum(x => x.Attackers.Count(id => about(id, Zone.Battlefield))) + events.OfType<BlockersDeclared>().Sum(x => x.Blocks.Select(b => b.Blocker).Distinct().Count(id => about(id, Zone.Battlefield))),
                     "DidntAttack" => events.OfType<AttackersDeclared>().Any(x => x.Attackers.Any(id => about(id, Zone.Battlefield))) ? 0 : 1,
+                    // "Each creature you control that didn't attack or enter this turn": neither.
+                    "DidntAttackOrEnter" => events.OfType<AttackersDeclared>().Any(x => x.Attackers.Any(id => about(id, Zone.Battlefield)))
+                        || events.OfType<ZoneMoved>().Any(x => x.To == Zone.Battlefield && about(x.Object, Zone.Battlefield)) ? 0 : 1,
                     // "Any target that was dealt damage this turn" (Needle Drop): a player subject checks damage dealt to that player.
                     "WasDealtDamage" => objectEvent.Subject is null && ctx.Subject is { IsPlayer: true, Player: { } damagedPlayer }
                         ? events.OfType<DamageDealt>().Count(x => x.Target.IsPlayer && x.Target.Player == damagedPlayer)

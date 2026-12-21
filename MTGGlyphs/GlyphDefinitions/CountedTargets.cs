@@ -6,7 +6,7 @@
 [Dependent]
 public class CountedTargets : Glyph
 {
-    public override Nib[] Nibs => [Prop(UpTo), Prop(Count), Prop(Suffix), "target", Prop(Qualifiers), Prop(Kind), Prop(Controller), Prop(With), Prop(Sharing)];
+    public override Nib[] Nibs => [Prop(UpTo), Prop(Count), Prop(Suffix), "target", Prop(Qualifiers), Prop(Kind), Prop(Controller), Prop(With), Prop(Sharing), Prop(Happened)];
 
     [RegexPattern("up to")]
     public bool UpTo { get; set; }
@@ -25,4 +25,7 @@ public class CountedTargets : Glyph
     public WithQualifier With { get; set; }
     [Optional]
     public ShareAnAspect Sharing { get; set; }
+    /// <summary>"Any number of target creatures that entered this turn", "two target creatures that attacked this turn".</summary>
+    [Optional]
+    public OneOf<EnteredThisTurn, ThatDidThisTurn> Happened { get; set; }
 }

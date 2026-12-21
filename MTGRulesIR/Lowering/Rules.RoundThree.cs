@@ -187,7 +187,11 @@ public sealed partial class Lowerer
 
         // Conditions.
         Rule<G.PlayerDidThisTurn>((g, ctx) =>
-            new Happened(
+            // "If you've cast both a creature spell and a noncreature spell this turn": one of each.
+            g.What?.GetResolvedValue() is G.BothSpells both
+                ? (Condition)new And([.. new[] { both.First, both.Second }.Select(spell =>
+                    new Happened(new PlayerAction(LowerAs<Selector>(g.Player, ctx), g.Action.ToString(), LowerAs<Selector>(spell, ctx), g.FromHand), g.Turn.ToString()))])
+                : new Happened(
                 new PlayerAction(LowerAs<Selector>(g.Player, ctx), g.Action.ToString(), g.What is null ? null : LowerAs<Selector>(g.What, ctx), g.FromHand),
                 g.Turn.ToString()));
         Rule<G.PermanentDidThisTurn>((g, ctx) =>
@@ -206,7 +210,10 @@ public sealed partial class Lowerer
         });
         Rule<G.ControlsMoreThan>((g, ctx) =>
             new CompareControl(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanents, ctx), g.Bound.ToString(), LowerAs<Selector>(g.Compared, ctx)));
-        Rule<G.DevotionThreshold>((g, ctx) => new CompareCount(LowerAs<Quantity>(g.Devotion, ctx), Comparison.Less, QuantityOf(g.Threshold)));
+        // "Your devotion to white and black is less than seven", "… is seven or greater".
+        Rule<G.DevotionThreshold>((g, ctx) => g.LessThan == g.OrGreater
+            ? Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.DevotionThreshold))
+            : (IrNode)new CompareCount(LowerAs<Quantity>(g.Devotion, ctx), g.LessThan == true ? Comparison.Less : Comparison.GreaterOrEqual, QuantityOf(g.Threshold)));
         Rule<G.HandSizeCondition>((g, ctx) =>
             Lower(g.Size, ctx) switch
             {

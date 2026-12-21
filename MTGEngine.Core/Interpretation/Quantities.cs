@@ -223,6 +223,18 @@ public static class Quantities
                     && !(dying.Other && x.Object == ctx.Source)
                     && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
             }
+            // "For each creature you controlled that dealt combat damage to a player this turn" (Excess): each such source once, as it
+            // is or last was on the battlefield, under the controller named, those that have left since too.
+            case CountOf { Of: ObjectSelector { Filter: { Zone: null, With: { } with } dealers } }
+                when with.OfType<Satisfying>().FirstOrDefault(x => x.Condition is Happened { Span: "ThisTurn", Event: ObjectEvent { Subject: null, Events: ["DealtCombatDamageToAPlayer"], UnderControlOf: not null } }) is { } dealtCombat:
+            {
+                var under = Resolver.Players(((ObjectEvent)((Happened)dealtCombat.Condition).Event).UnderControlOf, ctx).ToHashSet();
+                var rest = dealers with { With = with.Where(x => !ReferenceEquals(x, dealtCombat)).ToList() };
+                return ctx.State.ThisTurnEventList.OfType<DamageDealt>().Where(x => x.Combat && x.Target.IsPlayer && x.Source is not null).Select(x => x.Source.Value).Distinct()
+                    .Count(id => (ctx.State.Object(id) is { Zone: Zone.Battlefield } live ? live : ctx.State.LastKnownOf(id) ?? ctx.State.Object(id)) is { } was
+                        && under.Contains(was.Controller)
+                        && Filters.Matches(ctx.State, rest, was with { Zone = Zone.Battlefield }, ctx.Controller, ctx.Source, ctx: ctx));
+            }
             // "The number of untapped lands they controlled at the beginning of this turn": the permanents as the turn began,
             // under whoever controlled them and tapped or not as they were then, of a kind as they are now or last were.
             case CountOf { Of: ObjectSelector { Filter: { Qualifiers: { } atStart } startFilter } } when atStart.Any(q => q is { Vocabulary: "History", Quality: "AtBeginningOfTurn" }):

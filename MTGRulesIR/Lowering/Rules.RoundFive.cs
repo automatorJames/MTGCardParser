@@ -86,7 +86,7 @@ public sealed partial class Lowerer
         Rule<G.ThatDidThisTurn>((g, ctx) =>
             new Satisfying(new Happened(
                 new ObjectEvent(null, [g.Event.ToString()],
-                    UnderControlOf: g.Detail?.GetResolvedValue() is G.UnderYourControl ? new PlayerSelector(PlayerKind.You) : null,
+                    UnderControlOf: g.Detail?.GetResolvedValue() is G.UnderYourControl || g.YouControlled == true ? new PlayerSelector(PlayerKind.You) : null,
                     Other: g.Detail?.GetResolvedValue() is G.CombatPartner partner ? LowerAs<Selector>(partner.Partner, ctx) : null),
                 nameof(G.TurnSpan.ThisTurn))));
         Rule<G.PlayableCards>((g, ctx) =>
