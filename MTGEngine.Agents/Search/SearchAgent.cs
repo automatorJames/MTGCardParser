@@ -709,7 +709,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         var landToPlay = (_options.Prune || _options.LandDrop) && !holdLand && options.Any(x => x is PlayLand && !Heuristics.Restraint.ReturnsOnlyItself(state, state.Priority, x));
         // A flash creature whose enters trigger answers a spell or ability ("counter target spell") wastes it cast on its
         // own turn with the stack empty: it waits for something to answer, or the end of the opponent's turn.
-        var holdAnswers = state.StackIsEmpty && state.Priority == state.ActivePlayer;
+        var holdAnswers = state.StackIsEmpty && state.Priority == state.ActivePlayer && !Heuristics.Restraint.SorcerySpeedOnly(state, state.Priority);
         var discarding = state.Step == Step.End && state.StackIsEmpty && state.Priority == state.ActivePlayer && state.Player(state.Priority).Hand.Count > 7
             && options.Any(x => x is CastSpell cast && state.Object(cast.Card)?.Zone == Zone.Hand);
         var lethalCombatPump = state.Step == Step.DeclareBlockers && state.StackIsEmpty && state.Priority == state.ActivePlayer && HasLethalCombatPump(state, state.Priority, options);

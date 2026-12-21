@@ -987,6 +987,12 @@ public static class ManaPayment
     public static ManaCost WayPaid(GameState state, PlayerId player, ManaCost cost, ManaPool pool) =>
         !cost.HasAlternatives ? cost : cost.WaysToPay().FirstOrDefault(way => (way.Life == 0 || CanPayLife(state, player, way.Life)) && pool.Pay(way.SnowAsGeneric) is not null);
 
+    /// <summary>The color a card's own ability needs spent to cast it ("unless {w} was spent to cast it"), and how much; none without.</summary>
+    static (Color? Color, int Amount) SpentWanted(CardDefinition card) =>
+        card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<ManaSpent>()
+            .Where(x => x is { For: Self, Color: { } named, Exactly: false, Amount: Fixed { Value: > 0 } } && Enum.TryParse<Color>(named, out _))
+            .Select(x => ((Color?)Enum.Parse<Color>(x.Color), ((Fixed)x.Amount).Value)).FirstOrDefault();
+
     /// <summary>The sources to tap, and the color each makes, to pay <paramref name="cost"/> together with the pool; null when it can't be paid.</summary>
     public static ImmutableList<(Source Source, Color? Color)> Plan(GameState state, PlayerId player, ManaCost cost, bool convoke = false, Purpose purpose = null, bool fromSources = false)
     {
@@ -994,6 +1000,16 @@ public static class ManaPayment
         // paid from untapped sources where they'll do.
         if (!fromSources && PaysFromSources(purpose) && Plan(state, player, cost, convoke, purpose, fromSources: true) is { } tapped)
             return tapped;
+        // "Sacrifice it unless {w} was spent to cast it" (Court Hussar): that color pays the generic where it can (Search paid
+        // {u}{r}{r} with a Plains untapped, and the Hussar was sacrificed).
+        if (purpose?.Spell is { } wanting && cost.Generic > 0 && SpentWanted(wanting.Card) is ({ } wantedColor, var wantedAmount)
+            && cost.Colored.GetValueOrDefault(wantedColor) < wantedAmount)
+        {
+            var extra = Math.Min(cost.Generic, wantedAmount - cost.Colored.GetValueOrDefault(wantedColor));
+            var strict = cost with { Generic = cost.Generic - extra, Colored = cost.Colored.SetItem(wantedColor, cost.Colored.GetValueOrDefault(wantedColor) + extra) };
+            if (Plan(state, player, strict, convoke, purpose, fromSources) is { } spent)
+                return spent;
+        }
         // {2/U}, {B/P}: each way the symbols may be taken, the colors first.
         if (cost.HasAlternatives)
             return cost.WaysToPay().Select(way => Plan(state, player, way, convoke, purpose, fromSources)).FirstOrDefault(x => x is not null);

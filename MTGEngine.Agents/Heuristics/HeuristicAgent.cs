@@ -204,7 +204,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
     bool CastsOnMainPhase(GameState state, PlayerId me, CardDefinition card) =>
         !(skipEmptyReanimation && NothingToReanimate(state, me, card)) && CardRoles.Of(card) switch
         {
-            Role.Permanent => !card.IsInstant && !CardRoles.AnswersTheStack(card),
+            Role.Permanent => !card.IsInstant && (!CardRoles.AnswersTheStack(card) || Restraint.SorcerySpeedOnly(state, me)),
             Role.Removal => WorthRemoving(state, me, CardRoles.Reach(card)),
             Role.Sweeper => Behind(state, me),
             Role.Counter or Role.Trick => false,

@@ -586,11 +586,21 @@ public static class Restraint
     }
 
     /// <summary>
+    /// Whether a standing rule lets the player cast spells only at sorcery speed or only in their own turn (Teferi, Time
+    /// Raveler's): an answer held for the opponent's turn can never be cast (Search held two Vensers, Shaper Savant, to the end).
+    /// </summary>
+    public static bool SorcerySpeedOnly(GameState state, PlayerId me) =>
+        Characteristics.ActiveStatics(state).Any(x => x.Effect is PlayOnlyWhen { Verb: "Cast", When: "SorcerySpeed" or "OwnTurn" } only
+            && Resolver.Players(state, only.Player, x.Source.Controller, x.Source.Id).Contains(me));
+
+    /// <summary>
     /// The mana to keep open on its own turn for a flash creature in hand that answers a spell (<see cref="CardRoles.AnswersTheStack"/>):
     /// the costliest of those the mana it could make now pays for; 0 with none.
     /// </summary>
     public static int OpenFor(GameState state, PlayerId me)
     {
+        if (SorcerySpeedOnly(state, me))
+            return 0;
         var mana = ManaAvailable(state, me);
         return state.Player(me).Hand.Select(state.Object).Where(x => x is not null && CardRoles.AnswersTheStack(x.Card))
             .Select(x => x.Card.ManaCost.ManaValue).Where(x => x <= mana).DefaultIfEmpty(0).Max();
