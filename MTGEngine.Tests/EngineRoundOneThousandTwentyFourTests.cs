@@ -1019,4 +1019,19 @@ public sealed class EngineRoundOneThousandTwentyFourTests
 
         Assert.Contains((bears, giant), MTGEngine.Agents.Search.CombatPlans.Sensible(game.State, P1));
     }
+
+    // Batch 1024: Search cast Drown in the Loch in destroy mode at its own mana value 0 token (a Shark, a Goblin Shaman), the
+    // opponent's creatures too costly for their graveyard.
+    [Fact]
+    public void Drown_in_the_loch_destroy_mode_is_dead_with_only_its_own_creature_small_enough()
+    {
+        var game = Start();
+        Put(game, Cards.Named("Serra Angel"), P1, Zone.Battlefield);
+        Put(game, Cards.Named("Ornithopter"), P0, Zone.Battlefield);
+        Put(game, Cards.Basic("Mountain"), P1, Zone.Graveyard);
+        var drown = Put(game, Cards.Named("Drown in the Loch"), P0, Zone.Hand);
+        var destroy = game.State.Object(drown).Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Destroy>().First();
+
+        Assert.True(MTGEngine.Agents.Heuristics.Restraint.DeadMode(game.State, P0, destroy, drown));
+    }
 }
