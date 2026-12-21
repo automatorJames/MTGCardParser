@@ -157,7 +157,25 @@ public static class Restraint
         && (Wasted(state, me, cast.Card, cast.Alternative == Game.CleaveCast && card.Cleaved is { } cleaved ? cleaved.Abilities.OfType<SpellAbility>() : card.Abilities.OfType<SpellAbility>())
             || EdictForNothing(state, me, card)
             || PacifismOnFreeSacrifice(state, me, cast.Card, card)
-            || CopyNextSpellForNothing(state, me, cast, card));
+            || CopyNextSpellForNothing(state, me, cast, card)
+            || GrantsTapForNothing(state, me, cast.Card, card));
+
+    /// <summary>
+    /// A spell that only gives a target creature a {T} ability for the turn ("until end of turn, target creature gains "{t}:
+    /// return target nonland permanent to its owner's hand"", Retraction Helix) with no creature of its own that could tap
+    /// for it this turn: Search cast it on Rona tapped, and on Rona the turn she entered.
+    /// </summary>
+    static bool GrantsTapForNothing(GameState state, PlayerId me, ObjectId source, CardDefinition card)
+    {
+        if (!(card.IsInstant || card.IsSorcery))
+            return false;
+        var effects = card.Abilities.OfType<SpellAbility>().Select(x => x.Effect is Lasting { Effect: var lasting } ? lasting : x.Effect).ToList();
+        if (effects.Count == 0 || !effects.All(e => e is GrantAbility { Objects: ObjectSelector { Quantifier: Quantifier.Target }, Ability: ActivatedAbility { Costs: var costs } } && costs.Any(c => c is TapSelf)))
+            return false;
+        return effects.Cast<GrantAbility>().All(grant => !state.Battlefield.Any(x => x.Controller == me && !x.Tapped
+            && Characteristics.Of(state, x) is { IsCreature: true } traits && (!x.EnteredThisTurn || traits.HasKeyword("Haste"))
+            && Filters.Matches(state, ((ObjectSelector)grant.Objects).Filter, x, me, source)));
+    }
 
     /// <summary>
     /// An instant or sorcery whose every effect is an opponent sacrificing permanents of a kind none of them controls
