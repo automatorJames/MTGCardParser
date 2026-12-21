@@ -31,6 +31,8 @@ public static class PredefinedTokens
         // An enchantment with "{2}, sacrifice this token: scry 1, then draw a card."
         ["Shard"] = """[{"$kind":"ActivatedAbility","Costs":[{"$kind":"PayMana","Symbols":["{2}"]},@SacrificeThis@],"Effect":{"$kind":"Sequence","Steps":[{"$kind":"KeywordAction","Actions":[{"Keyword":"Scry","Amount":{"$kind":"Fixed","Value":1}}]},{"$kind":"Draw","Player":@You@,"Count":{"$kind":"Fixed","Value":1}}]}}]""",
         // A land with "{t}: add {c}" and "{1}: this token becomes a 2/2 creature with all creature types until end of turn. It's still a land."
+        // An artifact with indestructible and "{t}: add {c}. This mana can't be spent to cast a nonartifact spell." (the keyword is KeywordsOf's).
+        ["Vibranium"] = """[{"$kind":"ActivatedAbility","Costs":[{"$kind":"TapSelf"}],"Effect":{"$kind":"AddMana","Options":[{"$kind":"ManaAmount","Symbols":["{c}"]}]}},{"$kind":"StaticAbility","Effect":{"$kind":"ManaRestriction","Rule":"NotFor","Uses":[{"Verb":"Cast","What":{"$kind":"ObjectSelector","Quantifier":"Any","Filter":{"Kinds":[{"Value":"Spell","Vocabulary":"ObjectKind"}],"Qualifiers":[{"Quality":"Artifact","Negated":true,"Vocabulary":"CardType"}]}}}]}}]""",
         ["Mutavault"] = """[{"$kind":"ActivatedAbility","Costs":[{"$kind":"TapSelf"}],"Effect":{"$kind":"AddMana","Options":[{"$kind":"ManaAmount","Symbols":["{c}"]}]}},{"$kind":"ActivatedAbility","Costs":[{"$kind":"PayMana","Symbols":["{1}"]}],"Effect":{"$kind":"Sequence","Steps":[{"$kind":"Animate","Objects":{"$kind":"Self"},"Power":{"$kind":"Fixed","Value":2},"Toughness":{"$kind":"Fixed","Value":2},"Types":["Creature"],"AllCreatureTypes":true,"InAddition":false,"Duration":{"$kind":"UntilPhase","Phase":{"Phase":"EndOfTurn","Next":false}},"Transforms":false},{"$kind":"StillOfKind","Kinds":["Land"]}]}}]""",
 
         // The roles: aura tokens with "enchant creature".
@@ -62,6 +64,7 @@ public static class PredefinedTokens
         ["Lander"] = ["{2}, {T}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle."],
         ["Mutagen"] = ["{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery."],
         ["Heartwood"] = ["{T}: Add {R} or {G}."],
+        ["Vibranium"] = ["{T}: Add {C}. This mana can't be spent to cast a nonartifact spell."],
         ["Shard"] = ["{2}, Sacrifice this token: Scry 1, then draw a card."],
         ["Mutavault"] = ["{T}: Add {C}.", "{1}: This token becomes a 2/2 creature with all creature types until end of turn. It's still a land."],
     };
@@ -95,6 +98,9 @@ public static class PredefinedTokens
 
     /// <summary>The token's name as printed: "Young Hero".</summary>
     public static string NameOf(string predefined) => predefined == "YoungHero" ? "Young Hero" : predefined;
+
+    /// <summary>The keywords of a token that is defined with some: vibranium is indestructible.</summary>
+    public static IReadOnlyList<KeywordInstance> KeywordsOf(string predefined) => predefined == "Vibranium" ? [new KeywordInstance("Indestructible")] : [];
 
     /// <summary>The colors of a token that is defined with some: heartwood is red and green.</summary>
     public static ImmutableHashSet<Color> ColorsOf(string predefined) => predefined == "Heartwood" ? [Color.Red, Color.Green] : [];

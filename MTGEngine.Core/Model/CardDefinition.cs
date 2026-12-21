@@ -199,6 +199,12 @@ public sealed record CardDefinition(
         abilities = KeywordAbilities.Expand(abilities, false).ToImmutableList();
         if (spec.Predefined is { } predefined && PredefinedAbilities(predefined) is { } given && abilities.Count == 0)
             abilities = given;
+        // "A vibranium token (it's an artifact with indestructible and …)": the keywords the token is defined with.
+        if (PredefinedTokens.KeywordsOf(spec.Predefined) is { Count: > 0 } builtIn)
+        {
+            keywords.AddRange(builtIn);
+            abilities = abilities.Add(new KeywordLine(builtIn));
+        }
 
         return new CardDefinition(
             name,
@@ -243,7 +249,7 @@ public sealed record CardDefinition(
                 case StaticAbility { Effect: GrantAbility grant } granting when MakesMana(grant.Ability):
                     list[i] = granting with { Effect = grant with { Ability = list[i] } };
                     continue;
-                case var before when MTGRulesIR.Lowering.NodeWalker.Nodes(before).OfType<TokenSpec>().Any(x => x.Predefined == "Powerstone"):
+                case var before when MTGRulesIR.Lowering.NodeWalker.Nodes(before).OfType<TokenSpec>().Any(x => x.Predefined is "Powerstone" or "Vibranium"):
                     break;
                 default:
                     continue;
@@ -1233,7 +1239,7 @@ public sealed record CardDefinition(
     static ImmutableHashSet<string> PredefinedTypes(string predefined) =>
         predefined switch
         {
-            "Treasure" or "Food" or "Clue" or "Blood" or "Powerstone" or "Gold" or "Map" or "Junk" or "Lander" or "Mutagen" or "Heartwood" => ["Artifact"],
+            "Treasure" or "Food" or "Clue" or "Blood" or "Powerstone" or "Gold" or "Map" or "Junk" or "Lander" or "Mutagen" or "Heartwood" or "Vibranium" => ["Artifact"],
             "Role" or "Shard" => ["Enchantment"],
             "Mutavault" => ["Land"],
             _ => ["Creature"],
