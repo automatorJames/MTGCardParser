@@ -645,7 +645,8 @@ public static class KeywordActions
                 {
                     var goaded = Resolver.ForEffect(goading, ctx).Where(id => game.State.Object(id) is { Zone: Zone.Battlefield }).ToImmutableList();
                     foreach (var id in goaded)
-                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, [], Interpreter.UntilNextTurnOf(ctx.Controller), Restrictions: ["MustAttack", "Goaded"])));
+                        // ("The token is goaded for the rest of the game": with no end.)
+                        game.Emit(new TemporaryEffectAdded(new TemporaryEffect(id, 0, 0, [], keyword.Parameter == "RestOfGame" ? null : Interpreter.UntilNextTurnOf(ctx.Controller), Restrictions: ["MustAttack", "Goaded"])));
                     if (goaded.Count > 0)
                         ctx = ctx with { Last = goaded.Select(TargetRef.Of).ToImmutableList(), Affected = goaded.Select(TargetRef.Of).ToImmutableList() };
                     break;

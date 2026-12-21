@@ -6,5 +6,10 @@
 [Dependent]
 public class IsGoaded : Glyph, IConjoinedPredicate, IPredicate
 {
-    public override Nib[] Nibs => ["is goaded"];
+    public override Nib[] Nibs => [Pattern("(is|are) goaded"), Prop(RestOfGame)];
+
+    /// <summary>"The token is goaded for the rest of the game", "the tokens are goaded for the rest of the game": goaded by this effect's controller, never ending.</summary>
+    [Optional]
+    [RegexPattern("for the rest of the game")]
+    public bool? RestOfGame { get; set; }
 }
