@@ -85,6 +85,20 @@ public static class CombatPlans
         return Distinct(plans.Select(x => x.Concat(free).ToImmutableHashSet()));
     }
 
+    /// <summary>
+    /// The most +1/+1 counters the attackers could still get from "sacrifice an artifact: put a +1/+1 counter on this
+    /// creature": their controller's artifacts other than the one growing (each sacrificed once).
+    /// </summary>
+    static int SacrificeGrowth(GameState state, IReadOnlyList<(GameObject Object, Characteristics Traits)> attackers)
+    {
+        var growers = attackers.Where(a => a.Traits.Abilities.OfType<ActivatedAbility>().Any(x => x is { Effect: PutCounters { Objects: Self, Counters.Kind: "+1/+1" } }
+            && x.Costs.OfType<ActionCost>().Any(c => c.Action is Sacrifice { Objects: ObjectSelector { Filter.Kinds: var kinds } } && kinds?.Any(k => k.Value == "Artifact") == true))).ToList();
+        if (growers.Count == 0)
+            return 0;
+        var owner = growers[0].Object.Controller;
+        return Math.Max(0, state.Battlefield.Count(x => x.Controller == owner && Characteristics.Of(state, x).Types.Contains("Artifact")) - 1);
+    }
+
     /// <summary>The poison counters a creature's combat damage to a player gives: infect's damage, plus toxic's counters.</summary>
     static int PoisonDealt(Characteristics traits)
     {
@@ -216,6 +230,9 @@ public static class CombatPlans
         // Kills the attacker, whatever happens to the blocker.
         var kill = Assign((a, b) => Kills(state, (b.Object, b.Traits), a)).ToImmutableList();
         var incoming = attackers.Sum(x => Math.Max(0, x.Traits.Power) * (x.Traits.HasKeyword("DoubleStrike") ? 2 : 1));
+        // And what an attacker can grow by after blocks, sacrificing its controller's other artifacts for +1/+1 counters
+        // (Arcbound Ravager: Search at 11 blocked the 1/1 Ravager, and the other grew to 7/7 beside Thought-Knot Seer's 4).
+        incoming += SacrificeGrowth(state, attackers);
         var chump = incoming >= state.Player(me).Life ? Assign((_, _) => true).ToImmutableList() : null;
         // Guarding a planeswalker of its own an attacker would kill: a blocker that keeps enough of the damage off it (Search
         // didn't block Treetop Village's 3 trample attacking Jace at 3 loyalty with its animated Faerie Conclave), added to

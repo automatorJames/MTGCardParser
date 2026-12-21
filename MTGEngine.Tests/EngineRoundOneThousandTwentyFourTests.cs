@@ -1062,4 +1062,26 @@ public sealed class EngineRoundOneThousandTwentyFourTests
         var hard = MTGEngine.Agents.Search.SearchAgent.HardCounter(game.State, prompt);
         Assert.Equal(onlyCounter ? 0 : null, hard);
     }
+
+    // Batch 1024: at 11 life Search blocked the 1/1 Arcbound Ravager; the other Ravager grew on sacrifices to 7/7 and, with
+    // Thought-Knot Seer's 4, killed it.
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(0, false)]
+    public void Bot_blocks_a_big_attacker_when_ravager_sacrifices_would_be_lethal(int otherArtifacts, bool chumps)
+    {
+        var game = Start();
+        game.Emit(new LifeChanged(P1, 11 - game.State.Player(P1).Life, "test"));
+        var blocker = Put(game, Cards.Named("Grizzly Bears"), P1, Zone.Battlefield);
+        var big = Put(game, Cards.Named("Arcbound Ravager"), P0, Zone.Battlefield);
+        game.Emit(new CountersChanged(big, "+1/+1", 3));
+        var small = Put(game, Cards.Named("Arcbound Ravager"), P0, Zone.Battlefield);
+        var seer = Put(game, Cards.Named("Thought-Knot Seer"), P0, Zone.Battlefield);
+        for (var n = 0; n < otherArtifacts; n++)
+            Put(game, Cards.Named("Sphere of Resistance"), P0, Zone.Battlefield);
+        game.Emit(new AttackersDeclared(P0, [big, small, seer]));
+
+        var blocks = MTGEngine.Agents.Search.CombatPlans.Sensible(game.State, P1);
+        Assert.Equal(chumps, blocks.Any(x => x.Blocker == blocker && x.Attacker != small));
+    }
 }
