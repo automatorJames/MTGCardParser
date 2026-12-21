@@ -471,6 +471,11 @@ public static class Resolver
                     matched = state.Objects.Values.Where(obj => Filters.Matches(state, those.Filter with { Zone = null }, obj, ctx.Controller, ctx.Source, ctx: ctx)).Select(x => x.Id).ToImmutableList();
                 return matched;
             }
+            // "Then put all cards revealed this way that weren't put onto the battlefield on the bottom of your library", "then
+            // that player puts the exiled cards that weren't cast this way on the bottom …" after revealing or exiling until a
+            // card: every card turned up that's still where that left it, the card it stopped at too when it wasn't taken.
+            case ObjectSelector { Quantifier: Quantifier.Rest, Filter: { } notTakenFilter } when NotTaken(notTakenFilter, ctx) is { } notTaken:
+                return notTaken;
             case ObjectSelector { Quantifier: Quantifier.Rest }:
                 return Leftovers(ctx);
             // "Attach an equipment that was attached to {this} to that creature" once this was sacrificed, "all equipment that
@@ -546,6 +551,19 @@ public static class Resolver
         (ctx.Rest ?? (ctx.Bindings?.TryGetValue("#rest", out var rest) == true ? rest : null) ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
 
     /// <summary>
+    /// "Then put all cards revealed this way that weren't put onto the battlefield on the bottom of your library", "then that
+    /// player puts the exiled cards that weren't cast this way on the bottom …" after revealing or exiling until a card: every
+    /// card turned up that's still where that left it, the card it stopped at too when it wasn't taken. Null when no reveal
+    /// until a card came before (then it's the rest as any other step left it).
+    /// </summary>
+    static ImmutableList<ObjectId> NotTaken(ObjectFilter filter, EffectContext ctx) =>
+        filter.Qualifiers?.Any(q => q is { Vocabulary: "LeftoverCards", Quality: "NotTaken" }) == true
+            && ctx.Bindings?.GetValueOrDefault(Interpreter.RevealedThisWay) is { Count: > 0 } turnedUp
+            ? turnedUp.Where(x => x.IsObject).Select(x => x.Object.Value).Distinct()
+                .Where(id => ctx.State.Object(id) is { Zone: Zone.Library or Zone.Exile }).ToImmutableList()
+            : null;
+
+    /// <summary>
     /// The objects a selector chooses among, when it names a pool rather than the game: "one of them" (among what a
     /// reference means), "the rest", "cards revealed this way" (what the last step affected). Null for none of those.
     /// </summary>
@@ -558,7 +576,7 @@ public static class Resolver
             && ctx.Bindings?.TryGetValue("#revealed", out var revealed) == true && revealed.Count > 0)
             return revealed.Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
         if (filter.Qualifiers?.Any(q => q.Vocabulary == "LeftoverCards") == true)
-            return Leftovers(ctx);
+            return NotTaken(filter, ctx) ?? Leftovers(ctx);
         // "The sacrificed creature", "the discarded card": what the costs took, else what the step before affected.
         if (filter.Qualifiers?.Any(q => q.Vocabulary == "ThisWayAction") == true)
             return ((ctx.Bindings?.TryGetValue("#cost", out var paid) == true && paid.Count > 0 ? paid : null) ?? ctx.Affected ?? ctx.Last ?? []).Where(x => x.IsObject).Select(x => x.Object.Value).ToImmutableList();
