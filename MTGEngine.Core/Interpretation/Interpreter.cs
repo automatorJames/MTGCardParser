@@ -2358,7 +2358,9 @@ public static class Interpreter
                     // (the back's enters triggers, not the front's, see it arrive).
                     var enterTransformed = zone == Zone.Battlefield && change.States?.Contains("Transformed") == true;
                     var turnedFirst = enterTransformed && arriving && game.Transform(id, toBack: true);
-                    game.MoveToZone(id, zone, under, change.Tapped, at, attachTo: attachTo, attachToPlayer: attachToPlayer);
+                    // "Return those cards to the battlefield … If a land enters this way, it enters tapped" (Silver Surfer, Cosmic Voyager).
+                    var tappedHere = change.Tapped || change.States?.Contains("LandsTapped") == true && obj.Card.IsLand;
+                    game.MoveToZone(id, zone, under, tappedHere, at, attachTo: attachTo, attachToPlayer: attachToPlayer);
                     // It enters as its back face: a planeswalker there with that face's loyalty.
                     if (enterTransformed && (turnedFirst || game.Transform(id, toBack: true))
                         && arriving && game.State.Object(id) is { Zone: Zone.Battlefield, Card: { IsPlaneswalker: true, Loyalty: { } loyalty } } turned && turned.CountersOf("loyalty") == 0)

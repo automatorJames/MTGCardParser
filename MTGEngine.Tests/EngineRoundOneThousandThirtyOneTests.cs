@@ -65,4 +65,38 @@ public sealed class EngineRoundOneThousandThirtyOneTests
 
         Assert.True(MTGEngine.Agents.Heuristics.Restraint.Pointless(game.State, P0, choose));
     }
+
+    sealed class TakesAll : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => decision switch
+        {
+            YesNo => new DecisionResponse(Yes: true),
+            ChooseTargets targets => DecisionResponse.Of(targets.Candidates.Take(targets.Max)),
+            _ => new DecisionResponse(),
+        };
+    }
+
+    // Sweep backlog row 4: Silver Surfer, Cosmic Voyager's "if a land enters this way, it enters tapped" was judged as the
+    // trigger resolved, before anything returned, and skipped.
+    [Fact]
+    public void Silver_surfers_blinked_lands_return_tapped_at_the_end_step()
+    {
+        var game = Start(new TakesAll());
+        var land = Put(game, Cards.Basic("Mountain"), P0, Zone.Battlefield);
+        var bears = Put(game, Cards.Named("Grizzly Bears"), P0, Zone.Battlefield);
+        var surfer = Put(game, Cards.Named("Silver Surfer, Cosmic Voyager"), P0, Zone.Hand);
+        var before = game.Log.Count;
+        game.MoveToZone(surfer, Zone.Battlefield);
+        Settle(game);
+        Assert.Equal(Zone.Exile, game.State.Object(land).Zone);
+        Assert.Equal(Zone.Exile, game.State.Object(bears).Zone);
+
+        game.Emit(new StepBegan(Step.End, P0));
+        Settle(game);
+
+        Assert.Equal(Zone.Battlefield, game.State.Object(land).Zone);
+        Assert.True(game.State.Object(land).Tapped);
+        Assert.False(game.State.Object(bears).Tapped);
+        Assert.DoesNotContain(game.Log.Skip(before), x => x is EffectSkipped);
+    }
 }
