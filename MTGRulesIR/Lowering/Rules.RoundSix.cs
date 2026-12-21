@@ -61,6 +61,8 @@ public sealed partial class Lowerer
             {
                 G.SkippedEvent skipped => new Skip(ctx.Subject, Event: skipped.ToString()),
                 G.NextTurns turns => new Skip(PlayerOf(turns.Whose), new PhaseRef("Turn", Next: true), Turns: QuantityOf(turns.Count)),
+                // "Target player skips all combat phases of their next turn."
+                G.AllCombatPhasesOfNextTurn all => new Skip(ctx.Subject, new PhaseRef("CombatPhase", Whose: PlayerOf(all.Whose), Next: true), Event: "AllCombatPhasesOfNextTurn"),
                 _ => PhaseRefOf(g.Step, ctx) is { } phase ? new Skip(ctx.Subject, phase) : Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.SkipNext)),
             });
         Rule<G.DealDamageAmount>((g, ctx) =>

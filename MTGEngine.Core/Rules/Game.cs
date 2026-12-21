@@ -37,6 +37,10 @@ public sealed partial class Game
 
     /// <summary>Turns each player will skip ("skip your next turn"), the next ones first.</summary>
     public Dictionary<PlayerId, int> TurnsToSkip { get; } = new();
+    /// <summary>"Skips all combat phases of their next turn": the turn number it was said in, until that player's next turn begins.</summary>
+    public Dictionary<PlayerId, int> CombatsSkippedAfter { get; } = new();
+    /// <summary>The turn whose combat phases are all skipped, by player (from <see cref="CombatsSkippedAfter"/>).</summary>
+    readonly Dictionary<PlayerId, int> _combatsSkippedIn = new();
     public bool LastOptionalTaken { get; set; }
 
     /// <summary>"That player may sacrifice a land. If the player does, they may copy this spell": who took up the last choice.</summary>
@@ -798,8 +802,15 @@ public sealed partial class Game
     {
         var active = State.ActivePlayer;
 
+        // "Skips all combat phases of their next turn": that player's first turn after it was said.
+        if (CombatsSkippedAfter.TryGetValue(active, out var saidIn) && State.Turn > saidIn)
+        {
+            CombatsSkippedAfter.Remove(active);
+            _combatsSkippedIn[active] = State.Turn;
+        }
         // "You skip your next untap step", or a permanent's "skip your draw step"; skipping combat skips all its steps.
-        if (State.SkipList.Contains((active, step)) || StaticallySkipped(active, step))
+        if (State.SkipList.Contains((active, step)) || StaticallySkipped(active, step)
+            || step == Step.BeginCombat && _combatsSkippedIn.GetValueOrDefault(active, -1) == State.Turn)
         {
             Emit(new StepSkipped(active, step));
             if (step == Step.BeginCombat)

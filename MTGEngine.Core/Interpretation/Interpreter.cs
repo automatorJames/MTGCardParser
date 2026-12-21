@@ -2998,6 +2998,14 @@ public static class Interpreter
                 return ctx;
             }
 
+            // "Target player skips all combat phases of their next turn": every combat of the next turn that player begins.
+            case Skip { Event: "AllCombatPhasesOfNextTurn" } skipCombats:
+            {
+                foreach (var player in skipCombats.Player is null ? [ctx.Controller] : Resolver.Players(skipCombats.Player, ctx))
+                    game.CombatsSkippedAfter[player] = state.Turn;
+                return ctx;
+            }
+
             // "That player skips that draw": the draw being replaced just doesn't happen (Game.ReplaceDraw).
             case Skip { Event: "ThatDraw" }:
                 return ctx;
