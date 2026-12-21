@@ -4119,7 +4119,9 @@ public sealed partial class Game
                         changed = true;
                         continue;
                     }
-                    Emit(new PlayerLost(player.Id, player.Life <= 0 ? "life" : player.Poison >= 10 ? "poison" : "empty library"));
+                    // (The loss that applies: at -34 life under Phyrexian Unlife, a draw from the empty library lost it, not life.)
+                    var forLife = player.Life <= 0 && !OutcomeBarred(player.Id, "Lose", forLife: true);
+                    Emit(new PlayerLost(player.Id, forLife ? "life" : player.Poison >= 10 ? "poison" : "empty library"));
                     changed = true;
                 }
 

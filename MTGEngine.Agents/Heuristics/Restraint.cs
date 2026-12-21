@@ -283,6 +283,50 @@ public static class Restraint
         && state.Battlefield.Any(x => x.Controller == me && x.Card.Name == card.Name && Characteristics.Of(state, x).Supertypes.Contains("Legendary"));
 
     /// <summary>
+    /// On the opponent's turn before blockers, a spell that leaves no mana for an instant in hand that answers the attack
+    /// (Settle the Wreckage's "exile all attacking creatures", or one that destroys or exiles attacking creatures), with the
+    /// opponent's creatures able to attack for a third of its life or more. Search cast Pull from Tomorrow in the opponent's
+    /// first main phase, tapped all five lands, held two Settles, and took 11.
+    /// </summary>
+    public static bool SpendsCombatAnswer(GameState state, PlayerId me, LegalAction action)
+    {
+        if (action is not CastSpell cast || state.Object(cast.Card) is not { Card: var card } || state.ActivePlayer == me
+            || state.Step is not (Step.Upkeep or Step.Draw or Step.Main1 or Step.BeginCombat or Step.DeclareAttackers))
+            return false;
+        static bool Answers(CardDefinition c) => c.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes)
+            .Any(n => n is Destroy or Exile && NodeWalker.Nodes(n).OfType<ObjectSelector>().Any(s => s.Filter?.Qualifiers?.Any(q => q is { Quality: "Attacking", Negated: false }) == true));
+        if (Answers(card))
+            return false;
+        var incoming = state.Battlefield.Where(x => x.Controller != me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } t && !t.Cant("Attack"))
+            .Sum(x => Math.Max(0, Characteristics.Of(state, x).Power));
+        if (incoming * 3 < state.Player(me).Life)
+            return false;
+        var answers = state.Player(me).Hand.Where(id => id != cast.Card).Select(state.Object)
+            .Where(x => x is not null && (x.Card.IsInstant || x.Card.Keywords.Contains("Flash")) && Answers(x.Card) && ManaPayment.CanPay(state, me, x.Card.ManaCost.WithX(0)))
+            .ToList();
+        var cost = (cast.Alternative == Game.BackFaceCast && card.Back is not null ? card.Back : card).ManaCost.WithX(0);
+        return answers.Count > 0 && !answers.Any(x => ManaPayment.CanPay(state, me, cost.Plus(x.Card.ManaCost.WithX(0))));
+    }
+
+    /// <summary>
+    /// The damage the opponent's creatures would deal <paramref name="me"/> attacking now: their power, less the biggest
+    /// each of its untapped creatures could block (a flier only by a flier or one with reach).
+    /// </summary>
+    public static int Incoming(GameState state, PlayerId me)
+    {
+        var attackers = state.Battlefield.Where(x => x.Controller != me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } t && !t.Cant("Attack") && t.Power > 0)
+            .Select(x => (Obj: x, Traits: Characteristics.Of(state, x))).OrderByDescending(x => x.Traits.Power).ToList();
+        foreach (var blocker in state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } b && !b.Cant("Block")))
+        {
+            var blocks = Characteristics.Of(state, blocker);
+            var stopped = attackers.FirstOrDefault(a => !a.Traits.HasKeyword("Flying") || blocks.HasKeyword("Flying") || blocks.HasKeyword("Reach"));
+            if (stopped.Obj is not null)
+                attackers.Remove(stopped);
+        }
+        return attackers.Sum(a => a.Traits.Power);
+    }
+
+    /// <summary>
     /// A spell cast at sorcery speed that leaves no mana for an instant in hand whose life gain would survive the opponent's
     /// next attack, when that attack is otherwise lethal (Search cast Gerrard's Verdict at 3 life with Caves of Koilos, its
     /// only white source, and couldn't cast Dromar's Charm's 5 life against a lethal Griselbrand).
@@ -298,16 +342,7 @@ public static class Restraint
         if (FixedGain(card) > 0)
             return false;
         var life = state.Player(me).Life;
-        var attackers = state.Battlefield.Where(x => x.Controller != me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } t && !t.Cant("Attack") && t.Power > 0)
-            .Select(x => (Obj: x, Traits: Characteristics.Of(state, x))).OrderByDescending(x => x.Traits.Power).ToList();
-        foreach (var blocker in state.Battlefield.Where(x => x.Controller == me && !x.PhasedOut && Characteristics.Of(state, x) is { IsCreature: true } b && !b.Cant("Block")))
-        {
-            var blocks = Characteristics.Of(state, blocker);
-            var stopped = attackers.FirstOrDefault(a => !a.Traits.HasKeyword("Flying") || blocks.HasKeyword("Flying") || blocks.HasKeyword("Reach"));
-            if (stopped.Obj is not null)
-                attackers.Remove(stopped);
-        }
-        var incoming = attackers.Sum(a => a.Traits.Power);
+        var incoming = Incoming(state, me);
         if (incoming < life)
             return false;
         var cost = card.ManaCost;

@@ -228,6 +228,13 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             best = prior;
             Stats.PriorChoices++;
         }
+        // Every plan scored a loss, its own main phase, the opponent's next attack lethal: the plan that leaves the least of that
+        // attack to take, as the board stands after it (Search at 7 life against five 2/2 fliers cast a morph and kept Vindicate
+        // and Swords to Plowshares, all its plans at 0%).
+        if (_means.Count > 1 && _means.Max(x => x.Mean) <= 0.02 && state.ActivePlayer == action.Player && state.IsMainPhase && state.StackIsEmpty
+            && Heuristics.Restraint.Incoming(state, action.Player) >= state.Player(action.Player).Life
+            && LeastIncoming(game, action, plans, best) is { } holding)
+            best = holding;
         // Its own first main phase: a permanent that does nothing for this combat (a creature without haste) waits for the
         // second main phase when the rollouts score passing level with casting it, keeping the mana up through combat for
         // a trick or the look of one and showing the opponent nothing before blocks (Patched Plaything cast before attacking
@@ -405,13 +412,23 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
 
     /// <summary>
     /// Whether the plan's spell or ability, with no one doing anything else, leaves every opponent lost by the end of the
-    /// turn. Looked at only when an opponent is on 10 life or less.
+    /// turn. Looked at only when an opponent is on 10 life or less, or the card says "you win the game" (Thassa's Oracle with
+    /// an empty library: Search passed, cast Angel's Grace, and discarded both Oracles).
     /// </summary>
     static bool WinsNow(Game game, ChooseAction choose, Plan plan)
     {
         var me = choose.Player;
-        if (choose.Options[plan.Action] is not (CastSpell or ActivateAbility) || plan.Attackers is not null || plan.Blocks is not null
-            || !game.State.Players.Any(p => p.Id != me && !p.Lost && p.Life <= 10))
+        if (choose.Options[plan.Action] is not (CastSpell or ActivateAbility) || plan.Attackers is not null || plan.Blocks is not null)
+            return false;
+        var wins = choose.Options[plan.Action] switch
+        {
+            CastSpell cast when CastFace(game.State, cast) is { } face => face.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes),
+            ActivateAbility activate when game.State.Object(activate.Source) is { } source && Characteristics.AbilitiesOf(game.State, source).ElementAtOrDefault(activate.Index) is { } ability
+                => MTGRulesIR.Lowering.NodeWalker.Nodes(ability),
+            _ => [],
+        };
+        if (!game.State.Players.Any(p => p.Id != me && !p.Lost && p.Life <= 10)
+            && !wins.Any(n => n is MTGRulesIR.Model.GameOutcome { Result: "Win", Cant: false, Player: MTGRulesIR.Model.PlayerSelector { Kind: MTGRulesIR.Model.PlayerKind.You } }))
             return false;
         var agents = game.State.Players.Select(p => p.Id == me ? new Forced(plan, game.State.Turn, new PassiveAgent()) : (IDecisionMaker)new PassiveAgent()).ToList();
         try
@@ -424,6 +441,32 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Of the plans, the one after which (played out to the end of this turn with no one doing anything else) the opponent's
+    /// next attack leaves the most life, when that's more than <paramref name="best"/> leaves; null otherwise.
+    /// </summary>
+    static Plan LeastIncoming(Game game, ChooseAction choose, List<Plan> plans, Plan best)
+    {
+        var me = choose.Player;
+        int? Left(Plan plan)
+        {
+            var agents = game.State.Players.Select(p => p.Id == me ? new Forced(plan, game.State.Turn, new PassiveAgent()) : (IDecisionMaker)new PassiveAgent()).ToList();
+            try
+            {
+                var copy = game.Copy(agents, seed: 0);
+                copy.Continue(maxTurns: int.MaxValue, throughTurn: game.State.Turn);
+                return copy.State.Player(me).Lost ? null : copy.State.Player(me).Life - Heuristics.Restraint.Incoming(copy.State, me);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+        var floor = Left(best) ?? int.MinValue;
+        var scored = plans.Where(p => p.Attackers is null && p.Blocks is null).Select(p => (Plan: p, Left: Left(p))).Where(x => x.Left is not null).ToList();
+        return scored.Count > 0 && scored.MaxBy(x => x.Left.Value) is var most && most.Left > floor ? most.Plan : null;
     }
 
     /// <summary>Starts the action on a copy (with the mode, if given) and runs it to its first target or mode prompt; null if the copy failed.</summary>
@@ -710,7 +753,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
             if (Heuristics.Restraint.RitualForNothing(state, state.Priority, options[i]) || Heuristics.Restraint.SacrificesForLife(state, state.Priority, options[i])
                 || Heuristics.Restraint.FindsNothing(state, state.Priority, options[i]) || Heuristics.Restraint.ExpiresUnused(state, state.Priority, options[i])
                 || Heuristics.Restraint.ReturnsOnlyItself(state, state.Priority, options[i]) || Heuristics.Restraint.SpellWasted(state, state.Priority, options[i])
-                || Heuristics.Restraint.SpendsLifeSaver(state, state.Priority, options[i]))
+                || Heuristics.Restraint.SpendsLifeSaver(state, state.Priority, options[i]) || Heuristics.Restraint.SpendsCombatAnswer(state, state.Priority, options[i]))
                 continue;
             // A card it would discard at cleanup is better cast: at its own end step with more cards than it may keep, passing isn't a candidate when a spell is.
             if (discarding && options[i] is PassPriority)
