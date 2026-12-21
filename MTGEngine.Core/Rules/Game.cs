@@ -1253,13 +1253,32 @@ public sealed partial class Game
 
     /// <summary>Whether <paramref name="player"/> may cast <paramref name="card"/> as though it had flash ("you may cast creature spells as though they had flash").</summary>
     bool AsThoughFlash(PlayerId player, GameObject card) =>
-        RestrictionsOn(player).Any(x => x.Verb == "Flash"
+        RestrictionsOn(player).Any(x => x.Verb == "Flash" && !NextSpellsSpent(x, player)
             && (x.What is not ObjectSelector { Filter: var filter }
                 || Filters.Matches(State, filter with { Zone = null }, card with { Zone = Zone.Stack, Controller = player }, x.Controller, x.Source)
                 || (filter.Kinds?.Any(k => k.Value == nameof(ObjectKind.Card)) ?? false) && Filters.Matches(State, filter with { Zone = null }, card, x.Controller, x.Source)))
         // "As long as you control a green or blue permanent, you may cast this spell as though it had flash": the card's own rule, under its condition.
         || card.Card.Abilities.Any(a => a is StaticAbility { Effect: CastAsThoughFlash { Spells: null or Self, Extra: null }, While: { } condition }
             && Conditions.Evaluate(condition, new EffectContext(this, player, card.Id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance))) == true);
+
+    /// <summary>
+    /// "The next sorcery spell you cast this turn can be cast as though it had flash" (Quicken, Savage Summoning): a permission
+    /// for a counted number of spells is used up once that many spells it fits have been cast since it was given, whether or
+    /// not they needed it.
+    /// </summary>
+    bool NextSpellsSpent(PlayRestriction restriction, PlayerId player)
+    {
+        if (restriction.What is not ObjectSelector { Count: Fixed { Value: var next }, Filter: var filter })
+            return false;
+        var events = State.ThisTurnEventList;
+        var given = events.FindLastIndex(x => x is PlayRestricted { Restriction: var made } && (ReferenceEquals(made, restriction) || made == restriction));
+        if (given < 0)
+            return false;
+        var cast = events.Skip(given + 1).OfType<SpellCast>().Count(x => x.Item.Controller == player && x.Item.Spell is { } spellId
+            && (State.Object(spellId) ?? State.LastKnownOf(spellId)) is { } spell
+            && Filters.Matches(State, filter with { Zone = null }, spell with { Zone = Zone.Stack, Controller = player }, restriction.Controller, restriction.Source));
+        return cast >= next;
+    }
 
     /// <summary>Whether a restriction forbids <paramref name="player"/> casting (or playing, for a land) <paramref name="card"/> now.</summary>
     bool Forbidden(PlayerId player, GameObject card)

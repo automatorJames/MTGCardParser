@@ -456,8 +456,9 @@ public sealed partial class Game
         if (!card.IsPermanentCard)
             foreach (var spellEffect in spellEffects)
             {
-                // "You may cast this spell as though it had flash …" is read as the spell is cast, not as it resolves.
-                if (spellEffect is Optional { Effect: CastAsThoughFlash } or CastAsThoughFlash)
+                // "You may cast this spell as though it had flash …" is read as the spell is cast, not as it resolves ("the next sorcery
+                // spell you cast this turn can be cast as though it had flash", Quicken, is what the spell does).
+                if (spellEffect is Optional { Effect: CastAsThoughFlash { Spells: null or Self } } or CastAsThoughFlash { Spells: null or Self })
                     continue;
                 if (Specialize(spellEffect, options) is not { } specialized)
                     continue;
