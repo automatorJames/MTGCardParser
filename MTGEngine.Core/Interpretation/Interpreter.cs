@@ -836,9 +836,17 @@ public static class Interpreter
                 var named = attacksThis && ctx.Source is { } named0 && state.Object(named0) is { Zone: Zone.Battlefield } walker ? walker : null;
                 if (attacksThis && named is null)
                     return ctx;
-                var attacksYou = actions.Contains("AttackYou");
+                // "Attacks target opponent this turn if able": name the chosen player, even if the attacker
+                // currently belongs to them. Combat enforces the requirement only for a legal defender.
+                PlayerId? requiredPlayer = actions.Contains("AttackYou") ? ctx.Controller : null;
+                if (must.Defender is { } defender)
+                {
+                    if (Resolver.Players(defender, ctx) is not [var chosenDefender])
+                        return ctx;
+                    requiredPlayer = chosenDefender;
+                }
                 // "Creatures that player controls", "each creature": a rule on the players, so the creatures they control later are held to it too (611.2c).
-                if (!attacksYou && must.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter: { Kinds: [{ Value: "Creature" }], Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Zone: null, Controller: null or { Relation: "Control", Negated: false, Player: not null } } } everyone)
+                if (requiredPlayer is null && must.Objects is ObjectSelector { Quantifier: Quantifier.All or Quantifier.Each, Filter: { Kinds: [{ Value: "Creature" }], Qualifiers: null or { Count: 0 }, With: null or { Count: 0 }, Zone: null, Controller: null or { Relation: "Control", Negated: false, Player: not null } } } everyone)
                 {
                     var rule = attacksThis ? $"{Game.MustAttackRule}:{named.Id.Value}:{named.ZoneChangeCount}" : Game.MustAttackRule;
                     foreach (var player in everyone.Filter.Controller is { } whose ? Resolver.Players(whose.Player, ctx) : [.. state.PlayersInGame])
@@ -855,7 +863,7 @@ public static class Interpreter
                     // "attacks you": naming the player, the rule's controller.
                     game.Emit(new TemporaryEffectAdded(attacksThis
                         ? temporary with { CombatRules = [new CombatRule(Game.MustAttackSource, null, null, null, null, named.Id, ctx.Controller)], WhileSource = named.Id, WhileSourceZoneChanges = named.ZoneChangeCount }
-                        : attacksYou ? temporary with { CombatRules = [new CombatRule(Game.MustAttackController, null, null, null, null, ctx.Source ?? default, ctx.Controller)] }
+                        : requiredPlayer is { } playerToAttack ? temporary with { CombatRules = [new CombatRule(Game.MustAttackController, null, null, null, null, ctx.Source ?? default, playerToAttack)] }
                         : temporary with { Restrictions = ["MustAttack"] }));
                 }
                 return held.Count > 0 ? ctx with { Last = held.Select(TargetRef.Of).ToImmutableList() } : ctx;
@@ -3637,7 +3645,7 @@ public static class Interpreter
             }
 
             // "Attacks {this} this turn if able", "attacks you this turn if able": as for a time, until the end of the turn.
-            case MustCombat { Actions: var named } namedMust when named.Contains("AttackThis") || named.Contains("AttackYou"):
+            case MustCombat { Actions: var named } namedMust when namedMust.Defender is not null || named.Contains("AttackThis") || named.Contains("AttackYou"):
                 return Execute(new Lasting(namedMust, new ThisTurn()), ctx);
 
             case MustCombat must:

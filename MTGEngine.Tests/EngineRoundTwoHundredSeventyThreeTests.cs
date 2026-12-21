@@ -459,6 +459,52 @@ public sealed class EngineRoundTwoHundredSeventyThreeTests
     }
 
     [Fact]
+    public void DulcetSirensRequiresTheTargetedPlayerInsteadOfTheirPlaneswalker()
+    {
+        var us = new Script { When = state => UpkeepOf(state, P0) };
+        var game = Started(us, new Script());
+        Put(game, Cards.Basic("Island"), 0);
+        us.Activate = Put(game, Cards.Named("Dulcet Sirens"), 0);
+        var bear = Put(game, Bear(), 0);
+        var walker = Put(game, Walker(5), 1);
+        us.Picks = [bear];
+        us.AttackAt = [(bear, TargetRef.Of(walker))];
+
+        game.PlayTurn(P0);
+
+        Assert.Equal(TargetRef.Of(P1), Declared(game)[bear]);
+        Assert.Equal(5, Loyalty(game, walker));
+    }
+
+    [Fact]
+    public void DulcetSirensNeedsALegalOpponentAsWellAsACreature()
+    {
+        var game = Started(new Script(), new Script());
+        Put(game, Cards.Basic("Island"), 0);
+        var sirens = Put(game, Cards.Named("Dulcet Sirens"), 0);
+        Put(game, Bear(), 0);
+        Assert.Contains(game.LegalActions(P0), a => a is ActivateAbility ability && ability.Source == sirens);
+        Put(game, Cards.Named("Leyline of Sanctity"), 1);
+        Assert.DoesNotContain(game.LegalActions(P0), a => a is ActivateAbility ability && ability.Source == sirens);
+    }
+
+    [Fact]
+    public void DulcetSirensDoesNotForceACreatureToAttackItsOwnController()
+    {
+        var them = new Script { When = state => UpkeepOf(state, P0) };
+        var game = Started(new Script(), them);
+        Put(game, Cards.Basic("Island"), 1);
+        them.Activate = Put(game, Cards.Named("Dulcet Sirens"), 1);
+        var bear = Put(game, Bear(), 0);
+        them.Picks = [bear];
+
+        game.PlayTurn(P0);
+
+        Assert.True(game.State.Object(them.Activate.Value).Tapped);
+        Assert.DoesNotContain(bear, Declared(game).Keys);
+    }
+
+    [Fact]
     public void AlluringSirensTargetAttacksItsControllerNotTheirPlaneswalker()
     {
         // "{t}: Target creature an opponent controls attacks you this turn if able."

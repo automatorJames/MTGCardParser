@@ -315,7 +315,6 @@ Hawkins National Laboratory // The Upside Down	when the creature put onto the ba
 Will the Wise	when {this} enters or leaves the battlefield, each opponent may investigate. each opponent who doesn't loses 1 life. you investigate x times, where x is one plus the number of opponents who investigated this way.
 Resonance Technician	{t}, tap x untapped artifacts you control: copy target instant or sorcery spell you control with mana value x. you may choose new targets for the copy.
 Dargo, the Shipwrecker	as an additional cost to cast this spell, you may sacrifice any number of artifacts and/or creatures. this spell costs {2} less to cast for each permanent sacrificed this way and {2} less to cast for each other artifact or creature you've sacrificed this turn.
-Ravener	when this creature enters, target creature attacks target opponent this turn if able.
 Rayami, First of the Fallen	as long as an exiled creature card with a blood counter on it has flying, rayami has flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.
 Boxing Ring	{t}: create a treasure token. activate only if you control a creature that fought this turn.
 The Toymaker's Trap	at the beginning of your upkeep, secretly choose a number between 1 and 5 that hasn't been chosen. if you do, an opponent guesses which number you chose, then you reveal the number you chose. if they guessed wrong, they lose life equal to the number they guessed and you draw a card. if they guessed right, sacrifice this enchantment.
@@ -353,7 +352,6 @@ The Fantastic Four	when {this} enter and whenever you cast a spell with power, t
 Itazura, Lingering Wick	at the beginning of your upkeep, exile the top three cards of your library. each opponent secretly chooses a number 0 or greater. then those numbers are revealed. choose an opponent with the highest number. itazura deals that much damage to them, then they may cast a spell from among those cards without paying its mana cost. you put a card from among them that wasn't cast this way into your hand.
 Mount Velus Manticore	at the beginning of combat on your turn, you may discard a card. when you do, this creature deals x damage to any target, where x is the number of card types the discarded card has.
 Bicycle Elemental	as this creature enters, choose a word.
-Dulcet Sirens	{u}, {t}: target creature attacks target opponent this turn if able.
 Brazen Cannonade	raid — at the beginning of each of your postcombat main phases, if you attacked this turn, exile the top card of your library. until end of combat on your next turn, you may play that card.
 Angelic Aberration	when this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less. create that many 4/4 colorless eldrazi angel creature tokens with flying and vigilance.
 Negative Zone Portal	at the beginning of your upkeep, if there are four or more creature cards exiled with this artifact, flip a coin. if you lose the flip, sacrifice this artifact and return a card exiled with it at random to its owner's hand.

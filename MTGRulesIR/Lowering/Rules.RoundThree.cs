@@ -142,6 +142,9 @@ public sealed partial class Lowerer
         Rule<G.DiscardHand>((g, ctx) => new Discard(Actor(ctx), new Special("All")));
         Rule<G.DiscardThisCard>((g, ctx) => new Discard(Actor(ctx), new Fixed(1), new ObjectFilter(With: [new Related(Relation.Is, new Self())])));
         Rule<G.GetEnergy>((g, ctx) => new GetEnergy(Actor(ctx), Multiply(LowerAs<Quantity>(g.Amount, ctx), g.Multiplier is null ? null : LowerAs<Quantity>(g.Multiplier, ctx))));
+        // "Target creature attacks target opponent this turn if able": both targets are chosen up front.
+        Rule<G.AttacksTargetOpponent>((g, ctx) =>
+            new MustCombat(ctx.Subject ?? new Self(), ["Attack"], "ThisTurn", new PlayerSelector(PlayerKind.TargetOpponent)));
         Rule<G.AttacksIfAble>((g, ctx) =>
             new MustCombat(ctx.Subject ?? new Self(), g.OrBlocks ? [g.Action.ToString(), "Block"] : [g.Action.ToString()], g.Period?.ToString()));
         // "… and is goaded": attacks each combat if able (a player other than you, with two players, there is none).
