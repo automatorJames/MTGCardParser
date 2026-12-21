@@ -1387,6 +1387,9 @@ public static class Triggers
                     // "… you may destroy target permanent that opponent controls": the one who destroyed it is who the trigger is about.
                     Subject(trigger, destroyed.Object, source, after, before) is { Fires: true } wrecked && trigger.ByController is not null && destroyed.By is { } wrecker
                         ? wrecked with { Subject = TargetRef.Of(wrecker), Bound = destroyed.Object } : Subject(trigger, destroyed.Object, source, after, before),
+                // "Whenever a noncreature artifact is sacrificed or destroyed" (Jaws, Relentless Predator).
+                "Sacrificed" or "IsSacrificed" when evt is Sacrificed sacrificedOne =>
+                    Subject(trigger, sacrificedOne.Object, source, after, before),
                 "LeaveAnOpponentsGraveyard" when evt is ZoneMoved { From: Zone.Graveyard } leftTheirs && before.Object(leftTheirs.Object) is { } theirs
                     && theirs.Owner != source.Controller =>
                     Subject(trigger, leftTheirs.Object, source, after, before, judgedIn: Zone.Graveyard),

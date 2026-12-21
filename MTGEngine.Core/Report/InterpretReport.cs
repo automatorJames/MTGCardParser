@@ -240,7 +240,7 @@ public static class InterpreterSupport
         "BecomesUntapped", "IsTurnedFaceDown", "LeavesExile", "ManaAbilityResolves", "DealsCombatDamageToAPlayer", "DealsCombatDamageToAPlayerOrPlaneswalker", "DealsCombatDamageToAnOpponent", "DealsCombatDamageToOneOfYourOpponents", "DealsCombatDamageToYou",
         "DealsCombatDamage", "DealsDamage", "DealsDamageToAPlayer", "DealsDamageToAnOpponent", "DealsDamageToAnOpponentOrBattle", "DealsDamageToACreature", "DealsDamageToYou", "CausesYouToGainLife",
         "DealsDamageToAPlayerOrPlaneswalker", "DealtCombatDamageToAPlayer", "IsDealtDamage", "IsDealtCombatDamage", "IsDealtNoncombatDamage", "IsDealtExcessDamage", "IsDealtExcessNoncombatDamage", "Cast", "Discarded", "CountersPut", "Enters", "BecomesTarget", "Die", "LeaveTheBattlefield", "Countered", "IsTappedForMana", "IsTurnedFaceUp", "SacrificedForEmerge", "ExiledFromBattlefieldWhileCrafting", "TriggeredByPermanentEntering", "AttackingCausesItsTrigger", "BecomesTappedOrNonTapAbilityActivated",
-        "DealsCombatDamageToACreature", "LeaveYourGraveyard", "LeavesYourGraveyard", "LeaveAnOpponentsGraveyard", "PutIntoYourHandFromYourGraveyard", "Destroyed", "IsDestroyed",
+        "DealsCombatDamageToACreature", "LeaveYourGraveyard", "LeavesYourGraveyard", "LeaveAnOpponentsGraveyard", "PutIntoYourHandFromYourGraveyard", "Destroyed", "IsDestroyed", "Sacrificed", "IsSacrificed",
         "CumulativeUpkeepPaid", "CumulativeUpkeepNotPaid", Triggers.AddsManaOfTheChosenColor, Triggers.IsTappedForColorlessMana,
     ];
 
