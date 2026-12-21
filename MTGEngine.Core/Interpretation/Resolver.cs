@@ -1135,7 +1135,8 @@ public static class TargetSlots
                     case DistributeCounters { Targeted: true, Among: ObjectSelector among } distribute when Fresh(among, among.Binding):
                         // Each target gets at least one counter (601.2d): "four +1/+1 counters among any number of target creatures"
                         // takes four at most (Verdurous Gearhulk).
-                        yield return new TargetSlot(among, among.Binding, false, Math.Min(distribute.Range switch { "OneOrTwo" => 2, "OneTwoOrThree" => 3, _ => int.MaxValue },
+                        // "Among up to two target creatures": as few as none.
+                        yield return new TargetSlot(among, among.Binding, distribute.Range == "UpToTwo", Math.Min(distribute.Range switch { "OneOrTwo" or "UpToTwo" => 2, "OneTwoOrThree" => 3, _ => int.MaxValue },
                             distribute.Counters?.Count is Fixed { Value: > 0 and var counters } ? counters : int.MaxValue));
                         break;
                     case PlayerSelector { Kind: PlayerKind.TargetPlayer or PlayerKind.TargetOpponent } player when Fresh(node, player.Binding):
