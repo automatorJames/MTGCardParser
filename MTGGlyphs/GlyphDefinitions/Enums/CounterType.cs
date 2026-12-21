@@ -86,6 +86,12 @@ public enum CounterType
     Experience,
 
     Quest,
+    Rally,
+    Promotion,
+    Cell,
+    Odor,
+    Saurian,
+    Sin,
 
     Storage,
 
