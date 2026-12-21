@@ -39,7 +39,13 @@ public sealed partial class Lowerer
         Rule<G.SkyshipPlundererEffect>((g, ctx) =>
             new AddCounterOfEachKind(new ObjectSelector(Quantifier.Target, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Permanent), nameof(ObjectKind)), new Term(nameof(ObjectKind.Player), nameof(ObjectKind))]))));
         // "Target permanent you own" as what an Aura is attached to.
-        Rule<G.PlainControlledBy>((g, ctx) => new Controlled(LowerAs<Selector>(g.Controller, ctx), g.Relation.ToString(), g.Negated));
+        Rule<G.PlainControlledBy>((g, ctx) => g.Relation switch
+        {
+            G.ControlRelation.ControlButDontOwn or G.ControlRelation.OwnButDontControl when !g.Negated => new ObjectFilter(
+                Controller: new Controlled(LowerAs<Selector>(g.Controller, ctx), g.Relation == G.ControlRelation.ControlButDontOwn ? "Control" : "Own"),
+                With: [new OwnedByController(Negated: true)]),
+            _ => new Controlled(LowerAs<Selector>(g.Controller, ctx), g.Relation.ToString(), g.Negated),
+        });
         // "Two target permanents that share a card type", "two target creatures you control that share a creature type".
         Rule<G.ShareAnAspect>((g, ctx) => new ShareAspect(g.Aspect.ToString()));
     }

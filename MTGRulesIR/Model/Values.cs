@@ -110,8 +110,8 @@ public sealed record CombatEncounterEvent(Selector Subject, string Encounter, Se
 /// <summary>A point in a turn arriving: "at the beginning of your upkeep".</summary>
 public sealed record PhaseEvent(PhaseRef At) : Event;
 
-/// <summary>A player casting a spell the filter admits.</summary>
-public sealed record SpellCastEvent(Selector Caster, Selector Spell, bool OrCopy = false, Condition While = null, bool NextThisTurn = false) : Event;
+/// <summary>A player casting a spell the filter admits; <paramref name="CopyOnly"/>: copying one instead ("whenever you copy a spell").</summary>
+public sealed record SpellCastEvent(Selector Caster, Selector Spell, bool OrCopy = false, Condition While = null, bool NextThisTurn = false, bool? CopyOnly = null) : Event;
 
 /// <summary>What is paid to activate an ability or cast a spell.</summary>
 public abstract record Cost : IrNode;

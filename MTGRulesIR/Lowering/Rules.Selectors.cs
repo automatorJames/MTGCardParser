@@ -27,7 +27,7 @@ public sealed partial class Lowerer
                 UpTo: g.UpTo));
 
         Rule<G.AnyTarget>((g, ctx) =>
-            new ObjectSelector(Quantifier.Target, FilterOf(ctx, narrowing: [g.ChosenBy, g.Happened]) with { Kinds = [Kind("any")] }, Other: g.Which != G.AnyTargetChoice.Any));
+            new ObjectSelector(Quantifier.Target, FilterOf(ctx, narrowing: [g.ChosenBy, g.Happened, g.Isnt]) with { Kinds = [Kind("any")] }, Other: g.Which != G.AnyTargetChoice.Any));
 
         Rule<G.IndefinitePermanent>((g, ctx) =>
             new ObjectSelector(
@@ -116,8 +116,14 @@ public sealed partial class Lowerer
         Rule<G.WhichPlayer>((player, ctx) => Player(player));
         Rule<G.Whose>((whose, ctx) => PlayerOf(whose));
 
-        Rule<G.ControlledBy>((g, ctx) =>
-            new Controlled(LowerAs<Selector>(g.Controller, ctx), g.Relation.ToString(), g.Negated));
+        // "A creature you control but don't own", "… you own but don't control": the one relation, and its owner isn't its controller.
+        Rule<G.ControlledBy>((g, ctx) => g.Relation switch
+        {
+            G.ControlRelation.ControlButDontOwn or G.ControlRelation.OwnButDontControl when !g.Negated => new ObjectFilter(
+                Controller: new Controlled(LowerAs<Selector>(g.Controller, ctx), g.Relation == G.ControlRelation.ControlButDontOwn ? "Control" : "Own"),
+                With: [new OwnedByController(Negated: true)]),
+            _ => new Controlled(LowerAs<Selector>(g.Controller, ctx), g.Relation.ToString(), g.Negated),
+        });
 
         // "blue or red" is a choice of qualifiers; "tapped, blue" (and any other run) narrows by all of them. Card types
         // listed with "and" are each its own kind of object, so either: "creature and enchantment spells", "artifact,

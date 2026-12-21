@@ -115,8 +115,10 @@ public sealed record StackItem(
     ImmutableList<int> TargetZoneChanges = null,
     ImmutableHashSet<Color> SpentColors = null,
     ManaPool SpentToActivate = null,
-    int SourceZoneChanges = -1)
+    int SourceZoneChanges = -1,
+    bool FinalChapter = false)
 {
+    // FinalChapter: a saga's final chapter ability ("whenever the final chapter ability of a saga you control triggers").
     // SpentColors: of an activated ability, the colors of the mana spent on its cost ("a source of your choice that shares a color with
     // the mana spent on this activation cost").
     // TargetZoneChanges: each object target's zone-change count as the item was put on the stack (or its targets

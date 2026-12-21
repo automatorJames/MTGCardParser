@@ -130,14 +130,17 @@ public sealed partial class Lowerer
                     Player(g.Caster),
                     g.Narrowed is null ? LowerAs<Selector>(g.Spell, ctx) : Narrow(LowerAs<Selector>(g.Spell, ctx), Lower(g.Narrowed, ctx), ctx, g.Narrowed),
                     g.Verb == G.CastVerb.CastOrCopy,
-                    g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx)),
+                    g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx),
+                    CopyOnly: g.Verb == G.CastVerb.Copy ? true : null),
                 LowerAs<Effect>(g.Effect, ctx)));
 
         Rule<G.IndefiniteSpell>((g, ctx) =>
             new ObjectSelector(Quantifier.Any, FilterOf(ctx, kinds: null, qualifiers: g.Qualifiers, narrowing: [g.With]) with { Kinds = [Kind("spell")] }, Other: g.Determiner == G.IndefiniteDeterminer.Another));
 
+        // "Whenever you attack while creatures you control have total power 8 or greater": the condition is checked as it
+        // triggers, and read as an intervening "if".
         Rule<G.TriggeredAbility>((g, ctx) =>
-            new TriggeredAbility(LowerAs<Event>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx)));
+            new TriggeredAbility(LowerAs<Event>(g.Condition, ctx), LowerAs<Effect>(g.Effect, ctx), g.While is null ? null : LowerAs<Condition>(g.While.Condition, ctx)));
 
         // "if X would happen, Y" is a replacement effect; any other condition is a conditional one.
         Rule<G.ConditionalEffect>((g, ctx) =>

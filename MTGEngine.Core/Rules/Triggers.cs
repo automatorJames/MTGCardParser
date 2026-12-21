@@ -217,6 +217,10 @@ public static class Triggers
                             : matched is { Subject.IsPlayer: true, Bound: { } dealer } ? [TargetRef.Of(dealer)]
                             : matched.Subject is { } first ? [first, .. matched.Others ?? []] : null,
                         Activated = matched.Activated,
+                        // "Whenever you cast your first spell with {x} in its mana cost each turn, put x +1/+1 counters on nev": the X
+                        // is the spell's, not the permanent's.
+                        X = ability.Trigger is SpellCastEvent && evt is SpellCast { Item.Spell: { } castX } && castX != source.Id
+                            && after.Object(castX) is { Card.ManaCost.X: > 0 } withX ? withX.XPaid : null,
                     };
                     // "Whenever a creature you control attacks": once for each that did (an ability limited to once each turn, once).
                     if (!together && matched.Others is { Count: > 0 } others && !(index + 1 < abilities.Count && abilities[index + 1] is ActivationLimits once && once.Timings.Any(t => t.Kind is nameof(TimingKind.OnceEachTurn) or nameof(TimingKind.Once))))
@@ -337,7 +341,7 @@ public static class Triggers
             var readAhead = was == 0 && saga.Card.Keywords.Contains("ReadAhead");
             foreach (var chapter in Characteristics.AbilitiesOf(after, saga).OfType<ChapterAbility>())
                 if (chapter.Chapters.Any(n => readAhead ? n == now : n > was && n <= now))
-                    yield return new PendingTrigger(saga, new TriggeredAbility(new NamedEvent("Chapter"), chapter.Effect), null, saga.Controller);
+                    yield return new PendingTrigger(saga, new TriggeredAbility(new NamedEvent(chapter.Chapters.Contains(saga.Card.FinalChapter ?? -1) ? "FinalChapter" : "Chapter"), chapter.Effect), null, saga.Controller);
         }
 
         foreach (var delayed in after.DelayedTriggers)
@@ -601,6 +605,13 @@ public static class Triggers
                 && (named.Kind == "RingTemptsYou" || tempted.Bearer is not null):
                 return new Matched(true, TargetRef.Of(tempted.Player));
             // "Whenever you become the monarch": the trigger's controller took it from someone else or from no one.
+            // "Whenever the final chapter ability of a saga you control triggers", "… resolves": "that saga" is the saga.
+            case NamedEvent { Kind: "FinalChapterTriggers" } when evt is Triggered { Item: { FinalChapter: true, Source: { } triggeredSaga } } chapterTriggered
+                && chapterTriggered.Item.Controller == source.Controller:
+                return new Matched(true, TargetRef.Of(triggeredSaga));
+            case NamedEvent { Kind: "FinalChapterResolves" } when evt is Resolved resolvedChapter
+                && before.Stack.FirstOrDefault(x => x.Id == resolvedChapter.StackId) is { FinalChapter: true, Source: { } resolvedSaga } finalItem && finalItem.Controller == source.Controller:
+                return new Matched(true, TargetRef.Of(resolvedSaga));
             case NamedEvent { Kind: "YouBecomeTheMonarch" } when evt is BecameMonarch crowned && crowned.Player == source.Controller:
                 return new Matched(true, TargetRef.Of(crowned.Player));
             // "Whenever players finish voting": each vote, once all its votes are cast.
@@ -641,7 +652,8 @@ public static class Triggers
             }
 
             // "Whenever you cast or copy an instant or sorcery spell": the copy counts as the cast does.
-            case SpellCastEvent cast when evt is SpellCast || cast.OrCopy && evt is SpellCopied:
+            // "Whenever you copy a spell": the copy only.
+            case SpellCastEvent cast when evt is SpellCast && cast.CopyOnly != true || (cast.OrCopy || cast.CopyOnly == true) && evt is SpellCopied:
             {
                 var castItem = evt is SpellCast { Item: var wasCast } ? wasCast : ((SpellCopied)evt).Item;
                 var caster = cast.Caster switch
@@ -720,6 +732,15 @@ public static class Triggers
                 var attackedPlayer = declaredAtPlayer.Attackers.Select(id => Game.AttackTargetOf(after, after.Object(id))).FirstOrDefault(x => x is { IsPlayer: true });
                 return attackedPlayer is { } defender && PlayerIs(attacksPlayer.Player, declaredAtPlayer.Player, source)
                     ? new Matched(true, defender, Amount: declaredAtPlayer.Attackers.Count) : null;
+            }
+
+            // "Whenever an opponent attacks you": one or more of their creatures attack the trigger's controller; "that player" is
+            // the one attacking.
+            case PlayerEvent { Event: "AttacksYou" } attacksYou when evt is AttackersDeclared { Attackers.Count: > 0 } declaredAtYou:
+            {
+                var atYou = declaredAtYou.Attackers.Count(id => Game.AttackTargetOf(after, after.Object(id)) is { IsPlayer: true, Player: { } attacked } && attacked == source.Controller);
+                return atYou > 0 && PlayerIs(attacksYou.Player, declaredAtYou.Player, source)
+                    ? new Matched(true, TargetRef.Of(declaredAtYou.Player), Amount: atYou) : null;
             }
 
             // "Whenever a player attacks one of your opponents": one or more creatures attack an opponent of the trigger's
