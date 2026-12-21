@@ -184,6 +184,19 @@ public static class SelfReferenceRepair
                 repaired[i] = null;
                 continue;
             }
+            // "Except it's an enchantment and loses all other card types": the type-setting copy exception
+            // already replaces the types. The second clause isn't a separate change to the original.
+            if (i > 0 && step is OpaqueEffect { Glyph: "LosesOtherCharacteristics", Text: "loses all other card types" })
+            {
+                var copyStep = repaired?[i - 1] ?? steps[i - 1];
+                var exceptions = copyStep is CreateTokens { Token: TokenCopy token } ? token.Exceptions : EntersAsCopy(copyStep)?.Exceptions;
+                if (exceptions is [Animate { Types.Count: > 0, InAddition: false, Still: null }])
+                {
+                    repaired ??= [.. steps];
+                    repaired[i] = null;
+                    continue;
+                }
+            }
             // "Enter as a copy of a creature you control, except it's a dragon in addition to its other types and it has flying"
             // (Deceptive Frostkite): with no comma before "and", the last exception read as a step of its own, on the creature copied.
             if (i > 0 && step is Pump { Objects: Reference { Text: "it" } } or Animate { Objects: Reference { Text: "it" } } or BecomesAspect { Objects: Reference { Text: "it" } }

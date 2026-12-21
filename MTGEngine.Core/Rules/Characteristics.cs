@@ -1553,12 +1553,18 @@ public sealed record TypeChange(ImmutableList<string> Types = null, ImmutableLis
     /// <summary>The aspect "all land types", as in "lose all land types".</summary>
     public const string AllLandTypes = "AllLandTypes";
 
-    /// <summary>Subtypes of permanents that aren't creature types (land types apart): what "loses all creature types" leaves.</summary>
-    public static readonly ImmutableHashSet<string> OtherSubtypes =
+    public static readonly ImmutableHashSet<string> ArtifactSubtypes =
     [
-        "Equipment", "Vehicle", "Fortification", "Food", "Treasure", "Clue", "Blood", "Gold", "Map", "Powerstone", "Vibranium", "Junk", "Incubator", "Contraption", "Attraction", "Spacecraft",
-        "Aura", "Saga", "Shrine", "Curse", "Role", "Class", "Case", "Room", "Cartouche", "Rune", "Background",
+        "Equipment", "Vehicle", "Fortification", "Food", "Treasure", "Clue", "Blood", "Gold", "Map", "Powerstone", "Vibranium", "Junk", "Incubator", "Contraption", "Attraction", "Spacecraft", "Bobblehead", "Book", "Infinity", "Stone",
     ];
+
+    public static readonly ImmutableHashSet<string> EnchantmentSubtypes =
+    [
+        "Aura", "Saga", "Shrine", "Curse", "Role", "Class", "Case", "Room", "Cartouche", "Rune", "Background", "Plan",
+    ];
+
+    /// <summary>Subtypes of permanents that aren't creature types (land types apart): what "loses all creature types" leaves.</summary>
+    public static readonly ImmutableHashSet<string> OtherSubtypes = ArtifactSubtypes.Union(EnchantmentSubtypes);
 
     /// <summary>The subtype vocabularies an aspect can name.</summary>
     public static readonly ImmutableHashSet<string> SubtypeVocabularies = ["CreatureType", "LandType", "ArtifactType", "EnchantmentType", "PlaneswalkerType", "PermanentSubtype", "SpellSubtype"];
