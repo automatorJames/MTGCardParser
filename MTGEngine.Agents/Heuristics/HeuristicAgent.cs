@@ -161,7 +161,8 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
         var myTurn = state.ActivePlayer == me;
         var mainPhase = myTurn && state.IsMainPhase && state.StackIsEmpty;
         // A last card that's a land it has no use for stays in hand: an empty hand tells the opponent there's no trick.
-        if (mainPhase && options.FindIndex(x => x is PlayLand) is var land and >= 0 && !Restraint.HoldLastLand(state, me)
+        // (A second legendary land, lost to the legend rule, only when there's no other land to play.)
+        if (mainPhase && options.FindIndex(x => x is PlayLand && !Restraint.DuplicateLegend(state, me, x)) is var land and >= 0 && !Restraint.HoldLastLand(state, me)
             && (chooseLands ? BestLand(state, me, options) : land) is var playing && !Restraint.ReturnsOnlyItself(state, me, options[playing]))
             return DecisionResponse.Choose(playing);
 
@@ -529,7 +530,7 @@ public sealed class HeuristicAgent(int seed, double instantChance = 0.25, double
             if (options[i] is not PlayLand play || state.Object(play.Card) is not { } land)
                 continue;
             // (A bounce land with no other land to return goes back to hand: last of all.)
-            if ((Restraint.ReturnsOnlyItself(state, me, play) ? -1000 : score(land.Card)) is var value && value > bestScore)
+            if ((Restraint.ReturnsOnlyItself(state, me, play) ? -1000 : Restraint.DuplicateLegend(state, me, play) ? -2000 : score(land.Card)) is var value && value > bestScore)
                 (best, bestScore) = (i, value);
         }
         return best;

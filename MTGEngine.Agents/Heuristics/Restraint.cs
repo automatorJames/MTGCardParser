@@ -278,9 +278,17 @@ public static class Restraint
     /// A legendary permanent cast while the player controls one of that name (a second Mox Opal): the legend rule puts one of
     /// them in the graveyard at once, a card spent for nothing.
     /// </summary>
-    public static bool DuplicateLegend(GameState state, PlayerId me, LegalAction action) =>
-        action is CastSpell cast && state.Object(cast.Card) is { Card: { IsInstant: false, IsSorcery: false } card } && card.Supertypes.Contains("Legendary")
-        && state.Battlefield.Any(x => x.Controller == me && x.Card.Name == card.Name && Characteristics.Of(state, x).Supertypes.Contains("Legendary"));
+    public static bool DuplicateLegend(GameState state, PlayerId me, LegalAction action)
+    {
+        bool Controlled(CardDefinition card) => card.Supertypes.Contains("Legendary")
+            && state.Battlefield.Any(x => x.Controller == me && x.Card.Name == card.Name && Characteristics.Of(state, x).Supertypes.Contains("Legendary"));
+        if (action is CastSpell cast && state.Object(cast.Card) is { Card: { IsInstant: false, IsSorcery: false } card })
+            return Controlled(card);
+        // A second legendary land played with another land in hand to play instead (Otawara, Soaring City played onto one and lost
+        // to the legend rule, a Volcanic Island held): the land drop is spent for nothing.
+        return action is PlayLand { Back: false } land && state.Object(land.Card) is { Card: { IsLand: true } played } && Controlled(played)
+            && state.Player(me).Hand.Select(state.Object).Any(x => x is { Card: { IsLand: true } other } && x.Id != land.Card && !Controlled(other));
+    }
 
     /// <summary>
     /// On the opponent's turn before blockers, a spell that leaves no mana for an instant in hand that answers the attack
