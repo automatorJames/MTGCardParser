@@ -6,8 +6,11 @@
 [Dependent]
 public class CardsLeftZoneThisTurn : Glyph
 {
-    public override Nib[] Nibs => [Prop(Count), Plural("card"), "left", Prop(Zone), "this turn"];
+    public override Nib[] Nibs => [Prop(Count), Prop(Kind), Plural("card"), "left", Prop(Zone), "this turn"];
 
     public OneOf<AtLeastCount, Quantity?> Count { get; set; }
+    // "If a creature card left your graveyard this turn."
+    [Optional]
+    public CardType? Kind { get; set; }
     public PlayersZone Zone { get; set; }
 }

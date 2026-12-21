@@ -217,7 +217,8 @@ public static class History
                 if (action.Action is "LostLife" or "GainedLife" && action.Count is { } each && players.Count > 1
                     && action.Player is PlayerSelector { Kind: PlayerKind.AnyPlayer or PlayerKind.AnyOpponent })
                     return players.Any(p => Holds(events.OfType<LifeChanged>().Where(x => x.Player == p && (action.Action == "LostLife" ? x.Delta < 0 : x.Delta > 0)).Sum(x => Math.Abs(x.Delta)), each, ctx));
-                bool Is(ObjectId id, Zone zone, bool ignoreOther = false) => action.What is not ObjectSelector selector || state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
+                // ("During any turn you attacked with this creature": What is Self, only the ability's source.)
+                bool Is(ObjectId id, Zone zone, bool ignoreOther = false) => action.What is Self ? id == ctx.Source : action.What is not ObjectSelector selector ||state.Object(id) is { } obj && Filters.Matches(state, selector.Filter with { Zone = null }, obj with { Zone = zone }, you, ctx.Source, !ignoreOther && selector.Other ? ctx.Source : null, ctx: ctx);
                 var resolvingId = ctx.Game?.ResolvingItem ?? -1;
                 // A spell asking about spells cast leaves itself out ("if you've cast another spell this turn"); a permanent's
                 // ability counts the spell it was (Village Ironsmith cast last turn: a spell was cast, it doesn't transform).
@@ -245,7 +246,7 @@ public static class History
                     "Cycled" => events.OfType<AbilityActivated>().Count(x => players.Contains(x.Item.Controller) && x.Item.Costs is { } paid && paid.Any(c => c is DiscardThis { Cycling: true })
                         && x.Item.Source is { } cycled && Is(cycled, Zone.Graveyard, ignoreOther: true)),
                     // "If a card left your graveyard this turn", "three or more cards left your graveyard this turn".
-                    "CardsLeftGraveyard" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Graveyard && x.To != Zone.Graveyard && state.Object(x.Object) is { } left && players.Contains(left.Owner)),
+                    "CardsLeftGraveyard" => events.OfType<ZoneMoved>().Count(x => x.From == Zone.Graveyard && x.To != Zone.Graveyard && state.Object(x.Object) is { } left && players.Contains(left.Owner) && Is(x.Object, Zone.Graveyard, ignoreOther: true)),
                     "Sacrificed" => events.OfType<Sacrificed>().Count(x => players.Contains(x.Player) && Is(x.Object, Zone.Battlefield)),
                     "GainedLife" => events.OfType<LifeChanged>().Where(x => players.Contains(x.Player) && x.Delta > 0).Sum(x => x.Delta),
                     "LostLife" => events.OfType<LifeChanged>().Where(x => players.Contains(x.Player) && x.Delta < 0).Sum(x => -x.Delta),

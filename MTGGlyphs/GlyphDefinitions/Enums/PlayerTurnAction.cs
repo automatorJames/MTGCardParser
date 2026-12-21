@@ -10,5 +10,9 @@ public enum PlayerTurnAction
     Cast,
 
     [RegexPattern("sacrificed")]
-    Sacrificed
+    Sacrificed,
+
+    // "If you cycled two or more cards this turn."
+    [RegexPattern("cycled")]
+    Cycled
 }

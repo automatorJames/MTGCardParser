@@ -21,6 +21,8 @@ public class GameState : GlyphOneOf
     public CardsLeftZoneThisTurn CardsLeftZoneThisTurn { get; set; }
     public PermanentsOnBattlefield PermanentsOnBattlefield { get; set; }
     public HappenedThisTurn HappenedThisTurn { get; set; }
+    public NothingHappenedThisTurn NothingHappenedThisTurn { get; set; }
+    public CounterPutThisTurn CounterPutThisTurn { get; set; }
     public PlayerDealtDamageAmount PlayerDealtDamageAmount { get; set; }
     public PlayerDidThisTurn PlayerDidThisTurn { get; set; }
     public PermanentDidThisTurn PermanentDidThisTurn { get; set; }

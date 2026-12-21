@@ -194,6 +194,7 @@ public sealed partial class Lowerer
             {
                 G.CopyRepetition.Twice => new Fixed(2),
                 G.CopyRepetition.ThreeTimes => new Fixed(3),
+                G.CopyRepetition.FourTimes => new Fixed(4),
                 G.CopyRepetition.XTimes => new Variable("X"),
                 _ => new Fixed(1),
             })]));

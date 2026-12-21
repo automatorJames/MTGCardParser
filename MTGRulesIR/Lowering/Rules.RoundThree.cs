@@ -189,7 +189,7 @@ public sealed partial class Lowerer
                 g.Turn.ToString()));
         Rule<G.PermanentDidThisTurn>((g, ctx) =>
             new Happened(
-                new ObjectEvent(LowerAs<Selector>(g.Who, ctx), [g.Event.ToString()], g.UnderYourControl ? new PlayerSelector(PlayerKind.You) : null),
+                new ObjectEvent(LowerAs<Selector>(g.Who, ctx), [g.Event.ToString()], g.UnderYourControl ? new PlayerSelector(PlayerKind.You) : g.UnderAnOpponentsControl ? new PlayerSelector(PlayerKind.AnyOpponent) : null),
                 g.Turn.ToString()));
         Rule<G.CardTypesCountCondition>((g, ctx) =>
         {

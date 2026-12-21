@@ -55,6 +55,7 @@ public sealed partial class Lowerer
         RegisterPlanechase();
         RegisterNewCorpus();
         RegisterWaveStatics();
+        RegisterTiming();
     }
 
     /// <summary>The glyph (and vocabulary) types that have a lowering rule.</summary>
@@ -267,7 +268,7 @@ public sealed partial class Lowerer
             Term { Vocabulary: nameof(G.CopyRepetition), Value: nameof(G.CopyRepetition.AnAdditionalTime) } when typeof(T) == typeof(Quantity) => (T)(IrNode)new Fixed(1),
             // "Copy that card three times", "twice", "x times", "that many times": as many copies as said.
             Term { Vocabulary: nameof(G.CopyRepetition), Value: var times } when typeof(T) == typeof(Quantity) && times != nameof(G.CopyRepetition.AnAdditionalTime) =>
-                (T)(IrNode)(times switch { nameof(G.CopyRepetition.Twice) => new Fixed(2), nameof(G.CopyRepetition.ThreeTimes) => new Fixed(3), nameof(G.CopyRepetition.XTimes) => new Variable("X"), _ => new Special("ThatMany") }),
+                (T)(IrNode)(times switch { nameof(G.CopyRepetition.Twice) => new Fixed(2), nameof(G.CopyRepetition.ThreeTimes) => new Fixed(3), nameof(G.CopyRepetition.FourTimes) => new Fixed(4), nameof(G.CopyRepetition.XTimes) => new Variable("X"), nameof(G.CopyRepetition.ThatManyTimes) => new Special("ThatMany"), _ => (Quantity)Opaque(typeof(Quantity), times, nameof(G.CopyRepetition)) }),
             Term term => (T)Opaque(typeof(T), ctx.TextOf(source) ?? term.Value, $"{source?.GetType().Name}→Term[{term.Vocabulary}] as {typeof(T).Name}"),
             _ => (T)Opaque(typeof(T), ctx.TextOf(source) ?? node.ToString(), $"{source?.GetType().Name}→{node.GetType().Name} as {typeof(T).Name}"),
         };

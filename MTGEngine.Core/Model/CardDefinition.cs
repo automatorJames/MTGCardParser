@@ -171,6 +171,10 @@ public sealed record CardDefinition(
         // (And "with toxic 1 and \"this token can't block\"", Stinging Hivemaster's Mite: a keyword and a quoted ability read as
         // one static, the keyword given and the ability granted to nothing in particular; the Mite blocked.)
         List<KeywordInstance> keywords = [.. spec.Keywords ?? []];
+        // "A tapped vibranium token": an artifact with indestructible and a powerstone's mana ability.
+        var vibranium = spec.Predefined == "Vibranium" && keywords.Count == 0 && (spec.Abilities ?? []).Count == 0;
+        if (vibranium)
+            keywords.Add(new KeywordInstance("Indestructible"));
         IEnumerable<Ability> Own(Ability x) => x switch
         {
             StaticAbility { Effect: GrantAbility { Objects: null or Self, Ability: { } own, Limits: null, Alongside: null or { Count: 0 } }, While: null } => [own],
@@ -199,6 +203,8 @@ public sealed record CardDefinition(
         abilities = KeywordAbilities.Expand(abilities, false).ToImmutableList();
         if (spec.Predefined is { } predefined && PredefinedAbilities(predefined) is { } given && abilities.Count == 0)
             abilities = given;
+        else if (vibranium)
+            abilities = abilities.AddRange(PredefinedAbilities("Vibranium"));
 
         return new CardDefinition(
             name,
@@ -247,7 +253,7 @@ public sealed record CardDefinition(
                 case FlavorAbility { Ability: StaticAbility { Effect: GrantAbility flavoredGrant } flavoredGranting } when MakesMana(flavoredGrant.Ability):
                     list[i] = flavoredGranting with { Effect = flavoredGrant with { Ability = list[i] } };
                     continue;
-                case var before when MTGRulesIR.Lowering.NodeWalker.Nodes(before).OfType<TokenSpec>().Any(x => x.Predefined == "Powerstone"):
+                case var before when MTGRulesIR.Lowering.NodeWalker.Nodes(before).OfType<TokenSpec>().Any(x => x.Predefined is "Powerstone" or "Vibranium"):
                     break;
                 default:
                     continue;
@@ -1237,7 +1243,7 @@ public sealed record CardDefinition(
     static ImmutableHashSet<string> PredefinedTypes(string predefined) =>
         predefined switch
         {
-            "Treasure" or "Food" or "Clue" or "Blood" or "Powerstone" or "Gold" or "Map" or "Junk" or "Lander" or "Mutagen" or "Heartwood" => ["Artifact"],
+            "Treasure" or "Food" or "Clue" or "Blood" or "Powerstone" or "Vibranium" or "Gold" or "Map" or "Junk" or "Lander" or "Mutagen" or "Heartwood" => ["Artifact"],
             "Role" or "Shard" => ["Enchantment"],
             "Mutavault" => ["Land"],
             _ => ["Creature"],
@@ -1251,8 +1257,8 @@ public sealed record CardDefinition(
         {
             "Treasure" => Noted([new ActivatedAbility([new TapSelf(), new ActionCost(new Sacrifice(new PlayerSelector(PlayerKind.You), new Self()))], new AddMana([new ManaChoice(new Fixed(1), "AnyColor")]))],
                 "{T}, Sacrifice this token: Add one mana of any color."),
-            // "{t}: add {c}. This mana can't be spent to cast a nonartifact spell."
-            "Powerstone" =>
+            // "{t}: add {c}. This mana can't be spent to cast a nonartifact spell." (A vibranium token has it too, and indestructible: FromToken.)
+            "Powerstone" or "Vibranium" =>
             [
                 new ActivatedAbility([new TapSelf()], new AddMana([new ManaAmount(["{c}"])])),
                 new StaticAbility(new ManaRestriction("NotFor", [new Playable("Cast", new ObjectSelector(Quantifier.Any, new ObjectFilter(Kinds: [new Term(nameof(ObjectKind.Spell), nameof(ObjectKind))], Qualifiers: [new Qualifier("Artifact", Negated: true, Vocabulary: "CardType")])))])),
