@@ -1034,4 +1034,32 @@ public sealed class EngineRoundOneThousandTwentyFourTests
 
         Assert.True(MTGEngine.Agents.Heuristics.Restraint.DeadMode(game.State, P0, destroy, drown));
     }
+
+    // Batch 1024: Izzet Charm shot a tapped Paradise Druid over countering a tapped-out opponent's Liliana, Dreadhorde General.
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(2, false)]
+    public void Search_tries_only_the_certain_counter_of_a_big_spell(int opponentLands, bool onlyCounter)
+    {
+        var game = Start();
+        Put(game, Cards.Named("Volcanic Island"), P0, Zone.Battlefield);
+        Put(game, Cards.Named("Volcanic Island"), P0, Zone.Battlefield);
+        var charm = Put(game, Cards.Named("Izzet Charm"), P0, Zone.Hand);
+        Put(game, Cards.Named("Paradise Druid"), P1, Zone.Battlefield);
+        for (var n = 0; n < opponentLands; n++)
+            Put(game, Cards.Basic("Swamp"), P1, Zone.Battlefield);
+        var liliana = Put(game, Cards.Named("Liliana, Dreadhorde General"), P1, Zone.Hand);
+        game.Emit(new StepBegan(Step.Main1, P1));
+        game.Emit(new ManaAdded(P1, Color.Black, 6));
+        game.Take(new CastSpell(liliana), P1);
+        Assert.Equal(Zone.Stack, game.State.Object(liliana).Zone);
+        game.Emit(new PriorityGiven(P0));
+        Assert.Equal(P0, game.State.Priority);
+
+        var modes = game.State.Object(charm).Card.Abilities.SelectMany(MTGRulesIR.Lowering.NodeWalker.Nodes).OfType<Mode>().Select(x => x.Effect).ToImmutableList();
+        Assert.Equal(3, modes.Count);
+        var prompt = new ChooseOne(P0, "Choose a mode", ["counter", "damage", "draw"]) { Modes = modes, ModeSource = charm };
+        var hard = MTGEngine.Agents.Search.SearchAgent.HardCounter(game.State, prompt);
+        Assert.Equal(onlyCounter ? 0 : null, hard);
+    }
 }
