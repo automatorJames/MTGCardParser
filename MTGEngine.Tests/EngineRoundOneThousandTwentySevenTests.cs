@@ -186,4 +186,51 @@ public sealed class EngineRoundOneThousandTwentySevenTests
 
         Assert.All(islands, x => Assert.False(game.State.Object(x).Tapped));
     }
+
+    // Batch 1027: Search flashed in Spellstutter Sprite with only its own Brinebarrow Intruder on the stack, and countered it.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Bot_doesnt_flash_spellstutter_over_its_own_spell(bool theirs, bool pointless)
+    {
+        var game = Start();
+        for (var n = 0; n < 4; n++)
+            Put(game, Cards.Basic("Island"), P0, Zone.Battlefield);
+        var intruder = Put(game, Cards.Named("Brinebarrow Intruder"), P0, Zone.Hand);
+        var sprite = Put(game, Cards.Named("Spellstutter Sprite"), P0, Zone.Hand);
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == intruder), P0);
+        if (theirs)
+        {
+            var bolt = Put(game, Cards.Named("Lightning Bolt"), P1, Zone.Hand);
+            Put(game, Cards.Basic("Mountain"), P1, Zone.Battlefield);
+            game.Emit(new PriorityGiven(P1));
+            game.Take(game.LegalActions(P1).OfType<CastSpell>().First(x => x.Card == bolt), P1);
+            game.Emit(new PriorityGiven(P0));
+        }
+        var cast = game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == sprite);
+
+        Assert.Equal(pointless, MTGEngine.Agents.Heuristics.Restraint.CountersNothing(game.State, P0, cast));
+    }
+
+    // Batch 1027: at 11 life, Search's Vindicate destroyed Mox Emerald instead of the Griselbrand that had just hit it for 7.
+    [Fact]
+    public void Bot_vindicates_the_threat_not_the_mox()
+    {
+        var chooser = new Picks(t => t.Candidates.Take(1));
+        var game = Start(chooser);
+        foreach (var land in new[] { "Plains", "Swamp", "Swamp" })
+            Put(game, Cards.Basic(land), P0, Zone.Battlefield);
+        var vindicate = Put(game, Cards.Named("Vindicate"), P0, Zone.Hand);
+        var griselbrand = Put(game, Cards.Named("Griselbrand"), P1, Zone.Battlefield);
+        var mox = Put(game, Cards.Named("Mox Emerald"), P1, Zone.Battlefield);
+        game.Emit(new LifeChanged(P0, -9, "test"));
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == vindicate), P0);
+
+        var prompt = chooser.Asked.First();
+        var ranked = MTGEngine.Agents.Heuristics.HeuristicAgent.Rank(game.State, prompt);
+        var tried = MTGEngine.Agents.Search.SearchAgent.FarBehind(game.State, prompt, ranked);
+
+        Assert.Contains(tried, x => x.Target == TargetRef.Of(griselbrand));
+        Assert.DoesNotContain(tried, x => x.Target == TargetRef.Of(mox));
+    }
 }

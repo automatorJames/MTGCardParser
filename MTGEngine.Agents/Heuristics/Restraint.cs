@@ -294,6 +294,12 @@ public static class Restraint
     {
         if (action is not CastSpell cast || state.Object(cast.Card)?.Card is not { } card)
             return false;
+        // A creature whose enters trigger must counter a target spell (Spellstutter Sprite) cast with only its own spells on the
+        // stack: it would counter one of them (Search flashed it in over its own Brinebarrow Intruder).
+        if (card.IsCreature && card.Abilities.OfType<TriggeredAbility>().Any(t => t.Trigger is ObjectEvent { Subject: Self, Events: var events }
+                && events.Any(e => e.StartsWith("Enters", StringComparison.Ordinal)) && t.Effect is CounterSpell or LetVariable { Effect: CounterSpell })
+            && state.Stack.Any(x => x.Kind == StackKind.Spell && x.Controller == me) && !state.Stack.Any(x => x.Kind == StackKind.Spell && x.Controller != me))
+            return true;
         var effects = card.Abilities.OfType<SpellAbility>().SelectMany(NodeWalker.Nodes).OfType<Effect>().Where(x => x is not (Sequence or Optional)).ToList();
         if (effects.Count == 0)
             return false;

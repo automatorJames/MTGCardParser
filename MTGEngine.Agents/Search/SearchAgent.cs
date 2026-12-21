@@ -365,6 +365,18 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         return ranked.Any(x => x.Score > 0 && !Survives(x.Target)) ? ranked.Where(x => !Survives(x.Target)).ToList() : ranked;
     }
 
+    /// <summary>
+    /// Removal's ranked targets less those far behind the best (under a third of a clear threat's score): rollouts too few to
+    /// tell them apart had Vindicate destroy Mox Emerald rather than the Griselbrand that had just hit for 7.
+    /// </summary>
+    public static List<(TargetRef Target, double Score)> FarBehind(GameState state, ChooseTargets prompt, List<(TargetRef Target, double Score)> ranked)
+    {
+        if (prompt.Max != 1 || Heuristics.TargetIntent.Of(state, prompt).Intent != Heuristics.Intent.Harm || ranked.Count < 2)
+            return ranked;
+        var best = ranked.Max(x => x.Score);
+        return best < 4 ? ranked : ranked.Where(x => x.Score >= best / 3).ToList();
+    }
+
     /// <summary>One candidate for each of the likeliest targets the probe found, or the action alone when it found no choice of target.</summary>
     List<Plan> WithTargets(int action, Probe probe)
     {
@@ -383,6 +395,7 @@ public sealed class SearchAgent(IDecisionMaker fallback, SearchOptions options =
         if (Heuristics.TargetIntent.Of(probe.State, prompt).Intent != Heuristics.Intent.Unknown && ranked.Any(x => x.Score >= 0))
             ranked = ranked.Where(x => x.Score >= 0).ToList();
         ranked = Killing(probe.State, prompt, ranked);
+        ranked = FarBehind(probe.State, prompt, ranked);
         return ranked.Take(_options.TargetOptions).Select(first =>
         {
             var rest = ranked.Where(x => !x.Target.Equals(first.Target)).Where((x, i) => i + 1 < prompt.Min || x.Score > 0).Select(x => x.Target);
