@@ -5145,6 +5145,11 @@ public sealed partial class Game
                     var self = enters.Objects is null or Self;
                     if (self ? source.Id != obj.Id : !Applies(enters.Objects, source, entering))
                         return;
+                    // 614.12: another permanent's "each other warrior you control enters with an additional +1/+1 counter" applies
+                    // only if that permanent is on the battlefield already, not entering with this one (Bramblewood Paragon and
+                    // Ezuri put in together by Genesis Wave, one at a time).
+                    if (!self && source.Id != obj.Id && EnteringTogether().Contains(source.Id))
+                        return;
                     // "This creature enters with two -1/-1 counters on it if you cast it from your hand": "it" is what's entering.
                     if (enters.If is { } condition && Conditions.Evaluate(condition, EffectContext.Snapshot(State, controller, obj.Id) with { TriggerSubject = TargetRef.Of(obj.Id) }) == false)
                         return;
@@ -5285,11 +5290,15 @@ public sealed partial class Game
             _ => false,
         };
 
-    /// <summary>Whether a permanent's "activated abilities of sources with the chosen name can't be activated" names <paramref name="obj"/>.</summary>
+    /// <summary>
+    /// Whether a permanent's "activated abilities of sources with the chosen name can't be activated" names <paramref name="obj"/>,
+    /// for an ability that works from the hand or graveyard: never a mana ability, so Pithing Needle's "unless they're mana
+    /// abilities" bars it too (cycling Spara's Headquarters was offered under a Needle naming it).
+    /// </summary>
     bool BannedByName(GameObject obj) =>
         State.Battlefield.Any(holder => Characteristics.AbilitiesOf(State, holder).Any(x => x is StaticAbility
         {
-            Effect: CantBeActivated { TapCostOnly: false, ExceptMana: false, Abilities: ObjectSelector { Filter.With: { } with } }
+            Effect: CantBeActivated { TapCostOnly: false, Abilities: ObjectSelector { Filter.With: { } with } }
         } && with.Any(w => w is Related { To: ObjectSelector { Filter.With: { } named } } && named.Any(n => n is OfChosen { Characteristic: "Name", Negated: false })))
             && Choices.Matches("Name", Choices.Holder(State, holder.Id), obj, Characteristics.Of(State, obj)) == true);
 

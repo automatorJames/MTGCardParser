@@ -593,7 +593,10 @@ public static class Interpreter
                     // ("You may pay 2 life", Watery Grave: the life it costs, for the one answering to weigh.)
                     var lifeCost = optional.Effect is PayCost { Cost: PayLife { Amount: Fixed { Value: > 0 and var life } } } ? life : 0;
                     // ("May discard up to two cards" likewise: the discard chooses from none.)
-                    var howMany = optional.Effect is Draw { UpTo: true } or Discard { UpTo: true, AtRandom: false };
+                    // (And "you may pay {2}{r} any number of times", Bloodthirsty Adversary: each payment is asked, so the "may" was
+                    // asked twice, once more after declining.)
+                    var howMany = optional.Effect is Draw { UpTo: true } or Discard { UpTo: true, AtRandom: false }
+                        || optional.Effect is PayCost { Times: not null, Cost: var each } && KeywordAbilities.CostOf(each) is PayMana { Symbols: var eachSymbols } && eachSymbols.All(x => !x.Contains('e', StringComparison.OrdinalIgnoreCase));
                     var yes = howMany || game.Decide(new YesNo(chooser, asked) { Source = ctx.Source, LifeCost = lifeCost }).Yes;
                     game.Emit(new ChoiceMade(chooser, "may", yes ? "yes" : "no", howMany ? null : logged));
                     if (yes)
@@ -5994,6 +5997,11 @@ public static class Interpreter
         ChangeZone { Objects: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) or nameof(Zone.Graveyard) or nameof(Zone.Exile) } pick } =>
             Resolver.Objects(pick with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
         Discard { Player: null or PlayerSelector { Kind: PlayerKind.You } } => ctx.State.Player(chooser).Hand.Count == 0,
+        // "You may cast any number of the copies without paying their mana costs" (Bloodthirsty Adversary) with no copy made,
+        // its cost paid no times: nothing to cast (the "may" was asked anyway, a second question after declining to pay).
+        PlayCard { Duration: null, Card: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.With: { } amongCopies } cards }
+            when amongCopies.OfType<Related>().Any(r => r.Relation == Relation.Among && r.To is ObjectSelector { Quantifier: Quantifier.Those }) =>
+            Resolver.Objects(cards with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,
         // "As this land enters, you may reveal an Island or Mountain card from your hand" (Frostboil Snarl) with neither there.
         Reveal { What: ObjectSelector { Quantifier: Quantifier.Any or Quantifier.Count, Filter.Zone.Zone: nameof(Zone.Hand) } shown } =>
             Resolver.Objects(shown with { Quantifier = Quantifier.All, Count = null }, ctx with { Controller = chooser }).Count == 0,

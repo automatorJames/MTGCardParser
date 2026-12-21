@@ -129,8 +129,8 @@ public sealed class EngineRoundOneThousandFiveTests
     {
         var asked = new List<string>();
         var agent = new ScriptedAgent()
+            // (Each payment asked, the first answering the "may": round 1036 stopped asking it twice.)
             .Then((s, d) => d is YesNo ? new DecisionResponse(Yes: pays) : null)
-            .Then((s, d) => d is YesNo ? new DecisionResponse(Yes: true) : null)
             .Then((s, d) => d is YesNo ? new DecisionResponse(Yes: false) : null)
             .Then((s, d) => d is ChooseOne one ? DecisionResponse.Choose(one.Options.FindIndex(x => x.Contains("gain 4 life", StringComparison.OrdinalIgnoreCase))) : null);
         var game = Start(new Recording(agent, asked));
