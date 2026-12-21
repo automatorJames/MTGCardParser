@@ -58,7 +58,8 @@ public enum Whose
     [RegexPattern("that player's")]
     ThatPlayers,
 
-    [RegexPattern("enchanted player's")]
+    // "At the beginning of combat on enchanted opponent's turn" (an aura with enchant opponent).
+    [RegexPattern("enchanted player's", "enchanted opponent's")]
     EnchantedPlayers,
 
     [RegexPattern("defending player's")]
