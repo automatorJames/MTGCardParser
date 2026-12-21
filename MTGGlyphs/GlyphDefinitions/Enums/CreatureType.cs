@@ -26,6 +26,8 @@ public enum CreatureType
 
     Arlinn,
 
+    // "Armies you control have trample."
+    [RegexPattern("army", "armies")]
     Army,
 
     Artificer,
