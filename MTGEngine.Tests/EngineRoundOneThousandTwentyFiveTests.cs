@@ -97,4 +97,40 @@ public sealed class EngineRoundOneThousandTwentyFiveTests
         // Negative case: a costly creature stays.
         Assert.Equal(Zone.Battlefield, game.State.Object(angel).Zone);
     }
+
+    sealed class NamesHumans : IDecisionMaker
+    {
+        public DecisionResponse Decide(GameState state, Decision decision) => decision switch
+        {
+            ChooseOne one when one.Options.Contains("Human") => new DecisionResponse(one.Options.IndexOf("Human")),
+            ChooseOne => new DecisionResponse(0),
+            ChooseTargets targets => DecisionResponse.Of(targets.Candidates.Take(targets.Min)),
+            _ => DecisionResponse.Pass,
+        };
+    }
+
+    // Wave-4 note: Cavern of Souls made every creature spell of the chosen type uncounterable while it was out, whatever mana
+    // paid for it; only one its colored mana paid for is.
+    [Theory]
+    [InlineData(true, Zone.Stack)]
+    [InlineData(false, Zone.Graveyard)]
+    public void Cavern_of_souls_makes_only_the_spell_its_mana_paid_for_uncounterable(bool cavernMana, Zone ends)
+    {
+        var game = Start(new NamesHumans());
+        Put(game, Cards.Named("Cavern of Souls"), P0, Zone.Battlefield);
+        if (!cavernMana)
+            Put(game, Cards.Basic("Forest"), P0, Zone.Battlefield);
+        var bear = Put(game, Cards.Vanilla("Test Soldier", "{G}", 2, 2, "Human"), P0, Zone.Hand);
+        if (!cavernMana)
+        {
+            // (The Cavern tapped for nothing first, so the Forest pays.)
+            var cavern = game.State.Battlefield.First(x => x.Card.Name == "Cavern of Souls").Id;
+            game.Tap(cavern, P0);
+        }
+
+        game.Take(game.LegalActions(P0).OfType<CastSpell>().First(x => x.Card == bear), P0);
+        game.CounterSpell(bear);
+
+        Assert.Equal(ends, game.State.Object(bear).Zone);
+    }
 }
