@@ -6,7 +6,8 @@ This repository holds several projects (a generic parsing engine and its Magic: 
 
 | Workstream | Start with | Notes |
 |---|---|---|
-| **Playtest/bugfix loop** | `PLAYTEST-LOOP.md` | Agents play games against the bot and file bug reports; each batch is fixed as an engine round. The file is the whole manual: current state, steps, rules, open items. Backlog in `SWEEP-BACKLOG.md`, history in `ROUND-HISTORY.md`. |
+| **Coverage loop (current focus)** | `COVERAGE-LOOP.md` | Making every card executable except the excluded ones (Commander/multiplayer rules, the 17 pinned exceptions). The whole manual: goal, state, exclusions, tools in `tools/coverage/`, fix ladder, per-unit steps, parallel waves. |
+| **Playtest/bugfix loop** (paused at round 1046) | `PLAYTEST-LOOP.md` | Agents play games against the bot and file bug reports; each batch is fixed as an engine round. The file is the whole manual: current state, steps, rules, open items. Backlog in `SWEEP-BACKLOG.md`, history in `ROUND-HISTORY.md`. |
 | Grammar (Glyphotype, MTGGlyphs) | `.claude/skills/grammar/SKILL.md` | Runs through the glyphotype MCP server (the DocumentAnalysisInterface app). Model guidance in `AGENT-MODEL-EVALUATION.md`; speed in `PERFORMANCE-PLAN.md` and `PERFORMANCE-REVIEW.md`. |
 | Rules IR and engine architecture | `HANDOFF.md` (its first sections) | The three layers, their projects and metrics. Long: read the top, not the whole file. |
 | Computer opponent | `BOT-SUMMARY.md`, then `BOT-HANDOFF.md` | `SEARCH.md`, `EVALUATION.md`, `LOOKAHEAD.md` and `BOT-ROADMAP.md` for detail; `BOT-MODEL.md` (a learned bot) is parked. |
