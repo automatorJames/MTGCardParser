@@ -172,6 +172,17 @@ public sealed partial class Lowerer
             var player = Lower(g.Player, ctx) as Selector ?? new PlayerSelector(PlayerKind.AnyPlayer);
             return new EffectEvent(new Draw(player, new Fixed(1), ExceptFirstDraw: g.ExceptFirst is null ? null : true));
         });
+        // "As {this} enters, choose two abilities from among first strike, vigilance, and lifelink": distinct keyword options recorded on the permanent.
+        Rule<G.ChooseAbilities>((g, ctx) =>
+        {
+            List<IrNode> other = [];
+            var keywords = KeywordsOf(g.Abilities, ctx, other);
+            if (other.Count > 0 || keywords.Count == 0 || QuantityOf(g.Count) is not Fixed { Value: > 0 and var count })
+                return Opaque(typeof(Effect), ctx.TextOf(g), nameof(G.ChooseAbilities));
+            return new ChooseOption(Actor(ctx), keywords.Select(k => new Term(k.Keyword, "Option")).ToList(), count == 1 ? null : count);
+        });
+        // "Humans you control have each of the chosen abilities": the keyword abilities recorded on the source.
+        Rule<G.ChosenAbility>((g, ctx) => new KeywordInstance("ChosenKeyword"));
     }
 
     /// <summary>The Ring-bearer, as a permanent's designation (the engine reads it from the player's Ring).</summary>

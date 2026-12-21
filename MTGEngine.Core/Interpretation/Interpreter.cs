@@ -1795,7 +1795,9 @@ public static class Interpreter
                 var chooser = (pump.Keywords ?? []).Any(k => k.Parameter?.Contains("its controller's choice") == true) && objects.Count > 0 && state.Object(objects[0]) is { } first ? first.Controller : ctx.Controller;
                 var given = KeywordsNow(pump.Keywords, ctx);
                 var keywords = given.SelectMany(k => Keywords.NamesChosenNow(k, ctx, chooser))
-                    .Select(k => k == "ChosenKeyword" && ctx.Source is { } kwSrc ? state.Object(kwSrc)?.Chosen("Option") ?? k : k).ToImmutableList();
+                    .SelectMany(k => k == "ChosenKeyword" && ctx.Source is { } kwSrc && state.Object(kwSrc)?.Chosen("Option") is { } chosenKws
+                        ? chosenKws.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        : [k]).ToImmutableList();
                 if (pump.ChoiceOf is { Count: > 0 } options)
                 {
                     var choice = game.Decide(new ChooseOne(ctx.Controller, "Choose a keyword", options.Select(x => x.Amount is Fixed { Value: var n } ? $"{x.Keyword} {n}" : x.Keyword).ToImmutableList()));
@@ -2266,11 +2268,29 @@ public static class Interpreter
             case ChooseOption { Options.Count: > 0 } optioned:
             {
                 var chooser = Resolver.Players(optioned.Chooser, ctx).FirstOrDefault(ctx.Controller);
-                var picked = optioned.Options[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose one", optioned.Options.Select(x => x.Value).ToImmutableList())).Index, 0, optioned.Options.Count - 1)];
-                var vocabulary = picked.Vocabulary ?? "Option";
-                game.Emit(new ChoiceMade(chooser, vocabulary, picked.Value));
-                if (ctx.Source is { } source)
-                    game.Emit(new ChoiceRecorded(source, Choices.Category(vocabulary), picked.Value));
+                var count = Math.Clamp(optioned.Count ?? 1, 1, optioned.Options.Count);
+                if (count == 1)
+                {
+                    var picked = optioned.Options[Math.Clamp(game.Decide(new ChooseOne(chooser, "Choose one", optioned.Options.Select(x => x.Value).ToImmutableList())).Index, 0, optioned.Options.Count - 1)];
+                    var vocabulary = picked.Vocabulary ?? "Option";
+                    game.Emit(new ChoiceMade(chooser, vocabulary, picked.Value));
+                    if (ctx.Source is { } source)
+                        game.Emit(new ChoiceRecorded(source, Choices.Category(vocabulary), picked.Value));
+                    return ctx;
+                }
+                // "Choose two abilities from among first strike, vigilance, and lifelink": distinct options chosen in turn, comma-joined.
+                var remaining = optioned.Options.ToList();
+                List<string> pickedValues = [];
+                var vocab = optioned.Options[0].Vocabulary ?? "Option";
+                for (var i = 0; i < count && remaining.Count > 0; i++)
+                {
+                    var pick = remaining[Math.Clamp(game.Decide(new ChooseOne(chooser, $"Choose option {i + 1} of {count}", remaining.Select(x => x.Value).ToImmutableList())).Index, 0, remaining.Count - 1)];
+                    remaining.Remove(pick);
+                    pickedValues.Add(pick.Value);
+                    game.Emit(new ChoiceMade(chooser, pick.Vocabulary ?? vocab, pick.Value));
+                }
+                if (ctx.Source is { } multiSource && pickedValues.Count > 0)
+                    game.Emit(new ChoiceRecorded(multiSource, Choices.Category(vocab), string.Join(",", pickedValues)));
                 return ctx;
             }
 

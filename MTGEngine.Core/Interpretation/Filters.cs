@@ -450,7 +450,8 @@ public static class Filters
             "Keyword" => qualifier.Quality switch
             {
                 "ProtectionFromAnyColor" => traits.Keywords.Any(k => k.StartsWith("Protection", StringComparison.OrdinalIgnoreCase)),
-                "ChosenKeyword" => ctx?.Source is { } kwSrc && state?.Object(kwSrc)?.Chosen("Option") is { } chosenKw && traits.HasKeyword(chosenKw),
+                "ChosenKeyword" => ctx?.Source is { } kwSrc && state?.Object(kwSrc)?.Chosen("Option") is { } chosenKw
+                    && chosenKw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(traits.HasKeyword),
                 _ => traits.HasKeyword(qualifier.Quality),
             },
             // "Historic" (artifacts, legendaries and sagas), "outlaw" (assassins, mercenaries, pirates, rogues and warlocks).

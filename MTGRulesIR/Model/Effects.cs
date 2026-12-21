@@ -660,8 +660,8 @@ public sealed record ManaSpentRider(Selector On, Effect Effect, bool Trigger = f
 
 public sealed record SpendManaAsThough(Selector Player, string Spent = null, string AsThough = null, IReadOnlyList<Playable> For = null) : Effect;
 
-/// <summary>A choice among named options: "choose khans or dragons".</summary>
-public sealed record ChooseOption(Selector Chooser, IReadOnlyList<Term> Options) : Effect;
+/// <summary>A choice among named options: "choose khans or dragons", or several distinct ones ("choose two abilities from among first strike, vigilance, and lifelink").</summary>
+public sealed record ChooseOption(Selector Chooser, IReadOnlyList<Term> Options, int? Count = null) : Effect;
 
 /// <summary>Crewing or saddling with power counted as greater: "crews vehicles as though its power were 2 greater".</summary>
 public sealed record CrewsAsThoughPowerGreater(Selector Objects, string Action, Quantity Amount) : Effect;

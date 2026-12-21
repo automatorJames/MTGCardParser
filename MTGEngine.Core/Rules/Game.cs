@@ -4917,7 +4917,7 @@ public sealed partial class Game
         // (Every such choice: an opponent, a basic land type, odd or even, a card type, a number, a color and a creature type
         // together, Multiversal Passage's land type, an opponent.)
         // A choice of an object ("choose a creature": Metamorphic Alteration) is recorded on the permanent once it's there.
-        foreach (var naming in onEntry.OfType<ChooseEffect>().Where(c => c.From is null || !c.From.Any(x => x is ObjectSelector)).ToList())
+        foreach (var naming in onEntry.Where(c => c is ChooseOption || c is ChooseEffect ce && (ce.From is null || !ce.From.Any(x => x is ObjectSelector))).ToList())
         {
             var since = _log.Count;
             Interpreter.Execute(naming, new EffectContext(this, to, id, new Dictionary<IrNode, ImmutableList<TargetRef>>(ReferenceEqualityComparer.Instance)));

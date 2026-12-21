@@ -539,6 +539,23 @@ public sealed record Characteristics(
                                         keywords.Add(prot);
                             continue;
                         }
+                        // "Humans you control have each of the chosen abilities": the keyword abilities chosen for the source (ChooseOption).
+                        if (keyword.Keyword == "ChosenKeyword")
+                        {
+                            if (source?.Chosen("Option") is { } chosenOptions)
+                                foreach (var opt in chosenOptions.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                                {
+                                    var chosenKeyword = new KeywordInstance(opt);
+                                    foreach (var named in KeywordAbilities.NamesOf(chosenKeyword))
+                                        if (pump.Remove)
+                                            LoseWithAbilities(named);
+                                        else
+                                            keywords.Add(named);
+                                    if (!pump.Remove && obj.Zone == Zone.Battlefield)
+                                        abilities.AddRange(Game.GrantedAbilities(chosenKeyword));
+                                }
+                            continue;
+                        }
                         foreach (var named in KeywordAbilities.NamesOf(keyword).Select(x => ChosenBySource(x, source, obj)))
                             if (pump.Remove)
                                 LoseWithAbilities(named);
