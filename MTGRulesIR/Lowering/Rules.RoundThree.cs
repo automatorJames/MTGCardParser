@@ -207,7 +207,10 @@ public sealed partial class Lowerer
         });
         Rule<G.ControlsMoreThan>((g, ctx) =>
             new CompareControl(LowerAs<Selector>(g.Controller, ctx), LowerAs<Selector>(g.Permanents, ctx), g.Bound.ToString(), LowerAs<Selector>(g.Compared, ctx)));
-        Rule<G.DevotionThreshold>((g, ctx) => new CompareCount(LowerAs<Quantity>(g.Devotion, ctx), Comparison.Less, QuantityOf(g.Threshold)));
+        // "Your devotion to white and black is less than seven", "… is seven or greater".
+        Rule<G.DevotionThreshold>((g, ctx) => g.LessThan == g.OrGreater
+            ? Opaque(typeof(Condition), ctx.TextOf(g), nameof(G.DevotionThreshold))
+            : (IrNode)new CompareCount(LowerAs<Quantity>(g.Devotion, ctx), g.LessThan == true ? Comparison.Less : Comparison.GreaterOrEqual, QuantityOf(g.Threshold)));
         Rule<G.HandSizeCondition>((g, ctx) =>
             Lower(g.Size, ctx) switch
             {
