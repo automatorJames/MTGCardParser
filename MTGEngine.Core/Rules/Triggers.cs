@@ -1396,7 +1396,8 @@ public static class Triggers
                     Subject(trigger, dealer3, source, after, before, judgedIn: DealerZone(dealer3, after)) is { Fires: true } m3 ? m3 with { Subject = trigger.Other is Self or Union ? TargetRef.Of(dealer3) : any.Target, Bound = dealer3, Amount = any.Amount } : null,
                 // "When enchanted creature is dealt damage, destroy it": "it" is the creature dealt damage (what the subject's
                 // binding names), the source being "that source".
-                "IsDealtDamage" or "IsDealtCombatDamage" when evt is DamageDealt { Target.IsObject: true } hit && (name == "IsDealtDamage" || hit.Combat) =>
+                // "Whenever Smaug is dealt noncombat damage, create that many treasure tokens": damage not dealt in combat.
+                "IsDealtDamage" or "IsDealtCombatDamage" or "IsDealtNoncombatDamage" when evt is DamageDealt { Target.IsObject: true } hit && (name == "IsDealtDamage" || hit.Combat == (name == "IsDealtCombatDamage")) =>
                     Subject(trigger, hit.Target.Object.Value, source, after, before) is { Fires: true } m4 ? m4 with { Subject = hit.Source is { } s ? TargetRef.Of(s) : null, Bound = hit.Target.Object.Value, Amount = hit.Amount } : null,
                 // "Whenever a creature or planeswalker an opponent controls is dealt excess noncombat damage": the excess, as "the excess".
                 "IsDealtExcessDamage" or "IsDealtExcessNoncombatDamage" when evt is DamageDealt { Target.IsObject: true } over && (name == "IsDealtExcessDamage" || !over.Combat)

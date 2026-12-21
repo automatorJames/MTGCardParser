@@ -120,6 +120,9 @@ public enum PermanentEvent
 
     IsDealtCombatDamage,
 
+    // "Whenever Smaug is dealt noncombat damage".
+    IsDealtNoncombatDamage,
+
     IsDealtDamage,
 
     [RegexPattern("deals combat damage to a player or planeswalker", "deal combat damage to a player or planeswalker")]

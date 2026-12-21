@@ -1,4 +1,4 @@
-namespace MTGRulesIR.Lowering;
+﻿namespace MTGRulesIR.Lowering;
 
 /// <summary>
 /// The sixth round: die-roll tables, "when the last counter is removed", affinity, keyword actions on objects,
@@ -113,6 +113,10 @@ public sealed partial class Lowerer
             g.Ownership is G.SpellOwnership.NotOwned ? new OwnedByController(Negated: true)
             : g.From is not null ? new CastFrom(ZoneOf(g.From, ctx) ?? new ZoneRef(OpenSlots.Placeholder))
             : g.During is not null ? new CastDuring(TurnOf(g.During.Turn))
+            // "Whenever you cast a spell during combat": cast while a combat phase is under way.
+            : g.InCombat is not null ? new CastDuring(new PhaseRef("Combat"))
+            // "Whenever you cast a spell other than your first spell each turn": its ordinal, as "your second spell each turn" is.
+            : g.NotFirst is not null ? new ObjectFilter(Qualifiers: [new Qualifier("First", true, "SpellOrdinal"), new Qualifier("EachTurn", false, "SpellCountPeriod")])
             : g.Chosen is { } chosen ? new OfChosen(chosen.ToString())
             : g.FromOtherThanHand is { } otherThan ? new Not(new WasCast(new Reference(null, "it"), null, new ZoneRef(nameof(Zone.Hand), PlayerOf(otherThan.Whose))))
             : Lower((object)g.Targets ?? g.Colors ?? g.Feature ?? g.Symbol ?? (object)g.Ownership, ctx));
