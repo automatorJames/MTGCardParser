@@ -924,7 +924,9 @@ public static class Conditions
                 // "If no mana was spent to cast it" (Lavinia, Azorius Renegade): none at all, a spell cast free (with nothing
                 // recorded spent) among them; "at least 0" countered Greasefang cast for three.
                 var none = spent.Amount is Fixed { Value: 0 } && spent.Color is null;
-                var objects = Resolver.Objects(spent.For ?? new Self(), ctx).Select(state.Object).Where(x => x is not null && (x.SpentToCast is not null || none && x.Zone == Zone.Stack)).ToList();
+                // "If no colored mana was spent to cast it" (Void Mirror): none of any color, a spell cast free among them.
+                var noColored = spent.Amount is Fixed { Value: 0 } && spent.Exactly && spent.Color == "Colored";
+                var objects = Resolver.Objects(spent.For ?? new Self(), ctx).Select(state.Object).Where(x => x is not null && (x.SpentToCast is not null || (none || noColored) && x.Zone == Zone.Stack)).ToList();
                 if (objects.Count == 0)
                     return false;
                 var pool = objects[0].SpentToCast ?? ManaPool.Empty;
@@ -932,7 +934,7 @@ public static class Conditions
                     return pool.Total == 0;
                 // "If {s} of any of that spell's colors was spent to cast it": how many of its colors snow mana was.
                 // "If at least three mana of the same color was spent to cast it" (Clockwork Servant): the most spent of any one color.
-                var amount = spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : colorName == "Snow" ? pool.Snow
+                var amount = spent.Color is { } colorName ? Colors.OfName(colorName) is { } color ? pool.Of(color) : colorName == "Colorless" ? pool.Colorless : colorName == "Colored" ? Colors.All.Sum(pool.Of) : colorName == "Snow" ? pool.Snow
                     : colorName == "SameColor" ? Colors.All.Max(pool.Of)
                     : colorName == "SnowOfItsColors" ? (pool.SnowColors ?? []).Count(Characteristics.Of(state, objects[0]).Colors.Contains) : 0 : pool.Total;
                 return spent.Amount switch
